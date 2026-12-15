@@ -20,23 +20,35 @@ class LabelsSpec extends Specification {
 
     def 'simple falls back to toString for a non-declared type (e.g. a primitive)'() {
         TypeMirror intType = Mock()
-        intType.kind >> TypeKind.INT
-        intType.toString() >> 'int'
+
+        when:
+        def label = Labels.simple(intType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        0 * _
 
         expect:
-        Labels.simple(intType) == 'int'
+        label == 'int'
     }
 
     def 'simple is the bare element name for a declared type with no type arguments'() {
         DeclaredType stringType = Mock()
         TypeElement stringElement = Mock()
-        stringType.kind >> TypeKind.DECLARED
-        stringType.asElement() >> stringElement
-        stringElement.simpleName >> nameOf('String')
-        stringType.typeArguments >> []
+
+        when:
+        def label = Labels.simple(stringType)
+
+        then:
+        1 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.simpleName >> nameOf('String')
+        1 * stringType.typeArguments >> []
+        0 * _
 
         expect:
-        Labels.simple(stringType) == 'String'
+        label == 'String'
     }
 
     def 'simple recurses into a single type argument'() {
@@ -44,17 +56,23 @@ class LabelsSpec extends Specification {
         TypeElement optionalElement = Mock()
         DeclaredType stringType = Mock()
         TypeElement stringElement = Mock()
-        optionalOfString.kind >> TypeKind.DECLARED
-        optionalOfString.asElement() >> optionalElement
-        optionalElement.simpleName >> nameOf('Optional')
-        optionalOfString.typeArguments >> [stringType]
-        stringType.kind >> TypeKind.DECLARED
-        stringType.asElement() >> stringElement
-        stringElement.simpleName >> nameOf('String')
-        stringType.typeArguments >> []
+
+        when:
+        def label = Labels.simple(optionalOfString)
+
+        then:
+        1 * optionalOfString.kind >> TypeKind.DECLARED
+        1 * optionalOfString.asElement() >> optionalElement
+        1 * optionalElement.simpleName >> nameOf('Optional')
+        1 * optionalOfString.typeArguments >> [stringType]
+        1 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.simpleName >> nameOf('String')
+        1 * stringType.typeArguments >> []
+        0 * _
 
         expect:
-        Labels.simple(optionalOfString) == 'Optional<String>'
+        label == 'Optional<String>'
     }
 
     def 'simple recurses into and joins multiple type arguments with a comma-space'() {
@@ -64,21 +82,27 @@ class LabelsSpec extends Specification {
         TypeElement stringElement = Mock()
         DeclaredType integerType = Mock()
         TypeElement integerElement = Mock()
-        mapOfStringInteger.kind >> TypeKind.DECLARED
-        mapOfStringInteger.asElement() >> mapElement
-        mapElement.simpleName >> nameOf('Map')
-        mapOfStringInteger.typeArguments >> [stringType, integerType]
-        stringType.kind >> TypeKind.DECLARED
-        stringType.asElement() >> stringElement
-        stringElement.simpleName >> nameOf('String')
-        stringType.typeArguments >> []
-        integerType.kind >> TypeKind.DECLARED
-        integerType.asElement() >> integerElement
-        integerElement.simpleName >> nameOf('Integer')
-        integerType.typeArguments >> []
+
+        when:
+        def label = Labels.simple(mapOfStringInteger)
+
+        then:
+        1 * mapOfStringInteger.kind >> TypeKind.DECLARED
+        1 * mapOfStringInteger.asElement() >> mapElement
+        1 * mapElement.simpleName >> nameOf('Map')
+        1 * mapOfStringInteger.typeArguments >> [stringType, integerType]
+        1 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.simpleName >> nameOf('String')
+        1 * stringType.typeArguments >> []
+        1 * integerType.kind >> TypeKind.DECLARED
+        1 * integerType.asElement() >> integerElement
+        1 * integerElement.simpleName >> nameOf('Integer')
+        1 * integerType.typeArguments >> []
+        0 * _
 
         expect:
-        Labels.simple(mapOfStringInteger) == 'Map<String, Integer>'
+        label == 'Map<String, Integer>'
     }
 
     def 'simple recurses through nested generic arguments (e.g. Optional<Set<Address>>)'() {
@@ -88,37 +112,49 @@ class LabelsSpec extends Specification {
         TypeElement setElement = Mock()
         DeclaredType addressType = Mock()
         TypeElement addressElement = Mock()
-        optionalOfSet.kind >> TypeKind.DECLARED
-        optionalOfSet.asElement() >> optionalElement
-        optionalElement.simpleName >> nameOf('Optional')
-        optionalOfSet.typeArguments >> [setOfAddress]
-        setOfAddress.kind >> TypeKind.DECLARED
-        setOfAddress.asElement() >> setElement
-        setElement.simpleName >> nameOf('Set')
-        setOfAddress.typeArguments >> [addressType]
-        addressType.kind >> TypeKind.DECLARED
-        addressType.asElement() >> addressElement
-        addressElement.simpleName >> nameOf('Address')
-        addressType.typeArguments >> []
+
+        when:
+        def label = Labels.simple(optionalOfSet)
+
+        then:
+        1 * optionalOfSet.kind >> TypeKind.DECLARED
+        1 * optionalOfSet.asElement() >> optionalElement
+        1 * optionalElement.simpleName >> nameOf('Optional')
+        1 * optionalOfSet.typeArguments >> [setOfAddress]
+        1 * setOfAddress.kind >> TypeKind.DECLARED
+        1 * setOfAddress.asElement() >> setElement
+        1 * setElement.simpleName >> nameOf('Set')
+        1 * setOfAddress.typeArguments >> [addressType]
+        1 * addressType.kind >> TypeKind.DECLARED
+        1 * addressType.asElement() >> addressElement
+        1 * addressElement.simpleName >> nameOf('Address')
+        1 * addressType.typeArguments >> []
+        0 * _
 
         expect:
-        Labels.simple(optionalOfSet) == 'Optional<Set<Address>>'
+        label == 'Optional<Set<Address>>'
     }
 
     def 'conversion joins the from/to simple names with the glyph arrow'() {
         TypeMirror intType = Mock()
         DeclaredType longWrapperType = Mock()
         TypeElement longElement = Mock()
-        intType.kind >> TypeKind.INT
-        intType.toString() >> 'int'
-        longWrapperType.kind >> TypeKind.DECLARED
-        longWrapperType.asElement() >> longElement
-        longElement.simpleName >> nameOf('Long')
-        longWrapperType.typeArguments >> []
+
+        when:
+        def label = Labels.conversion(intType, longWrapperType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        1 * longWrapperType.kind >> TypeKind.DECLARED
+        1 * longWrapperType.asElement() >> longElement
+        1 * longElement.simpleName >> nameOf('Long')
+        1 * longWrapperType.typeArguments >> []
+        0 * _
 
         expect:
-        Labels.conversion(intType, longWrapperType) == 'int' + Labels.ARROW + 'Long'
-        Labels.conversion(intType, longWrapperType) == 'int→Long'
+        label == 'int' + Labels.ARROW + 'Long'
+        label == 'int→Long'
     }
 
     // The @UtilityClass contract: Lombok generates a private constructor that refuses instantiation. Nothing in
