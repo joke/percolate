@@ -33,43 +33,99 @@ class SetterAssemblySpec extends Specification {
 
     ResolveCtx ctx = Mock()
     SetterAssembly setterAssembly = new SetterAssembly()
-    TypeMirror targetType = declared('com.example', 'Person')
+    TypeMirror targetType = Mock()
     TypeElement typeElement = Mock()
 
     def 'emits no operation when the target type is not DECLARED'() {
-        ctx.asTypeElement(targetType) >> Optional.empty()
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
 
-        expect: 'declared children are present, so only the missing element can stop the assembly'
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        0 * _
+
+        expect:
+        specs.empty
     }
 
     def 'a leaf demand (no declared children) is never assembled, even for a bean that would otherwise assemble'() {
-        bean([noArgCtor(), setter('setName', declared('java.lang', 'String'))])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        TypeMirror nameType = Mock()
+        VariableElement nameParam = Mock()
 
-        expect: 'the very same bean assembles when a child is declared, so only the empty declaration stops it'
-        setterAssembly.expand(Demands.forTarget(targetType), ctx).toList().empty
-        !setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        when:
+        def leaf = setterAssembly.expand(Demands.forTarget(targetType), ctx).toList()
+        def assembled = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then: 'the very same bean assembles when a child is declared, so only the empty declaration stops it'
+        2 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        3 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        2 * nameParam.asType() >> nameType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
+
+        expect:
+        leaf.empty
+        !assembled.empty
     }
 
     def 'emits one n-ary operation with one sub-target port per declared child, typed from its setter'() {
-        def nameType = declared('java.lang', 'String')
-        def ageType = declared('java.lang', 'Integer')
-        def setName = setter('setName', nameType)
-        def setAge = setter('setAge', ageType)
-        bean([noArgCtor(), setName, setAge])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        ExecutableElement setAge = Mock()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror ageType = Mock()
 
         when:
         def declared = ['name', 'age'] as Set
         def specs = setterAssembly.expand(Demands.assembling(targetType, declared), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        3 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName, setAge) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctx.isMethod(ctor) >> false
+        2 * ctx.isMethod(setName) >> true
+        2 * ctx.isPrivate(setName) >> false
+        4 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        1 * ctx.isMethod(setAge) >> true
+        1 * ctx.isPrivate(setAge) >> false
+        3 * setAge.simpleName >> nameOf('setAge')
+        3 * setAge.parameters >> [ageParam]
+        2 * nameParam.asType() >> nameType
+        2 * ageParam.asType() >> ageType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * ageType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
+        specs.size() == 1
         with(specs[0]) {
             childScope.empty
             codegen instanceof OperationCodegen
@@ -86,147 +142,314 @@ class SetterAssemblySpec extends Specification {
     }
 
     def 'a declared subset of the setters still assembles, carrying only the declared ports'() {
-        def nameType = declared('java.lang', 'String')
-        bean([noArgCtor(), setter('setName', nameType), setter('setNickname', declared('java.lang', 'String'))])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        3 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        2 * nameParam.asType() >> nameType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
+        specs.size() == 1
         specs[0].ports*.name == ['name']
     }
 
     def 'a declared child with no matching setter yields no offer'() {
-        bean([noArgCtor(), setter('setName', declared('java.lang', 'String'))])
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        VariableElement nameParam = Mock()
+
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name', 'missing'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        3 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctx.isMethod(ctor) >> false
+        2 * ctx.isMethod(setName) >> true
+        2 * ctx.isPrivate(setName) >> false
+        2 * setName.simpleName >> nameOf('setName')
+        1 * setName.parameters >> [nameParam]
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name', 'missing'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a target with no no-argument constructor yields no offer'() {
         ExecutableElement ctor = Mock()
-        ctor.parameters >> [Mock(VariableElement)]
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        bean([ctor, setter('setName', declared('java.lang', 'String'))])
+        ExecutableElement setName = Mock()
+        VariableElement param = Mock()
+
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        1 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> [param]
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isConstructor(setName) >> false
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a zero-argument method is not a constructor, so it cannot stand in for one'() {
         ExecutableElement getter = Mock()
-        getter.parameters >> []
-        ctx.isMethod(getter) >> true
-        ctx.isPrivate(getter) >> false
-        bean([getter, setter('setName', declared('java.lang', 'String'))])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement setName = Mock()
 
-        expect: 'the bean declares no constructor at all, only a no-argument getter'
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then: 'the bean declares no constructor at all, only a no-argument getter'
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        1 * ctx.membersOf(typeElement) >> { Stream.of(getter, setName) }
+        1 * ctx.isConstructor(getter) >> false
+        1 * ctx.isConstructor(setName) >> false
+        0 * _
+
+        expect:
+        specs.empty
     }
 
     def 'a target whose only no-argument constructor is private yields no offer'() {
         ExecutableElement ctor = Mock()
-        ctor.parameters >> []
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> true
-        bean([ctor, setter('setName', declared('java.lang', 'String'))])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement setName = Mock()
 
-        expect: 'everything else about the bean matches, so only the private constructor stops it'
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then: 'everything else about the bean matches, so only the private constructor stops it'
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        1 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> true
+        1 * ctx.isConstructor(setName) >> false
+        0 * _
+
+        expect:
+        specs.empty
     }
 
     def 'an abstract class or an interface target yields no offer'() {
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        typeElement.kind >> kind
-        typeElement.modifiers >> modifiers
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> kind
+        (kind == ElementKind.CLASS ? 1 : 0) * typeElement.modifiers >> modifiers
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
 
         where:
-        kind                   | modifiers
-        ElementKind.CLASS      | [Modifier.ABSTRACT] as Set
-        ElementKind.INTERFACE  | [] as Set
-        ElementKind.ENUM       | [] as Set
+        kind                  | modifiers
+        ElementKind.CLASS     | [Modifier.ABSTRACT] as Set
+        ElementKind.INTERFACE | [] as Set
+        ElementKind.ENUM      | [] as Set
     }
 
     def 'an inherited setter matches, because member reflection reports inherited members'() {
-        def salaryType = declared('java.lang', 'Long')
-        bean([noArgCtor(), setter('setName', declared('java.lang', 'String')), setter('setSalary', salaryType)])
-        typeElement.simpleName >> nameOf('Employee')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        ExecutableElement setSalary = Mock()
+        VariableElement nameParam = Mock()
+        VariableElement salaryParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror salaryType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['name', 'salary'] as Set), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        3 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName, setSalary) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctx.isMethod(ctor) >> false
+        2 * ctx.isMethod(setName) >> true
+        2 * ctx.isPrivate(setName) >> false
+        4 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        1 * ctx.isMethod(setSalary) >> true
+        1 * ctx.isPrivate(setSalary) >> false
+        3 * setSalary.simpleName >> nameOf('setSalary')
+        3 * setSalary.parameters >> [salaryParam]
+        2 * nameParam.asType() >> nameType
+        2 * salaryParam.asType() >> salaryType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * salaryType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Long')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Employee')
+        1 * targetType.toString() >> 'com.example.Employee'
+        2 * typeElement.simpleName >> nameOf('Employee')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
+        specs.size() == 1
         specs[0].ports*.name == ['name', 'salary']
     }
 
     def 'a this-returning setter matches, because the return type is not part of the match'() {
-        def ownerType = declared('java.lang', 'String')
-        // The setter's return type is never stubbed: reading it at all would fail this spec.
-        bean([noArgCtor(), setter('setOwner', ownerType)])
-        typeElement.simpleName >> nameOf('Account')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setOwner = Mock()
+        VariableElement ownerParam = Mock()
+        TypeMirror ownerType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['owner'] as Set), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setOwner) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setOwner) >> true
+        1 * ctx.isPrivate(setOwner) >> false
+        3 * setOwner.simpleName >> nameOf('setOwner')
+        3 * setOwner.parameters >> [ownerParam]
+        2 * ownerParam.asType() >> ownerType
+        1 * ownerType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Account')
+        1 * targetType.toString() >> 'com.example.Account'
+        2 * typeElement.simpleName >> nameOf('Account')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
+        specs.size() == 1
         specs[0].ports*.name == ['owner']
     }
 
     def 'a mutator named after the child rather than setX is not recognised'() {
-        bean([noArgCtor(), setter('name', declared('java.lang', 'String'))])
+        ExecutableElement ctor = Mock()
+        ExecutableElement name = Mock()
+
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, name) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(name) >> true
+        1 * ctx.isPrivate(name) >> false
+        1 * name.simpleName >> nameOf('name')
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a private setter is not recognised'() {
+        ExecutableElement ctor = Mock()
         ExecutableElement hidden = Mock()
-        hidden.simpleName >> nameOf('setName')
-        hidden.parameters >> [Mock(VariableElement)]
-        ctx.isMethod(hidden) >> true
-        ctx.isPrivate(hidden) >> true
-        bean([noArgCtor(), hidden])
+
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, hidden) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(hidden) >> true
+        1 * ctx.isPrivate(hidden) >> true
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a same-named method taking no argument is not a setter'() {
+        ExecutableElement ctor = Mock()
         ExecutableElement zeroArg = Mock()
-        zeroArg.simpleName >> nameOf('setName')
-        zeroArg.parameters >> []
-        ctx.isMethod(zeroArg) >> true
-        ctx.isPrivate(zeroArg) >> false
-        bean([noArgCtor(), zeroArg])
+
+        when:
+        def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, zeroArg) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(zeroArg) >> true
+        1 * ctx.isPrivate(zeroArg) >> false
+        1 * zeroArg.simpleName >> nameOf('setName')
+        1 * zeroArg.parameters >> []
+        0 * _
 
         expect:
-        setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'setterName capitalises the child, and degrades to the bare prefix for an empty child'() {
+        when:
+        def name = setterAssembly.setterName(child)
+
+        then:
+        0 * _
+
         expect:
-        setterAssembly.setterName(child) == expected
+        name == expected
 
         where:
         child  | expected
@@ -237,18 +460,37 @@ class SetterAssemblySpec extends Specification {
     }
 
     def 'the emitted spec declares exactly one method member request carrying the setter sequence'() {
-        def nameType = declared('java.lang', 'String')
-        bean([noArgCtor(), setter('setName', nameType)])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec
 
         then:
-        specs[0].memberRequests.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        3 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        2 * nameParam.asType() >> nameType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
+        specs[0].memberRequests.size() == 1
         with(specs[0].memberRequests[0] as MemberRequest.Method) {
             nameHint == 'assemblePerson'
             returnType.toString() == 'com.example.Person'
@@ -262,28 +504,53 @@ class SetterAssemblySpec extends Specification {
     }
 
     def 'the member request dedup key carries the assembly form, the target and the ordered children'() {
+        when:
+        def named = setterAssembly.dedupKey(targetType, ['name', 'age'])
+        def reordered = setterAssembly.dedupKey(targetType, ['age', 'name'])
+        def single = setterAssembly.dedupKey(targetType, ['name'])
+
+        then:
+        3 * targetType.toString() >> 'com.example.Person'
+        0 * _
 
         expect:
-        setterAssembly.dedupKey(targetType, ['name', 'age']) == 'setter:com.example.Person:name,age'
-        setterAssembly.dedupKey(targetType, ['age', 'name']) == 'setter:com.example.Person:age,name'
-        setterAssembly.dedupKey(targetType, ['name']) == 'setter:com.example.Person:name'
+        named == 'setter:com.example.Person:name,age'
+        reordered == 'setter:com.example.Person:age,name'
+        single == 'setter:com.example.Person:name'
     }
 
     def 'the helper local is renamed when a declared child would collide with it'() {
-        def resultType = declared('java.lang', 'String')
-        bean([noArgCtor(), setter('setResult', resultType)])
-        typeElement.simpleName >> nameOf('Person')
-        targetType.toString() >> 'com.example.Box'
-        resultType.toString() >> 'java.lang.String'
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setResult = Mock()
+        VariableElement resultParam = Mock()
+        TypeMirror resultType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['result'] as Set), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setResult) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setResult) >> true
+        1 * ctx.isPrivate(setResult) >> false
+        3 * setResult.simpleName >> nameOf('setResult')
+        3 * setResult.parameters >> [resultParam]
+        2 * resultParam.asType() >> resultType
+        1 * resultType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Box'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect: 'the parameter keeps the child name and the local takes the disambiguated one'
+        specs.size() == 1
         with(specs[0].memberRequests[0] as MemberRequest.Method) {
             parameters*.name == ['result']
             body.toString().startsWith('com.example.Person result_ = new com.example.Person();')
@@ -292,89 +559,98 @@ class SetterAssemblySpec extends Specification {
     }
 
     def 'the codegen renders one call to the requested member, feeding each port by name in declared order'() {
-        def nameType = declared('java.lang', 'String')
-        def ageType = declared('java.lang', 'Integer')
-        bean([noArgCtor(), setter('setName', nameType), setter('setAge', ageType)])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        ExecutableElement setAge = Mock()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror ageType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['name', 'age'] as Set), ctx)*.spec
+        def rendered = specs[0].codegen.render(inputs(
+                [name: CodeBlock.of('$N', 'n'), age: CodeBlock.of('$N', 'a')],
+                ['setter:com.example.Person:name,age': CodeBlock.of('$N', 'assemblePerson')])).toString()
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        3 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName, setAge) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctx.isMethod(ctor) >> false
+        2 * ctx.isMethod(setName) >> true
+        2 * ctx.isPrivate(setName) >> false
+        4 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        1 * ctx.isMethod(setAge) >> true
+        1 * ctx.isPrivate(setAge) >> false
+        3 * setAge.simpleName >> nameOf('setAge')
+        3 * setAge.parameters >> [ageParam]
+        2 * nameParam.asType() >> nameType
+        2 * ageParam.asType() >> ageType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * ageType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
-        specs[0].codegen.render(inputs(
-                [name: CodeBlock.of('$N', 'n'), age: CodeBlock.of('$N', 'a')],
-                ['setter:com.example.Person:name,age': CodeBlock.of('$N', 'assemblePerson')])).toString() ==
-                'assemblePerson(n, a)'
+        rendered == 'assemblePerson(n, a)'
     }
 
     def 'the strategy prices itself from its own rank in the construction preference'() {
-        bean([noArgCtor(), setter('setName', declared('java.lang', 'String'))])
-        typeElement.simpleName >> nameOf('Person')
-        ctx.option('percolate.construction.preference') >> raw
+        ExecutableElement ctor = Mock()
+        ExecutableElement setName = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
 
         when:
         def specs = setterAssembly.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec
 
         then:
-        specs.size() == 1
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * typeElement.kind >> ElementKind.CLASS
+        1 * typeElement.modifiers >> ([] as Set)
+        2 * ctx.membersOf(typeElement) >> { Stream.of(ctor, setName) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctx.isMethod(ctor) >> false
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        3 * setName.simpleName >> nameOf('setName')
+        3 * setName.parameters >> [nameParam]
+        2 * nameParam.asType() >> nameType
+        1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
+        1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * targetType.toString() >> 'com.example.Person'
+        2 * typeElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> raw
+        0 * _
 
         expect:
+        specs.size() == 1
         specs[0].weight == weight
 
         where:
-        raw                          | weight
-        Optional.empty()             | Weights.EXPENSIVE + 1
-        Optional.of('setter')        | Weights.STEP
-        Optional.of('builder')       | Weights.EXPENSIVE + 1
+        raw                           | weight
+        Optional.empty()              | Weights.EXPENSIVE + 1
+        Optional.of('setter')         | Weights.STEP
+        Optional.of('builder')        | Weights.EXPENSIVE + 1
         Optional.of('builder,setter') | Weights.EXPENSIVE
     }
 
-    // ---- helpers ----------------------------------------------------------------------------------------------
-
-    private void bean(final List<Element> members) {
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        typeElement.kind >> ElementKind.CLASS
-        typeElement.modifiers >> ([] as Set)
-        ctx.membersOf(typeElement) >> { Stream.of(*members) }
-    }
-
-    private ExecutableElement noArgCtor() {
-        ExecutableElement ctor = Mock()
-        ctor.parameters >> []
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        ctor
-    }
-
-    // A mocked TypeMirror that TypeName.get can render: JavaPoet resolves it through the type visitor.
-    private TypeMirror declared(final String packageName, final String simpleName) {
-        TypeMirror mirror = Mock()
-        mirror.accept({ it instanceof TypeVisitor }, null) >> ClassName.get(packageName, simpleName)
-        mirror.toString() >> packageName + '.' + simpleName
-        mirror
-    }
-
-    private ExecutableElement setter(final String name, final TypeMirror parameterType) {
-        VariableElement parameter = Mock()
-        parameter.asType() >> parameterType
-        ExecutableElement method = Mock()
-        method.simpleName >> nameOf(name)
-        method.parameters >> [parameter]
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
-        method
-    }
-
-    // The member lookup is keyed, so a codegen asking for the wrong dedup key renders a null reference.
-    private IncomingValues inputs(final Map<String, CodeBlock> values, final Map<String, CodeBlock> members) {
+    private static IncomingValues inputs(final Map<String, CodeBlock> values, final Map<String, CodeBlock> members) {
         [byName: { String slot -> values[slot] }, member: { String key -> members[key] }] as IncomingValues
     }
 
-    private Name nameOf(final String value) {
+    private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 }
