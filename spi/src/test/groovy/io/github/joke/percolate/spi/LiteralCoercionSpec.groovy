@@ -140,19 +140,32 @@ class LiteralCoercionSpec extends Specification {
 
     def 'a declared target whose element is not a TypeElement fails coercion'() {
         DeclaredType type = Mock()
-        type.kind >> TypeKind.DECLARED
-        type.asElement() >> Mock(Element)
+        Element nonTypeElement = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('x', type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> nonTypeElement
+        0 * _
 
         expect:
-        LiteralCoercion.coerce('x', type).empty
+        result.empty
     }
 
     def 'a non-primitive, non-declared target fails coercion'() {
         TypeMirror type = Mock()
-        type.kind >> TypeKind.TYPEVAR
+
+        when:
+        def result = LiteralCoercion.coerce('x', type)
+
+        then:
+        2 * type.kind >> TypeKind.TYPEVAR
+        0 * _
 
         expect:
-        LiteralCoercion.coerce('x', type).empty
+        result.empty
     }
 
     def 'char accepts exactly one character'() {
