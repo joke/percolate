@@ -24,7 +24,6 @@ class SubjectsSpec extends Specification {
     Element mapperType = Mock()
 
     def 'of resolves to the given element, mirror and value'() {
-        given:
         def subject = Subjects.of(element, mirror, value)
 
         when:
@@ -40,7 +39,6 @@ class SubjectsSpec extends Specification {
     }
 
     def 'of accepts a null mirror and value'() {
-        given:
         def subject = Subjects.of(element, null, null)
 
         when:

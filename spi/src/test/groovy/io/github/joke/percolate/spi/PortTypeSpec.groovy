@@ -43,6 +43,7 @@ class PortTypeSpec extends Specification {
 
         then:
         thrown(NullPointerException)
+        0 * _
     }
 
     def 'app wraps the erasure over a defensive copy of the argument shapes'() {
