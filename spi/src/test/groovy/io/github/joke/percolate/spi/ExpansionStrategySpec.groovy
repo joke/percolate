@@ -41,7 +41,13 @@ class ExpansionStrategySpec extends Specification {
     }
 
     def 'priority defaults to zero'() {
+        when:
+        def priority = strategy.priority()
+
+        then:
+        0 * _
+
         expect:
-        strategy.priority() == 0
+        priority == 0
     }
 }

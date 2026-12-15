@@ -8,7 +8,13 @@ import spock.lang.Tag
 class ThisReceiverSpec extends Specification {
 
     def 'INSTANCE renders the this expression'() {
+        when:
+        def expression = ThisReceiver.INSTANCE.asExpression()
+
+        then:
+        0 * _
+
         expect:
-        ThisReceiver.INSTANCE.asExpression() == CodeBlock.of('this')
+        expression == CodeBlock.of('this')
     }
 }

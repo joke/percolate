@@ -60,11 +60,22 @@ class ContainerSpec extends Specification {
     // ---- kind is emergent ----------------------------------------------------------------------------------
 
     def 'a container supplying collect is a sequence; one omitting it is a presence wrapper'() {
+        when:
+        def seqCollects = new TestSeq().collect().present
+        def wrapperLacksCollect = !new TestWrapper().collect().present
+        def wrapperMapsPresence = new TestWrapper().mapPresence().present
+        def seqLacksMapPresence = !new TestSeq().mapPresence().present
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().collect().present
-        !new TestWrapper().collect().present
-        new TestWrapper().mapPresence().present
-        !new TestSeq().mapPresence().present
+        verifyAll {
+            seqCollects
+            wrapperLacksCollect
+            wrapperMapsPresence
+            seqLacksMapPresence
+        }
     }
 
     // ---- sequence (collect present) ------------------------------------------------------------------------
@@ -138,8 +149,14 @@ class ContainerSpec extends Specification {
     }
 
     def 'a sequence declines a target that is neither its kind nor its intermediate'() {
+        when:
+        def offers = new TestSeq().expand(demand(setOfString), ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().expand(demand(setOfString), ctx).toList().empty
+        offers.empty
     }
 
     // ---- presence wrapper (collect absent) ----------------------------------------------------------------
@@ -233,13 +250,25 @@ class ContainerSpec extends Specification {
     }
 
     def 'a container declines projecting a source of a different kind'() {
+        when:
+        def projections = new TestSeq().project(optionalOfString, ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().project(optionalOfString, ctx).toList().empty
+        projections.empty
     }
 
     def 'a container that cannot be opened (no iterate) never projects'() {
+        when:
+        def projections = new TestBare().project(listOfString, ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestBare().project(listOfString, ctx).toList().empty
+        projections.empty
     }
 
     // ---- produceMyKind (widened test seam) -----------------------------------------------------------------
@@ -467,10 +496,20 @@ class ContainerSpec extends Specification {
     // ---- isIntermediate / intermediateElement / intermediateOf / unary (widened test seams) -----------------
 
     def 'isIntermediate is true only for a declared type erasure-equal to the intermediateErasure'() {
+        when:
+        def streamIsIntermediate = new TestSeq().isIntermediate(streamOfString, ctx)
+        def listIsIntermediate = new TestSeq().isIntermediate(listOfString, ctx)
+        def intIsIntermediate = new TestSeq().isIntermediate(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().isIntermediate(streamOfString, ctx)
-        !new TestSeq().isIntermediate(listOfString, ctx)
-        !new TestSeq().isIntermediate(FakeType.marker(TypeKind.INT), ctx)
+        verifyAll {
+            streamIsIntermediate
+            !listIsIntermediate
+            !intIsIntermediate
+        }
     }
 
     // Mock-only, because the guard and the two erasures are exactly what a structural fake cannot distinguish: the
@@ -518,18 +557,36 @@ class ContainerSpec extends Specification {
     }
 
     def 'intermediateElement reads the first type argument of the intermediate'() {
+        when:
+        def element = new TestSeq().intermediateElement(streamOfString, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().intermediateElement(streamOfString, ctx), STRING)
+        ctx.isSameType(element, STRING)
     }
 
     def 'intermediateOf forms the intermediate erasure over a reference element'() {
+        when:
+        def intermediate = new TestSeq().intermediateOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().intermediateOf(STRING, ctx).get(), streamOfString)
+        ctx.isSameType(intermediate.get(), streamOfString)
     }
 
     def 'intermediateOf is empty for a non-reference element'() {
+        when:
+        def intermediate = new TestSeq().intermediateOf(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq().intermediateOf(FakeType.marker(TypeKind.INT), ctx).present
+        !intermediate.present
     }
 
     def 'unary renders the snippet over the single incoming value'() {
@@ -553,18 +610,36 @@ class ContainerSpec extends Specification {
     // ---- containerOf (already-protected test seam) ----------------------------------------------------------
 
     def 'containerOf builds this kind over a reference element when a kindErasure exists'() {
+        when:
+        def container = new TestSeq().containerOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().containerOf(STRING, ctx).get(), listOfString)
+        ctx.isSameType(container.get(), listOfString)
     }
 
     def 'containerOf is empty for a non-reference element'() {
+        when:
+        def container = new TestSeq().containerOf(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq().containerOf(FakeType.marker(TypeKind.INT), ctx).present
+        !container.present
     }
 
     def 'containerOf is empty when the kind has no erasure'() {
+        when:
+        def container = new TestSeq(hasKindErasure: false).containerOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq(hasKindErasure: false).containerOf(STRING, ctx).present
+        !container.present
     }
 
     /** A single-port {@link IncomingValues} for driving an {@link OperationCodegen}'s render directly. */
