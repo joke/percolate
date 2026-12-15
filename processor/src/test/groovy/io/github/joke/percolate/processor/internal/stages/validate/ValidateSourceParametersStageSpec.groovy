@@ -141,6 +141,20 @@ class ValidateSourceParametersStageSpec extends Specification {
         ctx.diagnostics[0].message.contains('map(T)')
     }
 
+    def 'a primitive parameter renders by its own toString in the signature'() {
+        def method = methodWithParam(typedParam('in', FakeType.marker(TypeKind.INT)))
+
+        when:
+        stage.validate(directives(method, sourceBind('bogus')), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.size() == 1
+        ctx.diagnostics[0].message.contains('map(int)')
+    }
+
     def 'a parameter with no resolvable type renders as a question mark'() {
         def method = methodWithParam(typedParam('in', null))
 

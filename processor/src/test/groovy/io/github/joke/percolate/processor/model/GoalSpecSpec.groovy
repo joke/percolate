@@ -11,7 +11,11 @@ class GoalSpecSpec extends Specification {
     GoalSpecFactory goalSpecFactory = new GoalSpecFactory()
 
     def 'nested target paths group declared children by level'() {
+        when:
         def spec = goalSpecFactory.from([bind('address.street', 'p.street'), bind('address.zip', 'p.zip')], [:], [:], [])
+
+        then:
+        0 * _
 
         expect:
         spec.declaredChildren('') == ['address'] as Set
@@ -19,7 +23,11 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'a leaf binding is reachable by its exact target path; a structural level has none'() {
+        when:
         def spec = goalSpecFactory.from([bind('address.street', 'p.street')], [:], [:], [])
+
+        then:
+        0 * _
 
         expect:
         spec.bindingFor('address.street').present
@@ -29,7 +37,12 @@ class GoalSpecSpec extends Specification {
 
     def 'a constant-only binding (no source path) still participates as a declared binding'() {
         def inputs = [DirectiveInput.scalar('constant', '42', Subjects.none())]
+
+        when:
         def spec = goalSpecFactory.from([new Bind(['number'], [], Subjects.none())], ['number': inputs], [:], [])
+
+        then:
+        0 * _
 
         expect:
         spec.declaredChildren('') == ['number'] as Set
@@ -38,13 +51,24 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'an unknown level declares no children'() {
+        when:
+        def children = GoalSpec.empty().declaredChildren('anything')
+
+        then:
+        0 * _
+
         expect:
-        GoalSpec.empty().declaredChildren('anything').empty
+        children.empty
     }
 
     def 'a path with only attached inputs (no bind) is still assembled, e.g. a method-level @MapEnum table'() {
         def inputs = [DirectiveInput.structured('enum', [source: 'NEW', target: 'CREATED'], Subjects.none())]
+
+        when:
         def spec = goalSpecFactory.from([], ['': inputs], [:], [])
+
+        then:
+        0 * _
 
         expect:
         spec.bindingFor('').present
@@ -54,7 +78,12 @@ class GoalSpecSpec extends Specification {
 
     def 'constraints are reachable by their exact target path'() {
         def constraint = { candidate, boundPorts -> Optional.empty() }
+
+        when:
         def spec = goalSpecFactory.from([], [:], ['address': [constraint]], [])
+
+        then:
+        0 * _
 
         expect:
         spec.constraintsFor('address') == [constraint]
@@ -63,10 +92,31 @@ class GoalSpecSpec extends Specification {
 
     def 'scope-input overrides travel with the goal spec, in declaration order'() {
         def overrides = [Mock(ScopeInputOverride), Mock(ScopeInputOverride)]
+
+        when:
         def spec = goalSpecFactory.from([], [:], [:], overrides)
+
+        then:
+        0 * _
 
         expect:
         spec.scopeInputOverrides == overrides
+    }
+
+    def 'the raw goal tables are exposed through their accessors'() {
+        def constraint = { candidate, boundPorts -> Optional.empty() }
+        def children = ['': ['address'] as Set]
+
+        when:
+        def spec = new GoalSpec(children, [:], ['address': [constraint]], [])
+
+        then:
+        0 * _
+
+        expect:
+        spec.childrenByLevel == children
+        spec.directiveByTarget == [:]
+        spec.constraintsByTarget == ['address': [constraint]]
     }
 
     private static Bind bind(final String target, final String source) {

@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -241,6 +242,21 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains("'zone' has no effect")
+    }
+
+    def 'checkPath is a no-op when no inputs are declared at the path'() {
+        def ctx = new MapperContext(mapperType)
+        def scope = new MethodScope(FakeElements.method('map', STRING))
+        ExtractedPlan plan = Mock()
+
+        when:
+        stage.checkPath('address', [], scope, new MapperGraph(), plan, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.empty
     }
 
     def 'nothing is checked when the context has no method directives'() {

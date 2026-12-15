@@ -74,8 +74,14 @@ class SelfCallConstraintSpec extends Specification {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
         def candidate = OperationSpec.of('copy', codegen, 1, [], returnType, Nullability.NON_NULL)
 
+        when:
+        def refusal = constraint.check(candidate, [boundTo(parameterRoot('dto'))])
+
+        then:
+        0 * _
+
         expect:
-        constraint.check(candidate, [boundTo(parameterRoot('dto'))]).empty
+        refusal.empty
     }
 
     def 'admits a call target that is not abstract — a default method is real delegation, not recursion'() {
@@ -83,8 +89,14 @@ class SelfCallConstraintSpec extends Specification {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method))
         def defaultMethod = methodOf([Modifier.DEFAULT], ['dto'])
 
+        when:
+        def refusal = constraint.check(callSpec('helper(…)', defaultMethod), [boundTo(parameterRoot('dto'))])
+
+        then:
+        0 * _
+
         expect:
-        constraint.check(callSpec('helper(…)', defaultMethod), [boundTo(parameterRoot('dto'))]).empty
+        refusal.empty
     }
 
     def 'admits any candidate at all when the enclosing scope is not a method scope'() {
@@ -92,8 +104,14 @@ class SelfCallConstraintSpec extends Specification {
         def constraint = new SelfCallConstraint(ctx, childScope)
         def method = abstractMethod('dto')
 
+        when:
+        def refusal = constraint.check(callSpec('map(…)', method), [boundTo(parameterRoot('dto'))])
+
+        then:
+        0 * _
+
         expect:
-        constraint.check(callSpec('map(…)', method), [boundTo(parameterRoot('dto'))]).empty
+        refusal.empty
     }
 
     def 'isSameShapedAbstractSelfCallTarget holds for an abstract, same-shaped call target'() {
@@ -118,23 +136,40 @@ class SelfCallConstraintSpec extends Specification {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method))
         def other = methodOf([Modifier.ABSTRACT], ['dto', 'locale'])
 
+        when:
+        def same = constraint.isSameShapedAbstractSelfCallTarget(callSpec('map(…)', other))
+
+        then:
+        0 * _
+
         expect:
-        !constraint.isSameShapedAbstractSelfCallTarget(callSpec('map(…)', other))
+        !same
     }
 
     def 'parameterRootLocations is one LEAF source location per parameter, keyed by its own name'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
 
+        when:
+        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], ['dto', 'locale']))
+
+        then:
+        0 * _
+
         expect:
-        constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], ['dto', 'locale']))
-                == [parameterRoot('dto'), parameterRoot('locale')] as Set
+        locations == [parameterRoot('dto'), parameterRoot('locale')] as Set
     }
 
     def 'parameterRootLocations is empty for a method taking no parameters'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
 
+        when:
+        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], []))
+
+        then:
+        0 * _
+
         expect:
-        constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], [])).empty
+        locations.empty
     }
 
     def 'sameShape is false when the parameter counts differ, without asking the seam anything'() {

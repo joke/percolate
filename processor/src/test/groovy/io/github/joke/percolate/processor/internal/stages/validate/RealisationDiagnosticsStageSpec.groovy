@@ -10,6 +10,7 @@ import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
+import io.github.joke.percolate.processor.internal.graph.Refusal
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
@@ -136,6 +137,24 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         expect:
         ctx.diagnostics.empty
+    }
+
+    def 'an unreachable root whose producers refused it reports each distinct refusal once'() {
+        def graph = new MapperGraph()
+        def returnValue = graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
+        graph.markReturnRoot(returnValue)
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['no accessor for this type']
     }
 
     def 'the deepest miss on a source-path demand is labelled by its node id, not a target path'() {
