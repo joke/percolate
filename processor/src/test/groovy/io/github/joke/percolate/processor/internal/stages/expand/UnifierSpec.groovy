@@ -20,7 +20,6 @@ import javax.lang.model.type.TypeMirror
  * {@code decouple-engine-from-strategy-semantics}) is tested against a stubbed {@link PortType.Bound}.
  */
 @Tag('unit')
-@SuppressWarnings('UnnecessaryGetter') // bindings is Map-typed: .empty resolves to get('empty'), not isEmpty()
 class UnifierSpec extends Specification {
 
     ResolveCtx ctx = Mock()
@@ -36,7 +35,7 @@ class UnifierSpec extends Specification {
         def result = unifier.unify(PortType.concrete(concreteType), source, [:], 33, [])
 
         then:
-        0 * ctx._
+        0 * _
 
         expect:
         !result
@@ -44,10 +43,16 @@ class UnifierSpec extends Specification {
 
     def 'unify at exactly the recursion bound still dispatches on the template shape'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isSameType(concreteType, source) >> true
+
+        when:
+        def result = unifier.unify(PortType.concrete(concreteType), source, [:], 32, [])
+
+        then:
+        1 * ctx.isSameType(concreteType, source) >> true
+        0 * _
 
         expect:
-        unifier.unify(PortType.concrete(concreteType), source, [:], 32, [])
+        result
     }
 
     def 'unify dispatches a Var template to bindVariable, returning its verdict'() {
@@ -96,10 +101,16 @@ class UnifierSpec extends Specification {
 
     def 'unify a Concrete template checks isSameType against the source'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isSameType(concreteType, source) >> same
+
+        when:
+        def result = unifier.unify(PortType.concrete(concreteType), source, [:], 0, [])
+
+        then:
+        1 * ctx.isSameType(concreteType, source) >> same
+        0 * _
 
         expect:
-        unifier.unify(PortType.concrete(concreteType), source, [:], 0, []) == same
+        result == same
 
         where:
         same << [true, false]
@@ -109,34 +120,49 @@ class UnifierSpec extends Specification {
 
     def 'bindVariable refuses a non-groundable source'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> false
-        ctx.isArray(source) >> false
+
+        when:
+        def result = unifier.bindVariable(PortType.variable(0), source, [:], [])
+
+        then:
+        1 * ctx.isDeclared(source) >> false
+        1 * ctx.isArray(source) >> false
+        0 * _
 
         expect:
-        !unifier.bindVariable(PortType.variable(0), source, [:], [])
+        !result
     }
 
     def 'bindVariable stores a fresh binding for a groundable source'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
         def bindings = [:]
 
         when:
         def result = unifier.bindVariable(PortType.variable(3), source, bindings, [])
 
         then:
+        1 * ctx.isDeclared(source) >> true
+        0 * _
+
+        expect:
         result
         bindings[3].is(source)
     }
 
     def 'bindVariable re-checks an existing binding by isSameType'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
-        ctx.isSameType(concreteType, source) >> consistent
         def bindings = [1: concreteType]
 
+        when:
+        def result = unifier.bindVariable(PortType.variable(1), source, bindings, [])
+
+        then:
+        1 * ctx.isDeclared(source) >> true
+        1 * ctx.isSameType(concreteType, source) >> consistent
+        0 * _
+
         expect:
-        unifier.bindVariable(PortType.variable(1), source, bindings, []) == consistent
+        result == consistent
 
         where:
         consistent << [true, false]
@@ -146,11 +172,17 @@ class UnifierSpec extends Specification {
 
     def 'bindVariable with no bound proceeds straight to binding, consulting nothing'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
         def bindings = [:]
 
+        when:
+        def result = unifier.bindVariable(PortType.variable(0), source, bindings, [])
+
+        then:
+        1 * ctx.isDeclared(source) >> true
+        0 * _
+
         expect:
-        unifier.bindVariable(PortType.variable(0), source, bindings, [])
+        result
         bindings[0].is(source)
     }
 
@@ -158,7 +190,6 @@ class UnifierSpec extends Specification {
 
     def 'bindVariable accepts a groundable source its bound does not refuse, then binds it'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
         PortType.Bound bound = { s, c -> Optional.empty() }
         def bindings = [:]
         def refusals = []
@@ -167,6 +198,10 @@ class UnifierSpec extends Specification {
         def result = unifier.bindVariable(PortType.variable(0, bound), source, bindings, refusals)
 
         then:
+        1 * ctx.isDeclared(source) >> true
+        0 * _
+
+        expect:
         result
         bindings[0].is(source)
         refusals.empty
@@ -174,7 +209,6 @@ class UnifierSpec extends Specification {
 
     def 'bindVariable refuses a groundable source its bound rejects, recording the refusal and binding nothing'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
         Subject subject = Mock()
         def refusal = Offer.refusal(subject, 'not an enum')
         PortType.Bound bound = { s, c -> Optional.of(refusal) }
@@ -185,8 +219,12 @@ class UnifierSpec extends Specification {
         def result = unifier.bindVariable(PortType.variable(0, bound), source, bindings, refusals)
 
         then:
+        1 * ctx.isDeclared(source) >> true
+        0 * _
+
+        expect:
         !result
-        bindings.isEmpty() // Map-typed: .empty resolves to a get('empty') key lookup, not isEmpty()
+        bindings == [:]
         refusals == [refusal]
     }
 
@@ -194,13 +232,13 @@ class UnifierSpec extends Specification {
 
     def 'isGroundable is true for a declared source, without asking whether it is an array'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> true
 
         when:
         def result = unifier.isGroundable(source)
 
         then:
-        0 * ctx.isArray(_)
+        1 * ctx.isDeclared(source) >> true
+        0 * _
 
         expect:
         result
@@ -208,20 +246,32 @@ class UnifierSpec extends Specification {
 
     def 'isGroundable is true for a non-declared array source'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> false
-        ctx.isArray(source) >> true
+
+        when:
+        def result = unifier.isGroundable(source)
+
+        then:
+        1 * ctx.isDeclared(source) >> false
+        1 * ctx.isArray(source) >> true
+        0 * _
 
         expect:
-        unifier.isGroundable(source)
+        result
     }
 
     def 'isGroundable is false for a source that is neither declared nor an array'() {
         Unifier unifier = new Unifier(ctx)
-        ctx.isDeclared(source) >> false
-        ctx.isArray(source) >> false
+
+        when:
+        def result = unifier.isGroundable(source)
+
+        then:
+        1 * ctx.isDeclared(source) >> false
+        1 * ctx.isArray(source) >> false
+        0 * _
 
         expect:
-        !unifier.isGroundable(source)
+        !result
     }
 
     // ---- unifyApp: guards short-circuit before any argument is unified ----------------------------------------
@@ -234,7 +284,7 @@ class UnifierSpec extends Specification {
 
         then:
         1 * ctx.isDeclared(source) >> false
-        0 * ctx.erasure(_)
+        0 * _
 
         expect:
         !result
@@ -245,7 +295,6 @@ class UnifierSpec extends Specification {
         TypeElement erasureElement = Mock()
         TypeMirror erasureType = Mock()
         TypeMirror sourceErasure = Mock()
-        erasureElement.asType() >> erasureType
         def template = PortType.app(erasureElement, [PortType.variable(0)])
 
         when:
@@ -254,9 +303,10 @@ class UnifierSpec extends Specification {
         then:
         1 * ctx.isDeclared(source) >> true
         1 * ctx.erasure(source) >> sourceErasure
+        1 * erasureElement.asType() >> erasureType
         1 * ctx.erasure(erasureType) >> erasureType
         1 * ctx.isSameType(sourceErasure, erasureType) >> false
-        0 * ctx.typeArgumentCount(_)
+        0 * _
 
         expect:
         !result
@@ -266,29 +316,30 @@ class UnifierSpec extends Specification {
         Unifier unifier = new Unifier(ctx)
         TypeElement erasureElement = Mock()
         TypeMirror erasureType = Mock()
-        erasureElement.asType() >> erasureType
-        ctx.isDeclared(source) >> true
-        ctx.erasure(source) >> erasureType
-        ctx.erasure(erasureType) >> erasureType
-        ctx.isSameType(erasureType, erasureType) >> true
-        ctx.typeArgumentCount(source) >> 2
         def template = PortType.app(erasureElement, [PortType.variable(0)])
 
         when:
         def result = unifier.unifyApp(template, source, [:], 0, [])
 
         then:
-        0 * ctx.typeArgument(_, _)
+        1 * ctx.isDeclared(source) >> true
+        1 * ctx.erasure(source) >> erasureType
+        1 * erasureElement.asType() >> erasureType
+        1 * ctx.erasure(erasureType) >> erasureType
+        1 * ctx.isSameType(erasureType, erasureType) >> true
+        1 * ctx.typeArgumentCount(source) >> 2
+        0 * _
 
         expect:
         !result
     }
 
     // ---- unifyApp: the arity-matching path recurses into unify per argument (self-recursion, isolated by Spy) ----
+    // matchesErasure is stubbed on the spy so each feature exercises only unifyApp's own recursion; its erasure and
+    // arity checks are covered by the two feature methods above, which run it for real.
 
     def 'unifyApp unifies a single-argument template by recursing into unify at depth + 1'() {
         TypeElement erasureElement = Mock()
-        TypeMirror erasureType = Mock()
         TypeMirror argType = Mock()
         TypeMirror argSource = Mock()
         Unifier unifier = Spy(constructorArgs: [ctx])
@@ -301,15 +352,9 @@ class UnifierSpec extends Specification {
         def result = unifier.unifyApp(template, source, bindings, 0, refusals)
 
         then:
-        1 * erasureElement.asType() >> erasureType
-        1 * ctx.isDeclared(source) >> true
-        1 * ctx.erasure(source) >> erasureType
-        1 * ctx.erasure(erasureType) >> erasureType
-        1 * ctx.isSameType(erasureType, erasureType) >> true
-        1 * ctx.typeArgumentCount(source) >> 1
+        1 * unifier.matchesErasure(template, source, ctx) >> true
         1 * ctx.typeArgument(source, 0) >> argSource
         1 * unifier.unify(argTemplate, argSource, bindings, 1, refusals) >> true
-        1 * unifier.matchesErasure(template, source, ctx)
         1 * unifier._
         0 * _
 
@@ -319,7 +364,6 @@ class UnifierSpec extends Specification {
 
     def 'unifyApp short-circuits on the first argument that fails to unify, never checking the rest'() {
         TypeElement erasureElement = Mock()
-        TypeMirror erasureType = Mock()
         TypeMirror firstArgSource = Mock()
         Unifier unifier = Spy(constructorArgs: [ctx])
         def firstTemplate = PortType.variable(0)
@@ -332,15 +376,9 @@ class UnifierSpec extends Specification {
         def result = unifier.unifyApp(template, source, bindings, 0, refusals)
 
         then:
-        1 * erasureElement.asType() >> erasureType
-        1 * ctx.isDeclared(source) >> true
-        1 * ctx.erasure(source) >> erasureType
-        1 * ctx.erasure(erasureType) >> erasureType
-        1 * ctx.isSameType(erasureType, erasureType) >> true
-        1 * ctx.typeArgumentCount(source) >> 2
+        1 * unifier.matchesErasure(template, source, ctx) >> true
         1 * ctx.typeArgument(source, 0) >> firstArgSource
         1 * unifier.unify(firstTemplate, firstArgSource, bindings, 1, refusals) >> false
-        1 * unifier.matchesErasure(template, source, ctx)
         1 * unifier._
         0 * _
 

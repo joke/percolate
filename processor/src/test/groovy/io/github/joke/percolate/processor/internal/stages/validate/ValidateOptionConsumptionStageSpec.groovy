@@ -116,7 +116,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     }
 
     def 'an input attached at a path with no bind (e.g. a method-level @MapEnum table) is never checked'() {
-        given: 'nothing lands at all, so a bound path\'s zone would ordinarily be flagged'
+        // nothing lands at all, so a bound path's zone would ordinarily be flagged
         def graph = new MapperGraph()
         def ctx = new MapperContext(mapperType)
         ctx.graph = graph
