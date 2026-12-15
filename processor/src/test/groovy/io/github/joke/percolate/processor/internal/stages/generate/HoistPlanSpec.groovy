@@ -148,7 +148,7 @@ class HoistPlanSpec extends Specification {
 
         then:
         1 * declared.asElement() >> element
-        1 * element.getSimpleName() >> simpleName
+        1 * element.simpleName >> simpleName
         1 * simpleName.toString() >> 'String'
         0 * _
 

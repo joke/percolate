@@ -15,6 +15,7 @@ import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
+import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Nullability
@@ -24,7 +25,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.annotation.processing.Filer
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
@@ -42,7 +42,7 @@ class GraphDumpWriterSpec extends Specification {
     TypeMirror STRING = Mock()
     MapperGraph graph = new MapperGraph()
     Scope scope = new HarnessScope('m()')
-    TypeElement mapperType = Stub()
+    TypeElement mapperType = Mock()
 
     def ctx = new MapperContext(mapperType)
 
@@ -54,7 +54,7 @@ class GraphDumpWriterSpec extends Specification {
         writer.dumpWithRefusals(ctx, 'plan', include, false)
 
         then:
-        1 * writer.dump(ctx, 'plan', { it.test(Stub(GraphVertex)) }, false, true)
+        1 * writer.dump(ctx, 'plan', { it.test(Stub(GraphVertex)) }, false, true) >> { }
         1 * writer._
         0 * _
     }
@@ -67,7 +67,7 @@ class GraphDumpWriterSpec extends Specification {
         writer.dump(ctx, 'full', include)
 
         then:
-        1 * writer.dump(ctx, 'full', _, false, false)
+        1 * writer.dump(ctx, 'full', { it.test(Stub(GraphVertex)) }, false, false) >> { }
         1 * writer._
         0 * _
     }
@@ -81,9 +81,8 @@ class GraphDumpWriterSpec extends Specification {
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        options.debugGraphs >> false
-        0 * filer._
-        0 * dotRenderer._
+        1 * options.debugGraphs >> false
+        0 * _
     }
 
     def 'an empty graph is skipped'() {
@@ -94,9 +93,8 @@ class GraphDumpWriterSpec extends Specification {
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        options.debugGraphs >> true
-        0 * filer._
-        0 * dotRenderer._
+        1 * options.debugGraphs >> true
+        0 * _
     }
 
     def 'a mapper already carrying an error is skipped'() {
@@ -109,26 +107,29 @@ class GraphDumpWriterSpec extends Specification {
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        options.debugGraphs >> true
-        0 * filer._
-        0 * dotRenderer._
+        1 * options.debugGraphs >> true
+        0 * _
     }
 
     def 'a satisfiable, non-empty graph is rendered and written through the Filer'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
-        seedOneVertex()
+        def root = seedOneVertex()
         ctx.graph = graph
         FileObject resource = Mock()
+        Name mapperName = Mock()
         def bytes = new ByteArrayOutputStream()
 
         when:
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        options.debugGraphs >> true
-        1 * dotRenderer.render(_, scope.encode(), _, false) >> 'digraph {}'
-        1 * filer.createResource(StandardLocation.SOURCE_OUTPUT, '', _, mapperType) >> resource
+        1 * options.debugGraphs >> true
+        1 * dotRenderer.render({ it.containsVertex(root) }, scope.encode(), { !it.test(root) }, false) >> 'digraph {}'
+        1 * filer.createResource(StandardLocation.SOURCE_OUTPUT, '', { it.endsWith('.full.dot') }, mapperType) >> resource
         1 * resource.openOutputStream() >> bytes
+        1 * mapperType.qualifiedName >> mapperName
+        1 * mapperName.toString() >> 'test.Mapper'
+        0 * _
 
         expect:
         bytes.toString('UTF-8') == 'digraph {}'
@@ -137,16 +138,20 @@ class GraphDumpWriterSpec extends Specification {
 
     def 'a Filer failure is reported as a transient warning, not propagated'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
-        seedOneVertex()
+        def root = seedOneVertex()
         ctx.graph = graph
+        Name mapperName = Mock()
 
         when:
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        options.debugGraphs >> true
-        1 * dotRenderer.render(_, _, _, false) >> 'digraph {}'
-        1 * filer.createResource(*_) >> { throw new IOException('disk full') }
+        1 * options.debugGraphs >> true
+        1 * dotRenderer.render({ it.containsVertex(root) }, scope.encode(), { !it.test(root) }, false) >> 'digraph {}'
+        1 * filer.createResource(StandardLocation.SOURCE_OUTPUT, '', { it.endsWith('.full.dot') }, mapperType) >> { throw new IOException('disk full') }
+        1 * mapperType.qualifiedName >> mapperName
+        1 * mapperName.toString() >> 'test.Mapper'
+        0 * _
 
         expect:
         ctx.diagnostics.size() == 1
@@ -162,21 +167,24 @@ class GraphDumpWriterSpec extends Specification {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
         def root = seedOneVertex()
         ctx.graph = graph
-        FileObject resource = Stub {
-            openOutputStream() >> new ByteArrayOutputStream()
-        }
-        boolean dimmedRoot = true
+        FileObject resource = Mock()
+        Name mapperName = Mock()
+        List<Boolean> dimmedRoots = []
 
         when:
         writer.dump(ctx, 'full', { true }, true, false)
 
         then:
-        options.debugGraphs >> true
-        1 * dotRenderer.render(_, _, _, false) >> { args -> dimmedRoot = args[2].test(root); 'digraph {}' }
-        1 * filer.createResource(*_) >> resource
+        1 * options.debugGraphs >> true
+        1 * dotRenderer.render({ it.containsVertex(root) }, scope.encode(), { dimmedRoots << it.test(root); true }, false) >> 'digraph {}'
+        1 * filer.createResource(StandardLocation.SOURCE_OUTPUT, '', { it.endsWith('.full.dot') }, mapperType) >> resource
+        1 * resource.openOutputStream() >> new ByteArrayOutputStream()
+        1 * mapperType.qualifiedName >> mapperName
+        1 * mapperName.toString() >> 'test.Mapper'
+        0 * _
 
         expect:
-        !dimmedRoot
+        dimmedRoots == [false]
     }
 
     def 'slice: keeps only vertices in-scope and passing the include predicate, with edges between kept vertices'() {
@@ -192,7 +200,12 @@ class GraphDumpWriterSpec extends Specification {
                 new AddValue(inScope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
                 Optional.empty(), [] as Set, []))
         def output = g.outputOf(op).get()
+
+        when:
         def sliced = dumpWriter.slice(g, inScope) { it != excluded }
+
+        then:
+        0 * _
 
         expect:
         sliced.vertexSet() == [kept, op, output] as Set
@@ -210,65 +223,121 @@ class GraphDumpWriterSpec extends Specification {
         g.valueFor(b, new SourceLocation(AccessPath.of('z')), STRING, Nullability.NON_NULL)
         def excluded = g.valueFor(a, new SourceLocation(AccessPath.of('excl')), STRING, Nullability.NON_NULL)
 
+        when:
+        def ordered = dumpWriter.orderedScopes(g) { it != excluded }
+
+        then:
+        0 * _
+
         expect:
-        dumpWriter.orderedScopes(g) { it != excluded } == [a, b]
+        ordered == [a, b]
     }
 
     def 'infixes: a lone method scope keeps its plain method name'() {
-        MethodScope m = new MethodScope(method('foo'))
+        MethodScope m = new MethodScope(FakeElements.method('foo', STRING))
+
+        when:
+        def infixes = dumpWriter.infixes([m])
+
+        then:
+        0 * _
 
         expect:
-        dumpWriter.infixes([m]) == [(m): 'foo']
+        infixes == [(m): 'foo']
     }
 
     def 'infixes: two method scopes sharing a name are disambiguated with -0/-1'() {
-        MethodScope a = new MethodScope(method('foo'))
-        MethodScope b = new MethodScope(method('foo'))
+        MethodScope a = new MethodScope(FakeElements.method('foo', STRING))
+        MethodScope b = new MethodScope(FakeElements.method('foo', STRING))
+
+        when:
+        def infixes = dumpWriter.infixes([a, b])
+
+        then:
+        0 * _
 
         expect:
-        dumpWriter.infixes([a, b]) == [(a): 'foo-0', (b): 'foo-1']
+        infixes == [(a): 'foo-0', (b): 'foo-1']
     }
 
     def 'infixesWithinGroup: a single-member group is not disambiguated'() {
-        MethodScope m = new MethodScope(method('bar'))
+        MethodScope m = new MethodScope(FakeElements.method('bar', STRING))
+
+        when:
+        def infixes = dumpWriter.infixesWithinGroup('bar', [m])
+
+        then:
+        0 * _
 
         expect:
-        dumpWriter.infixesWithinGroup('bar', [m]) == [(m): 'bar']
+        infixes == [(m): 'bar']
     }
 
     def 'baseInfix: a method scope is named after its method'() {
-        MethodScope m = new MethodScope(method('baz'))
+        MethodScope m = new MethodScope(FakeElements.method('baz', STRING))
+
+        when:
+        def base = dumpWriter.baseInfix(m)
+
+        then:
+        0 * _
 
         expect:
-        dumpWriter.baseInfix(m) == 'baz'
+        base == 'baz'
     }
 
     def 'baseInfix: a non-method scope is named after its enclosing method, suffixed -elem'() {
-        MethodScope enclosing = new MethodScope(method('outer'))
+        MethodScope enclosing = new MethodScope(FakeElements.method('outer', STRING))
         Scope child = childOf(enclosing)
 
+        when:
+        def base = dumpWriter.baseInfix(child)
+
+        then:
+        0 * _
+
         expect:
-        dumpWriter.baseInfix(child) == 'outer-elem'
+        base == 'outer-elem'
     }
 
     def 'enclosingMethodInfix: a method scope resolves to its own method name'() {
-        MethodScope m = new MethodScope(method('direct'))
+        MethodScope m = new MethodScope(FakeElements.method('direct', STRING))
+
+        when:
+        def infix = dumpWriter.enclosingMethodInfix(m)
+
+        then:
+        0 * _
 
         expect:
-        dumpWriter.enclosingMethodInfix(m) == 'direct'
+        infix == 'direct'
     }
 
     def 'enclosingMethodInfix: a scope with no method ancestor falls back to "scope"'() {
+        Scope rootless = new HarnessScope('rootless')
+
+        when:
+        def infix = dumpWriter.enclosingMethodInfix(rootless)
+
+        then:
+        0 * _
+
         expect:
-        dumpWriter.enclosingMethodInfix(new HarnessScope('rootless')) == 'scope'
+        infix == 'scope'
     }
 
     def 'enclosingMethodInfix: walks up through intermediate scopes to the enclosing method'() {
-        MethodScope enclosing = new MethodScope(method('walked'))
+        MethodScope enclosing = new MethodScope(FakeElements.method('walked', STRING))
         Scope grandchild = childOf(childOf(enclosing))
 
+        when:
+        def infix = dumpWriter.enclosingMethodInfix(grandchild)
+
+        then:
+        0 * _
+
         expect:
-        dumpWriter.enclosingMethodInfix(grandchild) == 'walked'
+        infix == 'walked'
     }
 
     /** A one-operation, one-source graph whose target {@code root} is reachable, returning it. */
@@ -281,13 +350,6 @@ class GraphDumpWriterSpec extends Specification {
                 new AddValue(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
                 Optional.empty(), [] as Set, []))
         root
-    }
-
-    private ExecutableElement method(final String name) {
-        Stub(ExecutableElement) {
-            getSimpleName() >> Stub(Name) { toString() >> name }
-            getParameters() >> []
-        }
     }
 
     /** A minimal non-method scope whose only role is to point at {@code parentScope}. */
