@@ -22,8 +22,10 @@ import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.model.MapperShape
+import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
+import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
@@ -34,7 +36,6 @@ import spock.lang.Tag
 
 import javax.lang.model.SourceVersion
 import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
@@ -49,23 +50,35 @@ import java.util.stream.Stream
 @Tag('unit')
 class BuildMethodBodiesSpec extends Specification {
 
-    def method = Mock(ExecutableElement)
+    ExecutableElement method = FakeElements.method('map', Mock(TypeMirror))
     ResolveCtx resolveCtx = Mock()
 
     def 'build returns no bodies when the shape is absent'() {
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.graph = Mock(MapperGraph)
 
+        when:
+        def result = engine().build(ctx)
+
+        then:
+        0 * _
+
         expect:
-        engine().build(ctx).bodies.empty
+        result.bodies.empty
     }
 
     def 'build returns no bodies when the graph is absent'() {
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
 
+        when:
+        def result = engine().build(ctx)
+
+        then:
+        0 * _
+
         expect:
-        engine().build(ctx).bodies.empty
+        result.bodies.empty
     }
 
     def 'build returns no bodies when the resolveCtx is absent'() {
@@ -73,13 +86,17 @@ class BuildMethodBodiesSpec extends Specification {
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
         ctx.graph = Mock(MapperGraph)
 
+        when:
+        def result = engine().build(ctx)
+
+        then:
+        0 * _
+
         expect:
-        engine().build(ctx).bodies.empty
+        result.bodies.empty
     }
 
     def 'build renders one body per abstract method when shape, graph, and resolveCtx are all present'() {
-        method.simpleName >> Stub(Name) { toString() >> 'map' }
-        method.parameters >> []
         def graph = new MapperGraph()
         def scope = new MethodScope(method)
         def root = graph.apply(new AddValue(scope, new TargetLocation(TargetPath.of('')), Mock(TypeMirror), Nullability.NON_NULL))
@@ -96,6 +113,9 @@ class BuildMethodBodiesSpec extends Specification {
         def result = engine().build(ctx)
 
         then:
+        0 * _
+
+        expect:
         result.bodies.size() == 1
         result.bodies[0].method.is(method)
         result.bodies[0].body.toString() == 'return x;\n'
@@ -169,8 +189,8 @@ class WalkSpec extends Specification {
         then:
         1 * value.loc >> loc
         1 * value.id() >> 'v1'
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('v1')
@@ -186,8 +206,8 @@ class WalkSpec extends Specification {
         then: 'a SourceLocation with an empty path falls through to the same failure as an unrecognised Location'
         2 * value.loc >> new SourceLocation(new AccessPath([]))
         1 * value.id() >> 'v1'
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('v1')
@@ -223,8 +243,8 @@ class WalkSpec extends Specification {
         then:
         1 * value.type >> Optional.empty()
         1 * value.id() >> 'v1'
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('v1')
@@ -236,8 +256,14 @@ class WalkSpec extends Specification {
         def walk = walk(new LocalStyle(false, true))
         Value value = Mock()
 
+        when:
+        def token = walk.typeToken(value)
+
+        then:
+        0 * _
+
         expect:
-        walk.typeToken(value).toString() == 'var'
+        token.toString() == 'var'
     }
 
     def 'typeToken renders the local type when useVar is not set'() {
@@ -260,7 +286,7 @@ class WalkSpec extends Specification {
     // ---- emitLocal: one hoisted declaration statement, isolated via Spy from renderInline/typeToken ----------------
 
     def 'emitLocal emits a final local when the style requires final'() {
-        def walk = Spy(BuildMethodBodies.Walk, constructorArgs: [graph, plan, hoist, memberPlan, new LocalStyle(true, false), typeNameRenderer, resolveCtx, sourceVersion,
+        BuildMethodBodies.Walk walk = Spy(constructorArgs: [graph, plan, hoist, memberPlan, new LocalStyle(true, false), typeNameRenderer, resolveCtx, sourceVersion,
                 new BodyRenderContextFactory()])
         Value value = Mock()
         def builder = CodeBlock.builder()
@@ -280,7 +306,7 @@ class WalkSpec extends Specification {
     }
 
     def 'emitLocal emits a non-final local when the style does not require final'() {
-        def walk = Spy(BuildMethodBodies.Walk, constructorArgs: [graph, plan, hoist, memberPlan, new LocalStyle(false, false), typeNameRenderer, resolveCtx, sourceVersion,
+        BuildMethodBodies.Walk walk = Spy(constructorArgs: [graph, plan, hoist, memberPlan, new LocalStyle(false, false), typeNameRenderer, resolveCtx, sourceVersion,
                 new BodyRenderContextFactory()])
         Value value = Mock()
         def builder = CodeBlock.builder()
@@ -322,7 +348,12 @@ class WalkSpec extends Specification {
         1 * walk.renderOperand(source1) >> CodeBlock.of('y')
         1 * operation.memberRequests >> []
         1 * operation.codegen >> codegen
-        1 * codegen.render { it.byGroupPosition(0).toString() == 'x' && it.byGroupPosition(1).toString() == 'y' } >> rendered
+        1 * codegen.render { IncomingValues values ->
+            verifyAll(values) {
+                byGroupPosition(0).toString() == 'x'
+                byGroupPosition(1).toString() == 'y'
+            }
+        } >> rendered
         1 * walk._
         0 * _
 
@@ -366,8 +397,8 @@ class WalkSpec extends Specification {
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'a') >> Optional.empty()
         1 * walk._
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('a')
@@ -572,9 +603,12 @@ class WalkSpec extends Specification {
         1 * source.type >> Optional.of(sourceType)
         1 * operation.memberRequests >> []
         1 * codegen.render { BodyRenderContext context ->
-            context.portType('value').is(sourceType) && context.resolveCtx().is(resolveCtx) &&
-                    context.sourceVersion() == sourceVersion &&
-                    context.single().toString() == 'x'
+            verifyAll(context) {
+                portType('value').is(sourceType)
+                resolveCtx().is(resolveCtx)
+                sourceVersion() == sourceVersion
+                single().toString() == 'x'
+            }
         } >> rendered
         1 * walk._
         0 * _

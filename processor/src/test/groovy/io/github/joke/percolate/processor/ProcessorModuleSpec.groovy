@@ -107,7 +107,6 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'nullabilityAnnotations returns the jspecify defaults when no custom annotations are configured'() {
-        given:
         def options = defaultOptions()
 
         expect:
@@ -115,7 +114,6 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'nullabilityAnnotations merges the custom nullable FQNs onto the defaults, keeping the marked/unmarked sets'() {
-        given:
         def options = defaultOptions(['com.example.Nullable'] as Set)
         def annotations = module.nullabilityAnnotations(options)
 
@@ -126,7 +124,6 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'nullabilityResolver returns the injected jspecify resolver'() {
-        given:
         JspecifyNullabilityResolver resolver = Mock()
 
         expect:
@@ -140,7 +137,6 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'discoverStages lists abstract-methods, mappings, then callable-methods in order'() {
-        given:
         DiscoverAbstractMethodsStage abstractMethods = Mock()
         DiscoverMappingsStage mappings = Mock()
         DiscoverCallableMethodsStage callableMethods = Mock()
@@ -150,7 +146,6 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'stages threads the discover stages, then validation, expansion, realisation, dumps and generation in order'() {
-        given:
         Stage discoverA = Mock()
         Stage discoverB = Mock()
         ValidateNoDuplicateTargetsStage noDuplicateTargets = Mock()
@@ -170,6 +165,9 @@ class ProcessorModuleSpec extends Specification {
                 realisation, generate)
 
         then:
+        0 * _
+
+        expect:
         stages == [
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
