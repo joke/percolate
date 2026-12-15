@@ -34,14 +34,27 @@ class ProtobufBuilderSpec extends Specification {
     TypeMirror builderType = Mock()
 
     def 'the protobuf convention prefixes the child with set'() {
+        when:
+        def name = protobufBuilder.setterName('name')
+        def email = protobufBuilder.setterName('emailAddress')
+
+        then:
+        0 * _
+
         expect:
-        protobufBuilder.setterName('name') == 'setName'
-        protobufBuilder.setterName('emailAddress') == 'setEmailAddress'
+        name == 'setName'
+        email == 'setEmailAddress'
     }
 
     def 'prefixed capitalises the child and appends it to the prefix'() {
+        when:
+        def actual = protobufBuilder.prefixed(prefix, child)
+
+        then:
+        0 * _
+
         expect:
-        protobufBuilder.prefixed(prefix, child) == expected
+        actual == expected
 
         where:
         prefix | child          | expected
@@ -53,69 +66,164 @@ class ProtobufBuilderSpec extends Specification {
     }
 
     def 'prefixed leaves the prefix alone for an empty child'() {
+        when:
+        def actual = protobufBuilder.prefixed('set', '')
+
+        then:
+        0 * _
+
         expect:
-        protobufBuilder.prefixed('set', '') == 'set'
+        actual == 'set'
     }
 
     def 'labelHead reads as the target followed by newBuilder'() {
-        targetElement.simpleName >> nameOf('Person')
+        when:
+        def label = protobufBuilder.labelHead(targetElement, builderElement)
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        0 * _
 
         expect:
-        protobufBuilder.labelHead(targetElement, builderElement) == 'Person.newBuilder'
+        label == 'Person.newBuilder'
     }
 
     def 'entryCall opens the chain with the static newBuilder factory'() {
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
+        Element enclosing = Mock()
+
+        when:
+        def call = protobufBuilder.entryCall(targetElement, builderElement)
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        0 * _
 
         expect:
-        protobufBuilder.entryCall(targetElement, builderElement).toString() == 'com.example.Person.newBuilder()'
+        call.toString() == 'com.example.Person.newBuilder()'
     }
 
     def 'builderFor finds the type the static newBuilder factory returns'() {
-        def entry = noArgMethod('newBuilder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> false
-        ctx.isStatic(entry) >> true
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        ExecutableElement entry = Mock()
+
+        when:
+        def builder = protobufBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('newBuilder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        0 * _
 
         expect:
-        protobufBuilder.builderFor(targetElement, ctx).get().is(builderElement)
+        builder.get().is(builderElement)
     }
 
     def 'builderFor ignores a fluent-style builder factory'() {
-        def entry = noArgMethod('builder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> false
-        ctx.isStatic(entry) >> true
+        ExecutableElement entry = Mock()
+
+        when:
+        def builder = protobufBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        0 * _
 
         expect:
-        protobufBuilder.builderFor(targetElement, ctx).empty
+        builder.empty
     }
 
     def 'setter resolves the declared child through its set-prefixed builder method'() {
-        def setName = singleArgMethod('setName', builderType)
-        def plainName = singleArgMethod('name', builderType)
-        ctx.membersOf(builderElement) >> { Stream.of(plainName, setName) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.isAssignable(builderType, builderType) >> true
+        ExecutableElement plainName = Mock()
+        ExecutableElement setName = Mock()
+        VariableElement nameParam = Mock()
+
+        when:
+        def method = protobufBuilder.setter(builderElement, 'name', ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(plainName, setName) }
+        1 * ctx.isMethod(plainName) >> true
+        1 * ctx.isPrivate(plainName) >> false
+        1 * plainName.simpleName >> nameOf('name')
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        1 * setName.simpleName >> nameOf('setName')
+        1 * setName.parameters >> [nameParam]
+        1 * setName.returnType >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        0 * _
 
         expect:
-        protobufBuilder.setter(builderElement, 'name', ctx).get().is(setName)
+        method.get().is(setName)
     }
 
     def 'emits one operation whose ports carry the declared child names, not the setter names'() {
-        stubWholeBuilder(['name', 'age'])
-        ctx.option('percolate.construction.preference') >> Optional.of('builder')
+        ExecutableElement build = Mock()
+        ExecutableElement setName = Mock()
+        ExecutableElement setAge = Mock()
+        ExecutableElement entry = Mock()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror ageType = Mock()
 
+        when:
         def specs = protobufBuilder.expand(Demands.assembling(targetType, ['name', 'age'] as Set), ctx)*.spec
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('newBuilder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        3 * ctx.membersOf(builderElement) >> { Stream.of(build, setName, setAge) }
+        3 * ctx.isMethod(build) >> true
+        3 * ctx.isPrivate(build) >> false
+        3 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        2 * ctx.isMethod(setName) >> true
+        2 * ctx.isPrivate(setName) >> false
+        3 * setName.simpleName >> nameOf('setName')
+        2 * setName.parameters >> [nameParam]
+        1 * setName.returnType >> builderType
+        1 * ctx.isMethod(setAge) >> true
+        1 * ctx.isPrivate(setAge) >> false
+        2 * setAge.simpleName >> nameOf('setAge')
+        2 * setAge.parameters >> [ageParam]
+        1 * setAge.returnType >> builderType
+        4 * ctx.erasure(builderType) >> builderType
+        2 * builderElement.asType() >> builderType
+        2 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameParam.asType() >> nameType
+        1 * ageParam.asType() >> ageType
+        1 * targetElement.simpleName >> nameOf('Person')
+        1 * nameType.kind
+        1 * nameType.toString() >> 'String'
+        1 * ageType.toString() >> 'String'
+        1 * ageType.kind
+        1 * ctx.option('percolate.construction.preference') >> Optional.of('builder')
+        0 * _
 
         expect:
         specs.size() == 1
@@ -127,11 +235,52 @@ class ProtobufBuilderSpec extends Specification {
     }
 
     def 'renders the set-prefixed chain'() {
-        stubWholeBuilder(['name'])
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement build = Mock()
+        ExecutableElement setName = Mock()
+        ExecutableElement entry = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
+        Element enclosing = Mock()
 
+        when:
         def spec = protobufBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec.first()
         def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('newBuilder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        2 * ctx.membersOf(builderElement) >> { Stream.of(build, setName) }
+        2 * ctx.isMethod(build) >> true
+        2 * ctx.isPrivate(build) >> false
+        2 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        1 * ctx.isMethod(setName) >> true
+        1 * ctx.isPrivate(setName) >> false
+        2 * setName.simpleName >> nameOf('setName')
+        2 * setName.parameters >> [nameParam]
+        1 * setName.returnType >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameParam.asType() >> nameType
+        2 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * nameType.kind
+        1 * nameType.toString() >> 'String'
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
         rendered.contains('com.example.Person.newBuilder()')
@@ -145,48 +294,5 @@ class ProtobufBuilderSpec extends Specification {
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
-    }
-
-    private void stubWholeBuilder(final List<String> children) {
-        def entry = noArgMethod('newBuilder', builderType)
-        def build = noArgMethod('build', targetType)
-        def setters = children.collect { singleArgMethod(protobufBuilder.setterName(it), builderType) }
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
-        ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.membersOf(builderElement) >> { Stream.of(([build] + setters) as ExecutableElement[]) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.isStatic(entry) >> true
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(targetType, targetType) >> true
-        ctx.isAssignable(builderType, builderType) >> true
-    }
-
-    private ExecutableElement noArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        method.simpleName >> nameOf(name)
-        method.parameters >> []
-        method.returnType >> returns
-        method
-    }
-
-    private ExecutableElement singleArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        VariableElement param = Mock()
-        TypeMirror paramType = Mock()
-        paramType.toString() >> 'String'
-        param.simpleName >> nameOf(name)
-        param.asType() >> paramType
-        method.simpleName >> nameOf(name)
-        method.parameters >> [param]
-        method.returnType >> returns
-        method
     }
 }
