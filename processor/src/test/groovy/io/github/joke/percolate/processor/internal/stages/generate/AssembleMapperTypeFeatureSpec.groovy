@@ -51,13 +51,17 @@ class AssembleMapperTypeFeatureSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(CLASS_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
-        def source = sourceOf(compilation, 'examples.assemble.ClassMapperImpl')
-        source.contains('package examples.assemble;')
-        source.contains('public class ClassMapperImpl extends ClassMapper')
-        source.contains('@Generated')
-        source.contains('public ClassMapperImpl()')
-        source.contains('public Target map(Source in)')
+        with(sourceOf(compilation, 'examples.assemble.ClassMapperImpl')) {
+            contains('package examples.assemble;')
+            contains('public class ClassMapperImpl extends ClassMapper')
+            contains('@Generated')
+            contains('public ClassMapperImpl()')
+            contains('public Target map(Source in)')
+        }
     }
 
     private static String sourceOf(final Compilation compilation, final String qualifiedName) {

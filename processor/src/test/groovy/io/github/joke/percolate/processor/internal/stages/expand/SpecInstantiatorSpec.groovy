@@ -155,10 +155,10 @@ class SpecInstantiatorSpec extends Specification {
         SpecInstantiator instantiator = Spy(constructorArgs: [ctx])
         def inTemplate = PortType.variable(0)
         def outTemplate = PortType.variable(1)
-        def elementIn = Mock(TypeMirror)
-        def elementOut = Mock(TypeMirror)
-        def groundedIn = Mock(TypeMirror)
-        def groundedOut = Mock(TypeMirror)
+        TypeMirror elementIn = Mock()
+        TypeMirror elementOut = Mock()
+        TypeMirror groundedIn = Mock()
+        TypeMirror groundedOut = Mock()
         def child = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE, inTemplate, outTemplate)
         def bindings = [:]
 
@@ -229,6 +229,7 @@ class SpecInstantiatorSpec extends Specification {
 
         then:
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message == "Ungrounded type variable while instantiating: ${template}".toString()
@@ -237,11 +238,17 @@ class SpecInstantiatorSpec extends Specification {
     def 'ground an App template with no arguments builds the declared type with no arguments'() {
         SpecInstantiator instantiator = new SpecInstantiator(ctx)
         TypeElement erasureElement = Mock()
-        ctx.declaredType(erasureElement) >> outputType
         def template = PortType.app(erasureElement, [])
 
+        when:
+        def grounded = instantiator.ground(template, [:])
+
+        then:
+        1 * ctx.declaredType(erasureElement) >> outputType
+        0 * _
+
         expect:
-        instantiator.ground(template, [:]).is(outputType)
+        grounded.is(outputType)
     }
 
     def 'ground an App template recurses into each argument via ground before building the declared type'() {
@@ -249,8 +256,8 @@ class SpecInstantiatorSpec extends Specification {
         SpecInstantiator instantiator = Spy(constructorArgs: [ctx])
         def argTemplate0 = PortType.variable(0)
         def argTemplate1 = PortType.variable(1)
-        def argType0 = Mock(TypeMirror)
-        def argType1 = Mock(TypeMirror)
+        TypeMirror argType0 = Mock()
+        TypeMirror argType1 = Mock()
         def template = PortType.app(erasureElement, [argTemplate0, argTemplate1])
         def bindings = [:]
 
