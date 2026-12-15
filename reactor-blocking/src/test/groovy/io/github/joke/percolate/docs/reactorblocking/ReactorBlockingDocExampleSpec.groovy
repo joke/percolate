@@ -54,6 +54,9 @@ class ReactorBlockingDocExampleSpec extends Specification {
         Compilation compilation = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], DTO, DAO, MAPPER)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
         def generated = compilation.generatedSourceFile('examples.reactorblocking.PersonMapperImpl')
         generated.present
