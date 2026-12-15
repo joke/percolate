@@ -19,6 +19,7 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVisitor
 import java.util.stream.Stream
 
 /**
@@ -43,24 +44,84 @@ class FluentBuilderSpec extends Specification {
     TypeMirror builderType = Mock()
 
     def 'emits no operation when the target type is not DECLARED'() {
-        ctx.asTypeElement(targetType) >> Optional.empty()
+        when:
+        def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        0 * _
 
         expect:
-        fluentBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a leaf demand (no declared children) is never assembled through a builder'() {
-        ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        when:
+        def specs = fluentBuilder.expand(Demands.forTarget(targetType), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        0 * _
 
         expect:
-        fluentBuilder.expand(Demands.forTarget(targetType), ctx).toList().empty
+        specs.empty
     }
 
     def 'emits one n-ary operation whose sub-target ports are the declared children, in declared order'() {
-        stubWholeBuilder(['name', 'age'])
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement entry = noArgMethod()
+        ExecutableElement build = noArgMethod()
+        ExecutableElement nameSetter = singleArgMethod()
+        ExecutableElement ageSetter = singleArgMethod()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror ageType = Mock()
+        Element enclosing = Mock()
 
+        when:
         def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name', 'age'] as Set), ctx)*.spec
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        3 * ctx.membersOf(builderElement) >> { Stream.of(build, nameSetter, ageSetter) }
+        3 * ctx.isMethod(build) >> true
+        3 * ctx.isPrivate(build) >> false
+        3 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        2 * ctx.isMethod(nameSetter) >> true
+        2 * ctx.isPrivate(nameSetter) >> false
+        3 * nameSetter.simpleName >> nameOf('name')
+        2 * nameSetter.parameters >> [nameParam]
+        1 * nameSetter.returnType >> builderType
+        4 * ctx.erasure(builderType) >> builderType
+        2 * builderElement.asType() >> builderType
+        2 * ctx.isAssignable(builderType, builderType) >> true
+        1 * ctx.isMethod(ageSetter) >> true
+        1 * ctx.isPrivate(ageSetter) >> false
+        2 * ageSetter.simpleName >> nameOf('age')
+        2 * ageSetter.parameters >> [ageParam]
+        1 * ageSetter.returnType >> builderType
+        1 * nameParam.asType() >> nameType
+        1 * ageParam.asType() >> ageType
+        1 * nameType.kind
+        1 * nameType.toString() >> 'String'
+        1 * ageType.kind
+        1 * ageType.toString() >> 'String'
+        1 * targetElement.simpleName >> nameOf('Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
         specs.size() == 1
@@ -78,11 +139,52 @@ class FluentBuilderSpec extends Specification {
     }
 
     def 'renders one chained expression carrying a wrap marker at every continuation'() {
-        stubWholeBuilder(['name'])
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement entry = noArgMethod()
+        ExecutableElement build = noArgMethod()
+        ExecutableElement nameSetter = singleArgMethod()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
+        Element enclosing = Mock()
 
+        when:
         def spec = fluentBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec.first()
         def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        2 * ctx.membersOf(builderElement) >> { Stream.of(build, nameSetter) }
+        2 * ctx.isMethod(build) >> true
+        2 * ctx.isPrivate(build) >> false
+        2 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        1 * ctx.isMethod(nameSetter) >> true
+        1 * ctx.isPrivate(nameSetter) >> false
+        2 * nameSetter.simpleName >> nameOf('name')
+        2 * nameSetter.parameters >> [nameParam]
+        1 * nameSetter.returnType >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameParam.asType() >> nameType
+        1 * nameType.kind
+        1 * nameType.toString() >> 'String'
+        2 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
         rendered.contains('com.example.Person.builder()')
@@ -93,266 +195,485 @@ class FluentBuilderSpec extends Specification {
     // ---- the containment gate ------------------------------------------------------------------------------
 
     def 'setters matches when the declared children are a strict subset of the builder setters'() {
-        stubSetters(['name', 'age', 'email'])
+        ExecutableElement build = noArgMethod()
+        ExecutableElement nameSetter = singleArgMethod()
+        ExecutableElement ageSetter = singleArgMethod()
+        ExecutableElement emailSetter = singleArgMethod()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+
+        when:
+        def matched = fluentBuilder.setters(builderElement, ['name', 'age'], ctx).get()
+
+        then:
+        2 * ctx.membersOf(builderElement) >> { Stream.of(build, nameSetter, ageSetter, emailSetter) }
+        2 * ctx.isMethod(build) >> true
+        2 * ctx.isPrivate(build) >> false
+        2 * build.simpleName >> nameOf('build')
+        2 * ctx.isMethod(nameSetter) >> true
+        2 * ctx.isPrivate(nameSetter) >> false
+        1 * nameSetter.simpleName >> nameOf('name')
+        1 * nameSetter.parameters >> [nameParam]
+        1 * nameSetter.returnType >> builderType
+        1 * ctx.isMethod(ageSetter) >> true
+        1 * ctx.isPrivate(ageSetter) >> false
+        1 * ageSetter.simpleName >> nameOf('age')
+        1 * ageSetter.parameters >> [ageParam]
+        1 * ageSetter.returnType >> builderType
+        4 * ctx.erasure(builderType) >> builderType
+        2 * builderElement.asType() >> builderType
+        2 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameSetter.simpleName >> nameOf('name')
+        0 * _
 
         expect:
-        fluentBuilder.setters(builderElement, ['name', 'age'], ctx).get()*.simpleName*.toString() == ['name', 'age']
+        matched == [nameSetter, ageSetter]
     }
 
     def 'setters yields nothing when a declared child has no matching setter'() {
-        stubSetters(['name'])
+        ExecutableElement build = noArgMethod()
+        ExecutableElement nameSetter = singleArgMethod()
+        VariableElement nameParam = Mock()
+
+        when:
+        def matched = fluentBuilder.setters(builderElement, ['name', 'nickname'], ctx)
+
+        then:
+        2 * ctx.membersOf(builderElement) >> { Stream.of(build, nameSetter) }
+        2 * ctx.isMethod(build) >> true
+        2 * ctx.isPrivate(build) >> false
+        2 * build.simpleName >> nameOf('build')
+        2 * ctx.isMethod(nameSetter) >> true
+        2 * ctx.isPrivate(nameSetter) >> false
+        1 * nameSetter.simpleName >> nameOf('name')
+        1 * nameSetter.parameters >> [nameParam]
+        1 * nameSetter.returnType >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameSetter.simpleName >> nameOf('name')
+        0 * _
 
         expect:
-        fluentBuilder.setters(builderElement, ['name', 'nickname'], ctx).empty
+        matched.empty
     }
 
     def 'setter rejects a method that does not return the builder'() {
-        def notFluent = singleArgMethod('name', targetType)
-        ctx.membersOf(builderElement) >> { Stream.of(notFluent) }
-        ctx.isMethod(notFluent) >> true
-        ctx.isPrivate(notFluent) >> false
-        builderElement.asType() >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.erasure(builderType) >> builderType
-        ctx.isAssignable(targetType, builderType) >> false
+        ExecutableElement notFluent = singleArgMethod()
+        VariableElement param = Mock()
+
+        when:
+        def found = fluentBuilder.setter(builderElement, 'name', ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(notFluent) }
+        1 * ctx.isMethod(notFluent) >> true
+        1 * ctx.isPrivate(notFluent) >> false
+        1 * notFluent.simpleName >> nameOf('name')
+        1 * notFluent.parameters >> [param]
+        1 * notFluent.returnType >> targetType
+        1 * ctx.erasure(targetType) >> targetType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.erasure(builderType) >> builderType
+        1 * ctx.isAssignable(targetType, builderType) >> false
+        0 * _
 
         expect:
-        fluentBuilder.setter(builderElement, 'name', ctx).empty
+        found.empty
     }
 
     def 'returnsBuilder compares the erased setter return against the erased builder'() {
+        ExecutableElement setter = singleArgMethod()
         TypeMirror setterReturn = Mock()
         TypeMirror erased = Mock()
-        def setter = singleArgMethod('name', setterReturn)
-        builderElement.asType() >> builderType
-        ctx.erasure(setterReturn) >> erased
-        ctx.erasure(builderType) >> erased
-        ctx.isAssignable(erased, erased) >> true
-        ctx.isAssignable(setterReturn, erased) >> false
+
+        when:
+        def fluent = fluentBuilder.returnsBuilder(setter, builderElement, ctx)
+
+        then:
+        1 * setter.returnType >> setterReturn
+        1 * ctx.erasure(setterReturn) >> erased
+        1 * builderElement.asType() >> builderType
+        1 * ctx.erasure(builderType) >> erased
+        1 * ctx.isAssignable(erased, erased) >> true
+        0 * _
 
         expect:
-        fluentBuilder.returnsBuilder(setter, builderElement, ctx)
+        fluent
     }
 
     // ---- entry point and terminal build() ---------------------------------------------------------------------
 
     def 'builderFor yields the type the static builder() factory returns'() {
-        def entry = noArgMethod('builder', builderType)
-        def other = noArgMethod('toString', targetType)
-        ctx.membersOf(targetElement) >> { Stream.of(other, entry) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.isStatic(entry) >> true
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        ExecutableElement entry = noArgMethod()
+        ExecutableElement other = noArgMethod()
+
+        when:
+        def found = fluentBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(other, entry) }
+        1 * ctx.isMethod(other) >> true
+        1 * ctx.isPrivate(other) >> false
+        1 * other.simpleName >> nameOf('toString')
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        0 * _
 
         expect:
-        fluentBuilder.builderFor(targetElement, ctx).get().is(builderElement)
+        found.get().is(builderElement)
     }
 
     def 'builderFor yields nothing when the factory is not static'() {
-        def entry = noArgMethod('builder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> false
-        ctx.isStatic(entry) >> false
+        ExecutableElement entry = noArgMethod()
+
+        when:
+        def found = fluentBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> false
+        0 * _
 
         expect:
-        fluentBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'builderFor yields nothing when the factory is private'() {
-        def entry = noArgMethod('builder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> true
+        ExecutableElement entry = noArgMethod()
+
+        when:
+        def found = fluentBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> true
+        0 * _
 
         expect:
-        fluentBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'builderFor yields nothing when no member carries the factory name'() {
-        def other = noArgMethod('toString', targetType)
-        ctx.membersOf(targetElement) >> { Stream.of(other) }
-        ctx.isMethod(other) >> true
-        ctx.isPrivate(other) >> false
-        ctx.isStatic(other) >> true
+        ExecutableElement other = noArgMethod()
+
+        when:
+        def found = fluentBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(other) }
+        1 * ctx.isMethod(other) >> true
+        1 * ctx.isPrivate(other) >> false
+        1 * other.simpleName >> nameOf('toString')
+        0 * _
 
         expect:
-        fluentBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'builderFor yields nothing when the returned builder type is private'() {
-        def entry = noArgMethod('builder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> false
-        ctx.isStatic(entry) >> true
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        ctx.isPrivate(builderElement) >> true
+        ExecutableElement entry = noArgMethod()
+
+        when:
+        def found = fluentBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> true
+        0 * _
 
         expect:
-        fluentBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'hasBuild compares the erased build return against the erased target'() {
+        ExecutableElement other = noArgMethod()
+        ExecutableElement build = noArgMethod()
         TypeMirror buildReturn = Mock()
         TypeMirror erased = Mock()
-        def build = noArgMethod('build', buildReturn)
-        def other = noArgMethod('toString', targetType)
-        ctx.membersOf(builderElement) >> { Stream.of(other, build) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.erasure(buildReturn) >> erased
-        ctx.erasure(targetType) >> erased
-        ctx.isAssignable(erased, erased) >> true
-        ctx.isAssignable(buildReturn, erased) >> false
+
+        when:
+        def hasBuild = fluentBuilder.hasBuild(builderElement, targetType, ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(other, build) }
+        1 * ctx.isMethod(other) >> true
+        1 * ctx.isPrivate(other) >> false
+        1 * other.simpleName >> nameOf('toString')
+        1 * ctx.isMethod(build) >> true
+        1 * ctx.isPrivate(build) >> false
+        1 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> buildReturn
+        1 * ctx.erasure(buildReturn) >> erased
+        1 * ctx.erasure(targetType) >> erased
+        1 * ctx.isAssignable(erased, erased) >> true
+        0 * _
 
         expect:
-        fluentBuilder.hasBuild(builderElement, targetType, ctx)
+        hasBuild
     }
 
     def 'hasBuild is false when an assignable method is not named build'() {
-        def other = noArgMethod('toString', targetType)
-        ctx.membersOf(builderElement) >> { Stream.of(other) }
-        ctx.isMethod(other) >> true
-        ctx.isPrivate(other) >> false
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(targetType, targetType) >> true
+        ExecutableElement other = noArgMethod()
+
+        when:
+        def hasBuild = fluentBuilder.hasBuild(builderElement, targetType, ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(other) }
+        1 * ctx.isMethod(other) >> true
+        1 * ctx.isPrivate(other) >> false
+        1 * other.simpleName >> nameOf('toString')
+        0 * _
 
         expect:
-        !fluentBuilder.hasBuild(builderElement, targetType, ctx)
+        !hasBuild
     }
 
     def 'hasBuild is false when build() does not produce the target'() {
-        def build = noArgMethod('build', builderType)
-        ctx.membersOf(builderElement) >> { Stream.of(build) }
-        ctx.isMethod(build) >> true
-        ctx.isPrivate(build) >> false
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(builderType, targetType) >> false
+        ExecutableElement build = noArgMethod()
+
+        when:
+        def hasBuild = fluentBuilder.hasBuild(builderElement, targetType, ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(build) }
+        1 * ctx.isMethod(build) >> true
+        1 * ctx.isPrivate(build) >> false
+        1 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> builderType
+        1 * ctx.erasure(builderType) >> builderType
+        1 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(builderType, targetType) >> false
+        0 * _
 
         expect:
-        !fluentBuilder.hasBuild(builderElement, targetType, ctx)
+        !hasBuild
     }
 
     def 'offer yields nothing when the builder has no build() producing the target, though its setters match'() {
-        ProduceDemand demand = Stub()
-        demand.nullnessOf(_ as TypeMirror, _ as Element) >> Nullability.NON_NULL
-        def entry = noArgMethod('builder', builderType)
-        def build = noArgMethod('build', builderType)
-        def nameSetter = singleArgMethod('name', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.membersOf(builderElement) >> { Stream.of(build, nameSetter) }
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.isStatic(entry) >> true
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(builderType, targetType) >> false
-        ctx.isAssignable(builderType, builderType) >> true
+        ProduceDemand demand = Mock()
+        ExecutableElement entry = noArgMethod()
+        ExecutableElement build = noArgMethod()
+
+        when:
+        def offered = fluentBuilder.offer(targetType, targetElement, ['name'], demand, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        1 * ctx.membersOf(builderElement) >> { Stream.of(build) }
+        1 * ctx.isMethod(build) >> true
+        1 * ctx.isPrivate(build) >> false
+        1 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> builderType
+        1 * ctx.erasure(builderType) >> builderType
+        1 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(builderType, targetType) >> false
+        0 * _
 
         expect:
-        fluentBuilder.offer(targetType, targetElement, ['name'], demand, ctx).empty
+        offered.empty
     }
 
     // ---- member matching helpers, each exercised directly -----------------------------------------------------
 
     def 'methodNamed yields nothing for a member that is not a method'() {
-        Element member = Stub()
-        ctx.isMethod(member) >> false
+        Element member = Mock()
+
+        when:
+        def found = fluentBuilder.methodNamed(member, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> false
+        0 * _
 
         expect:
-        fluentBuilder.methodNamed(member, 'builder', ctx).empty
+        found.empty
     }
 
     def 'methodNamed yields nothing for a private method'() {
-        def method = noArgMethod('builder', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> true
+        ExecutableElement method = noArgMethod()
+
+        when:
+        def found = fluentBuilder.methodNamed(method, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> true
+        0 * _
 
         expect:
-        fluentBuilder.methodNamed(method, 'builder', ctx).empty
+        found.empty
     }
 
     def 'methodNamed yields nothing when the name differs'() {
-        def method = noArgMethod('newBuilder', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = noArgMethod()
+
+        when:
+        def found = fluentBuilder.methodNamed(method, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('newBuilder')
+        0 * _
 
         expect:
-        fluentBuilder.methodNamed(method, 'builder', ctx).empty
+        found.empty
     }
 
     def 'methodNamed yields the method when it is a non-private match'() {
-        def method = noArgMethod('builder', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = noArgMethod()
+
+        when:
+        def found = fluentBuilder.methodNamed(method, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('builder')
+        0 * _
 
         expect:
-        fluentBuilder.methodNamed(method, 'builder', ctx).get().is(method)
+        found.get().is(method)
     }
 
     def 'noArgMethodNamed rejects a method that takes parameters'() {
-        def method = singleArgMethod('builder', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = singleArgMethod()
+
+        when:
+        def found = fluentBuilder.noArgMethodNamed(method, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('builder')
+        1 * method.parameters >> [Mock(VariableElement)]
+        0 * _
 
         expect:
-        fluentBuilder.noArgMethodNamed(method, 'builder', ctx).empty
+        found.empty
     }
 
     def 'noArgMethodNamed accepts a zero-parameter match'() {
-        def method = noArgMethod('builder', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = noArgMethod()
+
+        when:
+        def found = fluentBuilder.noArgMethodNamed(method, 'builder', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('builder')
+        1 * method.parameters >> []
+        0 * _
 
         expect:
-        fluentBuilder.noArgMethodNamed(method, 'builder', ctx).get().is(method)
+        found.get().is(method)
     }
 
     def 'singleArgMethodNamed rejects a zero-parameter method'() {
-        def method = noArgMethod('name', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = noArgMethod()
+
+        when:
+        def found = fluentBuilder.singleArgMethodNamed(method, 'name', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('name')
+        1 * method.parameters >> []
+        0 * _
 
         expect:
-        fluentBuilder.singleArgMethodNamed(method, 'name', ctx).empty
+        found.empty
     }
 
     def 'singleArgMethodNamed accepts a one-parameter match'() {
-        def method = singleArgMethod('name', builderType)
-        ctx.isMethod(method) >> true
-        ctx.isPrivate(method) >> false
+        ExecutableElement method = singleArgMethod()
+
+        when:
+        def found = fluentBuilder.singleArgMethodNamed(method, 'name', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * ctx.isPrivate(method) >> false
+        1 * method.simpleName >> nameOf('name')
+        1 * method.parameters >> [Mock(VariableElement)]
+        0 * _
 
         expect:
-        fluentBuilder.singleArgMethodNamed(method, 'name', ctx).get().is(method)
+        found.get().is(method)
     }
 
     // ---- the fluent convention's own axes ---------------------------------------------------------------------
 
     def 'the fluent convention names the setter after the child itself'() {
+        when:
+        def name = fluentBuilder.setterName('name')
+
+        then:
+        0 * _
+
         expect:
-        fluentBuilder.setterName('name') == 'name'
+        name == 'name'
     }
 
     def 'labelHead reads as the target followed by its factory'() {
-        targetElement.simpleName >> nameOf('Person')
+        when:
+        def head = fluentBuilder.labelHead(targetElement, builderElement)
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        0 * _
 
         expect:
-        fluentBuilder.labelHead(targetElement, builderElement) == 'Person.builder'
+        head == 'Person.builder'
     }
 
     def 'entryCall opens the chain with the static factory on the target'() {
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
+        Element enclosing = Mock()
+
+        when:
+        def call = fluentBuilder.entryCall(targetElement, builderElement).toString()
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        0 * _
 
         expect:
-        fluentBuilder.entryCall(targetElement, builderElement).toString() == 'com.example.Person.builder()'
+        call == 'com.example.Person.builder()'
     }
 
     // ---- weight: priced inverse to ConstructorCall ------------------------------------------------------------
@@ -384,18 +705,17 @@ class FluentBuilderSpec extends Specification {
     // ---- port typing ------------------------------------------------------------------------------------------
 
     def 'port is named after the declared child and typed from the setter parameter'() {
-        TypeMirror paramType = Stub()
-        VariableElement param = Stub()
+        TypeMirror paramType = Mock()
+        VariableElement param = Mock()
         ProduceDemand demand = Mock()
-        ExecutableElement setter = Stub()
-        setter.parameters >> [param]
-        setter.simpleName >> nameOf('setName')
-        param.asType() >> paramType
+        ExecutableElement setter = Mock()
 
         when:
         def port = fluentBuilder.port('name', setter, demand)
 
         then:
+        1 * setter.parameters >> [param]
+        1 * param.asType() >> paramType
         1 * demand.nullnessOf(paramType, param) >> Nullability.NULLABLE
         0 * _
 
@@ -406,13 +726,28 @@ class FluentBuilderSpec extends Specification {
     }
 
     def 'ports pairs each declared child with the setter matched for it, by position'() {
-        ProduceDemand demand = Stub()
-        demand.nullnessOf(_ as TypeMirror, _ as Element) >> Nullability.NON_NULL
-        def nameSetter = singleArgMethod('setName', builderType)
-        def ageSetter = singleArgMethod('setAge', builderType)
+        ProduceDemand demand = Mock()
+        ExecutableElement nameSetter = singleArgMethod()
+        ExecutableElement ageSetter = singleArgMethod()
+        VariableElement nameParam = Mock()
+        VariableElement ageParam = Mock()
+        TypeMirror nameType = Mock()
+        TypeMirror ageType = Mock()
+
+        when:
+        def ports = fluentBuilder.ports(['name', 'age'], [nameSetter, ageSetter], demand)
+
+        then:
+        1 * nameSetter.parameters >> [nameParam]
+        1 * ageSetter.parameters >> [ageParam]
+        1 * nameParam.asType() >> nameType
+        1 * ageParam.asType() >> ageType
+        1 * demand.nullnessOf(nameType, nameParam) >> Nullability.NON_NULL
+        1 * demand.nullnessOf(ageType, ageParam) >> Nullability.NON_NULL
+        0 * _
 
         expect:
-        fluentBuilder.ports(['name', 'age'], [nameSetter, ageSetter], demand)*.name == ['name', 'age']
+        ports*.name == ['name', 'age']
     }
 
     /** An {@link IncomingValues} resolving each port by its slot name, as an assembly operation does. */
@@ -424,58 +759,11 @@ class FluentBuilderSpec extends Specification {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
-    /** Stubs the seam end to end: a Person with a static builder() carrying build() and one setter per child. */
-    private void stubWholeBuilder(final List<String> children) {
-        def entry = noArgMethod('builder', builderType)
-        def build = noArgMethod('build', targetType)
-        def setters = children.collect { singleArgMethod(it, builderType) }
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
-        ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.membersOf(builderElement) >> { Stream.of(([build] + setters) as ExecutableElement[]) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.isStatic(entry) >> true
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(targetType, targetType) >> true
-        ctx.isAssignable(builderType, builderType) >> true
+    private ExecutableElement noArgMethod() {
+        Mock(ExecutableElement)
     }
 
-    /** Stubs a builder exposing exactly the named single-argument, self-returning setters. */
-    private void stubSetters(final List<String> names) {
-        def setters = names.collect { singleArgMethod(it, builderType) }
-        ctx.membersOf(builderElement) >> { Stream.of(setters as ExecutableElement[]) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.isAssignable(builderType, builderType) >> true
-    }
-
-    private ExecutableElement noArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        method.simpleName >> nameOf(name)
-        method.parameters >> []
-        method.returnType >> returns
-        method
-    }
-
-    private ExecutableElement singleArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        VariableElement param = Mock()
-        TypeMirror paramType = Mock()
-        paramType.toString() >> 'String'
-        param.simpleName >> nameOf(name)
-        param.asType() >> paramType
-        method.simpleName >> nameOf(name)
-        method.parameters >> [param]
-        method.returnType >> returns
-        method
+    private ExecutableElement singleArgMethod() {
+        Mock(ExecutableElement)
     }
 }
