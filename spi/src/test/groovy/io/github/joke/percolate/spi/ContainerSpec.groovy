@@ -75,6 +75,9 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq().expand(demand(streamOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         def iterate = specs[0]
         iterate.childScope.empty
@@ -89,7 +92,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestSeq().expand(demand(listOfString), ctx)*.spec
 
-        then: 'a plain collect Stream<String> -> List<String>'
+        then:
+        0 * _
+
+        expect: 'a plain collect Stream<String> -> List<String>'
         def collect = specs.find { ctx.isSameType(it.ports[0].type, streamOfString) }
         collect != null
         collect.childScope.empty
@@ -112,6 +118,9 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq().expand(demand(listOfInteger), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.every { !Containers.isStream(it.outputType, ctx) }
         specs.every { it.childScope.empty }
     }
@@ -121,6 +130,9 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq(wrappable: false).expand(demand(listOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         ctx.isSameType(specs[0].ports[0].type, streamOfString)
         ctx.isSameType(specs[0].outputType, listOfString)
@@ -137,7 +149,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestWrapper().expand(demand(optionalOfString), ctx)*.spec
 
-        then: 'a plain wrap String -> Optional<String>, no child scope, port NON_NULL by default'
+        then:
+        0 * _
+
+        expect: 'a plain wrap String -> Optional<String>, no child scope, port NON_NULL by default'
         def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
         wrap != null
         wrap.codegen instanceof OperationCodegen
@@ -160,7 +175,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestWrapper().expand(demand(streamOfString), ctx)*.spec
 
-        then: 'the iterate produces Stream<String> from Optional<String> (the wrapper of the stream element)'
+        then:
+        0 * _
+
+        expect: 'the iterate produces Stream<String> from Optional<String> (the wrapper of the stream element)'
         def iterate = specs.find { ctx.isSameType(it.ports[0].type, optionalOfString) }
         iterate != null
         iterate.childScope.empty
@@ -175,6 +193,9 @@ class ContainerSpec extends Specification {
         def specs = new TestWrapper(wrapNullable: true).expand(demand(optionalOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
         wrap != null
         wrap.ports[0].nullness == Nullability.NULLABLE
@@ -185,6 +206,9 @@ class ContainerSpec extends Specification {
         def specs = new TestWrapper().expand(demand(STRING, Nullability.NULLABLE), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         def unwrap = specs[0]
         unwrap.childScope.empty
@@ -202,6 +226,9 @@ class ContainerSpec extends Specification {
         def projected = new TestSeq().project(listOfString, ctx).toList()
 
         then:
+        0 * _
+
+        expect:
         projected.size() == 1
         ctx.isSameType(projected[0], streamOfString)
     }
@@ -226,6 +253,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result*.label as Set == ['collect', 'wrap'] as Set
         def collect = result.find { it.label == 'collect' }
         collect.weight == Weights.CONTAINER
@@ -250,6 +280,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result*.label as Set == ['wrap', 'map'] as Set
         def map = result.find { it.label == 'map' }
         map.weight == Weights.CONTAINER
@@ -272,6 +305,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'wrap'
     }
@@ -285,6 +321,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'wrap'
     }
@@ -296,6 +335,9 @@ class ContainerSpec extends Specification {
         new TestBare().produceMyKind(listOfString, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -309,6 +351,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'iterate'
         result[0].codegen instanceof OperationCodegen
@@ -326,6 +371,9 @@ class ContainerSpec extends Specification {
         new TestBare().iterateInto(streamOfString, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -337,6 +385,9 @@ class ContainerSpec extends Specification {
         new TestSeq().iterateInto(streamOfInt, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -350,6 +401,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'unwrap'
         result[0].partial
@@ -375,6 +429,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].outputNullness == Nullability.NON_NULL
         CodeBlock.of('$L\n', result[0].codegen.render(singleInput(CodeBlock.of('$N', 'box'))))
@@ -388,6 +445,9 @@ class ContainerSpec extends Specification {
         new TestSeq().unwrapInto(STRING, demand(STRING), ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -399,6 +459,9 @@ class ContainerSpec extends Specification {
         new TestWrapper().unwrapInto(intType, demand(intType), ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 

@@ -25,6 +25,9 @@ class PortSpec extends Specification {
         def port = new Port('value', type, Nullability.NON_NULL)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL
@@ -42,6 +45,9 @@ class PortSpec extends Specification {
         def port = new Port('value', type, Nullability.NON_NULL, template)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL
@@ -57,6 +63,9 @@ class PortSpec extends Specification {
         def port = Port.byType('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -72,6 +81,9 @@ class PortSpec extends Specification {
         def port = Port.byTypeOrDecline('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -87,6 +99,9 @@ class PortSpec extends Specification {
         def port = Port.subTarget('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -102,6 +117,9 @@ class PortSpec extends Specification {
         def port = Port.byName('order', type, Nullability.NON_NULL, 'order')
 
         then:
+        0 * _
+
+        expect:
         port.name == 'order'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL

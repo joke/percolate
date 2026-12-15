@@ -53,6 +53,9 @@ class PortTypeSpec extends Specification {
         args.clear()
 
         then:
+        0 * _
+
+        expect:
         app == new PortType.App(erasure, [PortType.variable(0), PortType.concrete(type)])
         app.args.size() == 2
     }
