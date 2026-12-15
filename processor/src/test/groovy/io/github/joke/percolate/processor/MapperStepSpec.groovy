@@ -124,19 +124,27 @@ class MapperStepSpec extends Specification {
         def ctx = new MapperContext(mapper)
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan A'))
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan B'))
-        pipeline.process(mapper) >> ctx
-        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
         TypeElement relocated = FakeElements.simpleElement('test.Person')
+        def emitted = []
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        0 * _
 
         when:
         step.flushDeferredDiagnostics()
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
-        1 * diagnosticEmitter.flush(relocated) { List<Diagnostic> diagnostics ->
-            diagnostics*.message == ['no plan A', 'no plan B'] && diagnostics.every { !it.permanent }
-        }
+        1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
         0 * _
+
+        expect:
+        emitted*.message == ['no plan A', 'no plan B']
+        emitted.every { !it.permanent }
     }
 
     def 'flushDeferredDiagnostics skips a deferred mapper whose location no longer resolves'() {
@@ -144,8 +152,13 @@ class MapperStepSpec extends Specification {
         def fqn = mapper.qualifiedName.toString()
         def ctx = new MapperContext(mapper)
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan'))
-        pipeline.process(mapper) >> ctx
+
+        when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        0 * _
 
         when:
         step.flushDeferredDiagnostics()
@@ -160,16 +173,32 @@ class MapperStepSpec extends Specification {
         def fqn = mapper.qualifiedName.toString()
         def ctx = new MapperContext(mapper)
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan'))
-        pipeline.process(mapper) >> ctx
-        elements.getTypeElement(fqn) >> FakeElements.simpleElement('test.Person')
+        TypeElement relocated = FakeElements.simpleElement('test.Person')
+        def emitted = []
+
+        when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        0 * _
+
+        when:
         step.flushDeferredDiagnostics()
+
+        then:
+        1 * elements.getTypeElement(fqn) >> relocated
+        1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
+        0 * _
 
         when:
         step.flushDeferredDiagnostics()
 
         then:
         0 * _
+
+        expect:
+        emitted*.message == ['no plan']
     }
 
     def 'a mapper that becomes realised in a later round is dropped from the deferred set'() {
@@ -177,9 +206,21 @@ class MapperStepSpec extends Specification {
         def unsatisfied = new MapperContext(mapper)
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         def realised = new MapperContext(mapper)
-        pipeline.process(mapper) >>> [unsatisfied, realised]
+
+        when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> unsatisfied
+        0 * _
+
+        when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> realised
+        1 * diagnosticEmitter.flush(mapper, [])
+        0 * _
 
         when:
         step.flushDeferredDiagnostics()
@@ -194,14 +235,21 @@ class MapperStepSpec extends Specification {
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         def scarred = new MapperContext(mapper)
         scarred.report(Diagnostic.error(Subjects.none(), 'duplicate target').asPermanent())
-        pipeline.process(mapper) >>> [unsatisfied, scarred]
-        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
 
         when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
 
         then:
+        1 * pipeline.process(mapper) >> unsatisfied
+        0 * _
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> scarred
         1 * diagnosticEmitter.flush(mapper, scarred.diagnostics)
+        0 * _
 
         when:
         step.flushDeferredDiagnostics()

@@ -90,8 +90,8 @@ class BodyRenderContextImplSpec extends Specification {
         then:
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'a') >> Optional.empty()
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('a')
@@ -110,8 +110,8 @@ class BodyRenderContextImplSpec extends Specification {
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'a') >> Optional.of(source)
         1 * source.type >> Optional.empty()
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('a')
@@ -134,6 +134,9 @@ class BodyRenderContextImplSpec extends Specification {
 
         then:
         def error = thrown(IllegalStateException)
+        0 * _
+
+        expect:
         error.message.contains('ghost')
     }
 
