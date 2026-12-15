@@ -155,8 +155,7 @@ class SideLocatedBuilderSpec extends Specification {
     }
 
     def 'entryCall opens the chain by constructing the builder, not by a factory on the target'() {
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
+        Element enclosing = Mock()
 
         when:
         def call = sideLocatedBuilder.entryCall(targetElement, builderElement).toString()
@@ -164,6 +163,7 @@ class SideLocatedBuilderSpec extends Specification {
         then:
         1 * builderElement.simpleName >> nameOf('MyClassBuilder')
         1 * builderElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
         0 * _
 
         expect:
@@ -176,8 +176,7 @@ class SideLocatedBuilderSpec extends Specification {
         ExecutableElement nameSetter = Mock()
         VariableElement nameParam = Mock()
         TypeMirror nameParamType = Mock()
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
+        Element enclosing = Mock()
 
         when:
         def spec = sideLocatedBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec.first()
@@ -189,6 +188,7 @@ class SideLocatedBuilderSpec extends Specification {
         1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
         2 * builderElement.simpleName >> nameOf('MyClassBuilder')
         1 * builderElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
         3 * ctx.membersOf(builderElement) >> { Stream.of(ctor, build, nameSetter) }
         1 * ctx.isConstructor(ctor) >> true
         1 * ctor.parameters >> []
