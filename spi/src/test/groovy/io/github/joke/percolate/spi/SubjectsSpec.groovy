@@ -31,6 +31,9 @@ class SubjectsSpec extends Specification {
         def position = Subjects.resolve(subject, mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(element)
         position.mirror.is(mirror)
         position.value.is(value)
@@ -44,6 +47,9 @@ class SubjectsSpec extends Specification {
         def position = Subjects.resolve(subject, mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(element)
         position.mirror == null
         position.value == null
@@ -54,6 +60,9 @@ class SubjectsSpec extends Specification {
         def position = Subjects.resolve(Subjects.none(), mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(mapperType)
         position.mirror == null
         position.value == null
