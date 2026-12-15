@@ -19,20 +19,38 @@ class PortTypeSpec extends Specification {
     TypeElement erasure = Mock()
 
     def 'concrete wraps the given type'() {
+        when:
+        def concrete = PortType.concrete(type)
+
+        then:
+        0 * _
+
         expect:
-        PortType.concrete(type) == new PortType.Concrete(type)
+        concrete == new PortType.Concrete(type)
     }
 
     def 'variable wraps the given index'() {
+        when:
+        def variable = PortType.variable(3)
+
+        then:
+        0 * _
+
         expect:
-        PortType.variable(3) == new PortType.Var(3, null)
+        variable == new PortType.Var(3, null)
     }
 
     def 'variable with a bound wraps the given index, ignoring the bound for equality'() {
         PortType.Bound bound = { source, ctx -> Optional.empty() }
 
+        when:
+        def variable = PortType.variable(3, bound)
+
+        then:
+        0 * _
+
         expect:
-        PortType.variable(3, bound) == new PortType.Var(3, null)
+        variable == new PortType.Var(3, null)
     }
 
     // The bounded overload exists to carry a real bound; a null one is a programming error caught at construction,
@@ -43,6 +61,7 @@ class PortTypeSpec extends Specification {
 
         then:
         thrown(NullPointerException)
+        0 * _
     }
 
     def 'app wraps the erasure over a defensive copy of the argument shapes'() {
@@ -53,6 +72,9 @@ class PortTypeSpec extends Specification {
         args.clear()
 
         then:
+        0 * _
+
+        expect:
         app == new PortType.App(erasure, [PortType.variable(0), PortType.concrete(type)])
         app.args.size() == 2
     }
@@ -60,29 +82,57 @@ class PortTypeSpec extends Specification {
     def 'two Concrete instances over the same type are equal; over different types are not'() {
         TypeMirror otherType = Mock()
 
+        when:
+        def sameType = PortType.concrete(type) == PortType.concrete(type)
+        def differentType = PortType.concrete(type) == PortType.concrete(otherType)
+
+        then:
+        0 * _
+
         expect:
-        PortType.concrete(type) == PortType.concrete(type)
-        PortType.concrete(type) != PortType.concrete(otherType)
+        sameType
+        !differentType
     }
 
     def 'two Var instances at the same index are equal; at different indexes are not'() {
+        when:
+        def sameIndex = PortType.variable(1) == PortType.variable(1)
+        def differentIndex = PortType.variable(1) == PortType.variable(2)
+
+        then:
+        0 * _
+
         expect:
-        PortType.variable(1) == PortType.variable(1)
-        PortType.variable(1) != PortType.variable(2)
+        sameIndex
+        !differentIndex
     }
 
     def 'two App instances over the same erasure and args are equal; over different args are not'() {
+        when:
+        def sameArgs = PortType.app(erasure, [PortType.variable(0)]) == PortType.app(erasure, [PortType.variable(0)])
+        def differentArgs = PortType.app(erasure, [PortType.variable(0)]) == PortType.app(erasure, [PortType.variable(1)])
+
+        then:
+        0 * _
+
         expect:
-        PortType.app(erasure, [PortType.variable(0)]) == PortType.app(erasure, [PortType.variable(0)])
-        PortType.app(erasure, [PortType.variable(0)]) != PortType.app(erasure, [PortType.variable(1)])
+        sameArgs
+        !differentArgs
     }
 
     // The bound is excluded from equality but still readable: the engine asks a grounded slot for its veto.
     def 'a bounded variable keeps its bound reachable'() {
         PortType.Bound bound = { source, ctx -> Optional.empty() }
 
+        when:
+        def boundVariable = PortType.variable(3, bound).bound
+        def unboundVariable = PortType.variable(3).bound
+
+        then:
+        0 * _
+
         expect:
-        PortType.variable(3, bound).bound.is(bound)
-        PortType.variable(3).bound == null
+        boundVariable.is(bound)
+        unboundVariable == null
     }
 }

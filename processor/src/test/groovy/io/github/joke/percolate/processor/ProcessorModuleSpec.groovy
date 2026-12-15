@@ -15,6 +15,11 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptio
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
 import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
+import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.DirectiveSink
+import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.SourceProjection
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -22,8 +27,13 @@ import spock.lang.Tag
 import javax.annotation.processing.Filer
 import javax.annotation.processing.Messager
 import javax.annotation.processing.ProcessingEnvironment
+import javax.lang.model.SourceVersion
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Modifier
+import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
+import java.util.stream.Stream
 
 /**
  * {@link ProcessorModule} seam, unit-tested directly: the Dagger bindings are exercised as plain methods. The
@@ -107,17 +117,26 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'nullabilityAnnotations returns the jspecify defaults when no custom annotations are configured'() {
-        given:
         def options = defaultOptions()
 
+        when:
+        def annotations = module.nullabilityAnnotations(options)
+
+        then:
+        0 * _
+
         expect:
-        module.nullabilityAnnotations(options).nullableFqns == ['org.jspecify.annotations.Nullable'] as Set
+        annotations.nullableFqns == ['org.jspecify.annotations.Nullable'] as Set
     }
 
     def 'nullabilityAnnotations merges the custom nullable FQNs onto the defaults, keeping the marked/unmarked sets'() {
-        given:
         def options = defaultOptions(['com.example.Nullable'] as Set)
+
+        when:
         def annotations = module.nullabilityAnnotations(options)
+
+        then:
+        0 * _
 
         expect:
         annotations.nullableFqns == ['org.jspecify.annotations.Nullable', 'com.example.Nullable'] as Set
@@ -126,31 +145,46 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'nullabilityResolver returns the injected jspecify resolver'() {
-        given:
         JspecifyNullabilityResolver resolver = Mock()
 
+        when:
+        def result = module.nullabilityResolver(resolver)
+
+        then:
+        0 * _
+
         expect:
-        module.nullabilityResolver(resolver).is(resolver)
+        result.is(resolver)
     }
 
     def 'expandStage assembles an ExpandStage from the injected collaborators'() {
+        when:
+        def stage = module.expandStage([], [], Mock(Types), Mock(Elements), Mock(NullabilityResolver),
+                defaultOptions())
+
+        then:
+        0 * _
+
         expect:
-        module.expandStage([], [], Mock(Types), Mock(Elements), Mock(NullabilityResolver),
-                defaultOptions()) instanceof ExpandStage
+        stage instanceof ExpandStage
     }
 
     def 'discoverStages lists abstract-methods, mappings, then callable-methods in order'() {
-        given:
         DiscoverAbstractMethodsStage abstractMethods = Mock()
         DiscoverMappingsStage mappings = Mock()
         DiscoverCallableMethodsStage callableMethods = Mock()
 
+        when:
+        def stages = ProcessorModule.discoverStages(abstractMethods, mappings, callableMethods)
+
+        then:
+        0 * _
+
         expect:
-        ProcessorModule.discoverStages(abstractMethods, mappings, callableMethods) == [abstractMethods, mappings, callableMethods]
+        stages == [abstractMethods, mappings, callableMethods]
     }
 
     def 'stages threads the discover stages, then validation, expansion, realisation, dumps and generation in order'() {
-        given:
         Stage discoverA = Mock()
         Stage discoverB = Mock()
         ValidateNoDuplicateTargetsStage noDuplicateTargets = Mock()
@@ -170,6 +204,9 @@ class ProcessorModuleSpec extends Specification {
                 realisation, generate)
 
         then:
+        0 * _
+
+        expect:
         stages == [
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
@@ -181,8 +218,111 @@ class ProcessorModuleSpec extends Specification {
     }
 
     def 'directiveReaders loads readers via ServiceLoader, sorted by FQN'() {
+        SpyStatic(ServiceLoader)
+        ServiceLoader<DirectiveReader> loader = Mock()
+
+        when:
+        def readers = ProcessorModule.directiveReaders()
+
+        then:
+        1 * ServiceLoader.load(DirectiveReader, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [new SecondReader(), new FirstReader()].spliterator()
+        0 * _
+
         expect:
-        ProcessorModule.directiveReaders() instanceof List
+        readers*.class == [FirstReader, SecondReader]
+    }
+
+    def 'expansionStrategies loads strategies via ServiceLoader, ordered by priority then by FQN'() {
+        SpyStatic(ServiceLoader)
+        ServiceLoader<ExpansionStrategy> loader = Mock()
+
+        when:
+        def strategies = ProcessorModule.expansionStrategies()
+
+        then:
+        1 * ServiceLoader.load(ExpansionStrategy, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [new Beta(), new Urgent(), new Alpha()].spliterator()
+        0 * _
+
+        expect:
+        strategies*.class == [Urgent, Alpha, Beta]
+    }
+
+    def 'sourceProjections loads projections via ServiceLoader, sorted by FQN'() {
+        SpyStatic(ServiceLoader)
+        ServiceLoader<SourceProjection> loader = Mock()
+
+        when:
+        def projections = ProcessorModule.sourceProjections()
+
+        then:
+        1 * ServiceLoader.load(SourceProjection, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [new SecondProjection(), new FirstProjection()].spliterator()
+        0 * _
+
+        expect:
+        projections*.class == [FirstProjection, SecondProjection]
+    }
+
+    def 'helperStyle reads the helper visibility and static options from the environment'() {
+        when:
+        def style = module.helperStyle(new ProcessorOptionsReader())
+
+        then:
+        1 * env.options >> ['percolate.helpers.visibility': 'public', 'percolate.helpers.static': 'false']
+        0 * _
+
+        expect:
+        style.memberModifiers() as Set == [Modifier.PUBLIC] as Set
+    }
+
+    def 'sourceVersion delegates to the processing environment'() {
+        when:
+        def version = module.sourceVersion()
+
+        then:
+        1 * env.sourceVersion >> SourceVersion.RELEASE_21
+        0 * _
+
+        expect:
+        version == SourceVersion.RELEASE_21
+    }
+
+    // Concrete providers for the ServiceLoader features: real classes, so getClass().getName() orders them for real.
+    static class Alpha implements ExpansionStrategy {}
+
+    static class Beta implements ExpansionStrategy {}
+
+    static class Urgent implements ExpansionStrategy {
+        @Override
+        int priority() {
+            -1
+        }
+    }
+
+    static class FirstReader implements DirectiveReader {
+        @Override
+        void read(final ExecutableElement method, final DirectiveSink sink) {}
+    }
+
+    static class SecondReader implements DirectiveReader {
+        @Override
+        void read(final ExecutableElement method, final DirectiveSink sink) {}
+    }
+
+    static class FirstProjection implements SourceProjection {
+        @Override
+        Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
+            Stream.empty()
+        }
+    }
+
+    static class SecondProjection implements SourceProjection {
+        @Override
+        Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
+            Stream.empty()
+        }
     }
 
     private static ProcessorOptions defaultOptions(customNullableAnnotations = [] as Set) {

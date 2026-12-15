@@ -33,11 +33,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation off = PercolateCompiler.compile(PRODUCT_MAPPER)
         Compilation on = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], PRODUCT_MAPPER)
 
-        then:
-        off.errors().empty
-        on.errors().empty
         def offContent = sourceOf(off, 'examples.switches.ProductMapperImpl')
         def onContent = sourceOf(on, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        off.errors().empty
+        on.errors().empty
         !offContent.contains('tag::map[]')
         onContent.contains('tag::map[]')
         onContent.contains('end::map[]')
@@ -56,9 +60,13 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.locals.final=true'], PRODUCT_MAPPER)
 
-        then:
-        compilation.errors().empty
         def content = sourceOf(compilation, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
         content.contains('final String name = product.getName();')
         content.contains('final int price = product.getPrice();')
 
@@ -71,9 +79,13 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.locals.var=true'], PRODUCT_MAPPER)
 
-        then:
-        compilation.errors().empty
         def content = sourceOf(compilation, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
         content.contains('var name = product.getName();')
         content.contains('var price = product.getPrice();')
 
@@ -87,11 +99,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation on = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.classes.final=true'], PRODUCT_MAPPER)
 
-        then:
-        off.errors().empty
-        on.errors().empty
         def offContent = sourceOf(off, 'examples.switches.ProductMapperImpl')
         def onContent = sourceOf(on, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        off.errors().empty
+        on.errors().empty
         offContent.contains('public class ProductMapperImpl')
         !offContent.contains('public final class ProductMapperImpl')
         onContent.contains('public final class ProductMapperImpl')
@@ -107,11 +123,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation on = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.methods.final=true'], PRODUCT_MAPPER)
 
-        then:
-        off.errors().empty
-        on.errors().empty
         def offContent = sourceOf(off, 'examples.switches.ProductMapperImpl')
         def onContent = sourceOf(on, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        off.errors().empty
+        on.errors().empty
         !offContent.contains('public final ProductView map(')
         onContent.contains('public final ProductView map(')
 
@@ -126,11 +146,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation on = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.parameters.final=true'], PRODUCT_MAPPER)
 
-        then:
-        off.errors().empty
-        on.errors().empty
         def offContent = sourceOf(off, 'examples.switches.ProductMapperImpl')
         def onContent = sourceOf(on, 'examples.switches.ProductMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        off.errors().empty
+        on.errors().empty
         !offContent.contains('map(final Product')
         onContent.contains('map(final Product')
 
@@ -147,11 +171,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
                 ['-Apercolate.docTags=true', '-Apercolate.nullable.annotations=examples.switches.CustomNullable'],
                 NULLABLE_MAPPER, CUSTOM_NULLABLE)
 
-        then:
-        unregistered.errors().empty
-        registered.errors().empty
         def unregisteredContent = sourceOf(unregistered, 'examples.switches.NullableMapperImpl')
         def registeredContent = sourceOf(registered, 'examples.switches.NullableMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        unregistered.errors().empty
+        registered.errors().empty
         !unregisteredContent.contains('requireNonNull')
         registeredContent.contains('requireNonNull')
         registeredContent.contains("source for slot 'trackingCode' is null but target is non-null")
@@ -166,13 +194,17 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation off = PercolateCompiler.compile(PRODUCT_MAPPER)
         Compilation on = PercolateCompiler.compileWith(['-Apercolate.debug.graphs=true'], PRODUCT_MAPPER)
 
+        def dot = anyDotFile(on)
+        def content = dot.get().getCharContent(true).toString()
+
         then:
+        0 * _
+
+        expect:
         off.errors().empty
         on.errors().empty
         !anyDotFile(off).present
-        def dot = anyDotFile(on)
         dot.present
-        def content = dot.get().getCharContent(true).toString()
         content.contains('digraph')
 
         and:
@@ -185,11 +217,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation set = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.time.zone=Europe/Berlin'], ZONED_MAPPER)
 
-        then:
-        unset.errors().empty
-        set.errors().empty
         def unsetContent = sourceOf(unset, 'examples.switches.ZonedMapperImpl')
         def setContent = sourceOf(set, 'examples.switches.ZonedMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        unset.errors().empty
+        set.errors().empty
         unsetContent.contains('ZoneId.systemDefault()')
         !unsetContent.contains('Europe/Berlin')
         setContent.contains('ZoneId.of("Europe/Berlin")')
@@ -206,11 +242,15 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         Compilation arrow = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.switch.style=arrow'], ENUM_SWITCH_MAPPER)
 
-        then:
-        classic.errors().empty
-        arrow.errors().empty
         def classicContent = sourceOf(classic, 'examples.switches.EnumSwitchMapperImpl')
         def arrowContent = sourceOf(arrow, 'examples.switches.EnumSwitchMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        classic.errors().empty
+        arrow.errors().empty
         classicContent.contains('switch (s)')
         classicContent.contains('case NEW:')
         classicContent.contains('default:')

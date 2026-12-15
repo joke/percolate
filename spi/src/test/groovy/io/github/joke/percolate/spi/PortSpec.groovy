@@ -11,13 +11,25 @@ class PortSpec extends Specification {
     TypeMirror type = Mock()
 
     def 'the selector set is exactly the two closed selectors, in declaration order'() {
+        when:
+        def selectors = Port.Selector.values().toList()
+
+        then:
+        0 * _
+
         expect:
-        Port.Selector.values().toList() == [Port.Selector.BY_TYPE, Port.Selector.BY_NAME]
+        selectors == [Port.Selector.BY_TYPE, Port.Selector.BY_NAME]
     }
 
     def 'the on-miss set is exactly the three closed rules, in declaration order'() {
+        when:
+        def onMisses = Port.OnMiss.values().toList()
+
+        then:
+        0 * _
+
         expect:
-        Port.OnMiss.values().toList() == [Port.OnMiss.DECLINE, Port.OnMiss.MINT, Port.OnMiss.REQUIRE]
+        onMisses == [Port.OnMiss.DECLINE, Port.OnMiss.MINT, Port.OnMiss.REQUIRE]
     }
 
     def 'a plain concrete port carries its name/type/nullness, no template, defaults to BY_TYPE/MINT, not a sub-target, no binding name'() {
@@ -25,6 +37,9 @@ class PortSpec extends Specification {
         def port = new Port('value', type, Nullability.NON_NULL)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL
@@ -42,6 +57,9 @@ class PortSpec extends Specification {
         def port = new Port('value', type, Nullability.NON_NULL, template)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL
@@ -57,6 +75,9 @@ class PortSpec extends Specification {
         def port = Port.byType('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -72,6 +93,9 @@ class PortSpec extends Specification {
         def port = Port.byTypeOrDecline('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -87,6 +111,9 @@ class PortSpec extends Specification {
         def port = Port.subTarget('value', type, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         port.name == 'value'
         port.type.is(type)
         port.nullness == Nullability.NULLABLE
@@ -102,6 +129,9 @@ class PortSpec extends Specification {
         def port = Port.byName('order', type, Nullability.NON_NULL, 'order')
 
         then:
+        0 * _
+
+        expect:
         port.name == 'order'
         port.type.is(type)
         port.nullness == Nullability.NON_NULL
@@ -132,10 +162,17 @@ class PortSpec extends Specification {
         def same = Port.byType('source', type, Nullability.NON_NULL)
         def other = Port.byType('other', type, Nullability.NON_NULL)
 
+        when:
+        def equal = port == same
+        def unequal = port != other
+
+        then:
+        0 * _
+
         expect:
-        port == same
+        equal
+        unequal
         port.hashCode() == same.hashCode()
-        port != other
         port.toString().contains('source')
     }
 }

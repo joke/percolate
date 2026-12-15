@@ -22,8 +22,14 @@ class TemporalMappingDocExampleSpec extends Specification {
     def 'a same-family spoke composes through the Instant hub with no truncation'() {
         def date = new Date(1_752_230_400_000L)
 
+        when:
+        def instant = mapper.toInstant(date)
+
+        then:
+        0 * _
+
         expect:
-        mapper.toInstant(date) == date.toInstant()
+        instant == date.toInstant()
     }
 
     def 'a cross-spoke absolute pair composes through Instant, preserving the instant'() {
@@ -34,30 +40,57 @@ class TemporalMappingDocExampleSpec extends Specification {
         def result = mapper.toDate(offsetDateTime)
 
         then:
+        0 * _
+
+        expect:
         result.toInstant() == offsetDateTime.toInstant()
     }
 
     def 'crossing families with no zone declared defers to the runtime default zone'() {
         def instant = Instant.ofEpochMilli(1_752_230_400_000L)
 
+        when:
+        def localDateTime = mapper.toLocalDateTime(instant)
+
+        then:
+        0 * _
+
         expect:
-        mapper.toLocalDateTime(instant) == instant.atZone(ZoneId.systemDefault()).toLocalDateTime()
+        localDateTime == instant.atZone(ZoneId.systemDefault()).toLocalDateTime()
     }
 
     def 'a directive-declared zone is frozen into the generated code'() {
         def instant = Instant.ofEpochMilli(1_752_230_400_000L)
 
+        when:
+        def berlinTime = mapper.toBerlinTime(instant)
+
+        then:
+        0 * _
+
         expect:
-        mapper.toBerlinTime(instant) == instant.atZone(ZoneId.of('Europe/Berlin')).toLocalDateTime()
+        berlinTime == instant.atZone(ZoneId.of('Europe/Berlin')).toLocalDateTime()
     }
 
     def '@Map(format) parses a String into a LocalDate via the hoisted formatter'() {
+        when:
+        def date = mapper.parseDate('2026-07-11')
+
+        then:
+        0 * _
+
         expect:
-        mapper.parseDate('2026-07-11') == LocalDate.of(2026, 7, 11)
+        date == LocalDate.of(2026, 7, 11)
     }
 
     def '@Map(format) renders a LocalDate as a String via the same hoisted formatter'() {
+        when:
+        def text = mapper.formatDate(LocalDate.of(2026, 7, 11))
+
+        then:
+        0 * _
+
         expect:
-        mapper.formatDate(LocalDate.of(2026, 7, 11)) == '2026-07-11'
+        text == '2026-07-11'
     }
 }

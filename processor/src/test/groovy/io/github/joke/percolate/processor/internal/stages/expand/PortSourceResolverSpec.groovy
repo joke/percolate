@@ -16,10 +16,9 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * {@link PortSourceResolver} unit-tested by mocking {@link SourceCandidates} and {@link OperationLander} — resolves
- * one port's feeding source by its declared axes (design D5 of change
- * {@code decouple-engine-from-strategy-semantics}): a sub-target port mints a child demand; otherwise the port's
- * selector picks the lookup and its on-miss rule decides what a miss means, including recording a {@code REQUIRE}
- * refusal on the demanded output.
+ * one port's feeding source by its declared axes (design D5 of change {@code decouple-engine-from-strategy-semantics}):
+ * a sub-target port mints a child demand; otherwise the port's selector picks the lookup and its on-miss rule decides
+ * what a miss means, including recording a {@code REQUIRE} refusal on the demanded output.
  */
 @Tag('unit')
 class PortSourceResolverSpec extends Specification {
@@ -41,8 +40,7 @@ class PortSourceResolverSpec extends Specification {
 
         then:
         1 * output.getScope() >> scope
-        0 * sourceCandidates._
-        0 * operationLander._
+        0 * _
 
         expect:
         result == new AddValue(scope, Location.child('root', 'addr'), portType, Nullability.NON_NULL)
@@ -75,8 +73,7 @@ class PortSourceResolverSpec extends Specification {
         then:
         1 * output.getScope() >> scope
         1 * sourceCandidates.matchingSource(scope, port, null) >> null
-        0 * operationLander._
-        0 * output.addInadmissible(_)
+        0 * _
 
         expect:
         result == null
@@ -93,7 +90,7 @@ class PortSourceResolverSpec extends Specification {
         2 * output.getScope() >> scope
         1 * sourceCandidates.matchingSource(scope, port, null) >> null
         1 * output.loc >> outputLoc
-        0 * operationLander._
+        0 * _
 
         expect:
         result == new AddValue(scope, outputLoc, portType, Nullability.NON_NULL)
@@ -127,10 +124,14 @@ class PortSourceResolverSpec extends Specification {
         2 * output.getScope() >> scope
         1 * sourceCandidates.byNameSource(scope, port) >> null
         1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.empty()
-        1 * output.addInadmissible {
-            it.subject.is(subject) && it.message.contains("port 'order'") && it.message.contains("'order'")
+        1 * output.addInadmissible { refusal ->
+            verifyAll(refusal) {
+                getSubject().is(subject)
+                message.contains("port 'order'")
+                message.contains("'order'")
+            }
         }
-        0 * operationLander._
+        0 * _
 
         expect:
         result == null
@@ -147,10 +148,14 @@ class PortSourceResolverSpec extends Specification {
         2 * output.getScope() >> scope
         1 * sourceCandidates.byNameSource(scope, port) >> null
         1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.of(declaredType)
-        1 * output.addInadmissible {
-            it.subject.is(subject) && it.message.contains(declaredType.toString()) && it.message.contains(portType.toString())
+        1 * output.addInadmissible { refusal ->
+            verifyAll(refusal) {
+                getSubject().is(subject)
+                message.contains(declaredType.toString())
+                message.contains(portType.toString())
+            }
         }
-        0 * operationLander._
+        0 * _
 
         expect:
         result == null

@@ -17,6 +17,7 @@ class CodegenSurfaceSpec extends Specification {
 
         then:
         thrown(ClassNotFoundException)
+        0 * _
     }
 
     def 'LoopContainerCodegen is not part of the SPI'() {
@@ -25,11 +26,15 @@ class CodegenSurfaceSpec extends Specification {
 
         then:
         thrown(ClassNotFoundException)
+        0 * _
     }
 
     def 'OperationCodegen.render takes only IncomingValues'() {
-        given:
+        when:
         def renders = OperationCodegen.declaredMethods.findAll { it.name == 'render' }
+
+        then:
+        0 * _
 
         expect:
         renders.size() == 1
@@ -37,7 +42,13 @@ class CodegenSurfaceSpec extends Specification {
     }
 
     def 'OperationSpec carries a label'() {
+        when:
+        def labelType = OperationSpec.getMethod('getLabel').returnType
+
+        then:
+        0 * _
+
         expect:
-        OperationSpec.getMethod('getLabel').returnType == String
+        labelType == String
     }
 }

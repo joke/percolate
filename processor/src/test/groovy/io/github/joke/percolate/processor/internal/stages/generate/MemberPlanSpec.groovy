@@ -14,16 +14,15 @@ import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
+import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.MemberRequest
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
@@ -41,12 +40,9 @@ class MemberPlanSpec extends Specification {
 
     MemberPlanFactory memberPlanFactory = new MemberPlanFactory(new HoistPlanFactory(), new HelperStyle(MemberVisibility.PRIVATE, true))
 
-    @Shared TypeMirror STRING = Mock()
+    TypeMirror STRING = Mock()
 
-    def method = Mock(ExecutableElement) {
-        getSimpleName() >> Stub(Name) { toString() >> 'map' }
-        getParameters() >> []
-    }
+    ExecutableElement method = FakeElements.method('map', Mock(TypeMirror))
     MethodScope scope = new MethodScope(method)
     MapperGraph graph = new MapperGraph()
     MapperContext ctx = new MapperContext(Mock(TypeElement))
@@ -62,8 +58,14 @@ class MemberPlanSpec extends Specification {
         assemble(root, [a, b])
         def plan = ExtractedPlan.extract(graph)
 
+        when:
+        def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
+
+        then:
+        0 * _
+
         expect:
-        memberPlanFactory.forMapper(graph, plan, ctx).fields().size() == 1
+        memberPlan.fields().size() == 1
     }
 
     def 'distinct dedup keys resolve to distinct field names'() {
@@ -79,8 +81,15 @@ class MemberPlanSpec extends Specification {
         def plan = ExtractedPlan.extract(graph)
         def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
 
+        when:
+        def first = memberPlan.reference('fmt-yyyy-MM-dd').toString()
+        def second = memberPlan.reference('fmt-dd.MM.yyyy').toString()
+
+        then:
+        0 * _
+
         expect:
-        memberPlan.reference('fmt-yyyy-MM-dd').toString() != memberPlan.reference('fmt-dd.MM.yyyy').toString()
+        first != second
     }
 
     def 'a mapper whose operations request no member declares no fields'() {
@@ -89,8 +98,14 @@ class MemberPlanSpec extends Specification {
         operation(root, [])
         def plan = ExtractedPlan.extract(graph)
 
+        when:
+        def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
+
+        then:
+        0 * _
+
         expect:
-        memberPlanFactory.forMapper(graph, plan, ctx).fields().empty
+        memberPlan.fields().empty
     }
 
     def 'each distinct member is emitted once as a field, initialized with the requested initializer'() {
@@ -106,6 +121,9 @@ class MemberPlanSpec extends Specification {
         def fields = memberPlanFactory.forMapper(graph, plan, ctx).fields()
 
         then:
+        0 * _
+
+        expect:
         fields.size() == 1
         fields[0].type == FORMATTER
         fields[0].initializer.toString().contains('DateTimeFormatter.ofPattern("yyyy-MM-dd")')
@@ -126,9 +144,10 @@ class MemberPlanSpec extends Specification {
         def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        memberPlan.fields().empty
+        0 * _
 
         expect:
+        memberPlan.fields().empty
         with(memberPlan.methods()) {
             size() == 1
             it[0].name() == 'assemblePerson'
@@ -152,8 +171,15 @@ class MemberPlanSpec extends Specification {
         def plan = ExtractedPlan.extract(graph)
         def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
 
+        when:
+        def fmt = memberPlan.reference('fmt').toString()
+        def helper = memberPlan.reference('helper').toString()
+
+        then:
+        0 * _
+
         expect:
-        memberPlan.reference('fmt').toString() != memberPlan.reference('helper').toString()
+        fmt != helper
     }
 
     def 'a field and a method request under one dedup key report a permanent conflict'() {
@@ -172,9 +198,10 @@ class MemberPlanSpec extends Specification {
         memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        ctx.diagnostics.size() == 1
+        0 * _
 
         expect:
+        ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
             message.contains('clash') && message.contains('opA') && message.contains('opB')
@@ -182,15 +209,27 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'the default helper style reproduces the previous private static final field'() {
+        when:
+        def fields = style(MemberVisibility.PRIVATE, true).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PRIVATE, true).fieldModifiers() as List ==
-                [Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL]
+        fields == [Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL]
     }
 
     def 'percolate.helpers.visibility sets the access modifier of both kinds'() {
+        when:
+        def members = style(visibility, true).memberModifiers() as List
+        def fields = style(visibility, true).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(visibility, true).memberModifiers() as List == access + [Modifier.STATIC]
-        style(visibility, true).fieldModifiers() as List == access + [Modifier.STATIC, Modifier.FINAL]
+        members == access + [Modifier.STATIC]
+        fields == access + [Modifier.STATIC, Modifier.FINAL]
 
         where:
         visibility                   | access
@@ -201,14 +240,27 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'percolate.helpers.static drops static from both kinds, and a field stays final regardless'() {
+        when:
+        def members = style(MemberVisibility.PRIVATE, false).memberModifiers() as List
+        def fields = style(MemberVisibility.PRIVATE, false).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PRIVATE, false).memberModifiers() as List == [Modifier.PRIVATE]
-        style(MemberVisibility.PRIVATE, false).fieldModifiers() as List == [Modifier.PRIVATE, Modifier.FINAL]
+        members == [Modifier.PRIVATE]
+        fields == [Modifier.PRIVATE, Modifier.FINAL]
     }
 
     def 'the two helper options compose'() {
+        when:
+        def members = style(MemberVisibility.PUBLIC, false).memberModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PUBLIC, false).memberModifiers() as List == [Modifier.PUBLIC]
+        members == [Modifier.PUBLIC]
     }
 
     def 'referencing an unregistered dedup key fails fast'() {
@@ -222,26 +274,48 @@ class MemberPlanSpec extends Specification {
 
         then:
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('unknown')
     }
 
     def 'fieldBase names the field after a ClassName\'s lower-camel simple name'() {
+        when:
+        def base = memberPlanFactory.fieldBase(FORMATTER)
+
+        then:
+        0 * _
+
         expect:
-        memberPlanFactory.fieldBase(FORMATTER) == 'dateTimeFormatter'
+        base == 'dateTimeFormatter'
     }
 
     def 'fieldBase falls back to "member" for a non-ClassName field type (e.g. a primitive)'() {
+        when:
+        def base = memberPlanFactory.fieldBase(TypeName.INT)
+
+        then:
+        0 * _
+
         expect:
-        memberPlanFactory.fieldBase(TypeName.INT) == 'member'
+        base == 'member'
     }
 
     def 'memberBase takes a field request\'s base from its type and a method request\'s from its own hint'() {
+        def fieldRequest = MemberRequest.field(FORMATTER, CodeBlock.of('x'), 'k')
+        def methodRequest = MemberRequest.method('assemblePerson', TypeName.INT, [], CodeBlock.of('x'), 'k')
+
+        when:
+        def fieldBase = memberPlanFactory.memberBase(fieldRequest)
+        def methodBase = memberPlanFactory.memberBase(methodRequest)
+
+        then:
+        0 * _
+
         expect:
-        memberPlanFactory.memberBase(MemberRequest.field(FORMATTER, CodeBlock.of('x'), 'k')) == 'dateTimeFormatter'
-        memberPlanFactory.memberBase(
-                MemberRequest.method('assemblePerson', TypeName.INT, [], CodeBlock.of('x'), 'k')) == 'assemblePerson'
+        fieldBase == 'dateTimeFormatter'
+        methodBase == 'assemblePerson'
     }
 
     def 'requests agreeing on fieldType and initializer for one dedup key are not a conflict, even as distinct instances'() {
@@ -260,9 +334,10 @@ class MemberPlanSpec extends Specification {
         def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        ctx.diagnostics.empty
+        0 * _
 
         expect:
+        ctx.diagnostics.empty
         memberPlan.fields().size() == 1
     }
 
@@ -282,9 +357,10 @@ class MemberPlanSpec extends Specification {
         memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        ctx.diagnostics.size() == 1
+        0 * _
 
         expect:
+        ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
             message.contains('fmt') && message.contains('yyyy-MM-dd') && message.contains('dd.MM.yyyy')
@@ -309,9 +385,10 @@ class MemberPlanSpec extends Specification {
         memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        ctx.diagnostics.size() == 1
+        0 * _
 
         expect:
+        ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
             message.contains('fmt')
@@ -331,16 +408,16 @@ class MemberPlanSpec extends Specification {
         def memberPlan = memberPlanFactory.forMapper(graph, plan, ctx)
 
         then:
-        ctx.diagnostics.empty
+        0 * _
 
         expect:
+        ctx.diagnostics.empty
         memberPlan.fields().size() == 1
     }
 
     private static HelperStyle style(final MemberVisibility visibility, final boolean isStatic) {
         new HelperStyle(visibility, isStatic)
     }
-
 
     private Value target(final String slot) {
         graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)

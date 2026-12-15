@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -21,7 +22,6 @@ import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -39,19 +39,16 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class ValidateOptionConsumptionStageSpec extends Specification {
 
-    @Shared TypeMirror STRING = FakeType.declared('java.lang.String')
+    TypeMirror STRING = FakeType.declared('java.lang.String')
+    TypeElement mapperType = Mock()
 
     @Subject
-    def stage = new ValidateOptionConsumptionStage()
+    ValidateOptionConsumptionStage stage = new ValidateOptionConsumptionStage()
 
-    def method = Mock(ExecutableElement) {
-        getSimpleName() >> FakeElements.name('map')
-        getParameters() >> []
-    }
+    ExecutableElement method = FakeElements.method('map', STRING)
     MethodScope scope = new MethodScope(method)
 
     def 'a zone declared on a winning plan that stamped no options is diagnosed as having no effect'() {
-        given:
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
         def ctx = context(graph, '', zoneInput())
@@ -60,6 +57,9 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
@@ -68,7 +68,6 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     }
 
     def 'a zone consumed by the winning plan raises no diagnostic'() {
-        given:
         def graph = new MapperGraph()
         def zone = zoneInput()
         landOp(graph, 'bridge', Weights.STEP, [zone] as Set)
@@ -78,11 +77,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'a format consumed by the winning plan raises no diagnostic'() {
-        given:
         def graph = new MapperGraph()
         def format = formatInput()
         landOp(graph, 'format', Weights.STEP, [format] as Set)
@@ -92,14 +93,16 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'a path with no attached inputs is never diagnosed'() {
-        given:
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
-        def ctx = new MapperContext(Mock(TypeElement))
+        def ctx = new MapperContext(mapperType)
         ctx.graph = graph
         ctx.methodDirectives = [new MethodDirectives(method, [], [:], [], [:])]
 
@@ -107,13 +110,16 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'an input attached at a path with no bind (e.g. a method-level @MapEnum table) is never checked'() {
-        given: 'nothing lands at all, so a bound path\'s zone would ordinarily be flagged'
+        // nothing lands at all, so a bound path's zone would ordinarily be flagged
         def graph = new MapperGraph()
-        def ctx = new MapperContext(Mock(TypeElement))
+        def ctx = new MapperContext(mapperType)
         ctx.graph = graph
         ctx.methodDirectives = [new MethodDirectives(method, [], ['': [zoneInput()]], [], [:])]
 
@@ -121,11 +127,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'an option consumed only by a losing (non-winning) candidate is still diagnosed'() {
-        given:
         def graph = new MapperGraph()
         def output = new AddValue(scope, root(), STRING, Nullability.NON_NULL)
         def zone = zoneInput()
@@ -142,12 +150,14 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains("'zone' has no effect")
     }
 
     def 'a zone consumed anywhere along a multi-hop winning plan raises no diagnostic'() {
-        given:
         def graph = new MapperGraph()
         def zone = zoneInput()
         def bridgeOutput = new AddValue(scope, root(), STRING, Nullability.NON_NULL)
@@ -162,11 +172,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'a value shared by two ports in the winning plan is visited once, still contributing its consumed keys'() {
-        given:
         def graph = new MapperGraph()
         def zone = zoneInput()
         def midOut = new AddValue(scope, new TargetLocation(new TargetPath(['mid'])), STRING, Nullability.NON_NULL)
@@ -183,11 +195,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'a nested target path that resolves to a port is checked against that port\'s producer, not the root'() {
-        given:
         def graph = new MapperGraph()
         def zone = zoneInput()
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
@@ -203,11 +217,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'a declared option whose nested target path names no port is diagnosed (nothing could have consumed it)'() {
-        given:
         def graph = new MapperGraph()
         // root's assembly op declares only port "y" — a directive naming target "x" cannot be resolved
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['y'])), STRING, Nullability.NON_NULL)
@@ -221,33 +237,55 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains("'zone' has no effect")
     }
 
+    def 'checkPath is a no-op when no inputs are declared at the path'() {
+        def ctx = new MapperContext(mapperType)
+        def scope = new MethodScope(FakeElements.method('map', STRING))
+        ExtractedPlan plan = Mock()
+
+        when:
+        stage.checkPath('address', [], scope, new MapperGraph(), plan, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.empty
+    }
+
     def 'nothing is checked when the context has no method directives'() {
-        given:
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
-        def ctx = new MapperContext(Mock(TypeElement))
+        def ctx = new MapperContext(mapperType)
         ctx.graph = graph
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'nothing is checked when the context has no graph'() {
-        given:
-        def ctx = new MapperContext(Mock(TypeElement))
+        def ctx = new MapperContext(mapperType)
         ctx.methodDirectives = [new MethodDirectives(method, [], ['': [zoneInput()]], [], [:])]
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -274,7 +312,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     }
 
     private MapperContext context(final MapperGraph graph, final String targetPath, final DirectiveInput input) {
-        def ctx = new MapperContext(Mock(TypeElement))
+        def ctx = new MapperContext(mapperType)
         ctx.graph = graph
         def bind = new Bind(targetPath.empty ? [] : targetPath.split('\\.').toList(), [], Subjects.none())
         ctx.methodDirectives = [new MethodDirectives(method, [bind], [(targetPath): [input]], [], [:])]

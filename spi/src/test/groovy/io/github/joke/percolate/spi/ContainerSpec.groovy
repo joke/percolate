@@ -3,7 +3,6 @@ package io.github.joke.percolate.spi
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.test.FakeResolveCtx
 import io.github.joke.percolate.spi.test.FakeType
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -32,40 +31,46 @@ import java.util.stream.Stream
 @Tag('unit')
 class ContainerSpec extends Specification {
 
-    @Shared TypeElement listElement = Stub(TypeElement)
-    @Shared TypeElement optionalElement = Stub(TypeElement)
-    @Shared TypeElement streamElement = Stub(TypeElement)
-    @Shared TypeElement setElement = Stub(TypeElement)
-    @Shared TypeElement stringElement = Stub(TypeElement)
-    @Shared TypeElement integerElement = Stub(TypeElement)
+    TypeElement listElement = standIn(TypeElement, [asType: { -> FakeType.declared(listElement) }])
+    TypeElement optionalElement = standIn(TypeElement, [asType: { -> FakeType.declared(optionalElement) }])
+    TypeElement streamElement = standIn(TypeElement, [asType: { -> FakeType.declared(streamElement) }])
+    TypeElement setElement = standIn(TypeElement, [:])
+    TypeElement stringElement = standIn(TypeElement, [:])
+    TypeElement integerElement = standIn(TypeElement, [:])
 
-    @Shared ResolveCtx ctx = new FakeResolveCtx()
-
-    @Shared TypeMirror STRING = FakeType.declared(stringElement)
-    @Shared TypeMirror INTEGER = FakeType.declared(integerElement)
-    @Shared TypeMirror listOfString = FakeType.declared(listElement, STRING)
-    @Shared TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
-    @Shared TypeMirror setOfString = FakeType.declared(setElement, STRING)
-    @Shared TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
-    @Shared TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
-
-    def setupSpec() {
-        listElement.asType() >> FakeType.declared(listElement)
-        optionalElement.asType() >> FakeType.declared(optionalElement)
-        streamElement.asType() >> FakeType.declared(streamElement)
-        ctx.named('java.util.List', listElement)
-        ctx.named('java.util.Optional', optionalElement)
-        ctx.named('java.util.stream.Stream', streamElement)
+    FakeResolveCtx ctx = new FakeResolveCtx().tap {
+        named('java.util.List', listElement)
+        named('java.util.Optional', optionalElement)
+        named('java.util.stream.Stream', streamElement)
     }
+
+    TypeMirror STRING = FakeType.declared(stringElement)
+    TypeMirror INTEGER = FakeType.declared(integerElement)
+    TypeMirror listOfString = FakeType.declared(listElement, STRING)
+    TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
+    TypeMirror setOfString = FakeType.declared(setElement, STRING)
+    TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
+    TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
 
     // ---- kind is emergent ----------------------------------------------------------------------------------
 
     def 'a container supplying collect is a sequence; one omitting it is a presence wrapper'() {
+        when:
+        def seqCollects = new TestSeq().collect().present
+        def wrapperLacksCollect = !new TestWrapper().collect().present
+        def wrapperMapsPresence = new TestWrapper().mapPresence().present
+        def seqLacksMapPresence = !new TestSeq().mapPresence().present
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().collect().present
-        !new TestWrapper().collect().present
-        new TestWrapper().mapPresence().present
-        !new TestSeq().mapPresence().present
+        verifyAll {
+            seqCollects
+            wrapperLacksCollect
+            wrapperMapsPresence
+            seqLacksMapPresence
+        }
     }
 
     // ---- sequence (collect present) ------------------------------------------------------------------------
@@ -75,6 +80,9 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq().expand(demand(streamOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         def iterate = specs[0]
         iterate.childScope.empty
@@ -89,7 +97,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestSeq().expand(demand(listOfString), ctx)*.spec
 
-        then: 'a plain collect Stream<String> -> List<String>'
+        then:
+        0 * _
+
+        expect: 'a plain collect Stream<String> -> List<String>'
         def collect = specs.find { ctx.isSameType(it.ports[0].type, streamOfString) }
         collect != null
         collect.childScope.empty
@@ -112,6 +123,9 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq().expand(demand(listOfInteger), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.every { !Containers.isStream(it.outputType, ctx) }
         specs.every { it.childScope.empty }
     }
@@ -121,14 +135,23 @@ class ContainerSpec extends Specification {
         def specs = new TestSeq(wrappable: false).expand(demand(listOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         ctx.isSameType(specs[0].ports[0].type, streamOfString)
         ctx.isSameType(specs[0].outputType, listOfString)
     }
 
     def 'a sequence declines a target that is neither its kind nor its intermediate'() {
+        when:
+        def offers = new TestSeq().expand(demand(setOfString), ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().expand(demand(setOfString), ctx).toList().empty
+        offers.empty
     }
 
     // ---- presence wrapper (collect absent) ----------------------------------------------------------------
@@ -137,7 +160,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestWrapper().expand(demand(optionalOfString), ctx)*.spec
 
-        then: 'a plain wrap String -> Optional<String>, no child scope, port NON_NULL by default'
+        then:
+        0 * _
+
+        expect: 'a plain wrap String -> Optional<String>, no child scope, port NON_NULL by default'
         def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
         wrap != null
         wrap.codegen instanceof OperationCodegen
@@ -160,7 +186,10 @@ class ContainerSpec extends Specification {
         when:
         def specs = new TestWrapper().expand(demand(streamOfString), ctx)*.spec
 
-        then: 'the iterate produces Stream<String> from Optional<String> (the wrapper of the stream element)'
+        then:
+        0 * _
+
+        expect: 'the iterate produces Stream<String> from Optional<String> (the wrapper of the stream element)'
         def iterate = specs.find { ctx.isSameType(it.ports[0].type, optionalOfString) }
         iterate != null
         iterate.childScope.empty
@@ -175,6 +204,9 @@ class ContainerSpec extends Specification {
         def specs = new TestWrapper(wrapNullable: true).expand(demand(optionalOfString), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
         wrap != null
         wrap.ports[0].nullness == Nullability.NULLABLE
@@ -185,6 +217,9 @@ class ContainerSpec extends Specification {
         def specs = new TestWrapper().expand(demand(STRING, Nullability.NULLABLE), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         def unwrap = specs[0]
         unwrap.childScope.empty
@@ -202,18 +237,33 @@ class ContainerSpec extends Specification {
         def projected = new TestSeq().project(listOfString, ctx).toList()
 
         then:
+        0 * _
+
+        expect:
         projected.size() == 1
         ctx.isSameType(projected[0], streamOfString)
     }
 
     def 'a container declines projecting a source of a different kind'() {
+        when:
+        def projections = new TestSeq().project(optionalOfString, ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().project(optionalOfString, ctx).toList().empty
+        projections.empty
     }
 
     def 'a container that cannot be opened (no iterate) never projects'() {
+        when:
+        def projections = new TestBare().project(listOfString, ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestBare().project(listOfString, ctx).toList().empty
+        projections.empty
     }
 
     // ---- produceMyKind (widened test seam) -----------------------------------------------------------------
@@ -226,6 +276,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result*.label as Set == ['collect', 'wrap'] as Set
         def collect = result.find { it.label == 'collect' }
         collect.weight == Weights.CONTAINER
@@ -250,6 +303,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result*.label as Set == ['wrap', 'map'] as Set
         def map = result.find { it.label == 'map' }
         map.weight == Weights.CONTAINER
@@ -272,6 +328,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'wrap'
     }
@@ -285,6 +344,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'wrap'
     }
@@ -296,6 +358,9 @@ class ContainerSpec extends Specification {
         new TestBare().produceMyKind(listOfString, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -309,6 +374,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'iterate'
         result[0].codegen instanceof OperationCodegen
@@ -326,6 +394,9 @@ class ContainerSpec extends Specification {
         new TestBare().iterateInto(streamOfString, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -337,6 +408,9 @@ class ContainerSpec extends Specification {
         new TestSeq().iterateInto(streamOfInt, ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -350,6 +424,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].label == 'unwrap'
         result[0].partial
@@ -375,6 +452,9 @@ class ContainerSpec extends Specification {
         def result = specs.build().toList()
 
         then:
+        0 * _
+
+        expect:
         result.size() == 1
         result[0].outputNullness == Nullability.NON_NULL
         CodeBlock.of('$L\n', result[0].codegen.render(singleInput(CodeBlock.of('$N', 'box'))))
@@ -388,6 +468,9 @@ class ContainerSpec extends Specification {
         new TestSeq().unwrapInto(STRING, demand(STRING), ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
@@ -399,16 +482,29 @@ class ContainerSpec extends Specification {
         new TestWrapper().unwrapInto(intType, demand(intType), ctx, specs)
 
         then:
+        0 * _
+
+        expect:
         specs.build().toList().empty
     }
 
     // ---- isIntermediate / intermediateElement / intermediateOf / unary (widened test seams) -----------------
 
     def 'isIntermediate is true only for a declared type erasure-equal to the intermediateErasure'() {
+        when:
+        def streamIsIntermediate = new TestSeq().isIntermediate(streamOfString, ctx)
+        def listIsIntermediate = new TestSeq().isIntermediate(listOfString, ctx)
+        def intIsIntermediate = new TestSeq().isIntermediate(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        new TestSeq().isIntermediate(streamOfString, ctx)
-        !new TestSeq().isIntermediate(listOfString, ctx)
-        !new TestSeq().isIntermediate(FakeType.marker(TypeKind.INT), ctx)
+        verifyAll {
+            streamIsIntermediate
+            !listIsIntermediate
+            !intIsIntermediate
+        }
     }
 
     // Mock-only, because the guard and the two erasures are exactly what a structural fake cannot distinguish: the
@@ -456,18 +552,36 @@ class ContainerSpec extends Specification {
     }
 
     def 'intermediateElement reads the first type argument of the intermediate'() {
+        when:
+        def element = new TestSeq().intermediateElement(streamOfString, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().intermediateElement(streamOfString, ctx), STRING)
+        ctx.isSameType(element, STRING)
     }
 
     def 'intermediateOf forms the intermediate erasure over a reference element'() {
+        when:
+        def intermediate = new TestSeq().intermediateOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().intermediateOf(STRING, ctx).get(), streamOfString)
+        ctx.isSameType(intermediate.get(), streamOfString)
     }
 
     def 'intermediateOf is empty for a non-reference element'() {
+        when:
+        def intermediate = new TestSeq().intermediateOf(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq().intermediateOf(FakeType.marker(TypeKind.INT), ctx).present
+        !intermediate.present
     }
 
     def 'unary renders the snippet over the single incoming value'() {
@@ -491,18 +605,36 @@ class ContainerSpec extends Specification {
     // ---- containerOf (already-protected test seam) ----------------------------------------------------------
 
     def 'containerOf builds this kind over a reference element when a kindErasure exists'() {
+        when:
+        def container = new TestSeq().containerOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(new TestSeq().containerOf(STRING, ctx).get(), listOfString)
+        ctx.isSameType(container.get(), listOfString)
     }
 
     def 'containerOf is empty for a non-reference element'() {
+        when:
+        def container = new TestSeq().containerOf(FakeType.marker(TypeKind.INT), ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq().containerOf(FakeType.marker(TypeKind.INT), ctx).present
+        !container.present
     }
 
     def 'containerOf is empty when the kind has no erasure'() {
+        when:
+        def container = new TestSeq(hasKindErasure: false).containerOf(STRING, ctx)
+
+        then:
+        0 * _
+
         expect:
-        !new TestSeq(hasKindErasure: false).containerOf(STRING, ctx).present
+        !container.present
     }
 
     /** A single-port {@link IncomingValues} for driving an {@link OperationCodegen}'s render directly. */
@@ -643,5 +775,10 @@ class ContainerSpec extends Specification {
         protected TypeElement intermediateErasure(final ResolveCtx c) {
             c.typeElementNamed('java.util.stream.Stream')
         }
+    }
+
+    /** A coerced stand-in: only the members listed are answered; the fake seam compares these by identity. */
+    private static <T> T standIn(final Class<T> type, final Map<String, Closure> members) {
+        members.asType(type)
     }
 }

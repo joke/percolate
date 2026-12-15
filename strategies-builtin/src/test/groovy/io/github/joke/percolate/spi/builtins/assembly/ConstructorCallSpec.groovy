@@ -37,10 +37,15 @@ class ConstructorCallSpec extends Specification {
     TypeElement typeElement = Mock()
 
     def 'emits no operation when the target type is not DECLARED'() {
-        ctx.asTypeElement(targetType) >> Optional.empty()
+        when:
+        def specs = constructorCall.expand(Demands.assembling(targetType, ['number'] as Set), ctx).toList()
 
-        expect: 'declared children are present, so only the missing element can stop the assembly'
-        constructorCall.expand(Demands.assembling(targetType, ['number'] as Set), ctx).toList().empty
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        0 * _
+
+        expect:
+        specs.empty
     }
 
     def 'emits a multi-port assembly operation over the constructor parameters, in declaration order, when the goal spec matches'() {
@@ -49,29 +54,35 @@ class ConstructorCallSpec extends Specification {
         VariableElement streetParam = Mock()
         TypeMirror numberType = Mock()
         TypeMirror streetType = Mock()
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        ctx.membersOf(typeElement) >> Stream.of(ctor)
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        ctor.parameters >> [numberParam, streetParam]
-        numberParam.simpleName >> nameOf('number')
-        streetParam.simpleName >> nameOf('street')
-        numberParam.asType() >> numberType
-        streetParam.asType() >> streetType
-        numberType.toString() >> 'int'
-        streetType.toString() >> 'String'
-        // ClassName.get(TypeElement) resolves the owning package through the enclosing element's visitor.
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Address')
-        typeElement.simpleName >> nameOf('Address')
-        typeElement.enclosingElement >> enclosing
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        Element enclosing = Mock()
+        def declared = ['number', 'street'] as Set
 
         when:
-        def declared = ['number', 'street'] as Set
         def specs = constructorCall.expand(Demands.assembling(targetType, declared), ctx)*.spec
+        def rendered = specs[0].codegen.render(byName([number: CodeBlock.of('$N', 'n'), street: CodeBlock.of('$N', 's')]))
+                .toString()
 
         then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctor.parameters >> [numberParam, streetParam]
+        2 * numberParam.simpleName >> nameOf('number')
+        2 * streetParam.simpleName >> nameOf('street')
+        2 * numberParam.asType() >> numberType
+        2 * streetParam.asType() >> streetType
+        1 * numberType.kind
+        1 * numberType.toString() >> 'int'
+        1 * streetType.kind
+        1 * streetType.toString() >> 'String'
+        2 * typeElement.simpleName >> nameOf('Address')
+        1 * typeElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Address')
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.childScope.empty
@@ -88,55 +99,77 @@ class ConstructorCallSpec extends Specification {
         spec.label == 'new Address(int, String)'
 
         and: 'the codegen names the target type and feeds each port by name, in parameter order'
-        spec.codegen.render(byName([number: CodeBlock.of('$N', 'n'), street: CodeBlock.of('$N', 's')])).toString()
-                == 'new com.example.Address(n, s)'
+        rendered == 'new com.example.Address(n, s)'
     }
 
     def 'rejects a constructor whose parameters do not match the declared-children goal spec'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
         VariableElement streetParam = Mock()
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        ctx.membersOf(typeElement) >> Stream.of(ctor)
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        ctor.parameters >> [numberParam, streetParam]
-        numberParam.simpleName >> nameOf('number')
-        streetParam.simpleName >> nameOf('street')
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+
+        when:
+        def specs = constructorCall.expand(Demands.assembling(targetType, ['nonexistent'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctor.parameters >> [numberParam, streetParam]
+        1 * numberParam.simpleName >> nameOf('number')
+        1 * streetParam.simpleName >> nameOf('street')
+        0 * _
 
         expect:
-        constructorCall.expand(Demands.assembling(targetType, ['nonexistent'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'rejects a private constructor'() {
         ExecutableElement ctor = Mock()
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        ctx.membersOf(typeElement) >> Stream.of(ctor)
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> true
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+
+        when:
+        def specs = constructorCall.expand(Demands.assembling(targetType, ['x'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> true
+        0 * _
 
         expect:
-        constructorCall.expand(Demands.assembling(targetType, ['x'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     def 'a leaf demand (no declared children) is never assembled, even for a declared target'() {
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        when:
+        def specs = constructorCall.expand(Demands.forTarget(targetType), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        0 * _
 
         expect:
-        constructorCall.expand(Demands.forTarget(targetType), ctx).toList().empty
+        specs.empty
     }
 
     def 'rejects a non-constructor member'() {
-        ExecutableElement method = Mock()
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        ctx.membersOf(typeElement) >> Stream.of(method)
-        ctx.isConstructor(method) >> false
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        Element method = Mock()
+
+        when:
+        def specs = constructorCall.expand(Demands.assembling(targetType, ['x'] as Set), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        1 * ctx.membersOf(typeElement) >> Stream.of(method)
+        1 * ctx.isConstructor(method) >> false
+        0 * _
 
         expect:
-        constructorCall.expand(Demands.assembling(targetType, ['x'] as Set), ctx).toList().empty
+        specs.empty
     }
 
     // candidateConstructor is the whole gate in one place: each rejection yields an empty stream of its own, never
@@ -144,108 +177,152 @@ class ConstructorCallSpec extends Specification {
     def 'candidateConstructor yields the constructor itself when it is non-private and its parameters are the declared children'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        ctor.parameters >> [numberParam]
-        numberParam.simpleName >> nameOf('number')
+
+        when:
+        def candidates = constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList()
+
+        then:
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctor.parameters >> [numberParam]
+        1 * numberParam.simpleName >> nameOf('number')
+        0 * _
 
         expect:
-        constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList() == [ctor]
+        candidates == [ctor]
     }
 
     def 'candidateConstructor yields nothing for a member that is not a constructor'() {
         Element member = Mock()
-        ctx.isConstructor(member) >> false
+
+        when:
+        def candidates = constructorCall.candidateConstructor(member, ['number'] as Set, ctx).toList()
+
+        then:
+        1 * ctx.isConstructor(member) >> false
+        0 * _
 
         expect:
-        constructorCall.candidateConstructor(member, ['number'] as Set, ctx).toList().empty
+        candidates.empty
     }
 
     def 'candidateConstructor yields nothing for a private constructor'() {
         ExecutableElement ctor = Mock()
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> true
+
+        when:
+        def candidates = constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList()
+
+        then:
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> true
+        0 * _
 
         expect:
-        constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList().empty
+        candidates.empty
     }
 
     def 'candidateConstructor yields nothing when the parameter names are not exactly the declared children'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
-        ctor.parameters >> [numberParam]
-        numberParam.simpleName >> nameOf('number')
+
+        when:
+        def candidates = constructorCall.candidateConstructor(ctor, ['street'] as Set, ctx).toList()
+
+        then:
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctor.parameters >> [numberParam]
+        1 * numberParam.simpleName >> nameOf('number')
+        0 * _
 
         expect:
-        constructorCall.candidateConstructor(ctor, ['street'] as Set, ctx).toList().empty
+        candidates.empty
     }
 
     def 'parameterNames collects each constructor parameter simple name into an unordered set'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
         VariableElement streetParam = Mock()
-        ctor.parameters >> [numberParam, streetParam]
-        numberParam.simpleName >> nameOf('number')
-        streetParam.simpleName >> nameOf('street')
+
+        when:
+        def names = constructorCall.parameterNames(ctor)
+
+        then:
+        1 * ctor.parameters >> [numberParam, streetParam]
+        1 * numberParam.simpleName >> nameOf('number')
+        1 * streetParam.simpleName >> nameOf('street')
+        0 * _
 
         expect:
-        constructorCall.parameterNames(ctor) == ['number', 'street'] as Set
+        names == ['number', 'street'] as Set
     }
 
     def 'parameterNames is empty for a zero-arg constructor'() {
         ExecutableElement ctor = Mock()
-        ctor.parameters >> []
+
+        when:
+        def names = constructorCall.parameterNames(ctor)
+
+        then:
+        1 * ctor.parameters >> []
+        0 * _
 
         expect:
-        constructorCall.parameterNames(ctor).empty
+        names.empty
     }
 
     def 'constructorLabel composes new TypeName(portType, portType, ...) from the simple names'() {
         TypeMirror intType = Mock()
-        intType.toString() >> 'int'
-        def port = Port.subTarget('number', intType, Nullability.NON_NULL)
-        typeElement.simpleName >> nameOf('Address')
+
+        when:
+        def label = constructorCall.constructorLabel(typeElement, [Port.subTarget('number', intType, Nullability.NON_NULL)])
+
+        then:
+        1 * intType.kind
+        1 * intType.toString() >> 'int'
+        1 * typeElement.simpleName >> nameOf('Address')
+        0 * _
 
         expect:
-        constructorCall.constructorLabel(typeElement, [port]) == 'new Address(int)'
+        label == 'new Address(int)'
     }
 
     // The cast to ExecutableElement is load-bearing: a member the seam reports as a constructor but that is not
     // executable is a broken ResolveCtx, and it must fail loudly rather than be skipped like an ordinary mismatch.
     def 'a non-executable member reported as a constructor fails rather than being skipped'() {
         Element member = Mock()
-        ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        ctx.membersOf(typeElement) >> Stream.of(member)
-        ctx.isConstructor(member) >> true
-        ctx.isPrivate(member) >> true
-        ctx.option('percolate.construction.preference') >> Optional.empty()
 
         when:
         constructorCall.expand(Demands.assembling(targetType, ['x'] as Set), ctx).toList()
 
         then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        1 * ctx.membersOf(typeElement) >> Stream.of(member)
+        1 * ctx.isConstructor(member) >> true
         thrown(ClassCastException)
+        0 * _
     }
 
     // buildSpec asks the demand for each parameter's nullness with that parameter's own type and element.
     def 'buildSpec reads every port nullness from the demand, per parameter'() {
-        ExecutableElement ctor = Stub()
-        VariableElement numberParam = Stub()
-        TypeMirror numberType = Stub()
-        TypeElement element = Stub()
+        ExecutableElement ctor = Mock()
+        VariableElement numberParam = Mock()
+        TypeMirror numberType = Mock()
+        TypeElement element = Mock()
         ProduceDemand demand = Mock()
-        ctor.parameters >> [numberParam]
-        numberParam.simpleName >> nameOf('number')
-        numberParam.asType() >> numberType
-        element.simpleName >> nameOf('Address')
 
         when:
         def spec = constructorCall.buildSpec(ctor, element, targetType, demand, Weights.STEP)
 
         then:
+        1 * ctor.parameters >> [numberParam]
+        1 * numberParam.simpleName >> nameOf('number')
+        2 * numberParam.asType() >> numberType
         1 * demand.nullnessOf(numberType, numberParam) >> Nullability.NULLABLE
+        1 * numberType.kind
+        1 * numberType.toString() >> 'int'
+        1 * element.simpleName >> nameOf('Address')
         0 * _
 
         expect:

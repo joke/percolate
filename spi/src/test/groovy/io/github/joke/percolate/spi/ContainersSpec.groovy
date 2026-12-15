@@ -25,108 +25,164 @@ class ContainersSpec extends Specification {
     def 'isOptional delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isOptional(yes) >> true
-        ctx.isOptional(no) >> false
+
+        when:
+        def results = [Containers.isOptional(yes, ctx), Containers.isOptional(no, ctx)]
+
+        then:
+        1 * ctx.isOptional(yes) >> true
+        1 * ctx.isOptional(no) >> false
+        0 * _
 
         expect:
-        Containers.isOptional(yes, ctx)
-        !Containers.isOptional(no, ctx)
+        results == [true, false]
     }
 
     def 'isList delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isList(yes) >> true
-        ctx.isList(no) >> false
+
+        when:
+        def results = [Containers.isList(yes, ctx), Containers.isList(no, ctx)]
+
+        then:
+        1 * ctx.isList(yes) >> true
+        1 * ctx.isList(no) >> false
+        0 * _
 
         expect:
-        Containers.isList(yes, ctx)
-        !Containers.isList(no, ctx)
+        results == [true, false]
     }
 
     def 'isSet delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isSet(yes) >> true
-        ctx.isSet(no) >> false
+
+        when:
+        def results = [Containers.isSet(yes, ctx), Containers.isSet(no, ctx)]
+
+        then:
+        1 * ctx.isSet(yes) >> true
+        1 * ctx.isSet(no) >> false
+        0 * _
 
         expect:
-        Containers.isSet(yes, ctx)
-        !Containers.isSet(no, ctx)
+        results == [true, false]
     }
 
     def 'isStream delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isStream(yes) >> true
-        ctx.isStream(no) >> false
+
+        when:
+        def results = [Containers.isStream(yes, ctx), Containers.isStream(no, ctx)]
+
+        then:
+        1 * ctx.isStream(yes) >> true
+        1 * ctx.isStream(no) >> false
+        0 * _
 
         expect:
-        Containers.isStream(yes, ctx)
-        !Containers.isStream(no, ctx)
+        results == [true, false]
     }
 
     def 'isCollection delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isCollection(yes) >> true
-        ctx.isCollection(no) >> false
+
+        when:
+        def results = [Containers.isCollection(yes, ctx), Containers.isCollection(no, ctx)]
+
+        then:
+        1 * ctx.isCollection(yes) >> true
+        1 * ctx.isCollection(no) >> false
+        0 * _
 
         expect:
-        Containers.isCollection(yes, ctx)
-        !Containers.isCollection(no, ctx)
+        results == [true, false]
     }
 
     def 'isIterable delegates to the seam'() {
         TypeMirror yes = Mock()
         TypeMirror no = Mock()
-        ctx.isIterable(yes) >> true
-        ctx.isIterable(no) >> false
+
+        when:
+        def results = [Containers.isIterable(yes, ctx), Containers.isIterable(no, ctx)]
+
+        then:
+        1 * ctx.isIterable(yes) >> true
+        1 * ctx.isIterable(no) >> false
+        0 * _
 
         expect:
-        Containers.isIterable(yes, ctx)
-        !Containers.isIterable(no, ctx)
+        results == [true, false]
     }
 
     def 'isArray recognises array types and rejects others, with no ResolveCtx involved'() {
         TypeMirror array = Mock()
-        array.kind >> TypeKind.ARRAY
         TypeMirror notArray = Mock()
-        notArray.kind >> TypeKind.DECLARED
+
+        when:
+        def results = [Containers.isArray(array), Containers.isArray(notArray)]
+
+        then:
+        1 * array.kind >> TypeKind.ARRAY
+        1 * notArray.kind >> TypeKind.DECLARED
+        0 * _
 
         expect:
-        Containers.isArray(array)
-        !Containers.isArray(notArray)
+        results == [true, false]
     }
 
     def 'isReferenceType accepts declared/array/type-variable kinds and rejects primitives'() {
+        TypeMirror type = Mock()
+
+        when:
+        def result = Containers.isReferenceType(type)
+
+        then:
+        1 * type.kind >> kind
+        0 * _
+
         expect:
-        Containers.isReferenceType(kindOf(TypeKind.DECLARED))
-        Containers.isReferenceType(kindOf(TypeKind.ARRAY))
-        Containers.isReferenceType(kindOf(TypeKind.TYPEVAR))
-        !Containers.isReferenceType(kindOf(TypeKind.INT))
+        result == expected
+
+        where:
+        kind             | expected
+        TypeKind.DECLARED | true
+        TypeKind.ARRAY    | true
+        TypeKind.TYPEVAR  | true
+        TypeKind.INT      | false
     }
 
     def 'typeArgument returns the requested generic type argument'() {
         TypeMirror first = Mock()
         TypeMirror second = Mock()
         DeclaredType declaredType = Mock()
-        declaredType.kind >> TypeKind.DECLARED
-        declaredType.typeArguments >> [first, second]
+
+        when:
+        def results = [Containers.typeArgument(declaredType, 0), Containers.typeArgument(declaredType, 1)]
+
+        then:
+        2 * declaredType.kind >> TypeKind.DECLARED
+        2 * declaredType.typeArguments >> [first, second]
+        0 * _
 
         expect:
-        Containers.typeArgument(declaredType, 0).is(first)
-        Containers.typeArgument(declaredType, 1).is(second)
+        results[0].is(first)
+        results[1].is(second)
     }
 
     def 'typeArgument throws on non-declared types, naming the offending type'() {
-        def primitive = kindOf(TypeKind.INT)
+        TypeMirror primitive = Mock()
 
         when:
         Containers.typeArgument(primitive, 0)
 
         then:
+        1 * primitive.kind >> TypeKind.INT
         def error = thrown(IllegalArgumentException)
+        0 * _
 
         expect:
         error.message == "Not a declared type: ${primitive}"
@@ -135,15 +191,17 @@ class ContainersSpec extends Specification {
     // The bound is exclusive, so `index == size` is the boundary that separates `>=` from `>`; asserting the message
     // distinguishes this refusal from the one List.get would raise a moment later on its own.
     def 'typeArgument throws on an index at or past the last type argument'() {
+        TypeMirror component = Mock()
         DeclaredType declaredType = Mock()
-        declaredType.kind >> TypeKind.DECLARED
-        declaredType.typeArguments >> [Mock(TypeMirror)]
 
         when:
         Containers.typeArgument(declaredType, index)
 
         then:
+        1 * declaredType.kind >> TypeKind.DECLARED
+        1 * declaredType.typeArguments >> [component]
         def error = thrown(IndexOutOfBoundsException)
+        0 * _
 
         expect:
         error.message == "Index ${index} out of bounds for type arguments of ${declaredType}"
@@ -153,15 +211,17 @@ class ContainersSpec extends Specification {
     }
 
     def 'typeArgument throws on a negative index'() {
+        TypeMirror component = Mock()
         DeclaredType declaredType = Mock()
-        declaredType.kind >> TypeKind.DECLARED
-        declaredType.typeArguments >> [Mock(TypeMirror)]
 
         when:
         Containers.typeArgument(declaredType, -1)
 
         then:
+        1 * declaredType.kind >> TypeKind.DECLARED
+        1 * declaredType.typeArguments >> [component]
         def error = thrown(IndexOutOfBoundsException)
+        0 * _
 
         expect:
         error.message == "Index -1 out of bounds for type arguments of ${declaredType}"
@@ -170,21 +230,29 @@ class ContainersSpec extends Specification {
     def 'arrayComponentType returns the array element type'() {
         TypeMirror component = Mock()
         ArrayType arrayType = Mock()
-        arrayType.kind >> TypeKind.ARRAY
-        arrayType.componentType >> component
+
+        when:
+        def result = Containers.arrayComponentType(arrayType)
+
+        then:
+        1 * arrayType.kind >> TypeKind.ARRAY
+        1 * arrayType.componentType >> component
+        0 * _
 
         expect:
-        Containers.arrayComponentType(arrayType).is(component)
+        result.is(component)
     }
 
     def 'arrayComponentType throws on non-array types, naming the offending type'() {
-        def declared = kindOf(TypeKind.DECLARED)
+        TypeMirror declared = Mock()
 
         when:
         Containers.arrayComponentType(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         def error = thrown(IllegalArgumentException)
+        0 * _
 
         expect:
         error.message == "Not an array type: ${declared}"
@@ -207,11 +275,4 @@ class ContainersSpec extends Specification {
         expect:
         error.cause instanceof UnsupportedOperationException
     }
-
-    private TypeMirror kindOf(final TypeKind kind) {
-        TypeMirror type = Mock()
-        type.kind >> kind
-        type
-    }
-
 }

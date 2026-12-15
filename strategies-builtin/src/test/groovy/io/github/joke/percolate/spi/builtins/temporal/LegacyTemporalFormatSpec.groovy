@@ -31,22 +31,19 @@ class LegacyTemporalFormatSpec extends Specification {
     TypeMirror dateType = Mock()
     TypeMirror timestampType = Mock()
 
+    TypeElement stringElement = Mock()
+    TypeElement dateElement = Mock()
+    TypeElement timestampElement = Mock()
+
     static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
     }
 
-    def setup() {
-        element('java.lang.String', stringType)
-        element('java.util.Date', dateType)
-        element('java.sql.Timestamp', timestampType)
-    }
-
     def 'formatting a Date to String uses a fresh, per-call SimpleDateFormat — no member requested'() {
-        TypeElement dateElement = Mock()
-        TypeElement timestampElement = Mock()
-
         when:
         def specs = legacyTemporalFormat.expand(Demands.withFormat(dateType, 'yyyy-MM-dd'), ctx)*.spec
+        def firstRender = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
+        def secondRender = specs[1].codegen.render(singleInput(CodeBlock.of('t'))).toString()
 
         then: 'exactly the two legacy source types are resolved — no third, unnamed source is attempted'
         1 * ctx.isType(dateType, 'java.lang.String') >> true
@@ -70,19 +67,25 @@ class LegacyTemporalFormatSpec extends Specification {
         specs*.ports*.get(0)*.type == [dateType, timestampType]
         specs[0].label == "${dateType}${Labels.ARROW}${dateType}"
         specs[1].label == "${timestampType}${Labels.ARROW}${dateType}"
-        specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
-                == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(d)'
-        specs[1].codegen.render(singleInput(CodeBlock.of('t'))).toString()
-                == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(t)'
+        firstRender == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(d)'
+        secondRender == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(t)'
     }
 
     def 'parsing String into Date wraps the checked ParseException, no member requested'() {
-        ctx.isType(dateType, 'java.util.Date') >> true
-
         when:
         def specs = legacyTemporalFormat.expand(Demands.withFormat(dateType, 'yyyy-MM-dd'), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
+        1 * ctx.isType(dateType, 'java.lang.String') >> false
+        1 * ctx.isType(dateType, 'java.util.Date') >> true
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> stringType
+        1 * stringType.kind
+        1 * dateType.kind
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.partial
@@ -93,91 +96,156 @@ class LegacyTemporalFormatSpec extends Specification {
         spec.weight == Weights.STEP
         spec.outputNullness == Nullability.NON_NULL
         spec.label == "${stringType}${Labels.ARROW}${dateType}"
-        spec.codegen.render(singleInput(CodeBlock.of('s'))).toString() == parseAsDateExpr('yyyy-MM-dd', 's')
+        rendered == parseAsDateExpr('yyyy-MM-dd', 's')
     }
 
     def 'parsing String into Timestamp wraps the parsed Date in a new Timestamp'() {
-        ctx.isType(timestampType, 'java.util.Date') >> false
-        ctx.isType(timestampType, 'java.sql.Timestamp') >> true
-
         when:
         def specs = legacyTemporalFormat.expand(Demands.withFormat(timestampType, 'yyyy-MM-dd'), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
+        1 * ctx.isType(timestampType, 'java.lang.String') >> false
+        1 * ctx.isType(timestampType, 'java.util.Date') >> false
+        1 * ctx.isType(timestampType, 'java.sql.Timestamp') >> true
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> stringType
+        1 * stringType.kind
+        1 * timestampType.kind
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].outputType.is(timestampType)
         specs[0].ports[0].type.is(stringType)
         specs[0].partial
-        specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
-                == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
+        rendered == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
     }
 
     def 'a demand with no format directive is not matched'() {
+        when:
+        def specs = legacyTemporalFormat.expand(Demands.forTarget(dateType), ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        legacyTemporalFormat.expand(Demands.forTarget(dateType), ctx).toList().empty
+        specs.empty
     }
 
     def '@Map(format) on a non-legacy-temporal, non-String target is not matched (nothing to consume it)'() {
         TypeMirror intType = Mock()
 
+        when:
+        def specs = legacyTemporalFormat.expand(Demands.withFormat(intType, 'yyyy-MM-dd'), ctx).toList()
+
+        then:
+        1 * ctx.isType(intType, 'java.lang.String') >> false
+        1 * ctx.isType(intType, 'java.util.Date') >> false
+        1 * ctx.isType(intType, 'java.sql.Timestamp') >> false
+        0 * _
+
         expect:
-        legacyTemporalFormat.expand(Demands.withFormat(intType, 'yyyy-MM-dd'), ctx).toList().empty
+        specs.empty
     }
 
     def 'formatStep returns empty when the legacy source type is not resolvable'() {
         ResolveCtx freshCtx = Mock()
 
+        when:
+        def step = legacyTemporalFormat.formatStep('java.util.Date', stringType, 'p', formatInput(), freshCtx)
+
+        then:
+        1 * freshCtx.typeElementNamed('java.util.Date')
+        0 * _
+
         expect:
-        legacyTemporalFormat.formatStep('java.util.Date', stringType, 'p', formatInput(), freshCtx).empty
+        step.empty
     }
 
     def 'legacyTargetKind is false for Date, true for Timestamp, empty otherwise'() {
         TypeMirror otherType = Mock()
-        ctx.isType(dateType, 'java.util.Date') >> true
-        ctx.isType(timestampType, 'java.util.Date') >> false
-        ctx.isType(timestampType, 'java.sql.Timestamp') >> true
-        ctx.isType(otherType, 'java.util.Date') >> false
-        ctx.isType(otherType, 'java.sql.Timestamp') >> false
+
+        when:
+        def dateKind = legacyTemporalFormat.legacyTargetKind(dateType, ctx)
+        def timestampKind = legacyTemporalFormat.legacyTargetKind(timestampType, ctx)
+        def otherKind = legacyTemporalFormat.legacyTargetKind(otherType, ctx)
+
+        then:
+        1 * ctx.isType(dateType, 'java.util.Date') >> true
+        1 * ctx.isType(timestampType, 'java.util.Date') >> false
+        1 * ctx.isType(timestampType, 'java.sql.Timestamp') >> true
+        1 * ctx.isType(otherType, 'java.util.Date') >> false
+        1 * ctx.isType(otherType, 'java.sql.Timestamp') >> false
+        0 * _
 
         expect:
-        legacyTemporalFormat.legacyTargetKind(dateType, ctx) == Optional.of(false)
-        legacyTemporalFormat.legacyTargetKind(timestampType, ctx) == Optional.of(true)
-        legacyTemporalFormat.legacyTargetKind(otherType, ctx).empty
+        dateKind == Optional.of(false)
+        timestampKind == Optional.of(true)
+        otherKind.empty
     }
 
     def 'parseStep returns empty when the target is neither Date nor Timestamp'() {
         TypeMirror otherType = Mock()
-        ctx.isType(otherType, 'java.util.Date') >> false
-        ctx.isType(otherType, 'java.sql.Timestamp') >> false
+
+        when:
+        def step = legacyTemporalFormat.parseStep(otherType, 'p', formatInput(), ctx)
+
+        then:
+        1 * ctx.isType(otherType, 'java.util.Date') >> false
+        1 * ctx.isType(otherType, 'java.sql.Timestamp') >> false
+        0 * _
 
         expect:
-        legacyTemporalFormat.parseStep(otherType, 'p', formatInput(), ctx).empty
+        step.empty
     }
 
     def 'parseStep returns empty when String itself is not resolvable'() {
         ResolveCtx freshCtx = Mock()
-        freshCtx.isType(dateType, 'java.util.Date') >> true
+
+        when:
+        def step = legacyTemporalFormat.parseStep(dateType, 'p', formatInput(), freshCtx)
+
+        then:
+        1 * freshCtx.isType(dateType, 'java.util.Date') >> true
+        1 * freshCtx.typeElementNamed('java.lang.String')
+        0 * _
 
         expect:
-        legacyTemporalFormat.parseStep(dateType, 'p', formatInput(), freshCtx).empty
+        step.empty
     }
 
     def 'dateParseCodegen renders a fresh SimpleDateFormat parse, wrapping the checked exception'() {
+        when:
+        def rendered = legacyTemporalFormat.dateParseCodegen('yyyy-MM-dd').render(singleInput(CodeBlock.of('s'))).toString()
+
+        then:
+        0 * _
+
         expect:
-        legacyTemporalFormat.dateParseCodegen('yyyy-MM-dd').render(singleInput(CodeBlock.of('s'))).toString()
-                == parseAsDateExpr('yyyy-MM-dd', 's')
+        rendered == parseAsDateExpr('yyyy-MM-dd', 's')
     }
 
     def 'timestampParseCodegen wraps a parsed Date in a new Timestamp'() {
+        when:
+        def rendered = legacyTemporalFormat.timestampParseCodegen('yyyy-MM-dd').render(singleInput(CodeBlock.of('s'))).toString()
+
+        then:
+        0 * _
+
         expect:
-        legacyTemporalFormat.timestampParseCodegen('yyyy-MM-dd').render(singleInput(CodeBlock.of('s'))).toString()
-                == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
+        rendered == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
     }
 
     def 'parseAsDate builds the checked-exception-wrapping supplier both parse codegens share'() {
+        when:
+        def rendered = legacyTemporalFormat.parseAsDate('dd.MM.yyyy', CodeBlock.of('raw')).toString()
+
+        then:
+        0 * _
+
         expect:
-        legacyTemporalFormat.parseAsDate('dd.MM.yyyy', CodeBlock.of('raw')).toString()
-                == parseAsDateExpr('dd.MM.yyyy', 'raw')
+        rendered == parseAsDateExpr('dd.MM.yyyy', 'raw')
     }
 
     private static String parseAsDateExpr(final String pattern, final String source) {
@@ -188,11 +256,5 @@ class LegacyTemporalFormatSpec extends Specification {
 
     private static DirectiveInput formatInput() {
         DirectiveInput.scalar('format', 'p', Subjects.none())
-    }
-
-    private void element(final String fqn, final TypeMirror type) {
-        TypeElement typeElement = Mock()
-        typeElement.asType() >> type
-        ctx.typeElementNamed(fqn) >> typeElement
     }
 }

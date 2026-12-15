@@ -20,6 +20,9 @@ class PathAccessDocExampleSpec extends Specification {
         def view = mapper.map(contact)
 
         then:
+        0 * _
+
+        expect:
         view.email == 'ada@example.com'
         view.areaCode == '020'
         view.zip == '90210'

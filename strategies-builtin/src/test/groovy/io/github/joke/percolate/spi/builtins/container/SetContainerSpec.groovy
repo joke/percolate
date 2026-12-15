@@ -29,50 +29,56 @@ class SetContainerSpec extends Specification {
     TypeMirror listOfString = Mock()
 
     def 'iterates a Set into a Stream via .stream(), a plain operation with no child scope'() {
-        ctx.isSet(streamOfString) >> false
-        ctx.isDeclared(streamOfString) >> true
-        ctx.erasure(streamOfString) >> streamOfString
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        streamElement.asType() >> streamRawType
-        ctx.erasure(streamRawType) >> streamRawType
-        ctx.isSameType(streamOfString, streamRawType) >> true
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Set') >> setElement
-        ctx.declaredType(setElement, stringType) >> setOfString
-
         when:
         def specs = new SetContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new SetContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString()
 
         then:
+        1 * ctx.isSet(streamOfString) >> false
+        1 * ctx.isDeclared(streamOfString) >> true
+        1 * ctx.erasure(streamOfString) >> streamOfString
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * streamElement.asType() >> streamRawType
+        1 * ctx.erasure(streamRawType) >> streamRawType
+        1 * ctx.isSameType(streamOfString, streamRawType) >> true
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Set') >> setElement
+        1 * ctx.declaredType(setElement, stringType) >> setOfString
+        0 * _
+
+        expect:
         specs.size() == 1
         def iterate = specs[0]
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
         iterate.ports[0].type.is(setOfString)
         iterate.outputType.is(streamOfString)
-        CodeBlock.of('$L\n', new SetContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString().contains('.stream()')
+        rendered.contains('.stream()')
     }
 
     def 'collects a Stream into a Set (Collectors.toSet) and offers a plain single-element Set.of wrap'() {
-        ctx.isSet(setOfString) >> true
-        ctx.typeArgument(setOfString, 0) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.declaredType(streamElement, stringType) >> streamOfString
-
         when:
         def specs = new SetContainer().expand(Demands.forTarget(setOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new SetContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
-        then: 'a plain collect Stream<String> -> Set<String>'
+        then:
+        1 * ctx.isSet(setOfString) >> true
+        1 * ctx.typeArgument(setOfString, 0) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.declaredType(streamElement, stringType) >> streamOfString
+        1 * ctx.isDeclared(setOfString) >> false
+        0 * _
+
+        expect: 'a plain collect Stream<String> -> Set<String>'
         def collect = specs.find { it.ports[0].type.is(streamOfString) }
         collect != null
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
         collect.weight == Weights.CONTAINER
         collect.outputType.is(setOfString)
-        CodeBlock.of('$L\n', new SetContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
-                == 's.collect(java.util.stream.Collectors.toSet())\n'
+        rendered == 's.collect(java.util.stream.Collectors.toSet())\n'
 
         and: 'a plain single-element wrap String -> Set<String>'
         def wrap = specs.find { it.ports[0].type.is(stringType) }
@@ -83,54 +89,96 @@ class SetContainerSpec extends Specification {
     }
 
     def 'declines a target that is neither a Set nor a Stream'() {
-        ctx.isSet(listOfString) >> false
-        ctx.isDeclared(listOfString) >> false
+        when:
+        def specs = new SetContainer().expand(Demands.forTarget(listOfString), ctx).toList()
+
+        then:
+        1 * ctx.isSet(listOfString) >> false
+        1 * ctx.isDeclared(listOfString) >> false
+        0 * _
 
         expect:
-        new SetContainer().expand(Demands.forTarget(listOfString), ctx).toList().empty
+        specs.empty
     }
 
     def 'matches delegates the set-kind question to the seam'() {
-        ctx.isSet(setOfString) >> true
+        when:
+        def matched = new SetContainer().matches(setOfString, ctx)
+
+        then:
+        1 * ctx.isSet(setOfString) >> true
+        0 * _
 
         expect:
-        new SetContainer().matches(setOfString, ctx)
+        matched
     }
 
     def 'a non-set target does not match'() {
-        ctx.isSet(setOfString) >> false
+        when:
+        def matched = new SetContainer().matches(setOfString, ctx)
+
+        then:
+        1 * ctx.isSet(setOfString) >> false
+        0 * _
 
         expect:
-        !new SetContainer().matches(setOfString, ctx)
+        !matched
     }
 
     def 'element extracts the sole type argument via the seam'() {
-        ctx.typeArgument(setOfString, 0) >> stringType
+        when:
+        def element = new SetContainer().element(setOfString, ctx)
+
+        then:
+        1 * ctx.typeArgument(setOfString, 0) >> stringType
+        0 * _
 
         expect:
-        new SetContainer().element(setOfString, ctx).is(stringType)
+        element.is(stringType)
     }
 
     def 'factoryType is exactly java.util.Set, the single-element wrap factory and kind'() {
+        when:
+        def factory = new SetContainer().factoryType()
+
+        then:
+        0 * _
+
         expect:
-        new SetContainer().factoryType() == Set
+        factory == Set
     }
 
     def 'collector renders Collectors.toSet() exactly'() {
+        when:
+        def collector = new SetContainer().collector().toString()
+
+        then:
+        0 * _
+
         expect:
-        new SetContainer().collector().toString() == 'java.util.stream.Collectors.toSet()'
+        collector == 'java.util.stream.Collectors.toSet()'
     }
 
     def 'kindErasure resolves java.util.Set through the seam'() {
-        ctx.typeElementNamed('java.util.Set') >> setElement
+        when:
+        def erasure = new SetContainer().kindErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.Set') >> setElement
+        0 * _
 
         expect:
-        new SetContainer().kindErasure(ctx).get().is(setElement)
+        erasure.get().is(setElement)
     }
 
     def 'wrap renders Set.of(...) around the scalar'() {
+        when:
+        def wrapped = CodeBlock.of('$L\n', new SetContainer().wrap().get().render(CodeBlock.of('$N', 'x'))).toString()
+
+        then:
+        0 * _
+
         expect:
-        CodeBlock.of('$L\n', new SetContainer().wrap().get().render(CodeBlock.of('$N', 'x')))
-                .toString().contains('Set.of(x)')
+        wrapped.contains('Set.of(x)')
     }
 }

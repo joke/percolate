@@ -12,15 +12,27 @@ import spock.lang.Tag
 class DiagnosticSpec extends Specification {
 
     def 'error is transient by default'() {
+        when:
+        def diagnostic = Diagnostic.error(Subjects.none(), 'oops')
+
+        then:
+        0 * _
+
         expect:
-        !Diagnostic.error(Subjects.none(), 'oops').permanent
+        !diagnostic.permanent
     }
 
     def 'error carries ERROR severity, its position and its message'() {
         def position = Subjects.none()
 
+        when:
+        def diagnostic = Diagnostic.error(position, 'oops')
+
+        then:
+        0 * _
+
         expect:
-        with(Diagnostic.error(position, 'oops')) {
+        with(diagnostic) {
             severity == Diagnostic.Severity.ERROR
             it.position.is(position)
             message == 'oops'
@@ -28,8 +40,14 @@ class DiagnosticSpec extends Specification {
     }
 
     def 'warning is transient and carries WARNING severity'() {
+        when:
+        def diagnostic = Diagnostic.warning(Subjects.none(), 'heads up')
+
+        then:
+        0 * _
+
         expect:
-        with(Diagnostic.warning(Subjects.none(), 'heads up')) {
+        with(diagnostic) {
             severity == Diagnostic.Severity.WARNING
             !permanent
         }
@@ -40,13 +58,18 @@ class DiagnosticSpec extends Specification {
         def transient_ = Diagnostic.error(position, 'oops')
 
         when:
-        def permanent = transient_.asPermanent()
+        def upgraded = transient_.asPermanent()
 
         then:
-        permanent.permanent
-        permanent.severity == transient_.severity
-        permanent.position.is(transient_.position)
-        permanent.message == transient_.message
+        0 * _
+
+        expect:
+        verifyAll(upgraded) {
+            permanent
+            severity == transient_.severity
+            position.is(transient_.position)
+            message == transient_.message
+        }
         !transient_.permanent
     }
 }

@@ -149,10 +149,10 @@ class SourcePathDescenderSpec extends Specification {
 
         then:
         1 * scope.inputDecls() >> Stream.of(decl)
-        decl.location >> loc
-        loc.slotName() >> 'person'
-        decl.type >> type
-        decl.nullness >> Nullability.NON_NULL
+        2 * decl.location >> loc
+        1 * loc.slotName() >> 'person'
+        1 * decl.type >> type
+        1 * decl.nullness >> Nullability.NON_NULL
         1 * applier.apply(graph, new AddValue(scope, loc, type, Nullability.NON_NULL)) >> root
         0 * _
 
@@ -171,8 +171,8 @@ class SourcePathDescenderSpec extends Specification {
 
         then:
         1 * scope.inputDecls() >> Stream.of(decl)
-        decl.location >> loc
-        loc.slotName() >> 'person'
+        1 * decl.location >> loc
+        1 * loc.slotName() >> 'person'
         0 * _
 
         expect:
@@ -185,14 +185,14 @@ class SourcePathDescenderSpec extends Specification {
         def descender = spyDescender()
         Scope scope = Mock()
         Value parent = Mock()
-        TypeMirror parentType = Mock()
+        TypeMirror expectedParentType = Mock()
         TypeMirror outputType = Mock()
         Codegen codegen = Mock()
-        def port = new Port('self', parentType, Nullability.NON_NULL)
+        def port = new Port('self', expectedParentType, Nullability.NON_NULL)
         def spec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
         def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
-        def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
+        def reused = new AddValue(scope, Mock(Location), expectedParentType, Nullability.NON_NULL)
         Operation operation = Mock()
         Value source = Mock()
         Optional<Directive> directive = Optional.empty()
@@ -201,10 +201,15 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        parent.type() >> parentType
-        parent.nullness() >> Nullability.NON_NULL
-        1 * descender.descend({ it.parentType() == parentType && it.parentNullness() == Nullability.NON_NULL &&
-                it.segment() == 'firstName' }, resolveCtx) >> [spec]
+        1 * parent.type() >> expectedParentType
+        1 * parent.nullness() >> Nullability.NON_NULL
+        1 * descender.descend({ demand ->
+            verifyAll(demand) {
+                parentType() == expectedParentType
+                parentNullness() == Nullability.NON_NULL
+                segment() == 'firstName'
+            }
+        }, resolveCtx) >> [spec]
         1 * operationLander.reuse(parent) >> reused
         1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
         1 * graph.outputOf(operation) >> Optional.of(source)
@@ -225,31 +230,30 @@ class SourcePathDescenderSpec extends Specification {
         def port = new Port('self', parentType, Nullability.NON_NULL)
         def getter = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
         def field = OperationSpec.of('firstNameField', codegen, 1, [port], outputType, Nullability.NON_NULL)
+        def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
+        def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
         def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
         Operation firstOperation = Mock()
         Operation secondOperation = Mock()
         Value firstSource = Mock()
-        Value secondSource = Mock()
         Optional<Directive> directive = Optional.empty()
 
         when:
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        parent.type() >> parentType
-        parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type() >> parentType
+        1 * parent.nullness() >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [getter, field]
-        operationLander.reuse(parent) >> reused
-        1 * operationLander.landOperation(getter, _, _) >> firstOperation
-        1 * operationLander.landOperation(field, _, _) >> secondOperation
+        2 * operationLander.reuse(parent) >> reused
+        1 * operationLander.landOperation(getter, [new PortBinding(port, reused)], expectedOutput) >> firstOperation
+        1 * operationLander.landOperation(field, [new PortBinding(port, reused)], expectedOutput) >> secondOperation
         1 * graph.outputOf(firstOperation) >> Optional.of(firstSource)
-        0 * graph.outputOf(secondOperation)
         1 * descender._
         0 * _
 
         expect:
         result.is(firstSource)
-        firstSource != secondSource
     }
 
     def 'descendSegment deduplicates accessors sharing a structural signature, landing only one operation'() {
@@ -262,6 +266,8 @@ class SourcePathDescenderSpec extends Specification {
         def port = new Port('self', parentType, Nullability.NON_NULL)
         def spec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
         def duplicateSpec = OperationSpec.of('getFirstName', codegen, 9, [port], outputType, Nullability.NON_NULL)
+        def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
+        def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
         def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
         Operation operation = Mock()
         Value source = Mock()
@@ -271,11 +277,11 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        parent.type() >> parentType
-        parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type() >> parentType
+        1 * parent.nullness() >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [spec, duplicateSpec]
-        operationLander.reuse(parent) >> reused
-        1 * operationLander.landOperation(spec, _, _) >> operation
+        1 * operationLander.reuse(parent) >> reused
+        1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
         1 * graph.outputOf(operation) >> Optional.of(source)
         1 * descender._
         0 * _
@@ -295,8 +301,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        parent.type() >> parentType
-        parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type() >> parentType
+        1 * parent.nullness() >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> []
         1 * descender._
         0 * _

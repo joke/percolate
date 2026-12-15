@@ -22,199 +22,548 @@ import javax.lang.model.type.TypeMirror
 class LiteralCoercionSpec extends Specification {
 
     def 'String target coerces to the raw value verbatim'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        Name name = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('hello', type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> element
+        1 * element.qualifiedName >> name
+        1 * name.toString() >> 'java.lang.String'
+        0 * _
+
         expect:
-        render(declared('java.lang.String'), 'hello') == '"hello"'
+        result.get().toString() == '"hello"'
     }
 
     def 'int coerces to a bare literal'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('7', intType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        0 * _
+
         expect:
-        render(primitive(TypeKind.INT), '7') == '7'
+        result.get().toString() == '7'
     }
 
     def 'int accepts the minimum and maximum boundary values'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, intType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        0 * _
+
         expect:
-        render(primitive(TypeKind.INT), '-2147483648') == '-2147483648'
-        render(primitive(TypeKind.INT), '2147483647') == '2147483647'
+        result.get().toString() == expected
+
+        where:
+        raw           | expected
+        '-2147483648' | '-2147483648'
+        '2147483647'  | '2147483647'
     }
 
     def 'int rejects values one past either boundary'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, intType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('-2147483649', primitive(TypeKind.INT)).empty
-        LiteralCoercion.coerce('2147483648', primitive(TypeKind.INT)).empty
+        !result.present
+
+        where:
+        raw << ['-2147483649', '2147483648']
     }
 
     def 'byte accepts the minimum and maximum boundary values'() {
+        TypeMirror byteType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, byteType)
+
+        then:
+        1 * byteType.kind >> TypeKind.BYTE
+        0 * _
+
         expect:
-        render(primitive(TypeKind.BYTE), '-128') == '(byte) -128'
-        render(primitive(TypeKind.BYTE), '127') == '(byte) 127'
+        result.get().toString() == expected
+
+        where:
+        raw    | expected
+        '-128' | '(byte) -128'
+        '127'  | '(byte) 127'
     }
 
     def 'byte rejects values one past either boundary'() {
+        TypeMirror byteType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, byteType)
+
+        then:
+        1 * byteType.kind >> TypeKind.BYTE
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('-129', primitive(TypeKind.BYTE)).empty
-        LiteralCoercion.coerce('128', primitive(TypeKind.BYTE)).empty
+        !result.present
+
+        where:
+        raw << ['-129', '128']
     }
 
     def 'short accepts the minimum and maximum boundary values'() {
+        TypeMirror shortType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, shortType)
+
+        then:
+        1 * shortType.kind >> TypeKind.SHORT
+        0 * _
+
         expect:
-        render(primitive(TypeKind.SHORT), '-32768') == '(short) -32768'
-        render(primitive(TypeKind.SHORT), '32767') == '(short) 32767'
+        result.get().toString() == expected
+
+        where:
+        raw        | expected
+        '-32768'   | '(short) -32768'
+        '32767'    | '(short) 32767'
     }
 
     def 'short rejects values one past either boundary'() {
+        TypeMirror shortType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, shortType)
+
+        then:
+        1 * shortType.kind >> TypeKind.SHORT
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('-32769', primitive(TypeKind.SHORT)).empty
-        LiteralCoercion.coerce('32768', primitive(TypeKind.SHORT)).empty
+        !result.present
+
+        where:
+        raw << ['-32769', '32768']
     }
 
     def 'long renders with the L suffix and accepts its boundary values'() {
+        TypeMirror longType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, longType)
+
+        then:
+        1 * longType.kind >> TypeKind.LONG
+        0 * _
+
         expect:
-        render(primitive(TypeKind.LONG), '42') == '42L'
-        render(primitive(TypeKind.LONG), '-9223372036854775808') == '-9223372036854775808L'
-        render(primitive(TypeKind.LONG), '9223372036854775807') == '9223372036854775807L'
+        result.get().toString() == expected
+
+        where:
+        raw                    | expected
+        '42'                   | '42L'
+        '-9223372036854775808' | '-9223372036854775808L'
+        '9223372036854775807'  | '9223372036854775807L'
     }
 
     def 'long rejects a value that does not parse as a long at all'() {
+        TypeMirror longType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('99999999999999999999', longType)
+
+        then:
+        1 * longType.kind >> TypeKind.LONG
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('99999999999999999999', primitive(TypeKind.LONG)).empty
+        !result.present
     }
 
     def 'a non-numeric string fails integral coercion'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('not-a-number', intType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('not-a-number', primitive(TypeKind.INT)).empty
+        !result.present
     }
 
     def 'float coerces to a bare literal with the f suffix'() {
+        TypeMirror floatType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('1.5', floatType)
+
+        then:
+        1 * floatType.kind >> TypeKind.FLOAT
+        0 * _
+
         expect:
-        render(primitive(TypeKind.FLOAT), '1.5') == '1.5f'
+        result.get().toString() == '1.5f'
     }
 
     def 'float rejects non-finite input'() {
+        TypeMirror floatType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, floatType)
+
+        then:
+        1 * floatType.kind >> TypeKind.FLOAT
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('NaN', primitive(TypeKind.FLOAT)).empty
-        LiteralCoercion.coerce('Infinity', primitive(TypeKind.FLOAT)).empty
+        !result.present
+
+        where:
+        raw << ['NaN', 'Infinity']
     }
 
     def 'float rejects text that does not parse as a float'() {
+        TypeMirror floatType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('not-a-float', floatType)
+
+        then:
+        1 * floatType.kind >> TypeKind.FLOAT
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('not-a-float', primitive(TypeKind.FLOAT)).empty
+        !result.present
     }
 
     def 'double coerces to a bare literal'() {
+        TypeMirror doubleType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('1.5', doubleType)
+
+        then:
+        1 * doubleType.kind >> TypeKind.DOUBLE
+        0 * _
+
         expect:
-        render(primitive(TypeKind.DOUBLE), '1.5') == '1.5'
+        result.get().toString() == '1.5'
     }
 
     def 'double rejects non-finite input'() {
+        TypeMirror doubleType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, doubleType)
+
+        then:
+        1 * doubleType.kind >> TypeKind.DOUBLE
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('NaN', primitive(TypeKind.DOUBLE)).empty
-        LiteralCoercion.coerce('-Infinity', primitive(TypeKind.DOUBLE)).empty
+        !result.present
+
+        where:
+        raw << ['NaN', '-Infinity']
     }
 
     def 'double rejects text that does not parse as a double'() {
+        TypeMirror doubleType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('not-a-double', doubleType)
+
+        then:
+        1 * doubleType.kind >> TypeKind.DOUBLE
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('not-a-double', primitive(TypeKind.DOUBLE)).empty
+        !result.present
     }
 
     def 'a wrapper target coerces like its primitive, as a wrapper-typed expression'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        Name name = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> element
+        1 * element.qualifiedName >> name
+        1 * name.toString() >> fqn
+        0 * _
+
         expect:
-        render(declared('java.lang.Integer'), '7') == 'java.lang.Integer.valueOf(7)'
-        render(declared('java.lang.Boolean'), 'true') == 'java.lang.Boolean.valueOf(true)'
-        render(declared('java.lang.Byte'), '7') == 'java.lang.Byte.valueOf((byte) 7)'
-        render(declared('java.lang.Short'), '7') == 'java.lang.Short.valueOf((short) 7)'
-        render(declared('java.lang.Long'), '7') == 'java.lang.Long.valueOf(7L)'
-        render(declared('java.lang.Character'), 'a') == "java.lang.Character.valueOf('a')"
-        render(declared('java.lang.Float'), '1.5') == 'java.lang.Float.valueOf(1.5f)'
-        render(declared('java.lang.Double'), '1.5') == 'java.lang.Double.valueOf(1.5)'
+        result.get().toString() == expected
+
+        where:
+        fqn                        | raw         | expected
+        'java.lang.Integer'        | '7'         | 'java.lang.Integer.valueOf(7)'
+        'java.lang.Boolean'        | 'true'      | 'java.lang.Boolean.valueOf(true)'
+        'java.lang.Byte'           | '7'         | 'java.lang.Byte.valueOf((byte) 7)'
+        'java.lang.Short'          | '7'         | 'java.lang.Short.valueOf((short) 7)'
+        'java.lang.Long'           | '7'         | 'java.lang.Long.valueOf(7L)'
+        'java.lang.Character'      | 'a'         | "java.lang.Character.valueOf('a')"
+        'java.lang.Float'          | '1.5'       | 'java.lang.Float.valueOf(1.5f)'
+        'java.lang.Double'         | '1.5'       | 'java.lang.Double.valueOf(1.5)'
     }
 
     def 'a wrapper target fails coercion when its underlying primitive coercion fails'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        Name name = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('not-a-number', type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> element
+        1 * element.qualifiedName >> name
+        1 * name.toString() >> 'java.lang.Integer'
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('not-a-number', declared('java.lang.Integer')).empty
+        !result.present
     }
 
     def 'an out-of-scope (enum) target fails coercion'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        Name name = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('MONDAY', type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> element
+        1 * element.qualifiedName >> name
+        1 * name.toString() >> 'java.time.DayOfWeek'
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('MONDAY', declared('java.time.DayOfWeek')).empty
+        !result.present
     }
 
     def 'a declared target whose element is not a TypeElement fails coercion'() {
         DeclaredType type = Mock()
-        type.kind >> TypeKind.DECLARED
-        type.asElement() >> Mock(Element)
+        Element nonTypeElement = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('x', type)
+
+        then:
+        2 * type.kind >> TypeKind.DECLARED
+        1 * type.asElement() >> nonTypeElement
+        0 * _
 
         expect:
-        LiteralCoercion.coerce('x', type).empty
+        result.empty
     }
 
     def 'a non-primitive, non-declared target fails coercion'() {
         TypeMirror type = Mock()
-        type.kind >> TypeKind.TYPEVAR
+
+        when:
+        def result = LiteralCoercion.coerce('x', type)
+
+        then:
+        2 * type.kind >> TypeKind.TYPEVAR
+        0 * _
 
         expect:
-        LiteralCoercion.coerce('x', type).empty
+        result.empty
     }
 
     def 'char accepts exactly one character'() {
+        TypeMirror charType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('a', charType)
+
+        then:
+        1 * charType.kind >> TypeKind.CHAR
+        0 * _
+
         expect:
-        render(primitive(TypeKind.CHAR), 'a') == "'a'"
+        result.get().toString() == "'a'"
     }
 
-    def 'char rejects multi-character strings'() {
-        expect:
-        LiteralCoercion.coerce('AB', primitive(TypeKind.CHAR)).empty
-    }
+    def 'char rejects multi-character strings and the empty string'() {
+        TypeMirror charType = Mock()
 
-    def 'char rejects the empty string'() {
+        when:
+        def result = LiteralCoercion.coerce(raw, charType)
+
+        then:
+        1 * charType.kind >> TypeKind.CHAR
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('', primitive(TypeKind.CHAR)).empty
+        !result.present
+
+        where:
+        raw << ['AB', '']
     }
 
     def 'char escapes the special Java escape characters'() {
+        TypeMirror charType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, charType)
+
+        then:
+        1 * charType.kind >> TypeKind.CHAR
+        0 * _
+
         expect:
-        render(primitive(TypeKind.CHAR), "'") == "'\\''"
-        render(primitive(TypeKind.CHAR), '\\') == "'\\\\'"
-        render(primitive(TypeKind.CHAR), '\n') == "'\\n'"
-        render(primitive(TypeKind.CHAR), '\r') == "'\\r'"
-        render(primitive(TypeKind.CHAR), '\t') == "'\\t'"
-        render(primitive(TypeKind.CHAR), '\b') == "'\\b'"
-        render(primitive(TypeKind.CHAR), '\f') == "'\\f'"
+        result.get().toString() == expected
+
+        where:
+        raw    | expected
+        "'"    | "'\\''"
+        '\\'   | "'\\\\'"
+        '\n'   | "'\\n'"
+        '\r'   | "'\\r'"
+        '\t'   | "'\\t'"
+        '\b'   | "'\\b'"
+        '\f'   | "'\\f'"
     }
 
     def 'char renders the printable-range boundaries verbatim'() {
+        TypeMirror charType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, charType)
+
+        then:
+        1 * charType.kind >> TypeKind.CHAR
+        0 * _
+
         expect:
-        render(primitive(TypeKind.CHAR), ' ') == "' '"
-        render(primitive(TypeKind.CHAR), '~') == "'~'"
+        result.get().toString() == expected
+
+        where:
+        raw | expected
+        ' ' | "' '"
+        '~' | "'~'"
     }
 
     def 'char unicode-escapes a character just outside the printable range on either side'() {
+        TypeMirror charType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, charType)
+
+        then:
+        1 * charType.kind >> TypeKind.CHAR
+        0 * _
+
         expect:
-        render(primitive(TypeKind.CHAR), String.valueOf((char) 0x1f)) == "'\\u001f'"
-        render(primitive(TypeKind.CHAR), String.valueOf((char) 0x7f)) == "'\\u007f'"
+        result.get().toString() == expected
+
+        where:
+        raw                            | expected
+        String.valueOf((char) 0x1f)    | "'\\u001f'"
+        String.valueOf((char) 0x7f)    | "'\\u007f'"
     }
 
     def 'boolean accepts only canonical true/false'() {
+        TypeMirror booleanType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, booleanType)
+
+        then:
+        1 * booleanType.kind >> TypeKind.BOOLEAN
+        0 * _
+
         expect:
-        render(primitive(TypeKind.BOOLEAN), 'true') == 'true'
-        render(primitive(TypeKind.BOOLEAN), 'false') == 'false'
+        result.get().toString() == raw
+
+        where:
+        raw << ['true', 'false']
     }
 
     def 'boolean rejects non-canonical text'() {
+        TypeMirror booleanType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce(raw, booleanType)
+
+        then:
+        1 * booleanType.kind >> TypeKind.BOOLEAN
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('yes', primitive(TypeKind.BOOLEAN)).empty
-        LiteralCoercion.coerce('True', primitive(TypeKind.BOOLEAN)).empty
+        !result.present
+
+        where:
+        raw << ['yes', 'True']
     }
 
     def 'numeric overflow fails rather than truncating'() {
+        TypeMirror byteType = Mock()
+
+        when:
+        def result = LiteralCoercion.coerce('999', byteType)
+
+        then:
+        1 * byteType.kind >> TypeKind.BYTE
+        0 * _
+
         expect:
-        LiteralCoercion.coerce('999', primitive(TypeKind.BYTE)).empty
+        !result.present
     }
 
     def 'the raw string is not whitespace-trimmed'() {
+        TypeMirror intType = Mock()
+        TypeMirror booleanType = Mock()
+        DeclaredType stringType = Mock()
+        TypeElement stringElement = Mock()
+        Name stringName = Mock()
+
+        when:
+        def integerResult = LiteralCoercion.coerce(' 7', intType)
+        def booleanResult = LiteralCoercion.coerce(' true', booleanType)
+        def stringResult = LiteralCoercion.coerce(' hello ', stringType)
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        1 * booleanType.kind >> TypeKind.BOOLEAN
+        2 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.qualifiedName >> stringName
+        1 * stringName.toString() >> 'java.lang.String'
+        0 * _
+
         expect:
-        LiteralCoercion.coerce(' 7', primitive(TypeKind.INT)).empty
-        LiteralCoercion.coerce(' true', primitive(TypeKind.BOOLEAN)).empty
-        LiteralCoercion.coerce(' hello ', declared('java.lang.String')).present
+        !integerResult.present
+        !booleanResult.present
+        stringResult.present
     }
 
     // The @UtilityClass contract: Lombok generates a private constructor that refuses instantiation. Nothing in
@@ -234,26 +583,4 @@ class LiteralCoercionSpec extends Specification {
         expect:
         error.cause instanceof UnsupportedOperationException
     }
-
-    private String render(final TypeMirror type, final String raw) {
-        LiteralCoercion.coerce(raw, type).orElseThrow().toString()
-    }
-
-    private TypeMirror primitive(final TypeKind kind) {
-        TypeMirror type = Mock()
-        type.kind >> kind
-        type
-    }
-
-    private DeclaredType declared(final String fqn) {
-        Name qualifiedName = Mock()
-        qualifiedName.toString() >> fqn
-        TypeElement element = Mock()
-        element.qualifiedName >> qualifiedName
-        DeclaredType type = Mock()
-        type.kind >> TypeKind.DECLARED
-        type.asElement() >> element
-        type
-    }
-
 }

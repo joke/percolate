@@ -29,15 +29,27 @@ class AbstractMethodFilterSpec extends Specification {
                 descriptor([ABSTRACT] as Set, true, abstractObjectMethod),
         ]
 
+        when:
+        def kept = filter.abstractMethods(descriptors)
+
+        then:
+        0 * _
+
         expect:
-        filter.abstractMethods(descriptors) == [abstractMethod]
+        kept == [abstractMethod]
     }
 
     def 'isAbstract reflects only the ABSTRACT modifier'() {
         ExecutableElement method = Mock()
 
+        when:
+        def actual = filter.isAbstract(descriptor(modifiers, false, method))
+
+        then:
+        0 * _
+
         expect:
-        filter.isAbstract(descriptor(modifiers, false, method)) == expected
+        actual == expected
 
         where:
         modifiers               | expected

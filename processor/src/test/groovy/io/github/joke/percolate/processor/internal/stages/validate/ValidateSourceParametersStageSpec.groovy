@@ -4,6 +4,8 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.ScopeInputOverride
+import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Visibility
 import spock.lang.Specification
@@ -11,10 +13,8 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
-import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
@@ -33,9 +33,9 @@ import javax.lang.model.type.TypeMirror
 class ValidateSourceParametersStageSpec extends Specification {
 
     @Subject
-    def stage = new ValidateSourceParametersStage()
+    ValidateSourceParametersStage stage = new ValidateSourceParametersStage()
 
-    def mapperType = Mock(TypeElement)
+    TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
     def 'a source whose first segment names a known parameter produces no diagnostic'() {
@@ -43,6 +43,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directives(methodWith('in'), sourceBind('in.name')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -51,6 +54,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directives(methodWith('in'), sourceBind('bogus.name')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
@@ -63,6 +69,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directives(methodWith('in'), sourceBind('in')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -71,6 +80,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directives(methodWith('in'), new Bind(['status'], [], Subjects.none())), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -79,52 +91,80 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'run validates every method installed on the context'() {
-        given:
         ctx.methodDirectives = [directives(methodWith('in'), sourceBind('bogus.name'))]
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
     }
 
     def 'the diagnostic names the method signature with the simple parameter type name'() {
-        given:
-        def method = methodWithParam(typedParam('in', declared('Person')))
+        def method = methodWithParam(typedParam('in', FakeType.declared('Person')))
 
         when:
         stage.validate(directives(method, sourceBind('bogus')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains('on map(Person)')
     }
 
     def 'a type-variable parameter renders by its own toString in the signature'() {
-        given:
-        def method = methodWithParam(typedParam('in', Mock(TypeMirror) { getKind() >> TypeKind.TYPEVAR; toString() >> 'T' }))
+        TypeMirror typeVar = Mock()
+        def method = methodWithParam(typedParam('in', typeVar))
 
         when:
         stage.validate(directives(method, sourceBind('bogus')), ctx)
 
         then:
+        1 * typeVar.kind >> TypeKind.TYPEVAR
+        1 * typeVar.toString() >> 'T'
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains('map(T)')
     }
 
+    def 'a primitive parameter renders by its own toString in the signature'() {
+        def method = methodWithParam(typedParam('in', FakeType.marker(TypeKind.INT)))
+
+        when:
+        stage.validate(directives(method, sourceBind('bogus')), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.size() == 1
+        ctx.diagnostics[0].message.contains('map(int)')
+    }
+
     def 'a parameter with no resolvable type renders as a question mark'() {
-        given:
         def method = methodWithParam(typedParam('in', null))
 
         when:
         stage.validate(directives(method, sourceBind('bogus')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains('map(?)')
     }
@@ -139,6 +179,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directivesWithOverrides(method, overrides), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
@@ -156,6 +199,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directivesWithOverrides(method, [override(renamed, 'order')]), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains("duplicate scope input 'order'")
     }
@@ -170,6 +216,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directivesWithOverrides(method, overrides), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -184,6 +233,9 @@ class ValidateSourceParametersStageSpec extends Specification {
         stage.validate(directivesWithOverrides(method, overrides), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 2
         ctx.diagnostics.every { it.message.contains("duplicate scope input 'ctx'") }
     }
@@ -197,44 +249,19 @@ class ValidateSourceParametersStageSpec extends Specification {
     }
 
     private ExecutableElement methodWith(final String... paramNames) {
-        Mock(ExecutableElement) {
-            getParameters() >> paramNames.collect { param(it) }
-            getSimpleName() >> name('map')
-        }
+        methodWithParam(*paramNames.collect { param(it) })
     }
 
     private ExecutableElement methodWithParam(final VariableElement... parameters) {
-        Mock(ExecutableElement) {
-            getParameters() >> (parameters as List)
-            getSimpleName() >> name('map')
-        }
+        FakeElements.method('map', FakeType.marker(TypeKind.VOID), parameters)
     }
 
     private VariableElement typedParam(final String paramName, final TypeMirror type) {
-        Mock(VariableElement) {
-            getSimpleName() >> name(paramName)
-            asType() >> type
-        }
-    }
-
-    private DeclaredType declared(final String simpleName) {
-        Mock(DeclaredType) {
-            getKind() >> TypeKind.DECLARED
-            asElement() >> Mock(TypeElement) { getSimpleName() >> name(simpleName) }
-        }
+        FakeElements.param(paramName, type)
     }
 
     private VariableElement param(final String paramName) {
-        Mock(VariableElement) {
-            getSimpleName() >> name(paramName)
-            asType() >> Mock(TypeMirror)
-        }
-    }
-
-    private Name name(final String value) {
-        Stub(Name) {
-            toString() >> value
-        }
+        FakeElements.param(paramName, FakeType.declared('Object'))
     }
 
     private MethodDirectives directivesWithOverrides(

@@ -18,6 +18,7 @@ class CandidateFreeSurfaceSpec extends Specification {
 
         then:
         thrown(ClassNotFoundException)
+        0 * _
     }
 
     def 'the spi package exposes no Candidate snapshot type'() {
@@ -26,10 +27,17 @@ class CandidateFreeSurfaceSpec extends Specification {
 
         then:
         thrown(ClassNotFoundException)
+        0 * _
     }
 
     def 'the Demand producer contract exposes no candidates() accessor'() {
+        when:
+        def methods = ProduceDemand.methods
+
+        then:
+        0 * _
+
         expect:
-        ProduceDemand.methods.every { it.name != 'candidates' }
+        methods.every { it.name != 'candidates' }
     }
 }

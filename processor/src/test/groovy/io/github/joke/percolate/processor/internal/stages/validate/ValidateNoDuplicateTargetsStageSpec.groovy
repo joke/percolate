@@ -23,16 +23,19 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
     @Subject
     def stage = new ValidateNoDuplicateTargetsStage()
 
-    def mapperType = Mock(TypeElement)
+    TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
-    def method = Mock(ExecutableElement)
+    ExecutableElement method = Mock()
 
     def 'a duplicate target is flagged once at the second binding; the first is spared'() {
         when:
         stage.validate(directives(bind('status'), bind('status')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
@@ -45,6 +48,9 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         stage.validate(directives(bind('first'), bind('second')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -53,6 +59,9 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         stage.validate(directives(bind('x'), bind('x'), bind('x')), ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 2
         ctx.diagnostics.every { it.permanent }
     }
@@ -62,17 +71,22 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
     def 'run validates every method installed on the context'() {
-        given:
         ctx.methodDirectives = [directives(bind('status'), bind('status'))]
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains("duplicate target 'status'")
     }
@@ -82,6 +96,9 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         def grouped = stage.groupByTarget([bind('a'), bind('a'), bind('b')])
 
         then:
+        0 * _
+
+        expect:
         grouped.keySet() == ['a', 'b'] as Set
         grouped['a'].size() == 2
         grouped['b'].size() == 1

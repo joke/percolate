@@ -34,116 +34,187 @@ class SideLocatedBuilderSpec extends Specification {
     TypeMirror builderType = Mock()
 
     def 'builderName suffixes the target qualified name'() {
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        when:
+        def name = sideLocatedBuilder.builderName(targetElement)
+
+        then:
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        0 * _
 
         expect:
-        sideLocatedBuilder.builderName(targetElement) == 'com.example.MyClassBuilder'
+        name == 'com.example.MyClassBuilder'
     }
 
     def 'builderFor finds the sibling builder type by name'() {
         def ctor = noArgConstructor()
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        ctx.isPrivate(builderElement) >> false
-        ctx.membersOf(builderElement) >> { Stream.of(ctor) }
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
+
+        when:
+        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
+        1 * ctx.isPrivate(builderElement) >> false
+        1 * ctx.membersOf(builderElement) >> { Stream.of(ctor) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctor.parameters >> []
+        0 * _
 
         expect:
-        sideLocatedBuilder.builderFor(targetElement, ctx).get().is(builderElement)
+        found.get().is(builderElement)
     }
 
     def 'builderFor yields nothing when no sibling type carries the name'() {
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        ctx.typeElementNamed('com.example.MyClassBuilder') >> null
+        when:
+        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> null
+        0 * _
 
         expect:
-        sideLocatedBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'builderFor yields nothing when the sibling type is private'() {
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        ctx.isPrivate(builderElement) >> true
+        when:
+        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
+        1 * ctx.isPrivate(builderElement) >> true
+        0 * _
 
         expect:
-        sideLocatedBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'builderFor yields nothing when the sibling type has no accessible no-arg constructor'() {
         def ctor = noArgConstructor()
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        ctx.isPrivate(builderElement) >> false
-        ctx.membersOf(builderElement) >> { Stream.of(ctor) }
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> true
+
+        when:
+        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
+        1 * ctx.isPrivate(builderElement) >> false
+        1 * ctx.membersOf(builderElement) >> { Stream.of(ctor) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> true
+        0 * _
 
         expect:
-        sideLocatedBuilder.builderFor(targetElement, ctx).empty
+        found.empty
     }
 
     def 'isNoArgConstructor rejects a member that is not a constructor'() {
         def method = noArgConstructor()
-        ctx.isConstructor(method) >> false
+
+        when:
+        def matched = sideLocatedBuilder.isNoArgConstructor(method, ctx)
+
+        then:
+        1 * ctx.isConstructor(method) >> false
+        0 * _
 
         expect:
-        !sideLocatedBuilder.isNoArgConstructor(method, ctx)
+        !matched
     }
 
     def 'isNoArgConstructor rejects a constructor that takes parameters'() {
         ExecutableElement ctor = Mock()
         VariableElement param = Mock()
-        ctor.parameters >> [param]
-        ctx.isConstructor(ctor) >> true
-        ctx.isPrivate(ctor) >> false
+
+        when:
+        def matched = sideLocatedBuilder.isNoArgConstructor(ctor, ctx)
+
+        then:
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctx.isPrivate(ctor) >> false
+        1 * ctor.parameters >> [param]
+        0 * _
 
         expect:
-        !sideLocatedBuilder.isNoArgConstructor(ctor, ctx)
+        !matched
     }
 
     def 'labelHead reads as a construction of the builder'() {
-        builderElement.simpleName >> nameOf('MyClassBuilder')
+        when:
+        def head = sideLocatedBuilder.labelHead(targetElement, builderElement)
+
+        then:
+        1 * builderElement.simpleName >> nameOf('MyClassBuilder')
+        0 * _
 
         expect:
-        sideLocatedBuilder.labelHead(targetElement, builderElement) == 'new MyClassBuilder'
+        head == 'new MyClassBuilder'
     }
 
     def 'entryCall opens the chain by constructing the builder, not by a factory on the target'() {
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
-        builderElement.simpleName >> nameOf('MyClassBuilder')
-        builderElement.enclosingElement >> enclosing
+        Element enclosing = Mock()
+
+        when:
+        def call = sideLocatedBuilder.entryCall(targetElement, builderElement).toString()
+
+        then:
+        1 * builderElement.simpleName >> nameOf('MyClassBuilder')
+        1 * builderElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
+        0 * _
 
         expect:
-        sideLocatedBuilder.entryCall(targetElement, builderElement).toString() == 'new com.example.MyClassBuilder()'
+        call == 'new com.example.MyClassBuilder()'
     }
 
     def 'renders a construction-opened chain'() {
-        def ctor = noArgConstructor()
-        def build = noArgMethod('build', targetType)
-        def nameSetter = singleArgMethod('name', builderType)
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
-        targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        builderElement.simpleName >> nameOf('MyClassBuilder')
-        builderElement.enclosingElement >> enclosing
-        ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        ctx.membersOf(builderElement) >> { Stream.of(ctor, build, nameSetter) }
-        ctx.isConstructor(ctor) >> true
-        ctx.isMethod(build) >> true
-        ctx.isMethod(nameSetter) >> true
-        ctx.isPrivate(_ as Element) >> false
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(targetType, targetType) >> true
-        ctx.isAssignable(builderType, builderType) >> true
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement ctor = Mock()
+        ExecutableElement build = Mock()
+        ExecutableElement nameSetter = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameParamType = Mock()
+        Element enclosing = Mock()
 
+        when:
         def spec = sideLocatedBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec.first()
         def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
+        2 * builderElement.simpleName >> nameOf('MyClassBuilder')
+        1 * builderElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
+        3 * ctx.membersOf(builderElement) >> { Stream.of(ctor, build, nameSetter) }
+        1 * ctx.isConstructor(ctor) >> true
+        1 * ctor.parameters >> []
+        1 * ctx.isPrivate(ctor) >> false
+        2 * ctx.isMethod(ctor) >> false
+        2 * ctx.isMethod(build) >> true
+        1 * ctx.isMethod(nameSetter) >> true
+        2 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * nameSetter.simpleName >> nameOf('name')
+        2 * nameSetter.parameters >> [nameParam]
+        1 * nameSetter.returnType >> builderType
+        1 * nameParam.asType() >> nameParamType
+        1 * nameParamType.kind >> null
+        1 * nameParamType.toString() >> 'String'
+        2 * ctx.isPrivate(build) >> false
+        1 * ctx.isPrivate(nameSetter) >> false
+        1 * ctx.isPrivate(builderElement) >> false
+        1 * builderElement.asType() >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
         spec.ports*.name == ['name']
@@ -167,24 +238,4 @@ class SideLocatedBuilderSpec extends Specification {
         ctor
     }
 
-    private ExecutableElement noArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        method.simpleName >> nameOf(name)
-        method.parameters >> []
-        method.returnType >> returns
-        method
-    }
-
-    private ExecutableElement singleArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        VariableElement param = Mock()
-        TypeMirror paramType = Mock()
-        paramType.toString() >> 'String'
-        param.simpleName >> nameOf(name)
-        param.asType() >> paramType
-        method.simpleName >> nameOf(name)
-        method.parameters >> [param]
-        method.returnType >> returns
-        method
-    }
 }

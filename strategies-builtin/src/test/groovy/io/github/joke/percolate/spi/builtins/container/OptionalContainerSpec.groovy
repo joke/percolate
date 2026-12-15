@@ -32,15 +32,20 @@ class OptionalContainerSpec extends Specification {
     TypeMirror streamRawType = Mock()
 
     def 'an Optional<E> target offers a plain ofNullable wrap from a scalar, no child scope, a NULLABLE element port'() {
-        ctx.isOptional(optionalOfString) >> true
-        ctx.typeArgument(optionalOfString, 0) >> stringType
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        optionalElement.asType() >> optionalRawType
-
         when:
         def specs = new OptionalContainer().expand(Demands.forTarget(optionalOfString), ctx)*.spec
+        def rendered = new OptionalContainer().wrap().get().render(CodeBlock.of('$N', 'x')).toString()
 
-        then: 'the element port is NULLABLE — ofNullable is null-safe, so a @Nullable source binds directly'
+        then:
+        1 * ctx.isOptional(optionalOfString) >> true
+        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * optionalElement.asType() >> optionalRawType
+        1 * ctx.isDeclared(optionalOfString) >> false
+        1 * ctx.isReferenceType(optionalOfString) >> false
+        0 * _
+
+        expect: 'the element port is NULLABLE — ofNullable is null-safe, so a @Nullable source binds directly'
         def wrap = specs.find { it.childScope.empty && it.ports[0].type.is(stringType) }
         wrap != null
         wrap.codegen instanceof OperationCodegen
@@ -48,19 +53,25 @@ class OptionalContainerSpec extends Specification {
         wrap.outputType.is(optionalOfString)
         wrap.outputNullness == Nullability.NON_NULL
         wrap.ports[0].nullness == Nullability.NULLABLE
-        new OptionalContainer().wrap().get().render(CodeBlock.of('$N', 'x')).toString().contains('ofNullable')
+        rendered.contains('ofNullable')
     }
 
     def 'an Optional<E> target offers a same-kind functor-lift mapPresence over a type-variable Optional<A> port'() {
-        ctx.isOptional(optionalOfString) >> true
-        ctx.typeArgument(optionalOfString, 0) >> stringType
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        optionalElement.asType() >> optionalRawType
-
         when:
         def specs = new OptionalContainer().expand(Demands.forTarget(optionalOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new OptionalContainer().mapPresence().get()
+                .weave(CodeBlock.of('$N', 'o'), 'v', CodeBlock.of('$N', 'b'))).toString()
 
-        then: 'a scope-owning mapPresence Optional<A> -> Optional<String>, child A -> String'
+        then:
+        1 * ctx.isOptional(optionalOfString) >> true
+        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * optionalElement.asType() >> optionalRawType
+        1 * ctx.isDeclared(optionalOfString) >> false
+        1 * ctx.isReferenceType(optionalOfString) >> false
+        0 * _
+
+        expect: 'a scope-owning mapPresence Optional<A> -> Optional<String>, child A -> String'
         def mapping = specs.find { it.childScope.present }
         mapping != null
         mapping.codegen instanceof ScopeCodegen
@@ -70,46 +81,56 @@ class OptionalContainerSpec extends Specification {
         child.elementOut.is(stringType)
         mapping.outputType.is(optionalOfString)
         !mapping.partial
-        CodeBlock.of('$L\n', new OptionalContainer().mapPresence().get().weave(CodeBlock.of('$N', 'o'), 'v', CodeBlock.of('$N', 'b')))
-                .toString() == 'o.map(v -> b)\n'
+        rendered == 'o.map(v -> b)\n'
     }
 
     def 'an Optional<E> iterates to a 0-or-1 Stream via Optional.stream(), a plain operation'() {
-        ctx.isOptional(streamOfString) >> false
-        ctx.isDeclared(streamOfString) >> true
-        ctx.erasure(streamOfString) >> streamOfString
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        streamElement.asType() >> streamRawType
-        ctx.erasure(streamRawType) >> streamRawType
-        ctx.isSameType(streamOfString, streamRawType) >> true
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
-
         when:
         def specs = new OptionalContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new OptionalContainer().iterate().get().render(CodeBlock.of('$N', 'o'))).toString()
 
-        then: 'the iterate produces Stream<String> from Optional<String>'
+        then:
+        1 * ctx.isOptional(streamOfString) >> false
+        1 * ctx.isDeclared(streamOfString) >> true
+        1 * ctx.erasure(streamOfString) >> streamOfString
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * streamElement.asType() >> streamRawType
+        1 * ctx.erasure(streamRawType) >> streamRawType
+        1 * ctx.isSameType(streamOfString, streamRawType) >> true
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        1 * ctx.isReferenceType(streamOfString) >> false
+        0 * _
+
+        expect: 'the iterate produces Stream<String> from Optional<String>'
         def iterate = specs.find { it.ports[0].type.is(optionalOfString) }
         iterate != null
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
         iterate.outputType.is(streamOfString)
-        CodeBlock.of('$L\n', new OptionalContainer().iterate().get().render(CodeBlock.of('$N', 'o'))).toString().contains('.stream()')
+        rendered.contains('.stream()')
     }
 
     def 'a scalar target offers a plain partial unwrap from Optional<scalar> under the demanded nullness'() {
-        ctx.isOptional(stringType) >> false
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
-
         when:
         def demand = Demands.forTarget(stringType, Nullability.NULLABLE)
         def specs = new OptionalContainer().expand(demand, ctx)*.spec
+        def nullableRendered = CodeBlock.of('$L\n', new OptionalContainer().unwrap().get()
+                .render(CodeBlock.of('$N', 'o'), Nullability.NULLABLE)).toString()
+        def nonNullRendered = CodeBlock.of('$L\n', new OptionalContainer().unwrap().get()
+                .render(CodeBlock.of('$N', 'o'), Nullability.NON_NULL)).toString()
 
         then:
+        1 * ctx.isOptional(stringType) >> false
+        1 * ctx.isDeclared(stringType) >> false
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        0 * _
+
+        expect:
         specs.size() == 1
         def unwrap = specs[0]
         unwrap.childScope.empty
@@ -118,52 +139,89 @@ class OptionalContainerSpec extends Specification {
         unwrap.ports[0].type.is(optionalOfString)
         unwrap.outputType.is(stringType)
         unwrap.outputNullness == Nullability.NULLABLE
-        CodeBlock.of('$L\n', new OptionalContainer().unwrap().get().render(CodeBlock.of('$N', 'o'), Nullability.NULLABLE)).toString().contains('orElse(null)')
-        CodeBlock.of('$L\n', new OptionalContainer().unwrap().get().render(CodeBlock.of('$N', 'o'), Nullability.NON_NULL)).toString().contains('orElseThrow')
+        nullableRendered.contains('orElse(null)')
+        nonNullRendered.contains('orElseThrow')
     }
 
     def 'matches delegates the optional-kind question to the seam'() {
-        ctx.isOptional(optionalOfString) >> true
+        when:
+        def matched = new OptionalContainer().matches(optionalOfString, ctx)
+
+        then:
+        1 * ctx.isOptional(optionalOfString) >> true
+        0 * _
 
         expect:
-        new OptionalContainer().matches(optionalOfString, ctx)
+        matched
     }
 
     def 'a non-optional target does not match'() {
-        ctx.isOptional(optionalOfString) >> false
+        when:
+        def matched = new OptionalContainer().matches(optionalOfString, ctx)
+
+        then:
+        1 * ctx.isOptional(optionalOfString) >> false
+        0 * _
 
         expect:
-        !new OptionalContainer().matches(optionalOfString, ctx)
+        !matched
     }
 
     def 'element extracts the sole type argument via the seam'() {
-        ctx.typeArgument(optionalOfString, 0) >> stringType
+        when:
+        def element = new OptionalContainer().element(optionalOfString, ctx)
+
+        then:
+        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
+        0 * _
 
         expect:
-        new OptionalContainer().element(optionalOfString, ctx).is(stringType)
+        element.is(stringType)
     }
 
     def 'kindErasure resolves java.util.Optional through the seam'() {
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        when:
+        def erasure = new OptionalContainer().kindErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        0 * _
 
         expect:
-        new OptionalContainer().kindErasure(ctx).get().is(optionalElement)
+        erasure.get().is(optionalElement)
     }
 
     def 'kindErasure is empty when java.util.Optional is not resolvable'() {
-        ctx.typeElementNamed('java.util.Optional') >> null
+        when:
+        def erasure = new OptionalContainer().kindErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        0 * _
 
         expect:
-        new OptionalContainer().kindErasure(ctx).empty
+        erasure.empty
     }
 
     def 'has no collect — supplying no collect is what makes the kind a presence wrapper'() {
+        when:
+        def collect = new OptionalContainer().collect()
+
+        then:
+        0 * _
+
         expect:
-        new OptionalContainer().collect().empty
+        collect.empty
     }
 
     def 'wrapNullness is NULLABLE — ofNullable is null-safe'() {
+        when:
+        def nullness = new OptionalContainer().wrapNullness()
+
+        then:
+        0 * _
+
         expect:
-        new OptionalContainer().wrapNullness() == Nullability.NULLABLE
+        nullness == Nullability.NULLABLE
     }
 }

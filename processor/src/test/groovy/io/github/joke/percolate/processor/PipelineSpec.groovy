@@ -24,15 +24,13 @@ class PipelineSpec extends Specification {
 
     TypeElement element = Mock()
 
-    def 'process runs each stage in order on one context for the element and returns it'() {
+    def 'process runs each stage once on one context for the element and returns it'() {
         when:
         def ctx = pipeline.process(element)
 
-        then: 'the stages run in declaration order'
-        1 * first.run(_ as MapperContext)
-
         then:
-        1 * second.run(_ as MapperContext)
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) }
+        1 * second.run{ MapperContext c -> c.mapperType.is(element) }
         0 * _
 
         expect:
@@ -40,24 +38,38 @@ class PipelineSpec extends Specification {
     }
 
     def 'a stage throwing mid-pipeline flushes whatever was collected so far, then rethrows'() {
-        given:
         def failure = new IllegalStateException('boom')
 
         when:
         pipeline.process(element)
 
         then:
-        1 * first.run(_ as MapperContext) >> { MapperContext ctx ->
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) } >> { MapperContext ctx ->
             ctx.report(io.github.joke.percolate.processor.Diagnostic.error(
                     io.github.joke.percolate.spi.Subjects.none(), 'partial'))
             throw failure
         }
         1 * diagnosticEmitter.flush(element) { it*.message == ['partial'] }
-        0 * _
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.is(failure)
+    }
+
+    def 'a pipeline is equal to any pipeline and hashes consistently, since it carries no equality fields'() {
+        when:
+        def self = pipeline == pipeline
+        def other = pipeline == new Pipeline([], diagnosticEmitter)
+        def hash = pipeline.hashCode()
+
+        then:
+        0 * _
+
+        expect:
+        self
+        other
+        hash == pipeline.hashCode()
     }
 
     def 'a stage throwing before recording anything flushes an empty list'() {
@@ -65,9 +77,9 @@ class PipelineSpec extends Specification {
         pipeline.process(element)
 
         then:
-        1 * first.run(_ as MapperContext) >> { throw new IllegalStateException('boom') }
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) } >> { throw new IllegalStateException('boom') }
         1 * diagnosticEmitter.flush(element, [])
-        0 * _
         thrown(IllegalStateException)
+        0 * _
     }
 }

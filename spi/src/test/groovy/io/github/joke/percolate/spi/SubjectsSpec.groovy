@@ -24,26 +24,30 @@ class SubjectsSpec extends Specification {
     Element mapperType = Mock()
 
     def 'of resolves to the given element, mirror and value'() {
-        given:
         def subject = Subjects.of(element, mirror, value)
 
         when:
         def position = Subjects.resolve(subject, mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(element)
         position.mirror.is(mirror)
         position.value.is(value)
     }
 
     def 'of accepts a null mirror and value'() {
-        given:
         def subject = Subjects.of(element, null, null)
 
         when:
         def position = Subjects.resolve(subject, mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(element)
         position.mirror == null
         position.value == null
@@ -54,15 +58,25 @@ class SubjectsSpec extends Specification {
         def position = Subjects.resolve(Subjects.none(), mapperType)
 
         then:
+        0 * _
+
+        expect:
         position.element.is(mapperType)
         position.mirror == null
         position.value == null
     }
 
     def 'none is a single shared subject instance'() {
+        when:
+        def first = Subjects.none()
+        def second = Subjects.none()
+
+        then:
+        0 * _
+
         expect:
-        Subjects.none() instanceof Subject
-        Subjects.none().is(Subjects.none())
+        first instanceof Subject
+        first.is(second)
     }
 
     // Subjects is a namespace of static factories: the constructor exists only to keep it uninstantiable from outside.

@@ -25,6 +25,9 @@ class ChildScopeSpecSpec extends Specification {
         def spec = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         spec.elementIn.is(elementIn)
         spec.elementInNullness == Nullability.NON_NULL
         spec.elementOut.is(elementOut)
@@ -38,6 +41,9 @@ class ChildScopeSpecSpec extends Specification {
         def spec = ChildScopeSpec.lifted(elementInTemplate, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
 
         then:
+        0 * _
+
+        expect:
         spec.elementIn.is(elementOut)
         spec.elementInNullness == Nullability.NON_NULL
         spec.elementOut.is(elementOut)
@@ -52,10 +58,17 @@ class ChildScopeSpecSpec extends Specification {
         def same = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
         def other = new ChildScopeSpec(elementOut, Nullability.NON_NULL, elementIn, Nullability.NULLABLE)
 
+        when:
+        def equal = scope == same
+        def unequal = scope != other
+
+        then:
+        0 * _
+
         expect:
-        scope == same
+        equal
+        unequal
         scope.hashCode() == same.hashCode()
-        scope != other
         scope.toString().contains('NULLABLE')
     }
 }

@@ -21,8 +21,14 @@ class MethodSpecDocTagSpec extends Specification {
                 .docTag('toLocalDateTime')
                 .build()
 
+        when:
+        def rendered = method.toString()
+
+        then:
+        0 * _
+
         expect:
-        method.toString() == '''\
+        rendered == '''\
 // tag::toLocalDateTime[]
 public int toLocalDateTime() {
   return 1;
@@ -38,8 +44,14 @@ public int toLocalDateTime() {
                 .addStatement('return 1')
                 .build()
 
+        when:
+        def rendered = method.toString()
+
+        then:
+        0 * _
+
         expect:
-        method.toString() == '''\
+        rendered == '''\
 public int toLocalDateTime() {
   return 1;
 }

@@ -37,8 +37,8 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, ctx)
 
         then:
-        1 * readerA.read(method, _ as DirectiveSink) >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(method, _ as DirectiveSink)
+        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
+        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect:
@@ -56,10 +56,10 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, ctx)
 
         then:
-        1 * readerA.read(method, _ as DirectiveSink) >> { m, DirectiveSink sink ->
+        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
             sink.reject(Subjects.none(), 'malformed on the reader\'s own terms')
         }
-        1 * readerB.read(method, _ as DirectiveSink)
+        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect:
@@ -81,8 +81,8 @@ class DiscoverMappingsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * readerA.read(method, _ as DirectiveSink) >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(method, _ as DirectiveSink)
+        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
+        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect: 'the goal spec is reachable by the method scope and declares the child'

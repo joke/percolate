@@ -10,15 +10,17 @@ import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
+import io.github.joke.percolate.processor.internal.graph.Refusal
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -33,26 +35,22 @@ import javax.lang.model.type.TypeMirror
  * {@link Diagnostic} (design D14) naming the deepest unreachable demand and its type. Nothing is recorded when the
  * graph is absent or the mapper already carries an error (a targeted diagnostic already explains it).
  *
- * <p>Unit-tested mock-only: a plain {@code Stub} stands in for the compiled type, since this stage never reaches a
+ * <p>Unit-tested over {@link FakeType} and {@link FakeElements}, the javac-free stand-ins: this stage never reaches a
  * {@code ResolveCtx} and only ever prints {@code type.toString()} in its message.
  */
 @Tag('unit')
 class RealisationDiagnosticsStageSpec extends Specification {
 
-    @Shared TypeMirror STRING = Stub(TypeMirror) { toString() >> 'java.lang.String' }
-    @Shared TypeMirror LIST_OF_STRING = Mock(TypeMirror)
+    TypeMirror STRING = FakeType.declared('java.lang.String')
+    TypeMirror LIST_OF_STRING = FakeType.declared('java.util.List', STRING)
 
-    def method = Mock(ExecutableElement) {
-        getSimpleName() >> FakeElements.name('map')
-        getParameters() >> []
-    }
+    ExecutableElement method = FakeElements.method('map', STRING)
     MethodScope scope = new MethodScope(method)
-    def mapperType = Mock(TypeElement)
+    TypeElement mapperType = Mock()
     @Subject
-    def stage = new RealisationDiagnosticsStage()
+    RealisationDiagnosticsStage stage = new RealisationDiagnosticsStage()
 
     def 'an unreachable return root is recorded as a transient no-plan diagnostic naming the missing producer and type'() {
-        given:
         def graph = new MapperGraph()
         def root = graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL))
         graph.markReturnRoot(root)
@@ -62,6 +60,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             !permanent
@@ -71,7 +72,6 @@ class RealisationDiagnosticsStageSpec extends Specification {
     }
 
     def 'the deepest unreachable demand is descended to and named, not the return root itself'() {
-        given:
         def graph = new MapperGraph()
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
@@ -83,33 +83,41 @@ class RealisationDiagnosticsStageSpec extends Specification {
         when:
         stage.run(ctx)
 
-        then: 'the message blames the unreachable child demand tgt[x], not the root'
+        then:
+        0 * _
+
+        // the message blames the unreachable child demand tgt[x], not the root
+        expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains('tgt[x] has no producer')
     }
 
     def 'nothing is recorded when the mapper already carries an error'() {
-        given:
         def graph = new MapperGraph()
         graph.markReturnRoot(graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL)))
         def ctx = context(graph)
-        ctx.report(Diagnostic.error(io.github.joke.percolate.spi.Subjects.none(), 'already scarred').asPermanent())
+        ctx.report(Diagnostic.error(Subjects.none(), 'already scarred').asPermanent())
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
     }
 
     def 'nothing is recorded when there is no graph'() {
-        given:
         def ctx = new MapperContext(mapperType)
 
         when:
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
     }
 
@@ -125,7 +133,28 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.empty
+    }
+
+    def 'an unreachable root whose producers refused it reports each distinct refusal once'() {
+        def graph = new MapperGraph()
+        def returnValue = graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
+        graph.markReturnRoot(returnValue)
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['no accessor for this type']
     }
 
     def 'the deepest miss on a source-path demand is labelled by its node id, not a target path'() {
@@ -146,7 +175,11 @@ class RealisationDiagnosticsStageSpec extends Specification {
         when:
         stage.run(ctx)
 
-        then: 'the message blames the ACCESS demand by node id, not a tgt[...] label'
+        then:
+        0 * _
+
+        // the message blames the ACCESS demand by node id, not a tgt[...] label
+        expect:
         ctx.diagnostics[0].message.contains('src[in.missing]')
     }
 
@@ -165,6 +198,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics[0].message.contains('no plan for tgt[]')
     }
 
@@ -187,6 +223,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.diagnostics.size() == 1
     }
 

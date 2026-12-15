@@ -27,6 +27,9 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, ORDER, CUSTOMER, RESULT, DUPLICATE_KEY_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any { it.getMessage(null).contains("duplicate scope input 'ctx'") }
     }
@@ -36,6 +39,9 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PRICE, ORDER, RESULT_VIEW, UNBOUND_KEY_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any { it.getMessage(null).contains("scope input 'order', which no enclosing scope publishes") }
         !compilation.errors().any { it.getMessage(null).contains('no plan for') }
@@ -47,6 +53,9 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
                 CUSTOMER, CUSTOMER_ADDRESS, ORDER, ORDER_VIEW, ADDRESS_VIEW, MISMATCH_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any {
             final def msg = it.getMessage(null)

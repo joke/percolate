@@ -12,10 +12,10 @@ import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
+import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -23,7 +23,6 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
-import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -33,8 +32,8 @@ import javax.lang.model.type.TypeMirror
  *
  * <p>Unit-tested mock-only: graph Values carry a plain opaque {@code Mock(TypeMirror)} — the hoist decision never
  * inspects type structure — except {@code lambdaName}'s {@code typeBase} dispatch, which is boundary-exempt
- * (structurally inspects a raw {@link TypeMirror}, like {@code DotRenderer}) and so stubs that shape locally via
- * {@link #declaredType(String)}, with no shared javac/{@code FakeType} substrate.
+ * (structurally inspects a raw {@link TypeMirror}, like {@code DotRenderer}) and so mocks that shape locally, with no
+ * shared javac/{@code FakeType} substrate.
  */
 @Tag('unit')
 class HoistPlanSpec extends Specification {
@@ -43,12 +42,9 @@ class HoistPlanSpec extends Specification {
 
     HoistPlanFactory hoistPlanFactory = new HoistPlanFactory()
 
-    @Shared TypeMirror STRING = Mock()
+    TypeMirror STRING = Mock()
 
-    def method = Mock(ExecutableElement) {
-        getSimpleName() >> Stub(Name) { toString() >> 'map' }
-        getParameters() >> []
-    }
+    ExecutableElement method = FakeElements.method('map', Mock(TypeMirror))
     MethodScope scope = new MethodScope(method)
     MapperGraph graph = new MapperGraph()
 
@@ -65,10 +61,14 @@ class HoistPlanSpec extends Specification {
         def plan = ExtractedPlan.extract(graph)
         def hoist = hoistPlanFactory.forMethod(graph, plan, root, [])
 
+        when:
+        def hoisted = [shared, mid, leaf].collect { hoist.isHoisted(it) }
+
+        then:
+        0 * _
+
         expect: 'shared feeds an n-ary assemble twice -> hoisted; mid is single-use -> not; the leaf has no producer -> not'
-        hoist.isHoisted(shared)
-        !hoist.isHoisted(mid)
-        !hoist.isHoisted(leaf)
+        hoisted == [true, false, false]
     }
 
     def 'a produced Value consumed by two single-port operations hoists on the multi-use rule, not n-ary'() {
@@ -84,14 +84,25 @@ class HoistPlanSpec extends Specification {
         operation(root, [x, y])
         def hoist = hoistPlanFactory.forMethod(graph, ExtractedPlan.extract(graph), root, [])
 
+        when:
+        def hoisted = hoist.isHoisted(s)
+
+        then:
+        0 * _
+
         expect: 's feeds two separate single-port operations (count > 1) though no n-ary port -> hoisted'
-        hoist.isHoisted(s)
+        hoisted
     }
 
     def 'declare allocates a slot-named local and reference returns its recorded expression'() {
         def value = target('name')
         def hoist = hoistPlanFactory.forMethod(graph, ExtractedPlan.extract(graph), target(''), [])
+
+        when:
         def name = hoist.declare(value)
+
+        then:
+        0 * _
 
         expect:
         name == 'name'
@@ -106,6 +117,7 @@ class HoistPlanSpec extends Specification {
 
         then:
         def error = thrown(IllegalStateException)
+        0 * _
 
         expect:
         error.message.contains('referenced before declaration')
@@ -115,23 +127,47 @@ class HoistPlanSpec extends Specification {
         // the return root at the empty target path has no slot name
         def hoist = hoistPlanFactory.forMethod(graph, ExtractedPlan.extract(graph), target(''), [])
 
+        when:
+        def name = hoist.declare(target(''))
+
+        then:
+        0 * _
+
         expect:
-        hoist.declare(target('')) == 'value'
+        name == 'value'
     }
 
     def 'a lambda parameter is named after a declared element type'() {
         def hoist = hoistPlanFactory.forMethod(graph, ExtractedPlan.extract(graph), target(''), [])
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
+        Name simpleName = Mock()
+
+        when:
+        def lambda = hoist.lambdaName(declared)
+
+        then:
+        1 * declared.asElement() >> element
+        1 * element.simpleName >> simpleName
+        1 * simpleName.toString() >> 'String'
+        0 * _
 
         expect:
-        hoist.lambdaName(declaredType('String')) == 'string'
+        lambda == 'string'
     }
 
     def 'a lambda parameter over a non-declared element type falls back to element'() {
         def hoist = hoistPlanFactory.forMethod(graph, ExtractedPlan.extract(graph), target(''), [])
-        TypeMirror primitive = Stub(TypeMirror) { getKind() >> TypeKind.INT }
+        TypeMirror primitive = Mock()
+
+        when:
+        def lambda = hoist.lambdaName(primitive)
+
+        then:
+        0 * _
 
         expect:
-        hoist.lambdaName(primitive) == 'element'
+        lambda == 'element'
     }
 
     private Value target(final String slot) {
@@ -140,14 +176,6 @@ class HoistPlanSpec extends Specification {
 
     private Value source(final String slot) {
         graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), STRING, Nullability.NON_NULL)
-    }
-
-    /** A declared type whose {@code asElement().getSimpleName()} renders as {@code simpleName}, no type arguments. */
-    private DeclaredType declaredType(final String simpleName) {
-        Stub(DeclaredType) {
-            getKind() >> TypeKind.DECLARED
-            asElement() >> Stub(TypeElement) { getSimpleName() >> Stub(Name) { toString() >> simpleName } }
-        }
     }
 
     private void operation(final Value out, final List<Value> portSources) {

@@ -28,6 +28,9 @@ class DeferredRealisationNegativeSpec extends Specification {
                 .compile(WIDGET_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
         compilation.warnings().empty
         compilation.generatedSourceFile('examples.deferral.WidgetMapperImpl').present

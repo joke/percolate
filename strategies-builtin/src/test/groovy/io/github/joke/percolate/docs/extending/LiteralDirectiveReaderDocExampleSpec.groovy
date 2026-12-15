@@ -27,14 +27,15 @@ class LiteralDirectiveReaderDocExampleSpec extends Specification {
         when:
         Compilation compilation =
                 PercolateCompiler.compileWith(['-Apercolate.docTags=true'], GREETING, LITERAL_MAPPER)
+        def content = sourceOf(compilation, 'examples.extending.LiteralMapperImpl')
+        materialise('LiteralMapperImpl.java', content)
 
         then:
-        compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.extending.LiteralMapperImpl')
-        content.contains('"hello"')
+        0 * _
 
-        and:
-        materialise('LiteralMapperImpl.java', content)
+        expect:
+        compilation.errors().empty
+        content.contains('"hello"')
     }
 
     private static String sourceOf(final Compilation compilation, final String qualifiedName) {

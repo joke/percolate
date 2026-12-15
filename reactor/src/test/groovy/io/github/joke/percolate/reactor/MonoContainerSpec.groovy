@@ -110,9 +110,9 @@ class MonoContainerSpec extends Specification {
         new MonoContainer().intermediateErasure(ctx)
 
         then:
+        def error = thrown(NullPointerException)
         1 * ctx.typeElementNamed(MonoContainer.FLUX) >> null
         0 * _
-        def error = thrown(NullPointerException)
 
         expect:
         error.message.contains('reactor-core')

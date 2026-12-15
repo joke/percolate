@@ -7,7 +7,9 @@ import spock.lang.Tag
 import java.lang.reflect.InvocationTargetException
 import javax.lang.model.element.Element
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
 import java.util.stream.Stream
 
 /**
@@ -24,102 +26,163 @@ class MembersSpec extends Specification {
 
     def 'declaredMembersOf delegates to the seam membersOf'() {
         Element member = Mock()
-        ctx.membersOf(parent) >> Stream.of(member)
+
+        when:
+        def members = Members.declaredMembersOf(parent, ctx).toList()
+
+        then:
+        1 * ctx.membersOf(parent) >> Stream.of(member)
+        0 * _
 
         expect:
-        Members.declaredMembersOf(parent, ctx).toList() == [member]
+        members == [member]
     }
 
     def 'isInObjectClass is true for a member enclosed by java.lang.Object'() {
         Element member = Mock()
         TypeElement objectElement = Mock()
-        member.enclosingElement >> objectElement
-        objectElement.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'java.lang.Object' }] as javax.lang.model.element.Name)
+
+        when:
+        def inObject = Members.isInObjectClass(member)
+
+        then:
+        1 * member.enclosingElement >> objectElement
+        1 * objectElement.qualifiedName >> nameOf('java.lang.Object')
+        0 * _
 
         expect:
-        Members.isInObjectClass(member)
+        inObject
     }
 
     def 'isInObjectClass is false for a member enclosed by a declared, non-Object type'() {
         Element member = Mock()
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'io.example.Person' }] as javax.lang.model.element.Name)
+
+        when:
+        def inObject = Members.isInObjectClass(member)
+
+        then:
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('io.example.Person')
+        0 * _
 
         expect:
-        !Members.isInObjectClass(member)
+        !inObject
     }
 
     def 'isInObjectClass is false when the enclosing element is not a TypeElement'() {
         Element member = Mock()
         Element nonTypeEnclosing = Mock()
-        member.enclosingElement >> nonTypeEnclosing
+
+        when:
+        def inObject = Members.isInObjectClass(member)
+
+        then:
+        1 * member.enclosingElement >> nonTypeEnclosing
+        0 * _
 
         expect:
-        !Members.isInObjectClass(member)
+        !inObject
     }
 
     def 'asNoArgMethod is empty when the member is not a method'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> false
+
+        when:
+        def method = Members.asNoArgMethod(member, ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> false
+        0 * _
 
         expect:
-        Members.asNoArgMethod(member, ctx).empty
+        method.empty
     }
 
     def 'asNoArgMethod is empty for a method declared on java.lang.Object'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> true
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'java.lang.Object' }] as javax.lang.model.element.Name)
+
+        when:
+        def method = Members.asNoArgMethod(member, ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('java.lang.Object')
+        0 * _
 
         expect:
-        Members.asNoArgMethod(member, ctx).empty
+        method.empty
     }
 
     def 'asNoArgMethod is empty for a method with parameters'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> true
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'io.example.Person' }] as javax.lang.model.element.Name)
-        member.parameters >> [Mock(javax.lang.model.element.VariableElement)]
+        VariableElement parameter = Mock()
+
+        when:
+        def method = Members.asNoArgMethod(member, ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('io.example.Person')
+        1 * member.parameters >> [parameter]
+        0 * _
 
         expect:
-        Members.asNoArgMethod(member, ctx).empty
+        method.empty
     }
 
     def 'asNoArgMethod is present for a declared, non-Object, zero-parameter method'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> true
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'io.example.Person' }] as javax.lang.model.element.Name)
-        member.parameters >> []
+
+        when:
+        def method = Members.asNoArgMethod(member, ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('io.example.Person')
+        1 * member.parameters >> []
+        0 * _
 
         expect:
-        Members.asNoArgMethod(member, ctx).get().is(member)
+        method.get().is(member)
     }
 
     def 'noArgMethodNamed is empty when the name does not match'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> true
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'io.example.Person' }] as javax.lang.model.element.Name)
-        member.parameters >> []
-        member.simpleName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'getOther' }] as javax.lang.model.element.Name)
+
+        when:
+        def method = Members.noArgMethodNamed(member, 'getName', ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('io.example.Person')
+        1 * member.parameters >> []
+        1 * member.simpleName >> nameOf('getOther')
+        0 * _
 
         expect:
-        Members.noArgMethodNamed(member, 'getName', ctx).empty
+        method.empty
     }
 
     def 'noArgMethodNamed is present when the name matches exactly'() {
         ExecutableElement member = Mock()
-        ctx.isMethod(member) >> true
-        member.enclosingElement >> parent
-        parent.qualifiedName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'io.example.Person' }] as javax.lang.model.element.Name)
-        member.parameters >> []
-        member.simpleName >> ([contentEquals: { CharSequence cs -> cs.toString() == 'getName' }] as javax.lang.model.element.Name)
+
+        when:
+        def method = Members.noArgMethodNamed(member, 'getName', ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> parent
+        1 * parent.qualifiedName >> nameOf('io.example.Person')
+        1 * member.parameters >> []
+        1 * member.simpleName >> nameOf('getName')
+        0 * _
 
         expect:
-        Members.noArgMethodNamed(member, 'getName', ctx).get().is(member)
+        method.get().is(member)
     }
 
     // The @UtilityClass contract: Lombok generates a private constructor that refuses instantiation. Nothing in
@@ -138,5 +201,9 @@ class MembersSpec extends Specification {
 
         expect:
         error.cause instanceof UnsupportedOperationException
+    }
+
+    private static Name nameOf(final String value) {
+        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 }

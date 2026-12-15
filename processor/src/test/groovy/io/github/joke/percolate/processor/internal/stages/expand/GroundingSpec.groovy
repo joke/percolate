@@ -36,9 +36,7 @@ class GroundingSpec extends Specification {
         def result = grounding.ground(spec, [sourceA], []).toList()
 
         then:
-        0 * widener._
-        0 * enumerator._
-        0 * instantiator._
+        0 * _
 
         expect:
         result == [spec]
