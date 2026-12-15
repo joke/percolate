@@ -30,4 +30,26 @@ class ChildScopeSpec extends Specification {
         expect:
         declarations == [elementInput]
     }
+
+    def 'getOwner returns the operation that owns this scope'() {
+        when:
+        def result = scope.getOwner()
+
+        then:
+        0 * _
+
+        expect:
+        result.is(owner)
+    }
+
+    def 'parent is the scope the owning operation sits in'() {
+        when:
+        def parent = scope.parent()
+
+        then:
+        0 * _
+
+        expect:
+        parent.get().is(parentScope)
+    }
 }

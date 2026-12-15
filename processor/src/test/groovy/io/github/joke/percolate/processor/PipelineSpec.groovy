@@ -57,6 +57,21 @@ class PipelineSpec extends Specification {
         error.is(failure)
     }
 
+    def 'a pipeline is equal to any pipeline and hashes consistently, since it carries no equality fields'() {
+        when:
+        def self = pipeline == pipeline
+        def other = pipeline == new Pipeline([], diagnosticEmitter)
+        def hash = pipeline.hashCode()
+
+        then:
+        0 * _
+
+        expect:
+        self
+        other
+        hash == pipeline.hashCode()
+    }
+
     def 'a stage throwing before recording anything flushes an empty list'() {
         when:
         pipeline.process(element)

@@ -76,6 +76,20 @@ class MethodScopeSpec extends Specification {
         parent == Optional.of(MapperScope.INSTANCE)
     }
 
+    def 'getDeclarations returns the declarations the scope was built with'() {
+        InputDecl declaration = Mock()
+        def built = new MethodScope(method, [declaration])
+
+        when:
+        def declarations = built.declarations
+
+        then:
+        0 * _
+
+        expect:
+        declarations == [declaration]
+    }
+
     def 'encode derives a stable string from the method name and parameter type strings'() {
         Name name = Mock()
         VariableElement param = Mock()

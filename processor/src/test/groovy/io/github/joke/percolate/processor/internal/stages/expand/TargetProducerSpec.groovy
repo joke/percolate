@@ -160,6 +160,27 @@ class TargetProducerSpec extends Specification {
 
     // ---- pinnedSourcePath: the directive-pinned source segments at the value's target path ------------------------
 
+    def 'constraintsFor returns the constraints a reader attached at the target path'() {
+        def constraint = { candidate, boundPorts -> Optional.empty() }
+        Scope scope = Mock()
+        def loc = new TargetLocation(TargetPath.of('address'))
+        Value value = Mock()
+        def producer = new TargetProducer([strategy],
+                [(scope): new GoalSpecFactory().from([], [:], ['address': [constraint]], [])],
+                sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator())
+
+        when:
+        def constraints = producer.constraintsFor(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        0 * _
+
+        expect:
+        constraints == [constraint]
+    }
+
     def 'pinnedSourcePath returns the split source segments of the binding at the target path'() {
         Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of('address'))
