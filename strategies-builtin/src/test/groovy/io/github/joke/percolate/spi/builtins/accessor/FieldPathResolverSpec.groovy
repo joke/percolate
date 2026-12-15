@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -30,16 +32,21 @@ class FieldPathResolverSpec extends Specification {
     def 'matches a public, non-static field as a unary accessor operation typed to the field type'() {
         VariableElement field = Mock()
         TypeMirror fieldType = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(field)
-        ctx.isField(field) >> true
-        field.simpleName >> nameOf('value')
-        field.asType() >> fieldType
 
         when:
         def specs = fieldPathResolver.descend(Demands.descend(parentType, 'value'), ctx)*.spec
 
         then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(field)
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> false
+        1 * field.simpleName >> nameOf('value')
+        1 * field.asType() >> fieldType
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.childScope.empty
@@ -54,104 +61,151 @@ class FieldPathResolverSpec extends Specification {
 
     def 'types the produced value through the demand nullness oracle'() {
         VariableElement field = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(field)
-        ctx.isField(field) >> true
-        field.simpleName >> nameOf('value')
-        field.asType() >> Mock(TypeMirror)
+        TypeMirror fieldType = Mock()
 
         when:
         def specs = fieldPathResolver
                 .descend(Demands.descend(parentType, 'value', Nullability.NULLABLE), ctx)*.spec
 
         then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(field)
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> false
+        1 * field.simpleName >> nameOf('value')
+        1 * field.asType() >> fieldType
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].outputNullness == Nullability.NULLABLE
     }
 
     def 'rejects private fields'() {
         VariableElement field = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(field)
-        ctx.isField(field) >> true
-        field.simpleName >> nameOf('secret')
-        ctx.isPrivate(field) >> true
+
+        when:
+        def specs = fieldPathResolver.descend(Demands.descend(parentType, 'secret'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(field)
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> true
+        0 * _
 
         expect:
-        fieldPathResolver.descend(Demands.descend(parentType, 'secret'), ctx).toList().empty
+        specs.empty
     }
 
     def 'rejects static fields'() {
         VariableElement field = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(field)
-        ctx.isField(field) >> true
-        field.simpleName >> nameOf('DEFAULT')
-        ctx.isStatic(field) >> true
+
+        when:
+        def specs = fieldPathResolver.descend(Demands.descend(parentType, 'DEFAULT'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(field)
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> true
+        0 * _
 
         expect:
-        fieldPathResolver.descend(Demands.descend(parentType, 'DEFAULT'), ctx).toList().empty
+        specs.empty
     }
 
     def 'isVisibleField is true only for a non-private, non-static field'() {
         VariableElement field = Mock()
-        ctx.isField(field) >> true
-        ctx.isPrivate(field) >> false
-        ctx.isStatic(field) >> false
+
+        when:
+        def visible = fieldPathResolver.isVisibleField(field, ctx)
+
+        then:
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> false
+        0 * _
 
         expect:
-        fieldPathResolver.isVisibleField(field, ctx)
+        visible
     }
 
     def 'isVisibleField is false when the member is not a field at all'() {
         VariableElement field = Mock()
-        ctx.isField(field) >> false
+
+        when:
+        def visible = fieldPathResolver.isVisibleField(field, ctx)
+
+        then:
+        1 * ctx.isField(field) >> false
+        0 * _
 
         expect:
-        !fieldPathResolver.isVisibleField(field, ctx)
+        !visible
     }
 
     def 'matchField rejects a visible field whose name does not match the segment'() {
         VariableElement field = Mock()
-        ctx.isField(field) >> true
-        ctx.isPrivate(field) >> false
-        ctx.isStatic(field) >> false
-        field.simpleName >> nameOf('other')
+
+        when:
+        def matched = fieldPathResolver.matchField(field, 'value', ctx)
+
+        then:
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> false
+        1 * field.simpleName >> nameOf('other')
+        0 * _
 
         expect:
-        fieldPathResolver.matchField(field, 'value', ctx).empty
+        matched.empty
     }
 
     def 'matchField matches a visible field whose name matches the segment exactly'() {
         VariableElement field = Mock()
-        ctx.isField(field) >> true
-        ctx.isPrivate(field) >> false
-        ctx.isStatic(field) >> false
-        field.simpleName >> nameOf('value')
+
+        when:
+        def matched = fieldPathResolver.matchField(field, 'value', ctx)
+
+        then:
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> false
+        1 * ctx.isStatic(field) >> false
+        1 * field.simpleName >> nameOf('value')
+        0 * _
 
         expect:
-        fieldPathResolver.matchField(field, 'value', ctx).get().is(field)
+        matched.get().is(field)
     }
 
     def 'step renders a plain field access and carries the STEP_FIELD weight'() {
         VariableElement field = Mock()
         TypeMirror fieldType = Mock()
-        field.asType() >> fieldType
+
+        when:
+        def step = fieldPathResolver.step(field, 'value')
+        def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
+
+        then:
+        1 * field.asType() >> fieldType
+        0 * _
 
         expect:
-        def step = fieldPathResolver.step(field, 'value')
         step.outputType.is(fieldType)
         step.member.is(field)
         step.label == '.value'
         step.weight == Weights.STEP_FIELD
-        io.github.joke.percolate.lib.javapoet.CodeBlock.of('$L\n', step.codegen.render(singleInput(io.github.joke.percolate.lib.javapoet.CodeBlock.of('$N', 'p')))).toString().contains('p.value')
+        rendered.contains('p.value')
     }
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
-    private static io.github.joke.percolate.spi.IncomingValues singleInput(final io.github.joke.percolate.lib.javapoet.CodeBlock value) {
-        [single: { -> value }] as io.github.joke.percolate.spi.IncomingValues
+    private static IncomingValues singleInput(final CodeBlock value) {
+        [single: { -> value }] as IncomingValues
     }
 }
