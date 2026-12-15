@@ -30,3 +30,10 @@ Sections 3 and onward are created from the baseline in task 2.2. Each module sec
 ## Workflow follow-up
 
 - Archive the change after the project's review requirements are satisfied.
+
+## Progress notes
+
+- Section 1 (wiring) is done and committed in `42bfe6f0`.
+- Baseline (build 18 CodeNarc, PMD clean): 2,681 priority-2 CodeNarc violations. Per module: strategies-builtin 1529, processor 647, spi 421, reactor 48, reactor-blocking 33, annotations 3. PMD reports 0.
+- Fixed and committed: annotations (`39f248bf`), reactor-blocking (`84063cf9`), reactor (`0c0ee889`). CodeNarc is zero in these modules and their tests pass.
+- Open for spi, processor, strategies-builtin: about 1,180 `InteractionsBelongInThenBlock` findings. Each is a stub (`... >> value`) declared before `when:`. The fix moves it into `then:` with a call count, and about 286 features have no `when:` and need a restructure. Count fixes are per test; a mechanical pass turned 79 tests red, so the work is held out of the tree until it is done per feature. Work-in-progress patch is kept outside the repository.
