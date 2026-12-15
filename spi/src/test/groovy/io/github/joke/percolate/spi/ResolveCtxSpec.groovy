@@ -3,7 +3,6 @@ package io.github.joke.percolate.spi
 import io.github.joke.percolate.spi.test.FakeName
 import io.github.joke.percolate.spi.test.FakeResolveCtx
 import io.github.joke.percolate.spi.test.FakeType
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -25,43 +24,43 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class ResolveCtxSpec extends Specification {
 
-    @Shared TypeElement stringElement = Stub(TypeElement)
-    @Shared TypeElement integerElement = Stub(TypeElement)
-    @Shared TypeElement listElement = Stub(TypeElement)
-    @Shared TypeElement setElement = Stub(TypeElement)
-    @Shared TypeElement streamElement = Stub(TypeElement)
-    @Shared TypeElement optionalElement = Stub(TypeElement)
-    @Shared TypeElement collectionElement = Stub(TypeElement)
-    @Shared TypeElement iterableElement = Stub(TypeElement)
-    @Shared TypeElement objectElement = Stub(TypeElement)
-    @Shared TypeElement memberFixtureBaseElement = Stub(TypeElement)
-    @Shared TypeElement memberFixtureElement = Stub(TypeElement)
-    @Shared TypeElement dayOfWeekElement = Stub(TypeElement)
+    TypeElement stringElement = Stub()
+    TypeElement integerElement = Stub()
+    TypeElement listElement = Stub()
+    TypeElement setElement = Stub()
+    TypeElement streamElement = Stub()
+    TypeElement optionalElement = Stub()
+    TypeElement collectionElement = Stub()
+    TypeElement iterableElement = Stub()
+    TypeElement objectElement = Stub()
+    TypeElement memberFixtureBaseElement = Stub()
+    TypeElement memberFixtureElement = Stub()
+    TypeElement dayOfWeekElement = Stub()
 
-    @Shared Element fieldMember = Stub(Element)
-    @Shared Element privateFieldMember = Stub(Element)
-    @Shared Element staticFieldMember = Stub(Element)
-    @Shared Element methodMember = Stub(Element)
-    @Shared Element toStringMember = Stub(Element)
-    @Shared Element ctorMember = Stub(Element)
+    Element fieldMember = Stub()
+    Element privateFieldMember = Stub()
+    Element staticFieldMember = Stub()
+    Element methodMember = Stub()
+    Element toStringMember = Stub()
+    Element ctorMember = Stub()
 
-    @Shared ResolveCtx ctx = new FakeResolveCtx()
+    ResolveCtx ctx = new FakeResolveCtx()
 
-    @Shared TypeMirror STRING = FakeType.declared(stringElement)
-    @Shared TypeMirror INT = FakeType.marker(TypeKind.INT)
-    @Shared TypeMirror INTEGER = FakeType.declared(integerElement)
-    @Shared TypeMirror stringArray = FakeType.array(STRING)
-    @Shared TypeMirror listOfString = FakeType.declared(listElement, STRING)
-    @Shared TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
-    @Shared TypeMirror setOfString = FakeType.declared(setElement, STRING)
-    @Shared TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
-    @Shared TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
-    @Shared TypeMirror memberFixture = FakeType.declared(memberFixtureElement)
-    @Shared TypeMirror memberFixtureBase = FakeType.declared(memberFixtureBaseElement)
-    @Shared TypeMirror objectType = FakeType.declared(objectElement)
-    @Shared TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
+    TypeMirror STRING = FakeType.declared(stringElement)
+    TypeMirror INT = FakeType.marker(TypeKind.INT)
+    TypeMirror INTEGER = FakeType.declared(integerElement)
+    TypeMirror stringArray = FakeType.array(STRING)
+    TypeMirror listOfString = FakeType.declared(listElement, STRING)
+    TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
+    TypeMirror setOfString = FakeType.declared(setElement, STRING)
+    TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
+    TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
+    TypeMirror memberFixture = FakeType.declared(memberFixtureElement)
+    TypeMirror memberFixtureBase = FakeType.declared(memberFixtureBaseElement)
+    TypeMirror objectType = FakeType.declared(objectElement)
+    TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
 
-    def setupSpec() {
+    def setup() {
         stringElement.simpleName >> new FakeName('String')
         stringElement.qualifiedName >> new FakeName('java.lang.String')
         stringElement.kind >> ElementKind.CLASS
@@ -116,145 +115,333 @@ class ResolveCtxSpec extends Specification {
     }
 
     def 'isSameType and isAssignable delegate to Types'() {
+        when:
+        def sameString = ctx.isSameType(STRING, STRING)
+        def differentTypes = ctx.isSameType(STRING, INT)
+        def assignableList = ctx.isAssignable(listOfString, listOfString)
+        def unassignable = ctx.isAssignable(STRING, INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(STRING, STRING)
-        !ctx.isSameType(STRING, INT)
-        ctx.isAssignable(listOfString, listOfString)
-        !ctx.isAssignable(STRING, INT)
+        verifyAll {
+            sameString
+            !differentTypes
+            assignableList
+            !unassignable
+        }
     }
 
     def 'erasure returns the raw type of a generic declaration'() {
+        when:
+        def erasedMatch = ctx.isSameType(ctx.erasure(listOfString), ctx.erasure(listOfInteger))
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.erasure(listOfString), ctx.erasure(listOfInteger))
+        erasedMatch
     }
 
-    def 'kind/isPrimitive/isArray/isDeclared/isTypeVariable classify a type'() {
+    def 'kind reads the TypeKind of a type'() {
+        when:
+        def intKind = ctx.kind(INT)
+        def stringKind = ctx.kind(STRING)
+
+        then:
+        0 * _
+
         expect:
-        ctx.kind(INT) == TypeKind.INT
-        ctx.kind(STRING) == TypeKind.DECLARED
-        ctx.isPrimitive(INT)
-        !ctx.isPrimitive(STRING)
-        ctx.isArray(stringArray)
-        !ctx.isArray(STRING)
-        ctx.isDeclared(STRING)
-        !ctx.isDeclared(INT)
-        !ctx.isTypeVariable(STRING)
+        intKind == TypeKind.INT
+        stringKind == TypeKind.DECLARED
+    }
+
+    def 'isPrimitive/isArray/isDeclared/isTypeVariable classify a type'() {
+        when:
+        def primitiveInt = ctx.isPrimitive(INT)
+        def primitiveString = ctx.isPrimitive(STRING)
+        def arrayOfString = ctx.isArray(stringArray)
+        def arrayString = ctx.isArray(STRING)
+        def declaredString = ctx.isDeclared(STRING)
+        def declaredInt = ctx.isDeclared(INT)
+        def typeVariableString = ctx.isTypeVariable(STRING)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll {
+            primitiveInt
+            !primitiveString
+            arrayOfString
+            !arrayString
+            declaredString
+            !declaredInt
+            !typeVariableString
+        }
     }
 
     def 'typeArgument/typeArgumentCount read the generic arguments of a declared type'() {
+        when:
+        def argument = ctx.typeArgument(listOfString, 0)
+        def argumentCount = ctx.typeArgumentCount(listOfString)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.typeArgument(listOfString, 0), STRING)
-        ctx.typeArgumentCount(listOfString) == 1
+        ctx.isSameType(argument, STRING)
+        argumentCount == 1
     }
 
-    def 'typeArgument/typeArgumentCount throw on a non-declared type'() {
+    def 'typeArgument throws on a non-declared type, naming the offending type'() {
         when:
         ctx.typeArgument(INT, 0)
-        then:
-        thrown(IllegalArgumentException)
 
+        then:
+        def error = thrown(IllegalArgumentException)
+        0 * _
+
+        expect:
+        error.message == "Not a declared type: ${INT}"
+    }
+
+    def 'typeArgumentCount throws on a non-declared type, naming the offending type'() {
         when:
         ctx.typeArgumentCount(INT)
+
         then:
-        thrown(IllegalArgumentException)
+        def error = thrown(IllegalArgumentException)
+        0 * _
+
+        expect:
+        error.message == "Not a declared type: ${INT}"
     }
 
     def 'typeArgument throws on an out-of-bounds index'() {
         when:
         ctx.typeArgument(listOfString, 5)
+
         then:
-        thrown(IndexOutOfBoundsException)
+        def error = thrown(IndexOutOfBoundsException)
+        0 * _
+
+        expect:
+        error.message == "Index 5 out of bounds for type arguments of ${listOfString}"
     }
 
-    def 'arrayComponent reads the element type of an array, and rejects non-arrays'() {
-        expect:
-        ctx.isSameType(ctx.arrayComponent(stringArray), STRING)
+    def 'arrayComponent reads the element type of an array'() {
+        when:
+        def component = ctx.arrayComponent(stringArray)
 
+        then:
+        0 * _
+
+        expect:
+        ctx.isSameType(component, STRING)
+    }
+
+    def 'arrayComponent throws on a non-array type, naming the offending type'() {
         when:
         ctx.arrayComponent(STRING)
+
         then:
-        thrown(IllegalArgumentException)
+        def error = thrown(IllegalArgumentException)
+        0 * _
+
+        expect:
+        error.message == "Not an array type: ${STRING}"
     }
 
     def 'declaredType/arrayType construct a concrete type over an element/component'() {
+        when:
+        def declared = ctx.declaredType(listElement, STRING)
+        def array = ctx.arrayType(STRING)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.declaredType(listElement, STRING), listOfString)
-        ctx.isSameType(ctx.arrayType(STRING), stringArray)
+        ctx.isSameType(declared, listOfString)
+        ctx.isSameType(array, stringArray)
     }
 
     def 'boxed/unboxed convert between a primitive and its wrapper'() {
+        when:
+        def wrapper = ctx.boxed(INT)
+        def primitive = ctx.unboxed(INTEGER)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.boxed(INT), INTEGER)
-        ctx.isSameType(ctx.unboxed(INTEGER), INT)
+        ctx.isSameType(wrapper, INTEGER)
+        ctx.isSameType(primitive, INT)
     }
 
     def 'primitiveType builds the primitive mirror for a TypeKind'() {
+        when:
+        def primitive = ctx.primitiveType(TypeKind.INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.primitiveType(TypeKind.INT), INT)
+        ctx.isSameType(primitive, INT)
     }
 
     def 'simpleName reads a declared type\'s simple name, else its text form'() {
+        when:
+        def declaredName = ctx.simpleName(STRING)
+        def primitiveName = ctx.simpleName(INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.simpleName(STRING) == 'String'
-        ctx.simpleName(INT) == 'int'
+        declaredName == 'String'
+        primitiveName == 'int'
     }
 
     def 'qualifiedName reads a declared type\'s fully-qualified name, else its text form'() {
+        when:
+        def declaredName = ctx.qualifiedName(STRING)
+        def primitiveName = ctx.qualifiedName(INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.qualifiedName(STRING) == 'java.lang.String'
-        ctx.qualifiedName(INT) == 'int'
+        declaredName == 'java.lang.String'
+        primitiveName == 'int'
     }
 
     def 'asTypeElement resolves the backing element of a declared type, and is empty otherwise'() {
+        when:
+        def resolved = ctx.asTypeElement(STRING)
+        def unresolved = ctx.asTypeElement(INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.asTypeElement(STRING).present
-        !ctx.asTypeElement(INT).present
+        resolved.present
+        !unresolved.present
     }
 
     def 'typeElementNamed resolves a type by FQN, or null when unresolvable'() {
+        when:
+        def found = ctx.typeElementNamed('java.lang.String')
+        def missing = ctx.typeElementNamed('not.a.real.Type')
+
+        then:
+        0 * _
+
         expect:
-        ctx.typeElementNamed('java.lang.String') != null
-        ctx.typeElementNamed('not.a.real.Type') == null
+        found != null
+        missing == null
     }
 
     def 'superclassOf reads the direct superclass, and NONE when there is none'() {
+        when:
+        def superOfMember = ctx.superclassOf(memberFixture)
+        def superOfString = ctx.superclassOf(STRING)
+        def superOfObject = ctx.superclassOf(objectType)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isSameType(ctx.superclassOf(memberFixture), memberFixtureBase)
-        ctx.superclassOf(STRING).kind != TypeKind.NONE
-        ctx.superclassOf(objectType).kind == TypeKind.NONE
+        ctx.isSameType(superOfMember, memberFixtureBase)
+        superOfString.kind != TypeKind.NONE
+        superOfObject.kind == TypeKind.NONE
     }
 
-    def 'isList/isSet/isOptional/isStream/isCollection/isIterable/isType classify container kinds'() {
+    def 'isList/isSet/isOptional/isStream/isCollection/isIterable classify container kinds'() {
+        when:
+        def list = ctx.isList(listOfString)
+        def notList = ctx.isList(STRING)
+        def set = ctx.isSet(setOfString)
+        def notSet = ctx.isSet(STRING)
+        def optional = ctx.isOptional(optionalOfString)
+        def notOptional = ctx.isOptional(STRING)
+        def stream = ctx.isStream(streamOfString)
+        def notStream = ctx.isStream(STRING)
+        def collection = ctx.isCollection(listOfString)
+        def notCollection = ctx.isCollection(STRING)
+        def iterable = ctx.isIterable(listOfString)
+        def notIterable = ctx.isIterable(STRING)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isList(listOfString)
-        !ctx.isList(STRING)
-        ctx.isSet(setOfString)
-        !ctx.isSet(STRING)
-        ctx.isOptional(optionalOfString)
-        !ctx.isOptional(STRING)
-        ctx.isStream(streamOfString)
-        !ctx.isStream(STRING)
-        ctx.isCollection(listOfString)
-        !ctx.isCollection(STRING)
-        ctx.isIterable(listOfString)
-        !ctx.isIterable(STRING)
-        ctx.isType(listOfString, 'java.util.List')
-        !ctx.isType(INT, 'java.util.List')
-        !ctx.isType(listOfString, 'not.a.real.Type')
+        verifyAll {
+            list
+            !notList
+            set
+            !notSet
+            optional
+            !notOptional
+            stream
+            !notStream
+            collection
+            !notCollection
+            iterable
+            !notIterable
+        }
+    }
+
+    def 'isType classifies a type by its fully-qualified name'() {
+        when:
+        def listNamed = ctx.isType(listOfString, 'java.util.List')
+        def intNotList = ctx.isType(INT, 'java.util.List')
+        def unresolvable = ctx.isType(listOfString, 'not.a.real.Type')
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll {
+            listNamed
+            !intNotList
+            !unresolvable
+        }
     }
 
     def 'isEnum recognises an enum declaration and rejects others'() {
+        when:
+        def enumResult = ctx.isEnum(dayOfWeek)
+        def stringResult = ctx.isEnum(STRING)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isEnum(dayOfWeek)
-        !ctx.isEnum(STRING)
+        enumResult
+        !stringResult
     }
 
     def 'isReferenceType accepts declared/array/type-variable kinds and rejects primitives'() {
+        TypeMirror typeVariable = FakeType.marker(TypeKind.TYPEVAR)
+
+        when:
+        def declaredReference = ctx.isReferenceType(STRING)
+        def arrayReference = ctx.isReferenceType(stringArray)
+        def typeVariableReference = ctx.isReferenceType(typeVariable)
+        def primitiveReference = ctx.isReferenceType(INT)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isReferenceType(STRING)
-        ctx.isReferenceType(stringArray)
-        ctx.isReferenceType(FakeType.marker(TypeKind.TYPEVAR))
-        !ctx.isReferenceType(INT)
+        verifyAll {
+            declaredReference
+            arrayReference
+            typeVariableReference
+            !primitiveReference
+        }
     }
 
     def 'membersOf lists a type\'s members, including inherited ones'() {
@@ -270,16 +457,33 @@ class ResolveCtxSpec extends Specification {
     }
 
     def 'isField/isMethod/isConstructor/isPrivate/isStatic classify a member'() {
+        when:
+        def field = ctx.isField(fieldMember)
+        def methodIsField = ctx.isField(methodMember)
+        def method = ctx.isMethod(methodMember)
+        def fieldIsMethod = ctx.isMethod(fieldMember)
+        def constructor = ctx.isConstructor(ctorMember)
+        def fieldIsConstructor = ctx.isConstructor(fieldMember)
+        def privateMember = ctx.isPrivate(privateFieldMember)
+        def fieldIsPrivate = ctx.isPrivate(fieldMember)
+        def staticMember = ctx.isStatic(staticFieldMember)
+        def fieldIsStatic = ctx.isStatic(fieldMember)
+
+        then:
+        0 * _
+
         expect:
-        ctx.isField(fieldMember)
-        !ctx.isField(methodMember)
-        ctx.isMethod(methodMember)
-        !ctx.isMethod(fieldMember)
-        ctx.isConstructor(ctorMember)
-        !ctx.isConstructor(fieldMember)
-        ctx.isPrivate(privateFieldMember)
-        !ctx.isPrivate(fieldMember)
-        ctx.isStatic(staticFieldMember)
-        !ctx.isStatic(fieldMember)
+        verifyAll {
+            field
+            !methodIsField
+            method
+            !fieldIsMethod
+            constructor
+            !fieldIsConstructor
+            privateMember
+            !fieldIsPrivate
+            staticMember
+            !fieldIsStatic
+        }
     }
 }

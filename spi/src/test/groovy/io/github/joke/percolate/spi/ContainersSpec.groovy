@@ -148,11 +148,11 @@ class ContainersSpec extends Specification {
         result == expected
 
         where:
-        kind              || expected
-        TypeKind.DECLARED || true
-        TypeKind.ARRAY    || true
-        TypeKind.TYPEVAR  || true
-        TypeKind.INT      || false
+        kind             | expected
+        TypeKind.DECLARED | true
+        TypeKind.ARRAY    | true
+        TypeKind.TYPEVAR  | true
+        TypeKind.INT      | false
     }
 
     def 'typeArgument returns the requested generic type argument'() {
