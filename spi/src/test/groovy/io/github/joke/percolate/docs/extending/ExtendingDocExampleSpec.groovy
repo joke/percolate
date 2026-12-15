@@ -16,12 +16,24 @@ class ExtendingDocExampleSpec extends Specification {
     PreferenceMapper mapper = new PreferenceMapperImpl()
 
     def 'a present Optional wraps into a Mono that emits the value'() {
+        when:
+        def value = mapper.wrap(Optional.of('ada')).block()
+
+        then:
+        0 * _
+
         expect:
-        mapper.wrap(Optional.of('ada')).block() == 'ada'
+        value == 'ada'
     }
 
     def 'an absent Optional wraps into an empty Mono'() {
+        when:
+        def absent = mapper.wrap(Optional.empty()).blockOptional()
+
+        then:
+        0 * _
+
         expect:
-        mapper.wrap(Optional.empty()).blockOptional().empty
+        !absent.present
     }
 }

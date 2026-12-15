@@ -67,9 +67,16 @@ class SubjectsSpec extends Specification {
     }
 
     def 'none is a single shared subject instance'() {
+        when:
+        def first = Subjects.none()
+        def second = Subjects.none()
+
+        then:
+        0 * _
+
         expect:
-        Subjects.none() instanceof Subject
-        Subjects.none().is(Subjects.none())
+        first instanceof Subject
+        first.is(second)
     }
 
     // Subjects is a namespace of static factories: the constructor exists only to keep it uninstantiable from outside.

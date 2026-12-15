@@ -22,7 +22,11 @@ class ConversionSpec extends Specification {
     TypeMirror integerType = Mock()
 
     def 'the base wires each authored conversion into a one-port NON_NULL unary OperationSpec'() {
+        when:
         def specs = new TestConversion(stringType, integerType).expand(demand(integerType), ctx)*.spec
+
+        then:
+        0 * _
 
         expect:
         specs.size() == 1
@@ -43,8 +47,14 @@ class ConversionSpec extends Specification {
     }
 
     def 'a target the author offers no conversion for yields no spec'() {
+        when:
+        def specs = new TestConversion(stringType, integerType).expand(demand(stringType), ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        new TestConversion(stringType, integerType).expand(demand(stringType), ctx).toList().empty
+        specs.empty
     }
 
     def 'the base wires every authored conversion when several inputs produce the same target'() {
