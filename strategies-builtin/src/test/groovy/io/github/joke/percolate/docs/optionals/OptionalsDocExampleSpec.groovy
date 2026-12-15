@@ -14,18 +14,36 @@ class OptionalsDocExampleSpec extends Specification {
     PreferencesMapper mapper = new PreferencesMapperImpl()
 
     def 'wrapBio lifts a present scalar into a present Optional'() {
+        when:
+        def bio = mapper.wrapBio('hello')
+
+        then:
+        0 * _
+
         expect:
-        mapper.wrapBio('hello') == Optional.of('hello')
+        bio == Optional.of('hello')
     }
 
     def 'wrapBio lifts a null scalar into an empty Optional, via ofNullable'() {
+        when:
+        def bio = mapper.wrapBio(null)
+
+        then:
+        0 * _
+
         expect:
-        mapper.wrapBio(null) == Optional.empty()
+        bio == Optional.empty()
     }
 
     def 'unwrapHandle collapses a present Optional into its value'() {
+        when:
+        def handle = mapper.unwrapHandle(Optional.of('ada'))
+
+        then:
+        0 * _
+
         expect:
-        mapper.unwrapHandle(Optional.of('ada')) == 'ada'
+        handle == 'ada'
     }
 
     def 'unwrapHandle throws on an absent Optional, via orElseThrow'() {
@@ -33,16 +51,32 @@ class OptionalsDocExampleSpec extends Specification {
         mapper.unwrapHandle(Optional.empty())
 
         then:
-        thrown(NoSuchElementException)
+        def error = thrown(NoSuchElementException)
+        0 * _
+
+        expect:
+        error.message == 'No value present'
     }
 
     def 'unwrapNickname collapses a present Optional into its value'() {
+        when:
+        def nickname = mapper.unwrapNickname(Optional.of('grace'))
+
+        then:
+        0 * _
+
         expect:
-        mapper.unwrapNickname(Optional.of('grace')) == 'grace'
+        nickname == 'grace'
     }
 
     def 'unwrapNickname collapses an absent Optional into null, via orElse(null)'() {
+        when:
+        def nickname = mapper.unwrapNickname(Optional.empty())
+
+        then:
+        0 * _
+
         expect:
-        mapper.unwrapNickname(Optional.empty()) == null
+        nickname == null
     }
 }
