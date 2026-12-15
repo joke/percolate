@@ -21,7 +21,10 @@ class ReactorContainerEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'Flux<PersonDAO>'))
 
-        then: 'maps the Flux through the element transform — no Stream, no blocking'
+        then:
+        0 * _
+
+        expect: 'maps the Flux through the element transform — no Stream, no blocking'
         body.contains('.map(')
         body.contains('mapOne(')
         !body.contains('.stream()')
@@ -33,6 +36,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Mono<PersonDAO>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('.map(')
         body.contains('mapOne(')
         !body.contains('.block(')
@@ -42,7 +48,10 @@ class ReactorContainerEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Flux<PersonDAO>'))
 
-        then: 'the Mono is opened to a Flux, then mapped — non-blocking'
+        then:
+        0 * _
+
+        expect: 'the Mono is opened to a Flux, then mapped — non-blocking'
         body.contains('.flux()')
         body.contains('.map(')
         !body.contains('.block(')
@@ -53,6 +62,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Optional<PersonDTO>', 'Mono<PersonDAO>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('justOrEmpty')
         !body.contains('.block(')
     }
@@ -62,6 +74,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('List<PersonDTO>', 'Flux<PersonDAO>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('fromStream')
         !body.contains('.block(')
     }
@@ -71,6 +86,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'Mono<List<PersonDAO>>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('collectList()')
         !body.contains('.block(')
     }
@@ -80,6 +98,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'Mono<PersonDAO>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('.single()')
         !body.contains('.next(')
         !body.contains('.last(')
@@ -91,6 +112,9 @@ class ReactorContainerEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Mono<Optional<PersonDAO>>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('singleOptional()')
         !body.contains('.block(')
     }
@@ -111,7 +135,10 @@ class ReactorContainerEndToEndSpec extends Specification {
                 '}')
         def body = body(PercolateCompiler.compile(DTO, DAO, mapper))
 
-        then: 'maps the Flux through the element transform — never return this.map(people)'
+        then:
+        0 * _
+
+        expect: 'maps the Flux through the element transform — never return this.map(people)'
         body.contains('.map(')
         body.contains('mapOne(')
         !body.contains('this.map(')
