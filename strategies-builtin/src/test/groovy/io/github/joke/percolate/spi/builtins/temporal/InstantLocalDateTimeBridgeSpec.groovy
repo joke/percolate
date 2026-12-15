@@ -28,170 +28,252 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     TypeMirror instantType = Mock()
     TypeMirror localDateTimeType = Mock()
-    TypeMirror zoneIdType = Mock()
 
-    def setup() {
-        TypeElement instantElement = Mock()
-        instantElement.asType() >> instantType
-        ctx.typeElementNamed('java.time.Instant') >> instantElement
-
-        TypeElement localDateTimeElement = Mock()
-        localDateTimeElement.asType() >> localDateTimeType
-        ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-
-        TypeElement zoneIdElement = Mock()
-        zoneIdElement.asType() >> zoneIdType
-        ctx.typeElementNamed('java.time.ZoneId') >> zoneIdElement
-    }
+    TypeElement instantElement = Mock()
+    TypeElement localDateTimeElement = Mock()
 
     def 'a present @Map(zone) wins, is frozen, and is stamped consumed'() {
-        ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-
         when:
         def specs = instantLocalDateTimeBridge
                 .expand(Demands.withZone(localDateTimeType, 'Europe/Berlin'), ctx)
                 *.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
+        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * instantElement.asType() >> instantType
+        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * instantType.kind
+        1 * localDateTimeType.kind
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].ports[0].type.is(instantType)
         specs[0].outputType.is(localDateTimeType)
         specs[0].consumed*.key == ['zone']
         specs[0].weight == Weights.STEP
         specs[0].label == "${instantType}${Labels.ARROW}${localDateTimeType}"
-        specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
-                == 'i.atZone(java.time.ZoneId.of("Europe/Berlin")).toLocalDateTime()'
+        rendered == 'i.atZone(java.time.ZoneId.of("Europe/Berlin")).toLocalDateTime()'
     }
 
     def 'absent directive zone falls back to the configured processor option, frozen, not stamped'() {
-        ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        ctx.option('percolate.time.zone') >> Optional.of('UTC')
-
         when:
         def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(localDateTimeType), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
+        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * instantElement.asType() >> instantType
+        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * instantType.kind
+        1 * localDateTimeType.kind
+        1 * ctx.option('percolate.time.zone') >> Optional.of('UTC')
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].consumed.empty
-        specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
-                == 'i.atZone(java.time.ZoneId.of("UTC")).toLocalDateTime()'
+        rendered == 'i.atZone(java.time.ZoneId.of("UTC")).toLocalDateTime()'
     }
 
     def 'absent directive zone and absent processor option defers to generated systemDefault()'() {
-        ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        ctx.option('percolate.time.zone') >> Optional.empty()
-
         when:
         def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(localDateTimeType), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
+        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * instantElement.asType() >> instantType
+        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * instantType.kind
+        1 * localDateTimeType.kind
+        1 * ctx.option('percolate.time.zone') >> Optional.empty()
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].consumed.empty
-        specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
-                == 'i.atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()'
+        rendered == 'i.atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()'
     }
 
     def 'demanding Instant from LocalDateTime crosses the bridge the other way'() {
-        ctx.isType(instantType, 'java.time.LocalDateTime') >> false
-        ctx.isType(instantType, 'java.time.Instant') >> true
-        ctx.option('percolate.time.zone') >> Optional.empty()
-
         when:
         def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(instantType), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
+        1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(instantType, 'java.time.Instant') >> true
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * instantElement.asType() >> instantType
+        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * localDateTimeType.kind
+        1 * instantType.kind
+        1 * ctx.option('percolate.time.zone') >> Optional.empty()
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].ports[0].type.is(localDateTimeType)
         specs[0].outputType.is(instantType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${localDateTimeType}${Labels.ARROW}${instantType}"
         specs[0].consumed.empty
-        specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
-                == 'dt.atZone(java.time.ZoneId.systemDefault()).toInstant()'
+        rendered == 'dt.atZone(java.time.ZoneId.systemDefault()).toInstant()'
     }
 
     // The reverse crossing reads the same @Map(zone) member, freezes it, and stamps it consumed.
     def 'a present @Map(zone) also drives, and is consumed by, the LocalDateTime to Instant crossing'() {
-        ctx.isType(instantType, 'java.time.LocalDateTime') >> false
-        ctx.isType(instantType, 'java.time.Instant') >> true
-
         when:
         def specs = instantLocalDateTimeBridge.expand(Demands.withZone(instantType, 'Europe/Berlin'), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
+        1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(instantType, 'java.time.Instant') >> true
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * instantElement.asType() >> instantType
+        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * localDateTimeType.kind
+        1 * instantType.kind
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].consumed*.key == ['zone']
-        specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
-                == 'dt.atZone(java.time.ZoneId.of("Europe/Berlin")).toInstant()'
+        rendered == 'dt.atZone(java.time.ZoneId.of("Europe/Berlin")).toInstant()'
     }
 
     def 'a non-bridging target is not matched'() {
         TypeMirror stringType = Mock()
 
+        when:
+        def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(stringType), ctx).toList()
+
+        then:
+        1 * ctx.isType(stringType, 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(stringType, 'java.time.Instant') >> false
+        0 * _
+
         expect:
-        instantLocalDateTimeBridge.expand(Demands.forTarget(stringType), ctx).toList().empty
+        specs.empty
     }
 
     def 'toLocalDateTimeSpec returns empty when Instant is not resolvable'() {
         ResolveCtx freshCtx = Mock()
-        TypeElement localDateTimeElement = Mock()
-        freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+
+        when:
+        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx)
+
+        then:
+        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx).empty
+        spec.empty
     }
 
     def 'toLocalDateTimeSpec returns empty when LocalDateTime is not resolvable'() {
         ResolveCtx freshCtx = Mock()
-        TypeElement instantElement = Mock()
-        freshCtx.typeElementNamed('java.time.Instant') >> instantElement
+
+        when:
+        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx)
+
+        then:
+        1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx).empty
+        spec.empty
     }
 
     def 'toInstantSpec returns empty when Instant is not resolvable'() {
         ResolveCtx freshCtx = Mock()
-        TypeElement localDateTimeElement = Mock()
-        freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+
+        when:
+        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx)
+
+        then:
+        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx).empty
+        spec.empty
     }
 
     def 'toInstantSpec returns empty when LocalDateTime is not resolvable'() {
         ResolveCtx freshCtx = Mock()
-        TypeElement instantElement = Mock()
-        freshCtx.typeElementNamed('java.time.Instant') >> instantElement
+
+        when:
+        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx)
+
+        then:
+        1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx).empty
+        spec.empty
     }
 
     def 'consumed is the zone input when a directive zone is present, else empty'() {
+        when:
+        def present = instantLocalDateTimeBridge.consumed(Optional.of(zoneInput('UTC')))
+        def absent = instantLocalDateTimeBridge.consumed(Optional.empty())
+
+        then:
+        0 * _
+
         expect:
-        instantLocalDateTimeBridge.consumed(Optional.of(zoneInput('UTC'))) == [zoneInput('UTC')] as Set
-        instantLocalDateTimeBridge.consumed(Optional.empty()) == [] as Set
+        present == [zoneInput('UTC')] as Set
+        absent == [] as Set
     }
 
     def 'resolveZone prefers a present directive zone, frozen as ZoneId.of'() {
+        when:
+        def zone = instantLocalDateTimeBridge.resolveZone(Optional.of(zoneInput('Europe/Berlin')), ctx).toString()
+
+        then:
+        0 * _
+
         expect:
-        instantLocalDateTimeBridge.resolveZone(Optional.of(zoneInput('Europe/Berlin')), ctx).toString() ==
-                'java.time.ZoneId.of("Europe/Berlin")'
+        zone == 'java.time.ZoneId.of("Europe/Berlin")'
     }
 
     def 'resolveZone falls back to the configured processor option when no directive zone is present'() {
-        ctx.option('percolate.time.zone') >> Optional.of('UTC')
+        when:
+        def zone = instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString()
+
+        then:
+        1 * ctx.option('percolate.time.zone') >> Optional.of('UTC')
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString() == 'java.time.ZoneId.of("UTC")'
+        zone == 'java.time.ZoneId.of("UTC")'
     }
 
     def 'resolveZone defers to generated systemDefault() when neither directive nor configured zone is present'() {
-        ctx.option('percolate.time.zone') >> Optional.empty()
+        when:
+        def zone = instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString()
+
+        then:
+        1 * ctx.option('percolate.time.zone') >> Optional.empty()
+        0 * _
 
         expect:
-        instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString() == 'java.time.ZoneId.systemDefault()'
+        zone == 'java.time.ZoneId.systemDefault()'
     }
 
     private static DirectiveInput zoneInput(final String value) {
