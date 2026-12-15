@@ -35,8 +35,14 @@ class MapperStepSpec extends Specification {
     MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements)
 
     def 'annotations exposes only the @Mapper annotation type'() {
+        when:
+        def annotations = step.annotations()
+
+        then:
+        0 * _
+
         expect:
-        step.annotations() == [MAPPER_FQN] as Set
+        annotations == [MAPPER_FQN] as Set
     }
 
     def 'process defers a mapper whose only recorded diagnostic is a transient error'() {

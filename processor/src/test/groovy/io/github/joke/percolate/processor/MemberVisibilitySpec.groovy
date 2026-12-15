@@ -14,18 +14,26 @@ import javax.lang.model.element.Modifier
 class MemberVisibilitySpec extends Specification {
 
     def 'each constant answers to its own lower-case name'() {
+        when:
+        def tokens = [MemberVisibility.PRIVATE.token(), MemberVisibility.PACKAGE.token(),
+                      MemberVisibility.PROTECTED.token(), MemberVisibility.PUBLIC.token()]
+
+        then:
+        0 * _
+
         expect:
-        MemberVisibility.PRIVATE.token() == 'private'
-        MemberVisibility.PACKAGE.token() == 'package'
-        MemberVisibility.PROTECTED.token() == 'protected'
-        MemberVisibility.PUBLIC.token() == 'public'
+        tokens == ['private', 'package', 'protected', 'public']
     }
 
     def 'each constant contributes its own access modifier, and package contributes none'() {
+        when:
+        def modifiers = [MemberVisibility.PRIVATE.modifiers(), MemberVisibility.PACKAGE.modifiers(),
+                         MemberVisibility.PROTECTED.modifiers(), MemberVisibility.PUBLIC.modifiers()]
+
+        then:
+        0 * _
+
         expect:
-        MemberVisibility.PRIVATE.modifiers() == [Modifier.PRIVATE] as Set
-        MemberVisibility.PACKAGE.modifiers() == [] as Set
-        MemberVisibility.PROTECTED.modifiers() == [Modifier.PROTECTED] as Set
-        MemberVisibility.PUBLIC.modifiers() == [Modifier.PUBLIC] as Set
+        modifiers == [[Modifier.PRIVATE] as Set, [] as Set, [Modifier.PROTECTED] as Set, [Modifier.PUBLIC] as Set]
     }
 }

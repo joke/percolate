@@ -209,15 +209,27 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'the default helper style reproduces the previous private static final field'() {
+        when:
+        def fields = style(MemberVisibility.PRIVATE, true).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PRIVATE, true).fieldModifiers() as List ==
-                [Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL]
+        fields == [Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL]
     }
 
     def 'percolate.helpers.visibility sets the access modifier of both kinds'() {
+        when:
+        def members = style(visibility, true).memberModifiers() as List
+        def fields = style(visibility, true).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(visibility, true).memberModifiers() as List == access + [Modifier.STATIC]
-        style(visibility, true).fieldModifiers() as List == access + [Modifier.STATIC, Modifier.FINAL]
+        members == access + [Modifier.STATIC]
+        fields == access + [Modifier.STATIC, Modifier.FINAL]
 
         where:
         visibility                   | access
@@ -228,14 +240,27 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'percolate.helpers.static drops static from both kinds, and a field stays final regardless'() {
+        when:
+        def members = style(MemberVisibility.PRIVATE, false).memberModifiers() as List
+        def fields = style(MemberVisibility.PRIVATE, false).fieldModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PRIVATE, false).memberModifiers() as List == [Modifier.PRIVATE]
-        style(MemberVisibility.PRIVATE, false).fieldModifiers() as List == [Modifier.PRIVATE, Modifier.FINAL]
+        members == [Modifier.PRIVATE]
+        fields == [Modifier.PRIVATE, Modifier.FINAL]
     }
 
     def 'the two helper options compose'() {
+        when:
+        def members = style(MemberVisibility.PUBLIC, false).memberModifiers() as List
+
+        then:
+        0 * _
+
         expect:
-        style(MemberVisibility.PUBLIC, false).memberModifiers() as List == [Modifier.PUBLIC]
+        members == [Modifier.PUBLIC]
     }
 
     def 'referencing an unregistered dedup key fails fast'() {

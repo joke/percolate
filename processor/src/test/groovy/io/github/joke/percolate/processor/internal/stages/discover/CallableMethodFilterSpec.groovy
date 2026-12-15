@@ -107,8 +107,14 @@ class CallableMethodFilterSpec extends Specification {
         ExecutableElement method = Mock()
         TypeMirror returnType = Mock()
 
+        when:
+        def actual = filter.isCallable(candidate(kind, params, onObject, returnType, method))
+
+        then:
+        0 * _
+
         expect:
-        filter.isCallable(candidate(kind, params, onObject, returnType, method)) == expected
+        actual == expected
 
         where:
         kind        | params | onObject | expected
