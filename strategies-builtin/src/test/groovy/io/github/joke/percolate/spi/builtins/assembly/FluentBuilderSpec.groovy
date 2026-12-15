@@ -19,7 +19,6 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
-import javax.lang.model.type.TypeVisitor
 import java.util.stream.Stream
 
 /**
@@ -76,7 +75,6 @@ class FluentBuilderSpec extends Specification {
         VariableElement ageParam = Mock()
         TypeMirror nameType = Mock()
         TypeMirror ageType = Mock()
-        Element enclosing = Mock()
 
         when:
         def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name', 'age'] as Set), ctx)*.spec
