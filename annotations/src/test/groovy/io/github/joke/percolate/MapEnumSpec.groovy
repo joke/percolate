@@ -23,6 +23,9 @@ class MapEnumSpec extends Specification {
         def compilation = Compiler.javac().withProcessors(new MapEnumProbe()).compile(source)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
         def messages = compilation.notes()*.getMessage(null)
         messages.contains('MapEnum:NEW->CREATED')
