@@ -157,8 +157,6 @@ class MethodCallBridgeSpec extends Specification {
         2 * method.parameters >> [taxFactor, order]
         2 * method.returnType >> target
         2 * method.simpleName >> nameOf('mapPrice')
-        1 * taxFactor.getAnnotation(Ambient) >> null
-        1 * order.getAnnotation(Ambient) >> ambient()
         2 * taxFactor.getAnnotation(Ambient) >> null
         1 * taxFactor.simpleName >> nameOf('taxFactor')
         1 * taxFactor.asType() >> taxFactorType
