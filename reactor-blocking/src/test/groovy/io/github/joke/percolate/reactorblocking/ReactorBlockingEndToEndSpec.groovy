@@ -23,6 +23,9 @@ class ReactorBlockingEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'PersonDAO'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('.block()')
         body.contains('mapOne(')
         !body.contains('.single()')
@@ -32,7 +35,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Optional<PersonDTO>'))
 
-        then: 'the empty-safe total bridge wins over block() + Optional.ofNullable (partial)'
+        then:
+        0 * _
+
+        expect: 'the empty-safe total bridge wins over block() + Optional.ofNullable (partial)'
         body.contains('blockOptional()')
         !body.contains('ofNullable')
     }
@@ -42,6 +48,9 @@ class ReactorBlockingEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'PersonDAO'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('.single().block()')
         body.contains('mapOne(')
     }
@@ -50,7 +59,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'List<PersonDTO>'))
 
-        then: 'the element-preserving total bridge wins over single().block() + List.of (partial)'
+        then:
+        0 * _
+
+        expect: 'the element-preserving total bridge wins over single().block() + List.of (partial)'
         body.contains('collectList().block()')
         !body.contains('single()')
     }
@@ -59,7 +71,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'Stream<PersonDTO>'))
 
-        then: 'the lazily-streaming total bridge wins over single().block() + Stream.of (partial)'
+        then:
+        0 * _
+
+        expect: 'the lazily-streaming total bridge wins over single().block() + Stream.of (partial)'
         body.contains('toStream()')
         !body.contains('single()')
     }
@@ -68,7 +83,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when: 'the param itself is the reactive source, isolating the projection fix from bean-field materialisation order'
         def body = paramBody(compileParamMapper('Flux<PersonDTO>', 'List<PersonDAO>'))
 
-        then: 'the element type grounds against the Flux source, so elements map to DAO through the JDK container'
+        then:
+        0 * _
+
+        expect: 'the element type grounds against the Flux source, so elements map to DAO through the JDK container'
         body.contains('mapOne(')
         body.contains('.collect(')
         body.contains('toStream()') || body.contains('collectList().block()')
@@ -79,6 +97,9 @@ class ReactorBlockingEndToEndSpec extends Specification {
         def body = body(compileFieldMapper('Flux<PersonDTO>', 'List<PersonDAO>'))
 
         then:
+        0 * _
+
+        expect:
         body.contains('mapOne(')
         body.contains('.collect(')
         body.contains('toStream()') || body.contains('collectList().block()')
@@ -88,7 +109,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when:
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Optional<PersonDAO>'))
 
-        then: 'the presence-preserving total view grounds the element type, so the element maps to DAO'
+        then:
+        0 * _
+
+        expect: 'the presence-preserving total view grounds the element type, so the element maps to DAO'
         body.contains('blockOptional()')
         body.contains('mapOne(')
     }
@@ -97,7 +121,10 @@ class ReactorBlockingEndToEndSpec extends Specification {
         when: 'Mono to Mono, where both lazy mono.map and eager Mono.just(map(block())) are possible'
         def body = body(compileFieldMapper('Mono<PersonDTO>', 'Mono<PersonDAO>'))
 
-        then: 'the lazy, non-blocking path wins on cost — blocking is never invented when a reactive path exists'
+        then:
+        0 * _
+
+        expect: 'the lazy, non-blocking path wins on cost — blocking is never invented when a reactive path exists'
         body.contains('.map(')
         body.contains('mapOne(')
         !body.contains('.block(')
