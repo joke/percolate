@@ -19,6 +19,9 @@ class MapAnnotationDocExampleSpec extends Specification {
         def account = mapper.map(new AccountForm(1, 'Ada', Optional.of('lovelace'), 500))
 
         then:
+        0 * _
+
+        expect:
         account.id == 1
         account.status == 'ACTIVE'
         account.displayName == 'Ada'
