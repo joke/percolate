@@ -33,15 +33,22 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror integerType = Mock()
         TypeElement integerElement = Mock()
         TypeMirror intType = Mock()
-        ctx.isPrimitive(integerType) >> false
-        ctx.asTypeElement(integerType) >> Optional.of(integerElement)
-        integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        ctx.unboxed(integerType) >> intType
 
         when:
         def specs = primitiveWrapperConversion.expand(Demands.forTarget(integerType), ctx)*.spec
 
         then:
+        1 * ctx.isPrimitive(integerType) >> false
+        1 * ctx.asTypeElement(integerType) >> Optional.of(integerElement)
+        1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        1 * ctx.unboxed(integerType) >> intType
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        1 * integerType.kind
+        1 * integerType.toString() >> 'java.lang.Integer'
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.childScope.empty
@@ -57,14 +64,21 @@ class PrimitiveWrapperConversionSpec extends Specification {
     def 'unboxes a primitive target by consuming its wrapper, one unary operation'() {
         TypeMirror intType = Mock()
         TypeMirror integerType = Mock()
-        ctx.isPrimitive(intType) >> true
-        ctx.boxed(intType) >> integerType
-        ctx.kind(intType) >> TypeKind.INT
 
         when:
         def specs = primitiveWrapperConversion.expand(Demands.forTarget(intType), ctx)*.spec
 
         then:
+        1 * ctx.isPrimitive(intType) >> true
+        1 * ctx.boxed(intType) >> integerType
+        1 * ctx.kind(intType) >> TypeKind.INT
+        1 * integerType.kind
+        1 * integerType.toString() >> 'java.lang.Integer'
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.ports.size() == 1
@@ -76,108 +90,166 @@ class PrimitiveWrapperConversionSpec extends Specification {
     def 'returns empty for a non-wrapper, non-primitive target'() {
         TypeMirror stringType = Mock()
         TypeElement stringElement = Mock()
-        ctx.isPrimitive(stringType) >> false
-        ctx.asTypeElement(stringType) >> Optional.of(stringElement)
-        stringElement.qualifiedName >> nameOf('java.lang.String')
+
+        when:
+        def specs = primitiveWrapperConversion.expand(Demands.forTarget(stringType), ctx).toList()
+
+        then:
+        1 * ctx.isPrimitive(stringType) >> false
+        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
+        0 * _
 
         expect:
-        primitiveWrapperConversion.expand(Demands.forTarget(stringType), ctx).toList().empty
+        specs.empty
     }
 
     def 'box renders a $T.valueOf(...) call and carries the given primitive as its input'() {
         TypeMirror wrapperTarget = Mock()
         TypeMirror primitive = Mock()
+
+        when:
+        def step = primitiveWrapperConversion.box(wrapperTarget, primitive)
+        def rendered = step.codegen.render(singleInput(CodeBlock.of('$N', 'i'))).toString()
+
+        then:
         // JavaPoet resolves the $T wrapper through the mirror's own visitor.
-        wrapperTarget.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
+        1 * wrapperTarget.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
+        1 * primitive.kind
+        1 * primitive.toString() >> 'int'
+        1 * wrapperTarget.kind
+        1 * wrapperTarget.toString() >> 'Integer'
+        0 * _
 
         expect:
-        def step = primitiveWrapperConversion.box(wrapperTarget, primitive)
         step.inputType.is(primitive)
         step.weight == Weights.STEP
-        step.label == "${primitive}${Labels.ARROW}${wrapperTarget}"
-        step.codegen.render(singleInput(CodeBlock.of('$N', 'i'))).toString() == 'java.lang.Integer.valueOf(i)'
+        step.label == 'int' + Labels.ARROW + 'Integer'
+        rendered == 'java.lang.Integer.valueOf(i)'
     }
 
     def 'unbox picks the accessor named after the primitive kind and renders a chained call'() {
         TypeMirror primitiveTarget = Mock()
         TypeMirror wrapper = Mock()
-        ctx.boxed(primitiveTarget) >> wrapper
-        ctx.kind(primitiveTarget) >> TypeKind.LONG
+
+        when:
+        def step = primitiveWrapperConversion.unbox(primitiveTarget, ctx)
+        def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'w')))).toString()
+
+        then:
+        1 * ctx.boxed(primitiveTarget) >> wrapper
+        1 * ctx.kind(primitiveTarget) >> TypeKind.LONG
+        1 * wrapper.kind
+        1 * wrapper.toString() >> 'Long'
+        1 * primitiveTarget.kind >> TypeKind.LONG
+        1 * primitiveTarget.toString() >> 'long'
+        0 * _
 
         expect:
-        def step = primitiveWrapperConversion.unbox(primitiveTarget, ctx)
         step.inputType.is(wrapper)
         step.weight == Weights.STEP
-        step.label == "${wrapper}${Labels.ARROW}${primitiveTarget}"
-        CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'w')))).toString() == 'w.longValue()\n'
+        step.label == 'Long' + Labels.ARROW + 'long'
+        rendered == 'w.longValue()\n'
     }
 
     // The accessor table covers every primitive kind; a kind outside it is a broken seam answer, not a silent no-op.
     def 'unbox refuses a target kind that has no unboxing accessor'() {
         TypeMirror primitiveTarget = Mock()
         TypeMirror wrapper = Mock()
-        ctx.boxed(primitiveTarget) >> wrapper
-        ctx.kind(primitiveTarget) >> TypeKind.DECLARED
 
         when:
         primitiveWrapperConversion.unbox(primitiveTarget, ctx)
 
         then:
+        1 * ctx.boxed(primitiveTarget) >> wrapper
+        1 * ctx.kind(primitiveTarget) >> TypeKind.DECLARED
         thrown(NullPointerException)
+        0 * _
     }
 
     // The wrapper allow-list is what stops an arbitrary declared type from being unboxed into a plan.
     def 'unboxedOrNull consults the wrapper allow-list, not merely the seam\'s unboxed answer'() {
         TypeMirror stringType = Mock()
         TypeElement stringElement = Mock()
-        TypeMirror intType = Mock()
-        ctx.asTypeElement(stringType) >> Optional.of(stringElement)
-        stringElement.qualifiedName >> nameOf('java.lang.String')
-        ctx.unboxed(stringType) >> intType
+
+        when:
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(stringType, ctx)
+
+        then:
+        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
+        0 * _
 
         expect:
-        primitiveWrapperConversion.unboxedOrNull(stringType, ctx) == null
+        unboxed == null
     }
 
     def 'unboxedOrNull returns null when the target is not a declared type at all'() {
         TypeMirror target = Mock()
-        ctx.asTypeElement(target) >> Optional.empty()
+
+        when:
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+
+        then:
+        1 * ctx.asTypeElement(target) >> Optional.empty()
+        0 * _
 
         expect:
-        primitiveWrapperConversion.unboxedOrNull(target, ctx) == null
+        unboxed == null
     }
 
     def 'unboxedOrNull returns null for a declared, non-wrapper type'() {
         TypeMirror target = Mock()
         TypeElement element = Mock()
-        ctx.asTypeElement(target) >> Optional.of(element)
-        element.qualifiedName >> nameOf('java.lang.String')
+
+        when:
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+
+        then:
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
+        1 * element.qualifiedName >> nameOf('java.lang.String')
+        0 * _
 
         expect:
-        primitiveWrapperConversion.unboxedOrNull(target, ctx) == null
+        unboxed == null
     }
 
     def 'unboxedOrNull returns the unboxed primitive for a wrapper type'() {
         TypeMirror target = Mock()
         TypeElement element = Mock()
         TypeMirror primitive = Mock()
-        ctx.asTypeElement(target) >> Optional.of(element)
-        element.qualifiedName >> nameOf('java.lang.Integer')
-        ctx.unboxed(target) >> primitive
+
+        when:
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+
+        then:
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
+        1 * element.qualifiedName >> nameOf('java.lang.Integer')
+        1 * ctx.unboxed(target) >> primitive
+        0 * _
 
         expect:
-        primitiveWrapperConversion.unboxedOrNull(target, ctx).is(primitive)
+        unboxed.is(primitive)
     }
 
     def 'conversions dispatches a primitive target to a single unbox step'() {
         TypeMirror intType = Mock()
         TypeMirror integerType = Mock()
-        ctx.isPrimitive(intType) >> true
-        ctx.boxed(intType) >> integerType
-        ctx.kind(intType) >> TypeKind.INT
+
+        when:
+        def steps = primitiveWrapperConversion.conversions(intType, ctx).toList()
+
+        then:
+        1 * ctx.isPrimitive(intType) >> true
+        1 * ctx.boxed(intType) >> integerType
+        1 * ctx.kind(intType) >> TypeKind.INT
+        1 * integerType.kind
+        1 * integerType.toString() >> 'java.lang.Integer'
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        0 * _
 
         expect:
-        def steps = primitiveWrapperConversion.conversions(intType, ctx).toList()
         steps.size() == 1
         steps[0].inputType.is(integerType)
     }
@@ -185,12 +257,18 @@ class PrimitiveWrapperConversionSpec extends Specification {
     def 'conversions dispatches a non-primitive, non-wrapper target to an empty stream'() {
         TypeMirror stringType = Mock()
         TypeElement stringElement = Mock()
-        ctx.isPrimitive(stringType) >> false
-        ctx.asTypeElement(stringType) >> Optional.of(stringElement)
-        stringElement.qualifiedName >> nameOf('java.lang.String')
+
+        when:
+        def steps = primitiveWrapperConversion.conversions(stringType, ctx).toList()
+
+        then:
+        1 * ctx.isPrimitive(stringType) >> false
+        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
+        0 * _
 
         expect:
-        primitiveWrapperConversion.conversions(stringType, ctx).toList().empty
+        steps.empty
     }
 
     private static Name nameOf(final String value) {
