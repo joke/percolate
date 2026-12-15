@@ -4,10 +4,11 @@ import com.google.auto.common.BasicAnnotationProcessor;
 import com.google.auto.service.AutoService;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.Processor;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.SourceVersion;
-import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
@@ -29,10 +30,20 @@ import static java.util.Objects.requireNonNull;
 import static javax.lang.model.SourceVersion.latestSupported;
 
 @AutoService(Processor.class)
-@NoArgsConstructor
 public final class PercolateProcessor extends BasicAnnotationProcessor {
 
+    private final Function<ProcessingEnvironment, ProcessorComponent> componentFactory;
     private @Nullable ProcessorComponent component;
+
+    public PercolateProcessor() {
+        this(environment -> factory().create(new ProcessorModule(environment)));
+    }
+
+    @VisibleForTesting
+    PercolateProcessor(final Function<ProcessingEnvironment, ProcessorComponent> componentFactory) {
+        super();
+        this.componentFactory = componentFactory;
+    }
 
     @Override
     public SourceVersion getSupportedSourceVersion() {
@@ -61,7 +72,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
     @VisibleForTesting
     protected Iterable<? extends Step> steps() {
         if (component == null) {
-            component = factory().create(new ProcessorModule(processingEnv));
+            component = componentFactory.apply(processingEnv);
         }
         return List.of(requireNonNull(component).mapperStep());
     }
