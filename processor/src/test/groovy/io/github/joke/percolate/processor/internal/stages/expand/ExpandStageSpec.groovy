@@ -34,7 +34,10 @@ class ExpandStageSpec extends Specification {
         when:
         stage().run(ctx)
 
-        then: 'the stage built the graph, installed it, and seeded the one return root'
+        then:
+        0 * _
+
+        expect:
         ctx.graph != null
         ctx.graph.returnRoots().toList().size() == 1
     }
@@ -46,6 +49,9 @@ class ExpandStageSpec extends Specification {
         stage().run(ctx)
 
         then:
+        0 * _
+
+        expect:
         ctx.graph == null
     }
 

@@ -12,6 +12,9 @@ class ResolveCtxSurfaceSpec extends Specification {
         def methodNames = ResolveCtx.methods*.name as Set
 
         then:
+        0 * _
+
+        expect:
         methodNames.containsAll(['types', 'elements', 'callableMethods'])
         !methodNames.contains('mapperType')
         !methodNames.contains('currentMethod')

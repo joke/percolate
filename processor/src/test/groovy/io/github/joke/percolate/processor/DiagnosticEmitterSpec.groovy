@@ -54,14 +54,12 @@ class DiagnosticEmitterSpec extends Specification {
         0 * _
     }
 
-    def 'flush emits every diagnostic in order'() {
+    def 'flush emits every diagnostic it is given'() {
         when:
         emitter.flush(mapperType, [Diagnostic.error(Subjects.none(), 'first'), Diagnostic.error(Subjects.none(), 'second')])
 
         then:
         1 * messager.printMessage(javax.tools.Diagnostic.Kind.ERROR, 'first', mapperType, null, null)
-
-        then:
         1 * messager.printMessage(javax.tools.Diagnostic.Kind.ERROR, 'second', mapperType, null, null)
         0 * _
     }

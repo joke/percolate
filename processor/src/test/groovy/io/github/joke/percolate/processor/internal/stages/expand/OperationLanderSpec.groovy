@@ -71,8 +71,8 @@ class OperationLanderSpec extends Specification {
     }
 
     def 'landOperation builds an AddOperation carrying a ChildScopeDecl for a mapping spec'() {
-        def elementIn = Mock(TypeMirror)
-        def elementOut = Mock(TypeMirror)
+        TypeMirror elementIn = Mock()
+        TypeMirror elementOut = Mock()
         def port = Port.byTypeOrDecline('src', Mock(TypeMirror), Nullability.NON_NULL)
         def ports = [new PortBinding(port, new AddValue(Mock(Scope), Mock(Location), Mock(TypeMirror), Nullability.NON_NULL))]
         def child = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
@@ -111,13 +111,19 @@ class OperationLanderSpec extends Specification {
         Scope scope = Mock()
         Location loc = Mock()
         TypeMirror type = Mock()
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> type
-        value.nullness() >> Nullability.NULLABLE
+
+        when:
+        def output = lander.outputOf(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        1 * value.type() >> type
+        1 * value.nullness() >> Nullability.NULLABLE
+        0 * _
 
         expect:
-        lander.outputOf(value) == new AddValue(scope, loc, type, Nullability.NULLABLE)
+        output == new AddValue(scope, loc, type, Nullability.NULLABLE)
     }
 
     def 'reuse names a Value by its existing identity key'() {
@@ -125,12 +131,18 @@ class OperationLanderSpec extends Specification {
         Scope scope = Mock()
         Location loc = Mock()
         TypeMirror type = Mock()
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> type
-        value.nullness() >> Nullability.NON_NULL
+
+        when:
+        def reused = lander.reuse(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        1 * value.type() >> type
+        1 * value.nullness() >> Nullability.NON_NULL
+        0 * _
 
         expect:
-        lander.reuse(value) == new AddValue(scope, loc, type, Nullability.NON_NULL)
+        reused == new AddValue(scope, loc, type, Nullability.NON_NULL)
     }
 }
