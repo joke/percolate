@@ -27,6 +27,9 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.weight == Weights.NOOP
@@ -43,7 +46,10 @@ class DirectAssignSpec extends Specification {
         when:
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
-        then: 'never minted — a same-type value already feeds the target directly (no self-copy manufacturing)'
+        then:
+        0 * _
+
+        expect: 'never minted — a same-type value already feeds the target directly (no self-copy manufacturing)'
         specs[0].ports[0].selector == Port.Selector.BY_TYPE && specs[0].ports[0].onMiss == Port.OnMiss.DECLINE
     }
 
@@ -53,6 +59,9 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(demand, ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].ports[0].nullness == Nullability.NULLABLE
         specs[0].outputNullness == Nullability.NULLABLE
@@ -63,6 +72,9 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs[0].label == 'assign'
         specs[0].codegen.render(singleInput(io.github.joke.percolate.lib.javapoet.CodeBlock.of('$N', 'x'))).toString() == 'x'
     }

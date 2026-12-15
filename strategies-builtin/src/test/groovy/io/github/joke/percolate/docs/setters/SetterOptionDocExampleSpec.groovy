@@ -28,44 +28,47 @@ class SetterOptionDocExampleSpec extends Specification {
     def 'a target admitting all three forms assembles through its constructor by default'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
+        materialise('preference-constructor/SetterPreferenceMapperImpl.java', content)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
         content.contains('return new Ticket(')
         !content.contains('Ticket.builder()')
         !content.contains('assembleTicket')
-
-        and:
-        materialise('preference-constructor/SetterPreferenceMapperImpl.java', content)
     }
 
     def 'the same target assembles through its setters when the preference ranks the setter form first'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.construction.preference=setter'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
+        materialise('preference-setter/SetterPreferenceMapperImpl.java', content)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
         content.contains('assembleTicket')
         content.contains('result.setCode(')
         !content.contains('Ticket.builder()')
-
-        and:
-        materialise('preference-setter/SetterPreferenceMapperImpl.java', content)
     }
 
     def 'a multi-token list is honoured in order, so the second token wins when the first form does not match'() {
         when: 'the builder ranks first and the setter second, and Note has no builder'
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.construction.preference=builder,setter'], PREFERENCE_MAPPER)
-
-        then:
-        compilation.errors().empty
         def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
 
+        then:
+        0 * _
+
         expect: 'Ticket takes the builder it does have, Note falls to the setters ranked next'
+        compilation.errors().empty
         content.contains('Ticket.builder()')
         content.contains('assembleNote')
     }
@@ -74,89 +77,100 @@ class SetterOptionDocExampleSpec extends Specification {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.construction.preference=constructor'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl')
 
         then:
-        compilation.errors().empty
+        0 * _
 
         expect: 'Note has neither an all-args constructor nor a builder, so it assembles through its setters'
-        sourceOf(compilation, 'examples.setters.SetterPreferenceMapperImpl').contains('assembleNote')
+        compilation.errors().empty
+        content.contains('assembleNote')
     }
 
     def 'the default helper style emits a private static helper'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
+        materialise('helpers-default/HelperStyleMapperImpl.java', content)
 
         then:
-        compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
-        content.contains('private static Badge assembleBadge(')
+        0 * _
 
-        and:
-        materialise('helpers-default/HelperStyleMapperImpl.java', content)
+        expect:
+        compilation.errors().empty
+        content.contains('private static Badge assembleBadge(')
     }
 
     def 'percolate.helpers.visibility sets the helper access modifier'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.helpers.visibility=protected'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
+        materialise('helpers-protected/HelperStyleMapperImpl.java', content)
 
         then:
-        compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
-        content.contains('protected static Badge assembleBadge(')
+        0 * _
 
-        and:
-        materialise('helpers-protected/HelperStyleMapperImpl.java', content)
+        expect:
+        compilation.errors().empty
+        content.contains('protected static Badge assembleBadge(')
     }
 
     def 'percolate.helpers.visibility=package emits no access modifier at all'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.helpers.visibility=package'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
 
         then:
-        compilation.errors().empty
+        0 * _
 
         expect:
-        sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl').contains('static Badge assembleBadge(')
+        compilation.errors().empty
+        content.contains('static Badge assembleBadge(')
     }
 
     def 'percolate.helpers.static=false drops static from the helper'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.helpers.static=false'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
+        materialise('helpers-instance/HelperStyleMapperImpl.java', content)
 
         then:
-        compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
-        content.contains('private Badge assembleBadge(')
+        0 * _
 
-        and:
-        materialise('helpers-instance/HelperStyleMapperImpl.java', content)
+        expect:
+        compilation.errors().empty
+        content.contains('private Badge assembleBadge(')
     }
 
     def 'the two helper options compose'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.helpers.visibility=public', '-Apercolate.helpers.static=false'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
 
         then:
-        compilation.errors().empty
+        0 * _
 
         expect:
-        sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl').contains('public Badge assembleBadge(')
+        compilation.errors().empty
+        content.contains('public Badge assembleBadge(')
     }
 
     def 'an unrecognised helper visibility degrades to private rather than failing the round'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.helpers.visibility=wombat'], HELPER_STYLE_MAPPER)
+        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
 
         then:
-        compilation.errors().empty
+        0 * _
 
         expect:
-        sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl').contains('private static Badge assembleBadge(')
+        compilation.errors().empty
+        content.contains('private static Badge assembleBadge(')
     }
 
     private static String sourceOf(final Compilation compilation, final String qualifiedName) {
