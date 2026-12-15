@@ -11,8 +11,7 @@ class GoalSpecSpec extends Specification {
     GoalSpecFactory goalSpecFactory = new GoalSpecFactory()
 
     def 'nested target paths group declared children by level'() {
-        given:
-        final var spec = goalSpecFactory.from([bind('address.street', 'p.street'), bind('address.zip', 'p.zip')], [:], [:], [])
+        def spec = goalSpecFactory.from([bind('address.street', 'p.street'), bind('address.zip', 'p.zip')], [:], [:], [])
 
         expect:
         spec.declaredChildren('') == ['address'] as Set
@@ -20,8 +19,7 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'a leaf binding is reachable by its exact target path; a structural level has none'() {
-        given:
-        final var spec = goalSpecFactory.from([bind('address.street', 'p.street')], [:], [:], [])
+        def spec = goalSpecFactory.from([bind('address.street', 'p.street')], [:], [:], [])
 
         expect:
         spec.bindingFor('address.street').present
@@ -30,9 +28,8 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'a constant-only binding (no source path) still participates as a declared binding'() {
-        given:
-        final var inputs = [DirectiveInput.scalar('constant', '42', Subjects.none())]
-        final var spec = goalSpecFactory.from([new Bind(['number'], [], Subjects.none())], ['number': inputs], [:], [])
+        def inputs = [DirectiveInput.scalar('constant', '42', Subjects.none())]
+        def spec = goalSpecFactory.from([new Bind(['number'], [], Subjects.none())], ['number': inputs], [:], [])
 
         expect:
         spec.declaredChildren('') == ['number'] as Set
@@ -46,9 +43,8 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'a path with only attached inputs (no bind) is still assembled, e.g. a method-level @MapEnum table'() {
-        given:
-        final var inputs = [DirectiveInput.structured('enum', [source: 'NEW', target: 'CREATED'], Subjects.none())]
-        final var spec = goalSpecFactory.from([], ['': inputs], [:], [])
+        def inputs = [DirectiveInput.structured('enum', [source: 'NEW', target: 'CREATED'], Subjects.none())]
+        def spec = goalSpecFactory.from([], ['': inputs], [:], [])
 
         expect:
         spec.bindingFor('').present
@@ -57,9 +53,8 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'constraints are reachable by their exact target path'() {
-        given:
-        final var constraint = { candidate, boundPorts -> Optional.empty() }
-        final var spec = goalSpecFactory.from([], [:], ['address': [constraint]], [])
+        def constraint = { candidate, boundPorts -> Optional.empty() }
+        def spec = goalSpecFactory.from([], [:], ['address': [constraint]], [])
 
         expect:
         spec.constraintsFor('address') == [constraint]
@@ -67,9 +62,8 @@ class GoalSpecSpec extends Specification {
     }
 
     def 'scope-input overrides travel with the goal spec, in declaration order'() {
-        given:
-        final var overrides = [Mock(ScopeInputOverride), Mock(ScopeInputOverride)]
-        final var spec = goalSpecFactory.from([], [:], [:], overrides)
+        def overrides = [Mock(ScopeInputOverride), Mock(ScopeInputOverride)]
+        def spec = goalSpecFactory.from([], [:], [:], overrides)
 
         expect:
         spec.scopeInputOverrides == overrides

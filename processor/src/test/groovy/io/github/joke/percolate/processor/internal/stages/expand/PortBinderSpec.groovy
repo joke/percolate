@@ -84,7 +84,7 @@ class PortBinderSpec extends Specification {
 
     def "a spec carrying a call target positions the port's subject at that call target"() {
         def port = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
-        def callTarget = Mock(javax.lang.model.element.ExecutableElement)
+        javax.lang.model.element.ExecutableElement callTarget = Mock()
         def spec = OperationSpec.callOf('call', codegen, 1, [port], type, Nullability.NON_NULL, callTarget)
         def source = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
 

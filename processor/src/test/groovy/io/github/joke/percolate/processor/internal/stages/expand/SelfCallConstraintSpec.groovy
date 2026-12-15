@@ -99,11 +99,18 @@ class SelfCallConstraintSpec extends Specification {
     def 'isSameShapedAbstractSelfCallTarget holds for an abstract, same-shaped call target'() {
         def method = abstractMethod('dto')
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method))
-        ctx.isSameType(returnType, returnType) >> true
-        ctx.isSameType(paramType, paramType) >> true
+        def candidate = callSpec('map(…)', method)
+
+        when:
+        def same = constraint.isSameShapedAbstractSelfCallTarget(candidate)
+
+        then:
+        1 * ctx.isSameType(returnType, returnType) >> true
+        1 * ctx.isSameType(paramType, paramType) >> true
+        0 * _
 
         expect:
-        constraint.isSameShapedAbstractSelfCallTarget(callSpec('map(…)', method))
+        same
     }
 
     def 'isSameShapedAbstractSelfCallTarget is false for an abstract call target of a different shape'() {
