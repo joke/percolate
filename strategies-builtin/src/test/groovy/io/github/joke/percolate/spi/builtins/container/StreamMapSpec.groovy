@@ -28,16 +28,23 @@ class StreamMapSpec extends Specification {
     TypeMirror listOfString = Mock()
 
     def 'a Stream<B> demand emits scope-owning map and flatMap over a type-variable Stream<A> port'() {
-        ctx.isStream(streamOfString) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        streamElement.asType() >> streamRawType
         def expectedTemplate = PortType.app(streamElement, [PortType.variable(0)])
 
         when:
         def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def mapRendered = CodeBlock.of('$L\n', ((ScopeCodegen) specs.find { it.label == 'map' }.codegen)
+                .weave(CodeBlock.of('$N', 's'), 'v', CodeBlock.of('$N', 'b'))).toString()
+        def flatMapRendered = CodeBlock.of('$L\n', ((ScopeCodegen) specs.find { it.label == 'flatMap' }.codegen)
+                .weave(CodeBlock.of('$N', 's'), 'v', CodeBlock.of('$N', 'b'))).toString()
 
-        then: 'exactly a map and a flatMap'
+        then:
+        1 * ctx.isStream(streamOfString) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * streamElement.asType() >> streamRawType
+        0 * _
+
+        expect: 'exactly a map and a flatMap'
         specs.size() == 2
 
         and: 'map: child A -> String (B from the target) over the type-variable Stream<A> port'
@@ -50,8 +57,7 @@ class StreamMapSpec extends Specification {
         map.ports[0].type.is(streamRawType)
         map.ports[0].template == expectedTemplate
         map.childScope.get().elementInTemplate == PortType.variable(0)
-        CodeBlock.of('$L\n', ((ScopeCodegen) map.codegen).weave(CodeBlock.of('$N', 's'), 'v', CodeBlock.of('$N', 'b')))
-                .toString().contains('.map(')
+        mapRendered.contains('.map(')
 
         and: 'flatMap: child A -> Stream<String>'
         def flatMap = specs.find { it.childScope.get().elementOut.is(streamOfString) }
@@ -60,53 +66,62 @@ class StreamMapSpec extends Specification {
         flatMap.ports[0].type.is(streamRawType)
         flatMap.ports[0].template == expectedTemplate
         flatMap.childScope.get().elementInTemplate == PortType.variable(0)
-        CodeBlock.of('$L\n', ((ScopeCodegen) flatMap.codegen).weave(CodeBlock.of('$N', 's'), 'v', CodeBlock.of('$N', 'b')))
-                .toString().contains('.flatMap(')
+        flatMapRendered.contains('.flatMap(')
     }
 
     def 'the source port is a type-variable template, never a pre-resolved concrete type (work-list stays concrete)'() {
-        ctx.isStream(streamOfString) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        streamElement.asType() >> streamRawType
-
-        when:
-        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
-
-        then: 'every emitted port carries the App template — grounding, not the strategy, supplies the concrete source'
-        specs.every { it.ports[0].template instanceof PortType.App }
-    }
-
-    def 'declines when the target is not a Stream'() {
-        // Everything the emission path needs is stubbed, so only the isStream guard can be what declines.
-        ctx.isStream(listOfString) >> false
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.typeArgument(listOfString, 0) >> stringType
-        streamElement.asType() >> streamRawType
-
-        expect:
-        new StreamMap().expand(Demands.forTarget(listOfString), ctx).toList().empty
-    }
-
-    def 'declines when java.util.stream.Stream itself is not resolvable'() {
-        ctx.isStream(streamOfString) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> null
-
-        expect:
-        new StreamMap().expand(Demands.forTarget(streamOfString), ctx).toList().empty
-    }
-
-    def 'the flatMap child element-out is the demanded target itself (flattening a wrapper element stream)'() {
-        ctx.isStream(streamOfString) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        streamElement.asType() >> streamRawType
-
         when:
         def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
 
         then:
+        1 * ctx.isStream(streamOfString) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * streamElement.asType() >> streamRawType
+        0 * _
+
+        expect: 'every emitted port carries the App template — grounding, not the strategy, supplies the concrete source'
+        specs.every { it.ports[0].template instanceof PortType.App }
+    }
+
+    def 'declines when the target is not a Stream'() {
+        when:
+        def specs = new StreamMap().expand(Demands.forTarget(listOfString), ctx).toList()
+
+        then:
+        1 * ctx.isStream(listOfString) >> false
+        0 * _
+
+        expect:
+        specs.empty
+    }
+
+    def 'declines when java.util.stream.Stream itself is not resolvable'() {
+        when:
+        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx).toList()
+
+        then:
+        1 * ctx.isStream(streamOfString) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> null
+        0 * _
+
+        expect:
+        specs.empty
+    }
+
+    def 'the flatMap child element-out is the demanded target itself (flattening a wrapper element stream)'() {
+        when:
+        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
         def flatMap = specs.find { it.label == 'flatMap' }
+
+        then:
+        1 * ctx.isStream(streamOfString) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * streamElement.asType() >> streamRawType
+        0 * _
+
+        expect:
         flatMap.childScope.get().elementOut.is(streamOfString)
 
         and: 'map is labeled map, flatMap is labeled flatMap'
