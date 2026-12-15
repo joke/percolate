@@ -27,19 +27,23 @@ import java.util.concurrent.atomic.AtomicReference
 class JspecifyNullabilityResolverSpec extends Specification {
 
     def 'direct @Nullable on a parameter type returns NULLABLE'() {
-        given:
         def src = source('test.Holder', '''
                 package test;
                 public class Holder {
                     public void consume(final @org.jspecify.annotations.Nullable String s) {}
                 }''')
 
+        when:
+        def result = resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults())
+
+        then:
+        0 * _
+
         expect:
-        resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults()) == Nullability.NULLABLE
+        result == Nullability.NULLABLE
     }
 
     def '@NullMarked on enclosing class returns NON_NULL for un-annotated parameter'() {
-        given:
         def src = source('test.Holder', '''
                 package test;
                 @org.jspecify.annotations.NullMarked
@@ -47,12 +51,17 @@ class JspecifyNullabilityResolverSpec extends Specification {
                     public void consume(final String s) {}
                 }''')
 
+        when:
+        def result = resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults())
+
+        then:
+        0 * _
+
         expect:
-        resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults()) == Nullability.NON_NULL
+        result == Nullability.NON_NULL
     }
 
     def '@NullUnmarked nested inside @NullMarked returns UNKNOWN'() {
-        given:
         def src = source('test.Holder', '''
                 package test;
                 @org.jspecify.annotations.NullMarked
@@ -61,24 +70,34 @@ class JspecifyNullabilityResolverSpec extends Specification {
                     public void consume(final String s) {}
                 }''')
 
+        when:
+        def result = resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults())
+
+        then:
+        0 * _
+
         expect:
-        resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults()) == Nullability.UNKNOWN
+        result == Nullability.UNKNOWN
     }
 
     def 'no annotation anywhere returns UNKNOWN'() {
-        given:
         def src = source('test.Holder', '''
                 package test;
                 public class Holder {
                     public void consume(final String s) {}
                 }''')
 
+        when:
+        def result = resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults())
+
+        then:
+        0 * _
+
         expect:
-        resolveParam(src, 'test.Holder', 'consume', NullabilityAnnotations.jspecifyDefaults()) == Nullability.UNKNOWN
+        result == Nullability.UNKNOWN
     }
 
     def 'custom @Nullable FQN from configuration is detected'() {
-        given:
         def annotation = source('test.CustomNullable', '''
                 package test;
                 @java.lang.annotation.Target({java.lang.annotation.ElementType.PARAMETER,
@@ -95,8 +114,14 @@ class JspecifyNullabilityResolverSpec extends Specification {
                 ['org.jspecify.annotations.NullMarked'] as Set,
                 ['org.jspecify.annotations.NullUnmarked'] as Set)
 
+        when:
+        def result = resolveParamMulti([annotation, holder], 'test.Holder', 'consume', custom)
+
+        then:
+        0 * _
+
         expect:
-        resolveParamMulti([annotation, holder], 'test.Holder', 'consume', custom) == Nullability.NULLABLE
+        result == Nullability.NULLABLE
     }
 
     // The package-fallback block (getPackageOf) is only reachable at the seam: in a real compile the
@@ -104,66 +129,111 @@ class JspecifyNullabilityResolverSpec extends Specification {
     // stub the javac model directly so the fallback and its declared-type/no-package edges are covered.
 
     def 'a package-level @NullMarked with no closer annotation resolves NON_NULL'() {
-        def scope = stubScope([])
-        def pkg = stubConstruct([annotationMirror('org.jspecify.annotations.NullMarked')])
-        def elements = Stub(Elements) { getPackageOf(scope) >> pkg }
+        Element scope = Mock()
+        TypeMirror type = Mock()
+        PackageElement pkg = Mock()
+        AnnotationMirror mirror = Mock()
+        DeclaredType declared = Mock()
+        TypeElement annotation = Mock()
+        Name fqn = Mock()
+        Elements elements = Mock()
         def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), elements)
 
+        when:
+        def result = resolver.resolve(type, scope)
+
+        then:
+        1 * type.annotationMirrors >> []
+        2 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
+        1 * elements.getPackageOf(scope) >> pkg
+        2 * pkg.annotationMirrors >> [mirror]
+        2 * mirror.annotationType >> declared
+        2 * declared.asElement() >> annotation
+        2 * annotation.qualifiedName >> fqn
+        2 * fqn.toString() >> 'org.jspecify.annotations.NullMarked'
+        0 * _
+
         expect:
-        resolver.resolve(stubType([]), scope) == Nullability.NON_NULL
+        result == Nullability.NON_NULL
     }
 
     def 'a package-level @NullUnmarked with no closer annotation resolves UNKNOWN'() {
-        def scope = stubScope([])
-        def pkg = stubConstruct([annotationMirror('org.jspecify.annotations.NullUnmarked')])
-        def elements = Stub(Elements) { getPackageOf(scope) >> pkg }
+        Element scope = Mock()
+        TypeMirror type = Mock()
+        PackageElement pkg = Mock()
+        AnnotationMirror mirror = Mock()
+        DeclaredType declared = Mock()
+        TypeElement annotation = Mock()
+        Name fqn = Mock()
+        Elements elements = Mock()
         def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), elements)
 
+        when:
+        def result = resolver.resolve(type, scope)
+
+        then:
+        1 * type.annotationMirrors >> []
+        2 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
+        1 * elements.getPackageOf(scope) >> pkg
+        1 * pkg.annotationMirrors >> [mirror]
+        1 * mirror.annotationType >> declared
+        1 * declared.asElement() >> annotation
+        1 * annotation.qualifiedName >> fqn
+        1 * fqn.toString() >> 'org.jspecify.annotations.NullUnmarked'
+        0 * _
+
         expect:
-        resolver.resolve(stubType([]), scope) == Nullability.UNKNOWN
+        result == Nullability.UNKNOWN
     }
 
     def 'an annotation whose type does not resolve to a TypeElement is ignored'() {
         // a mirror whose annotation element is a non-TypeElement — its FQN is null and it is skipped
-        def nonTypeMirror = Stub(AnnotationMirror) {
-            getAnnotationType() >> Stub(DeclaredType) { asElement() >> Stub(Element) }
-        }
-        def scope = stubScope([])
-        def pkg = stubConstruct([nonTypeMirror])
-        def elements = Stub(Elements) { getPackageOf(scope) >> pkg }
+        Element scope = Mock()
+        TypeMirror type = Mock()
+        PackageElement pkg = Mock()
+        AnnotationMirror mirror = Mock()
+        DeclaredType declared = Mock()
+        Element nonType = Mock()
+        Elements elements = Mock()
         def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), elements)
 
+        when:
+        def result = resolver.resolve(type, scope)
+
+        then:
+        1 * type.annotationMirrors >> []
+        2 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
+        1 * elements.getPackageOf(scope) >> pkg
+        2 * pkg.annotationMirrors >> [mirror]
+        2 * mirror.annotationType >> declared
+        2 * declared.asElement() >> nonType
+        0 * _
+
         expect:
-        resolver.resolve(stubType([]), scope) == Nullability.UNKNOWN
+        result == Nullability.UNKNOWN
     }
 
     def 'a scope with no enclosing package resolves UNKNOWN'() {
-        def scope = stubScope([])
-        def elements = Stub(Elements) { getPackageOf(scope) >> null }
+        Element scope = Mock()
+        TypeMirror type = Mock()
+        Elements elements = Mock()
         def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), elements)
 
+        when:
+        def result = resolver.resolve(type, scope)
+
+        then:
+        1 * type.annotationMirrors >> []
+        2 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
+        1 * elements.getPackageOf(scope) >> null
+        0 * _
+
         expect:
-        resolver.resolve(stubType([]), scope) == Nullability.UNKNOWN
-    }
-
-    private Element stubScope(final List<AnnotationMirror> mirrors) {
-        Stub(Element) {
-            getAnnotationMirrors() >> mirrors
-            getEnclosingElement() >> null
-        }
-    }
-
-    private TypeMirror stubType(final List<AnnotationMirror> mirrors) {
-        Stub(TypeMirror) { getAnnotationMirrors() >> mirrors }
-    }
-
-    private PackageElement stubConstruct(final List<AnnotationMirror> mirrors) {
-        Stub(PackageElement) { getAnnotationMirrors() >> mirrors }
-    }
-
-    private AnnotationMirror annotationMirror(final String fqn) {
-        def element = Stub(TypeElement) { getQualifiedName() >> Stub(Name) { toString() >> fqn } }
-        Stub(AnnotationMirror) { getAnnotationType() >> Stub(DeclaredType) { asElement() >> element } }
+        result == Nullability.UNKNOWN
     }
 
     private Nullability resolveParam(
