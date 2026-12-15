@@ -24,6 +24,9 @@ class EnumConversionCoverageSpec extends Specification {
         def error = compilation.errors().find { it.getMessage(null).contains('CANCELLED') }
 
         then:
+        0 * _
+
+        expect:
         error != null
         error.lineNumber > 0
     }
@@ -34,6 +37,9 @@ class EnumConversionCoverageSpec extends Specification {
         def error = compilation.errors().find { it.getMessage(null).contains('CANCELLED') }
 
         then:
+        0 * _
+
+        expect:
         error != null
         error.lineNumber > 0
     }
@@ -44,6 +50,9 @@ class EnumConversionCoverageSpec extends Specification {
         def error = compilation.errors().find { it.getMessage(null).contains('enum conversion requires an enum source') }
 
         then:
+        0 * _
+
+        expect:
         error != null
         error.lineNumber > 0
     }

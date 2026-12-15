@@ -23,6 +23,9 @@ class MemberConflictNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(WIDGET, WIDGET_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any {
             final def message = it.getMessage(null)

@@ -26,43 +26,47 @@ class ConstructionPreferenceDocExampleSpec extends Specification {
     def 'a target admitting both forms assembles through its constructor by default'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.builders.PreferenceMapperImpl')
+        materialise('preference-constructor/PreferenceMapperImpl.java', content)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.builders.PreferenceMapperImpl')
         content.contains('return new Coupon(')
         !content.contains('Coupon.builder()')
-
-        and:
-        materialise('preference-constructor/PreferenceMapperImpl.java', content)
     }
 
     def 'the same target assembles through its builder when the preference names the builder'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true', '-Apercolate.construction.preference=builder'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.builders.PreferenceMapperImpl')
+        materialise('preference-builder/PreferenceMapperImpl.java', content)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
-        def content = sourceOf(compilation, 'examples.builders.PreferenceMapperImpl')
         content.contains('Coupon.builder()')
         content.contains('.code(')
         content.contains('.build()')
-
-        and:
-        materialise('preference-builder/PreferenceMapperImpl.java', content)
     }
 
     def 'the preference is a preference, never an exclusion: a builder-less target still assembles'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.construction.preference=builder'], PREFERENCE_MAPPER)
+        def content = sourceOf(compilation, 'examples.builders.PreferenceMapperImpl')
 
         then:
-        compilation.errors().empty
+        0 * _
 
         expect: 'Voucher has no builder at all, so it assembles through its constructor regardless'
-        sourceOf(compilation, 'examples.builders.PreferenceMapperImpl').contains('new Voucher(')
+        compilation.errors().empty
+        content.contains('new Voucher(')
     }
 
     def 'an empty declaration is never vacuously assembled, by the builder or the constructor'() {
@@ -71,9 +75,10 @@ class ConstructionPreferenceDocExampleSpec extends Specification {
                 ['-Apercolate.construction.preference=builder'], EMPTY_DECLARATION_MAPPER)
 
         then: 'the demand has no producer at all, so the round fails rather than emitting an assembly'
-        !compilation.errors().empty
+        0 * _
 
         expect: 'the failure IS the proof — had either form satisfied the empty declaration, this would compile'
+        !compilation.errors().empty
         compilation.status() == Compilation.Status.FAILURE
     }
 

@@ -30,6 +30,9 @@ class MapShapeNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, VIEW, BOTH_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any {
             it.getMessage(null).contains("@Map declares both 'source' and 'constant'; they are mutually exclusive")
@@ -41,6 +44,9 @@ class MapShapeNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, VIEW, NEITHER_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any {
             it.getMessage(null).contains("@Map must declare a 'source' or a 'constant'")
@@ -52,6 +58,9 @@ class MapShapeNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, VIEW, DEFAULT_WITHOUT_SOURCE_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().empty
         compilation.errors().any {
             it.getMessage(null).contains("@Map 'defaultValue' requires a 'source'")
@@ -63,6 +72,9 @@ class MapShapeNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, VIEW, BOTH_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         !compilation.errors().any { it.getMessage(null).contains('no plan for') }
     }
 
@@ -71,6 +83,9 @@ class MapShapeNegativeSpec extends Specification {
         Compilation compilation = PercolateCompiler.compile(PERSON, VIEW, VALID_MAPPER)
 
         then:
+        0 * _
+
+        expect:
         compilation.errors().empty
     }
 
