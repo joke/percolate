@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -11,6 +13,7 @@ import spock.lang.Tag
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
@@ -32,17 +35,23 @@ class MethodPathResolverSpec extends Specification {
     def 'matches a canonical record accessor as a unary operation typed to the return type'() {
         ExecutableElement method = Mock()
         TypeMirror returnType = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(method)
-        ctx.isMethod(method) >> true
-        method.parameters >> []
-        method.simpleName >> nameOf('x')
-        method.returnType >> returnType
+        TypeElement declaring = Mock()
 
         when:
         def specs = methodPathResolver.descend(Demands.descend(parentType, 'x'), ctx)*.spec
 
         then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(method)
+        1 * ctx.isMethod(method) >> true
+        1 * method.parameters >> []
+        1 * method.enclosingElement >> declaring
+        1 * declaring.qualifiedName >> nameOf('io.example.Person')
+        1 * method.simpleName >> nameOf('x')
+        1 * method.returnType >> returnType
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.childScope.empty
@@ -57,17 +66,23 @@ class MethodPathResolverSpec extends Specification {
     def 'matches a non-record fluent-style accessor'() {
         ExecutableElement method = Mock()
         TypeMirror returnType = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(method)
-        ctx.isMethod(method) >> true
-        method.parameters >> []
-        method.simpleName >> nameOf('street')
-        method.returnType >> returnType
+        TypeElement declaring = Mock()
 
         when:
         def specs = methodPathResolver.descend(Demands.descend(parentType, 'street'), ctx)*.spec
 
         then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(method)
+        1 * ctx.isMethod(method) >> true
+        1 * method.parameters >> []
+        1 * method.enclosingElement >> declaring
+        1 * declaring.qualifiedName >> nameOf('io.example.Person')
+        1 * method.simpleName >> nameOf('street')
+        1 * method.returnType >> returnType
+        0 * _
+
+        expect:
         specs.size() == 1
         specs[0].outputType.is(returnType)
         specs[0].weight == Weights.STEP_METHOD
@@ -75,82 +90,119 @@ class MethodPathResolverSpec extends Specification {
 
     def 'rejects parameterised methods of the same name'() {
         ExecutableElement method = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(method)
-        ctx.isMethod(method) >> true
-        method.parameters >> [Mock(javax.lang.model.element.VariableElement)]
-        method.simpleName >> nameOf('getName')
+        VariableElement param = Mock()
+        TypeElement declaring = Mock()
+
+        when:
+        def specs = methodPathResolver.descend(Demands.descend(parentType, 'getName'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(method)
+        1 * ctx.isMethod(method) >> true
+        1 * method.enclosingElement >> declaring
+        1 * declaring.qualifiedName >> nameOf('io.example.Person')
+        1 * method.parameters >> [param]
+        0 * _
 
         expect:
-        methodPathResolver.descend(Demands.descend(parentType, 'getName'), ctx).toList().empty
+        specs.empty
     }
 
     def 'ignores methods declared on java.lang.Object'() {
         ExecutableElement method = Mock()
         TypeElement objectElement = Mock()
-        ctx.asTypeElement(parentType) >> Optional.of(parent)
-        ctx.membersOf(parent) >> Stream.of(method)
-        ctx.isMethod(method) >> true
-        method.parameters >> []
-        method.enclosingElement >> objectElement
-        objectElement.qualifiedName >> nameOf('java.lang.Object')
+
+        when:
+        def specs = methodPathResolver.descend(Demands.descend(parentType, 'toString'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
+        1 * ctx.membersOf(parent) >> Stream.of(method)
+        1 * ctx.isMethod(method) >> true
+        1 * method.enclosingElement >> objectElement
+        1 * objectElement.qualifiedName >> nameOf('java.lang.Object')
+        0 * _
 
         expect:
-        methodPathResolver.descend(Demands.descend(parentType, 'toString'), ctx).toList().empty
+        specs.empty
     }
 
     def 'returns empty for non-declared parent types'() {
-        ctx.asTypeElement(parentType) >> Optional.empty()
+        when:
+        def specs = methodPathResolver.descend(Demands.descend(parentType, 'length'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(parentType) >> Optional.empty()
+        0 * _
 
         expect:
-        methodPathResolver.descend(Demands.descend(parentType, 'length'), ctx).toList().empty
+        specs.empty
     }
 
     def 'matchAccessor rejects a method whose name does not match the segment'() {
         ExecutableElement method = Mock()
         TypeElement enclosing = Mock()
-        ctx.isMethod(method) >> true
-        method.parameters >> []
-        method.enclosingElement >> enclosing
-        enclosing.qualifiedName >> nameOf('io.example.Person')
-        method.simpleName >> nameOf('other')
+
+        when:
+        def matched = methodPathResolver.matchAccessor(method, 'street', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * method.parameters >> []
+        1 * method.enclosingElement >> enclosing
+        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
+        1 * method.simpleName >> nameOf('other')
+        0 * _
 
         expect:
-        methodPathResolver.matchAccessor(method, 'street', ctx).empty
+        matched.empty
     }
 
     def 'matchAccessor matches a no-arg method whose name equals the segment exactly'() {
         ExecutableElement method = Mock()
         TypeElement enclosing = Mock()
-        ctx.isMethod(method) >> true
-        method.parameters >> []
-        method.enclosingElement >> enclosing
-        enclosing.qualifiedName >> nameOf('io.example.Person')
-        method.simpleName >> nameOf('street')
+
+        when:
+        def matched = methodPathResolver.matchAccessor(method, 'street', ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * method.parameters >> []
+        1 * method.enclosingElement >> enclosing
+        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
+        1 * method.simpleName >> nameOf('street')
+        0 * _
 
         expect:
-        methodPathResolver.matchAccessor(method, 'street', ctx).get().is(method)
+        matched.get().is(method)
     }
 
     def 'step renders a zero-arg method call named after the segment and carries the STEP_METHOD weight'() {
         ExecutableElement method = Mock()
         TypeMirror returnType = Mock()
-        method.returnType >> returnType
+
+        when:
+        def step = methodPathResolver.step(method, 'street')
+        def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
+
+        then:
+        1 * method.returnType >> returnType
+        0 * _
 
         expect:
-        def step = methodPathResolver.step(method, 'street')
         step.outputType.is(returnType)
         step.member.is(method)
         step.label == 'street()'
         step.weight == Weights.STEP_METHOD
-        io.github.joke.percolate.lib.javapoet.CodeBlock.of('$L\n', step.codegen.render(singleInput(io.github.joke.percolate.lib.javapoet.CodeBlock.of('$N', 'p')))).toString().contains('p.street()')
+        rendered.contains('p.street()')
     }
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
-    private static io.github.joke.percolate.spi.IncomingValues singleInput(final io.github.joke.percolate.lib.javapoet.CodeBlock value) {
-        [single: { -> value }] as io.github.joke.percolate.spi.IncomingValues
+    private static IncomingValues singleInput(final CodeBlock value) {
+        [single: { -> value }] as IncomingValues
     }
 }
