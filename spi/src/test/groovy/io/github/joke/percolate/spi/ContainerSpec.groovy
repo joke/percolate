@@ -3,7 +3,6 @@ package io.github.joke.percolate.spi
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.test.FakeResolveCtx
 import io.github.joke.percolate.spi.test.FakeType
-import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -32,24 +31,24 @@ import java.util.stream.Stream
 @Tag('unit')
 class ContainerSpec extends Specification {
 
-    @Shared TypeElement listElement = Stub(TypeElement)
-    @Shared TypeElement optionalElement = Stub(TypeElement)
-    @Shared TypeElement streamElement = Stub(TypeElement)
-    @Shared TypeElement setElement = Stub(TypeElement)
-    @Shared TypeElement stringElement = Stub(TypeElement)
-    @Shared TypeElement integerElement = Stub(TypeElement)
+    TypeElement listElement = Stub()
+    TypeElement optionalElement = Stub()
+    TypeElement streamElement = Stub()
+    TypeElement setElement = Stub()
+    TypeElement stringElement = Stub()
+    TypeElement integerElement = Stub()
 
-    @Shared ResolveCtx ctx = new FakeResolveCtx()
+    ResolveCtx ctx = new FakeResolveCtx()
 
-    @Shared TypeMirror STRING = FakeType.declared(stringElement)
-    @Shared TypeMirror INTEGER = FakeType.declared(integerElement)
-    @Shared TypeMirror listOfString = FakeType.declared(listElement, STRING)
-    @Shared TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
-    @Shared TypeMirror setOfString = FakeType.declared(setElement, STRING)
-    @Shared TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
-    @Shared TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
+    TypeMirror STRING = FakeType.declared(stringElement)
+    TypeMirror INTEGER = FakeType.declared(integerElement)
+    TypeMirror listOfString = FakeType.declared(listElement, STRING)
+    TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
+    TypeMirror setOfString = FakeType.declared(setElement, STRING)
+    TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
+    TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
 
-    def setupSpec() {
+    def setup() {
         listElement.asType() >> FakeType.declared(listElement)
         optionalElement.asType() >> FakeType.declared(optionalElement)
         streamElement.asType() >> FakeType.declared(streamElement)

@@ -27,12 +27,14 @@ class AccessorSpec extends Specification {
     TypeElement parentElement = Mock()
 
     def 'the base wires a one-port accessor spec from a single segment on a declared parent'() {
-        ctx.asTypeElement(stringType) >> Optional.of(parentElement)
-
         when:
         def specs = new TestAccessor(integerType).descend(descend(stringType, 'known'), ctx)*.spec
 
         then:
+        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.label == 'known()'
@@ -50,17 +52,27 @@ class AccessorSpec extends Specification {
     }
 
     def 'a non-declared parent yields no accessor'() {
-        ctx.asTypeElement(intType) >> Optional.empty()
+        when:
+        def specs = new TestAccessor(integerType).descend(descend(intType, 'known'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(intType) >> Optional.empty()
+        0 * _
 
         expect:
-        new TestAccessor(integerType).descend(descend(intType, 'known'), ctx).toList().empty
+        specs.empty
     }
 
     def 'an unresolved segment yields no accessor'() {
-        ctx.asTypeElement(stringType) >> Optional.of(parentElement)
+        when:
+        def specs = new TestAccessor(integerType).descend(descend(stringType, 'missing'), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
+        0 * _
 
         expect:
-        new TestAccessor(integerType).descend(descend(stringType, 'missing'), ctx).toList().empty
+        specs.empty
     }
 
     def 'toSpec wires the step into a one-port OperationSpec, typed by demand.parentType and the nullness oracle'() {
@@ -80,6 +92,9 @@ class AccessorSpec extends Specification {
         def spec = new TestAccessor(outputType).toSpec(step, demand)
 
         then:
+        0 * _
+
+        expect:
         spec.label == 'label()'
         spec.weight == 4
         spec.codegen.is(codegen)
