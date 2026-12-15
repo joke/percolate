@@ -23,7 +23,10 @@ class ReactiveDocExampleSpec extends Specification {
         Compilation c = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true'], JavaFileObjects.forResource('examples/reactive/FeedMapper.java'))
 
-        then: 'generation succeeds'
+        then:
+        0 * _
+
+        expect: 'generation succeeds'
         c.errors().empty
         def gen = c.generatedSourceFile('io.github.joke.percolate.docs.reactive.FeedMapperImpl')
         gen.present

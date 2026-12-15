@@ -20,7 +20,10 @@ class ReactorBoundaryNegativeSpec extends Specification {
         when:
         def compilation = compile('java.util.List<PersonDAO> map(Flux<PersonDTO> src);')
 
-        then: 'reported, not silently satisfied with a blocking reduction'
+        then:
+        0 * _
+
+        expect: 'reported, not silently satisfied with a blocking reduction'
         !compilation.errors().empty
         compilation.errors().any { it.getMessage(null).contains('no plan') }
     }
@@ -29,7 +32,10 @@ class ReactorBoundaryNegativeSpec extends Specification {
         when:
         def body = bodyOrEmpty(compile('PersonDAO map(Mono<PersonDTO> src);'))
 
-        then: 'no blocking call is ever auto-generated'
+        then:
+        0 * _
+
+        expect: 'no blocking call is ever auto-generated'
         !body.contains('.block(')
         !body.contains('.toStream(')
     }
