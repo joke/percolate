@@ -20,29 +20,60 @@ class OfferSpec extends Specification {
     Subject subject = Mock()
 
     def 'of wraps the given spec in a Production'() {
+        when:
+        def offer = Offer.of(spec)
+
+        then:
+        0 * _
+
         expect:
-        Offer.of(spec) == new Offer.Production(spec)
+        offer == new Offer.Production(spec)
     }
 
     def 'refusal wraps the given subject and message in a Refusal'() {
+        when:
+        def offer = Offer.refusal(subject, 'cannot coerce')
+
+        then:
+        0 * _
+
         expect:
-        Offer.refusal(subject, 'cannot coerce') == new Offer.Refusal(subject, 'cannot coerce')
+        offer == new Offer.Refusal(subject, 'cannot coerce')
     }
 
     def 'two Production instances over the same spec are equal; over different specs are not'() {
         def otherSpec = OperationSpec.of('other', codegen, 0, [], type, Nullability.NON_NULL)
 
+        when:
+        def sameSpec = Offer.of(spec) == Offer.of(spec)
+        def differentSpec = Offer.of(spec) == Offer.of(otherSpec)
+
+        then:
+        0 * _
+
         expect:
-        Offer.of(spec) == Offer.of(spec)
-        Offer.of(spec) != Offer.of(otherSpec)
+        verifyAll {
+            sameSpec
+            !differentSpec
+        }
     }
 
     def 'two Refusal instances over the same subject and message are equal; over different ones are not'() {
         Subject otherSubject = Mock()
 
+        when:
+        def sameContent = Offer.refusal(subject, 'x') == Offer.refusal(subject, 'x')
+        def differentSubject = Offer.refusal(subject, 'x') == Offer.refusal(otherSubject, 'x')
+        def differentMessage = Offer.refusal(subject, 'x') == Offer.refusal(subject, 'y')
+
+        then:
+        0 * _
+
         expect:
-        Offer.refusal(subject, 'x') == Offer.refusal(subject, 'x')
-        Offer.refusal(subject, 'x') != Offer.refusal(otherSubject, 'x')
-        Offer.refusal(subject, 'x') != Offer.refusal(subject, 'y')
+        verifyAll {
+            sameContent
+            !differentSubject
+            !differentMessage
+        }
     }
 }
