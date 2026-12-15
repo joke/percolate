@@ -24,27 +24,43 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class ResolveCtxSpec extends Specification {
 
-    TypeElement stringElement = Stub()
-    TypeElement integerElement = Stub()
-    TypeElement listElement = Stub()
-    TypeElement setElement = Stub()
-    TypeElement streamElement = Stub()
-    TypeElement optionalElement = Stub()
-    TypeElement collectionElement = Stub()
-    TypeElement iterableElement = Stub()
-    TypeElement objectElement = Stub()
-    TypeElement memberFixtureBaseElement = Stub()
-    TypeElement memberFixtureElement = Stub()
-    TypeElement dayOfWeekElement = Stub()
+    TypeElement stringElement = standIn(TypeElement, [getSimpleName: { -> new FakeName('String') },
+                                                      getQualifiedName: { -> new FakeName('java.lang.String') },
+                                                      getKind: { -> ElementKind.CLASS },
+                                                      getSuperclass: { -> objectType }])
+    TypeElement integerElement = standIn(TypeElement, [asType: { -> INTEGER }])
+    TypeElement listElement = standIn(TypeElement, [asType: { -> FakeType.declared(listElement) }])
+    TypeElement setElement = standIn(TypeElement, [asType: { -> FakeType.declared(setElement) }])
+    TypeElement streamElement = standIn(TypeElement, [asType: { -> FakeType.declared(streamElement) }])
+    TypeElement optionalElement = standIn(TypeElement, [asType: { -> FakeType.declared(optionalElement) }])
+    TypeElement collectionElement = standIn(TypeElement, [asType: { -> FakeType.declared(collectionElement) }])
+    TypeElement iterableElement = standIn(TypeElement, [asType: { -> FakeType.declared(iterableElement) }])
+    TypeElement objectElement = standIn(TypeElement, [getSuperclass: { -> FakeType.marker(TypeKind.NONE) }])
+    TypeElement memberFixtureBaseElement = standIn(TypeElement, [:])
+    TypeElement memberFixtureElement = standIn(TypeElement, [getSuperclass: { -> memberFixtureBase }])
+    TypeElement dayOfWeekElement = standIn(TypeElement, [getKind: { -> ElementKind.ENUM }])
 
-    Element fieldMember = Stub()
-    Element privateFieldMember = Stub()
-    Element staticFieldMember = Stub()
-    Element methodMember = Stub()
-    Element toStringMember = Stub()
-    Element ctorMember = Stub()
+    Element fieldMember = member('field', ElementKind.FIELD, [])
+    Element privateFieldMember = member('privateField', ElementKind.FIELD, [Modifier.PRIVATE])
+    Element staticFieldMember = member('staticField', ElementKind.FIELD, [Modifier.STATIC])
+    Element methodMember = member('method', ElementKind.METHOD, [])
+    Element toStringMember = member('toString', ElementKind.METHOD, [])
+    Element ctorMember = standIn(Element, [getKind: { -> ElementKind.CONSTRUCTOR }, getModifiers: { -> [] as Set }])
 
-    ResolveCtx ctx = new FakeResolveCtx()
+    FakeResolveCtx ctx = new FakeResolveCtx().tap {
+        named('java.lang.String', stringElement)
+        named('java.lang.Integer', integerElement)
+        named('java.util.List', listElement)
+        named('java.util.Set', setElement)
+        named('java.util.stream.Stream', streamElement)
+        named('java.util.Optional', optionalElement)
+        named('java.util.Collection', collectionElement)
+        named('java.lang.Iterable', iterableElement)
+        assignable(FakeType.declared(listElement), FakeType.declared(collectionElement))
+        assignable(FakeType.declared(listElement), FakeType.declared(iterableElement))
+        members(memberFixtureElement,
+                [fieldMember, privateFieldMember, staticFieldMember, methodMember, toStringMember, ctorMember])
+    }
 
     TypeMirror STRING = FakeType.declared(stringElement)
     TypeMirror INT = FakeType.marker(TypeKind.INT)
@@ -59,60 +75,6 @@ class ResolveCtxSpec extends Specification {
     TypeMirror memberFixtureBase = FakeType.declared(memberFixtureBaseElement)
     TypeMirror objectType = FakeType.declared(objectElement)
     TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
-
-    def setup() {
-        stringElement.simpleName >> new FakeName('String')
-        stringElement.qualifiedName >> new FakeName('java.lang.String')
-        stringElement.kind >> ElementKind.CLASS
-        stringElement.superclass >> objectType
-        integerElement.asType() >> INTEGER
-        listElement.asType() >> FakeType.declared(listElement)
-        setElement.asType() >> FakeType.declared(setElement)
-        streamElement.asType() >> FakeType.declared(streamElement)
-        optionalElement.asType() >> FakeType.declared(optionalElement)
-        collectionElement.asType() >> FakeType.declared(collectionElement)
-        iterableElement.asType() >> FakeType.declared(iterableElement)
-        objectElement.superclass >> FakeType.marker(TypeKind.NONE)
-        memberFixtureElement.superclass >> memberFixtureBase
-        dayOfWeekElement.kind >> ElementKind.ENUM
-
-        ctx.named('java.lang.String', stringElement)
-        ctx.named('java.lang.Integer', integerElement)
-        ctx.named('java.util.List', listElement)
-        ctx.named('java.util.Set', setElement)
-        ctx.named('java.util.stream.Stream', streamElement)
-        ctx.named('java.util.Optional', optionalElement)
-        ctx.named('java.util.Collection', collectionElement)
-        ctx.named('java.lang.Iterable', iterableElement)
-        ctx.assignable(FakeType.declared(listElement), FakeType.declared(collectionElement))
-        ctx.assignable(FakeType.declared(listElement), FakeType.declared(iterableElement))
-
-        fieldMember.simpleName >> new FakeName('field')
-        fieldMember.kind >> ElementKind.FIELD
-        fieldMember.modifiers >> ([] as Set)
-
-        privateFieldMember.simpleName >> new FakeName('privateField')
-        privateFieldMember.kind >> ElementKind.FIELD
-        privateFieldMember.modifiers >> ([Modifier.PRIVATE] as Set)
-
-        staticFieldMember.simpleName >> new FakeName('staticField')
-        staticFieldMember.kind >> ElementKind.FIELD
-        staticFieldMember.modifiers >> ([Modifier.STATIC] as Set)
-
-        methodMember.simpleName >> new FakeName('method')
-        methodMember.kind >> ElementKind.METHOD
-        methodMember.modifiers >> ([] as Set)
-
-        toStringMember.simpleName >> new FakeName('toString')
-        toStringMember.kind >> ElementKind.METHOD
-        toStringMember.modifiers >> ([] as Set)
-
-        ctorMember.kind >> ElementKind.CONSTRUCTOR
-        ctorMember.modifiers >> ([] as Set)
-
-        ctx.members(memberFixtureElement,
-                [fieldMember, privateFieldMember, staticFieldMember, methodMember, toStringMember, ctorMember])
-    }
 
     def 'isSameType and isAssignable delegate to Types'() {
         when:
@@ -485,5 +447,14 @@ class ResolveCtxSpec extends Specification {
             staticMember
             !fieldIsStatic
         }
+    }
+
+    /** A coerced stand-in: only the members listed are answered; the fake seam compares these by identity. */
+    private static <T> T standIn(final Class<T> type, final Map<String, Closure> members) {
+        members.asType(type)
+    }
+
+    private static Element member(final String name, final ElementKind kind, final List<Modifier> modifiers) {
+        standIn(Element, [getSimpleName: { -> new FakeName(name) }, getKind: { -> kind }, getModifiers: { -> modifiers as Set }])
     }
 }

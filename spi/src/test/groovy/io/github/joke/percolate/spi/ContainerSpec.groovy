@@ -31,14 +31,18 @@ import java.util.stream.Stream
 @Tag('unit')
 class ContainerSpec extends Specification {
 
-    TypeElement listElement = Stub()
-    TypeElement optionalElement = Stub()
-    TypeElement streamElement = Stub()
-    TypeElement setElement = Stub()
-    TypeElement stringElement = Stub()
-    TypeElement integerElement = Stub()
+    TypeElement listElement = standIn(TypeElement, [asType: { -> FakeType.declared(listElement) }])
+    TypeElement optionalElement = standIn(TypeElement, [asType: { -> FakeType.declared(optionalElement) }])
+    TypeElement streamElement = standIn(TypeElement, [asType: { -> FakeType.declared(streamElement) }])
+    TypeElement setElement = standIn(TypeElement, [:])
+    TypeElement stringElement = standIn(TypeElement, [:])
+    TypeElement integerElement = standIn(TypeElement, [:])
 
-    ResolveCtx ctx = new FakeResolveCtx()
+    FakeResolveCtx ctx = new FakeResolveCtx().tap {
+        named('java.util.List', listElement)
+        named('java.util.Optional', optionalElement)
+        named('java.util.stream.Stream', streamElement)
+    }
 
     TypeMirror STRING = FakeType.declared(stringElement)
     TypeMirror INTEGER = FakeType.declared(integerElement)
@@ -47,15 +51,6 @@ class ContainerSpec extends Specification {
     TypeMirror setOfString = FakeType.declared(setElement, STRING)
     TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
     TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
-
-    def setup() {
-        listElement.asType() >> FakeType.declared(listElement)
-        optionalElement.asType() >> FakeType.declared(optionalElement)
-        streamElement.asType() >> FakeType.declared(streamElement)
-        ctx.named('java.util.List', listElement)
-        ctx.named('java.util.Optional', optionalElement)
-        ctx.named('java.util.stream.Stream', streamElement)
-    }
 
     // ---- kind is emergent ----------------------------------------------------------------------------------
 
@@ -780,5 +775,10 @@ class ContainerSpec extends Specification {
         protected TypeElement intermediateErasure(final ResolveCtx c) {
             c.typeElementNamed('java.util.stream.Stream')
         }
+    }
+
+    /** A coerced stand-in: only the members listed are answered; the fake seam compares these by identity. */
+    private static <T> T standIn(final Class<T> type, final Map<String, Closure> members) {
+        members.asType(type)
     }
 }

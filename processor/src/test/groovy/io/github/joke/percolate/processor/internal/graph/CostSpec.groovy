@@ -79,6 +79,45 @@ class CostSpec extends Specification {
         cheaperThanInfinite == Cost.finite(2, 2.0)
     }
 
+    def 'toString names the components of a finite cost'() {
+        when:
+        def text = Cost.finite(2, 1.5d).toString()
+
+        then:
+        0 * _
+
+        expect:
+        text.contains('partials=2')
+        text.contains('weight=1.5')
+    }
+
+    def 'costs with equal components are equal and hash alike'() {
+        when:
+        def first = Cost.finite(2, 1.5d)
+        def second = Cost.finite(2, 1.5d)
+
+        then:
+        0 * _
+
+        expect:
+        first == second
+        first.hashCode() == second.hashCode()
+        first != Cost.INFINITE
+    }
+
+    def 'the infinite flag is set only on the unreachable cost'() {
+        when:
+        def infiniteFlag = Cost.INFINITE.infinite
+        def finiteFlag = Cost.ZERO.infinite
+
+        then:
+        0 * _
+
+        expect:
+        infiniteFlag
+        !finiteFlag
+    }
+
     def 'compareTo orders infinite and finite costs in both directions'() {
         when: 'an infinite receiver is greater; an infinite argument is smaller'
         def infiniteReceiver = Cost.INFINITE <=> Cost.finite(0, 0.0)
