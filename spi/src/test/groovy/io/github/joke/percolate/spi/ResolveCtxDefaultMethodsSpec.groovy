@@ -97,44 +97,72 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'kind reads the raw TypeKind, without consulting Types/Elements'() {
-        a.kind >> TypeKind.INT
+        TypeMirror type = Mock()
+
+        when:
+        def result = ctx.kind(type)
+
+        then:
+        1 * type.kind >> TypeKind.INT
+        0 * _
 
         expect:
-        ctx.kind(a) == TypeKind.INT
+        result == TypeKind.INT
     }
 
     def 'isPrimitive/isArray/isDeclared/isTypeVariable classify a type, without consulting Types/Elements'() {
+        TypeMirror type = Mock()
+
+        when:
+        def result = ctx."$predicate"(type)
+
+        then:
+        1 * type.kind >> kind
+        0 * _
+
         expect:
-        ctx.isPrimitive(kindOf(TypeKind.INT))
-        !ctx.isPrimitive(kindOf(TypeKind.DECLARED))
-        ctx.isArray(kindOf(TypeKind.ARRAY))
-        !ctx.isArray(kindOf(TypeKind.DECLARED))
-        ctx.isDeclared(kindOf(TypeKind.DECLARED))
-        !ctx.isDeclared(kindOf(TypeKind.ARRAY))
-        ctx.isTypeVariable(kindOf(TypeKind.TYPEVAR))
-        !ctx.isTypeVariable(kindOf(TypeKind.DECLARED))
+        result == expected
+
+        where:
+        predicate        | kind              | expected
+        'isPrimitive'    | TypeKind.INT      | true
+        'isPrimitive'    | TypeKind.DECLARED | false
+        'isArray'        | TypeKind.ARRAY    | true
+        'isArray'        | TypeKind.DECLARED | false
+        'isDeclared'     | TypeKind.DECLARED | true
+        'isDeclared'     | TypeKind.ARRAY    | false
+        'isTypeVariable' | TypeKind.TYPEVAR  | true
+        'isTypeVariable' | TypeKind.DECLARED | false
     }
 
     def 'typeArgument reads the requested type argument of a declared type'() {
         TypeMirror first = Mock()
         TypeMirror second = Mock()
         DeclaredType declared = Mock()
-        declared.kind >> TypeKind.DECLARED
-        declared.typeArguments >> [first, second]
+
+        when:
+        def results = [ctx.typeArgument(declared, 0), ctx.typeArgument(declared, 1)]
+
+        then:
+        2 * declared.kind >> TypeKind.DECLARED
+        2 * declared.typeArguments >> [first, second]
+        0 * _
 
         expect:
-        ctx.typeArgument(declared, 0).is(first)
-        ctx.typeArgument(declared, 1).is(second)
+        results[0].is(first)
+        results[1].is(second)
     }
 
     def 'typeArgument throws on a non-declared type, naming the offending type'() {
-        def primitive = kindOf(TypeKind.INT)
+        TypeMirror primitive = Mock()
 
         when:
         ctx.typeArgument(primitive, 0)
 
         then:
+        1 * primitive.kind >> TypeKind.INT
         def error = thrown(IllegalArgumentException)
+        0 * _
 
         expect:
         error.message == "Not a declared type: ${primitive}"
@@ -143,15 +171,17 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     // The bound is exclusive, so `index == size` is the boundary that separates `>=` from `>`; asserting the message
     // distinguishes this method's own refusal from the one List.get would raise a moment later on its own.
     def 'typeArgument throws on an index at or past the last type argument'() {
+        TypeMirror component = Mock()
         DeclaredType declared = Mock()
-        declared.kind >> TypeKind.DECLARED
-        declared.typeArguments >> [Mock(TypeMirror)]
 
         when:
         ctx.typeArgument(declared, index)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
+        1 * declared.typeArguments >> [component]
         def error = thrown(IndexOutOfBoundsException)
+        0 * _
 
         expect:
         error.message == "Index ${index} out of bounds for type arguments of ${declared}"
@@ -161,37 +191,49 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'typeArgument throws on a negative index'() {
+        TypeMirror component = Mock()
         DeclaredType declared = Mock()
-        declared.kind >> TypeKind.DECLARED
-        declared.typeArguments >> [Mock(TypeMirror)]
 
         when:
         ctx.typeArgument(declared, -1)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
+        1 * declared.typeArguments >> [component]
         def error = thrown(IndexOutOfBoundsException)
+        0 * _
 
         expect:
         error.message == "Index -1 out of bounds for type arguments of ${declared}"
     }
 
     def 'typeArgumentCount reads the number of type arguments of a declared type'() {
+        TypeMirror first = Mock()
+        TypeMirror second = Mock()
         DeclaredType declared = Mock()
-        declared.kind >> TypeKind.DECLARED
-        declared.typeArguments >> [Mock(TypeMirror), Mock(TypeMirror)]
+
+        when:
+        def result = ctx.typeArgumentCount(declared)
+
+        then:
+        1 * declared.kind >> TypeKind.DECLARED
+        1 * declared.typeArguments >> [first, second]
+        0 * _
 
         expect:
-        ctx.typeArgumentCount(declared) == 2
+        result == 2
     }
 
     def 'typeArgumentCount throws on a non-declared type, naming the offending type'() {
-        def primitive = kindOf(TypeKind.INT)
+        TypeMirror primitive = Mock()
 
         when:
         ctx.typeArgumentCount(primitive)
 
         then:
+        1 * primitive.kind >> TypeKind.INT
         def error = thrown(IllegalArgumentException)
+        0 * _
 
         expect:
         error.message == "Not a declared type: ${primitive}"
@@ -200,29 +242,37 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     def 'arrayComponent reads the component type of an array'() {
         TypeMirror component = Mock()
         ArrayType array = Mock()
-        array.kind >> TypeKind.ARRAY
-        array.componentType >> component
+
+        when:
+        def result = ctx.arrayComponent(array)
+
+        then:
+        1 * array.kind >> TypeKind.ARRAY
+        1 * array.componentType >> component
+        0 * _
 
         expect:
-        ctx.arrayComponent(array).is(component)
+        result.is(component)
     }
 
     def 'arrayComponent throws on a non-array type, naming the offending type'() {
-        def declared = kindOf(TypeKind.DECLARED)
+        TypeMirror declared = Mock()
 
         when:
         ctx.arrayComponent(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         def error = thrown(IllegalArgumentException)
+        0 * _
 
         expect:
         error.message == "Not an array type: ${declared}"
     }
 
     def 'declaredType delegates to Types.getDeclaredType'() {
-        TypeElement element = Stub()
-        DeclaredType result = Stub()
+        TypeElement element = Mock()
+        DeclaredType result = Mock()
 
         when:
         def actual = ctx.declaredType(element, a, b)
@@ -236,7 +286,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'arrayType delegates to Types.getArrayType'() {
-        ArrayType result = Stub()
+        ArrayType result = Mock()
 
         when:
         def actual = ctx.arrayType(a)
@@ -250,16 +300,16 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'boxed delegates to Types.boxedClass, unwrapping the element to its type'() {
-        PrimitiveType primitive = Stub()
-        TypeMirror wrapperType = Stub()
-        TypeElement wrapperElement = Stub()
-        wrapperElement.asType() >> wrapperType
+        PrimitiveType primitive = Mock()
+        TypeMirror wrapperType = Mock()
+        TypeElement wrapperElement = Mock()
 
         when:
         def actual = ctx.boxed(primitive)
 
         then:
         1 * types.boxedClass(primitive) >> wrapperElement
+        1 * wrapperElement.asType() >> wrapperType
         0 * _
 
         expect:
@@ -267,8 +317,8 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'unboxed delegates to Types.unboxedType'() {
-        TypeMirror wrapper = Stub()
-        PrimitiveType primitive = Stub()
+        TypeMirror wrapper = Mock()
+        PrimitiveType primitive = Mock()
 
         when:
         def actual = ctx.unboxed(wrapper)
@@ -282,7 +332,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'primitiveType delegates to Types.getPrimitiveType'() {
-        PrimitiveType result = Stub()
+        PrimitiveType result = Mock()
 
         when:
         def actual = ctx.primitiveType(TypeKind.LONG)
@@ -296,18 +346,18 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'simpleName reads a declared type\'s simple element name'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeElement element = Stub()
-        Name simpleName = Stub()
-        simpleName.toString() >> 'String'
-        element.simpleName >> simpleName
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
+        Name simpleName = Mock()
 
         when:
         def result = ctx.simpleName(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
+        1 * element.simpleName >> simpleName
+        1 * simpleName.toString() >> 'String'
         0 * _
 
         expect:
@@ -315,27 +365,33 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'simpleName falls back to the text form for a non-declared type'() {
-        TypeMirror type = Stub()
-        type.kind >> TypeKind.INT
-        type.toString() >> 'int'
+        TypeMirror type = Mock()
+
+        when:
+        def result = ctx.simpleName(type)
+
+        then:
+        1 * type.kind >> TypeKind.INT
+        1 * type.toString() >> 'int'
+        0 * _
 
         expect:
-        ctx.simpleName(type) == 'int'
+        result == 'int'
     }
 
     def 'qualifiedName reads a declared type\'s fully-qualified element name'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeElement element = Stub()
-        Name qualifiedName = Stub()
-        qualifiedName.toString() >> 'java.lang.String'
-        element.qualifiedName >> qualifiedName
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
+        Name qualifiedName = Mock()
 
         when:
         def result = ctx.qualifiedName(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
+        1 * element.qualifiedName >> qualifiedName
+        1 * qualifiedName.toString() >> 'java.lang.String'
         0 * _
 
         expect:
@@ -343,23 +399,29 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'qualifiedName falls back to the text form for a non-declared type'() {
-        TypeMirror type = Stub()
-        type.kind >> TypeKind.INT
-        type.toString() >> 'int'
+        TypeMirror type = Mock()
+
+        when:
+        def result = ctx.qualifiedName(type)
+
+        then:
+        1 * type.kind >> TypeKind.INT
+        1 * type.toString() >> 'int'
+        0 * _
 
         expect:
-        ctx.qualifiedName(type) == 'int'
+        result == 'int'
     }
 
     def 'asTypeElement resolves the backing TypeElement of a declared type'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeElement element = Stub()
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
 
         when:
         def result = ctx.asTypeElement(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
         0 * _
 
@@ -369,14 +431,14 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'asTypeElement is empty when the declared element is not a TypeElement'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        Element nonTypeElement = Stub()
+        DeclaredType declared = Mock()
+        Element nonTypeElement = Mock()
 
         when:
         def result = ctx.asTypeElement(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> nonTypeElement
         0 * _
 
@@ -385,10 +447,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'asTypeElement is empty for a non-declared type, without consulting Types'() {
+        TypeMirror type = Mock()
+
         when:
-        def result = ctx.asTypeElement(kindOf(TypeKind.INT))
+        def result = ctx.asTypeElement(type)
 
         then:
+        1 * type.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -396,7 +461,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'typeElementNamed delegates to Elements.getTypeElement'() {
-        TypeElement element = Stub()
+        TypeElement element = Mock()
 
         when:
         def result = ctx.typeElementNamed('java.lang.String')
@@ -410,17 +475,17 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'superclassOf reads the direct superclass of a declared type\'s element'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeMirror superclass = Stub()
-        TypeElement element = Stub()
-        element.superclass >> superclass
+        DeclaredType declared = Mock()
+        TypeMirror superclass = Mock()
+        TypeElement element = Mock()
 
         when:
         def result = ctx.superclassOf(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
+        1 * element.superclass >> superclass
         0 * _
 
         expect:
@@ -428,12 +493,14 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'superclassOf falls back to Types.getNoType(NONE) when there is no backing element'() {
-        NoType none = Stub()
+        TypeMirror type = Mock()
+        NoType none = Mock()
 
         when:
-        def result = ctx.superclassOf(kindOf(TypeKind.INT))
+        def result = ctx.superclassOf(type)
 
         then:
+        1 * type.kind >> TypeKind.INT
         1 * types.getNoType(TypeKind.NONE) >> none
         0 * _
 
@@ -457,16 +524,16 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isEnum is true when the backing element is an enum declaration'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeElement element = Stub()
-        element.kind >> ElementKind.ENUM
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
 
         when:
         def result = ctx.isEnum(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
+        1 * element.kind >> ElementKind.ENUM
         0 * _
 
         expect:
@@ -474,16 +541,16 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isEnum is false when the backing element is a class'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeElement element = Stub()
-        element.kind >> ElementKind.CLASS
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
 
         when:
         def result = ctx.isEnum(declared)
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * types.asElement(declared) >> element
+        1 * element.kind >> ElementKind.CLASS
         0 * _
 
         expect:
@@ -492,10 +559,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
     // The orElse arm: a type with no backing element is not an enum, and asking must not consult Types/Elements.
     def 'isEnum is false when the type has no backing element'() {
+        TypeMirror type = Mock()
+
         when:
-        def result = ctx.isEnum(kindOf(TypeKind.INT))
+        def result = ctx.isEnum(type)
 
         then:
+        1 * type.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -503,10 +573,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isType is false for a non-declared type, without asking for the named element'() {
+        TypeMirror type = Mock()
+
         when:
-        def result = ctx.isType(kindOf(TypeKind.INT), 'java.util.List')
+        def result = ctx.isType(type, 'java.util.List')
 
         then:
+        1 * type.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -514,13 +587,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isType is false when the named type is absent from the compile classpath'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
+        DeclaredType declared = Mock()
 
         when:
         def result = ctx.isType(declared, 'java.util.List')
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * elements.getTypeElement('java.util.List') >> null
         0 * _
 
@@ -531,19 +604,19 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     // Both sides are erased before comparison, so List<String> answers isType('java.util.List'). The strict
     // interaction pins that: an unerased operand reaching isSameType is a different call than the one declared.
     def 'isType compares the erasure of the type against the erasure of the named type'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeMirror namedType = Stub()
-        TypeElement named = Stub()
-        named.asType() >> namedType
-        TypeMirror erasedDeclared = Stub()
-        TypeMirror erasedNamed = Stub()
+        DeclaredType declared = Mock()
+        TypeMirror namedType = Mock()
+        TypeElement named = Mock()
+        TypeMirror erasedDeclared = Mock()
+        TypeMirror erasedNamed = Mock()
 
         when:
         def result = ctx.isType(declared, 'java.util.List')
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * elements.getTypeElement('java.util.List') >> named
+        1 * named.asType() >> namedType
         1 * types.erasure(declared) >> erasedDeclared
         1 * types.erasure(namedType) >> erasedNamed
         1 * types.isSameType(erasedDeclared, erasedNamed) >> same
@@ -557,10 +630,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isAssignableToNamed is false for a non-declared type, without asking for the named element'() {
+        TypeMirror type = Mock()
+
         when:
-        def result = ctx.isAssignableToNamed(kindOf(TypeKind.INT), 'java.lang.Iterable')
+        def result = ctx.isAssignableToNamed(type, 'java.lang.Iterable')
 
         then:
+        1 * type.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -568,13 +644,13 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isAssignableToNamed is false when the named type is absent from the compile classpath'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
+        DeclaredType declared = Mock()
 
         when:
         def result = ctx.isAssignableToNamed(declared, 'java.lang.Iterable')
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * elements.getTypeElement('java.lang.Iterable') >> null
         0 * _
 
@@ -583,19 +659,19 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     }
 
     def 'isAssignableToNamed asks Types.isAssignable about the two erasures'() {
-        DeclaredType declared = Stub()
-        declared.kind >> TypeKind.DECLARED
-        TypeMirror namedType = Stub()
-        TypeElement named = Stub()
-        named.asType() >> namedType
-        TypeMirror erasedDeclared = Stub()
-        TypeMirror erasedNamed = Stub()
+        DeclaredType declared = Mock()
+        TypeMirror namedType = Mock()
+        TypeElement named = Mock()
+        TypeMirror erasedDeclared = Mock()
+        TypeMirror erasedNamed = Mock()
 
         when:
         def result = ctx.isAssignableToNamed(declared, 'java.lang.Iterable')
 
         then:
+        1 * declared.kind >> TypeKind.DECLARED
         1 * elements.getTypeElement('java.lang.Iterable') >> named
+        1 * named.asType() >> namedType
         1 * types.erasure(declared) >> erasedDeclared
         1 * types.erasure(namedType) >> erasedNamed
         1 * types.isAssignable(erasedDeclared, erasedNamed) >> assignable
@@ -606,12 +682,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         where:
         assignable << [true, false]
-    }
-
-    private TypeMirror kindOf(final TypeKind kind) {
-        TypeMirror type = Stub()
-        type.kind >> kind
-        type
     }
 
     /** Implements only the four abstract {@link ResolveCtx} members, leaving every other method as the real default. */
