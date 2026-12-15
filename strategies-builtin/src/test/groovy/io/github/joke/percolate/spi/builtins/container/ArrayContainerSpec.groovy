@@ -27,20 +27,23 @@ class ArrayContainerSpec extends Specification {
     TypeMirror streamRawType = Mock()
 
     def 'iterates an array into a Stream via Arrays.stream, a plain operation with no child scope'() {
-        ctx.isArray(streamOfString) >> false
-        ctx.isDeclared(streamOfString) >> true
-        ctx.erasure(streamOfString) >> streamOfString
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        streamElement.asType() >> streamRawType
-        ctx.erasure(streamRawType) >> streamRawType
-        ctx.isSameType(streamOfString, streamRawType) >> true
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        ctx.arrayType(stringType) >> stringArray
-
         when:
         def specs = new ArrayContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def rendered = new ArrayContainer().iterate().get().render(CodeBlock.of('$N', 'a')).toString()
 
         then:
+        1 * ctx.isArray(streamOfString) >> false
+        1 * ctx.isDeclared(streamOfString) >> true
+        1 * ctx.erasure(streamOfString) >> streamOfString
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * streamElement.asType() >> streamRawType
+        1 * ctx.erasure(streamRawType) >> streamRawType
+        1 * ctx.isSameType(streamOfString, streamRawType) >> true
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * ctx.arrayType(stringType) >> stringArray
+        0 * _
+
+        expect:
         specs.size() == 1
         def iterate = specs[0]
         iterate.childScope.empty
@@ -48,73 +51,113 @@ class ArrayContainerSpec extends Specification {
         iterate.weight == Weights.CONTAINER
         iterate.ports[0].type.is(stringArray)
         iterate.outputType.is(streamOfString)
-        new ArrayContainer().iterate().get().render(CodeBlock.of('$N', 'a')).toString().contains('Arrays.stream')
+        rendered.contains('Arrays.stream')
     }
 
     def 'collects a Stream into an array and offers no single-element wrap (arrays have no factory)'() {
-        ctx.isArray(stringArray) >> true
-        ctx.arrayComponent(stringArray) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.declaredType(streamElement, stringType) >> streamOfString
-        ctx.isDeclared(stringArray) >> false
-
         when:
         def specs = new ArrayContainer().expand(Demands.forTarget(stringArray), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new ArrayContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
+        1 * ctx.isArray(stringArray) >> true
+        1 * ctx.arrayComponent(stringArray) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.declaredType(streamElement, stringType) >> streamOfString
+        1 * ctx.isDeclared(stringArray) >> false
+        0 * _
+
+        expect:
         specs.size() == 1
         def collect = specs[0]
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
         collect.ports[0].type.is(streamOfString)
         collect.outputType.is(stringArray)
-        CodeBlock.of('$L\n', new ArrayContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString().contains('toArray()')
+        rendered.contains('toArray()')
     }
 
     def 'declines a target that is neither an array nor a Stream'() {
-        ctx.isArray(stringType) >> false
-        ctx.isDeclared(stringType) >> false
+        when:
+        def specs = new ArrayContainer().expand(Demands.forTarget(stringType), ctx).toList()
+
+        then:
+        1 * ctx.isArray(stringType) >> false
+        1 * ctx.isDeclared(stringType) >> false
+        0 * _
 
         expect:
-        new ArrayContainer().expand(Demands.forTarget(stringType), ctx).toList().empty
+        specs.empty
     }
 
     def 'matches delegates the array-kind question to the seam'() {
-        ctx.isArray(stringArray) >> true
+        when:
+        def matched = new ArrayContainer().matches(stringArray, ctx)
+
+        then:
+        1 * ctx.isArray(stringArray) >> true
+        0 * _
 
         expect:
-        new ArrayContainer().matches(stringArray, ctx)
+        matched
     }
 
     def 'a non-array target does not match'() {
-        ctx.isArray(stringArray) >> false
+        when:
+        def matched = new ArrayContainer().matches(stringArray, ctx)
+
+        then:
+        1 * ctx.isArray(stringArray) >> false
+        0 * _
 
         expect:
-        !new ArrayContainer().matches(stringArray, ctx)
+        !matched
     }
 
     def 'element reads the array component type via the seam'() {
-        ctx.arrayComponent(stringArray) >> stringType
+        when:
+        def component = new ArrayContainer().element(stringArray, ctx)
+
+        then:
+        1 * ctx.arrayComponent(stringArray) >> stringType
+        0 * _
 
         expect:
-        new ArrayContainer().element(stringArray, ctx).is(stringType)
+        component.is(stringType)
     }
 
     def 'kindErasure is always empty — an array has no declared erasure'() {
+        when:
+        def erasure = new ArrayContainer().kindErasure(ctx)
+
+        then:
+        0 * _
+
         expect:
-        new ArrayContainer().kindErasure(ctx).empty
+        erasure.empty
     }
 
     def 'containerOf reflects an array type of the element via the seam'() {
-        ctx.arrayType(stringType) >> stringArray
+        when:
+        def container = new ArrayContainer().containerOf(stringType, ctx)
+
+        then:
+        1 * ctx.arrayType(stringType) >> stringArray
+        0 * _
 
         expect:
-        new ArrayContainer().containerOf(stringType, ctx).get().is(stringArray)
+        container.get().is(stringArray)
     }
 
     def 'has no wrap (arrays have no synchronous single-element factory)'() {
+        when:
+        def wrapped = new ArrayContainer().wrap()
+
+        then:
+        0 * _
+
         expect:
-        new ArrayContainer().wrap().empty
+        wrapped.empty
     }
 }

@@ -32,36 +32,49 @@ class ListContainerSpec extends Specification {
     TypeMirror setOfString = Mock()
 
     def 'matches delegates the list-kind question to the seam'() {
-        ctx.isList(listOfString) >> true
+        when:
+        def matched = new ListContainer().matches(listOfString, ctx)
+
+        then:
+        1 * ctx.isList(listOfString) >> true
+        0 * _
 
         expect:
-        new ListContainer().matches(listOfString, ctx)
+        matched
     }
 
     def 'a non-list target does not match'() {
-        ctx.isList(listOfString) >> false
+        when:
+        def matched = new ListContainer().matches(listOfString, ctx)
+
+        then:
+        1 * ctx.isList(listOfString) >> false
+        0 * _
 
         expect:
-        !new ListContainer().matches(listOfString, ctx)
+        !matched
     }
 
     def 'iterates a List into a Stream via .stream(), a plain operation with no child scope'() {
-        ctx.isList(streamOfString) >> false
-        ctx.isDeclared(streamOfString) >> true
-        ctx.erasure(streamOfString) >> streamOfString
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        streamElement.asType() >> streamRawType
-        ctx.erasure(streamRawType) >> streamRawType
-        ctx.isSameType(streamOfString, streamRawType) >> true
-        ctx.typeArgument(streamOfString, 0) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.List') >> listElement
-        ctx.declaredType(listElement, stringType) >> listOfString
-
         when:
         def specs = new ListContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new ListContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString()
 
         then:
+        1 * ctx.isList(streamOfString) >> false
+        1 * ctx.isDeclared(streamOfString) >> true
+        1 * ctx.erasure(streamOfString) >> streamOfString
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * streamElement.asType() >> streamRawType
+        1 * ctx.erasure(streamRawType) >> streamRawType
+        1 * ctx.isSameType(streamOfString, streamRawType) >> true
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.List') >> listElement
+        1 * ctx.declaredType(listElement, stringType) >> listOfString
+        0 * _
+
+        expect:
         specs.size() == 1
         def iterate = specs[0]
         iterate.childScope.empty
@@ -69,27 +82,30 @@ class ListContainerSpec extends Specification {
         iterate.weight == Weights.CONTAINER
         iterate.ports[0].type.is(listOfString)
         iterate.outputType.is(streamOfString)
-        CodeBlock.of('$L\n', new ListContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString().contains('.stream()')
+        rendered.contains('.stream()')
     }
 
     def 'collects a Stream into a List and offers a plain single-element List.of wrap'() {
-        ctx.isList(listOfString) >> true
-        ctx.typeArgument(listOfString, 0) >> stringType
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        ctx.declaredType(streamElement, stringType) >> streamOfString
-
         when:
         def specs = new ListContainer().expand(Demands.forTarget(listOfString), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', new ListContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
-        then: 'a plain collect Stream<String> -> List<String>'
+        then:
+        1 * ctx.isList(listOfString) >> true
+        1 * ctx.typeArgument(listOfString, 0) >> stringType
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.declaredType(streamElement, stringType) >> streamOfString
+        1 * ctx.isDeclared(listOfString) >> false
+        0 * _
+
+        expect: 'a plain collect Stream<String> -> List<String>'
         def collect = specs.find { it.ports[0].type.is(streamOfString) }
         collect != null
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
         collect.outputType.is(listOfString)
-        CodeBlock.of('$L\n', new ListContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
-                == 's.collect(java.util.stream.Collectors.toList())\n'
+        rendered == 's.collect(java.util.stream.Collectors.toList())\n'
 
         and: 'a plain single-element wrap String -> List<String>, no child scope'
         def wrap = specs.find { it.ports[0].type.is(stringType) }
@@ -104,49 +120,86 @@ class ListContainerSpec extends Specification {
     }
 
     def 'declines a target that is neither a List nor a Stream'() {
-        ctx.isList(setOfString) >> false
-        ctx.isDeclared(setOfString) >> false
+        when:
+        def specs = new ListContainer().expand(Demands.forTarget(setOfString), ctx).toList()
+
+        then:
+        1 * ctx.isList(setOfString) >> false
+        1 * ctx.isDeclared(setOfString) >> false
+        0 * _
 
         expect:
-        new ListContainer().expand(Demands.forTarget(setOfString), ctx).toList().empty
+        specs.empty
     }
 
     def 'element extracts the sole type argument via the seam'() {
-        ctx.typeArgument(listOfString, 0) >> stringType
+        when:
+        def element = new ListContainer().element(listOfString, ctx)
+
+        then:
+        1 * ctx.typeArgument(listOfString, 0) >> stringType
+        0 * _
 
         expect:
-        new ListContainer().element(listOfString, ctx).is(stringType)
+        element.is(stringType)
     }
 
     def 'factoryType is exactly java.util.List, the single-element wrap factory and kind'() {
+        when:
+        def factory = new ListContainer().factoryType()
+
+        then:
+        0 * _
+
         expect:
-        new ListContainer().factoryType() == List
+        factory == List
     }
 
     def 'collector renders Collectors.toList() exactly'() {
+        when:
+        def collector = new ListContainer().collector().toString()
+
+        then:
+        0 * _
+
         expect:
-        new ListContainer().collector().toString() == 'java.util.stream.Collectors.toList()'
+        collector == 'java.util.stream.Collectors.toList()'
     }
 
     def 'kindErasure resolves java.util.List through the seam'() {
-        ctx.typeElementNamed('java.util.List') >> listElement
+        when:
+        def erasure = new ListContainer().kindErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.List') >> listElement
+        0 * _
 
         expect:
-        new ListContainer().kindErasure(ctx).get().is(listElement)
+        erasure.get().is(listElement)
     }
 
     def 'kindErasure is empty when java.util.List is not resolvable'() {
-        ctx.typeElementNamed('java.util.List') >> null
+        when:
+        def erasure = new ListContainer().kindErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.List') >> null
+        0 * _
 
         expect:
-        new ListContainer().kindErasure(ctx).empty
+        erasure.empty
     }
 
     def 'intermediateErasure resolves java.util.stream.Stream through the seam'() {
-        ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        when:
+        def erasure = new ListContainer().intermediateErasure(ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        0 * _
 
         expect:
-        new ListContainer().intermediateErasure(ctx).is(streamElement)
+        erasure.is(streamElement)
     }
 
     // The shared StreamContainer base names Stream once for the whole JDK collection family; a JDK without it is
@@ -167,8 +220,13 @@ class ListContainerSpec extends Specification {
     }
 
     def 'wrap renders List.of(...) around the scalar'() {
+        when:
+        def wrapped = CodeBlock.of('$L\n', new ListContainer().wrap().get().render(CodeBlock.of('$N', 'x'))).toString()
+
+        then:
+        0 * _
+
         expect:
-        CodeBlock.of('$L\n', new ListContainer().wrap().get().render(CodeBlock.of('$N', 'x')))
-                .toString().contains('List.of(x)')
+        wrapped.contains('List.of(x)')
     }
 }
