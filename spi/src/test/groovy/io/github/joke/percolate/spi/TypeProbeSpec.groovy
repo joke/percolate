@@ -20,52 +20,88 @@ class TypeProbeSpec extends Specification {
 
     def 'asTypeElement delegates to the seam, present case'() {
         TypeElement element = Mock()
-        ctx.asTypeElement(type) >> Optional.of(element)
+
+        when:
+        def resolved = TypeProbe.asTypeElement(type, ctx)
+
+        then:
+        1 * ctx.asTypeElement(type) >> Optional.of(element)
+        0 * _
 
         expect:
-        TypeProbe.asTypeElement(type, ctx).get().is(element)
+        resolved.get().is(element)
     }
 
     def 'asTypeElement delegates to the seam, empty case'() {
-        ctx.asTypeElement(type) >> Optional.empty()
+        when:
+        def resolved = TypeProbe.asTypeElement(type, ctx)
+
+        then:
+        1 * ctx.asTypeElement(type) >> Optional.empty()
+        0 * _
 
         expect:
-        !TypeProbe.asTypeElement(type, ctx).present
+        !resolved.present
     }
 
     def 'isType delegates to the seam, true case'() {
-        ctx.isType(type, 'java.util.List') >> true
+        when:
+        def result = TypeProbe.isType(type, 'java.util.List', ctx)
+
+        then:
+        1 * ctx.isType(type, 'java.util.List') >> true
+        0 * _
 
         expect:
-        TypeProbe.isType(type, 'java.util.List', ctx)
+        result
     }
 
     def 'isType delegates to the seam, false case'() {
-        ctx.isType(type, 'java.util.List') >> false
+        when:
+        def result = TypeProbe.isType(type, 'java.util.List', ctx)
+
+        then:
+        1 * ctx.isType(type, 'java.util.List') >> false
+        0 * _
 
         expect:
-        !TypeProbe.isType(type, 'java.util.List', ctx)
+        !result
     }
 
     def 'isEnum delegates to the seam, true case'() {
-        ctx.isEnum(type) >> true
+        when:
+        def result = TypeProbe.isEnum(type, ctx)
+
+        then:
+        1 * ctx.isEnum(type) >> true
+        0 * _
 
         expect:
-        TypeProbe.isEnum(type, ctx)
+        result
     }
 
     def 'isEnum delegates to the seam, false case'() {
-        ctx.isEnum(type) >> false
+        when:
+        def result = TypeProbe.isEnum(type, ctx)
+
+        then:
+        1 * ctx.isEnum(type) >> false
+        0 * _
 
         expect:
-        !TypeProbe.isEnum(type, ctx)
+        !result
     }
 
     def 'simpleName delegates to the seam'() {
-        ctx.simpleName(type) >> 'String'
+        when:
+        def name = TypeProbe.simpleName(type, ctx)
+
+        then:
+        1 * ctx.simpleName(type) >> 'String'
+        0 * _
 
         expect:
-        TypeProbe.simpleName(type, ctx) == 'String'
+        name == 'String'
     }
 
     // The @UtilityClass contract: Lombok generates a private constructor that refuses instantiation. Nothing in
@@ -85,5 +121,4 @@ class TypeProbeSpec extends Specification {
         expect:
         error.cause instanceof UnsupportedOperationException
     }
-
 }
