@@ -17,16 +17,15 @@ import javax.lang.model.element.TypeElement
 @Tag('unit')
 class GenerateStageSpec extends Specification {
 
-    def buildMethodBodies = Mock(BuildMethodBodies)
-    def assembleMapperType = Mock(AssembleMapperType)
+    BuildMethodBodies buildMethodBodies = Mock()
+    AssembleMapperType assembleMapperType = Mock()
     @Subject
     def stage = new GenerateStage(buildMethodBodies, assembleMapperType)
 
-    def mapperType = Mock(TypeElement)
+    TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
     def 'a clean, fully-realised mapper is built and then assembled'() {
-        given:
         def methodBodies = new MethodBodies([], [], [])
 
         when:
@@ -35,46 +34,42 @@ class GenerateStageSpec extends Specification {
         then:
         1 * buildMethodBodies.build(ctx) >> methodBodies
         1 * assembleMapperType.assemble(ctx, methodBodies)
+        0 * _
 
         expect:
         ctx.diagnostics.empty
     }
 
     def 'a mapper already carrying an error is skipped entirely'() {
-        given:
         ctx.report(Diagnostic.error(Subjects.none(), 'duplicate target').asPermanent())
 
         when:
         stage.run(ctx)
 
         then:
-        0 * buildMethodBodies.build(_)
-        0 * assembleMapperType.assemble(*_)
+        0 * _
     }
 
     def 'a mapper whose realisation is unsatisfied is skipped (incomplete graph)'() {
-        given:
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan for tgt[]'))
 
         when:
         stage.run(ctx)
 
         then:
-        0 * buildMethodBodies.build(_)
-        0 * assembleMapperType.assemble(*_)
+        0 * _
     }
 
     def 'a codegen failure is recorded as a permanent error, not propagated'() {
-        given:
-        buildMethodBodies.build(ctx) >> { throw new IllegalStateException('boom') }
-
         when:
         stage.run(ctx)
 
         then:
-        ctx.diagnostics.size() == 1
+        1 * buildMethodBodies.build(ctx) >> { throw new IllegalStateException('boom') }
+        0 * _
 
         expect:
+        ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
             message.contains('code generation failed')

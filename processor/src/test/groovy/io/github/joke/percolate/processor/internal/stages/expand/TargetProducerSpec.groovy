@@ -56,13 +56,19 @@ class TargetProducerSpec extends Specification {
         def result = producer.produce(value)
 
         then:
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> valueType
-        value.nullness() >> Nullability.NON_NULL
-        1 * strategy.expand({ it.targetType() == valueType && it.targetNullness() == Nullability.NON_NULL &&
-                !it.directive().present && it.declaredChildren().empty && it.bindingName() == 'address' },
-                resolveCtx) >> Stream.of(Offer.of(spec0))
+        1 * value.scope >> scope
+        2 * value.loc >> loc
+        1 * value.type() >> valueType
+        1 * value.nullness() >> Nullability.NON_NULL
+        1 * strategy.expand({ demand ->
+            verifyAll(demand) {
+                targetType() == valueType
+                targetNullness() == Nullability.NON_NULL
+                !directive().present
+                declaredChildren().empty
+                bindingName() == 'address'
+            }
+        }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.sourceTypes(scope) >> sourceTypes
         1 * grounding.ground(spec0, sourceTypes) { it.empty } >> Stream.of(spec0, spec1)
         0 * _
@@ -84,11 +90,11 @@ class TargetProducerSpec extends Specification {
         producer.produce(value)
 
         then:
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> valueType
-        value.nullness() >> Nullability.NON_NULL
-        1 * strategy.expand(_, resolveCtx) >> Stream.of(Offer.of(spec0))
+        1 * value.scope >> scope
+        2 * value.loc >> loc
+        1 * value.type() >> valueType
+        1 * value.nullness() >> Nullability.NON_NULL
+        1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.sourceTypes(scope) >> []
         1 * grounding.ground(spec0, []) { it.empty } >> { args ->
             args[2].add(Offer.refusal(subject, 'nope'))
@@ -110,12 +116,17 @@ class TargetProducerSpec extends Specification {
         producer.produce(value)
 
         then:
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> valueType
-        value.nullness() >> Nullability.NON_NULL
-        1 * strategy.expand({ it.directive().present && it.directive().get().sourcePath() == ['home', 'street'] &&
-                it.declaredChildren() == ['city'].toSet() }, resolveCtx) >> Stream.empty()
+        1 * value.scope >> scope
+        2 * value.loc >> loc
+        1 * value.type() >> valueType
+        1 * value.nullness() >> Nullability.NON_NULL
+        1 * strategy.expand({ demand ->
+            verifyAll(demand) {
+                directive().present
+                directive().get().sourcePath() == ['home', 'street']
+                declaredChildren() == ['city'].toSet()
+            }
+        }, resolveCtx) >> Stream.empty()
         1 * sourceCandidates.sourceTypes(scope) >> []
         0 * _
     }
@@ -134,11 +145,11 @@ class TargetProducerSpec extends Specification {
         def result = producer.produce(value)
 
         then:
-        value.scope >> scope
-        value.loc >> loc
-        value.type() >> valueType
-        value.nullness() >> Nullability.NON_NULL
-        1 * strategy.expand(_, resolveCtx) >> Stream.of(Offer.of(spec))
+        1 * value.scope >> scope
+        2 * value.loc >> loc
+        1 * value.type() >> valueType
+        1 * value.nullness() >> Nullability.NON_NULL
+        1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec))
         1 * sourceCandidates.sourceTypes(scope) >> []
         1 * grounding.ground(spec, []) { it.empty } >> Stream.of(spec, sameSignature)
         0 * _
@@ -153,41 +164,59 @@ class TargetProducerSpec extends Specification {
         Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of('address'))
         Value value = Mock()
-        value.scope >> scope
-        value.loc >> loc
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([bind('address', 'home.street')], [:], [:], [])],
                 sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator())
 
+        when:
+        def path = producer.pinnedSourcePath(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        0 * _
+
         expect:
-        producer.pinnedSourcePath(value) == ['home', 'street']
+        path == ['home', 'street']
     }
 
     def 'pinnedSourcePath is empty when the binding has no source'() {
         Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of('address'))
         Value value = Mock()
-        value.scope >> scope
-        value.loc >> loc
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([new Bind(['address'], [], Subjects.none())], [:], [:], [])],
                 sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator())
 
+        when:
+        def path = producer.pinnedSourcePath(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        0 * _
+
         expect:
-        producer.pinnedSourcePath(value).empty
+        path.empty
     }
 
     def 'pinnedSourcePath is empty when the value has no binding'() {
         Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of('ghost'))
         Value value = Mock()
-        value.scope >> scope
-        value.loc >> loc
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
                 resolveCtx, resolver, new SpecDeduplicator())
 
+        when:
+        def path = producer.pinnedSourcePath(value)
+
+        then:
+        1 * value.scope >> scope
+        1 * value.loc >> loc
+        0 * _
+
         expect:
-        producer.pinnedSourcePath(value).empty
+        path.empty
     }
 
     // ---- run: queries every strategy for one demand, returning every offer verbatim -------------------------------

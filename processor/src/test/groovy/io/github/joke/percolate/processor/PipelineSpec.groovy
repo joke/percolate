@@ -29,8 +29,8 @@ class PipelineSpec extends Specification {
         def ctx = pipeline.process(element)
 
         then:
-        1 * first.run({ MapperContext c -> c.mapperType.is(element) })
-        1 * second.run({ MapperContext c -> c.mapperType.is(element) })
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) }
+        1 * second.run{ MapperContext c -> c.mapperType.is(element) }
         0 * _
 
         expect:
@@ -44,7 +44,7 @@ class PipelineSpec extends Specification {
         pipeline.process(element)
 
         then:
-        1 * first.run({ MapperContext c -> c.mapperType.is(element) }) >> { MapperContext ctx ->
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) } >> { MapperContext ctx ->
             ctx.report(io.github.joke.percolate.processor.Diagnostic.error(
                     io.github.joke.percolate.spi.Subjects.none(), 'partial'))
             throw failure
@@ -62,7 +62,7 @@ class PipelineSpec extends Specification {
         pipeline.process(element)
 
         then:
-        1 * first.run({ MapperContext c -> c.mapperType.is(element) }) >> { throw new IllegalStateException('boom') }
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) } >> { throw new IllegalStateException('boom') }
         1 * diagnosticEmitter.flush(element, [])
         thrown(IllegalStateException)
         0 * _

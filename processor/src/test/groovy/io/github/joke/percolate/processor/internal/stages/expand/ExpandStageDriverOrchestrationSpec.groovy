@@ -89,8 +89,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         output.loc >> loc
         1 * portBinder.bind(output, '', spec, null) >> Optional.empty()
-        0 * targetProducer._
-        0 * operationLander._
+        0 * _
 
         expect:
         result.empty
@@ -116,7 +115,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(output) >> [refuses]
         1 * output.addInadmissible(new Refusal(refusal.subject, refusal.message))
-        0 * operationLander._
+        0 * _
 
         expect:
         result.empty
@@ -145,7 +144,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(output) >> [refusesFirst, refusesSecond]
         1 * output.addInadmissible(new Refusal(first.subject, first.message))
         1 * output.addInadmissible(new Refusal(second.subject, second.message))
-        0 * operationLander._
+        0 * _
 
         expect:
         result.empty
@@ -165,10 +164,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         loc.role() >> Location.Role.LEAF
-        0 * targetProducer._
-        0 * sourcePathDescender._
-        0 * portBinder._
-        0 * operationLander._
+        0 * _
 
         expect:
         enqueued.empty
@@ -269,8 +265,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]
         1 * portBinder.bind(value, '', spec, null) >> Optional.empty()
-        0 * operationLander._
-        0 * graph._
+        0 * _
 
         expect:
         enqueued.empty
