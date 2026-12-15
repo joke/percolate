@@ -27,14 +27,27 @@ class MethodScopeSpec extends Specification {
         def decl = new InputDecl(new SourceLocation(AccessPath.of('customer')), personType, Nullability.NON_NULL,
                 'customer', Visibility.LOCAL)
 
+        when:
+        def equal = new MethodScope(method) == new MethodScope(method, [decl])
+        def sameHash = new MethodScope(method).hashCode() == new MethodScope(method, [decl]).hashCode()
+
+        then:
+        0 * _
+
         expect:
-        new MethodScope(method) == new MethodScope(method, [decl])
-        new MethodScope(method).hashCode() == new MethodScope(method, [decl]).hashCode()
+        equal
+        sameHash
     }
 
     def 'a bare MethodScope carries no input declarations'() {
+        when:
+        def declarations = new MethodScope(method).inputDecls().toList()
+
+        then:
+        0 * _
+
         expect:
-        new MethodScope(method).inputDecls().toList().empty
+        declarations.empty
     }
 
     def 'inputDecls streams exactly the supplied declarations, in order'() {
@@ -42,13 +55,25 @@ class MethodScopeSpec extends Specification {
         def second = new InputDecl(new SourceLocation(AccessPath.of('b')), personType, Nullability.NON_NULL, 'b', Visibility.INHERITED)
         MethodScope scope = new MethodScope(method, [first, second])
 
+        when:
+        def declarations = scope.inputDecls().toList()
+
+        then:
+        0 * _
+
         expect:
-        scope.inputDecls().toList() == [first, second]
+        declarations == [first, second]
     }
 
     def 'parent is the mapper-root scope'() {
+        when:
+        def parent = new MethodScope(method).parent()
+
+        then:
+        0 * _
+
         expect:
-        new MethodScope(method).parent() == Optional.of(MapperScope.INSTANCE)
+        parent == Optional.of(MapperScope.INSTANCE)
     }
 
     def 'encode derives a stable string from the method name and parameter type strings'() {

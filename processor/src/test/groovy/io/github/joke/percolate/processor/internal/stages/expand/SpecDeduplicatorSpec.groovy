@@ -28,27 +28,51 @@ class SpecDeduplicatorSpec extends Specification {
         def specDup = OperationSpec.of('op', codegen, 2, [port], valueType, Nullability.NON_NULL)
         def specB = OperationSpec.of('other', codegen, 1, [port], valueType, Nullability.NON_NULL)
 
+        when:
+        def deduplicated = deduplicator.dedup([specA, specDup, specB])
+
+        then:
+        0 * _
+
         expect:
-        deduplicator.dedup([specA, specDup, specB]) == [specA, specB]
+        deduplicated == [specA, specB]
     }
 
     def 'dedup of an empty offer set is empty'() {
+        when:
+        def deduplicated = deduplicator.dedup([])
+
+        then:
+        0 * _
+
         expect:
-        deduplicator.dedup([]).empty
+        deduplicated.empty
     }
 
     def 'signature combines label, output type, and port shapes'() {
         def port = new Port('x', valueType, Nullability.NON_NULL)
         def spec = OperationSpec.of('op', codegen, 1, [port], valueType, Nullability.NON_NULL)
 
+        when:
+        def signature = deduplicator.signature(spec)
+
+        then:
+        0 * _
+
         expect:
-        deduplicator.signature(spec) == "op|${valueType}|x:${valueType}:${Nullability.NON_NULL}".toString()
+        signature == "op|${valueType}|x:${valueType}:${Nullability.NON_NULL}".toString()
     }
 
     def 'signature of a zero-port spec carries an empty port section'() {
         def spec = OperationSpec.of('op', codegen, 1, [], valueType, Nullability.NON_NULL)
 
+        when:
+        def signature = deduplicator.signature(spec)
+
+        then:
+        0 * _
+
         expect:
-        deduplicator.signature(spec) == "op|${valueType}|".toString()
+        signature == "op|${valueType}|".toString()
     }
 }
