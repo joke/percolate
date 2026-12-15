@@ -21,7 +21,13 @@ class ResolveCtxSurfaceSpec extends Specification {
     }
 
     def 'ProcessorModule holds no ThreadLocal field'() {
+        when:
+        def threadLocalFields = ProcessorModule.declaredFields.findAll { ThreadLocal.isAssignableFrom(it.type) }
+
+        then:
+        0 * _
+
         expect:
-        ProcessorModule.declaredFields.every { !ThreadLocal.isAssignableFrom(it.type) }
+        threadLocalFields.empty
     }
 }

@@ -21,8 +21,14 @@ class MapperTypeDecisionsSpec extends Specification {
     MapperTypeDecisions decisions = new MapperTypeDecisions()
 
     def 'publicModifiers is PUBLIC, plus FINAL exactly when the finality switch is on'() {
+        when:
+        def actual = decisions.publicModifiers(makeFinal).toList()
+
+        then:
+        0 * _
+
         expect:
-        decisions.publicModifiers(makeFinal).toList() == expected
+        actual == expected
 
         where:
         makeFinal | expected
@@ -31,8 +37,14 @@ class MapperTypeDecisionsSpec extends Specification {
     }
 
     def 'parameterModifiers is FINAL when on, and no modifier at all when off'() {
+        when:
+        def actual = decisions.parameterModifiers(makeFinal).toList()
+
+        then:
+        0 * _
+
         expect:
-        decisions.parameterModifiers(makeFinal).toList() == expected
+        actual == expected
 
         where:
         makeFinal | expected
@@ -41,8 +53,14 @@ class MapperTypeDecisionsSpec extends Specification {
     }
 
     def 'isInterface is true only for an INTERFACE kind'() {
+        when:
+        def actual = decisions.isInterface(kind)
+
+        then:
+        0 * _
+
         expect:
-        decisions.isInterface(kind) == expected
+        actual == expected
 
         where:
         kind      | expected

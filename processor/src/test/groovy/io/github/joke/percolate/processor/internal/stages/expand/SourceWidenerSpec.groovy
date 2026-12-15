@@ -24,8 +24,14 @@ class SourceWidenerSpec extends Specification {
         SourceWidener widener = new SourceWidener(ctx, [])
         def sources = [sourceA, sourceB]
 
+        when:
+        def widened = widener.widen(sources)
+
+        then:
+        0 * _
+
         expect:
-        widener.widen(sources).is(sources)
+        widened.is(sources)
     }
 
     def 'widen appends each projection\'s one-step view of every source'() {

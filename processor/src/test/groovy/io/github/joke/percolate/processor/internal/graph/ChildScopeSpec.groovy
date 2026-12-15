@@ -21,7 +21,13 @@ class ChildScopeSpec extends Specification {
         Value returnRoot = Mock()
         scope.initialise(returnRoot, elementInput)
 
+        when:
+        def declarations = scope.inputDecls().toList()
+
+        then:
+        0 * _
+
         expect:
-        scope.inputDecls().toList() == [elementInput]
+        declarations == [elementInput]
     }
 }
