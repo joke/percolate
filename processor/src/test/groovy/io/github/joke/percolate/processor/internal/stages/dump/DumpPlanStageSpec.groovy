@@ -39,7 +39,7 @@ class DumpPlanStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        0 * writer.dumpWithRefusals(*_)
+        0 * _
     }
 
     def 'the chosen producer and its target value are in-plan; an unproduced value is not'() {
@@ -58,7 +58,14 @@ class DumpPlanStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * writer.dumpWithRefusals(ctx, 'plan', { it.test(root) && it.test(op) && !it.test(orphan) && !it.test(param) }, false)
+        1 * writer.dumpWithRefusals(ctx, 'plan', { predicate ->
+            verifyAll(predicate) {
+                test(root)
+                test(op)
+                !test(orphan)
+                !test(param)
+            }
+        }, false)
         0 * _
     }
 }

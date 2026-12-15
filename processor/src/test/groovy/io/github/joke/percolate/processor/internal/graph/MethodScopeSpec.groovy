@@ -5,6 +5,8 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Name
+import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -50,11 +52,22 @@ class MethodScopeSpec extends Specification {
     }
 
     def 'encode derives a stable string from the method name and parameter type strings'() {
-        TypeMirror paramType = Stub(TypeMirror) { toString() >> 'Person' }
-        method.simpleName >> Stub(javax.lang.model.element.Name) { toString() >> 'map' }
-        method.parameters >> [Stub(javax.lang.model.element.VariableElement) { asType() >> paramType }]
+        Name name = Mock()
+        VariableElement param = Mock()
+        TypeMirror paramType = Mock()
+
+        when:
+        def encoded = new MethodScope(method).encode()
+
+        then:
+        1 * method.simpleName >> name
+        1 * name.toString() >> 'map'
+        1 * method.parameters >> [param]
+        1 * param.asType() >> paramType
+        1 * paramType.toString() >> 'Person'
+        0 * _
 
         expect:
-        new MethodScope(method).encode() == 'map(Person)'
+        encoded == 'map(Person)'
     }
 }

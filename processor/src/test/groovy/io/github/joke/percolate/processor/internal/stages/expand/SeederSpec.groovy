@@ -64,13 +64,19 @@ class SeederSpec extends Specification {
         ExecutableElement method = Mock()
         VariableElement plain = Mock()
         TypeMirror plainType = Mock()
-        method.parameters >> [plain]
-        plain.simpleName >> nameOf('customer')
-        plain.asType() >> plainType
-        resolver.resolve(plainType, plain) >> Nullability.NON_NULL
+
+        when:
+        def declarations = seeder.declarationsFor(method)
+
+        then:
+        1 * method.parameters >> [plain]
+        2 * plain.simpleName >> nameOf('customer')
+        2 * plain.asType() >> plainType
+        1 * resolver.resolve(plainType, plain) >> Nullability.NON_NULL
+        0 * _
 
         expect:
-        seeder.declarationsFor(method) == [
+        declarations == [
                 new InputDecl(new SourceLocation(AccessPath.of('customer')), plainType, Nullability.NON_NULL,
                         'customer', Visibility.LOCAL)
         ]
@@ -80,16 +86,22 @@ class SeederSpec extends Specification {
         ExecutableElement method = Mock()
         VariableElement ambient = Mock()
         TypeMirror ambientType = Mock()
-        method.parameters >> [ambient]
-        ambient.simpleName >> nameOf('order')
-        ambient.asType() >> ambientType
-        resolver.resolve(ambientType, ambient) >> Nullability.NULLABLE
         def override = new ScopeInputOverride(ambient, 'order', io.github.joke.percolate.spi.Visibility.INHERITED)
         def goalSpecs = [(new MethodScope(method)): new GoalSpecFactory().from([], [:], [:], [override])]
         def seeder = new Seeder(graph, applier, resolver, goalSpecs)
 
+        when:
+        def declarations = seeder.declarationsFor(method)
+
+        then:
+        1 * method.parameters >> [ambient]
+        1 * ambient.simpleName >> nameOf('order')
+        2 * ambient.asType() >> ambientType
+        1 * resolver.resolve(ambientType, ambient) >> Nullability.NULLABLE
+        0 * _
+
         expect:
-        seeder.declarationsFor(method) == [
+        declarations == [
                 new InputDecl(new SourceLocation(AccessPath.of('order')), ambientType, Nullability.NULLABLE,
                         'order', Visibility.INHERITED)
         ]

@@ -60,7 +60,13 @@ class DumpTransformsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * writer.dump(ctx, 'transforms') { it.test(root) && it.test(param) && !it.test(orphan) }
+        1 * writer.dump(ctx, 'transforms') { predicate ->
+            verifyAll(predicate) {
+                test(root)
+                test(param)
+                !test(orphan)
+            }
+        }
         0 * _
     }
 }

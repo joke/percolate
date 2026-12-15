@@ -29,7 +29,7 @@ class BindingEnumeratorSpec extends Specification {
         def bindings = enumerator.enumerate([], [sourceA, sourceB], [])
 
         then:
-        0 * unifier._
+        0 * _
 
         expect:
         bindings == [[:]]

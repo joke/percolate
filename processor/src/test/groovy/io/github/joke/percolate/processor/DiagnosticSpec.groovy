@@ -40,13 +40,18 @@ class DiagnosticSpec extends Specification {
         def transient_ = Diagnostic.error(position, 'oops')
 
         when:
-        def permanent = transient_.asPermanent()
+        def upgraded = transient_.asPermanent()
 
         then:
-        permanent.permanent
-        permanent.severity == transient_.severity
-        permanent.position.is(transient_.position)
-        permanent.message == transient_.message
+        0 * _
+
+        expect:
+        verifyAll(upgraded) {
+            permanent
+            severity == transient_.severity
+            position.is(transient_.position)
+            message == transient_.message
+        }
         !transient_.permanent
     }
 }
