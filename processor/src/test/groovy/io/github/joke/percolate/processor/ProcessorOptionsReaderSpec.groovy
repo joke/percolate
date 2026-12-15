@@ -15,6 +15,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from([:])
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == [] as Set
     }
 
@@ -25,6 +28,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         ])
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == ['com.example.Nullable'] as Set
     }
 
@@ -35,6 +41,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         ])
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == ['com.example.Nullable', 'org.foo.Optional'] as Set
     }
 
@@ -43,6 +52,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from(['percolate.nullable.annotations': ''])
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == [] as Set
     }
 
@@ -51,11 +63,13 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from(['percolate.nullable.annotations': 'a,,b,'])
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == ['a', 'b'] as Set
     }
 
     def 'the custom nullable set is an immutable copy decoupled from the caller-supplied set'() {
-        given:
         def input = ['com.example.Nullable'] as Set
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
@@ -73,13 +87,20 @@ class ProcessorOptionsReaderSpec extends Specification {
         input << 'added.after.construction'
 
         then:
+        0 * _
+
+        expect:
         options.customNullableAnnotations == ['com.example.Nullable'] as Set
 
         when:
         options.customNullableAnnotations << 'x'
 
         then:
-        thrown(UnsupportedOperationException)
+        def error = thrown(UnsupportedOperationException)
+        0 * _
+
+        expect:
+        error instanceof UnsupportedOperationException
     }
 
     def 'debug.graphs and docTags default to false when absent'() {
@@ -87,6 +108,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from([:])
 
         then:
+        0 * _
+
+        expect:
         !options.debugGraphs
         !options.docTags
     }
@@ -99,19 +123,35 @@ class ProcessorOptionsReaderSpec extends Specification {
         ])
 
         then:
+        0 * _
+
+        expect:
         options.debugGraphs
         options.docTags
     }
 
     def 'flags parse case-insensitively'() {
+        when:
+        def finalLocals = reader.from(['percolate.locals.final': 'TRUE']).localsFinal
+        def docTags = reader.from(['percolate.docTags': 'True']).docTags
+
+        then:
+        0 * _
+
         expect:
-        reader.from(['percolate.locals.final': 'TRUE']).localsFinal
-        reader.from(['percolate.docTags': 'True']).docTags
+        finalLocals
+        docTags
     }
 
     def 'an unrecognised flag value is treated as false'() {
+        when:
+        def debugGraphs = reader.from(['percolate.debug.graphs': 'yes']).debugGraphs
+
+        then:
+        0 * _
+
         expect:
-        !reader.from(['percolate.debug.graphs': 'yes']).debugGraphs
+        !debugGraphs
     }
 
     def 'locals.final and locals.var default to false when absent'() {
@@ -119,6 +159,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from([:])
 
         then:
+        0 * _
+
+        expect:
         !options.localsFinal
         !options.localsVar
     }
@@ -131,12 +174,19 @@ class ProcessorOptionsReaderSpec extends Specification {
         ])
 
         then:
+        0 * _
+
+        expect:
         options.localsFinal
         options.localsVar
     }
 
     def 'absent helper options default to private and static'() {
+        when:
         def style = reader.helperStyle([:])
+
+        then:
+        0 * _
 
         expect:
         style.visibility == MemberVisibility.PRIVATE
@@ -144,8 +194,14 @@ class ProcessorOptionsReaderSpec extends Specification {
     }
 
     def 'percolate.helpers.visibility parses case-insensitively'() {
+        when:
+        def style = reader.helperStyle(['percolate.helpers.visibility': raw])
+
+        then:
+        0 * _
+
         expect:
-        reader.helperStyle(['percolate.helpers.visibility': raw]).visibility == parsed
+        style.visibility == parsed
 
         where:
         raw         | parsed
@@ -158,16 +214,28 @@ class ProcessorOptionsReaderSpec extends Specification {
     }
 
     def 'an unrecognised percolate.helpers.visibility degrades to private rather than failing the round'() {
+        when:
+        def style = reader.helperStyle(['percolate.helpers.visibility': raw])
+
+        then:
+        0 * _
+
         expect:
-        reader.helperStyle(['percolate.helpers.visibility': raw]).visibility == MemberVisibility.PRIVATE
+        style.visibility == MemberVisibility.PRIVATE
 
         where:
         raw << ['wombat', '', 'PRIVATE_ACCESS']
     }
 
     def 'percolate.helpers.static is on unless explicitly set to something other than true'() {
+        when:
+        def style = reader.helperStyle(['percolate.helpers.static': raw])
+
+        then:
+        0 * _
+
         expect:
-        reader.helperStyle(['percolate.helpers.static': raw]).membersStatic == expected
+        style.membersStatic == expected
 
         where:
         raw     | expected
@@ -180,8 +248,14 @@ class ProcessorOptionsReaderSpec extends Specification {
     }
 
     def 'PercolateProcessor advertises exactly the thirteen recognised options'() {
+        when:
+        def supported = new PercolateProcessor().supportedOptions
+
+        then:
+        0 * _
+
         expect:
-        new PercolateProcessor().supportedOptions == [
+        supported == [
                 'percolate.debug.graphs',
                 'percolate.nullable.annotations',
                 'percolate.locals.final',
@@ -199,7 +273,11 @@ class ProcessorOptionsReaderSpec extends Specification {
     }
 
     def 'a strategy-consumed option is carried raw rather than parsed into a field'() {
+        when:
         def options = reader.from(['percolate.switch.style': 'classic', 'percolate.time.zone': 'Europe/Berlin'])
+
+        then:
+        0 * _
 
         expect:
         options.raw['percolate.switch.style'] == 'classic'
@@ -211,6 +289,9 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = reader.from([:])
 
         then:
+        0 * _
+
+        expect:
         !options.parametersFinal
         !options.methodsFinal
         !options.classesFinal
@@ -225,37 +306,69 @@ class ProcessorOptionsReaderSpec extends Specification {
         ])
 
         then:
+        0 * _
+
+        expect:
         options.parametersFinal
         options.methodsFinal
         options.classesFinal
     }
 
     def 'an absent strategy-consumed option is simply missing from the raw map'() {
+        when:
         def options = reader.from([:])
+
+        then:
+        0 * _
 
         expect:
         !options.raw.containsKey('percolate.time.zone')
     }
 
     def 'PercolateProcessor supports the latest source version the compiler offers'() {
+        when:
+        def supported = new PercolateProcessor().supportedSourceVersion
+
+        then:
+        0 * _
+
         expect:
-        new PercolateProcessor().supportedSourceVersion == SourceVersion.latestSupported()
+        supported == SourceVersion.latestSupported()
     }
 
     def 'nullableAnnotations drops empty segments so a trailing comma is harmless'() {
+        when:
+        def annotations = reader.nullableAnnotations(['percolate.nullable.annotations': 'a,,b,'])
+
+        then:
+        0 * _
+
         expect:
-        reader.nullableAnnotations(['percolate.nullable.annotations': 'a,,b,']) == ['a', 'b'] as Set
+        annotations == ['a', 'b'] as Set
     }
 
     def 'nullableAnnotations is empty when the option is absent or blank'() {
+        when:
+        def absent = reader.nullableAnnotations([:])
+        def blank = reader.nullableAnnotations(['percolate.nullable.annotations': ''])
+
+        then:
+        0 * _
+
         expect:
-        reader.nullableAnnotations([:]).empty
-        reader.nullableAnnotations(['percolate.nullable.annotations': '']).empty
+        absent.empty
+        blank.empty
     }
 
     def 'flag is true only for the literal true, case-insensitively'() {
+        when:
+        def actual = reader.flag(['k': raw], 'k')
+
+        then:
+        0 * _
+
         expect:
-        reader.flag(['k': raw], 'k') == parsed
+        actual == parsed
 
         where:
         raw     | parsed
@@ -267,7 +380,13 @@ class ProcessorOptionsReaderSpec extends Specification {
     }
 
     def 'flag defaults to false for an absent key'() {
+        when:
+        def actual = reader.flag([:], 'k')
+
+        then:
+        0 * _
+
         expect:
-        !reader.flag([:], 'k')
+        !actual
     }
 }
