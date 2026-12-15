@@ -35,18 +35,28 @@ class NullnessCrossingSpec extends Specification {
 
     // Below every other strategy's default, so a crossing is applied before anything else competes for the slot.
     def 'priority outcompetes the default strategy priority'() {
+        when:
+        def priority = crossing.priority()
+
+        then:
+        0 * _
+
         expect:
-        crossing.priority() == -1
+        priority == -1
     }
 
     def 'emits a partial requireNonNull for a non-null reference-scalar demand'() {
         DeclaredType stringType = Mock()
-        ctx.isDeclared(stringType) >> true
 
         when:
         def specs = crossing.expand(Demands.crossing(stringType, 'name'), ctx)*.spec
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
 
         then:
+        1 * ctx.isDeclared(stringType) >> true
+        0 * _
+
+        expect:
         specs.size() == 1
         def spec = specs[0]
         spec.partial
@@ -60,7 +70,6 @@ class NullnessCrossingSpec extends Specification {
         spec.outputNullness == Nullability.NON_NULL
 
         and: 'the rendered guard names the slot in its message (design D7 repatriation of NullnessCrossingEndToEndSpec)'
-        def rendered = spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
         rendered.contains('requireNonNull')
         rendered.contains("source for slot 'name' is null but target is non-null")
     }
@@ -68,11 +77,14 @@ class NullnessCrossingSpec extends Specification {
     def 'a nullable demand needs no crossing'() {
         DeclaredType stringType = Mock()
 
+        when:
+        def specs = crossing.expand(Demands.forTarget(stringType, Nullability.NULLABLE), ctx).toList()
+
+        then:
+        0 * _
+
         expect:
-        crossing
-                .expand(Demands.forTarget(stringType, Nullability.NULLABLE), ctx)
-                .toList()
-                .empty
+        specs.empty
     }
 
     def 'a default over-emits a total scalar coalesce and the Optional coalesce alongside the partial requireNonNull'() {
@@ -80,19 +92,26 @@ class NullnessCrossingSpec extends Specification {
         TypeElement stringElement = Mock()
         TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
-        stringType.kind >> TypeKind.DECLARED
-        stringType.asElement() >> stringElement
-        stringElement.qualifiedName >> nameOf('java.lang.String')
-        ctx.isDeclared(stringType) >> true
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
 
         when:
         def specs = crossing.expand(Demands.crossing(stringType, 'name', 'unknown'), ctx)*.spec
-
-        then: 'a total coalesce over a NULLABLE scalar port'
         def scalar = specs.find { !it.partial && it.ports[0].type.is(stringType) }
+        def optional = specs.find { !it.partial && it.ports[0].type.is(optionalOfString) }
+        def guardRendered = specs.find { it.partial }.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
+        def scalarRendered = scalar.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
+        def optionalRendered = CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
+
+        then:
+        2 * ctx.isDeclared(stringType) >> true
+        2 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        0 * _
+
+        expect: 'a total coalesce over a NULLABLE scalar port'
         scalar != null
         scalar.weight == Weights.NOOP
         scalar.childScope.empty
@@ -101,7 +120,6 @@ class NullnessCrossingSpec extends Specification {
         scalar.outputNullness == Nullability.NON_NULL
 
         and: 'a total coalesce over a present Optional<String> port'
-        def optional = specs.find { !it.partial && it.ports[0].type.is(optionalOfString) }
         optional != null
         optional.ports[0].nullness == Nullability.NON_NULL
         optional.outputType.is(stringType)
@@ -113,16 +131,13 @@ class NullnessCrossingSpec extends Specification {
         specs.every { it.ports[0].selector == Port.Selector.BY_TYPE && it.ports[0].onMiss == Port.OnMiss.DECLINE }
 
         and: 'the guard names the demand\'s binding slot, and both coalesces consume the declared default'
-        specs.find { it.partial }.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-                == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
+        guardRendered == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
         scalar.consumed == [DirectiveInput.scalar('defaultValue', 'unknown', Subjects.none())] as Set
         optional.consumed == scalar.consumed
 
         and: 'both coalesces render the coerced literal itself as the fallback operand'
-        scalar.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-                == 'java.util.Objects.requireNonNullElse(src, "unknown")'
-        CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'src')))).toString()
-                == 'src.orElse("unknown")\n'
+        scalarRendered == 'java.util.Objects.requireNonNullElse(src, "unknown")'
+        optionalRendered == 'box.orElse("unknown")\n'
     }
 
     // A nullable target still uses its declared fallback; only the requireNonNull guard is tied to NON_NULL.
@@ -131,19 +146,22 @@ class NullnessCrossingSpec extends Specification {
         TypeElement stringElement = Mock()
         TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
-        stringType.kind >> TypeKind.DECLARED
-        stringType.asElement() >> stringElement
-        stringElement.qualifiedName >> nameOf('java.lang.String')
-        ctx.isDeclared(stringType) >> true
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
 
         when:
         def specs = crossing.expand(
                 Demands.crossing(stringType, 'name', 'unknown', Nullability.NULLABLE), ctx)*.spec
 
         then:
+        2 * stringType.kind >> TypeKind.DECLARED
+        1 * stringType.asElement() >> stringElement
+        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
+        1 * ctx.isDeclared(stringType) >> true
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        0 * _
+
+        expect:
         specs*.label == ['coalesce', 'coalesce']
         specs.every { !it.partial }
     }
@@ -152,19 +170,23 @@ class NullnessCrossingSpec extends Specification {
         DeclaredType integerType = Mock()
         TypeElement integerElement = Mock()
         TypeElement optionalElement = Mock()
-        integerType.kind >> TypeKind.DECLARED
-        integerType.asElement() >> integerElement
-        integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        ctx.isDeclared(integerType) >> true
-        ctx.isReferenceType(integerType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, integerType) >> Mock(TypeMirror)
+        TypeMirror optionalOfInteger = Mock()
 
         when:
         def specs = crossing.expand(Demands.crossing(integerType, 'n', '0'), ctx)*.spec
+        def scalar = specs.find { !it.partial && it.ports[0].type.is(integerType) }
 
         then:
-        def scalar = specs.find { !it.partial && it.ports[0].type.is(integerType) }
+        2 * integerType.kind >> TypeKind.DECLARED
+        1 * integerType.asElement() >> integerElement
+        1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        2 * ctx.isDeclared(integerType) >> true
+        1 * ctx.isReferenceType(integerType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, integerType) >> optionalOfInteger
+        0 * _
+
+        expect:
         scalar != null
         scalar.outputType.is(integerType)
         scalar.ports[0].nullness == Nullability.NULLABLE
@@ -172,30 +194,37 @@ class NullnessCrossingSpec extends Specification {
 
     def 'emits nothing for a primitive target (a primitive can never be absent)'() {
         TypeMirror intType = Mock()
-        intType.kind >> TypeKind.INT
-        ctx.isDeclared(intType) >> false
-        ctx.isReferenceType(intType) >> false
+
+        when:
+        def specs = crossing.expand(Demands.crossing(intType, 'n', '0'), ctx).toList()
+
+        then:
+        1 * intType.kind >> TypeKind.INT
+        2 * ctx.isDeclared(intType) >> false
+        1 * ctx.isReferenceType(intType) >> false
+        0 * _
 
         expect:
-        crossing.expand(Demands.crossing(intType, 'n', '0'), ctx).toList().empty
+        specs.empty
     }
 
     def 'an uncoercible default refuses the whole demand, dropping the partial guard'() {
         DeclaredType integerType = Mock()
         TypeElement integerElement = Mock()
-        integerType.kind >> TypeKind.DECLARED
-        integerType.asElement() >> integerElement
-        integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        integerElement.simpleName >> nameOf('Integer')
-        ctx.isDeclared(integerType) >> true
-        ctx.simpleName(integerType) >> 'Integer'
 
         when:
         def offers = crossing.expand(Demands.crossing(integerType, 'n', 'abc'), ctx).toList()
-
-        then: 'a single refusal is emitted — no partial requireNonNull guard survives (design D1)'
-        offers.size() == 1
         def refusal = offers[0]
+
+        then:
+        2 * integerType.kind >> TypeKind.DECLARED
+        1 * integerType.asElement() >> integerElement
+        1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        1 * ctx.simpleName(integerType) >> 'Integer'
+        0 * _
+
+        expect: 'a single refusal is emitted — no partial requireNonNull guard survives (design D1)'
+        offers.size() == 1
         refusal instanceof Offer.Refusal
         refusal.subject.is(Subjects.none())
         refusal.message == "cannot coerce 'abc' to Integer"
@@ -203,19 +232,28 @@ class NullnessCrossingSpec extends Specification {
 
     def 'guardOnly stays silent when the target is not NON_NULL'() {
         DeclaredType stringType = Mock()
-        // Declared, so the only thing standing between this call and a guard is the nullness check itself.
-        ctx.isDeclared(stringType) >> true
+
+        when:
+        def offers = crossing.guardOnly(stringType, 'name', false, ctx).toList()
+
+        then:
+        0 * _
 
         expect:
-        crossing.guardOnly(stringType, 'name', false, ctx).toList().empty
+        offers.empty
     }
 
     def 'guardOnly offers the bare requireNonNull guard when the target is NON_NULL'() {
         DeclaredType stringType = Mock()
-        ctx.isDeclared(stringType) >> true
+
+        when:
+        def offers = crossing.guardOnly(stringType, 'name', true, ctx).toList()
+
+        then:
+        1 * ctx.isDeclared(stringType) >> true
+        0 * _
 
         expect:
-        def offers = crossing.guardOnly(stringType, 'name', true, ctx).toList()
         offers.size() == 1
         offers[0].spec.partial
         offers[0].spec.label == 'requireNonNull'
@@ -225,78 +263,116 @@ class NullnessCrossingSpec extends Specification {
         DeclaredType stringType = Mock()
         TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
-        ctx.isDeclared(stringType) >> true
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
+
+        when:
+        def specs = crossing.coalesce(stringType, CodeBlock.of('$S', 'fallback'), defaultInput(), ctx).toList()
+        def scalarRendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
+        def optionalRendered = CodeBlock.of('$L\n', specs[1].codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
+
+        then:
+        1 * ctx.isDeclared(stringType) >> true
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        0 * _
 
         expect:
-        def specs = crossing.coalesce(stringType, CodeBlock.of('$S', 'fallback'), defaultInput(), ctx).toList()
         specs.size() == 2
         specs*.label == ['coalesce', 'coalesce']
         specs[0].ports[0].type.is(stringType)
         specs[1].ports[0].type.is(optionalOfString)
 
         and: 'the scalar form coalesces through Objects, the Optional form through orElse'
-        specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-                == 'java.util.Objects.requireNonNullElse(src, "fallback")'
-        CodeBlock.of('$L\n', specs[1].codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
-                == 'box.orElse("fallback")\n'
+        scalarRendered == 'java.util.Objects.requireNonNullElse(src, "fallback")'
+        optionalRendered == 'box.orElse("fallback")\n'
     }
 
     def 'coalesce emits nothing for a target that is neither declared nor a reference'() {
         TypeMirror intType = Mock()
-        ctx.isDeclared(intType) >> false
-        ctx.isReferenceType(intType) >> false
+
+        when:
+        def specs = crossing.coalesce(intType, CodeBlock.of('$L', 0), defaultInput(), ctx).toList()
+
+        then:
+        1 * ctx.isDeclared(intType) >> false
+        1 * ctx.isReferenceType(intType) >> false
+        0 * _
 
         expect:
-        crossing.coalesce(intType, CodeBlock.of('$L', 0), defaultInput(), ctx).toList().empty
+        specs.empty
     }
 
     def 'requireNonNullGuard is empty when the target is not NON_NULL-guarded'() {
         DeclaredType stringType = Mock()
-        ctx.isDeclared(stringType) >> true
+
+        when:
+        def specs = crossing.requireNonNullGuard(stringType, 'name', false, ctx).toList()
+
+        then:
+        0 * _
 
         expect:
-        crossing.requireNonNullGuard(stringType, 'name', false, ctx).toList().empty
+        specs.empty
     }
 
     def 'requireNonNullGuard is empty when the target is not declared even if guarded'() {
         TypeMirror primitiveType = Mock()
-        ctx.isDeclared(primitiveType) >> false
+
+        when:
+        def specs = crossing.requireNonNullGuard(primitiveType, 'name', true, ctx).toList()
+
+        then:
+        1 * ctx.isDeclared(primitiveType) >> false
+        0 * _
 
         expect:
-        crossing.requireNonNullGuard(primitiveType, 'name', true, ctx).toList().empty
+        specs.empty
     }
 
     def 'requireNonNullGuard emits one requireNonNull spec when guarded and declared'() {
         DeclaredType stringType = Mock()
-        ctx.isDeclared(stringType) >> true
+
+        when:
+        def specs = crossing.requireNonNullGuard(stringType, 'name', true, ctx).toList()
+
+        then:
+        1 * ctx.isDeclared(stringType) >> true
+        0 * _
 
         expect:
-        crossing.requireNonNullGuard(stringType, 'name', true, ctx).toList().size() == 1
+        specs.size() == 1
     }
 
     def 'requireNonNull builds a partial NOOP spec whose message names the slot'() {
         DeclaredType stringType = Mock()
 
-        expect:
+        when:
         def spec = crossing.requireNonNull(stringType, 'name')
+        def rendered = spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
+
+        then:
+        0 * _
+
+        expect:
         spec.partial
         spec.weight == Weights.NOOP
         spec.outputType.is(stringType)
         spec.outputNullness == Nullability.NON_NULL
-        spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-                == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
+        rendered == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
     }
 
     def 'coalesceSpec builds a total NOOP spec reusing the from-type at the given nullness'() {
         DeclaredType stringType = Mock()
         OperationCodegen codegen = { inputs -> CodeBlock.of('x') }
 
-        expect:
+        when:
         def spec = crossing.coalesceSpec(stringType, Nullability.NULLABLE, stringType, codegen,
                 DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none()))
+
+        then:
+        0 * _
+
+        expect:
         !spec.partial
         spec.label == 'coalesce'
         spec.weight == Weights.NOOP
@@ -308,36 +384,49 @@ class NullnessCrossingSpec extends Specification {
 
     def 'optionalOf is empty for a non-reference element'() {
         TypeMirror primitiveType = Mock()
-        TypeElement optionalElement = Mock()
-        TypeMirror optionalOfPrimitive = Mock()
-        ctx.isReferenceType(primitiveType) >> false
-        // Optional itself resolves, so only the reference-type check can keep the result empty.
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, primitiveType) >> optionalOfPrimitive
+
+        when:
+        def optional = crossing.optionalOf(primitiveType, ctx)
+
+        then:
+        1 * ctx.isReferenceType(primitiveType) >> false
+        0 * _
 
         expect:
-        crossing.optionalOf(primitiveType, ctx).empty
+        optional.empty
     }
 
     def 'optionalOf is empty when Optional itself is not resolvable'() {
         DeclaredType stringType = Mock()
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> null
+
+        when:
+        def optional = crossing.optionalOf(stringType, ctx)
+
+        then:
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        0 * _
 
         expect:
-        crossing.optionalOf(stringType, ctx).empty
+        optional.empty
     }
 
     def 'optionalOf wraps a reference element in Optional when resolvable'() {
         DeclaredType stringType = Mock()
         TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
-        ctx.isReferenceType(stringType) >> true
-        ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        ctx.declaredType(optionalElement, stringType) >> optionalOfString
+
+        when:
+        def optional = crossing.optionalOf(stringType, ctx)
+
+        then:
+        1 * ctx.isReferenceType(stringType) >> true
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        0 * _
 
         expect:
-        crossing.optionalOf(stringType, ctx).get().is(optionalOfString)
+        optional.get().is(optionalOfString)
     }
 
     private static DirectiveInput defaultInput() {
