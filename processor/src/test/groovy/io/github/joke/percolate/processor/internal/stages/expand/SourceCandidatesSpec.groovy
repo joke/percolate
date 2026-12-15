@@ -359,7 +359,7 @@ class SourceCandidatesSpec extends Specification {
     // ---- helpers ---------------------------------------------------------------------------------------------
 
     /** An in-memory {@link Scope} with the given declarations and parent; no mock traffic. */
-    private static Scope scopeOf(final String name, final List<InputDecl> decls = [], final Scope up = null) {
+    private Scope scopeOf(final String name, final List<InputDecl> decls = [], final Scope up = null) {
         new Scope() {
             String encode() { name }
 
@@ -381,21 +381,21 @@ class SourceCandidatesSpec extends Specification {
         Port.byTypeOrDecline('p', type, nullness)
     }
 
-    private static SourceLocation access(final String a, final String b) {
+    private SourceLocation access(final String a, final String b) {
         new SourceLocation(new AccessPath([a, b]))
     }
 
-    private static SourceLocation leaf(final String segment) {
+    private SourceLocation leaf(final String segment) {
         new SourceLocation(new AccessPath([segment]))
     }
 
-    private static InputDecl inputDecl(
+    private InputDecl inputDecl(
             final TypeMirror type, final Nullability nullness, final Location location,
             final String name = 'x', final Visibility visibility = Visibility.LOCAL) {
         new InputDecl(location, type, nullness, name, visibility)
     }
 
-    private static Port byNamePort(final String bindingName, final TypeMirror type) {
+    private Port byNamePort(final String bindingName, final TypeMirror type) {
         Port.byName(bindingName, type, Nullability.NON_NULL, bindingName)
     }
 }
