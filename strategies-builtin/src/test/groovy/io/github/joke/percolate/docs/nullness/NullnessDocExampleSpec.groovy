@@ -15,8 +15,14 @@ class NullnessDocExampleSpec extends Specification {
     OrderMapper mapper = new OrderMapperImpl()
 
     def 'a present trackingCode flows through unguarded'() {
+        when:
+        def trackingCode = mapper.map(new OrderForm('ABC123')).trackingCode
+
+        then:
+        0 * _
+
         expect:
-        mapper.map(new OrderForm('ABC123')).trackingCode == 'ABC123'
+        trackingCode == 'ABC123'
     }
 
     def 'an absent trackingCode throws, naming the slot in the message'() {
@@ -24,7 +30,10 @@ class NullnessDocExampleSpec extends Specification {
         mapper.map(new OrderForm(null))
 
         then:
-        def e = thrown(NullPointerException)
-        e.message == "source for slot 'trackingCode' is null but target is non-null"
+        def error = thrown(NullPointerException)
+        0 * _
+
+        expect:
+        error.message == "source for slot 'trackingCode' is null but target is non-null"
     }
 }

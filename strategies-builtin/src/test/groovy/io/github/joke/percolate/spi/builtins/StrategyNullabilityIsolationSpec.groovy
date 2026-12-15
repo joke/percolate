@@ -16,7 +16,6 @@ import java.util.stream.Collectors
 class StrategyNullabilityIsolationSpec extends Specification {
 
     def 'no main source under spi or strategies-builtin references NullabilityResolver'() {
-        given:
         def root = repoRoot()
         def sourceRoots = [
                 new File(root, 'spi/src/main/java'),
@@ -31,6 +30,9 @@ class StrategyNullabilityIsolationSpec extends Specification {
                 .findAll { it.text.contains('NullabilityResolver') }*.name
 
         then:
+        0 * _
+
+        expect:
         offenders.empty
     }
 

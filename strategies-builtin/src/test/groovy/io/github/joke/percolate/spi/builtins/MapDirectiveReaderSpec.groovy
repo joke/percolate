@@ -23,33 +23,62 @@ class MapDirectiveReaderSpec extends Specification {
     MapDirectiveReader reader = new MapDirectiveReader()
 
     def 'splitDotted breaks a dotted path into its segments'() {
+        when:
+        def segments = reader.splitDotted('address.street.number')
+
+        then:
+        0 * _
+
         expect:
-        reader.splitDotted('address.street.number') == ['address', 'street', 'number']
+        segments == ['address', 'street', 'number']
     }
 
     def 'splitDotted returns a single segment for an undotted path'() {
+        when:
+        def segments = reader.splitDotted('name')
+
+        then:
+        0 * _
+
         expect:
-        reader.splitDotted('name') == ['name']
+        segments == ['name']
     }
 
     def 'splitDotted returns no segments at all for the empty path'() {
+        when:
+        def segments = reader.splitDotted('')
+
+        then:
+        0 * _
+
         expect:
-        reader.splitDotted('').empty
+        segments.empty
     }
 
     def 'splitDotted keeps trailing empty segments rather than dropping them'() {
+        when:
+        def segments = reader.splitDotted('a..b.')
+
+        then:
+        0 * _
+
         expect:
-        reader.splitDotted('a..b.') == ['a', '', 'b', '']
+        segments == ['a', '', 'b', '']
     }
 
     def 'toInput carries the member key and its written text, positioned at the annotation value'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
         AnnotationValue value = Mock()
-        value.value >> 'yyyy-MM-dd'
+
+        when:
+        def input = reader.toInput(method, mirror, 'format', value)
+
+        then:
+        1 * value.value >> 'yyyy-MM-dd'
+        0 * _
 
         expect:
-        def input = reader.toInput(method, mirror, 'format', value)
         input.key == 'format'
         input.value.get() == 'yyyy-MM-dd'
         input.subject.mirror.is(mirror)
