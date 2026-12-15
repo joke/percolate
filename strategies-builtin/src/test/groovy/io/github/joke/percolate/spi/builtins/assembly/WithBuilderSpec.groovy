@@ -33,74 +33,132 @@ class WithBuilderSpec extends Specification {
     TypeMirror builderType = Mock()
 
     def 'the with convention prefixes the child with with'() {
+        when:
+        def name = withBuilder.setterName('name')
+        def email = withBuilder.setterName('emailAddress')
+
+        then:
+        0 * _
+
         expect:
-        withBuilder.setterName('name') == 'withName'
-        withBuilder.setterName('emailAddress') == 'withEmailAddress'
+        name == 'withName'
+        email == 'withEmailAddress'
     }
 
     def 'labelHead reads as the target followed by builder'() {
-        targetElement.simpleName >> nameOf('Person')
+        when:
+        def label = withBuilder.labelHead(targetElement, builderElement)
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        0 * _
 
         expect:
-        withBuilder.labelHead(targetElement, builderElement) == 'Person.builder'
+        label == 'Person.builder'
     }
 
     def 'entryCall opens the chain with the static builder factory'() {
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
+        Element enclosing = Mock()
+
+        when:
+        def call = withBuilder.entryCall(targetElement, builderElement)
+
+        then:
+        1 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        0 * _
 
         expect:
-        withBuilder.entryCall(targetElement, builderElement).toString() == 'com.example.Person.builder()'
+        call.toString() == 'com.example.Person.builder()'
     }
 
     def 'builderFor finds the type the static builder factory returns'() {
-        def entry = noArgMethod('builder', builderType)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.isMethod(entry) >> true
-        ctx.isPrivate(entry) >> false
-        ctx.isStatic(entry) >> true
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        ExecutableElement entry = Mock()
+
+        when:
+        def builder = withBuilder.builderFor(targetElement, ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        0 * _
 
         expect:
-        withBuilder.builderFor(targetElement, ctx).get().is(builderElement)
+        builder.get().is(builderElement)
     }
 
     def 'setter declines a plainly-named setter, leaving that builder to the fluent convention'() {
-        def plainName = singleArgMethod('name', builderType)
-        ctx.membersOf(builderElement) >> { Stream.of(plainName) }
-        ctx.isMethod(plainName) >> true
-        ctx.isPrivate(plainName) >> false
+        ExecutableElement plainName = Mock()
+
+        when:
+        def method = withBuilder.setter(builderElement, 'name', ctx)
+
+        then:
+        1 * ctx.membersOf(builderElement) >> { Stream.of(plainName) }
+        1 * ctx.isMethod(plainName) >> true
+        1 * ctx.isPrivate(plainName) >> false
+        1 * plainName.simpleName >> nameOf('name')
+        0 * _
 
         expect:
-        withBuilder.setter(builderElement, 'name', ctx).empty
+        method.empty
     }
 
     def 'renders the with-prefixed chain'() {
-        def entry = noArgMethod('builder', builderType)
-        def build = noArgMethod('build', targetType)
-        def withName = singleArgMethod('withName', builderType)
-        Element enclosing = Stub()
-        enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        targetElement.simpleName >> nameOf('Person')
-        targetElement.enclosingElement >> enclosing
-        ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        ctx.membersOf(builderElement) >> { Stream.of(build, withName) }
-        ctx.isMethod(_ as Element) >> true
-        ctx.isPrivate(_ as Element) >> false
-        ctx.isStatic(entry) >> true
-        builderElement.asType() >> builderType
-        ctx.erasure(builderType) >> builderType
-        ctx.erasure(targetType) >> targetType
-        ctx.isAssignable(targetType, targetType) >> true
-        ctx.isAssignable(builderType, builderType) >> true
-        ctx.option('percolate.construction.preference') >> Optional.empty()
+        ExecutableElement entry = Mock()
+        ExecutableElement build = Mock()
+        ExecutableElement withName = Mock()
+        VariableElement nameParam = Mock()
+        TypeMirror nameType = Mock()
+        Element enclosing = Mock()
 
+        when:
         def spec = withBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx)*.spec.first()
         def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
+
+        then:
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
+        1 * ctx.isMethod(entry) >> true
+        1 * ctx.isPrivate(entry) >> false
+        1 * entry.simpleName >> nameOf('builder')
+        1 * entry.parameters >> []
+        1 * ctx.isStatic(entry) >> true
+        1 * entry.returnType >> builderType
+        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
+        1 * ctx.isPrivate(builderElement) >> false
+        2 * ctx.membersOf(builderElement) >> { Stream.of(build, withName) }
+        2 * ctx.isMethod(build) >> true
+        2 * ctx.isPrivate(build) >> false
+        2 * build.simpleName >> nameOf('build')
+        1 * build.parameters >> []
+        1 * build.returnType >> targetType
+        2 * ctx.erasure(targetType) >> targetType
+        1 * ctx.isAssignable(targetType, targetType) >> true
+        1 * ctx.isMethod(withName) >> true
+        1 * ctx.isPrivate(withName) >> false
+        2 * withName.simpleName >> nameOf('withName')
+        2 * withName.parameters >> [nameParam]
+        1 * withName.returnType >> builderType
+        2 * ctx.erasure(builderType) >> builderType
+        1 * builderElement.asType() >> builderType
+        1 * ctx.isAssignable(builderType, builderType) >> true
+        1 * nameParam.asType() >> nameType
+        2 * targetElement.simpleName >> nameOf('Person')
+        1 * targetElement.enclosingElement >> enclosing
+        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
+        1 * nameType.kind
+        1 * nameType.toString() >> 'String'
+        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
+        0 * _
 
         expect:
         spec.ports*.name == ['name']
@@ -115,26 +173,5 @@ class WithBuilderSpec extends Specification {
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
-    }
-
-    private ExecutableElement noArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        method.simpleName >> nameOf(name)
-        method.parameters >> []
-        method.returnType >> returns
-        method
-    }
-
-    private ExecutableElement singleArgMethod(final String name, final TypeMirror returns) {
-        ExecutableElement method = Mock()
-        VariableElement param = Mock()
-        TypeMirror paramType = Mock()
-        paramType.toString() >> 'String'
-        param.simpleName >> nameOf(name)
-        param.asType() >> paramType
-        method.simpleName >> nameOf(name)
-        method.parameters >> [param]
-        method.returnType >> returns
-        method
     }
 }
