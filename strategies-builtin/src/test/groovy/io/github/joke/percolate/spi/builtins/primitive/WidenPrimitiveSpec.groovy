@@ -31,27 +31,35 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror shortType = Mock()
         TypeMirror charType = Mock()
         TypeMirror intType = Mock()
-        ctx.kind(longType) >> TypeKind.LONG
-        ctx.primitiveType(TypeKind.BYTE) >> byteType
-        ctx.primitiveType(TypeKind.SHORT) >> shortType
-        ctx.primitiveType(TypeKind.CHAR) >> charType
-        ctx.primitiveType(TypeKind.INT) >> intType
-        byteType.kind >> TypeKind.BYTE
-        shortType.kind >> TypeKind.SHORT
-        charType.kind >> TypeKind.CHAR
-        intType.kind >> TypeKind.INT
 
         when:
         def specs = widenPrimitive.expand(Demands.forTarget(longType), ctx)*.spec
 
         then:
+        1 * ctx.kind(longType) >> TypeKind.LONG
+        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
+        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
+        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
+        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * byteType.kind >> TypeKind.BYTE
+        1 * byteType.toString() >> 'byte'
+        1 * shortType.kind >> TypeKind.SHORT
+        1 * shortType.toString() >> 'short'
+        1 * charType.kind >> TypeKind.CHAR
+        1 * charType.toString() >> 'char'
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        4 * longType.kind >> TypeKind.LONG
+        4 * longType.toString() >> 'long'
+        0 * _
+
+        expect:
         specs.size() == 4
         specs.every { it.weight == Weights.STEP }
         specs.every { it.childScope.empty }
         specs.every { it.ports.size() == 1 && it.ports[0].name == 'value' && it.ports[0].nullness == Nullability.NON_NULL }
         specs.every { it.outputType.is(longType) && it.outputNullness == Nullability.NON_NULL }
-        (specs.collect { it.ports[0].type.kind } as Set) ==
-                ([TypeKind.BYTE, TypeKind.SHORT, TypeKind.CHAR, TypeKind.INT] as Set)
+        [byteType, shortType, charType, intType].every { input -> specs.count { it.ports[0].type.is(input) } == 1 }
     }
 
     def 'each widening carries a typed label using the glyph arrow'() {
@@ -60,21 +68,29 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror shortType = Mock()
         TypeMirror charType = Mock()
         TypeMirror intType = Mock()
-        ctx.kind(longType) >> TypeKind.LONG
-        ctx.primitiveType(TypeKind.BYTE) >> byteType
-        ctx.primitiveType(TypeKind.SHORT) >> shortType
-        ctx.primitiveType(TypeKind.CHAR) >> charType
-        ctx.primitiveType(TypeKind.INT) >> intType
-        longType.toString() >> 'long'
-        byteType.toString() >> 'byte'
-        shortType.toString() >> 'short'
-        charType.toString() >> 'char'
-        intType.toString() >> 'int'
 
         when:
         def specs = widenPrimitive.expand(Demands.forTarget(longType), ctx)*.spec
 
         then:
+        1 * ctx.kind(longType) >> TypeKind.LONG
+        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
+        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
+        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
+        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * byteType.kind >> TypeKind.BYTE
+        1 * byteType.toString() >> 'byte'
+        1 * shortType.kind >> TypeKind.SHORT
+        1 * shortType.toString() >> 'short'
+        1 * charType.kind >> TypeKind.CHAR
+        1 * charType.toString() >> 'char'
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        4 * longType.kind >> TypeKind.LONG
+        4 * longType.toString() >> 'long'
+        0 * _
+
+        expect:
         (specs*.label as Set) == ['byte→long', 'short→long', 'char→long', 'int→long'] as Set
     }
 
@@ -86,20 +102,36 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror intType = Mock()
         TypeMirror longType = Mock()
         TypeMirror floatType = Mock()
-        ctx.kind(doubleType) >> TypeKind.DOUBLE
-        ctx.primitiveType(TypeKind.BYTE) >> byteType
-        ctx.primitiveType(TypeKind.SHORT) >> shortType
-        ctx.primitiveType(TypeKind.CHAR) >> charType
-        ctx.primitiveType(TypeKind.INT) >> intType
-        ctx.primitiveType(TypeKind.LONG) >> longType
-        ctx.primitiveType(TypeKind.FLOAT) >> floatType
-        longType.kind >> TypeKind.LONG
 
         when:
         def specs = widenPrimitive.expand(Demands.forTarget(doubleType), ctx)*.spec
 
         then:
-        specs.any { it.ports[0].type.kind == TypeKind.LONG }
+        1 * ctx.kind(doubleType) >> TypeKind.DOUBLE
+        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
+        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
+        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
+        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * ctx.primitiveType(TypeKind.LONG) >> longType
+        1 * ctx.primitiveType(TypeKind.FLOAT) >> floatType
+        1 * byteType.kind >> TypeKind.BYTE
+        1 * byteType.toString() >> 'byte'
+        1 * shortType.kind >> TypeKind.SHORT
+        1 * shortType.toString() >> 'short'
+        1 * charType.kind >> TypeKind.CHAR
+        1 * charType.toString() >> 'char'
+        1 * intType.kind >> TypeKind.INT
+        1 * intType.toString() >> 'int'
+        1 * longType.kind >> TypeKind.LONG
+        1 * longType.toString() >> 'long'
+        1 * floatType.kind >> TypeKind.FLOAT
+        1 * floatType.toString() >> 'float'
+        6 * doubleType.kind >> TypeKind.DOUBLE
+        6 * doubleType.toString() >> 'double'
+        0 * _
+
+        expect:
+        specs.any { it.ports[0].type.is(longType) }
     }
 
     def 'does not widen from a wider source (no narrowing)'() {
@@ -107,71 +139,114 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror byteType = Mock()
         TypeMirror shortType = Mock()
         TypeMirror charType = Mock()
-        ctx.kind(intType) >> TypeKind.INT
-        ctx.primitiveType(TypeKind.BYTE) >> byteType
-        ctx.primitiveType(TypeKind.SHORT) >> shortType
-        ctx.primitiveType(TypeKind.CHAR) >> charType
-        byteType.kind >> TypeKind.BYTE
-        shortType.kind >> TypeKind.SHORT
-        charType.kind >> TypeKind.CHAR
 
         when:
         def specs = widenPrimitive.expand(Demands.forTarget(intType), ctx)*.spec
 
         then:
-        specs.every { it.ports[0].type.kind != TypeKind.LONG }
-        (specs.collect { it.ports[0].type.kind } as Set) ==
-                ([TypeKind.BYTE, TypeKind.SHORT, TypeKind.CHAR] as Set)
+        1 * ctx.kind(intType) >> TypeKind.INT
+        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
+        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
+        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
+        1 * byteType.kind >> TypeKind.BYTE
+        1 * byteType.toString() >> 'byte'
+        1 * shortType.kind >> TypeKind.SHORT
+        1 * shortType.toString() >> 'short'
+        1 * charType.kind >> TypeKind.CHAR
+        1 * charType.toString() >> 'char'
+        3 * intType.kind >> TypeKind.INT
+        3 * intType.toString() >> 'int'
+        0 * _
+
+        expect:
+        specs.size() == 3
+        [byteType, shortType, charType].every { input -> specs.count { it.ports[0].type.is(input) } == 1 }
     }
 
     def 'returns empty for a boolean target (no widening)'() {
         TypeMirror booleanType = Mock()
-        ctx.kind(booleanType) >> TypeKind.BOOLEAN
+
+        when:
+        def specs = widenPrimitive.expand(Demands.forTarget(booleanType), ctx).toList()
+
+        then:
+        1 * ctx.kind(booleanType) >> TypeKind.BOOLEAN
+        0 * _
 
         expect:
-        widenPrimitive.expand(Demands.forTarget(booleanType), ctx).toList().empty
+        specs.empty
     }
 
     def 'returns empty for a wrapper/reference target'() {
         TypeMirror integerType = Mock()
-        ctx.kind(integerType) >> TypeKind.DECLARED
+
+        when:
+        def specs = widenPrimitive.expand(Demands.forTarget(integerType), ctx).toList()
+
+        then:
+        1 * ctx.kind(integerType) >> TypeKind.DECLARED
+        0 * _
 
         expect:
-        widenPrimitive.expand(Demands.forTarget(integerType), ctx).toList().empty
+        specs.empty
     }
 
     def 'wideningStep carries the from-primitive as its input, weighted STEP, labeled with the glyph arrow'() {
         TypeMirror longType = Mock()
         TypeMirror intType = Mock()
-        longType.toString() >> 'long'
-        longType.accept({ it instanceof TypeVisitor }, null) >> TypeName.LONG
-        intType.toString() >> 'int'
-        ctx.primitiveType(TypeKind.INT) >> intType
+
+        when:
+        def step = widenPrimitive.wideningStep(TypeKind.INT, longType, ctx)
+        def rendered = step.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString()
+
+        then:
+        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * intType.kind
+        1 * intType.toString() >> 'int'
+        1 * longType.kind
+        1 * longType.toString() >> 'long'
+        1 * longType.accept({ it instanceof TypeVisitor }, null) >> TypeName.LONG
+        0 * _
 
         expect:
-        def step = widenPrimitive.wideningStep(TypeKind.INT, longType, ctx)
         step.inputType.is(intType)
         step.weight == Weights.STEP
         step.label == 'int→long'
-        step.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString() == '(long) n'
+        rendered == '(long) n'
     }
 
     def 'conversions dispatches a narrower-eligible target to one step per narrower kind'() {
         TypeMirror shortType = Mock()
         TypeMirror byteType = Mock()
-        ctx.kind(shortType) >> TypeKind.SHORT
-        ctx.primitiveType(TypeKind.BYTE) >> byteType
+
+        when:
+        def steps = widenPrimitive.conversions(shortType, ctx).toList()
+
+        then:
+        1 * ctx.kind(shortType) >> TypeKind.SHORT
+        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
+        1 * byteType.kind
+        1 * byteType.toString() >> 'byte'
+        1 * shortType.kind >> TypeKind.SHORT
+        1 * shortType.toString() >> 'short'
+        0 * _
 
         expect:
-        widenPrimitive.conversions(shortType, ctx).toList().size() == 1
+        steps.size() == 1
     }
 
     def 'conversions dispatches a target with no widening lattice entry to an empty stream'() {
         TypeMirror byteType = Mock()
-        ctx.kind(byteType) >> TypeKind.BYTE
+
+        when:
+        def steps = widenPrimitive.conversions(byteType, ctx).toList()
+
+        then:
+        1 * ctx.kind(byteType) >> TypeKind.BYTE
+        0 * _
 
         expect:
-        widenPrimitive.conversions(byteType, ctx).toList().empty
+        steps.empty
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {
