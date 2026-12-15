@@ -4,18 +4,13 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.annotation.processing.Filer
-import javax.annotation.processing.Messager
-import javax.annotation.processing.ProcessingEnvironment
 import javax.annotation.processing.RoundEnvironment
-import javax.lang.model.util.Elements
-import javax.lang.model.util.Types
 
 /**
- * {@link PercolateProcessor} seam, unit-tested directly: the lazy Dagger-component build in {@code steps()} and the
+ * {@link PercolateProcessor} seam, unit-tested directly: the lazy component build in {@code steps()} and the
  * final-round diagnostic flush in {@code postRound(..)} are exercised without an annotation-processing run. The
- * processing environment and the private {@code component} field are set through reflection so each branch of the
- * lazy-init and the {@code processingOver && component != null} guard is reached at the seam.
+ * component factory is injected as a closure, and the private {@code component} field is set through reflection so
+ * each branch of the lazy-init and the {@code processingOver && component != null} guard is reached at the seam.
  */
 @Tag('unit')
 class PercolateProcessorSpec extends Specification {
@@ -23,24 +18,24 @@ class PercolateProcessorSpec extends Specification {
     @Subject
     PercolateProcessor processor = new PercolateProcessor()
 
-    def 'steps builds the Dagger component on first call and reuses it thereafter'() {
-        ProcessingEnvironment env = Stub {
-            elementUtils >> Stub(Elements)
-            typeUtils >> Stub(Types)
-            messager >> Stub(Messager)
-            filer >> Stub(Filer)
-            options >> [:]
-        }
-        processor.init(env)
-        def first = processor.steps()
-        def cached = component()
-        def second = processor.steps()
+    def 'steps builds the component on first call and reuses it thereafter'() {
+        ProcessorComponent component = Mock()
+        MapperStep step = Mock()
+        def built = 0
+        def seam = new PercolateProcessor({ built++; component })
+
+        when:
+        def first = seam.steps()
+        def second = seam.steps()
+
+        then:
+        2 * component.mapperStep() >> step
+        0 * _
 
         expect:
-        cached != null
-        component().is(cached)
-        first.iterator().hasNext()
-        second.iterator().hasNext()
+        built == 1
+        first.toList() == [step]
+        second.toList() == [step]
     }
 
     def 'postRound on the final round flushes the deferred diagnostics'() {
@@ -81,12 +76,6 @@ class PercolateProcessorSpec extends Specification {
         then:
         1 * round.processingOver() >> true
         0 * _
-    }
-
-    private ProcessorComponent component() {
-        def field = PercolateProcessor.getDeclaredField('component')
-        field.accessible = true
-        field.get(processor) as ProcessorComponent
     }
 
     private void setField(final Class<?> owner, final String name, final value) {
