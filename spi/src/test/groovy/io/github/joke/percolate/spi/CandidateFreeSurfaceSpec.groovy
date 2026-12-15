@@ -31,7 +31,13 @@ class CandidateFreeSurfaceSpec extends Specification {
     }
 
     def 'the Demand producer contract exposes no candidates() accessor'() {
+        when:
+        def methods = ProduceDemand.methods
+
+        then:
+        0 * _
+
         expect:
-        ProduceDemand.methods.every { it.name != 'candidates' }
+        methods.every { it.name != 'candidates' }
     }
 }

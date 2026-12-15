@@ -58,10 +58,17 @@ class ChildScopeSpecSpec extends Specification {
         def same = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
         def other = new ChildScopeSpec(elementOut, Nullability.NON_NULL, elementIn, Nullability.NULLABLE)
 
+        when:
+        def equal = scope == same
+        def unequal = scope != other
+
+        then:
+        0 * _
+
         expect:
-        scope == same
+        equal
+        unequal
         scope.hashCode() == same.hashCode()
-        scope != other
         scope.toString().contains('NULLABLE')
     }
 }
