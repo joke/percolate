@@ -33,6 +33,9 @@ class OperationSpecSpec extends Specification {
         ports.clear()
 
         then:
+        0 * _
+
+        expect:
         spec.label == 'label'
         spec.codegen.is(codegen)
         spec.weight == 3
@@ -55,6 +58,9 @@ class OperationSpecSpec extends Specification {
         ports.clear()
 
         then:
+        0 * _
+
+        expect:
         spec.label == 'label'
         spec.codegen.is(codegen)
         spec.weight == 3
@@ -76,6 +82,9 @@ class OperationSpecSpec extends Specification {
         def spec = OperationSpec.callOf('label', codegen, 1, ports, outputType, Nullability.NON_NULL, callTarget)
 
         then:
+        0 * _
+
+        expect:
         spec.label == 'label'
         spec.codegen.is(codegen)
         spec.weight == 1
@@ -98,6 +107,9 @@ class OperationSpecSpec extends Specification {
         def spec = OperationSpec.mapping('map', codegen, 2, ports, outputType, Nullability.NON_NULL, child)
 
         then:
+        0 * _
+
+        expect:
         spec.label == 'map'
         spec.codegen.is(codegen)
         spec.weight == 2
@@ -123,6 +135,9 @@ class OperationSpecSpec extends Specification {
         inputs.clear()
 
         then:
+        0 * _
+
+        expect:
         spec.consumed == [input] as Set
         spec.label == original.label
         spec.codegen.is(original.codegen)
@@ -147,6 +162,9 @@ class OperationSpecSpec extends Specification {
         requests.clear()
 
         then:
+        0 * _
+
+        expect:
         spec.memberRequests == [request]
         spec.label == original.label
         spec.codegen.is(original.codegen)

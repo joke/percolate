@@ -54,6 +54,9 @@ class ConversionSpec extends Specification {
         def specs = new TestTwoWayConversion(stringType, booleanType, integerType).expand(demand(integerType), ctx)*.spec
 
         then:
+        0 * _
+
+        expect:
         specs.size() == 2
         specs*.label as Set == ['String→Integer', 'Boolean→Integer'] as Set
         specs.every { it.outputType.is(integerType) }

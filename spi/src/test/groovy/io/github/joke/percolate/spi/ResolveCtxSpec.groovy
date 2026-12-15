@@ -262,6 +262,9 @@ class ResolveCtxSpec extends Specification {
         def members = ctx.membersOf(memberFixtureElement).toList()
 
         then:
+        0 * _
+
+        expect:
         members.any { it.simpleName.contentEquals('field') }
         members.any { it.simpleName.contentEquals('toString') }
     }
