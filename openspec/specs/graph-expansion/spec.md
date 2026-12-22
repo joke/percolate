@@ -60,8 +60,8 @@ deduped child `Value` and let plan extraction prune by weight; it SHALL NOT sele
 `findFirst`/registration order.
 
 The walk SHALL run before the target's port binds, so each directive's leaf is an in-scope source the target
-binds to. A directive-bound target SHALL prefer the leaf descended for **its own** source path, preserving
-directive-preference over a same-typed sibling source.
+binds to. A directive-bound target SHALL bind only the leaf descended for **its own** source path, and never a
+same-typed sibling source (see "A demand draws only on its declared supply").
 
 #### Scenario: Each segment reads its parent type off the landed Value
 - **WHEN** descending `p.address.street`
@@ -133,8 +133,8 @@ Source-binding and grounding-by-match SHALL consume this declaration **uniformly
 
 - the in-scope source **types** offered to grounding SHALL include the declared input types, available
   **without** materialising any `Value`;
-- a `BY_TYPE` port whose `(type, nullness)` matches a declaration of the **scope's own** declarations SHALL be
-  fed by materialising that declaration as a `LEAF` source `Value` on demand, idempotent through the `Value`
+- a `BY_TYPE` port of a demand that draws on the scope inputs (see "A demand draws only on its declared supply"),
+  whose `(type, nullness)` matches a declaration of the **scope's own** declarations, SHALL be fed by materialising that declaration as a `LEAF` source `Value` on demand, idempotent through the `Value`
   dedup index. Visibility SHALL NOT widen type matching: an ancestor scope's `INHERITED` declaration is **not**
   a `BY_TYPE` candidate in a descendant scope;
 - a `BY_NAME` port SHALL be fed by the declaration of that name in the scope's own declarations, or failing
@@ -151,7 +151,7 @@ named self-call) and remains so — see "A method never calls itself on its own 
 
 #### Scenario: A matched input declaration is materialised on demand
 
-- **WHEN** a `BY_TYPE` port's `(type, nullness)` matches a scope input declaration and no in-scope source `Value` yet exists
+- **WHEN** a demand draws on the scope inputs, a `BY_TYPE` port's `(type, nullness)` matches a scope input declaration and no in-scope source `Value` yet exists
 - **THEN** the declaration is materialised as a `LEAF` source `Value` in that scope
 - **AND** a second match for the same declaration returns the same `Value` (dedup-idempotent)
 
@@ -172,11 +172,11 @@ named self-call) and remains so — see "A method never calls itself on its own 
 
 ### Requirement: A method never calls itself on its own whole parameter
 
-The engine SHALL refuse to land a self-call operation whose argument port binds to the calling method's **own parameter-root `Value`** — the whole, unchanged parameter (`this.m(src)`), which is always degenerate (runtime infinite recursion). A self-call on a **strict sub-part** of the parameter (an accessor result such as `src.getNext()`, or a container element) SHALL remain available, because structural recursion over a shrinking input terminates. The decision SHALL be made **per binding** at land time, not per scope or per site: at one target site the engine over-emits both bindings and the degenerate one is *strictly cheaper* (the parameter-root costs nothing, an accessor costs `ACCESS`), so over-emit + cost-prune alone cannot choose correctly — the binding must be refused outright.
+The engine SHALL refuse to land a self-call operation whose argument port binds to the calling method's **own parameter-root `Value`** — the whole, unchanged parameter (`this.m(src)`), which is always degenerate (runtime infinite recursion). It SHALL also refuse a self-call whose argument port binds to an **intermediate** value of a demand that draws on the whole parameter — a demand with no source path, or with a path that is only the parameter name — because such an argument rebuilds the parameter (`this.m(List.of(a))`) and does not shrink. An element scope SHALL inherit the supply of the demand that owns it. A self-call on a **strict sub-part** of the parameter (an accessor result such as `src.getNext()`, or a container element) SHALL remain available, because structural recursion over a shrinking input terminates. The decision SHALL be made **per binding** at land time, not per scope or per site: at one target site the engine over-emits both bindings and the degenerate one is *strictly cheaper* (the parameter-root costs nothing, an accessor costs `ACCESS`), so over-emit + cost-prune alone cannot choose correctly — the binding must be refused outright.
 
 The refusal SHALL be expressed through the engine's single admissibility mechanism (see `demand-constraints`), not through a bespoke guard collaborator, so that the engine has exactly one way to refuse a candidate.
 
-The engine SHALL recognise a self-call structurally by comparing the operation's **call target** (carried on its `OperationSpec`, see `expansion-strategy-spi`) against the current `MethodScope`'s method, matched by signature (name + resolved parameter types); it SHALL NOT infer identity from the spec's `label`. The refusal SHALL apply only when the receiver of the call target is the mapper itself, the call target is the scope's own method **and** the bound argument is that scope's parameter-root `Value`; it SHALL NOT apply to a container's per-element transform (a separate child scope), and delegation to a *different* method returning the same type SHALL remain available. There SHALL be no change to the `CallableMethods` / `ResolveCtx` SPI and no loss of strategy myopia.
+The engine SHALL recognise a self-call structurally by comparing the operation's **call target** (carried on its `OperationSpec`, see `expansion-strategy-spi`) against the current `MethodScope`'s method, matched by signature (name + resolved parameter types); it SHALL NOT infer identity from the spec's `label`. The refusal SHALL apply only when the receiver of the call target is the mapper itself, the call target is the scope's own method **and** the bound argument is that scope's parameter-root `Value` or such an intermediate; it SHALL NOT apply to an argument that is the container element itself, nor to an argument of a demand whose source path contains an accessor. A `BY_NAME` argument SHALL NOT take part in the decision. Delegation to a *different* method returning the same type SHALL remain available. There SHALL be no change to the `CallableMethods` / `ResolveCtx` SPI and no loss of strategy myopia.
 
 #### Scenario: A container-return method does not self-bridge
 - **WHEN** a method returning a container over a mapped element type is expanded and its own signature appears among the callable candidates
@@ -184,7 +184,7 @@ The engine SHALL recognise a self-call structurally by comparing the operation's
 
 #### Scenario: Structural recursion on a sub-part remains available
 - **WHEN** a method calls itself on an accessor result or a container element
-- **THEN** the operation lands, because the bound argument is not the scope's parameter-root `Value`
+- **THEN** the operation lands, because the bound argument is neither the scope's parameter-root `Value` nor an intermediate rebuilt from it
 
 #### Scenario: The refusal uses the one admissibility mechanism
 - **WHEN** the expansion collaborators are inspected
@@ -197,6 +197,22 @@ The engine SHALL recognise a self-call structurally by comparing the operation's
 #### Scenario: An inherited generic method does not call itself
 - **WHEN** a mapper inherits its only abstract method from a generic base type and no other producer exists
 - **THEN** the self-call on the whole parameter is refused
+
+#### Scenario: A rebuilt container is refused
+- **WHEN** a method maps `List<A>` to `List<B>` and no conversion from `A` to `B` exists
+- **THEN** the self-call on a new list around the element is refused, and the compilation fails
+
+#### Scenario: A valid plan wins over the refused self-call
+- **WHEN** a method maps `List<Optional<A>>` to `List<B>` and a conversion from `A` to `B` exists
+- **THEN** the generated code uses the conversion and contains no self-call
+
+#### Scenario: An unwrapped sub-part is accepted
+- **WHEN** a target is bound to an accessor path that gives an `Optional` of the parameter type
+- **THEN** the self-call on the unwrapped value lands
+
+#### Scenario: An ambient argument does not cause a refusal
+- **WHEN** a method with an `@Ambient` parameter calls itself on an accessor result and passes the ambient value on
+- **THEN** the self-call lands
 
 ### Requirement: All graph mutation flows through the Applier
 
@@ -482,7 +498,7 @@ Binding an Operation's port SHALL be a dispatch on the port's **declared axes** 
 - `SUBTARGET` — the distinct third case: the driver mints a `FREE` demand for a child `Value` at the child location (the parent target path extended by the port name) and enqueues it.
 - otherwise the **selector** decides what is looked for — `BY_TYPE` a matching in-scope source `Value`, `BY_NAME` the scope input published under the port's binding name (searching the requesting scope's own declarations, then the nearest ancestor's inherited ones) — and the **on-miss** rule decides what happens when nothing is found: `DECLINE` (the Operation does not apply; the port is never minted), `MINT` (a fresh `FREE` intermediate of the port's type and nullness is minted at the output location and enqueued), or `REQUIRE` (the candidate is refused and the engine records a reason in port vocabulary).
 
-The driver SHALL NOT perform candidate-match-or-synthesize matchmaking, and SHALL NOT reconstruct a port's mode by matching the port name against the demand's declared-children set — that set gates assembly **in the demand** (see "Assembly is gated by the declared-bindings goal spec") and SHALL NOT participate in the engine's binding path. Selecting among matching in-scope sources SHALL preserve directive-preference (see "Forward target-bound descent walks a directive path"): a directive-pinned source is preferred over a same-typed sibling. A port that no in-scope source and no strategy can produce remains unreachable by exhaustion (its Operation unreachable) — there is no special "no candidate ⇒ only a zero-port producer" guard, because "unsatisfied = no producer" already yields it.
+The driver SHALL NOT perform candidate-match-or-synthesize matchmaking, and SHALL NOT reconstruct a port's mode by matching the port name against the demand's declared-children set — that set gates assembly **in the demand** (see "Assembly is gated by the declared-bindings goal spec") and SHALL NOT participate in the engine's binding path. The in-scope sources that a `BY_TYPE` port can match are those of the demand's declared supply (see "A demand draws only on its declared supply"): a same-typed sibling is never a candidate. A port that no in-scope source and no strategy can produce remains unreachable by exhaustion (its Operation unreachable) — there is no special "no candidate ⇒ only a zero-port producer" guard, because "unsatisfied = no producer" already yields it.
 
 #### Scenario: Binding dispatches on the declared axes
 - **WHEN** the driver binds a `SUBTARGET` port, or a port whose selector and on-miss rule are `BY_TYPE`/`DECLINE`, `BY_TYPE`/`MINT` or `BY_NAME`/`REQUIRE`
@@ -609,3 +625,43 @@ offered.
 #### Scenario: A refusal for a method of a used type is positioned at the mapper
 - **WHEN** a candidate calls a method of a used type and its `REQUIRE` port cannot be sourced
 - **THEN** the refusal is positioned at the mapper type, and its message names the port and the binding name
+
+### Requirement: A demand draws only on its declared supply
+
+A `BY_TYPE` port SHALL match only the supply of its demand. A target with a declared source path SHALL use only the source of that path. A return value or a container element without a declared path SHALL use only the inputs of its scope. Each other target SHALL use no source. Cost and order SHALL NOT select a source outside this supply.
+
+#### Scenario: A sibling source has the demanded type
+- **WHEN** `a` is bound to a `String` source, `b` is bound to a source of type `A`, and a conversion from `A` to `String` exists
+- **THEN** `b` gets the converted value of its own source, in each order of the targets
+
+#### Scenario: No conversion exists for the declared source
+- **WHEN** the declared source of a target has no conversion to the target type, and a sibling source has that type
+- **THEN** the compilation fails with an error for this target
+
+#### Scenario: Another parameter has the demanded type
+- **WHEN** a target is bound to a path of one parameter, and another parameter has the target type
+- **THEN** the target does not use the other parameter
+
+#### Scenario: A constant next to a source of the same type
+- **WHEN** a target declares a `constant` and a sibling source has the target type
+- **THEN** the target gets the constant
+
+#### Scenario: A nested target is assembled
+- **WHEN** a binding declares the target `b.v`, and a sibling source has the type of `b`
+- **THEN** `b` is assembled from its declared children
+
+### Requirement: A nullable result does not satisfy a non-null demand
+
+The engine SHALL NOT use an operation with a declared result nullness of `NULLABLE` as a direct producer of a `NON_NULL` value. All other combinations SHALL be accepted, including `UNKNOWN` in either position. The rule SHALL use only the declared nullness, and it SHALL apply to each strategy.
+
+#### Scenario: A nullable result is not a direct producer
+- **WHEN** a strategy offers a `NULLABLE` result for a `NON_NULL` demand
+- **THEN** the operation is not a producer of the demanded value
+
+#### Scenario: A nullable demand accepts each result
+- **WHEN** a strategy offers a `NULLABLE` or a `NON_NULL` result for a `NULLABLE` demand
+- **THEN** the operation is a producer of the demanded value
+
+#### Scenario: Unknown nullness stays lenient
+- **WHEN** a result or a demand has the nullness `UNKNOWN`
+- **THEN** the operation is a producer of the demanded value

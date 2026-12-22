@@ -84,3 +84,15 @@ to the target type. It SHALL NOT emit a diagnostic itself.
 #### Scenario: A coercible default produces the coalesce and stamps its input
 - **WHEN** a binding declares a coercible `defaultValue` for a nullable source
 - **THEN** the crossing produces the coalesce operation and stamps the `defaultValue` input consumed
+
+### Requirement: A default applies to a nullable conversion result
+
+A `defaultValue` SHALL apply when a conversion of the bound source gives a `NULLABLE` result. An `Optional` source SHALL be coalesced only once.
+
+#### Scenario: A nullable conversion result falls back
+- **WHEN** a binding declares `defaultValue = "N/A"` and its conversion method returns `@Nullable String`
+- **THEN** the generated code applies `requireNonNullElse` to the result of the call, and no diagnostic is reported
+
+#### Scenario: An Optional source is coalesced once
+- **WHEN** a binding declares a default and its source is `Optional<String>`
+- **THEN** the generated code contains `orElse` and no `requireNonNullElse` for this binding
