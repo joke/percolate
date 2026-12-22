@@ -76,7 +76,7 @@ pluginManager.withPlugin('java') {
 
 pluginManager.withPlugin('io.freefair.lombok') {
     lombok {
-        version = '1.18.46'
+        version = '1.18.48'
     }
 }
 
@@ -172,7 +172,7 @@ pluginManager.withPlugin('pmd') {
         ruleSets = ['rulesets/java/joke-strict.xml']
     }
     dependencies {
-        pmd 'net.sourceforge.pmd:pmd-dist:7.26.0'
+        pmd 'net.sourceforge.pmd:pmd-dist:7.30.0'
         pmd 'io.github.joke.lint:pmd-rules:1.0.0-20261215.141713-18'
     }
 }
@@ -180,7 +180,7 @@ pluginManager.withPlugin('pmd') {
 pluginManager.withPlugin('net.ltgt.errorprone') {
     pluginManager.apply 'net.ltgt.nullaway'
     dependencies {
-        errorprone('com.google.errorprone:error_prone_core:2.49.0')
+        errorprone('com.google.errorprone:error_prone_core:2.54.0')
     }
     tasks.withType(JavaCompile).configureEach {
         options.errorprone {
@@ -191,7 +191,7 @@ pluginManager.withPlugin('net.ltgt.errorprone') {
 
 pluginManager.withPlugin('net.ltgt.nullaway') {
     dependencies {
-        errorprone('com.uber.nullaway:nullaway:0.13.4')
+        errorprone('com.uber.nullaway:nullaway:0.14.4')
     }
     tasks.withType(JavaCompile).configureEach {
         options.errorprone {
