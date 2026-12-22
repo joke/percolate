@@ -117,6 +117,11 @@ pitest {
     testStrengthThreshold = 92
 }
 
+// The shaded jar is the published one. Without a classifier of its own, the plain jar overwrites it.
+tasks.named('jar') {
+    archiveClassifier.set('plain')
+}
+
 tasks.named('shadowJar') {
     archiveClassifier.set('')
     configurations.set([project.configurations.shaded])
