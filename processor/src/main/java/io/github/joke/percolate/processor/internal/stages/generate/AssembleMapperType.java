@@ -52,6 +52,7 @@ public final class AssembleMapperType {
                 elements.getPackageOf(mapperType).getQualifiedName().toString();
 
         final var typeBuilder = classBuilder(simpleName)
+                .addOriginatingElement(mapperType)
                 .addModifiers(decisions.publicModifiers(options.isClassesFinal()))
                 .addAnnotation(generatedAnnotation())
                 .addAnnotations(annotations(model.typeAnnotations()))
