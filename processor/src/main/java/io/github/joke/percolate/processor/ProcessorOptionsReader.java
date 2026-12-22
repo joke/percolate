@@ -90,7 +90,8 @@ public class ProcessorOptionsReader {
     // never-fail-the-round rule every other value-typed option follows.
     @VisibleForTesting
     MemberVisibility helpersVisibility(final Map<String, String> options) {
-        final var wanted = options.getOrDefault(HELPERS_VISIBILITY, "").toLowerCase(ROOT);
+        final var wanted =
+                requireNonNullElse(options.get(HELPERS_VISIBILITY), "").toLowerCase(ROOT);
         return stream(MemberVisibility.values())
                 .filter(candidate -> candidate.token().equals(wanted))
                 .findFirst()
