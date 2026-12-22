@@ -92,7 +92,7 @@ If a mapper uses itself, directly or through other mappers, the processor SHALL 
 
 ### Requirement: A used type that is not usable is a compile error
 
-The processor SHALL report an error at the `uses` declaration if a used type is not a class or an interface, declares type parameters, or is not accessible from the package of the mapper. The message SHALL name the type and the cause. The processor SHALL NOT write a source file for that mapper.
+The processor SHALL report an error at the `uses` declaration if a used type is not a class or an interface, or declares type parameters. The message SHALL name the type and the cause. A used type that is not accessible from the package of the mapper SHALL also fail the compilation: `javac` rejects the class literal in the declaration, so percolate reports no error of its own. In each case the processor SHALL NOT write a source file for that mapper.
 
 #### Scenario: Primitive type
 - **WHEN** a mapper declares `uses = int.class`
@@ -101,6 +101,10 @@ The processor SHALL report an error at the `uses` declaration if a used type is 
 #### Scenario: Generic type
 - **WHEN** a mapper declares `uses = BaseMapper.class` and `BaseMapper` has type parameters
 - **THEN** compilation fails with an error that names `BaseMapper`
+
+#### Scenario: Type that is not accessible
+- **WHEN** a mapper declares a package-private class of a different package in `uses`
+- **THEN** compilation fails with an error from `javac` that names the class
 
 ### Requirement: Each declared used type is a dependency
 

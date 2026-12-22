@@ -45,10 +45,10 @@ For every `@Mapper`-annotated interface (or abstract class) `<Name>` for which `
 - **Modifier**: `final` **iff** the `-Apercolate.classes.final` compiler option is `true`; absent by default. (Default changed: previously the class was unconditionally `final`.)
 - **Annotations**: `@javax.annotation.processing.Generated("io.github.joke.percolate")`, followed by the class annotations of the selected component model (see the `component-models` capability). With the `default` model, `@Generated` is the only annotation.
 - **Supertype clause**: `implements <Name>` (or `extends <Name>` if the `@Mapper` is an abstract class — slice-1 fixtures use interfaces).
-- **Constructor**: exactly one `public` constructor. In slice 1 the constructor has an empty parameter list and an empty body. Future slices may add constructor parameters (one per nested-mapper dependency) without altering visibility, name, or count. The constructor carries the constructor annotations of the selected component model, and no other annotation.
+- **Constructor**: a mapper without used types has exactly one `public` constructor, with an empty parameter list and an empty body. A mapper with used types has one `public` constructor with one parameter for each used type, in the order of `uses`, that assigns each parameter to its field. With the `default` component model, such a mapper also has a `public` constructor without parameters (see the `component-models` capability). A constructor carries the constructor annotations of the selected component model, and no other annotation. Its parameters are `final` iff `-Apercolate.parameters.final` is `true`.
 - **Methods**: one `@Override`-annotated `public` method per abstract method discovered in the source `<Name>`, with the same signature (return type, parameter types and names) as the abstract method, additionally `final` iff `-Apercolate.methods.final` is `true`, and with each parameter additionally `final` iff `-Apercolate.parameters.final` is `true`.
 
-The class SHALL declare no nested types and no instance fields. It MAY declare `private static final` fields **only** as strategy-requested hoisted members (see the member-hoisting requirement); a mapper whose strategies request no members SHALL declare no fields. Imports SHALL be managed by JavaPoet — no fully-qualified class references SHALL appear in the rendered source for any type that can be imported.
+The class SHALL declare no nested types. It SHALL declare one `private final` instance field for each used type, and no other instance field. It MAY declare `private static final` fields **only** as strategy-requested hoisted members (see the member-hoisting requirement). The name of a used-type field SHALL NOT conflict with the name of a hoisted member. A mapper without used types whose strategies request no members SHALL declare no fields. Imports SHALL be managed by JavaPoet — no fully-qualified class references SHALL appear in the rendered source for any type that can be imported.
 
 #### Scenario: Generated class for a trivial mapper with no finality options set
 
@@ -93,6 +93,17 @@ The class SHALL declare no nested types and no instance fields. It MAY declare `
 - **THEN** the generated type carries `@Generated("io.github.joke.percolate")` followed by `@Singleton`
 - **AND** its one public no-arg constructor carries `@Inject`
 - **AND** the methods and fields are the same as without the option
+
+#### Scenario: A used type gives a field and a constructor parameter
+
+- **WHEN** the processor runs against `@Mapper(uses = CustomerMapper.class) interface OrderMapper` with `-Apercolate.component.model=jakarta`
+- **THEN** the generated type declares the field `private final CustomerMapper customerMapper`
+- **AND** its only constructor is `public`, has the parameter `CustomerMapper customerMapper`, and assigns it to the field
+
+#### Scenario: Two used types have the same simple name
+
+- **WHEN** a mapper uses `a.CustomerMapper` and `b.CustomerMapper`
+- **THEN** the two fields have different names, and the generated class compiles
 
 ### Requirement: Strategy-requested class members are hoisted and deduplicated
 
