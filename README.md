@@ -34,6 +34,8 @@ manual.
   nested mapper calls without adding it to every source's shape.
 - **Reactive containers** — map `Flux`/`Mono` pipelines directly, or bridge a reactive source into a
   blocking mapper, via the optional `reactor` / `reactor-blocking` modules.
+- **Dependency injection** — `-Apercolate.component.model` annotates the generated mapper for Spring,
+  Jakarta or `javax` inject, or CDI.
 - **Compile-time switches** — tune the generated code style (final locals/parameters, `var`, nullable
   annotations, doc tags, switch style) through processor options.
 - **Extensible SPI** — teach percolate new conversions by writing custom strategies.
