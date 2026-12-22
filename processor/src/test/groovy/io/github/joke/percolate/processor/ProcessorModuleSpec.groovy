@@ -16,6 +16,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jak
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
@@ -202,13 +203,14 @@ class ProcessorModuleSpec extends Specification {
         DumpPlanStage dumpPlan = Mock()
         ValidateOptionConsumptionStage optionConsumption = Mock()
         RealisationDiagnosticsStage realisation = Mock()
+        ValidateMethodCyclesStage methodCycles = Mock()
         GenerateStage generate = Mock()
 
         when:
         def stages = ProcessorModule.stages(
                 [discoverA, discoverB], noDuplicateTargets, sourceParameters, expand,
                 dumpFullGraph, dumpTransforms, dumpPlan, optionConsumption,
-                realisation, generate)
+                realisation, methodCycles, generate)
 
         then:
         0 * _
@@ -218,7 +220,7 @@ class ProcessorModuleSpec extends Specification {
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
                 expand,
-                optionConsumption, realisation,
+                optionConsumption, realisation, methodCycles,
                 dumpFullGraph, dumpTransforms, dumpPlan,
                 generate
         ]

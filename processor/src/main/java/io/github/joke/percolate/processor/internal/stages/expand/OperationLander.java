@@ -39,7 +39,8 @@ final class OperationLander {
                                 child.getElementOut(),
                                 child.getElementOutNullness())),
                 spec.getConsumed(),
-                spec.getMemberRequests()));
+                spec.getMemberRequests(),
+                spec.getCallTarget()));
     }
 
     // Applies delta, landing its Operation vertex and port/output edges atomically.

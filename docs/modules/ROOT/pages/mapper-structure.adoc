@@ -94,6 +94,32 @@ include::example$multiparameter/SubTargetMapper.java[tag=subtarget-mapper]
 include::example$multiparameter/SubTargetMapper.java[tag=subtarget-model]
 ----
 
+== Recursion
+
+A generated method can call itself, or another generated method, on a **part** of its source. Thus you can map a
+tree with one method:
+
+[source,java]
+----
+@Map(target = "name", source = "category.name")
+@Map(target = "children", source = "category.children")
+CategoryView map(Category category);
+----
+
+The path `category.children` reads a part of the source, so each call gets a smaller input and the recursion ends.
+If the data itself contains a cycle, for example a child that refers to its parent, the recursion does not end.
+
+A call that passes the **whole** source on never ends, and percolate does not generate it. If no other plan exists,
+the mapper does not compile:
+
+[source,java]
+----
+List<View> all(List<Item> items); // calls one(item) for each item
+List<View> one(Item item);        // calls all(List.of(item))
+----
+
+To correct this, add a method that converts the element, for example `View map(Item item)`.
+
 == Abstract classes
 
 A `@Mapper` type can be an abstract class instead of an interface. Discovery and generation work the same

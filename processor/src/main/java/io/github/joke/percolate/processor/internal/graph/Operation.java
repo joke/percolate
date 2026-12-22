@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.graph;
 import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.MemberRequest;
+import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Port;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,7 @@ public final class Operation implements GraphVertex {
     private final Optional<ChildScope> childScope;
     private final Set<DirectiveInput> consumed;
     private final List<MemberRequest> memberRequests;
+    private final Optional<MethodCandidate> callTarget;
 
     @SuppressWarnings("PMD.ExcessiveParameterList")
     Operation(
@@ -46,7 +48,8 @@ public final class Operation implements GraphVertex {
             final Scope scope,
             final boolean ownsChildScope,
             final Set<DirectiveInput> consumed,
-            final List<MemberRequest> memberRequests) {
+            final List<MemberRequest> memberRequests,
+            final Optional<MethodCandidate> callTarget) {
         this.seq = seq;
         this.label = label;
         this.codegen = codegen;
@@ -57,6 +60,7 @@ public final class Operation implements GraphVertex {
         this.childScope = ownsChildScope ? Optional.of(new ChildScope(this, scope)) : Optional.empty();
         this.consumed = Set.copyOf(consumed);
         this.memberRequests = List.copyOf(memberRequests);
+        this.callTarget = callTarget;
     }
 
     @Override

@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
+import io.github.joke.percolate.processor.internal.graph.ChildScope;
 import io.github.joke.percolate.processor.internal.graph.Location;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Operation;
@@ -183,6 +184,24 @@ public final class ExpandStage implements Stage {
                     .map(ports -> operationLander.landOperation(spec, ports, operationLander.outputOf(output)));
         }
 
+        // The self-call rule for a demand of a method scope: a source path without an accessor (none, or only the
+        // parameter name) draws on the whole parameter.
+        @VisibleForTesting
+        SelfCallConstraint selfCallConstraint(final Value demand) {
+            final var wholeParameter = targetProducer.pinnedSourcePath(demand).size() <= 1;
+            return new SelfCallConstraint(resolveCtx, demand.getScope(), wholeParameter);
+        }
+
+        // The method-scope demand that output serves: an element scope draws on the supply of the demand that owns it.
+        @VisibleForTesting
+        Value rootDemand(final Value output) {
+            if (!(output.getScope() instanceof ChildScope)) {
+                return output;
+            }
+            final var owner = ((ChildScope) output.getScope()).getOwner();
+            return rootDemand(graph.outputOf(owner).orElseThrow());
+        }
+
         // Applies every constraint bearing on output's demand — the engine's own self-call rule plus whatever a reader
         // attached — as a conjunction, recording each refusal on output's inadmissible list (design D2). There is
         // exactly one admissibility mechanism: this method, not a second bespoke guard.
@@ -192,7 +211,7 @@ public final class ExpandStage implements Stage {
                     .map(binding -> new BoundPort(binding.getPort(), binding.getSource()))
                     .collect(toUnmodifiableList());
             final var constraints = Stream.concat(
-                            Stream.of(new SelfCallConstraint(resolveCtx, output.getScope())),
+                            Stream.of(selfCallConstraint(rootDemand(output))),
                             targetProducer.constraintsFor(output).stream())
                     .collect(toUnmodifiableList());
             final var refusals = constraints.stream()

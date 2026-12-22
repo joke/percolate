@@ -139,10 +139,10 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def zone = zoneInput()
         // cheap winner: consumes nothing
         def cheap = graph.apply(new AddOperation('cheap', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [], output, Optional.empty(), [] as Set, []))
+                false, [], output, Optional.empty(), [] as Set, [], Optional.empty()))
         // expensive loser: would have consumed zone, but costs more so never wins
         graph.apply(new AddOperation('expensive', { CodeBlock.of('x') } as OperationCodegen,
-                Weights.STEP * 100, false, [], output, Optional.empty(), [zone] as Set, []))
+                Weights.STEP * 100, false, [], output, Optional.empty(), [zone] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(cheap).get())
         def ctx = context(graph, '', zone)
 
@@ -164,7 +164,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def spokeInput = new AddValue(scope, source('in'), STRING, Nullability.NON_NULL)
         def bridge = graph.apply(new AddOperation('bridge', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
                 false, [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), spokeInput)],
-                bridgeOutput, Optional.empty(), [zone] as Set, []))
+                bridgeOutput, Optional.empty(), [zone] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(bridge).get())
         def ctx = context(graph, '', zone)
 
@@ -183,11 +183,11 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def zone = zoneInput()
         def midOut = new AddValue(scope, new TargetLocation(new TargetPath(['mid'])), STRING, Nullability.NON_NULL)
         graph.apply(new AddOperation('mid', { CodeBlock.of('m') } as OperationCodegen, Weights.STEP,
-                false, [], midOut, Optional.empty(), [zone] as Set, []))
+                false, [], midOut, Optional.empty(), [zone] as Set, [], Optional.empty()))
         def rootOp = graph.apply(new AddOperation('assemble', { CodeBlock.of('r') } as OperationCodegen, Weights.STEP,
                 false, [new PortBinding(new Port('a', STRING, Nullability.NON_NULL), midOut),
                         new PortBinding(new Port('b', STRING, Nullability.NON_NULL), midOut)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, []))
+                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(rootOp).get())
         def ctx = context(graph, '', zone)
 
@@ -206,10 +206,10 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def zone = zoneInput()
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
         graph.apply(new AddOperation('child', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP,
-                false, [], child, Optional.empty(), [zone] as Set, []))
+                false, [], child, Optional.empty(), [zone] as Set, [], Optional.empty()))
         def rootOp = graph.apply(new AddOperation('build', { CodeBlock.of('build') } as OperationCodegen, Weights.STEP,
                 false, [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), child)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, []))
+                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(rootOp).get())
         def ctx = context(graph, 'x', zone)
 
@@ -229,7 +229,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['y'])), STRING, Nullability.NON_NULL)
         def op = graph.apply(new AddOperation('build', { CodeBlock.of('build') } as OperationCodegen, Weights.STEP,
                 false, [new PortBinding(new Port('y', STRING, Nullability.NON_NULL), child)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, []))
+                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(op).get())
         def ctx = context(graph, 'x', zoneInput())
 
@@ -291,7 +291,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
 
     private void landOp(final MapperGraph graph, final String label, final int weight, final Set<DirectiveInput> consumed) {
         def op = graph.apply(new AddOperation(label, { CodeBlock.of('x') } as OperationCodegen, weight, false, [],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), consumed, []))
+                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), consumed, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(op).get())
     }
 

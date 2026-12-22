@@ -90,7 +90,8 @@ public final class MapperGraph {
                 output.getScope(),
                 delta.getChildScope().isPresent(),
                 delta.getConsumed(),
-                delta.getMemberRequests());
+                delta.getMemberRequests(),
+                delta.getCallTarget());
         bipartite.addVertex(operation);
         delta.getChildScope().ifPresent(decl -> initChildScope(operation, decl));
         addDep(operation, output, Dep.output());

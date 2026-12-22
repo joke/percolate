@@ -217,7 +217,7 @@ class ExtractedPlanSpec extends Specification {
         graph.apply(new AddOperation('map', Stub(Codegen), 0, false,
                 [new PortBinding(new Port('p0', param.type.get(), param.nullness.get()), av(param))],
                 av(root),
-                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)), [] as Set, []))
+                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)), [] as Set, [], Optional.empty()))
 
         when:
         final var plan = extract()
@@ -258,7 +258,7 @@ class ExtractedPlanSpec extends Specification {
         final var ports = (0..<portSources.size()).collect { i ->
             new PortBinding(new Port('p' + i, portSources[i].type.get(), portSources[i].nullness.get()), av(portSources[i]))
         }
-        graph.apply(new AddOperation('op', Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, []))
+        graph.apply(new AddOperation('op', Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     /** Mints an intermediate target Value of {@code type} produced with {@code weight} from {@code portSources}. */

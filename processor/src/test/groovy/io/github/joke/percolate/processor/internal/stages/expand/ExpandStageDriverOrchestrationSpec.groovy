@@ -66,6 +66,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.loc >> loc
         output.scope >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
+        1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> []
         1 * operationLander.outputOf(output) >> outputAddValue
         1 * operationLander.landOperation(spec, ports, outputAddValue) >> landed
@@ -113,6 +114,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.loc >> loc
         output.scope >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
+        1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> [refuses]
         1 * output.addInadmissible(new Refusal(refusal.subject, refusal.message))
         0 * _
@@ -141,6 +143,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.loc >> loc
         output.scope >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
+        1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> [refusesFirst, refusesSecond]
         1 * output.addInadmissible(new Refusal(first.subject, first.message))
         1 * output.addInadmissible(new Refusal(second.subject, second.message))
@@ -148,6 +151,76 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         expect:
         result.empty
+    }
+
+    // ---- the self-call rule: which demand it judges ----------------------------------------------------------
+
+    def 'selfCallConstraint draws on the whole parameter unless the source path has an accessor (#path)'() {
+        def driver = driver()
+        Value demand = Mock()
+        Scope scope = Mock()
+
+        when:
+        def constraint = driver.selfCallConstraint(demand)
+
+        then:
+        1 * targetProducer.pinnedSourcePath(demand) >> path
+        1 * demand.scope >> scope
+        0 * _
+
+        expect:
+        constraint.wholeParameter == wholeParameter
+        constraint.scope.is(scope)
+
+        where:
+        path             | wholeParameter
+        []               | true
+        ['node']         | true
+        ['node', 'next'] | false
+    }
+
+    def 'rootDemand is the output itself in a method scope'() {
+        def driver = driver()
+        Value output = Mock()
+        Scope scope = Mock()
+
+        when:
+        def root = driver.rootDemand(output)
+
+        then:
+        1 * output.scope >> scope
+        0 * _
+
+        expect:
+        root.is(output)
+    }
+
+    def 'rootDemand climbs nested element scopes to the demand that owns them'() {
+        def driver = driver()
+        Value inner = Mock()
+        Value middle = Mock()
+        Value outer = Mock()
+        ChildScope innerScope = Mock()
+        ChildScope middleScope = Mock()
+        Scope methodScope = Mock()
+        Operation innerOwner = Mock()
+        Operation middleOwner = Mock()
+
+        when:
+        def root = driver.rootDemand(inner)
+
+        then:
+        inner.scope >> innerScope
+        middle.scope >> middleScope
+        outer.scope >> methodScope
+        1 * innerScope.owner >> innerOwner
+        1 * graph.outputOf(innerOwner) >> Optional.of(middle)
+        1 * middleScope.owner >> middleOwner
+        1 * graph.outputOf(middleOwner) >> Optional.of(outer)
+        0 * _
+
+        expect:
+        root.is(outer)
     }
 
     // ---- expandValue: FREE dispatch, produce + pinnedSource, land each spec, enqueue follow-ups --------------------
@@ -191,7 +264,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        1 * targetProducer.pinnedSourcePath(value) >> ['person']
+        2 * targetProducer.pinnedSourcePath(value) >> ['person']
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value) >> [spec]
@@ -227,7 +300,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        1 * targetProducer.pinnedSourcePath(value) >> []
+        2 * targetProducer.pinnedSourcePath(value) >> []
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]

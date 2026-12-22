@@ -11,12 +11,16 @@ import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.ChildScopeSpec
 import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.ExecutableElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -46,7 +50,7 @@ class OperationLanderSpec extends Specification {
         def result = lander.landOperation(spec, ports, output)
 
         then:
-        1 * applier.apply(graph, new AddOperation('copy', codegen, 3, false, ports, output, Optional.empty(), [] as Set, [])) >> landed
+        1 * applier.apply(graph, new AddOperation('copy', codegen, 3, false, ports, output, Optional.empty(), [] as Set, [], Optional.empty())) >> landed
         0 * _
 
         expect:
@@ -63,7 +67,7 @@ class OperationLanderSpec extends Specification {
         def result = lander.landOperation(spec, ports, output)
 
         then:
-        1 * applier.apply(graph, new AddOperation('firstOrThrow', codegen, 2, true, ports, output, Optional.empty(), [] as Set, [])) >> landed
+        1 * applier.apply(graph, new AddOperation('firstOrThrow', codegen, 2, true, ports, output, Optional.empty(), [] as Set, [], Optional.empty())) >> landed
         0 * _
 
         expect:
@@ -79,7 +83,7 @@ class OperationLanderSpec extends Specification {
         def spec = OperationSpec.mapping('map', codegen, 5, [port], outputType, Nullability.NON_NULL, child)
         def output = new AddValue(Mock(Scope), Mock(Location), outputType, Nullability.NON_NULL)
         def expectedDelta = new AddOperation('map', codegen, 5, false, ports, output,
-                Optional.of(new ChildScopeDecl(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)), [] as Set, [])
+                Optional.of(new ChildScopeDecl(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)), [] as Set, [], Optional.empty())
 
         when:
         def result = lander.landOperation(spec, ports, output)
@@ -92,8 +96,26 @@ class OperationLanderSpec extends Specification {
         result.is(landed)
     }
 
+    def 'landOperation passes the call target of the spec on'() {
+        def callTarget = new MethodCandidate(new ResolvedMethod(Mock(ExecutableElement), outputType, [], []), ThisReceiver.INSTANCE)
+        def spec = OperationSpec.callOf('map', codegen, 1, [], outputType, Nullability.NON_NULL, callTarget)
+        def output = new AddValue(Mock(Scope), Mock(Location), outputType, Nullability.NON_NULL)
+        def expectedDelta = new AddOperation(
+                'map', codegen, 1, false, [], output, Optional.empty(), [] as Set, [], Optional.of(callTarget))
+
+        when:
+        def result = lander.landOperation(spec, [], output)
+
+        then:
+        1 * applier.apply(graph, expectedDelta) >> landed
+        0 * _
+
+        expect:
+        result.is(landed)
+    }
+
     def 'apply delegates the delta to the injected Applier'() {
-        def delta = new AddOperation('x', codegen, 1, false, [], new AddValue(Mock(Scope), Mock(Location), outputType, Nullability.NON_NULL), Optional.empty(), [] as Set, [])
+        def delta = new AddOperation('x', codegen, 1, false, [], new AddValue(Mock(Scope), Mock(Location), outputType, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty())
 
         when:
         def result = lander.apply(delta)

@@ -19,6 +19,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jak
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel;
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage;
@@ -187,6 +188,7 @@ public final class ProcessorModule {
             final DumpPlanStage dumpPlan,
             final ValidateOptionConsumptionStage validateOptionConsumption,
             final RealisationDiagnosticsStage realisationDiagnostics,
+            final ValidateMethodCyclesStage validateMethodCycles,
             final GenerateStage generateStage) {
         return concat(
                         discoverStages.stream(),
@@ -198,6 +200,7 @@ public final class ProcessorModule {
                                 // generate) so they can skip a deferred round and write each artifact once.
                                 validateOptionConsumption,
                                 realisationDiagnostics,
+                                validateMethodCycles,
                                 dumpFullGraph,
                                 dumpTransforms,
                                 dumpPlan,

@@ -1,0 +1,67 @@
+package io.github.joke.percolate.reactor
+
+import com.google.testing.compile.Compilation
+import io.github.joke.percolate.test.PercolateCompiler
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.tools.JavaFileObject
+
+/** A reactive mapper method never calls itself, or another one, on a publisher rebuilt from its own elements. */
+@Tag('integration')
+class ReactorSelfCallSpec extends Specification {
+
+    private static final JavaFileObject TYPES = PercolateCompiler.source(
+            'examples.Types',
+            'package examples;',
+            'import org.jspecify.annotations.NullMarked;',
+            '@NullMarked',
+            'public final class Types {',
+            '    public static final class A {}',
+            '    public static final class B {}',
+            '}')
+
+    def 'a Flux without a conversion of its elements is an error that names the missing conversion'() {
+        when:
+        def messages = errors('Flux<B> map(Flux<A> source);')
+
+        then:
+        0 * _
+
+        expect:
+        messages.any { it.contains('examples.Types.B') }
+        !messages.any { it.contains('self-call') }
+    }
+
+    def 'a Flux and a Mono method that call each other are one error that names both'() {
+        when:
+        def messages = errors('Flux<B> many(Flux<A> source);', 'Mono<B> single(Mono<A> source);')
+
+        then:
+        0 * _
+
+        expect:
+        messages.count { it.contains('call each other') } == 1
+        messages.any {
+            it.startsWith('many(reactor.core.publisher.Flux<examples.Types.A>), ' +
+                    'single(reactor.core.publisher.Mono<examples.Types.A>) call each other')
+        }
+    }
+
+    private List<String> errors(final String... members) {
+        Compilation compilation = PercolateCompiler.compile(TYPES, PercolateCompiler.source(
+                'examples.M',
+                'package examples;',
+                'import examples.Types.*;',
+                'import io.github.joke.percolate.Mapper;',
+                'import org.jspecify.annotations.NullMarked;',
+                'import reactor.core.publisher.Flux;',
+                'import reactor.core.publisher.Mono;',
+                '@NullMarked',
+                '@Mapper',
+                'public interface M {',
+                *members,
+                '}'))
+        compilation.errors()*.getMessage(null)
+    }
+}
