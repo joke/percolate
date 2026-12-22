@@ -583,8 +583,8 @@ reachable by plan extraction. The engine SHALL emit no diagnostic during expansi
 The engine SHALL refuse the candidate and record a refusal naming the port, the binding name, and (for a type
 mismatch) both types, when a port declares on-miss `REQUIRE` and no feeding `Value` can be sourced — because the
 binding name is not published in scope, or the published binding's type is not assignable to the port's declared
-type. The refusal SHALL be positioned at the operation's call target when it carries one, else at the mapper
-type.
+type. The refusal SHALL be positioned at the operation's call target when it carries one whose receiver is the mapper
+itself, else at the mapper type.
 
 The message SHALL be written in port vocabulary and SHALL name no annotation, strategy, or feature. The engine
 SHALL NOT re-derive which candidates a strategy considered: it reports only about specs a strategy actually
@@ -605,3 +605,7 @@ offered.
 #### Scenario: The message names no feature
 - **WHEN** a `REQUIRE`-port refusal message is inspected
 - **THEN** it names the port, the binding name and the types, and mentions no annotation or strategy
+
+#### Scenario: A refusal for a method of a used type is positioned at the mapper
+- **WHEN** a candidate calls a method of a used type and its `REQUIRE` port cannot be sourced
+- **THEN** the refusal is positioned at the mapper type, and its message names the port and the binding name
