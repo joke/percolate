@@ -63,8 +63,7 @@ class PortSourceResolverSpec extends Specification {
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
-        1 * output.getScope() >> scope
-        1 * sourceCandidates.matchingSource(scope, port, null) >> matched
+        1 * sourceCandidates.matchingSource(output, port, null) >> matched
         1 * operationLander.reuse(matched) >> reused
         0 * _
 
@@ -79,8 +78,7 @@ class PortSourceResolverSpec extends Specification {
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
-        1 * output.getScope() >> scope
-        1 * sourceCandidates.matchingSource(scope, port, null) >> null
+        1 * sourceCandidates.matchingSource(output, port, null) >> null
         0 * _
 
         expect:
@@ -95,8 +93,8 @@ class PortSourceResolverSpec extends Specification {
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
-        2 * output.getScope() >> scope
-        1 * sourceCandidates.matchingSource(scope, port, null) >> null
+        1 * output.getScope() >> scope
+        1 * sourceCandidates.matchingSource(output, port, null) >> null
         1 * output.loc >> outputLoc
         0 * _
 
@@ -169,7 +167,7 @@ class PortSourceResolverSpec extends Specification {
         result == null
     }
 
-    def 'a pinned source is passed through to SourceCandidates ranking'() {
+    def 'a pinned source is passed through to SourceCandidates'() {
         def port = new Port('src', portType, Nullability.NON_NULL)
         Value pinned = Mock()
         Value matched = Mock()
@@ -179,8 +177,7 @@ class PortSourceResolverSpec extends Specification {
         def result = resolver.sourceForPort(output, 'root', port, pinned, spec)
 
         then:
-        1 * output.getScope() >> scope
-        1 * sourceCandidates.matchingSource(scope, port, pinned) >> matched
+        1 * sourceCandidates.matchingSource(output, port, pinned) >> matched
         1 * operationLander.reuse(matched) >> reused
         0 * _
 

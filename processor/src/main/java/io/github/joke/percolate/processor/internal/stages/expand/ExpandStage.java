@@ -41,9 +41,9 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // routing branch.
 //
 // A landed Operation's ports are bound and re-demanded uniformly: a port named after a declared child becomes a
-// deeper child-target demand; any other port reuses an in-scope source Value of the port's type and
-// (assignment- compatible) nullness — preferring the directive-pinned source so a same-typed sibling can never
-// shadow it — or, when none exists, a fresh intermediate at the output location that is itself re-demanded (a
+// deeper child-target demand; any other port reuses a source Value of the port's type and
+// (assignment- compatible) nullness from the demand's declared supply — its own directive-pinned source, never a
+// same-typed sibling — or, when none exists, a fresh intermediate at the output location that is itself re-demanded (a
 // multi-hop conversion) and left unreachable if nothing produces it. A directive's source path is materialised
 // by forward, target-bound descent when its FREE target is resolved (pinnedSource): the scope-input root LEAF
 // is created, then each further segment's accessor (a descend strategy match) is landed against the type of the
