@@ -3,6 +3,8 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.lib.javapoet.AnnotationSpec;
 import io.github.joke.percolate.lib.javapoet.ClassName;
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.FieldSpec;
 import io.github.joke.percolate.lib.javapoet.JavaFile;
 import io.github.joke.percolate.lib.javapoet.MethodSpec;
 import io.github.joke.percolate.lib.javapoet.ParameterSpec;
@@ -10,6 +12,7 @@ import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
+import io.github.joke.percolate.processor.model.UsedType;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.util.List;
@@ -22,11 +25,14 @@ import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.constructorBuilder;
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.methodBuilder;
 import static io.github.joke.percolate.lib.javapoet.TypeSpec.classBuilder;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static javax.lang.model.element.Modifier.FINAL;
+import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
 // Assembles and writes the generated mapper implementation via JavaPoet and the Filer. The thin
@@ -48,7 +54,8 @@ public final class AssembleMapperType {
     void assemble(final MapperContext ctx, final MethodBodies methodBodies, final ComponentModel model)
             throws IOException {
         final var mapperType = ctx.getMapperType();
-        final var simpleName = mapperType.getSimpleName() + "Impl";
+        final var simpleName = decisions.implementationName(mapperType.getSimpleName());
+        final var usedTypes = ctx.getUsedTypes();
         final var packageName =
                 elements.getPackageOf(mapperType).getQualifiedName().toString();
 
@@ -57,9 +64,10 @@ public final class AssembleMapperType {
                 .addModifiers(decisions.publicModifiers(options.isClassesFinal()))
                 .addAnnotation(generatedAnnotation())
                 .addAnnotations(annotations(model.typeAnnotations()))
+                .addFields(usedTypes.stream().map(this::usedField).collect(toUnmodifiableList()))
                 .addFields(methodBodies.getMembers())
                 .addMethods(methodBodies.getMemberMethods())
-                .addMethod(emptyPublicConstructor(model));
+                .addMethods(constructors(model, usedTypes));
 
         if (decisions.isInterface(mapperType.getKind())) {
             typeBuilder.addSuperinterface(ClassName.get(mapperType));
@@ -80,11 +88,56 @@ public final class AssembleMapperType {
     }
 
     @VisibleForTesting
-    MethodSpec emptyPublicConstructor(final ComponentModel model) {
+    FieldSpec usedField(final UsedType used) {
+        return FieldSpec.builder(TypeName.get(used.getType().asType()), used.getFieldName(), PRIVATE, FINAL)
+                .build();
+    }
+
+    @VisibleForTesting
+    List<MethodSpec> constructors(final ComponentModel model, final List<UsedType> usedTypes) {
+        final var taking = publicConstructor(model, usedTypes);
+        return model.createsUsedTypes() && !usedTypes.isEmpty()
+                ? List.of(creatingConstructor(model, usedTypes), taking)
+                : List.of(taking);
+    }
+
+    // The one constructor of every model: it takes each used type, so without used types it is empty.
+    @VisibleForTesting
+    MethodSpec publicConstructor(final ComponentModel model, final List<UsedType> usedTypes) {
+        final var builder = constructorBuilder()
+                .addAnnotations(annotations(model.constructorAnnotations()))
+                .addModifiers(PUBLIC);
+        usedTypes.forEach(used -> builder.addParameter(
+                        ParameterSpec.builder(TypeName.get(used.getType().asType()), used.getFieldName())
+                                .addModifiers(decisions.parameterModifiers(options.isParametersFinal()))
+                                .build())
+                .addStatement("this.$N = $N", used.getFieldName(), used.getFieldName()));
+        return builder.build();
+    }
+
+    // The constructor without parameters of a model that creates the used types itself.
+    @VisibleForTesting
+    MethodSpec creatingConstructor(final ComponentModel model, final List<UsedType> usedTypes) {
+        final var instances = usedTypes.stream()
+                .map(used -> CodeBlock.of("new $T()", instantiatedType(used)))
+                .collect(toUnmodifiableList());
         return constructorBuilder()
                 .addAnnotations(annotations(model.constructorAnnotations()))
                 .addModifiers(PUBLIC)
+                .addStatement("this($L)", join(instances, ",$W"))
                 .build();
+    }
+
+    // A used mapper is created through its generated class, a handwritten type as itself.
+    @VisibleForTesting
+    ClassName instantiatedType(final UsedType used) {
+        final var type = used.getType();
+        if (!used.isMapper()) {
+            return ClassName.get(type);
+        }
+        return ClassName.get(
+                elements.getPackageOf(type).getQualifiedName().toString(),
+                decisions.implementationName(type.getSimpleName()));
     }
 
     @VisibleForTesting

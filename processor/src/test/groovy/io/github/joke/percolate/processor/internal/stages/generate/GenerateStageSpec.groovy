@@ -21,8 +21,9 @@ class GenerateStageSpec extends Specification {
     ComponentModelResolver componentModelResolver = Mock()
     BuildMethodBodies buildMethodBodies = Mock()
     AssembleMapperType assembleMapperType = Mock()
+    UsedTypeCreationCheck usedTypeCreationCheck = Mock()
     @Subject
-    def stage = new GenerateStage(componentModelResolver, buildMethodBodies, assembleMapperType)
+    GenerateStage stage = new GenerateStage(componentModelResolver, buildMethodBodies, assembleMapperType, usedTypeCreationCheck)
 
     TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
@@ -36,6 +37,7 @@ class GenerateStageSpec extends Specification {
 
         then:
         1 * componentModelResolver.resolve(ctx) >> Optional.of(model)
+        1 * model.createsUsedTypes() >> false
         1 * buildMethodBodies.build(ctx) >> methodBodies
         1 * assembleMapperType.assemble(ctx, methodBodies, model)
         0 * _
@@ -73,12 +75,36 @@ class GenerateStageSpec extends Specification {
         0 * _
     }
 
-    def 'a codegen failure is recorded as a permanent error, not propagated'() {
+    def 'a model that creates the used types builds only when each can be created'() {
+        ComponentModel model = Mock()
+        def methodBodies = new MethodBodies([], [], [])
+
         when:
         stage.run(ctx)
 
         then:
-        1 * componentModelResolver.resolve(ctx) >> Optional.of(Mock(ComponentModel))
+        1 * componentModelResolver.resolve(ctx) >> Optional.of(model)
+        1 * model.createsUsedTypes() >> true
+        1 * usedTypeCreationCheck.check(ctx) >> creatable
+        builds * buildMethodBodies.build(ctx) >> methodBodies
+        builds * assembleMapperType.assemble(ctx, methodBodies, model)
+        0 * _
+
+        where:
+        creatable | builds
+        true      | 1
+        false     | 0
+    }
+
+    def 'a codegen failure is recorded as a permanent error, not propagated'() {
+        ComponentModel model = Mock()
+
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * componentModelResolver.resolve(ctx) >> Optional.of(model)
+        1 * model.createsUsedTypes() >> false
         1 * buildMethodBodies.build(ctx) >> { throw new IllegalStateException('boom') }
         0 * _
 

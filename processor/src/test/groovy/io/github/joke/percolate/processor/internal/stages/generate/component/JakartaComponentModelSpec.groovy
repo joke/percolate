@@ -16,6 +16,7 @@ class JakartaComponentModelSpec extends Specification {
             token() == 'jakarta'
             typeAnnotations()*.canonicalName() == ['jakarta.inject.Singleton']
             constructorAnnotations()*.canonicalName() == ['jakarta.inject.Inject']
+            !createsUsedTypes()
         }
     }
 }

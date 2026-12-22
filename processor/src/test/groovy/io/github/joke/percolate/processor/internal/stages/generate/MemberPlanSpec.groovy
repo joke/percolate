@@ -19,6 +19,8 @@ import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.MemberRequest
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.processor.model.UsedType
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -46,6 +48,26 @@ class MemberPlanSpec extends Specification {
     MethodScope scope = new MethodScope(method)
     MapperGraph graph = new MapperGraph()
     MapperContext ctx = new MapperContext(Mock(TypeElement))
+
+    def 'a member never takes the name of a used type field'() {
+        def request = MemberRequest.field(FORMATTER, CodeBlock.of('x'), 'fmt')
+        def a = target('a')
+        operation(a, [request])
+        def root = target('')
+        graph.markReturnRoot(root)
+        assemble(root, [a])
+        def extracted = ExtractedPlan.extract(graph)
+        ctx.usedTypes = [new UsedType(Mock(TypeElement), 'dateTimeFormatter', false, Subjects.none())]
+
+        when:
+        def memberPlan = memberPlanFactory.forMapper(graph, extracted, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        memberPlan.reference('fmt').toString() == 'dateTimeFormatter_'
+    }
 
     def 'two operations sharing a dedup key resolve to exactly one field'() {
         def request = MemberRequest.field(FORMATTER, CodeBlock.of('$T.ofPattern($S)', FORMATTER, 'yyyy-MM-dd'), 'fmt-yyyy-MM-dd')

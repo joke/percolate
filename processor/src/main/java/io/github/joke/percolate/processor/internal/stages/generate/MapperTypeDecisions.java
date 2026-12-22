@@ -30,6 +30,12 @@ final class MapperTypeDecisions {
         return makeFinal ? new Modifier[] {FINAL} : new Modifier[] {};
     }
 
+    // The simple name of the class generated for the mapper with this simple name.
+    @VisibleForTesting
+    String implementationName(final CharSequence mapperSimpleName) {
+        return mapperSimpleName + "Impl";
+    }
+
     // An interface mapper is implementsed; any other kind (a class) is extendsed.
     @VisibleForTesting
     boolean isInterface(final ElementKind kind) {

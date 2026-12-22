@@ -16,6 +16,7 @@ class DefaultComponentModelSpec extends Specification {
             token() == 'default'
             typeAnnotations()*.canonicalName() == []
             constructorAnnotations()*.canonicalName() == []
+            createsUsedTypes()
         }
     }
 }

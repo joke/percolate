@@ -8,10 +8,18 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
-import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.OperationSpec
+import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -30,13 +38,13 @@ class PortSourceResolverSpec extends Specification {
     Scope scope = Mock()
     Value output = Mock()
     TypeMirror portType = Mock()
-    Subject subject = Mock()
+    OperationSpec spec = OperationSpec.of('call', Mock(Codegen), 1, [], Mock(TypeMirror), Nullability.NON_NULL)
 
     def 'a sub-target port mints a fresh child-target demand at the child location, touching no collaborator'() {
         def port = Port.subTarget('addr', portType, Nullability.NON_NULL)
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         1 * output.getScope() >> scope
@@ -52,7 +60,7 @@ class PortSourceResolverSpec extends Specification {
         AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         1 * output.getScope() >> scope
@@ -68,7 +76,7 @@ class PortSourceResolverSpec extends Specification {
         def port = Port.byTypeOrDecline('src', portType, Nullability.NON_NULL)
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         1 * output.getScope() >> scope
@@ -84,7 +92,7 @@ class PortSourceResolverSpec extends Specification {
         def outputLoc = new TargetLocation(TargetPath.of(''))
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         2 * output.getScope() >> scope
@@ -102,7 +110,7 @@ class PortSourceResolverSpec extends Specification {
         AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         1 * output.getScope() >> scope
@@ -118,7 +126,7 @@ class PortSourceResolverSpec extends Specification {
         def port = Port.byName('order', portType, Nullability.NON_NULL, 'order')
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         2 * output.getScope() >> scope
@@ -126,7 +134,7 @@ class PortSourceResolverSpec extends Specification {
         1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.empty()
         1 * output.addInadmissible { refusal ->
             verifyAll(refusal) {
-                getSubject().is(subject)
+                subject.is(Subjects.none())
                 message.contains("port 'order'")
                 message.contains("'order'")
             }
@@ -142,7 +150,7 @@ class PortSourceResolverSpec extends Specification {
         TypeMirror declaredType = Mock()
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, null, subject)
+        def result = resolver.sourceForPort(output, 'root', port, null, spec)
 
         then:
         2 * output.getScope() >> scope
@@ -150,7 +158,7 @@ class PortSourceResolverSpec extends Specification {
         1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.of(declaredType)
         1 * output.addInadmissible { refusal ->
             verifyAll(refusal) {
-                getSubject().is(subject)
+                subject.is(Subjects.none())
                 message.contains(declaredType.toString())
                 message.contains(portType.toString())
             }
@@ -168,7 +176,7 @@ class PortSourceResolverSpec extends Specification {
         AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
 
         when:
-        def result = resolver.sourceForPort(output, 'root', port, pinned, subject)
+        def result = resolver.sourceForPort(output, 'root', port, pinned, spec)
 
         then:
         1 * output.getScope() >> scope
@@ -178,5 +186,43 @@ class PortSourceResolverSpec extends Specification {
 
         expect:
         result.is(reused)
+    }
+
+    def 'a refusal for a call on the mapper is positioned at the called method, without naming the call'() {
+        ExecutableElement method = Mock()
+        TypeElement mapperType = Mock()
+        def call = call(method, ThisReceiver.INSTANCE)
+
+        when:
+        def position = Subjects.resolve(resolver.refusalSubject(call), mapperType)
+        def suffix = resolver.callSuffix(call)
+
+        then:
+        0 * _
+
+        expect:
+        position.element.is(method)
+        suffix == ''
+    }
+
+    def 'a refusal for a call on another receiver is positioned at the mapper and names the call'() {
+        TypeElement mapperType = Mock()
+        def call = call(Mock(ExecutableElement), Mock(Receiver))
+
+        when:
+        def position = Subjects.resolve(resolver.refusalSubject(call), mapperType)
+        def suffix = resolver.callSuffix(call)
+
+        then:
+        0 * _
+
+        expect:
+        position.element.is(mapperType)
+        suffix == ' (required by view)'
+    }
+
+    private OperationSpec call(ExecutableElement method, Receiver receiver) {
+        def candidate = new MethodCandidate(new ResolvedMethod(method, portType, [], []), receiver)
+        OperationSpec.callOf('view', Mock(Codegen), 1, [], portType, Nullability.NON_NULL, candidate)
     }
 }

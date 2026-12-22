@@ -59,6 +59,24 @@ class ComponentModelDocExampleSpec extends Specification {
                                                                  'jakarta.inject.Inject']
     }
 
+    def 'a DI model injects the used types through one constructor'() {
+        when:
+        Compilation compilation = PercolateCompiler.compileWith(
+                ['-Apercolate.component.model=jakarta'], JavaFileObjects.forResource('examples/used/OrderMapper.java'))
+        def content = sourceOf(compilation, 'examples.used.OrderMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        content.contains('@Inject\n  public OrderMapperImpl(DateHelper dateHelper)')
+        !content.contains('public OrderMapperImpl()')
+
+        and:
+        materialise('used/OrderMapperImpl.java', content)
+    }
+
     def 'the output without the option equals the output of the default model, for #options'() {
         when:
         Compilation absent = PercolateCompiler.compile(PRODUCT_MAPPER)

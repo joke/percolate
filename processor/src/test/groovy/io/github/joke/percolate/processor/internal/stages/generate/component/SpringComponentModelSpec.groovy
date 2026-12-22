@@ -16,6 +16,7 @@ class SpringComponentModelSpec extends Specification {
             token() == 'spring'
             typeAnnotations()*.canonicalName() == ['org.springframework.stereotype.Component']
             constructorAnnotations()*.canonicalName() == []
+            !createsUsedTypes()
         }
     }
 }

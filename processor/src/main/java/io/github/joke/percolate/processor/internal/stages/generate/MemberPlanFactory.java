@@ -61,6 +61,7 @@ final class MemberPlanFactory {
         byDedupKey.forEach((key, attributions) -> reportConflict(ctx, key, attributions));
 
         final var names = new NameAllocator();
+        ctx.getUsedTypes().forEach(used -> names.newName(used.getFieldName()));
         final var namesByDedupKey = new LinkedHashMap<String, String>();
         final var requestByDedupKey = new LinkedHashMap<String, MemberRequest>();
         byDedupKey.forEach(

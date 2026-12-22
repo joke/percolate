@@ -17,4 +17,7 @@ public interface ComponentModel {
 
     /** The annotations of the generated constructor. */
     List<ClassName> constructorAnnotations();
+
+    /** Whether the generated class creates its used types itself, because no container supplies them. */
+    boolean createsUsedTypes();
 }

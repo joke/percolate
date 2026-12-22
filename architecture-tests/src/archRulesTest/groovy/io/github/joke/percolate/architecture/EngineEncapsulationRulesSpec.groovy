@@ -2,6 +2,7 @@ package io.github.joke.percolate.architecture
 
 import com.netflix.nebula.archrules.core.Runner
 import io.github.joke.percolate.outside.OutsiderTouchesEngineInternals
+import io.github.joke.percolate.processor.declaration.DeclarationReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.EngineReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.ProcessorReadsMappingAnnotation
 import io.github.joke.percolate.spi.builtins.violators.StrategyTouchesGraph
@@ -26,6 +27,12 @@ class EngineEncapsulationRulesSpec extends Specification {
     def 'an engine class reading a raw annotation off an Element is reported'() {
         expect:
         Runner.check(EngineEncapsulationRules.ENGINE_READS_NO_RAW_ANNOTATION, EngineReadsRawAnnotation).hasViolation()
+    }
+
+    def 'the declaration reader may read a raw annotation'() {
+        expect:
+        !Runner.check(EngineEncapsulationRules.ENGINE_READS_NO_RAW_ANNOTATION, DeclarationReadsRawAnnotation)
+                .hasViolation()
     }
 
     def 'a strategy implementation touching the engine graph is reported'() {

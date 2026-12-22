@@ -30,6 +30,8 @@ manual.
   ones that don't line up.
 - **Conversion methods** — plug in your own conversion methods, including default methods, for types
   percolate doesn't convert natively.
+- **Used mappers** — `@Mapper(uses = ...)` calls the conversion methods of other mappers and helper classes,
+  injected through the constructor.
 - **`@Ambient` parameters** — thread extra context (a locale, a lookup, ...) down through a chain of
   nested mapper calls without adding it to every source's shape.
 - **Reactive containers** — map `Flux`/`Mono` pipelines directly, or bridge a reactive source into a

@@ -16,6 +16,7 @@ class JavaxComponentModelSpec extends Specification {
             token() == 'javax'
             typeAnnotations()*.canonicalName() == ['javax.inject.Singleton']
             constructorAnnotations()*.canonicalName() == ['javax.inject.Inject']
+            !createsUsedTypes()
         }
     }
 }

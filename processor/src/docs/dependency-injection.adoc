@@ -78,6 +78,34 @@ instance. The `cdi` model supports the `jakarta` namespace only.
 include::example$components/cdi/ProductMapperImpl.java[]
 ----
 
+== Used mappers and helpers
+
+A mapper with xref:used-mappers.adoc[used types] gets one constructor parameter and one field for each of them.
+In a DI model that constructor is the only one, so your framework supplies each instance. For example, this
+mapper compiled with the `jakarta` model:
+
+[source,java]
+----
+include::example$used/OrderMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$components/used/OrderMapperImpl.java[]
+----
+
+The `default` model also generates a constructor without parameters, which creates the used types with `new`.
+The other constructor stays, so you can supply an instance yourself, for example in a test:
+
+[source,java]
+----
+include::example$usedmappers/OrderMapperImpl.java[tags=**]
+----
+
+The `default` model can create a used `@Mapper` type through its generated class. It can create a handwritten
+type only if it is a class that is not abstract and not an inner class, with a constructor without parameters
+that the mapper's package can access. Otherwise the compilation fails. Select a DI model to supply such a type.
+
 == Bind the interface to the generated class
 
 Dagger and Guice do not connect your mapper interface to the generated class. You write the binding, for example
