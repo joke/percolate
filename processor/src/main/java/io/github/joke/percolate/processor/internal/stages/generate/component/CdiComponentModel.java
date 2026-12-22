@@ -20,4 +20,9 @@ public final class CdiComponentModel implements ComponentModel {
     public List<ClassName> constructorAnnotations() {
         return List.of(ClassName.get("jakarta.inject", "Inject"));
     }
+
+    @Override
+    public boolean createsUsedTypes() {
+        return false;
+    }
 }

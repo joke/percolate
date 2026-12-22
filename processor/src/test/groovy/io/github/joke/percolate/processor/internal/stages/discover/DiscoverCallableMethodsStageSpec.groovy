@@ -31,7 +31,7 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * indexer.index(mapperType) >> [descriptor]
+        1 * indexer.index(mapperType, []) >> [descriptor]
         1 * filter.filter([descriptor]) >> callableMethods
         0 * _
 

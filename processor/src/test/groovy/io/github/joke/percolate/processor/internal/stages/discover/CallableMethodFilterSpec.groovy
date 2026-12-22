@@ -13,6 +13,10 @@ import javax.lang.model.util.Types
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR
 import static javax.lang.model.element.ElementKind.FIELD
 import static javax.lang.model.element.ElementKind.METHOD
+import static javax.lang.model.element.Modifier.PRIVATE
+import static javax.lang.model.element.Modifier.PROTECTED
+import static javax.lang.model.element.Modifier.PUBLIC
+import static javax.lang.model.element.Modifier.STATIC
 
 /**
  * {@link CallableMethodFilter} (and the {@link IndexCallableMethods} view it builds) unit-tested on plain
@@ -127,9 +131,119 @@ class CallableMethodFilterSpec extends Specification {
         CONSTRUCTOR | 1      | false    | false
     }
 
+    def 'a method of a used type is callable only as an accessible instance method'() {
+        def descriptor = used('helper', modifiers, samePackage, signature(Mock(TypeMirror)))
+
+        when:
+        def actual = filter.isCallable(descriptor)
+
+        then:
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        modifiers           | samePackage | expected
+        [PUBLIC]            | false       | true
+        []                  | true        | true
+        []                  | false       | false
+        [PROTECTED]         | true        | true
+        [PROTECTED]         | false       | false
+        [PRIVATE]           | true        | false
+        [PUBLIC, STATIC]    | true        | false
+    }
+
+    def 'an earlier method with the same types drops a method of a used type'() {
+        TypeMirror view = Mock()
+        TypeMirror customer = Mock()
+        def mine = own(signature(view, customer))
+        def theirs = used('first', [PUBLIC], true, signature(view, customer))
+
+        when:
+        def result = filter.applyPrecedence([mine, theirs])
+
+        then:
+        1 * types.isSameType(view, view) >> true
+        1 * types.isSameType(customer, customer) >> true
+        0 * _
+
+        expect:
+        result == [mine]
+    }
+
+    def 'between used types the first one wins'() {
+        TypeMirror view = Mock()
+        def first = used('first', [PUBLIC], true, signature(view))
+        def second = used('second', [PUBLIC], true, signature(view))
+
+        when:
+        def result = filter.applyPrecedence([first, second])
+
+        then:
+        1 * types.isSameType(view, view) >> true
+        0 * _
+
+        expect:
+        result == [first]
+    }
+
+    def 'the methods of the mapper itself all stay, whatever their types'() {
+        TypeMirror view = Mock()
+        def first = own(signature(view))
+        def second = own(signature(view))
+
+        when:
+        def result = filter.applyPrecedence([first, second])
+
+        then:
+        0 * _
+
+        expect:
+        result == [first, second]
+    }
+
+    def 'different return types, parameter types or arities are different signatures'() {
+        TypeMirror view = Mock()
+        TypeMirror dogView = Mock()
+        TypeMirror dog = Mock()
+        TypeMirror animal = Mock()
+
+        when:
+        def sameReturn = filter.isSameSignature(own(signature(dogView, dog)), own(signature(view, dog)))
+        def sameParameter = filter.isSameSignature(own(signature(view, dog)), own(signature(view, animal)))
+        def sameArity = filter.isSameSignature(own(signature(view, dog)), own(signature(view)))
+
+        then:
+        1 * types.isSameType(dogView, view) >> false
+        1 * types.isSameType(view, view) >> true
+        1 * types.isSameType(dog, animal) >> false
+        0 * _
+
+        expect:
+        !sameReturn
+        !sameParameter
+        !sameArity
+    }
+
     private CandidateDescriptor candidate(
             final ElementKind kind, final int parameterCount, final boolean enclosingIsObject,
             final TypeMirror returnType, final ResolvedMethod method) {
-        new CandidateDescriptor(kind, parameterCount, enclosingIsObject, returnType, method)
+        new CandidateDescriptor(
+                kind, parameterCount, enclosingIsObject, returnType, method, ThisReceiver.INSTANCE, [] as Set, true)
+    }
+
+    private CandidateDescriptor used(String field, List modifiers, boolean samePackage, ResolvedMethod method) {
+        new CandidateDescriptor(
+                METHOD, method.parameterTypes.size(), false, method.returnType, method, new FieldReceiver(field),
+                modifiers as Set, samePackage)
+    }
+
+    private CandidateDescriptor own(ResolvedMethod method) {
+        candidate(METHOD, method.parameterTypes.size(), false, method.returnType, method)
+    }
+
+    private ResolvedMethod signature(TypeMirror returnType, TypeMirror... parameterTypes) {
+        new ResolvedMethod(Mock(ExecutableElement), returnType, parameterTypes.toList(), [])
     }
 }

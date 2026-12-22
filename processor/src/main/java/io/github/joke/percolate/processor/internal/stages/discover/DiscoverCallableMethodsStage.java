@@ -18,6 +18,6 @@ public final class DiscoverCallableMethodsStage implements Stage {
     @Override
     public void run(final MapperContext ctx) {
         final var mapperType = ctx.getMapperType();
-        ctx.setCallableMethods(filter.filter(indexer.index(mapperType)));
+        ctx.setCallableMethods(filter.filter(indexer.index(mapperType, ctx.getUsedTypes())));
     }
 }

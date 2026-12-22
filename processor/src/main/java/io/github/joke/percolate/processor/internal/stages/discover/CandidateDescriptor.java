@@ -1,7 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.spi.Receiver;
 import io.github.joke.percolate.spi.ResolvedMethod;
+import java.util.Set;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 
@@ -18,4 +21,7 @@ class CandidateDescriptor {
     boolean enclosingIsObject;
     TypeMirror returnType;
     ResolvedMethod method;
+    Receiver receiver;
+    Set<Modifier> modifiers;
+    boolean samePackage;
 }

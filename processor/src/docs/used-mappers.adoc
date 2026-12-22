@@ -1,0 +1,61 @@
+= Used mappers
+:navtitle: Used mappers
+
+A mapper can call the conversion methods of other mappers and of handwritten classes. You list those types in
+`uses`:
+
+[source,java]
+----
+include::example$usedmappers/OrderMapper.java[tag=mapper]
+----
+
+Here one used type is a mapper and one is a plain class:
+
+[source,java]
+----
+include::example$usedmappers/OrderMapper.java[tag=used]
+----
+
+Given these beans:
+
+[source,java]
+----
+include::example$usedmappers/OrderMapper.java[tag=model]
+----
+
+percolate generates a field and a constructor parameter for each used type, and calls their methods:
+
+[source,java]
+----
+include::example$usedmappers/OrderMapperImpl.java[tags=**]
+----
+
+The xref:dependency-injection.adoc#_used_mappers_and_helpers[dependency injection page] describes who creates
+the used types in each component model.
+
+== Which methods are available
+
+Percolate offers each instance method of a used type, declared or inherited, under the same parameter rules as a
+method of your mapper. This includes `@Ambient` parameters. The method must be accessible from the package of your
+mapper. Private methods, static methods and the methods of `java.lang.Object` are not offered.
+
+A used type must be a class or an interface without type parameters. It may extend a generic type, such as a
+mapper with a xref:mapper-structure.adoc#_generic_base_types[generic base type].
+
+Each type in `uses` is a dependency of the generated class, also when no mapping calls it.
+
+== Which method wins
+
+If two methods have the same parameter types and the same return type, percolate uses only one of them. The method
+name does not matter.
+
+. A method of your mapper wins over a method of a used type.
+. Between used types, the type that comes first in `uses` wins.
+
+If the signatures differ, the closer type match wins, wherever the method is declared. At equal cost, your mapper
+wins, and then the order of `uses` decides.
+
+== Cycles
+
+A mapper must not use itself, directly or through other mappers. This is a compile error in every component model.
+If two mappers need each other, put both methods into one mapper.

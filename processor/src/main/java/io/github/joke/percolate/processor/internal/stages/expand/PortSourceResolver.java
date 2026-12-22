@@ -3,8 +3,11 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.AddValue;
 import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.Value;
+import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.ThisReceiver;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -28,8 +31,8 @@ final class PortSourceResolver {
     private final SourceCandidates sourceCandidates;
     private final OperationLander operationLander;
 
-    // The feeding AddValue for port on output, or null when the port finds no source. subject positions any
-    // REQUIRE-miss refusal — the spec's call target when present, else Subjects.none().
+    // The feeding AddValue for port on output, or null when the port finds no source. spec is the one the
+    // port belongs to, which positions any REQUIRE-miss refusal.
     @VisibleForTesting
     @Nullable
     AddValue sourceForPort(
@@ -37,13 +40,13 @@ final class PortSourceResolver {
             final String parentPath,
             final Port port,
             final @Nullable Value pinnedSource,
-            final Subject subject) {
+            final OperationSpec spec) {
         if (port.isSubTarget()) {
             return new AddValue(
                     output.getScope(), child(parentPath, port.getName()), port.getType(), port.getNullness());
         }
         final var bound = boundSource(output, port, pinnedSource);
-        return bound != null ? operationLander.reuse(bound) : onMiss(output, port, subject);
+        return bound != null ? operationLander.reuse(bound) : onMiss(output, port, spec);
     }
 
     @VisibleForTesting
@@ -56,19 +59,39 @@ final class PortSourceResolver {
 
     @VisibleForTesting
     @Nullable
-    AddValue onMiss(final Value output, final Port port, final Subject subject) {
+    AddValue onMiss(final Value output, final Port port, final OperationSpec spec) {
         if (port.getOnMiss() == MINT) {
             return new AddValue(output.getScope(), output.getLoc(), port.getType(), port.getNullness());
         }
-        recordRequireRefusal(output, port, subject);
+        recordRequireRefusal(output, port, spec);
         return null;
     }
 
     @VisibleForTesting
-    void recordRequireRefusal(final Value output, final Port port, final Subject subject) {
+    void recordRequireRefusal(final Value output, final Port port, final OperationSpec spec) {
         if (port.getOnMiss() == REQUIRE) {
-            output.addInadmissible(new Refusal(subject, requireMissMessage(output, port)));
+            output.addInadmissible(
+                    new Refusal(refusalSubject(spec), requireMissMessage(output, port) + callSuffix(spec)));
         }
+    }
+
+    // The call target when the mapper itself declares it. A method of a used type can come from a library without
+    // source, so its refusal is positioned at the mapper type (Subjects.none()).
+    @VisibleForTesting
+    Subject refusalSubject(final OperationSpec spec) {
+        return spec.getCallTarget()
+                .filter(callTarget -> callTarget.getReceiver() instanceof ThisReceiver)
+                .map(callTarget -> Subjects.of(callTarget.getMethod().getMethod(), null, null))
+                .orElseGet(Subjects::none);
+    }
+
+    // Names the call when the position cannot: a call on another receiver is reported at the mapper type.
+    @VisibleForTesting
+    String callSuffix(final OperationSpec spec) {
+        return spec.getCallTarget()
+                .filter(callTarget -> !(callTarget.getReceiver() instanceof ThisReceiver))
+                .map(callTarget -> " (required by " + spec.getLabel() + ")")
+                .orElse("");
     }
 
     // Names the port, the binding name, and — for a resolvable-but-mismatched name — both types.

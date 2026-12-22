@@ -20,4 +20,9 @@ public final class JavaxComponentModel implements ComponentModel {
     public List<ClassName> constructorAnnotations() {
         return List.of(ClassName.get("javax.inject", "Inject"));
     }
+
+    @Override
+    public boolean createsUsedTypes() {
+        return false;
+    }
 }

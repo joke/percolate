@@ -41,3 +41,5 @@ A conversion method that needs a value that is *not* derived from the mapped obj
 an object the whole conversion hangs off — declares it as an xref:ambient-parameters.adoc[`@Ambient`
 parameter] instead of a second ordinary argument.
 ====
+
+Conversion methods of other mappers and helper classes are described in xref:used-mappers.adoc[Used mappers].

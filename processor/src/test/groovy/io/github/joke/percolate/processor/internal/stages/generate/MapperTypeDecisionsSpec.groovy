@@ -36,6 +36,17 @@ class MapperTypeDecisionsSpec extends Specification {
         true      | [PUBLIC, FINAL]
     }
 
+    def 'the implementation of a mapper is named after it'() {
+        when:
+        def actual = decisions.implementationName('OrderMapper')
+
+        then:
+        0 * _
+
+        expect:
+        actual == 'OrderMapperImpl'
+    }
+
     def 'parameterModifiers is FINAL when on, and no modifier at all when off'() {
         when:
         def actual = decisions.parameterModifiers(makeFinal).toList()

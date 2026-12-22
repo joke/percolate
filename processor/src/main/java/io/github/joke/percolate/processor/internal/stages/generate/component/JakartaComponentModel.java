@@ -20,4 +20,9 @@ public final class JakartaComponentModel implements ComponentModel {
     public List<ClassName> constructorAnnotations() {
         return List.of(ClassName.get("jakarta.inject", "Inject"));
     }
+
+    @Override
+    public boolean createsUsedTypes() {
+        return false;
+    }
 }

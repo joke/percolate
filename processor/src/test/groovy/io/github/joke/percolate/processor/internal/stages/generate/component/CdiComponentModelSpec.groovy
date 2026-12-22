@@ -16,6 +16,7 @@ class CdiComponentModelSpec extends Specification {
             token() == 'cdi'
             typeAnnotations()*.canonicalName() == ['jakarta.enterprise.context.Dependent']
             constructorAnnotations()*.canonicalName() == ['jakarta.inject.Inject']
+            !createsUsedTypes()
         }
     }
 }

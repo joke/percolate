@@ -2,8 +2,11 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
 import jakarta.inject.Inject;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
@@ -15,6 +18,7 @@ public final class GenerateStage implements Stage {
     private final ComponentModelResolver componentModelResolver;
     private final BuildMethodBodies buildMethodBodies;
     private final AssembleMapperType assembleMapperType;
+    private final UsedTypeCreationCheck usedTypeCreationCheck;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -26,7 +30,7 @@ public final class GenerateStage implements Stage {
         }
 
         try {
-            final var model = componentModelResolver.resolve(ctx);
+            final var model = usableModel(ctx);
             if (model.isEmpty()) {
                 return;
             }
@@ -36,5 +40,13 @@ public final class GenerateStage implements Stage {
             ctx.report(
                     error(none(), "code generation failed: " + t.getMessage()).asPermanent());
         }
+    }
+
+    // The selected component model, when it also has all it needs for this mapper.
+    @VisibleForTesting
+    Optional<ComponentModel> usableModel(final MapperContext ctx) {
+        return componentModelResolver
+                .resolve(ctx)
+                .filter(model -> !model.createsUsedTypes() || usedTypeCreationCheck.check(ctx));
     }
 }

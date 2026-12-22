@@ -20,4 +20,9 @@ public final class SpringComponentModel implements ComponentModel {
     public List<ClassName> constructorAnnotations() {
         return List.of();
     }
+
+    @Override
+    public boolean createsUsedTypes() {
+        return false;
+    }
 }

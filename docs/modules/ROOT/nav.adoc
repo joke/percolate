@@ -16,6 +16,7 @@
 ** xref:default-method-conversions.adoc[Default-method conversions]
 ** xref:enum-mapping.adoc[Enum mapping]
 ** xref:ambient-parameters.adoc[@Ambient parameters]
+** xref:used-mappers.adoc[Used mappers]
 * xref:dependency-injection.adoc[Dependency injection]
 * xref:compile-time-switches.adoc[Compile-time switches]
 * xref:extending.adoc[Extending (SPI)]

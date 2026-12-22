@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverAbstractMethodsStage;
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverCallableMethodsStage;
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverMappingsStage;
+import io.github.joke.percolate.processor.internal.stages.discover.DiscoverUsedTypesStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpFullGraphStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage;
@@ -168,8 +169,9 @@ public final class ProcessorModule {
     static List<Stage> discoverStages(
             final DiscoverAbstractMethodsStage discoverAbstractMethods,
             final DiscoverMappingsStage discoverMappings,
+            final DiscoverUsedTypesStage discoverUsedTypes,
             final DiscoverCallableMethodsStage discoverCallableMethods) {
-        return List.of(discoverAbstractMethods, discoverMappings, discoverCallableMethods);
+        return List.of(discoverAbstractMethods, discoverMappings, discoverUsedTypes, discoverCallableMethods);
     }
 
     @VisibleForTesting

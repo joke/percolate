@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.UsedType;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
@@ -29,6 +30,9 @@ public final class MapperContext {
     private @Nullable List<MethodDirectives> methodDirectives;
     private @Nullable MapperGraph graph;
     private @Nullable CallableMethods callableMethods;
+
+    // The usable types of the uses declaration, in declaration order.
+    private List<UsedType> usedTypes = List.of();
 
     // The per-mapper ResolveCtx the expansion driver built, reused by generate for BodyCodegen rendering.
     private @Nullable ResolveCtx resolveCtx;

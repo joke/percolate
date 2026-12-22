@@ -1,8 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.ThisReceiver
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -12,7 +9,6 @@ import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
-import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -44,8 +40,8 @@ class PortBinderSpec extends Specification {
         def result = binder.bind(output, 'root', spec, null)
 
         then:
-        1 * portSourceResolver.sourceForPort(output, 'root', port0, null, Subjects.none()) >> source0
-        1 * portSourceResolver.sourceForPort(output, 'root', port1, null, Subjects.none()) >> source1
+        1 * portSourceResolver.sourceForPort(output, 'root', port0, null, spec) >> source0
+        1 * portSourceResolver.sourceForPort(output, 'root', port1, null, spec) >> source1
         0 * _
 
         expect:
@@ -61,7 +57,7 @@ class PortBinderSpec extends Specification {
         def result = binder.bind(output, 'root', spec, null)
 
         then:
-        1 * portSourceResolver.sourceForPort(output, 'root', port0, null, Subjects.none()) >> null
+        1 * portSourceResolver.sourceForPort(output, 'root', port0, null, spec) >> null
         0 * _
 
         expect:
@@ -78,27 +74,7 @@ class PortBinderSpec extends Specification {
         def result = binder.bind(output, 'parent.path', spec, pinned)
 
         then:
-        1 * portSourceResolver.sourceForPort(output, 'parent.path', port, pinned, Subjects.none()) >> source
-        0 * _
-
-        expect:
-        result.get() == [new PortBinding(port, source)]
-    }
-
-    def "a spec carrying a call target positions the port's subject at that call target"() {
-        def port = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
-        javax.lang.model.element.ExecutableElement callTarget = Mock()
-        def candidate = new MethodCandidate(new ResolvedMethod(callTarget, type, [], []), ThisReceiver.INSTANCE)
-        def spec = OperationSpec.callOf('call', codegen, 1, [port], type, Nullability.NON_NULL, candidate)
-        def source = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
-
-        when:
-        def result = binder.bind(output, 'root', spec, null)
-
-        then:
-        1 * portSourceResolver.sourceForPort(output, 'root', port, null) {
-            Subjects.resolve(it, Mock(javax.lang.model.element.TypeElement)).element.is(callTarget)
-        } >> source
+        1 * portSourceResolver.sourceForPort(output, 'parent.path', port, pinned, spec) >> source
         0 * _
 
         expect:

@@ -1,8 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import com.groupcdg.pitest.annotations.CoverageIgnore;
+import io.github.joke.percolate.processor.model.UsedType;
+import io.github.joke.percolate.spi.Receiver;
+import io.github.joke.percolate.spi.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
@@ -10,8 +14,10 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
-// The thin javax.lang.model leaf of callable-method discovery: it enumerates a mapper type's members
+// The thin javax.lang.model leaf of callable-method discovery: it enumerates the members of a mapper type and of its
+// used types
 // (Elements.getAllMembers), keeps the executable ones, and projects each into a plain CandidateDescriptor,
 // resolving the declared-on-Object flag against the enclosing type's qualified name here so the
 // CallableMethodFilter needs no javax comparison. Covered end-to-end by the compile-based feature-e2e layer,
@@ -25,24 +31,43 @@ final class CallableMethodIndexer {
     private final Elements elements;
     private final SignatureResolver signatures;
 
+    // The methods of the mapper first, then those of each used type in declaration order: the order is the
+    // precedence CallableMethodFilter applies.
     @VisibleForTesting
-    List<CandidateDescriptor> index(final TypeElement mapperType) {
-        return elements.getAllMembers(mapperType).stream()
-                .filter(ExecutableElement.class::isInstance)
-                .map(ExecutableElement.class::cast)
-                .map(method -> describe(mapperType, method))
+    List<CandidateDescriptor> index(final TypeElement mapperType, final List<UsedType> usedTypes) {
+        return concat(
+                        members(mapperType, mapperType, ThisReceiver.INSTANCE),
+                        usedTypes.stream()
+                                .flatMap(used ->
+                                        members(mapperType, used.getType(), new FieldReceiver(used.getFieldName()))))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    CandidateDescriptor describe(final TypeElement mapperType, final ExecutableElement method) {
-        final var resolved = signatures.resolve(mapperType, method);
+    Stream<CandidateDescriptor> members(
+            final TypeElement mapperType, final TypeElement container, final Receiver receiver) {
+        return elements.getAllMembers(container).stream()
+                .filter(ExecutableElement.class::isInstance)
+                .map(ExecutableElement.class::cast)
+                .map(method -> describe(mapperType, container, method, receiver));
+    }
+
+    @VisibleForTesting
+    CandidateDescriptor describe(
+            final TypeElement mapperType,
+            final TypeElement container,
+            final ExecutableElement method,
+            final Receiver receiver) {
+        final var resolved = signatures.resolve(container, method);
         return new CandidateDescriptor(
                 method.getKind(),
                 method.getParameters().size(),
                 enclosingIsObject(method),
                 resolved.getReturnType(),
-                resolved);
+                resolved,
+                receiver,
+                method.getModifiers(),
+                elements.getPackageOf(method).equals(elements.getPackageOf(mapperType)));
     }
 
     @VisibleForTesting
