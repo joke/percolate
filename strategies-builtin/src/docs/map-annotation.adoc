@@ -48,6 +48,10 @@ Exactly one of `source` and `constant` must be present on a directive.
 The value is read from the source path and assigned to the target. The `id` directive above emits
 `form.getId()` directly — no source can be absent here, so there is nothing to guard.
 
+A target uses only the source that its own directive declares. Percolate never fills it from the source of another
+directive or from another parameter, even if that value already has the right type. If the declared source cannot be
+converted to the target type, the mapper does not compile.
+
 A source and target that differ only by a widening primitive conversion (`byte`→`short`→`int`→`long`→
 `float`→`double`, or `char`→`int`) need no conversion method either — the `balanceCents` directive above
 (an `int` source into a `long` target) emits a plain `(long) form.getBalanceCents()` cast. A *narrowing*

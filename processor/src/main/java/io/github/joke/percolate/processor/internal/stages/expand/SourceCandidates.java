@@ -21,12 +21,11 @@ import static io.github.joke.percolate.processor.internal.graph.Location.Role.AC
 import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
 // Source-binding lookup for the expansion driver (demand-driven-expansion D4): given a scope, the in-scope
-// source Value that can feed a demanded Port — an already-materialised graph source first, else a matching
+// source Value that can feed a demanded Port — the directive-pinned source of the demand, or a matching
 // scope input declaration (Scope.inputDecls) materialised on demand as a LEAF through the Applier (inputs are
 // declared, not pre-seeded). It also exposes the in-scope source types (declared inputs plus discovered graph
 // sources) that grounding-by-match unifies a type-variable port against — never a strategy-facing candidate
@@ -57,26 +56,17 @@ final class SourceCandidates {
                 .collect(toUnmodifiableList());
     }
 
-    // The in-scope source Value that can feed port, ranked: a matching directive-pinnedSource first (so a same-
-    // typed sibling can never shadow it), then an already-materialised graph source of least id, else the first
-    // matching scope input declaration materialised on demand as a LEAF (idempotent through the dedup index).
-    // pinnedSource is null when the demand carries no directive source path.
+    // The source Value that can feed port, taken only from the declared supply of the demand (design D1 of change
+    // bind-only-the-declared-source): the source pinned by its own directive, or, for a return root without one (a
+    // mapper method's or an element's), a scope input. Any other demand — a constant, or a nested target assembled from
+    // its children — draws on no source. A source of another binding is never a candidate, whatever its type or cost.
     @VisibleForTesting
     @Nullable
-    Value matchingSource(final Scope scope, final Port port, final @Nullable Value pinnedSource) {
-        return pinnedMatch(pinnedSource, port)
-                .or(() -> existingMatch(scope, port))
-                .orElseGet(() -> materialiseMatchingInput(scope, port));
-    }
-
-    @VisibleForTesting
-    Optional<Value> pinnedMatch(final @Nullable Value pinnedSource, final Port port) {
-        return Optional.ofNullable(pinnedSource).filter(value -> matchesPort(value, port));
-    }
-
-    @VisibleForTesting
-    Optional<Value> existingMatch(final Scope scope, final Port port) {
-        return sourceValues(scope).filter(value -> matchesPort(value, port)).min(comparing(Value::id));
+    Value matchingSource(final Value output, final Port port, final @Nullable Value pinnedSource) {
+        if (pinnedSource != null) {
+            return matchesPort(pinnedSource, port) ? pinnedSource : null;
+        }
+        return output.getLoc().isReturnRoot() ? materialiseMatchingInput(output.getScope(), port) : null;
     }
 
     // Whether value can feed port: same type and a non-null source satisfies any nullness.

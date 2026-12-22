@@ -19,8 +19,8 @@ import static io.github.joke.percolate.spi.Port.Selector.BY_NAME;
 
 // Resolves one Port's feeding AddValue by its declared axes (design D5 of change decouple-engine-from-strategy-
 // semantics, decomposed out of ExpandStage.Driver by decompose-engine-stages): a sub-target port mints a deeper
-// child-target demand; otherwise the port is sourced by its Port.Selector (BY_TYPE matches an in-scope source,
-// directive-pinned first; BY_NAME resolves the scope's named input) and a miss is handled by its Port.OnMiss
+// child-target demand; otherwise the port is sourced by its Port.Selector (BY_TYPE matches the declared
+// supply of the demand; BY_NAME resolves the scope's named input) and a miss is handled by its Port.OnMiss
 // rule — DECLINE returns null, MINT mints a fresh intermediate at the output location, and REQUIRE records a
 // refusal on output and returns null. The engine stays diagnostics-free for a DECLINE/MINT miss; a REQUIRE miss
 // is the one case the engine itself reports, in port vocabulary, because an unsourceable required port is the
@@ -54,7 +54,7 @@ final class PortSourceResolver {
     Value boundSource(final Value output, final Port port, final @Nullable Value pinnedSource) {
         return port.getSelector() == BY_NAME
                 ? sourceCandidates.byNameSource(output.getScope(), port)
-                : sourceCandidates.matchingSource(output.getScope(), port, pinnedSource);
+                : sourceCandidates.matchingSource(output, port, pinnedSource);
     }
 
     @VisibleForTesting
