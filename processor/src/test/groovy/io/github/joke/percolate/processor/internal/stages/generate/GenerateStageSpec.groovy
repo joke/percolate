@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
@@ -17,23 +18,26 @@ import javax.lang.model.element.TypeElement
 @Tag('unit')
 class GenerateStageSpec extends Specification {
 
+    ComponentModelResolver componentModelResolver = Mock()
     BuildMethodBodies buildMethodBodies = Mock()
     AssembleMapperType assembleMapperType = Mock()
     @Subject
-    def stage = new GenerateStage(buildMethodBodies, assembleMapperType)
+    def stage = new GenerateStage(componentModelResolver, buildMethodBodies, assembleMapperType)
 
     TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
     def 'a clean, fully-realised mapper is built and then assembled'() {
         def methodBodies = new MethodBodies([], [], [])
+        ComponentModel model = Mock()
 
         when:
         stage.run(ctx)
 
         then:
+        1 * componentModelResolver.resolve(ctx) >> Optional.of(model)
         1 * buildMethodBodies.build(ctx) >> methodBodies
-        1 * assembleMapperType.assemble(ctx, methodBodies)
+        1 * assembleMapperType.assemble(ctx, methodBodies, model)
         0 * _
 
         expect:
@@ -60,11 +64,21 @@ class GenerateStageSpec extends Specification {
         0 * _
     }
 
+    def 'nothing is built or written when there is no usable component model'() {
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * componentModelResolver.resolve(ctx) >> Optional.empty()
+        0 * _
+    }
+
     def 'a codegen failure is recorded as a permanent error, not propagated'() {
         when:
         stage.run(ctx)
 
         then:
+        1 * componentModelResolver.resolve(ctx) >> Optional.of(Mock(ComponentModel))
         1 * buildMethodBodies.build(ctx) >> { throw new IllegalStateException('boom') }
         0 * _
 

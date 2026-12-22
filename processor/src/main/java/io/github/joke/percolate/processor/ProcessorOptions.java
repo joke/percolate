@@ -24,6 +24,7 @@ public class ProcessorOptions {
     public static final String CONSTRUCTION_PREFERENCE = "percolate.construction.preference";
     public static final String HELPERS_VISIBILITY = "percolate.helpers.visibility";
     public static final String HELPERS_STATIC = "percolate.helpers.static";
+    public static final String COMPONENT_MODEL = "percolate.component.model";
 
     boolean debugGraphs;
     Set<String> customNullableAnnotations;

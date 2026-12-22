@@ -8,6 +8,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.MemberVisibility.PRIVATE;
 import static io.github.joke.percolate.processor.ProcessorOptions.CLASSES_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.COMPONENT_MODEL;
 import static io.github.joke.percolate.processor.ProcessorOptions.DEBUG_GRAPHS;
 import static io.github.joke.percolate.processor.ProcessorOptions.DOC_TAGS;
 import static io.github.joke.percolate.processor.ProcessorOptions.HELPERS_STATIC;
@@ -19,6 +20,8 @@ import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOT
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static java.util.Arrays.stream;
 import static java.util.Locale.ROOT;
+import static java.util.Objects.requireNonNullElse;
+import static java.util.stream.Collectors.toUnmodifiableMap;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // Reads the raw -A option map into a ProcessorOptions. Split out of that value type by change tighten-
@@ -42,8 +45,16 @@ public class ProcessorOptionsReader {
                 .methodsFinal(flag(options, METHODS_FINAL))
                 .classesFinal(flag(options, CLASSES_FINAL))
                 .docTags(flag(options, DOC_TAGS))
-                .raw(options)
+                .raw(withValues(options))
                 .build();
+    }
+
+    // javac hands an option with an empty value (-Akey=) over as null, which the immutable raw map cannot hold.
+    @VisibleForTesting
+    Map<String, String> withValues(final Map<String, String> options) {
+        return options.entrySet().stream()
+                .filter(option -> option.getValue() != null)
+                .collect(toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     // The comma-separated custom nullable annotations, empty segments dropped so a trailing comma is harmless.
@@ -63,6 +74,16 @@ public class ProcessorOptionsReader {
      */
     public HelperStyle helperStyle(final Map<String, String> options) {
         return new HelperStyle(helpersVisibility(options), flagDefaultingOn(options, HELPERS_STATIC));
+    }
+
+    /**
+     * The component model token, {@code default} when the option is absent or empty. An unknown token is returned
+     * as it is, because the class generation reports it. Like {@link #helperStyle}, it is provided on its own.
+     */
+    public String componentModel(final Map<String, String> options) {
+        final var wanted =
+                requireNonNullElse(options.get(COMPONENT_MODEL), "").strip().toLowerCase(ROOT);
+        return wanted.isEmpty() ? "default" : wanted;
     }
 
     // The helper-member visibility, degrading to private when absent, empty or unrecognised — the same

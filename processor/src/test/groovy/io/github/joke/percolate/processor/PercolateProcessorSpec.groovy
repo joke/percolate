@@ -38,6 +38,32 @@ class PercolateProcessorSpec extends Specification {
         second.toList() == [step]
     }
 
+    def 'PercolateProcessor advertises exactly the fourteen recognised options'() {
+        when:
+        def supported = new PercolateProcessor().supportedOptions
+
+        then:
+        0 * _
+
+        expect:
+        supported == [
+                'percolate.debug.graphs',
+                'percolate.nullable.annotations',
+                'percolate.locals.final',
+                'percolate.locals.var',
+                'percolate.parameters.final',
+                'percolate.methods.final',
+                'percolate.classes.final',
+                'percolate.docTags',
+                'percolate.time.zone',
+                'percolate.switch.style',
+                'percolate.construction.preference',
+                'percolate.helpers.visibility',
+                'percolate.helpers.static',
+                'percolate.component.model'
+        ] as Set
+    }
+
     def 'postRound on the final round flushes the deferred diagnostics'() {
         ProcessorComponent component = Mock()
         MapperStep step = Mock()
