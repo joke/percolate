@@ -103,7 +103,7 @@ class BuildMethodBodiesSpec extends Specification {
         graph.markReturnRoot(root)
         graph.apply(new AddOperation('supply', { inputs -> CodeBlock.of('x') } as OperationCodegen, 1, false, [],
                 new AddValue(scope, new TargetLocation(TargetPath.of('')), Mock(TypeMirror), Nullability.NON_NULL),
-                Optional.empty(), [] as Set, []))
+                Optional.empty(), [] as Set, [], Optional.empty()))
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
         ctx.graph = graph

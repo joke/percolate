@@ -198,7 +198,7 @@ class GraphDumpWriterSpec extends Specification {
                 [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
                         new AddValue(inScope, new SourceLocation(AccessPath.of('kept')), STRING, Nullability.NON_NULL))],
                 new AddValue(inScope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
-                Optional.empty(), [] as Set, []))
+                Optional.empty(), [] as Set, [], Optional.empty()))
         def output = g.outputOf(op).get()
 
         when:
@@ -348,7 +348,7 @@ class GraphDumpWriterSpec extends Specification {
                 [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
                         new AddValue(scope, new SourceLocation(AccessPath.of('p')), STRING, Nullability.NON_NULL))],
                 new AddValue(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
-                Optional.empty(), [] as Set, []))
+                Optional.empty(), [] as Set, [], Optional.empty()))
         root
     }
 

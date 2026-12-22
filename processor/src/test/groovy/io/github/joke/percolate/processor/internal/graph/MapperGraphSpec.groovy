@@ -41,7 +41,7 @@ class MapperGraphSpec extends Specification {
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen,
                 Weights.STEP, false,
                 [new PortBinding(new Port('a', STRING, Nullability.NON_NULL), source)],
-                target, Optional.empty(), [] as Set, []))
+                target, Optional.empty(), [] as Set, [], Optional.empty()))
         def operations = graph.operations().toList()
 
         then:

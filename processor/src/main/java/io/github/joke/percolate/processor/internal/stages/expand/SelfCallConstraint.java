@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.Location;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.SourceLocation;
+import io.github.joke.percolate.processor.internal.graph.TargetLocation;
 import io.github.joke.percolate.spi.BoundPort;
 import io.github.joke.percolate.spi.Constraint;
 import io.github.joke.percolate.spi.MethodCandidate;
@@ -18,9 +19,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.ExecutableElement;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Port.Selector.BY_NAME;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.IntStream.range;
 import static javax.lang.model.element.Modifier.ABSTRACT;
@@ -35,20 +39,23 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
 // cheapest, non-partial producer, since a call binds to the enclosing scope's own in-scope value, never to the
 // callee's cost, so over-emit + cost-prune cannot reject either case.
 //
-// A self-call on a sub-part of the parameter (an ACCESS source) or a container element is not refused;
+// A value rebuilt from the parameter (this.m(List.of(a)), an intermediate of a demand that draws on the whole
+// parameter) does not shrink either, so it is refused as well; an element scope inherits the supply of the demand that
+// owns it. A BY_NAME argument (an ambient value) does not control the recursion and takes no part in the decision.
+//
+// A self-call on a sub-part of the parameter (an ACCESS source, or an intermediate derived from one) or a container
+// element is not refused;
 // delegation to a call target of a different shape is not refused; and delegation to a same-shaped call target
 // that is a default method is not refused either. Applied by the driver through the same admissibility
 // mechanism as any reader-contributed Constraint — there is exactly one admissibility mechanism in the engine,
 // so this is not a second, bespoke landing filter.
+@RequiredArgsConstructor
 final class SelfCallConstraint implements Constraint {
 
     private final ResolveCtx ctx;
     private final Scope scope;
-
-    SelfCallConstraint(final ResolveCtx ctx, final Scope scope) {
-        this.ctx = ctx;
-        this.scope = scope;
-    }
+    // Whether the demand draws on the whole parameter: its source path contains no accessor.
+    private final boolean wholeParameter;
 
     @Override
     public Optional<Offer.Refusal> check(final OperationSpec candidate, final List<BoundPort> boundPorts) {
@@ -58,15 +65,30 @@ final class SelfCallConstraint implements Constraint {
         final var parameterRoots =
                 parameterRootLocations(((MethodScope) scope).getMethod().getMethod());
         final var refuses = boundPorts.stream()
-                .anyMatch(bound -> parameterRoots.contains(((AddValue) bound.getValueIdentity()).getLocation()));
+                .filter(bound -> bound.getPort().getSelector() != BY_NAME)
+                .map(bound -> ((AddValue) bound.getValueIdentity()).getLocation())
+                .anyMatch(location -> parameterRoots.contains(location) || isRebuiltParameter(location));
         if (!refuses) {
             return Optional.empty();
         }
-        return Optional.of(new Offer.Refusal(
-                none(),
-                "landing '" + candidate.getLabel()
-                        + "' here would call the method being generated on its own whole parameter — a degenerate"
-                        + " self-call"));
+        return Optional.of(new Offer.Refusal(none(), message(candidate)));
+    }
+
+    // Names what the author can add, because this text can be the only one that the author sees.
+    @VisibleForTesting
+    String message(final OperationSpec candidate) {
+        final var method = ((MethodScope) scope).getMethod();
+        final var from =
+                method.getParameterTypes().stream().map(Object::toString).collect(joining(", "));
+        return "no plan from " + from + " to " + method.getReturnType() + ": '" + candidate.getLabel()
+                + "' would call the generated method again on its whole parameter and never end. Likely missing: a"
+                + " conversion method for a part of the parameter, such as its element type";
+    }
+
+    // An intermediate of a demand on the whole parameter can only be made from that parameter.
+    @VisibleForTesting
+    boolean isRebuiltParameter(final Location location) {
+        return wholeParameter && location instanceof TargetLocation;
     }
 
     @VisibleForTesting

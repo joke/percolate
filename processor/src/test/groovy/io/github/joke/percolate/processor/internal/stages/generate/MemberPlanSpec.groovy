@@ -446,7 +446,7 @@ class MemberPlanSpec extends Specification {
     }
 
     private void operation(final Value out, final List<MemberRequest> memberRequests, final String label = 'op', final int weight = 1) {
-        graph.apply(new AddOperation(label, OP, weight, false, [], av(out), Optional.empty(), [] as Set, memberRequests))
+        graph.apply(new AddOperation(label, OP, weight, false, [], av(out), Optional.empty(), [] as Set, memberRequests, Optional.empty()))
     }
 
     private void assemble(final Value out, final List<Value> portSources) {
@@ -455,7 +455,7 @@ class MemberPlanSpec extends Specification {
                     new io.github.joke.percolate.spi.Port('p' + i, portSources[i].type.get(), portSources[i].nullness.get()),
                     av(portSources[i]))
         }
-        graph.apply(new AddOperation('assemble', OP, 1, false, ports, av(out), Optional.empty(), [] as Set, []))
+        graph.apply(new AddOperation('assemble', OP, 1, false, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     private AddValue av(final Value value) {

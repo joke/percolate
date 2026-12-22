@@ -52,7 +52,7 @@ class DumpTransformsStageSpec extends Specification {
                 [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
                         new AddValue(scope, new SourceLocation(AccessPath.of('p')), STRING, Nullability.NON_NULL))],
                 new AddValue(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
-                Optional.empty(), [] as Set, []))
+                Optional.empty(), [] as Set, [], Optional.empty()))
         def orphan = graph.valueFor(scope, new TargetLocation(TargetPath.of('orphan')), STRING, Nullability.NON_NULL)
         ctx.graph = graph
 

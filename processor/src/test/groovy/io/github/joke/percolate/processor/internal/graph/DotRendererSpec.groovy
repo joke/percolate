@@ -30,7 +30,7 @@ class DotRendererSpec extends Specification {
     def 'renders Operations as boxes, Values as ellipses, and labels edges by port'() {
         graph.apply(new AddOperation('new Address', Stub(Codegen), 1, false,
                 [port('number', INT), port('street', STRING)],
-                target('addr', STRING), Optional.empty(), [] as Set, []))
+                target('addr', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
         def dot = renderer.render(graph.bipartiteView(), scope.encode()) { false }
@@ -54,7 +54,7 @@ class DotRendererSpec extends Specification {
         graph.apply(new AddOperation('assign', Stub(Codegen), 0, false,
                 [new PortBinding(new Port('value', STRING, Nullability.NULLABLE),
                         new AddValue(scope, new SourceLocation(AccessPath.of('s')), STRING, Nullability.NULLABLE))],
-                target('name', STRING), Optional.empty(), [] as Set, []))
+                target('name', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
         def dot = renderer.render(graph.bipartiteView(), scope.encode()) { false }
@@ -72,7 +72,7 @@ class DotRendererSpec extends Specification {
 
     def 'unreachable vertices are dimmed (grey, dashed) while reachable ones are not'() {
         graph.apply(new AddOperation('new Address', Stub(Codegen), 1, false,
-                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, []))
+                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         // every Operation is marked unreachable
         when:
@@ -260,7 +260,7 @@ class DotRendererSpec extends Specification {
 
     def 'vertexAttributes: an Operation is a filled grey box labelled with its weight'() {
         def operation = graph.apply(new AddOperation('new Address', Stub(Codegen), 3, false,
-                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, []))
+                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
         def attributes = renderer.vertexAttributes(operation, false)
@@ -279,7 +279,7 @@ class DotRendererSpec extends Specification {
 
     def 'vertexAttributes: dimming overrides style and fill for both Operations and Values'() {
         def operation = graph.apply(new AddOperation('new Address', Stub(Codegen), 3, false,
-                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, []))
+                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
         def value = valueAt(new SourceLocation(AccessPath.of('s')))
 
         when:
@@ -333,7 +333,7 @@ class DotRendererSpec extends Specification {
 
     def 'an Operation vertex contributes no refusal node'() {
         def operation = graph.apply(new AddOperation('new Address', Stub(Codegen), 1, false,
-                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, []))
+                [port('street', STRING)], target('addr', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
         def dot = new StringBuilder()
 
         when:
