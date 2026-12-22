@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.PortType
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.ScopeCodegen
@@ -126,5 +127,21 @@ class StreamMapSpec extends Specification {
 
         and: 'map is labeled map, flatMap is labeled flatMap'
         specs*.label as Set == ['map', 'flatMap'] as Set
+    }
+
+    def 'map demands the target element with its nullness, and flatMap always demands a NON_NULL stream'() {
+        when:
+        def specs = new StreamMap().expand(Demands.withElementNullness(streamOfString, Nullability.NULLABLE), ctx)*.spec
+
+        then:
+        1 * ctx.isStream(streamOfString) >> true
+        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
+        1 * ctx.typeArgument(streamOfString, 0) >> stringType
+        1 * streamElement.asType() >> streamRawType
+        0 * _
+
+        expect:
+        specs.find { it.label == 'map' }.childScope.get().elementOutNullness == Nullability.NULLABLE
+        specs.find { it.label == 'flatMap' }.childScope.get().elementOutNullness == Nullability.NON_NULL
     }
 }

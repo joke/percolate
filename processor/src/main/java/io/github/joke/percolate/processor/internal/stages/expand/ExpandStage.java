@@ -17,6 +17,7 @@ import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.BoundPort;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
@@ -177,6 +178,9 @@ public final class ExpandStage implements Stage {
         // enqueues).
         @VisibleForTesting
         Optional<Operation> land(final Value output, final OperationSpec spec, final @Nullable Value pinnedSource) {
+            if (!honoursNullness(output, spec)) {
+                return Optional.empty();
+            }
             final var parentPath = ((TargetLocation) output.getLoc()).getPath().toString();
             return portBinder
                     .bind(output, parentPath, spec, pinnedSource)
@@ -200,6 +204,14 @@ public final class ExpandStage implements Stage {
             }
             final var owner = ((ChildScope) output.getScope()).getOwner();
             return rootDemand(graph.outputOf(owner).orElseThrow());
+        }
+
+        // A NULLABLE result never produces a NON_NULL demand directly; UNKNOWN on either side stays lenient. Silent,
+        // because a crossing strategy offers the guarded path over the same result. Checked before the ports are bound,
+        // so a refused spec mints no intermediate.
+        @VisibleForTesting
+        boolean honoursNullness(final Value output, final OperationSpec spec) {
+            return output.nullness() != Nullability.NON_NULL || spec.getOutputNullness() != Nullability.NULLABLE;
         }
 
         // Applies every constraint bearing on output's demand — the engine's own self-call rule plus whatever a reader

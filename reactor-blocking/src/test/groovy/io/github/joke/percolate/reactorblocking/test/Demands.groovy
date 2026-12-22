@@ -32,6 +32,9 @@ final class Demands {
 
             @SuppressWarnings('UnusedMethodParameter')
             Nullability nullnessOf(final TypeMirror type, final Element scope) { Nullability.NON_NULL }
+
+            @SuppressWarnings('UnusedMethodParameter')
+            Nullability elementNullness(final TypeMirror elementType) { Nullability.NON_NULL }
         }
     }
 }

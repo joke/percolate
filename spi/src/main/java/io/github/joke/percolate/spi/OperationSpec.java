@@ -51,7 +51,9 @@ public class OperationSpec {
     int weight;
     List<Port> ports;
     TypeMirror outputType;
+    /** The engine honours it: a {@code NULLABLE} result never produces a {@code NON_NULL} demand directly. */
     Nullability outputNullness;
+
     Optional<ChildScopeSpec> childScope;
     boolean partial;
     Optional<MethodCandidate> callTarget;

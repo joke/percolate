@@ -56,7 +56,7 @@ public final class StreamMap implements ExpansionStrategy {
         final var elementOut = ctx.typeArgument(to, 0);
         final var template = PortType.app(streamErasure, List.of(variable(0)));
         final var ports = List.of(new Port(SOURCE_ROLE, streamErasure.asType(), NON_NULL, template));
-        final var mapChild = lifted(variable(0), NON_NULL, elementOut, NON_NULL);
+        final var mapChild = lifted(variable(0), NON_NULL, elementOut, demand.elementNullness(elementOut));
         final var flatMapChild = lifted(variable(0), NON_NULL, to, NON_NULL);
         return Stream.of(
                         mapping("map", MAP, CONTAINER, ports, to, NON_NULL, mapChild),

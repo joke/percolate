@@ -47,6 +47,11 @@ final class Demands {
         demand(target, targetNullness, null, [] as Set, '', Nullability.NON_NULL)
     }
 
+    /** A bare {@code NON_NULL} demand for {@code target} whose element nullness is {@code elementNullness}. */
+    static ProduceDemand withElementNullness(final TypeMirror target, final Nullability elementNullness) {
+        demand(target, Nullability.NON_NULL, null, [] as Set, '', Nullability.NON_NULL, elementNullness)
+    }
+
     /** An assembly demand asking for {@code target} whose declared-children goal spec is {@code declaredChildren}. */
     static ProduceDemand assembling(final TypeMirror target, final Set<String> declaredChildren) {
         demand(target, Nullability.NON_NULL, null, declaredChildren, '', Nullability.NON_NULL)
@@ -94,7 +99,8 @@ final class Demands {
 
     private static ProduceDemand demand(final TypeMirror target, final Nullability targetNullness,
                                         final Directive directive, final Set<String> declaredChildren,
-                                        final String bindingName, final Nullability oracleNullness) {
+                                        final String bindingName, final Nullability oracleNullness,
+                                        final Nullability elementNullness = Nullability.NON_NULL) {
         new ProduceDemand() {
             TypeMirror targetType() { target }
 
@@ -108,6 +114,9 @@ final class Demands {
 
             @SuppressWarnings('UnusedMethodParameter')
             Nullability nullnessOf(final TypeMirror type, final Element scope) { oracleNullness }
+
+            @SuppressWarnings('UnusedMethodParameter')
+            Nullability elementNullness(final TypeMirror elementType) { elementNullness }
         }
     }
 

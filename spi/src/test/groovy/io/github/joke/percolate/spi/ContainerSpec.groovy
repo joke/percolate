@@ -230,6 +230,22 @@ class ContainerSpec extends Specification {
         unwrap.outputNullness == Nullability.NULLABLE
     }
 
+    def 'a presence map demands its target element with the nullness that the wrap accepts'() {
+        when:
+        def specs = new TestWrapper(wrapNullable: wrapNullable).expand(demand(optionalOfString), ctx)*.spec
+
+        then:
+        0 * _
+
+        expect:
+        specs.find { it.childScope.present }.childScope.get().elementOutNullness == expected
+
+        where:
+        wrapNullable | expected
+        true         | Nullability.NULLABLE
+        false        | Nullability.NON_NULL
+    }
+
     // ---- project (source-facing half of element mapping) --------------------------------------------------
 
     def 'a container that can be opened projects its own kind to its intermediate'() {
