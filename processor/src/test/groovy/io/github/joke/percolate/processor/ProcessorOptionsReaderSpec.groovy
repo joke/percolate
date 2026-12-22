@@ -224,7 +224,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         style.visibility == MemberVisibility.PRIVATE
 
         where:
-        raw << ['wombat', '', 'PRIVATE_ACCESS']
+        raw << ['wombat', '', 'PRIVATE_ACCESS', null]
     }
 
     def 'percolate.helpers.static is on unless explicitly set to something other than true'() {
