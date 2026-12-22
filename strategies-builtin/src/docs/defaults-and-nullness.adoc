@@ -32,6 +32,47 @@ fallback value — see xref:map-annotation.adoc[The `@Map` annotation] for both 
 (`requireNonNullElse`) and absent-`Optional` (`orElse`) fallback forms.
 ====
 
+== Conversion results
+
+The same rule applies to the result of a xref:conversion-methods.adoc[conversion method]. Here the lookup can fail,
+so its result is `@Nullable`:
+
+[source,java]
+----
+include::example$nullness/ShipmentMapper.java[tag=mapper]
+----
+
+Percolate guards the call for the non-null `carrier`, uses the `defaultValue` for `status`, and passes the result
+through for the `@Nullable` `previousCarrier`:
+
+[source,java]
+----
+include::example$nullness/ShipmentMapperImpl.java[tag=map,indent=0]
+----
+
+If a method with a non-null result can also do the conversion, percolate calls that method and needs no guard.
+
+=== Elements
+
+For an element of a container, the element type decides what happens to a `null` result:
+
+[cols="1,2"]
+|===
+| Target | A `null` result
+
+| `List<Carrier>`, `Set<Carrier>`, `Flux<Carrier>`
+| is **left out**, without an error. The target can have fewer elements than the source.
+
+| `List<@Nullable Carrier>`
+| stays in the list as `null`.
+
+| `Optional<Carrier>`
+| gives an empty `Optional`.
+|===
+
+The `carriers` directive above shows the first row. Declare `List<@Nullable Carrier>` when each source element must
+keep its position.
+
 == Where to next
 
 * xref:map-annotation.adoc[The `@Map` annotation] — the `defaultValue` fallback that replaces this guard.

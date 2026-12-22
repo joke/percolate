@@ -65,6 +65,16 @@ vocabulary, read once per mapper method and turned into the same `bind`/`input`/
 facts the built-in readers produce. The two compose: a reader publishes an `input` under a key of your
 choosing, and a strategy of yours reads that key back off the `Directive` — see below.
 
+=== Declaring nullness
+
+Each operation declares the nullness of its result, and the engine honours it. A `NULLABLE` result never feeds a
+`NON_NULL` demand directly. The engine asks for the nullable value first, and the built-in crossing then guards it or
+applies the default. Thus a strategy declares what it really returns and never writes a guard itself.
+
+An operation that maps the elements of a container also declares the nullness of the target element. Read it from
+`ProduceDemand.elementNullness(elementType)`: it is `NULLABLE` for `List<@Nullable B>`, `NON_NULL` for a `List<B>` in
+null-marked code, and `UNKNOWN` without a marking.
+
 === Refusing with a reason
 
 A strategy that recognises a demand as its own but cannot serve it returns `Offer.refusal(subject, message)`

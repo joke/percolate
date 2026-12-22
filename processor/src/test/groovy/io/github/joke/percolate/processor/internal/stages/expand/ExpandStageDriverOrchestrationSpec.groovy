@@ -64,6 +64,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
+        1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
         1 * targetProducer.pinnedSourcePath(output) >> []
@@ -74,6 +75,46 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         expect:
         result.get().is(landed)
+    }
+
+    def 'land declines a nullable result for a non-null demand before it binds a port'() {
+        def driver = driver()
+        Value output = Mock()
+        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), Nullability.NULLABLE)
+
+        when:
+        def result = driver.land(output, spec, null)
+
+        then:
+        1 * output.nullness() >> Nullability.NON_NULL
+        0 * _
+
+        expect:
+        result.empty
+    }
+
+    def 'a #result result honours a #demanded demand: #honoured'() {
+        def driver = driver()
+        Value output = Mock()
+        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), result)
+
+        when:
+        def actual = driver.honoursNullness(output, spec)
+
+        then:
+        1 * output.nullness() >> demanded
+        0 * _
+
+        expect:
+        actual == honoured
+
+        where:
+        result               | demanded             | honoured
+        Nullability.NULLABLE | Nullability.NON_NULL | false
+        Nullability.NULLABLE | Nullability.NULLABLE | true
+        Nullability.NULLABLE | Nullability.UNKNOWN  | true
+        Nullability.NON_NULL | Nullability.NON_NULL | true
+        Nullability.UNKNOWN  | Nullability.NON_NULL | true
     }
 
     def 'land declines when PortBinder cannot bind every port, never consulting admissibility'() {
@@ -89,6 +130,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
+        1 * output.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(output, '', spec, null) >> Optional.empty()
         0 * _
 
@@ -112,6 +154,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
+        1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(output) >> []
@@ -141,6 +184,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
+        1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(output) >> []
@@ -268,6 +312,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value) >> [spec]
+        1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -304,6 +349,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]
+        1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -337,6 +383,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]
+        1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.empty()
         0 * _
 

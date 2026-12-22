@@ -51,7 +51,8 @@ final class TargetProducer {
                 directive,
                 children,
                 value.getLoc().slotName(),
-                resolver);
+                resolver,
+                scope);
         final var sourceTypes = sourceCandidates.sourceTypes(scope);
         final var refusals = new ArrayList<Offer>();
         final var grounded = productionsOf(run(demand, resolveCtx), value).stream()

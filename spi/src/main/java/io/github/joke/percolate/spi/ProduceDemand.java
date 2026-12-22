@@ -36,4 +36,11 @@ public interface ProduceDemand extends Demand {
      * demand serves no named slot.
      */
     String bindingName();
+
+    /**
+     * The nullness of an element type of the demanded container, such as the {@code B} of {@code List<B>}. A strategy
+     * reads it to declare the target element of an element mapping; it never reads an annotation itself. The answer
+     * comes from the processor's one nullness rule, applied at the type that declares the mapper method.
+     */
+    Nullability elementNullness(TypeMirror elementType);
 }
