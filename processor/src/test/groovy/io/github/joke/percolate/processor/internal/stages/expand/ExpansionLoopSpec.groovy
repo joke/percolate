@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.model.MapperShape
 import spock.lang.Specification
@@ -20,8 +22,8 @@ class ExpansionLoopSpec extends Specification {
     ExpansionLoop loop = new ExpansionLoop(seeder, expander)
 
     def 'seedAndExpand seeds one return-root per abstract method, then expands each'() {
-        ExecutableElement method0 = Mock()
-        ExecutableElement method1 = Mock()
+        def method0 = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def method1 = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         MapperShape shape = Mock()
         Value root0 = Mock()
         Value root1 = Mock()
@@ -39,7 +41,7 @@ class ExpansionLoopSpec extends Specification {
     }
 
     def 'a value the expander re-enqueues on its own first visit is not expanded twice'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         MapperShape shape = Mock()
         Value root = Mock()
 
@@ -54,7 +56,7 @@ class ExpansionLoopSpec extends Specification {
     }
 
     def 'a follow-up demand the expander enqueues is drained by a later iteration'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         MapperShape shape = Mock()
         Value root = Mock()
         Value follow = Mock()
@@ -71,7 +73,7 @@ class ExpansionLoopSpec extends Specification {
     }
 
     def 'enqueue adds a value the next seedAndExpand pass drains'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         MapperShape shape = Mock()
         Value root = Mock()
         Value manuallyQueued = Mock()

@@ -15,9 +15,9 @@ import java.io.IOException;
 import java.util.List;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Generated;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -26,6 +26,7 @@ import static io.github.joke.percolate.lib.javapoet.MethodSpec.constructorBuilde
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.methodBuilder;
 import static io.github.joke.percolate.lib.javapoet.TypeSpec.classBuilder;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
 // Assembles and writes the generated mapper implementation via JavaPoet and the Filer. The thin
@@ -93,33 +94,35 @@ public final class AssembleMapperType {
 
     @VisibleForTesting
     MethodSpec overrideMethod(final MethodImpl impl) {
-        final var method = impl.getMethod();
+        final var resolved = impl.getMethod();
+        final var method = resolved.getMethod();
         final var builder = methodBuilder(method.getSimpleName().toString())
                 .addModifiers(decisions.publicModifiers(options.isMethodsFinal()))
                 .addAnnotation(Override.class)
-                .returns(returnTypeName(method))
+                .returns(returnTypeName(resolved.getReturnType()))
                 .addCode(impl.getBody())
                 // percolate: when docTags is on, bracket the WHOLE generated method (signature through
                 // closing brace) so a documentation include renders the complete method. Null off-path ⇒
                 // consumer output byte-for-byte unchanged (change doc-tag-whole-methods).
                 .docTag(options.isDocTags() ? method.getSimpleName().toString() : null);
-        method.getThrownTypes().forEach(t -> builder.addException(TypeName.get(t)));
-        method.getParameters().forEach(p -> builder.addParameter(parameterSpec(p)));
+        resolved.getThrownTypes().forEach(t -> builder.addException(TypeName.get(t)));
+        final var parameters = method.getParameters();
+        range(0, parameters.size())
+                .forEach(index -> builder.addParameter(parameterSpec(
+                        parameters.get(index), resolved.getParameterTypes().get(index))));
         return builder.build();
     }
 
     @VisibleForTesting
-    ParameterSpec parameterSpec(final VariableElement parameter) {
+    ParameterSpec parameterSpec(final VariableElement parameter, final TypeMirror type) {
         return ParameterSpec.builder(
-                        TypeName.get(parameter.asType()),
-                        parameter.getSimpleName().toString())
+                        TypeName.get(type), parameter.getSimpleName().toString())
                 .addModifiers(decisions.parameterModifiers(options.isParametersFinal()))
                 .build();
     }
 
     @VisibleForTesting
-    TypeName returnTypeName(final ExecutableElement method) {
-        final var returnType = method.getReturnType();
+    TypeName returnTypeName(final TypeMirror returnType) {
         return returnType.getKind() == TypeKind.VOID ? TypeName.VOID : TypeName.get(returnType);
     }
 }

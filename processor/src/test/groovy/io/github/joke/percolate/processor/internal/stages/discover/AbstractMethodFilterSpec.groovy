@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.ResolvedMethod
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -20,9 +22,9 @@ class AbstractMethodFilterSpec extends Specification {
     AbstractMethodFilter filter = new AbstractMethodFilter()
 
     def 'keeps abstract non-Object methods, dropping concrete methods and abstract Object methods'() {
-        ExecutableElement abstractMethod = Mock()
-        ExecutableElement concreteMethod = Mock()
-        ExecutableElement abstractObjectMethod = Mock()
+        def abstractMethod = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def concreteMethod = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def abstractObjectMethod = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         def descriptors = [
                 descriptor([ABSTRACT] as Set, false, abstractMethod),
                 descriptor([] as Set, false, concreteMethod),
@@ -40,7 +42,7 @@ class AbstractMethodFilterSpec extends Specification {
     }
 
     def 'isAbstract reflects only the ABSTRACT modifier'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
 
         when:
         def actual = filter.isAbstract(descriptor(modifiers, false, method))
@@ -60,7 +62,7 @@ class AbstractMethodFilterSpec extends Specification {
     }
 
     private AbstractMethodDescriptor descriptor(
-            final Set<Modifier> modifiers, final boolean enclosingIsObject, final ExecutableElement method) {
+            final Set<Modifier> modifiers, final boolean enclosingIsObject, final ResolvedMethod method) {
         new AbstractMethodDescriptor(modifiers, enclosingIsObject, method)
     }
 }

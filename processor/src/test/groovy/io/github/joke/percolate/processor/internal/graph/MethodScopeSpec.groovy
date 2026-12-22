@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -20,8 +20,9 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class MethodScopeSpec extends Specification {
 
-    ExecutableElement method = Mock()
+    ExecutableElement element = Mock()
     TypeMirror personType = Mock()
+    def method = new ResolvedMethod(element, personType, [], [])
 
     def 'two instances for the same method are equal regardless of their declarations'() {
         def decl = new InputDecl(new SourceLocation(AccessPath.of('customer')), personType, Nullability.NON_NULL,
@@ -90,19 +91,17 @@ class MethodScopeSpec extends Specification {
         declarations == [declaration]
     }
 
-    def 'encode derives a stable string from the method name and parameter type strings'() {
+    def 'encode derives a stable string from the method name and resolved parameter type strings'() {
         Name name = Mock()
-        VariableElement param = Mock()
         TypeMirror paramType = Mock()
+        def resolved = new ResolvedMethod(element, personType, [paramType], [])
 
         when:
-        def encoded = new MethodScope(method).encode()
+        def encoded = new MethodScope(resolved).encode()
 
         then:
-        1 * method.simpleName >> name
+        1 * element.simpleName >> name
         1 * name.toString() >> 'map'
-        1 * method.parameters >> [param]
-        1 * param.asType() >> paramType
         1 * paramType.toString() >> 'Person'
         0 * _
 

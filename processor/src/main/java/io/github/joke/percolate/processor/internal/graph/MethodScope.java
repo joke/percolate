@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.ExecutableElement;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import lombok.Value;
@@ -18,28 +18,28 @@ import static java.util.stream.Collectors.joining;
 @Value
 public class MethodScope implements Scope {
 
-    ExecutableElement method;
+    ResolvedMethod method;
 
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     List<InputDecl> declarations;
 
     // A map-key-only scope carrying no input declarations; never call .inputDecls() on this instance.
-    public MethodScope(final ExecutableElement method) {
+    public MethodScope(final ResolvedMethod method) {
         this(method, List.of());
     }
 
     // The scope actually used during expansion: declarations is one resolved InputDecl per parameter.
-    public MethodScope(final ExecutableElement method, final List<InputDecl> declarations) {
+    public MethodScope(final ResolvedMethod method, final List<InputDecl> declarations) {
         this.method = method;
         this.declarations = List.copyOf(declarations);
     }
 
     @Override
     public String encode() {
-        final var name = method.getSimpleName().toString();
+        final var name = method.getMethod().getSimpleName().toString();
         final var paramTypes =
-                method.getParameters().stream().map(p -> p.asType().toString()).collect(joining(","));
+                method.getParameterTypes().stream().map(Object::toString).collect(joining(","));
         return name + "(" + paramTypes + ")";
     }
 

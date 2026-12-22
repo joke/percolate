@@ -26,7 +26,7 @@ final class PortBinder {
     Optional<List<PortBinding>> bind(
             final Value output, final String parentPath, final OperationSpec spec, final @Nullable Value pinnedSource) {
         final var subject = spec.getCallTarget()
-                .map(callTarget -> Subjects.of(callTarget, null, null))
+                .map(callTarget -> Subjects.of(callTarget.getMethod().getMethod(), null, null))
                 .orElseGet(Subjects::none);
         final var ports = new ArrayList<PortBinding>();
         for (final var port : spec.getPorts()) {

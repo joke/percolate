@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
@@ -26,7 +28,7 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
     TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
-    ExecutableElement method = Mock()
+    def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
 
     def 'a duplicate target is flagged once at the second binding; the first is spared'() {
         when:

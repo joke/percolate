@@ -23,7 +23,8 @@ class OperationSpecSpec extends Specification {
     Codegen codegen = Mock()
     TypeMirror outputType = Mock()
     TypeMirror portType = Mock()
-    ExecutableElement callTarget = Mock()
+    MethodCandidate callTarget = new MethodCandidate(
+            new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], []), ThisReceiver.INSTANCE)
 
     def 'of wires a plain total operation from a defensive copy of the ports: no child scope, not partial, no call target, no options or members'() {
         def ports = [new Port('value', portType, Nullability.NON_NULL)]

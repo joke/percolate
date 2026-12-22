@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
@@ -26,7 +27,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
@@ -45,7 +45,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     @Subject
     ValidateOptionConsumptionStage stage = new ValidateOptionConsumptionStage()
 
-    ExecutableElement method = FakeElements.method('map', STRING)
+    ResolvedMethod method = FakeElements.resolved(FakeElements.method('map', STRING))
     MethodScope scope = new MethodScope(method)
 
     def 'a zone declared on a winning plan that stamped no options is diagnosed as having no effect'() {
@@ -246,7 +246,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
 
     def 'checkPath is a no-op when no inputs are declared at the path'() {
         def ctx = new MapperContext(mapperType)
-        def scope = new MethodScope(FakeElements.method('map', STRING))
+        def scope = new MethodScope(FakeElements.resolved(FakeElements.method('map', STRING)))
         ExtractedPlan plan = Mock()
 
         when:

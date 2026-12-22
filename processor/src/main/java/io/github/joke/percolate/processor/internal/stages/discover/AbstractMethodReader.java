@@ -24,18 +24,23 @@ final class AbstractMethodReader {
 
     private final Elements elements;
     private final Types types;
+    private final SignatureResolver signatures;
 
     @VisibleForTesting
     List<AbstractMethodDescriptor> readMethods(final TypeElement typeElement) {
         final var objectElement = elements.getTypeElement("java.lang.Object");
         return getLocalAndInheritedMethods(typeElement, types, elements).stream()
-                .map(method -> describe(method, objectElement))
+                .map(method -> describe(typeElement, method, objectElement))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    AbstractMethodDescriptor describe(final ExecutableElement method, final TypeElement objectElement) {
-        return new AbstractMethodDescriptor(method.getModifiers(), enclosingIsObject(method, objectElement), method);
+    AbstractMethodDescriptor describe(
+            final TypeElement typeElement, final ExecutableElement method, final TypeElement objectElement) {
+        return new AbstractMethodDescriptor(
+                method.getModifiers(),
+                enclosingIsObject(method, objectElement),
+                signatures.resolve(typeElement, method));
     }
 
     @VisibleForTesting

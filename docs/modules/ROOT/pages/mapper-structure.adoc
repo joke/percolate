@@ -159,6 +159,44 @@ conversions:
 include::example$hierarchy/InvoiceMapperImpl.java[tags=**]
 ----
 
+== Generic base types
+
+An inherited method may use the type variables of its declaring type. Percolate reads it as a member of the
+`@Mapper` type, so the type arguments the mapper supplies are the types it maps, and the types in the generated
+signature. The same holds for a <<What percolate leaves alone,conversion method>> you inherit from a generic
+base type.
+
+Here the base type declares the method and its `@Map` directive once:
+
+[source,java]
+----
+include::example$genericbase/CustomerMapper.java[tag=base]
+----
+
+The mapper only supplies the type arguments:
+
+[source,java]
+----
+include::example$genericbase/CustomerMapper.java[tag=mapper]
+----
+
+Given these beans:
+
+[source,java]
+----
+include::example$genericbase/CustomerMapper.java[tag=model]
+----
+
+percolate generates `toView` with `Customer` and `CustomerView`:
+
+[source,java]
+----
+include::example$genericbase/CustomerMapperImpl.java[tags=**]
+----
+
+A method that declares its own type parameters, such as `<T> T map(T source)`, is not supported. Neither is a
+property whose type is a type variable of the bean, such as `T getContent()` of a `Box<String>`.
+
 == Where to next
 
 * xref:map-annotation.adoc[The `@Map` annotation] — describe each target field.

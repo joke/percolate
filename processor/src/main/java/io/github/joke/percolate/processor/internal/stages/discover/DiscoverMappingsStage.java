@@ -6,9 +6,9 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.GoalSpecFactory;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.spi.DirectiveReader;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.List;
-import javax.lang.model.element.ExecutableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -50,9 +50,9 @@ public final class DiscoverMappingsStage implements Stage {
     }
 
     @VisibleForTesting
-    MethodDirectives readMethod(final ExecutableElement method, final MapperContext ctx) {
+    MethodDirectives readMethod(final ResolvedMethod method, final MapperContext ctx) {
         final var sink = new DirectiveSinkImpl();
-        readers.forEach(reader -> reader.read(method, sink));
+        readers.forEach(reader -> reader.read(method.getMethod(), sink));
         sink.getRejections().forEach(ctx::report);
         return new MethodDirectives(
                 method,

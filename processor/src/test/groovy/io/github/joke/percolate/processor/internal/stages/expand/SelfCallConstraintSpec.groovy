@@ -8,10 +8,14 @@ import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.spi.BoundPort
 import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -68,6 +72,40 @@ class SelfCallConstraintSpec extends Specification {
 
         expect:
         refusal.empty
+    }
+
+    def 'admits a same-shaped abstract call on a receiver that is not the mapper'() {
+        def method = abstractMethod('dto')
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method))
+        Receiver other = Mock()
+        def candidate = callSpec('map(…)', method, other)
+
+        when:
+        def refusal = constraint.check(candidate, [boundTo(parameterRoot('dto'))])
+
+        then:
+        0 * _
+
+        expect:
+        refusal.empty
+    }
+
+    def 'refuses an inherited generic self-call by its resolved types'() {
+        ExecutableElement declaration = element([getModifiers : { -> [Modifier.ABSTRACT] as Set },
+                                                 getParameters: { -> [parameter('dto', Mock(TypeMirror))] }])
+        def inherited = new ResolvedMethod(declaration, returnType, [paramType], [])
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(inherited))
+
+        when:
+        def refusal = constraint.check(callSpec('map(…)', inherited), [boundTo(parameterRoot('dto'))])
+
+        then:
+        1 * ctx.isSameType(returnType, returnType) >> true
+        1 * ctx.isSameType(paramType, paramType) >> true
+        0 * _
+
+        expect:
+        refusal.present
     }
 
     def 'admits a candidate carrying no call target at all'() {
@@ -146,11 +184,30 @@ class SelfCallConstraintSpec extends Specification {
         !same
     }
 
+    def 'isAbstractCallOnMapper requires an abstract method and the mapper as receiver'() {
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
+        def target = methodOf([modifier], ['dto'])
+
+        when:
+        def onMapper = constraint.isAbstractCallOnMapper(new MethodCandidate(target, ThisReceiver.INSTANCE))
+
+        then:
+        0 * _
+
+        expect:
+        onMapper == expected
+
+        where:
+        modifier          | expected
+        Modifier.ABSTRACT | true
+        Modifier.DEFAULT  | false
+    }
+
     def 'parameterRootLocations is one LEAF source location per parameter, keyed by its own name'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
 
         when:
-        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], ['dto', 'locale']))
+        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], ['dto', 'locale']).method)
 
         then:
         0 * _
@@ -163,7 +220,7 @@ class SelfCallConstraintSpec extends Specification {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
 
         when:
-        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], []))
+        def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], []).method)
 
         then:
         0 * _
@@ -202,9 +259,7 @@ class SelfCallConstraintSpec extends Specification {
     def 'sameShape is false when a parameter type differs positionally'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')))
         TypeMirror otherParamType = Mock()
-        def other = element([getModifiers: { -> [Modifier.ABSTRACT] as Set },
-                             getReturnType: { -> returnType },
-                             getParameters: { -> [parameter('other', otherParamType)] }])
+        def other = new ResolvedMethod(Mock(ExecutableElement), returnType, [otherParamType], [])
 
         when:
         def same = constraint.sameShape(methodOf([Modifier.ABSTRACT], ['dto']), other)
@@ -249,8 +304,10 @@ class SelfCallConstraintSpec extends Specification {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
-    private OperationSpec callSpec(final String label, final ExecutableElement callTarget) {
-        OperationSpec.callOf(label, codegen, 1, [], returnType, Nullability.NON_NULL, callTarget)
+    private OperationSpec callSpec(
+            final String label, final ResolvedMethod target, final Receiver receiver = ThisReceiver.INSTANCE) {
+        OperationSpec.callOf(
+                label, codegen, 1, [], returnType, Nullability.NON_NULL, new MethodCandidate(target, receiver))
     }
 
     private BoundPort boundTo(final Location location) {
@@ -259,15 +316,15 @@ class SelfCallConstraintSpec extends Specification {
                 new AddValue(Mock(Scope), location, paramType, Nullability.NON_NULL))
     }
 
-    private ExecutableElement abstractMethod(final String parameterName) {
+    private ResolvedMethod abstractMethod(final String parameterName) {
         methodOf([Modifier.ABSTRACT], [parameterName])
     }
 
-    // Coerced stand-ins rather than mocks: the constraint reads only these four members, and a mock's every read
+    // Coerced stand-ins rather than mocks: the constraint reads only these two members, and a mock's every read
     // would count against the strict interaction budget the seam questions are pinned with.
-    private ExecutableElement methodOf(final List<Modifier> modifiers, final List<String> parameterNames) {
-        element([getModifiers: { -> modifiers as Set },
-                 getReturnType: { -> returnType },
-                 getParameters: { -> parameterNames.collect { parameter(it, paramType) } }])
+    private ResolvedMethod methodOf(final List<Modifier> modifiers, final List<String> parameterNames) {
+        def declaration = element([getModifiers : { -> modifiers as Set },
+                                   getParameters: { -> parameterNames.collect { parameter(it, paramType) } }])
+        new ResolvedMethod(declaration, returnType, parameterNames.collect { paramType }, [])
     }
 }

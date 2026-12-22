@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
@@ -66,7 +66,7 @@ public final class ValidateSourceParametersStage implements Stage {
     @VisibleForTesting
     Set<String> scopeInputNames(
             final MethodDirectives directives, final Map<VariableElement, ScopeInputOverride> overrideByParam) {
-        return directives.getMethod().getParameters().stream()
+        return directives.getMethod().getMethod().getParameters().stream()
                 .map(param -> nameOf(param, overrideByParam))
                 .collect(toUnmodifiableSet());
     }
@@ -80,7 +80,7 @@ public final class ValidateSourceParametersStage implements Stage {
             final Map<VariableElement, ScopeInputOverride> overrideByParam,
             final String methodSig,
             final MapperContext ctx) {
-        directives.getMethod().getParameters().stream()
+        directives.getMethod().getMethod().getParameters().stream()
                 .collect(groupingBy(param -> nameOf(param, overrideByParam), LinkedHashMap::new, toUnmodifiableList()))
                 .forEach((name, sharing) -> reportDuplicateScopeInputs(name, sharing, methodSig, ctx));
     }
@@ -120,11 +120,10 @@ public final class ValidateSourceParametersStage implements Stage {
     }
 
     @VisibleForTesting
-    String formatMethodSig(final ExecutableElement method) {
-        final var name = method.getSimpleName().toString();
-        final var paramTypes = method.getParameters().stream()
-                .map(p -> simpleTypeName(p.asType()))
-                .collect(joining(","));
+    String formatMethodSig(final ResolvedMethod method) {
+        final var name = method.getMethod().getSimpleName().toString();
+        final var paramTypes =
+                method.getParameterTypes().stream().map(this::simpleTypeName).collect(joining(","));
         return name + "(" + paramTypes + ")";
     }
 

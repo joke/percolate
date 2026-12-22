@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.model;
 
 import io.github.joke.percolate.spi.Constraint;
 import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
 import java.util.Map;
-import javax.lang.model.element.ExecutableElement;
 import lombok.Value;
 
 // One method's raw, un-validated io.github.joke.percolate.spi.DirectiveSink recordings (design D7 of change
@@ -13,7 +13,7 @@ import lombok.Value;
 // GoalSpecFactory.from).
 @Value
 public class MethodDirectives {
-    ExecutableElement method;
+    ResolvedMethod method;
     List<Bind> binds;
     Map<String, List<DirectiveInput>> inputsByTarget;
     List<ScopeInputOverride> scopeInputOverrides;

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.spi.ResolvedMethod;
 import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 
@@ -17,5 +17,5 @@ class CandidateDescriptor {
     int parameterCount;
     boolean enclosingIsObject;
     TypeMirror returnType;
-    ExecutableElement method;
+    ResolvedMethod method;
 }

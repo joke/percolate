@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
@@ -19,7 +20,6 @@ import io.github.joke.percolate.spi.Port
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -44,7 +44,7 @@ class HoistPlanSpec extends Specification {
 
     TypeMirror STRING = Mock()
 
-    ExecutableElement method = FakeElements.method('map', Mock(TypeMirror))
+    ResolvedMethod method = FakeElements.resolved(FakeElements.method('map', Mock(TypeMirror)))
     MethodScope scope = new MethodScope(method)
     MapperGraph graph = new MapperGraph()
 

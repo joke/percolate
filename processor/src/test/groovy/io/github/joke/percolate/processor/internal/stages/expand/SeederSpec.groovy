@@ -15,6 +15,7 @@ import io.github.joke.percolate.processor.model.GoalSpecFactory
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.ResolvedMethod
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -39,17 +40,17 @@ class SeederSpec extends Specification {
 
     def 'seed mints and marks the return-root Value, typed and nulled from the method return declaration'() {
         def seeder = new Seeder(graph, applier, resolver, [:])
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
         TypeMirror returnType = Mock()
+        def method = new ResolvedMethod(element, returnType, [], [])
         Value root = Mock()
 
         when:
         def result = seeder.seed(method)
 
         then:
-        1 * method.parameters >> []
-        1 * method.returnType >> returnType
-        1 * resolver.resolve(returnType, method) >> Nullability.NON_NULL
+        1 * element.parameters >> []
+        1 * resolver.resolve(returnType, element) >> Nullability.NON_NULL
         1 * applier.apply(graph, new AddValue(new MethodScope(method), new TargetLocation(TargetPath.of('')),
                 returnType, Nullability.NON_NULL)) >> root
         1 * graph.markReturnRoot(root)
@@ -61,17 +62,17 @@ class SeederSpec extends Specification {
 
     def 'declarationsFor builds one resolved InputDecl per parameter, LOCAL by default with its own simple name'() {
         def seeder = new Seeder(graph, applier, resolver, [:])
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
         VariableElement plain = Mock()
         TypeMirror plainType = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [plainType], [])
 
         when:
         def declarations = seeder.declarationsFor(method)
 
         then:
-        1 * method.parameters >> [plain]
+        1 * element.parameters >> [plain]
         2 * plain.simpleName >> nameOf('customer')
-        2 * plain.asType() >> plainType
         1 * resolver.resolve(plainType, plain) >> Nullability.NON_NULL
         0 * _
 
@@ -83,9 +84,10 @@ class SeederSpec extends Specification {
     }
 
     def 'declarationsFor honours a published scope-input override, e.g. an @Ambient rename to INHERITED'() {
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
         VariableElement ambient = Mock()
         TypeMirror ambientType = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [ambientType], [])
         def override = new ScopeInputOverride(ambient, 'order', io.github.joke.percolate.spi.Visibility.INHERITED)
         def goalSpecs = [(new MethodScope(method)): new GoalSpecFactory().from([], [:], [:], [override])]
         def seeder = new Seeder(graph, applier, resolver, goalSpecs)
@@ -94,9 +96,8 @@ class SeederSpec extends Specification {
         def declarations = seeder.declarationsFor(method)
 
         then:
-        1 * method.parameters >> [ambient]
+        1 * element.parameters >> [ambient]
         1 * ambient.simpleName >> nameOf('order')
-        2 * ambient.asType() >> ambientType
         1 * resolver.resolve(ambientType, ambient) >> Nullability.NULLABLE
         0 * _
 

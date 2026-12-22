@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
@@ -12,7 +13,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeKind
@@ -248,12 +248,12 @@ class ValidateSourceParametersStageSpec extends Specification {
         new Bind(['name'], source.split('\\.').toList(), Subjects.none())
     }
 
-    private ExecutableElement methodWith(final String... paramNames) {
+    private ResolvedMethod methodWith(final String... paramNames) {
         methodWithParam(*paramNames.collect { param(it) })
     }
 
-    private ExecutableElement methodWithParam(final VariableElement... parameters) {
-        FakeElements.method('map', FakeType.marker(TypeKind.VOID), parameters)
+    private ResolvedMethod methodWithParam(final VariableElement... parameters) {
+        FakeElements.resolved(FakeElements.method('map', FakeType.marker(TypeKind.VOID), parameters))
     }
 
     private VariableElement typedParam(final String paramName, final TypeMirror type) {
@@ -265,11 +265,11 @@ class ValidateSourceParametersStageSpec extends Specification {
     }
 
     private MethodDirectives directivesWithOverrides(
-            final ExecutableElement method, final List<ScopeInputOverride> overrides) {
+            final ResolvedMethod method, final List<ScopeInputOverride> overrides) {
         new MethodDirectives(method, [], [:], overrides, [:])
     }
 
-    private MethodDirectives directives(final ExecutableElement method, final Bind... binds) {
+    private MethodDirectives directives(final ResolvedMethod method, final Bind... binds) {
         new MethodDirectives(method, binds as List, [:], [], [:])
     }
 }
