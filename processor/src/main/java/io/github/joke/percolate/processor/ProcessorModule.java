@@ -11,6 +11,12 @@ import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage;
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage;
 import io.github.joke.percolate.processor.internal.stages.generate.GenerateStage;
+import io.github.joke.percolate.processor.internal.stages.generate.component.CdiComponentModel;
+import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
+import io.github.joke.percolate.processor.internal.stages.generate.component.DefaultComponentModel;
+import io.github.joke.percolate.processor.internal.stages.generate.component.JakartaComponentModel;
+import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel;
+import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage;
@@ -92,6 +98,27 @@ public final class ProcessorModule {
     @Provides
     HelperStyle helperStyle(final ProcessorOptionsReader reader) {
         return reader.helperStyle(processingEnvironment.getOptions());
+    }
+
+    // Provided on its own rather than as a ProcessorOptions field, like HelperStyle: only the class generation
+    // reads it (change add-component-models).
+    @VisibleForTesting
+    @Provides
+    @Named("componentModel")
+    String componentModel(final ProcessorOptionsReader reader) {
+        return reader.componentModel(processingEnvironment.getOptions());
+    }
+
+    // The supported component models, in the order an unknown-token error lists them.
+    @VisibleForTesting
+    @Provides
+    static List<ComponentModel> componentModels() {
+        return List.of(
+                new DefaultComponentModel(),
+                new SpringComponentModel(),
+                new JakartaComponentModel(),
+                new JavaxComponentModel(),
+                new CdiComponentModel());
     }
 
     // The target SourceVersion, read once from the environment — the enum-conversion strategy's codegen resolves

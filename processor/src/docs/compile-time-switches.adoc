@@ -1,9 +1,9 @@
 = Compile-time switches
 :navtitle: Compile-time switches
 
-Percolate takes a handful of annotation-processor options (`-A<name>=<value>`), each affecting either the
-generated *text* or a debug side-channel — never the mapping behaviour itself. This page shows every option
-with a real before/after of its generated effect.
+Percolate takes a handful of annotation-processor options (`-A<name>=<value>`). They shape the generated code
+or a debug side-channel: most change only the generated text, while `percolate.time.zone` sets a mapping default
+and `percolate.component.model` decides how a DI framework sees the mapper. This page describes every option.
 
 [cols="2,1,4"]
 |===
@@ -70,6 +70,11 @@ with a real before/after of its generated effect.
 | `true`
 | Whether every member percolate generates on a mapper is `static`. A generated field stays `final` under
   every setting.
+
+| `percolate.component.model`
+| `default`
+| Puts the annotations of a xref:dependency-injection.adoc[dependency injection] framework on every generated
+  mapper.
 |===
 
 The `docTags`, `locals.final`, `locals.var`, `parameters.final`, `methods.final`, and `classes.final`
@@ -315,7 +320,21 @@ The two compose, and `package` emits no access modifier at all. An unrecognised 
 `private` rather than failing the compile. A generated **field** additionally stays `final` under every setting:
 making a shared field mutable would change behaviour rather than style.
 
+== `percolate.component.model`
+
+Selects the DI framework for all mappers of the compilation. The accepted values are `default`, `spring`,
+`jakarta`, `javax` and `cdi`; case and surrounding spaces are ignored. See
+xref:dependency-injection.adoc[Dependency injection] for the generated class of each model.
+
+Two conditions are compile errors, and no mapper source is written:
+
+* an unknown value — the error names it and lists the accepted values;
+* an annotation of the selected model that is not on the compile classpath — the error names the type and the
+  model.
+
 == Where to next
+
+* xref:dependency-injection.adoc[Dependency injection] — the models `percolate.component.model` selects.
 
 * xref:defaults-and-nullness.adoc[Defaults & nullness] — the crossing `percolate.nullable.annotations` extends.
 * xref:temporal-mapping.adoc[Temporal mapping] — the zone bridge `percolate.time.zone` configures.

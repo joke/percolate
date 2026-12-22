@@ -12,6 +12,7 @@ import static io.github.joke.percolate.spi.Subjects.none;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class GenerateStage implements Stage {
 
+    private final ComponentModelResolver componentModelResolver;
     private final BuildMethodBodies buildMethodBodies;
     private final AssembleMapperType assembleMapperType;
 
@@ -25,8 +26,12 @@ public final class GenerateStage implements Stage {
         }
 
         try {
+            final var model = componentModelResolver.resolve(ctx);
+            if (model.isEmpty()) {
+                return;
+            }
             final var methodBodies = buildMethodBodies.build(ctx);
-            assembleMapperType.assemble(ctx, methodBodies);
+            assembleMapperType.assemble(ctx, methodBodies, model.get());
         } catch (final Throwable t) {
             ctx.report(
                     error(none(), "code generation failed: " + t.getMessage()).asPermanent());

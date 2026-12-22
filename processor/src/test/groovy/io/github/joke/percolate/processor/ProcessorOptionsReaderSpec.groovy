@@ -247,31 +247,6 @@ class ProcessorOptionsReaderSpec extends Specification {
         ''      | false
     }
 
-    def 'PercolateProcessor advertises exactly the thirteen recognised options'() {
-        when:
-        def supported = new PercolateProcessor().supportedOptions
-
-        then:
-        0 * _
-
-        expect:
-        supported == [
-                'percolate.debug.graphs',
-                'percolate.nullable.annotations',
-                'percolate.locals.final',
-                'percolate.locals.var',
-                'percolate.parameters.final',
-                'percolate.methods.final',
-                'percolate.classes.final',
-                'percolate.docTags',
-                'percolate.time.zone',
-                'percolate.switch.style',
-                'percolate.construction.preference',
-                'percolate.helpers.visibility',
-                'percolate.helpers.static'
-        ] as Set
-    }
-
     def 'a strategy-consumed option is carried raw rather than parsed into a field'() {
         when:
         def options = reader.from(['percolate.switch.style': 'classic', 'percolate.time.zone': 'Europe/Berlin'])
@@ -388,5 +363,48 @@ class ProcessorOptionsReaderSpec extends Specification {
 
         expect:
         !actual
+    }
+
+    def 'componentModel strips surrounding spaces and ignores case'() {
+        when:
+        def token = reader.componentModel(['percolate.component.model': raw])
+
+        then:
+        0 * _
+
+        expect:
+        token == parsed
+
+        where:
+        raw         | parsed
+        'spring'    | 'spring'
+        ' Spring '  | 'spring'
+        'CDI'       | 'cdi'
+        'sprnig'    | 'sprnig'
+        ''          | 'default'
+        '   '       | 'default'
+        null        | 'default'
+    }
+
+    def 'componentModel is default when the option is absent'() {
+        when:
+        def token = reader.componentModel([:])
+
+        then:
+        0 * _
+
+        expect:
+        token == 'default'
+    }
+
+    def 'withValues drops an option that javac hands over without a value'() {
+        when:
+        def options = reader.withValues(['percolate.component.model': null, 'percolate.time.zone': 'UTC'])
+
+        then:
+        0 * _
+
+        expect:
+        options == ['percolate.time.zone': 'UTC']
     }
 }

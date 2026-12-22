@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.processor.DaggerProcessorComponent.factory;
 import static io.github.joke.percolate.processor.ProcessorOptions.CLASSES_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.COMPONENT_MODEL;
 import static io.github.joke.percolate.processor.ProcessorOptions.CONSTRUCTION_PREFERENCE;
 import static io.github.joke.percolate.processor.ProcessorOptions.DEBUG_GRAPHS;
 import static io.github.joke.percolate.processor.ProcessorOptions.DOC_TAGS;
@@ -65,7 +66,8 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 SWITCH_STYLE,
                 CONSTRUCTION_PREFERENCE,
                 HELPERS_VISIBILITY,
-                HELPERS_STATIC);
+                HELPERS_STATIC,
+                COMPONENT_MODEL);
     }
 
     @Override

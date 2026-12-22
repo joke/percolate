@@ -9,8 +9,10 @@ import io.github.joke.percolate.lib.javapoet.ParameterSpec;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
+import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
 import jakarta.inject.Inject;
 import java.io.IOException;
+import java.util.List;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Generated;
 import javax.lang.model.element.ExecutableElement;
@@ -23,6 +25,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.constructorBuilder;
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.methodBuilder;
 import static io.github.joke.percolate.lib.javapoet.TypeSpec.classBuilder;
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.lang.model.element.Modifier.PUBLIC;
 
 // Assembles and writes the generated mapper implementation via JavaPoet and the Filer. The thin
@@ -41,7 +44,8 @@ public final class AssembleMapperType {
     private final MapperTypeDecisions decisions;
 
     @VisibleForTesting
-    void assemble(final MapperContext ctx, final MethodBodies methodBodies) throws IOException {
+    void assemble(final MapperContext ctx, final MethodBodies methodBodies, final ComponentModel model)
+            throws IOException {
         final var mapperType = ctx.getMapperType();
         final var simpleName = mapperType.getSimpleName() + "Impl";
         final var packageName =
@@ -50,9 +54,10 @@ public final class AssembleMapperType {
         final var typeBuilder = classBuilder(simpleName)
                 .addModifiers(decisions.publicModifiers(options.isClassesFinal()))
                 .addAnnotation(generatedAnnotation())
+                .addAnnotations(annotations(model.typeAnnotations()))
                 .addFields(methodBodies.getMembers())
                 .addMethods(methodBodies.getMemberMethods())
-                .addMethod(emptyPublicConstructor());
+                .addMethod(emptyPublicConstructor(model));
 
         if (decisions.isInterface(mapperType.getKind())) {
             typeBuilder.addSuperinterface(ClassName.get(mapperType));
@@ -73,8 +78,16 @@ public final class AssembleMapperType {
     }
 
     @VisibleForTesting
-    MethodSpec emptyPublicConstructor() {
-        return constructorBuilder().addModifiers(PUBLIC).build();
+    MethodSpec emptyPublicConstructor(final ComponentModel model) {
+        return constructorBuilder()
+                .addAnnotations(annotations(model.constructorAnnotations()))
+                .addModifiers(PUBLIC)
+                .build();
+    }
+
+    @VisibleForTesting
+    List<AnnotationSpec> annotations(final List<ClassName> types) {
+        return types.stream().map(type -> AnnotationSpec.builder(type).build()).collect(toUnmodifiableList());
     }
 
     @VisibleForTesting

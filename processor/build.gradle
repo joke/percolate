@@ -95,6 +95,9 @@ dependencies {
     testImplementation project(':strategies-builtin')
     testImplementation project(':test-foundation')
     testImplementation 'com.google.testing.compile:compile-testing'
+    // The real annotation types of the component models, so a wrong annotation name fails a compile test.
+    testImplementation 'jakarta.enterprise:jakarta.enterprise.cdi-api'
+    testImplementation 'org.springframework:spring-context'
 
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testRuntimeOnly 'org.mockito:mockito-junit-jupiter'

@@ -1,0 +1,88 @@
+= Dependency injection
+:navtitle: Dependency injection
+
+A generated mapper is a plain class, so a dependency injection (DI) framework does not find it by itself. The
+option `-Apercolate.component.model=<model>` puts the annotations of your framework on every generated mapper of
+the compilation.
+
+[cols="1,2,2"]
+|===
+| Model | Annotation on the class | Annotation on the constructor
+
+| `default`
+| _(none)_
+| _(none)_
+
+| `spring`
+| `org.springframework.stereotype.Component`
+| _(none)_
+
+| `jakarta`
+| `jakarta.inject.Singleton`
+| `jakarta.inject.Inject`
+
+| `javax`
+| `javax.inject.Singleton`
+| `javax.inject.Inject`
+
+| `cdi`
+| `jakarta.enterprise.context.Dependent`
+| `jakarta.inject.Inject`
+|===
+
+The annotations of the selected model must be on your compile classpath. Percolate does not add them as a
+dependency. An unknown model, or a missing annotation, is a compile error. Percolate never selects a model from
+the classpath. The value ignores case, and `default` applies when the option is not set.
+
+The examples below all compile the same mapper:
+
+[source,java]
+----
+include::example$switches/ProductMapper.java[tag=mapper]
+----
+
+== `spring`
+
+Spring injects through the single constructor without an annotation.
+
+[source,java]
+----
+include::example$components/spring/ProductMapperImpl.java[]
+----
+
+== `jakarta`
+
+[source,java]
+----
+include::example$components/jakarta/ProductMapperImpl.java[]
+----
+
+A Dagger component that uses this mapper must have the `@Singleton` scope.
+
+== `javax`
+
+[source,java]
+----
+include::example$components/javax/ProductMapperImpl.java[]
+----
+
+A Dagger component that uses this mapper must have the `@Singleton` scope.
+
+== `cdi`
+
+CDI mappers have the dependent scope (`@Dependent`): a mapper has no state, so it does not need a shared
+instance. The `cdi` model supports the `jakarta` namespace only.
+
+[source,java]
+----
+include::example$components/cdi/ProductMapperImpl.java[]
+----
+
+== Bind the interface to the generated class
+
+Dagger and Guice do not connect your mapper interface to the generated class. You write the binding, for example
+with Dagger `@Binds`, or with `bind(ProductMapper.class).to(ProductMapperImpl.class)` in a Guice module.
+
+== Where to next
+
+* xref:compile-time-switches.adoc[Compile-time switches] — every other option.

@@ -9,6 +9,11 @@ import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage
 import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage
 import io.github.joke.percolate.processor.internal.stages.generate.GenerateStage
+import io.github.joke.percolate.processor.internal.stages.generate.component.CdiComponentModel
+import io.github.joke.percolate.processor.internal.stages.generate.component.DefaultComponentModel
+import io.github.joke.percolate.processor.internal.stages.generate.component.JakartaComponentModel
+import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel
+import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
@@ -275,6 +280,30 @@ class ProcessorModuleSpec extends Specification {
 
         expect:
         style.memberModifiers() as Set == [Modifier.PUBLIC] as Set
+    }
+
+    def 'componentModel reads the selected token from the environment options'() {
+        when:
+        def token = module.componentModel(new ProcessorOptionsReader())
+
+        then:
+        1 * env.options >> ['percolate.component.model': 'Spring']
+        0 * _
+
+        expect:
+        token == 'spring'
+    }
+
+    def 'componentModels lists default, spring, jakarta, javax and cdi in order'() {
+        when:
+        def models = ProcessorModule.componentModels()
+
+        then:
+        0 * _
+
+        expect:
+        models*.class == [DefaultComponentModel, SpringComponentModel, JakartaComponentModel,
+                          JavaxComponentModel, CdiComponentModel]
     }
 
     def 'sourceVersion delegates to the processing environment'() {
