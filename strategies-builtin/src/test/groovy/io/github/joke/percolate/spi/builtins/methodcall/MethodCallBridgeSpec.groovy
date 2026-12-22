@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Demands
@@ -70,7 +71,7 @@ class MethodCallBridgeSpec extends Specification {
         VariableElement param = Mock()
         TypeMirror paramType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [paramType], receiver)
 
         when:
         def specs = new MethodCallBridge().expand(Demands.forTarget(target), ctx)*.spec
@@ -79,10 +80,8 @@ class MethodCallBridgeSpec extends Specification {
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
         2 * method.parameters >> [param]
-        2 * method.returnType >> target
         2 * method.simpleName >> nameOf('concat')
         1 * param.simpleName >> nameOf('arg')
-        1 * param.asType() >> paramType
         2 * param.getAnnotation(Ambient) >> null
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
@@ -121,7 +120,7 @@ class MethodCallBridgeSpec extends Specification {
         VariableElement first = Mock()
         VariableElement second = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [Mock(TypeMirror), Mock(TypeMirror)], receiver)
 
         when:
         def specs = new MethodCallBridge().expand(Demands.forTarget(target), ctx).toList()
@@ -146,7 +145,7 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror taxFactorType = Mock()
         TypeMirror orderType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [taxFactorType, orderType], receiver)
 
         when:
         def specs = new MethodCallBridge().expand(Demands.forTarget(target), ctx).toList()
@@ -155,13 +154,10 @@ class MethodCallBridgeSpec extends Specification {
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
         2 * method.parameters >> [taxFactor, order]
-        2 * method.returnType >> target
         2 * method.simpleName >> nameOf('mapPrice')
         2 * taxFactor.getAnnotation(Ambient) >> null
         1 * taxFactor.simpleName >> nameOf('taxFactor')
-        1 * taxFactor.asType() >> taxFactorType
         3 * order.simpleName >> nameOf('order')
-        1 * order.asType() >> orderType
         2 * order.getAnnotation(Ambient) >> ambient()
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
@@ -178,7 +174,7 @@ class MethodCallBridgeSpec extends Specification {
         VariableElement param = Mock()
         TypeMirror returnType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, returnType, [Mock(TypeMirror)], receiver)
 
         when:
         def specs = new MethodCallBridge().expand(Demands.forTarget(target), ctx).toList()
@@ -188,7 +184,6 @@ class MethodCallBridgeSpec extends Specification {
         1 * callableMethods.producing(target) >> Stream.of(candidate)
         1 * method.parameters >> [param]
         1 * param.getAnnotation(Ambient) >> null
-        1 * method.returnType >> returnType
         1 * ctx.isAssignable(returnType, target) >> false
         0 * _
 
@@ -201,17 +196,15 @@ class MethodCallBridgeSpec extends Specification {
         VariableElement param = Mock()
         TypeMirror paramType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [paramType], receiver)
 
         when:
         def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
 
         then:
         1 * method.parameters >> [param]
-        1 * method.returnType >> target
         2 * method.simpleName >> nameOf('concat')
         1 * param.simpleName >> nameOf('arg')
-        1 * param.asType() >> paramType
         1 * param.getAnnotation(Ambient) >> null
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.isAssignable(target, target) >> true
@@ -224,7 +217,7 @@ class MethodCallBridgeSpec extends Specification {
         spec.ports[0].type.is(paramType)
         spec.outputType.is(target)
         spec.label == 'concat(…)'
-        spec.callTarget.get().is(method)
+        spec.callTarget.get().is(candidate)
     }
 
     def 'buildSpec adds the return type\'s subtype distance to the METHOD base weight'() {
@@ -233,7 +226,7 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror paramType = Mock()
         TypeMirror returnType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, returnType, [paramType], receiver)
 
         when:
         def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
@@ -241,10 +234,8 @@ class MethodCallBridgeSpec extends Specification {
         then:
         // returnType is a direct subclass of target: assignable, not the same type, one superclass hop away.
         1 * method.parameters >> [param]
-        1 * method.returnType >> returnType
         2 * method.simpleName >> nameOf('concat')
         1 * param.simpleName >> nameOf('arg')
-        1 * param.asType() >> paramType
         1 * param.getAnnotation(Ambient) >> null
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.isAssignable(returnType, target) >> true
@@ -264,11 +255,10 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror paramType = Mock()
 
         when:
-        def port = new MethodCallBridge().portFor(param, Demands.forTarget(target), ctx)
+        def port = new MethodCallBridge().portFor(param, paramType, Demands.forTarget(target))
 
         then:
         1 * param.simpleName >> nameOf('arg')
-        1 * param.asType() >> paramType
         1 * param.getAnnotation(Ambient) >> null
         0 * _
 
@@ -285,20 +275,17 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror taxFactorType = Mock()
         TypeMirror orderType = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [taxFactorType, orderType], receiver)
 
         when:
         def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
 
         then:
         1 * method.parameters >> [taxFactor, order]
-        1 * method.returnType >> target
         2 * method.simpleName >> nameOf('mapPrice')
         1 * taxFactor.simpleName >> nameOf('taxFactor')
-        1 * taxFactor.asType() >> taxFactorType
         1 * taxFactor.getAnnotation(Ambient) >> null
         2 * order.simpleName >> nameOf('order')
-        1 * order.asType() >> orderType
         1 * order.getAnnotation(Ambient) >> ambient()
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.isAssignable(target, target) >> true
@@ -320,7 +307,7 @@ class MethodCallBridgeSpec extends Specification {
     def 'renderCodegen renders receiver.method(arg) chained via the zero-width wrap marker'() {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [], receiver)
         def port = new Port('arg', Mock(TypeMirror), Nullability.NON_NULL)
 
         when:
@@ -339,7 +326,7 @@ class MethodCallBridgeSpec extends Specification {
     def 'renderCodegen renders multiple arguments positionally in declaration order — mapped then ambient'() {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [], receiver)
         def taxFactor = new Port('taxFactor', Mock(TypeMirror), Nullability.NON_NULL)
         def order = Port.byName('order', Mock(TypeMirror), Nullability.NON_NULL, 'order')
 
@@ -359,7 +346,7 @@ class MethodCallBridgeSpec extends Specification {
     def 'renderCodegen renders an ambient-first signature in declaration order too'() {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
-        def candidate = new MethodCandidate(method, receiver)
+        def candidate = candidateOf(method, target, [], receiver)
         def order = Port.byName('order', Mock(TypeMirror), Nullability.NON_NULL, 'order')
         def taxFactor = new Port('taxFactor', Mock(TypeMirror), Nullability.NON_NULL)
 
@@ -429,5 +416,11 @@ class MethodCallBridgeSpec extends Specification {
 
     private static Ambient ambient(final String value = '') {
         [value: { -> value }] as Ambient
+    }
+
+    private MethodCandidate candidateOf(
+            final ExecutableElement method, final TypeMirror returnType, final List<TypeMirror> parameterTypes,
+            final Receiver receiver) {
+        new MethodCandidate(new ResolvedMethod(method, returnType, parameterTypes, []), receiver)
     }
 }

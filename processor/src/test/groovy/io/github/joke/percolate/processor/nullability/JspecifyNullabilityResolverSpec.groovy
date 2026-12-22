@@ -14,6 +14,7 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
@@ -234,6 +235,71 @@ class JspecifyNullabilityResolverSpec extends Specification {
 
         expect:
         result == Nullability.UNKNOWN
+    }
+
+    def 'isNullablePosition is false when neither the given nor the declared type is annotated'() {
+        VariableElement scope = Mock()
+        TypeMirror type = Mock()
+        TypeMirror declared = Mock()
+        def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), Mock(Elements))
+
+        when:
+        def nullable = resolver.isNullablePosition(type, scope)
+
+        then:
+        1 * type.annotationMirrors >> []
+        1 * scope.asType() >> declared
+        1 * declared.annotationMirrors >> []
+        0 * _
+
+        expect:
+        !nullable
+    }
+
+    def 'declaredType is the return type of a method'() {
+        ExecutableElement scope = Mock()
+        TypeMirror type = Mock()
+        def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), Mock(Elements))
+
+        when:
+        def result = resolver.declaredType(scope)
+
+        then:
+        1 * scope.returnType >> type
+        0 * _
+
+        expect:
+        result.get().is(type)
+    }
+
+    def 'declaredType is the own type of a parameter or field'() {
+        VariableElement scope = Mock()
+        TypeMirror type = Mock()
+        def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), Mock(Elements))
+
+        when:
+        def result = resolver.declaredType(scope)
+
+        then:
+        1 * scope.asType() >> type
+        0 * _
+
+        expect:
+        result.get().is(type)
+    }
+
+    def 'declaredType is empty for any other element'() {
+        Element scope = Mock()
+        def resolver = new JspecifyNullabilityResolver(NullabilityAnnotations.jspecifyDefaults(), Mock(Elements))
+
+        when:
+        def result = resolver.declaredType(scope)
+
+        then:
+        0 * _
+
+        expect:
+        result.empty
     }
 
     private Nullability resolveParam(

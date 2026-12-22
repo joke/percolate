@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.List;
-import javax.lang.model.element.ExecutableElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -17,7 +17,7 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
 final class AbstractMethodFilter {
 
     @VisibleForTesting
-    List<ExecutableElement> abstractMethods(final List<AbstractMethodDescriptor> descriptors) {
+    List<ResolvedMethod> abstractMethods(final List<AbstractMethodDescriptor> descriptors) {
         return descriptors.stream()
                 .filter(this::isAbstract)
                 .filter(descriptor -> !descriptor.isEnclosingIsObject())

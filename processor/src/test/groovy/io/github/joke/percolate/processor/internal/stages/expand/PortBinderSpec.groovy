@@ -1,5 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -85,7 +88,8 @@ class PortBinderSpec extends Specification {
     def "a spec carrying a call target positions the port's subject at that call target"() {
         def port = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
         javax.lang.model.element.ExecutableElement callTarget = Mock()
-        def spec = OperationSpec.callOf('call', codegen, 1, [port], type, Nullability.NON_NULL, callTarget)
+        def candidate = new MethodCandidate(new ResolvedMethod(callTarget, type, [], []), ThisReceiver.INSTANCE)
+        def spec = OperationSpec.callOf('call', codegen, 1, [port], type, Nullability.NON_NULL, candidate)
         def source = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
 
         when:

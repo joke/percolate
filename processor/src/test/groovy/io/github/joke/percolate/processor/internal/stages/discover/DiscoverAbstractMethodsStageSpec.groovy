@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import spock.lang.Specification
 import spock.lang.Tag
@@ -23,7 +25,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
     def 'apply reduces the type members to a shape of the filter-kept abstract methods'() {
         TypeElement mapperType = Mock()
-        ExecutableElement kept = Mock()
+        def kept = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         AbstractMethodDescriptor descriptor = Mock()
 
         when:
@@ -41,7 +43,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
     def 'run installs the discovered shape on the context'() {
         TypeElement mapperType = Mock()
-        ExecutableElement kept = Mock()
+        def kept = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         AbstractMethodDescriptor descriptor = Mock()
         def ctx = new MapperContext(mapperType)
 

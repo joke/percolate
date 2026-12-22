@@ -14,10 +14,11 @@ import io.github.joke.percolate.processor.internal.graph.Visibility;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
 import java.util.Map;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -26,6 +27,7 @@ import static io.github.joke.percolate.spi.Visibility.INHERITED;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 
 // Mints one method's return-root Value (decomposed out of ExpandStage.Driver.seedReturnRoot by change
 // decompose-engine-stages): the only seed of an expansion run, landed through the Applier and marked as the
@@ -45,10 +47,10 @@ final class Seeder {
 
     // Mints and marks the return-root Value for method.
     @VisibleForTesting
-    Value seed(final ExecutableElement method) {
+    Value seed(final ResolvedMethod method) {
         final var scope = new MethodScope(method, declarationsFor(method));
         final var returnType = method.getReturnType();
-        final var nullness = resolver.resolve(returnType, method);
+        final var nullness = resolver.resolve(returnType, method.getMethod());
         final var root =
                 applier.apply(graph, new AddValue(scope, new TargetLocation(TargetPath.of("")), returnType, nullness));
         graph.markReturnRoot(root);
@@ -57,20 +59,30 @@ final class Seeder {
 
     // One resolved InputDecl per parameter, named and visibility-marked per any published override.
     @VisibleForTesting
-    List<InputDecl> declarationsFor(final ExecutableElement method) {
+    List<InputDecl> declarationsFor(final ResolvedMethod method) {
         final var overrideByParam = scopeInputOverridesFor(method);
-        return method.getParameters().stream()
-                .map(param -> new InputDecl(
-                        new SourceLocation(AccessPath.of(param.getSimpleName().toString())),
-                        param.asType(),
-                        resolver.resolve(param.asType(), param),
-                        nameOf(param, overrideByParam),
-                        visibilityOf(param, overrideByParam)))
+        final var params = method.getMethod().getParameters();
+        return range(0, params.size())
+                .mapToObj(index -> declarationFor(
+                        params.get(index), method.getParameterTypes().get(index), overrideByParam))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    Map<VariableElement, ScopeInputOverride> scopeInputOverridesFor(final ExecutableElement method) {
+    InputDecl declarationFor(
+            final VariableElement param,
+            final TypeMirror type,
+            final Map<VariableElement, ScopeInputOverride> overrideByParam) {
+        return new InputDecl(
+                new SourceLocation(AccessPath.of(param.getSimpleName().toString())),
+                type,
+                resolver.resolve(type, param),
+                nameOf(param, overrideByParam),
+                visibilityOf(param, overrideByParam));
+    }
+
+    @VisibleForTesting
+    Map<VariableElement, ScopeInputOverride> scopeInputOverridesFor(final ResolvedMethod method) {
         final var goalSpec = goalSpecs.get(new MethodScope(method));
         if (goalSpec == null) {
             return Map.of();

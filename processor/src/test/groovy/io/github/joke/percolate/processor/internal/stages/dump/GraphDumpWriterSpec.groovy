@@ -234,7 +234,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'infixes: a lone method scope keeps its plain method name'() {
-        MethodScope m = new MethodScope(FakeElements.method('foo', STRING))
+        MethodScope m = new MethodScope(FakeElements.resolved(FakeElements.method('foo', STRING)))
 
         when:
         def infixes = dumpWriter.infixes([m])
@@ -247,8 +247,8 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'infixes: two method scopes sharing a name are disambiguated with -0/-1'() {
-        MethodScope a = new MethodScope(FakeElements.method('foo', STRING))
-        MethodScope b = new MethodScope(FakeElements.method('foo', STRING))
+        MethodScope a = new MethodScope(FakeElements.resolved(FakeElements.method('foo', STRING)))
+        MethodScope b = new MethodScope(FakeElements.resolved(FakeElements.method('foo', STRING)))
 
         when:
         def infixes = dumpWriter.infixes([a, b])
@@ -261,7 +261,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'infixesWithinGroup: a single-member group is not disambiguated'() {
-        MethodScope m = new MethodScope(FakeElements.method('bar', STRING))
+        MethodScope m = new MethodScope(FakeElements.resolved(FakeElements.method('bar', STRING)))
 
         when:
         def infixes = dumpWriter.infixesWithinGroup('bar', [m])
@@ -274,7 +274,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'baseInfix: a method scope is named after its method'() {
-        MethodScope m = new MethodScope(FakeElements.method('baz', STRING))
+        MethodScope m = new MethodScope(FakeElements.resolved(FakeElements.method('baz', STRING)))
 
         when:
         def base = dumpWriter.baseInfix(m)
@@ -287,7 +287,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'baseInfix: a non-method scope is named after its enclosing method, suffixed -elem'() {
-        MethodScope enclosing = new MethodScope(FakeElements.method('outer', STRING))
+        MethodScope enclosing = new MethodScope(FakeElements.resolved(FakeElements.method('outer', STRING)))
         Scope child = childOf(enclosing)
 
         when:
@@ -301,7 +301,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'enclosingMethodInfix: a method scope resolves to its own method name'() {
-        MethodScope m = new MethodScope(FakeElements.method('direct', STRING))
+        MethodScope m = new MethodScope(FakeElements.resolved(FakeElements.method('direct', STRING)))
 
         when:
         def infix = dumpWriter.enclosingMethodInfix(m)
@@ -327,7 +327,7 @@ class GraphDumpWriterSpec extends Specification {
     }
 
     def 'enclosingMethodInfix: walks up through intermediate scopes to the enclosing method'() {
-        MethodScope enclosing = new MethodScope(FakeElements.method('walked', STRING))
+        MethodScope enclosing = new MethodScope(FakeElements.resolved(FakeElements.method('walked', STRING)))
         Scope grandchild = childOf(childOf(enclosing))
 
         when:

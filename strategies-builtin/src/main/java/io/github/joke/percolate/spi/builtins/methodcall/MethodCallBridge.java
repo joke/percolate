@@ -24,6 +24,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.OperationSpec.callOf;
 import static io.github.joke.percolate.spi.Weights.METHOD;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 
 // Produces the demanded type by calling a callable method that returns it: an OperationSpec carrying one port
 // per declared parameter, in declaration order — the single non-ambient parameter's port sourced as today, and
@@ -63,7 +64,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
     @VisibleForTesting
     boolean isBridgeable(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
-        return nonAmbientParameterCount(method) == NON_AMBIENT_PARAM_COUNT
+        return nonAmbientParameterCount(method.getMethod()) == NON_AMBIENT_PARAM_COUNT
                 && ctx.isAssignable(method.getReturnType(), targetType);
     }
 
@@ -91,26 +92,28 @@ public final class MethodCallBridge implements ExpansionStrategy {
             final ProduceDemand demand,
             final ResolveCtx ctx) {
         final var method = candidate.getMethod();
+        final var element = method.getMethod();
         final var returnType = method.getReturnType();
         final var returnDistance = subtypeDistance.between(returnType, targetType, ctx);
         final var weight = METHOD + returnDistance;
-        final var ports = method.getParameters().stream()
-                .map(param -> portFor(param, demand, ctx))
+        final var params = element.getParameters();
+        final var ports = range(0, params.size())
+                .mapToObj(index ->
+                        portFor(params.get(index), method.getParameterTypes().get(index), demand))
                 .collect(toUnmodifiableList());
         return callOf(
-                method.getSimpleName() + "(…)",
+                element.getSimpleName() + "(…)",
                 renderCodegen(candidate, ports),
                 weight,
                 ports,
                 returnType,
-                demand.nullnessOf(returnType, method),
-                method);
+                demand.nullnessOf(returnType, element),
+                candidate);
     }
 
     @VisibleForTesting
-    Port portFor(final VariableElement param, final ProduceDemand demand, final ResolveCtx ctx) {
+    Port portFor(final VariableElement param, final TypeMirror type, final ProduceDemand demand) {
         final var name = param.getSimpleName().toString();
-        final var type = param.asType();
         final var nullness = demand.nullnessOf(type, param);
         return ambientKey(param)
                 .map(key -> Port.byName(name, type, nullness, key))
@@ -121,7 +124,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
     OperationCodegen renderCodegen(final MethodCandidate candidate, final List<Port> ports) {
         final var receiver = candidate.getReceiver().asExpression();
         final var method = candidate.getMethod();
-        final var methodName = method.getSimpleName().toString();
+        final var methodName = method.getMethod().getSimpleName().toString();
         final var portNames = ports.stream().map(Port::getName).collect(toUnmodifiableList());
         return inputs -> renderCall(receiver, methodName, portNames, inputs);
     }

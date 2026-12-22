@@ -23,24 +23,26 @@ final class CallableMethodIndexer {
     private static final String OBJECT_FQN = "java.lang.Object";
 
     private final Elements elements;
+    private final SignatureResolver signatures;
 
     @VisibleForTesting
     List<CandidateDescriptor> index(final TypeElement mapperType) {
         return elements.getAllMembers(mapperType).stream()
                 .filter(ExecutableElement.class::isInstance)
                 .map(ExecutableElement.class::cast)
-                .map(this::describe)
+                .map(method -> describe(mapperType, method))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    CandidateDescriptor describe(final ExecutableElement method) {
+    CandidateDescriptor describe(final TypeElement mapperType, final ExecutableElement method) {
+        final var resolved = signatures.resolve(mapperType, method);
         return new CandidateDescriptor(
                 method.getKind(),
                 method.getParameters().size(),
                 enclosingIsObject(method),
-                method.getReturnType(),
-                method);
+                resolved.getReturnType(),
+                resolved);
     }
 
     @VisibleForTesting

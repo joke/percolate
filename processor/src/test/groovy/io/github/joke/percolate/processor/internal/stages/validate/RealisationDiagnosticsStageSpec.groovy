@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
@@ -25,7 +26,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
@@ -44,7 +44,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
     TypeMirror STRING = FakeType.declared('java.lang.String')
     TypeMirror LIST_OF_STRING = FakeType.declared('java.util.List', STRING)
 
-    ExecutableElement method = FakeElements.method('map', STRING)
+    ResolvedMethod method = FakeElements.resolved(FakeElements.method('map', STRING))
     MethodScope scope = new MethodScope(method)
     TypeElement mapperType = Mock()
     @Subject

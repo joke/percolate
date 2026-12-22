@@ -27,7 +27,7 @@ class ExpandStageSpec extends Specification {
     NullabilityResolver resolver = { TypeMirror type, def scope -> Nullability.NON_NULL } as NullabilityResolver
 
     def 'run installs a fresh graph on the context and self-seeds the return root'() {
-        def method = mapMethod()
+        def method = FakeElements.resolved(mapMethod())
         def ctx = new MapperContext(Stub(TypeElement))
         ctx.shape = new MapperShape(Stub(TypeElement), [method])
 

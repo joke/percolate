@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.model.Bind
@@ -29,7 +31,8 @@ class DiscoverMappingsStageSpec extends Specification {
     DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB], new GoalSpecFactory())
 
     def 'readMethod runs every reader against the same sink'() {
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
         TypeElement mapperType = Mock()
         def ctx = new MapperContext(mapperType)
 
@@ -37,8 +40,8 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, ctx)
 
         then:
-        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
+        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect:
@@ -48,7 +51,8 @@ class DiscoverMappingsStageSpec extends Specification {
     }
 
     def 'readMethod reports what a reader rejects, verbatim and permanent'() {
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
         TypeElement mapperType = Mock()
         def ctx = new MapperContext(mapperType)
 
@@ -56,10 +60,10 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, ctx)
 
         then:
-        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
+        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
             sink.reject(Subjects.none(), 'malformed on the reader\'s own terms')
         }
-        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect:
@@ -73,7 +77,8 @@ class DiscoverMappingsStageSpec extends Specification {
 
     def 'run installs the goal spec, reachable by the method scope and declaring the child'() {
         TypeElement mapperType = Mock()
-        ExecutableElement method = Mock()
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
         def ctx = new MapperContext(mapperType)
         ctx.shape = new MapperShape(mapperType, [method])
 
@@ -81,8 +86,8 @@ class DiscoverMappingsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * readerA.read(method) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(method) { it instanceof DirectiveSinkImpl }
+        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect: 'the goal spec is reachable by the method scope and declares the child'

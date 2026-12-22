@@ -14,6 +14,7 @@ import io.github.joke.percolate.processor.internal.graph.SourceLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
-import javax.lang.model.element.ExecutableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -72,10 +72,10 @@ public final class BuildMethodBodies {
             final MapperGraph graph,
             final ExtractedPlan plan,
             final MemberPlan memberPlan,
-            final ExecutableElement method,
+            final ResolvedMethod method,
             final ResolveCtx resolveCtx) {
         final var root = graph.returnRootIn(new MethodScope(method));
-        final var reserved = method.getParameters().stream()
+        final var reserved = method.getMethod().getParameters().stream()
                 .map(parameter -> parameter.getSimpleName().toString())
                 .collect(toUnmodifiableList());
         final var hoist = hoistPlanFactory.forMethod(graph, plan, root, reserved);

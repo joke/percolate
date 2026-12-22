@@ -178,7 +178,7 @@ public final class GraphDumpWriter {
     @VisibleForTesting
     String baseInfix(final Scope scope) {
         if (scope instanceof MethodScope) {
-            return ((MethodScope) scope).getMethod().getSimpleName().toString();
+            return ((MethodScope) scope).getMethod().getMethod().getSimpleName().toString();
         }
         // A child (element) scope's encode() nests its owning operation's id, which compounds to an
         // unwritable file name for deep container nesting. Group child scopes under their enclosing method;
@@ -196,6 +196,6 @@ public final class GraphDumpWriter {
             }
             current = parent.get();
         }
-        return ((MethodScope) current).getMethod().getSimpleName().toString();
+        return ((MethodScope) current).getMethod().getMethod().getSimpleName().toString();
     }
 }

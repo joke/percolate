@@ -17,7 +17,7 @@ import javax.lang.model.type.TypeMirror
 class MapperGraphSpec extends Specification {
 
     TypeMirror STRING = FakeType.declared('java.lang.String')
-    MethodScope scope = new MethodScope(FakeElements.method('map', STRING))
+    MethodScope scope = new MethodScope(FakeElements.resolved(FakeElements.method('map', STRING)))
 
     @Subject
     MapperGraph graph = new MapperGraph()

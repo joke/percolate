@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
@@ -30,11 +31,11 @@ class CallableMethodFilterSpec extends Specification {
     CallableMethodFilter filter = new CallableMethodFilter(types)
 
     def 'keeps every non-Object method regardless of arity; producing answers the assignable ones with a this-receiver'() {
-        ExecutableElement makeHuman = Mock()
-        ExecutableElement noArg = Mock()
-        ExecutableElement pair = Mock()
-        ExecutableElement equalsObject = Mock()
-        ExecutableElement field = Mock()
+        def makeHuman = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def noArg = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def pair = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def equalsObject = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def field = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         TypeMirror humanReturn = Mock()
         TypeMirror irrelevant = Mock()
         TypeMirror output = Mock()
@@ -61,8 +62,8 @@ class CallableMethodFilterSpec extends Specification {
     }
 
     def 'producing drops a surviving candidate whose return type is not assignable to the demand'() {
-        ExecutableElement makeHuman = Mock()
-        ExecutableElement describe = Mock()
+        def makeHuman = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def describe = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         TypeMirror humanReturn = Mock()
         TypeMirror stringReturn = Mock()
         TypeMirror output = Mock()
@@ -84,7 +85,7 @@ class CallableMethodFilterSpec extends Specification {
     }
 
     def 'a duplicate candidate is indexed once'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         TypeMirror returnType = Mock()
         TypeMirror output = Mock()
         def descriptors = [
@@ -104,7 +105,7 @@ class CallableMethodFilterSpec extends Specification {
     }
 
     def 'isCallable requires a non-Object METHOD, regardless of parameter count'() {
-        ExecutableElement method = Mock()
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         TypeMirror returnType = Mock()
 
         when:
@@ -128,7 +129,7 @@ class CallableMethodFilterSpec extends Specification {
 
     private CandidateDescriptor candidate(
             final ElementKind kind, final int parameterCount, final boolean enclosingIsObject,
-            final TypeMirror returnType, final ExecutableElement method) {
+            final TypeMirror returnType, final ResolvedMethod method) {
         new CandidateDescriptor(kind, parameterCount, enclosingIsObject, returnType, method)
     }
 }

@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.test
 
+import io.github.joke.percolate.spi.ResolvedMethod
+
 import javax.lang.model.element.AnnotationMirror
 import javax.lang.model.element.AnnotationValue
 import javax.lang.model.element.Element
@@ -38,6 +40,11 @@ class FakeElements {
     /** A {@code default} method (a fixed, developer-written body — never itself re-entrant into this run). */
     static ExecutableElement defaultMethod(final String methodName, final TypeMirror returnType, final VariableElement... params) {
         new FakeExecutableElement(name(methodName), returnType, params.toList(), [Modifier.DEFAULT] as Set)
+    }
+
+    /** The method as declared: what discovery resolves for a method without type variables. */
+    static ResolvedMethod resolved(final ExecutableElement method) {
+        new ResolvedMethod(method, method.returnType, method.parameters*.asType(), [])
     }
 
     /**

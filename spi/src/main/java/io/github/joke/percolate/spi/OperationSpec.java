@@ -3,7 +3,6 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 
@@ -14,7 +13,7 @@ import lombok.Value;
  * operation's {@link Codegen} handle, its {@code weight}, its ordered {@link Port} signature (an AND over the
  * inputs it consumes), the produced output type and {@link Nullability}, optionally a {@link ChildScopeSpec}
  * (present only for a container element mapping — a scope-owning operation), and optionally a {@code callTarget} —
- * the {@link ExecutableElement} a method-call production invokes. The {@code label} is the operation's debug-graph
+ * the {@link MethodCandidate} (method and receiver) a method-call production invokes. The {@code label} is the operation's debug-graph
  * identity; it MUST NOT be derived from the codegen handle's runtime (lambda) class. The driver turns one spec into
  * one atomic {@code AddOperation} delta, fanning a demand out per port. A spec exposes no graph or engine surface;
  * strategies stay myopic.
@@ -55,7 +54,7 @@ public class OperationSpec {
     Nullability outputNullness;
     Optional<ChildScopeSpec> childScope;
     boolean partial;
-    Optional<ExecutableElement> callTarget;
+    Optional<MethodCandidate> callTarget;
     Set<DirectiveInput> consumed;
     List<MemberRequest> memberRequests;
 
@@ -114,7 +113,7 @@ public class OperationSpec {
             final List<Port> ports,
             final TypeMirror outputType,
             final Nullability outputNullness,
-            final ExecutableElement callTarget) {
+            final MethodCandidate callTarget) {
         return new OperationSpec(
                 label,
                 codegen,
