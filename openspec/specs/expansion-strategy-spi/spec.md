@@ -8,7 +8,7 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: two author interfaces (`ExpansionStrategy` and the source-facing `SourceProjection`) plus the `Container` base and the `Conversion` / `Accessor` archetype bases; the immutable result/context types (`OperationSpec`, `Port`, `PortType`, `Demand`, `Directive`, `ChildScopeSpec`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` types; the `LiteralCoercion` helper; and the `TypeProbe`, `Containers`, and `Weights` utilities. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: two author interfaces (`ExpansionStrategy` and the source-facing `SourceProjection`) plus the `Container` base and the `Conversion` / `Accessor` archetype bases; the immutable result/context types (`OperationSpec`, `Port`, `PortType`, `Demand`, `Directive`, `ChildScopeSpec`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; the `LiteralCoercion` helper; and the `TypeProbe`, `Containers`, and `Weights` utilities. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
 The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, `Step`, or `ElementSeed` — these are removed or replaced by the unified `OperationSpec` / `Port` / `Demand` / `OperationCodegen` surface.
 
@@ -406,13 +406,13 @@ A strategy match SHALL produce an `OperationSpec`: a **required, human-readable 
 the production, the operation's codegen, its weight, its ordered port signature (per port: name,
 declared `TypeMirror`, declared `Nullability`), the produced output type and nullness, optionally
 a child-scope declaration (container element mapping: element-in and element-out types), and
-**optionally a neutral call-target identity** — the `ExecutableElement` a method-call production
-invokes. The `label` SHALL be a fully-typed description the strategy composes from its match (e.g.
+**optionally a neutral call-target identity** — the `MethodCandidate` (method and receiver) that a
+method-call production invokes. The `label` SHALL be a fully-typed description the strategy composes from its match (e.g.
 `int→long`, `new Address(int, String)`, `getStreet()`, `"ACTIVE"`, `map`); conversions SHALL use the
 glyph arrow `→`. The call-target field SHALL be **additive and optional**: existing factory entry
 points that build a production without one SHALL remain source-compatible, and a production that is
 not a method call SHALL carry no call target. The call target is a **neutral structural fact** ("this
-op calls this method"), recorded by a method-call strategy from identity it already holds — never a
+op calls this method on this receiver"), recorded by a method-call strategy from identity it already holds — never a
 "self-call" marker, which would require a strategy to know the method-under-generation (it cannot:
 the demand context exposes no current method). Interpreting the fact (self-call vs delegation) is the
 driver's concern, where the `MethodScope` is known. The spec is plain data; the driver turns it into
@@ -429,7 +429,7 @@ one atomic `AddOperation` delta. Strategies receive no graph access and stay myo
 
 #### Scenario: A method-call production records its call target
 - **WHEN** the method-call strategy produces the demanded type by calling a single-argument method
-- **THEN** the resulting `OperationSpec` carries that method's `ExecutableElement` as its call target, so the driver can apply the binding-time self-call rule without inspecting the `label`
+- **THEN** the resulting `OperationSpec` carries that method's `MethodCandidate`, including its receiver, as its call target, so the driver can apply the binding-time self-call rule without inspecting the `label`
 
 #### Scenario: A non-method production carries no call target
 - **WHEN** a conversion, accessor, constant, constructor, wrap, iterate, collect, or element-map spec is produced

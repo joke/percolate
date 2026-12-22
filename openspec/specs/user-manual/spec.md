@@ -687,3 +687,11 @@ The compile-time switches reference SHALL document `percolate.component.model` w
 - **WHEN** the compile-time switches page is read
 - **THEN** `percolate.component.model` appears in the switch table with the default `default`
 - **AND** a section lists the accepted tokens and the errors for an unknown token and a missing annotation, and links to the dependency injection page
+
+### Requirement: The manual documents generic base mappers
+
+The mapper structure page SHALL show a mapper that inherits a method from a generic base type, with its generated class. The example SHALL be single-sourced from a compiled fixture and from real generation.
+
+#### Scenario: The generic base mapper is documented
+- **WHEN** the mapper structure page is read
+- **THEN** it shows a generic base type, a mapper that supplies the type arguments, and the generated method with the resolved types
