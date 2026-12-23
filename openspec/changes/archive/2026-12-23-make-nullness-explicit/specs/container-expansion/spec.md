@@ -80,6 +80,18 @@ An element mapping into a collection SHALL demand the target element with its de
 
 ## MODIFIED Requirements
 
+### Requirement: A conversion of an element stays in the container of the source
+
+If a conversion can run in the container of the source or after the change to a stream, with the same number of steps, it SHALL run in the container of the source. If `map` and `flatMap` need the same number of steps, `map` SHALL win, so that the structure of the source stays.
+
+#### Scenario: A conversion runs inside an Optional
+- **WHEN** an `Optional<UUID>` source feeds a `@Nullable String` slot, and a conversion from `UUID` to `String` exists
+- **THEN** the generated code converts with `Optional.map` before it calls `orElse(null)`
+
+#### Scenario: Nested containers keep their structure
+- **WHEN** a `List<List<UUID>>` source feeds a `List<List<String>>` slot
+- **THEN** the generated code contains no `flatMap`
+
 ### Requirement: A container projects its own kind to its intermediate for cross-kind grounding
 
 A container SHALL implement `SourceProjection` (design D8) to project an in-scope source of **its own

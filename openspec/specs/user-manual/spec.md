@@ -735,15 +735,19 @@ The dependency injection page SHALL show the constructor of a mapper with used t
 
 ### Requirement: The manual documents nullable conversion results
 
-The nullness page SHALL show a conversion method with a `@Nullable` result that feeds a non-null slot, with a compiled example and its generated output. It SHALL state the effect of a `defaultValue`, and the effect of a `null` result on a list and on an `Optional`.
+The nullness page SHALL state the rule that percolate generates no null check that throws. It SHALL show, with a compiled example and its generated output, a `null` value that passes through a conversion, and a `defaultValue`. It SHALL show the three solutions for a contradiction, and the effect of a `@Nullable` result on a list and on an `Optional`.
 
 #### Scenario: The reader finds the guard
 - **WHEN** a reader opens the nullness page
-- **THEN** it shows the mapper and the generated guard around the call of the conversion method
+- **THEN** it shows a mapper whose conversion is skipped for `null`, and the generated code
+
+#### Scenario: The reader resolves an error
+- **WHEN** a reader looks for the error about a nullable source and a non-null target
+- **THEN** the page shows a `defaultValue`, a `@Nullable` target, and a method that accepts `null`
 
 #### Scenario: The reader finds the element rules
 - **WHEN** a reader looks for `null` results in a list
-- **THEN** the page states that `List<B>` leaves them out and that `List<@Nullable B>` keeps them
+- **THEN** the page states that `List<B>` is a compile error and that `List<@Nullable B>` keeps them
 
 ### Requirement: The manual documents a directive without a target
 
@@ -768,3 +772,11 @@ The conversion-methods page SHALL state that the lowest cost wins, that the mapp
 #### Scenario: A strategy author migrates
 - **WHEN** a reader looks for `priority()`
 - **THEN** the migration section states that a weight replaces it
+
+### Requirement: The manual gives the migration to explicit nullness
+
+The manual SHALL contain a migration section for release 2.0.0. It SHALL list each mapping that threw or left out elements before and is a compile error now, with its replacement.
+
+#### Scenario: The reader migrates a mapper
+- **WHEN** a reader looks for a mapper that used `requireNonNull` or `orElseThrow` before
+- **THEN** the section shows the conversion method that gives the same behaviour

@@ -59,30 +59,17 @@ are top-level roots.
 - **WHEN** the seeded `List<E>` root's chosen producer is `collect` whose port is a same-location `Stream<E>`
 - **THEN** the `Stream<E>` Value's cost contributes to the root's cost through the ordinary `⊗` combination, exactly as any other port would
 
-### Requirement: Total producers dominate partial producers
+### Requirement: A total producer wins over a partial producer
 
-Totality SHALL be the **most significant component** of the `Cost` vector: a producer whose subtree
-contains fewer **partial** Operations (a production that may throw on a structurally-valid input —
-`unwrap`/`orElseThrow`, `[requireNonNull]`, counted transitively through ports and child plans) is
-strictly preferred, **independent of weight**, because the single `min`-over-`Cost` comparison orders
-the totality component ahead of the weight component. A partial producer is selected only when every
-alternative carries at least as much partiality; the weight component and the origin component
-decide only among producers of equal totality. There is no separate dominance pass — it is one
-comparison of one vector.
+Totality SHALL be the most significant component of the `Cost` vector. A producer whose subtree contains fewer partial Operations SHALL win, independent of weight. A partial Operation can throw for a valid input, for example the parsing of a text or a blocking read. The count SHALL include ports and child plans. An Operation that handles `null` or an empty `Optional` SHALL NOT be partial.
 
-#### Scenario: Drop-empties beats throwing unwrap
-- **WHEN** a stream element `Stream<Optional<A>> → Stream<B>` has both a total `flatMap` (drop empties)
-  producer and a partial `map`+`orElseThrow` producer
-- **THEN** extraction selects the `flatMap` producer regardless of which has the lower weight component
+#### Scenario: A total producer beats a lighter partial one
+- **WHEN** a Value has a total producer and a partial producer with a lower weight
+- **THEN** extraction selects the total producer
 
-#### Scenario: Partial chosen only as the sole producer
-- **WHEN** a non-null target field is fed from a nullable source with no declared default
-- **THEN** the partial `[requireNonNull]` producer is selected because the Value has no total producer
-
-#### Scenario: Default coalesce dominates requireNonNull
-- **WHEN** a crossing has both a total `[coalesce]` (declared default) and a partial `[requireNonNull]`
-  producer
-- **THEN** extraction selects `[coalesce]` by the totality component, not by weight
+#### Scenario: A partial producer is the only producer
+- **WHEN** a date target is fed from a `String` source and only a parsing conversion exists
+- **THEN** extraction selects the partial producer
 
 ### Requirement: Equal costs are an ambiguity
 

@@ -455,8 +455,9 @@ The demand context SHALL come in two shapes, matching the two strategy questions
 `Demand` exposing the `Directive` in effect and a nullness oracle:
 
 - a **produce demand** (`ProduceDemand`, handed to `expand`) additionally exposing: the demanded Value's type
-  and nullness; the declared bindings at the current target level (for assembly); and the binding/slot name the
-  demand serves.
+  and nullness; the declared bindings at the current target level (for assembly); its one declared source; and the
+  declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
+  conversion, because the author did not declare its type and its nullness.
 - a **descend demand** (`DescendDemand`, handed to `descend`) additionally exposing: the concrete **parent
   type** (and nullness) being descended and the single source-path **segment** to resolve. It SHALL NOT pun the
   parent as a "target type": the produced output type is the strategy's answer, not a field of the demand.
@@ -483,35 +484,45 @@ traverse it.
 - **WHEN** a strategy inspects its demand
 - **THEN** there is no `candidates()` accessor; it cannot enumerate in-scope source Values
 
-### Requirement: Nullness crossings and source accessors are strategies
+#### Scenario: A refusal names the declared target
+- **WHEN** a strategy refuses a demand for the slot `name` of the method `map(User)`
+- **THEN** the demand gives the words `the target 'name' in map(…)`, and the strategy reads no location and no method
 
-Nullness crossings and source accessors SHALL be ordinary `ExpansionStrategy` implementations, not
-engine-resident productions, registered through the existing `ServiceLoader` / `@AutoService` mechanism. A
-crossing strategy is a **producer** (overriding `expand`): keyed on the demanded target it over-emits the
-crossings that can produce it — a partial `[requireNonNull]` for a `NON_NULL` reference-scalar demand and (with a
-declared `defaultValue`) total `[coalesce]` forms — each over a **reuse-only** input port the driver binds to the
-in-scope nullable scalar / `Optional<T>` source (or the operation does not apply). After these forms it SHALL offer
-the `[requireNonNull]` and the scalar `[coalesce]` again over an input that an operation can produce, so that a
-nullable result is guarded too; at equal cost the form over an in-scope source wins. It reads the slot name and any
-`defaultValue` from the produce demand and reads no candidate. A source accessor is an **accessor** (overriding
-`descend`): given a concrete parent type and one segment it emits one unary accessor `Operation` whose output
-type it discovers; the driver lands it forward (parent already materialised) and walks to the next segment. An
-accessor SHALL NOT re-demand a shallower `SourceLocation` (no backward parent re-demand).
+#### Scenario: An intermediate value has no declared target
+- **WHEN** a strategy inspects the demand for the `Stream<B>` of a `List<B>` slot
+- **THEN** the demand gives no words for the target
 
-#### Scenario: requireNonNull is a service-loadable producer strategy
+### Requirement: Nullness handling and source accessors are strategies
+
+The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer a produce demand and read only that demand. An accessor SHALL answer a descend demand with one unary Operation for one segment, and SHALL NOT demand a shallower segment again.
+
+#### Scenario: The nullness strategies are service-loadable
 - **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
-- **THEN** the nullness-crossing strategy is present, and for a `NON_NULL` reference-scalar produce demand it
-  emits `[requireNonNull]` (and `[coalesce]` when the directive declares a default) over reuse-only ports
+- **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
 
-#### Scenario: A crossing accepts a produced value
-- **WHEN** no in-scope source has the demanded type, and an operation can produce it as `NULLABLE`
-- **THEN** the crossing consumes the result of that operation
+#### Scenario: A default accepts a produced value
+- **WHEN** no in-scope source has the demanded type, an operation can produce it as `NULLABLE`, and a default is declared
+- **THEN** the default consumes the result of that operation
 
 #### Scenario: An accessor descends from an already-landed parent
 - **WHEN** the driver descends the `street` segment with the `p.address` `Value` already landed
-- **THEN** an accessor strategy emits the `getStreet()` Operation producing `SourceLocation[p, address, street]`
-  from the landed `address` parent, with no re-demand of `SourceLocation[p, address]` and no eager whole-path
-  materialization
+- **THEN** an accessor strategy emits the `getStreet()` Operation from the landed `address` parent, and demands no parent segment again
+
+### Requirement: The produce demand shows its one declared source
+
+`ProduceDemand` SHALL give the type and the nullness of the one source that the demand can use, or nothing if it has no source. It SHALL NOT give a list, a `Value` or access to the graph. A strategy MAY use it to decide what it offers. The engine SHALL still connect each port.
+
+#### Scenario: A declared path
+- **WHEN** a binding has the source `s.u.a`
+- **THEN** the demand gives the type and the nullness of the value of that path
+
+#### Scenario: The implicit source of a return value
+- **WHEN** a method has one parameter without `@Ambient` and no directive binds its return value
+- **THEN** the demand of the return value gives the type and the nullness of that parameter
+
+#### Scenario: No source
+- **WHEN** a target has a `constant`, a `defaultValue`, or only nested targets below the return value
+- **THEN** the demand gives no source
 
 ### Requirement: TypeProbe and Containers forward to the ResolveCtx seam
 

@@ -42,14 +42,22 @@ interface IncomingValues {
     CodeBlock single();
     CodeBlock byGroupPosition(int idx);
     CodeBlock byName(String slotName);
+    CodeBlock member(String dedupKey);
+    String lambdaName(TypeMirror type);
 }
 ```
 
 The processor SHALL supply a concrete `IncomingValuesImpl` in its generate stage that keys the rendered port values by name.
 
+`member` SHALL give the reference to a class-level member that the operation requested. `lambdaName` SHALL give a name for the parameter of a lambda that the codegen writes itself. The name SHALL be different from each other name in the generated method.
+
 #### Scenario: IncomingValues exposes three accessors
 - **WHEN** the `IncomingValues` interface is inspected
-- **THEN** it declares exactly the methods `single()`, `byGroupPosition(int)`, `byName(String)`, all returning `CodeBlock`
+- **THEN** it declares `single()`, `byGroupPosition(int)` and `byName(String)` for the inputs, all returning `CodeBlock`
+
+#### Scenario: Two lambdas in one method
+- **WHEN** a codegen asks for a lambda name two times for the same type
+- **THEN** the two names are different, and neither is equal to a parameter of the method
 
 ### Requirement: Location interface and cases
 The processor SHALL define a public `Location` interface in the `graph` sub-package with four implementations:
@@ -194,7 +202,7 @@ operation, constant), carrying a **human-readable `label`** (the strategy-suppli
 production description, e.g. `int→long` or `new Address(int, String)`), its codegen, its weight, an
 ordered **port signature** (per port: name, declared type, declared nullness — the former consumer
 `Slot` contract), a **totality** flag (`total`/`partial`, where partial means the production may throw
-on a structurally-valid input, e.g. `unwrap`/`orElseThrow` and `[requireNonNull]`), and optionally an
+on a structurally-valid input, e.g. the parsing of a text), and optionally an
 owned child `Scope` (container element mapping). It SHALL NOT carry a producing-strategy FQN. An
 `Operation` is an AND over its ports: it is usable only when every port is fed.
 
@@ -209,7 +217,7 @@ owned child `Scope` (container element mapping). It SHALL NOT carry a producing-
 - **AND** the Operation exposes no `strategyFqn`
 
 #### Scenario: Partial production is flagged
-- **WHEN** an `unwrap` (`Optional.orElseThrow`) or `[requireNonNull]` Operation is added
+- **WHEN** an Operation that parses a text is added
 - **THEN** it is flagged `partial`; a total production (e.g. `flatMap`, `[coalesce]`, a constructor)
   is flagged `total` (consumed by `plan-extraction` totality dominance)
 

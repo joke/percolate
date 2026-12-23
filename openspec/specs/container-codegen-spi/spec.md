@@ -11,7 +11,7 @@ The container-codegen SPI is the strategy-supplied seam through which a develope
 The percolate-spi module SHALL define a `Codegen` marker and a **single** container codegen handle
 exposing the kind-local operations a container can supply, each optional: `iterate`
 (`Cont<E> → Stream<E>`), `collect` (`Stream<E> → Cont<E>`), `wrap` (`E → Cont<E>`), `unwrap`
-(`Cont<E> → E`, partial), and the same-kind scope-owning `mapPresence` (`Cont<A> → Cont<B>`, for a
+(`Cont<E> → E`, total, with a `NULLABLE` result), and the same-kind scope-owning `mapPresence` (`Cont<A> → Cont<B>`, for a
 presence wrapper). There SHALL be no separate sequence/presence handle split (`ContainerCodegen` and
 `WrapperCodegen` are unified into one). The paradigm-generic element `map`/`flatMap` is **not** a
 container handle method — it is the generic stream strategy's `ScopeCodegen`. A scope-owning
@@ -76,7 +76,7 @@ The built-in List, Set, array, and Optional containers SHALL be implemented as `
 developer uses, with no privileged internal path: sequences supply `iterate`/`collect` (the JDK
 collection sequences `ListContainer`/`SetContainer` additionally supply a singleton `wrap` via
 `List.of`/`Set.of`, while `ArrayContainer` supplies none — arrays have no synchronous singleton wrap);
-`OptionalContainer` supplies `iterate`/`wrap`/`unwrap`/`mapPresence` and no `collect`.
+`OptionalContainer` supplies `wrap`/`unwrap`/`mapPresence`, and no `iterate` and no `collect`.
 
 #### Scenario: List and Optional are expressed on the same base
 - **WHEN** `ListContainer` and `OptionalContainer` are inspected
