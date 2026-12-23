@@ -131,15 +131,15 @@ callback, and SHALL be plain data.
 Source-binding and grounding-by-match SHALL consume this declaration **uniformly**, with no
 `instanceof` test on the scope kind:
 
-- the in-scope source **types** offered to grounding SHALL include the declared input types, available
+- the in-scope source **types** offered to grounding SHALL include the types of the declared `LOCAL` inputs, available
   **without** materialising any `Value`;
-- a `BY_TYPE` port of a demand that draws on the scope inputs (see "A demand draws only on its declared supply"),
-  whose `(type, nullness)` matches a declaration of the **scope's own** declarations, SHALL be fed by materialising that declaration as a `LEAF` source `Value` on demand, idempotent through the `Value`
-  dedup index. Visibility SHALL NOT widen type matching: an ancestor scope's `INHERITED` declaration is **not**
-  a `BY_TYPE` candidate in a descendant scope;
+- a `BY_TYPE` port of a demand that draws on the implicit source of its scope (see "A single mapped input is the
+  implicit source of a return value") SHALL be fed by that declaration if its `(type, nullness)` fits. The
+  declaration SHALL be materialised as a `LEAF` source `Value` on demand, idempotent through the `Value`
+  dedup index. An `INHERITED` declaration SHALL NOT be a `BY_TYPE` candidate, neither in its own scope nor in a
+  descendant scope;
 - a `BY_NAME` port SHALL be fed by the declaration of that name in the scope's own declarations, or failing
-  that in the nearest ancestor scope declaring it `INHERITED`, materialised at that declaration's own location
-  so both access paths yield the identical `Value`.
+  that in the nearest ancestor scope declaring it `INHERITED`, materialised at that declaration's own location.
 
 The single intentional exception is the self-call rule, which is method-scope-only **by meaning** (a
 named self-call) and remains so — see "A method never calls itself on its own whole parameter".
@@ -147,11 +147,11 @@ named self-call) and remains so — see "A method never calls itself on its own 
 #### Scenario: Grounding sees a declared input type without materialising it
 
 - **WHEN** grounding-by-match gathers the in-scope source types for a type-variable port in a scope
-- **THEN** the scope's declared input types are included even when no corresponding `Value` has yet been materialised
+- **THEN** the types of the scope's `LOCAL` inputs are included even when no corresponding `Value` has yet been materialised
 
 #### Scenario: A matched input declaration is materialised on demand
 
-- **WHEN** a demand draws on the scope inputs, a `BY_TYPE` port's `(type, nullness)` matches a scope input declaration and no in-scope source `Value` yet exists
+- **WHEN** a demand draws on the implicit source of its scope, a `BY_TYPE` port fits that declaration and no in-scope source `Value` yet exists
 - **THEN** the declaration is materialised as a `LEAF` source `Value` in that scope
 - **AND** a second match for the same declaration returns the same `Value` (dedup-idempotent)
 
@@ -167,7 +167,7 @@ named self-call) and remains so — see "A method never calls itself on its own 
 
 #### Scenario: One declaration backs both access paths, at the requesting scope
 
-- **WHEN** a parameter declared `INHERITED` is reached once by a `BY_TYPE` port in its own scope and once by a `BY_NAME` port from a child scope
+- **WHEN** a parameter declared `INHERITED` is reached once by a declared source path in its own scope and once by a `BY_NAME` port from a child scope
 - **THEN** both materialise a `Value` at that declaration's location; a same-scope match dedups to the identical `Value`, while the child scope's match is its own `Value` at that location — a `Dep` edge never crosses a scope boundary, so the same declaration cannot back a single `Value` shared across scopes
 
 ### Requirement: A method never calls itself on its own whole parameter
@@ -299,11 +299,13 @@ plan-extraction cost fold derives a finite cost for its head from a base case.
 ### Requirement: No silent sourcing — supply is directive-rooted only
 
 Producer chains SHALL originate only from **declaration-rooted** supply — supply the developer wrote down.
-There are exactly three declared origins:
+There are exactly four declared origins:
 
 1. source-path descent driven by a binding's `@Map` source path;
 2. constants;
-3. an **ambient binding** declared by an `@Ambient` parameter (see `ambient-parameters`).
+3. an **ambient binding** declared by an `@Ambient` parameter (see `ambient-parameters`);
+4. the **implicit source** of a return value or a container element, which is the only mapped input of its scope
+   (see "A single mapped input is the implicit source of a return value").
 
 Conversions over existing supply compose on top of these. There SHALL be no rule that invents supply for a
 port no declaration feeds; such a port's Value remains unreachable by exhaustion (infinite extraction cost),
@@ -380,31 +382,53 @@ path names its root, a second same-typed parameter introduces no ambiguity in so
 - **WHEN** a directive's source path names a segment that matches no parameter of its method
 - **THEN** the directive is diagnosed and dropped, exactly as for a single-parameter method
 
-### Requirement: Type-matched source selection SHALL be deterministic
+### Requirement: A single mapped input is the implicit source of a return value
 
-Both source-selection sites that choose an in-scope source by **type** rather than by name SHALL be
-deterministic — never dependent on hash order or on incidental collection ordering. A second same-typed
-parameter is what first makes that choice observable. The two sites are:
+If a return value or a container element has no directive that binds it, its implicit source SHALL be the only `LOCAL` input of its scope. If the scope has no `LOCAL` input or more than one, there SHALL be no implicit source. An `INHERITED` input SHALL NOT be an implicit source and SHALL NOT be counted. Type, cost and order SHALL NOT have an effect on this rule.
 
-- materialising a matching scope input for a port with no directive-pinned source SHALL select by declaration
-  order of the scope's input declarations;
-- the in-scope source **types** offered to grounding-by-match SHALL be gathered in declaration order,
-  declared inputs before discovered graph sources, so the bindings enumerated for a template port are
-  produced in a stable order.
+#### Scenario: One parameter
+- **WHEN** a mapper declares `List<String> list(List<UUID> ids)` and a conversion from `UUID` to `String`
+- **THEN** the generated method maps `ids`
 
-Where two candidates remain tied after cost pruning, the engine SHALL resolve the tie by that same
-declaration order rather than leaving the selection unspecified.
+#### Scenario: One parameter with the type of the return value
+- **WHEN** a mapper declares `String text(String something)`
+- **THEN** the generated method returns `something`
 
-#### Scenario: Two same-typed parameters select deterministically
+#### Scenario: An inherited input is not counted
+- **WHEN** a mapper declares `String text(UUID id, @Ambient String prefix)` and a conversion from `UUID` to `String`
+- **THEN** the generated method converts `id`
 
-- **WHEN** a port with no directive-pinned source matches both parameters of `Diff compare(Person before, Person after)`
-- **THEN** the earlier-declared parameter is selected, and the same selection is made on every compilation
+#### Scenario: An inherited input is not a source
+- **WHEN** a mapper declares `String text(UUID id, @Ambient String prefix)` and no conversion from `UUID` to `String` exists
+- **THEN** the compilation fails
 
-#### Scenario: Grounding enumerates bindings in a stable order
+#### Scenario: Two mapped parameters
+- **WHEN** a mapper declares `String text(UUID id, String other)` without a directive
+- **THEN** the compilation fails, and `other` is not used although it has the type of the return value
 
-- **WHEN** a template port unifies against both parameters of `Diff compare(Person before, Person after)`
-- **THEN** both bindings are over-emitted in declaration order and the extracted plan is identical across
-  compilations
+#### Scenario: A named source
+- **WHEN** the same method declares `@Map(source = "id")` and a conversion from `UUID` to `String` exists
+- **THEN** the generated method converts `id`
+
+#### Scenario: A constant return value has no source
+- **WHEN** a mapper declares `@Map(constant = "x") String text(String something)`
+- **THEN** the generated method returns the constant, and `something` is not a source
+
+#### Scenario: An identity method is not a detour
+- **WHEN** a mapper declares `String text(String something)`, and a different method maps a `String` property to a `String` property
+- **THEN** the property is assigned directly, because a call costs more
+
+### Requirement: Grounding enumerates source types in a stable order
+
+The in-scope source types that grounding-by-match uses SHALL be the types of the `LOCAL` inputs in declaration order, then the types of the discovered sources in a stable order. The extracted plan SHALL be identical in each compilation.
+
+#### Scenario: The same input is compiled again
+- **WHEN** a mapper with a container conversion is compiled two times
+- **THEN** the generated code is identical
+
+#### Scenario: An inherited input is not a template source
+- **WHEN** a mapper declares `List<String> list(List<UUID> ids, @Ambient List<String> other)` and a conversion from `UUID` to `String`
+- **THEN** the generated method maps `ids`
 
 ### Requirement: Assembly is gated by the declared-bindings goal spec
 
@@ -628,7 +652,7 @@ offered.
 
 ### Requirement: A demand draws only on its declared supply
 
-A `BY_TYPE` port SHALL match only the supply of its demand. A target with a declared source path SHALL use only the source of that path. A return value or a container element without a declared path SHALL use only the inputs of its scope. Each other target SHALL use no source. Cost and order SHALL NOT select a source outside this supply.
+A `BY_TYPE` port SHALL match only the supply of its demand. A target with a declared source path SHALL use only the source of that path. A return value or a container element that no directive binds SHALL use only the implicit source of its scope. Each other target SHALL use no source. Cost and order SHALL NOT select a source outside this supply.
 
 #### Scenario: A sibling source has the demanded type
 - **WHEN** `a` is bound to a `String` source, `b` is bound to a source of type `A`, and a conversion from `A` to `String` exists
