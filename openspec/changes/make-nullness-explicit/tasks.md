@@ -24,7 +24,7 @@ The branch `wip/make-nullness-explicit` contains reusable work: the child scope 
 - [ ] 3.1 Remove `requireNonNull` from `NullnessCrossing`. Verify with compile tests for a default with a nullable source, with a conversion before and after the default, with a nullable result, and with an `Optional`.
 - [ ] 3.2 Let `unwrap` render `orElse(null)` as a total operation with a `NULLABLE` result, and set the weights of design D8. Verify with compile tests for a nullable, an unmarked and a non-null target, and verify that no plan of the fixtures has an ambiguity.
 - [ ] 3.3 Record the two refusals of design D9. Verify with compile tests for a nullable source, a nullable result, an `Optional`, an unboxed value, a return value and a path.
-- [ ] 3.4 Report the nearest refusal, also from a child scope, and report a self-call only as a fallback (design D9). Verify with compile tests for the exact text of: a list element, a conversion that is missing, a self-call, and each error of `associate-by-name`.
+- [ ] 3.4 Report the nearest refusal, also from a child scope, and report a self-call only as a fallback at the location of the miss (design D9). Verify with compile tests for the exact text of: a list element, a conversion that is missing, a member without a conversion next to a self-call, a self-call, and each error of `associate-by-name`.
 - [ ] 3.5 Report an option without an effect only for a method that has a plan. Verify with a compile test for a default that cannot be converted, and for a default next to a contradiction of a different target.
 - [ ] 3.6 Verify with a search that no strategy renders `Objects.requireNonNull(` or `orElseThrow`.
 
