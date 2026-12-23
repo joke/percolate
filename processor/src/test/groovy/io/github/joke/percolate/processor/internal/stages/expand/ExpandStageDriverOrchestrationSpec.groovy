@@ -40,6 +40,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     MapperGraph graph = Mock()
     TargetProducer targetProducer = Mock()
+    MissingSource missingSource = Mock()
     SourcePathDescender sourcePathDescender = Mock()
     PortBinder portBinder = Mock()
     ResolveCtx resolveCtx = Mock()
@@ -199,7 +200,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     // ---- the self-call rule: which demand it judges ----------------------------------------------------------
 
-    def 'selfCallConstraint draws on the whole parameter unless the source path has an accessor (#path)'() {
+    def 'selfCallConstraint judges the scope and the source path of the demand'() {
         def driver = driver()
         Value demand = Mock()
         Scope scope = Mock()
@@ -208,19 +209,13 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def constraint = driver.selfCallConstraint(demand)
 
         then:
-        1 * targetProducer.pinnedSourcePath(demand) >> path
+        1 * targetProducer.pinnedSourcePath(demand) >> ['node']
         1 * demand.scope >> scope
         0 * _
 
         expect:
-        constraint.wholeParameter == wholeParameter
+        constraint.sourcePath == ['node']
         constraint.scope.is(scope)
-
-        where:
-        path             | wholeParameter
-        []               | true
-        ['node']         | true
-        ['node', 'next'] | false
     }
 
     def 'rootDemand is the output itself in a method scope'() {
@@ -309,6 +304,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         2 * targetProducer.pinnedSourcePath(value) >> ['person']
+        1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value) >> [spec]
@@ -346,6 +342,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         2 * targetProducer.pinnedSourcePath(value) >> []
+        1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]
@@ -380,6 +377,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         1 * targetProducer.pinnedSourcePath(value) >> []
+        1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value) >> [spec]
@@ -391,9 +389,36 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         enqueued.empty
     }
 
+    def 'expandValue records a missing source and still asks for producers, because one can need no source'() {
+        def driver = driver()
+        Value value = Mock()
+        Scope scope = Mock()
+        def loc = new TargetLocation(TargetPath.of(''))
+        def refusal = new Refusal(Subjects.none(), 'no source')
+        List<Value> enqueued = []
+
+        when:
+        driver.expandValue(value, enqueued.&add)
+
+        then:
+        1 * value.loc >> loc
+        1 * value.scope >> scope
+        1 * missingSource.refusalFor(value) >> Optional.of(refusal)
+        1 * value.addInadmissible(refusal)
+        1 * targetProducer.pinnedSourcePath(value) >> []
+        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
+        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
+        1 * targetProducer.produce(value) >> []
+        0 * _
+
+        expect:
+        enqueued.empty
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------
 
     private ExpandStage.Driver driver() {
-        new ExpandStage.Driver(graph, targetProducer, sourcePathDescender, portBinder, resolveCtx, operationLander, null)
+        new ExpandStage.Driver(
+                graph, targetProducer, missingSource, sourcePathDescender, portBinder, resolveCtx, operationLander, null)
     }
 }

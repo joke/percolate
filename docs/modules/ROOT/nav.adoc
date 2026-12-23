@@ -20,3 +20,4 @@
 * xref:dependency-injection.adoc[Dependency injection]
 * xref:compile-time-switches.adoc[Compile-time switches]
 * xref:extending.adoc[Extending (SPI)]
+* xref:migration.adoc[Migration]

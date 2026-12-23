@@ -25,7 +25,8 @@ None.
 - `graph-expansion`: the implicit source, and no selection of an input by type.
 - `ambient-parameters`: an ambient parameter is a source only by name.
 - `mapping-discovery`: a directive without a target.
-- `realisation-validation`: the error for a missing source, and the text of the self-call error.
+- `realisation-validation`: the error for a missing source, the text of the self-call error, and the refusal of a demand for its intermediates.
+- `strategy-refusals`: the refusal of a demand for its intermediates.
 - `user-manual`: the rule, and the migration.
 
 ## Impact

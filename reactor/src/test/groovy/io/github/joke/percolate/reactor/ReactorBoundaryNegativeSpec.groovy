@@ -8,15 +8,15 @@ import spock.lang.Tag
 
 /**
  * The boundary-direction guard (change {@code add-reactor-modules}, tasks 5.x): with only the {@code reactor} module
- * present, an async-to-sync (upward) crossing is never satisfied with a blocking call. The engine either reports "no
- * plan" or (for a scalar root that the engine can self-bridge — a pre-existing, paradigm-agnostic percolate quirk)
+ * present, an async-to-sync (upward) crossing is never satisfied with a blocking call. The engine either reports a
+ * missing conversion or (for a scalar root that the engine can self-bridge — a pre-existing, paradigm-agnostic percolate quirk)
  * produces non-blocking code; in no case does it invent a {@code .block()}/{@code .toStream()} — the D4 invariant
  * realised for reactor. Blocking edges live only in the opt-in {@code reactor-blocking} module.
  */
 @Tag('integration')
 class ReactorBoundaryNegativeSpec extends Specification {
 
-    def 'Flux<DTO> to synchronous List<DAO> reports no plan, never collectList().block()'() {
+    def 'Flux<DTO> to synchronous List<DAO> reports the missing conversion, never collectList().block()'() {
         when:
         def compilation = compile('java.util.List<PersonDAO> map(Flux<PersonDTO> src);')
 
@@ -25,7 +25,7 @@ class ReactorBoundaryNegativeSpec extends Specification {
 
         expect: 'reported, not silently satisfied with a blocking reduction'
         !compilation.errors().empty
-        compilation.errors().any { it.getMessage(null).contains('no plan') }
+        compilation.errors().any { it.getMessage(null).contains('no conversion from reactor.core.publisher.Flux') }
     }
 
     def 'Mono<DTO> to scalar DAO never invents a .block()'() {

@@ -42,4 +42,18 @@ class AmbientDocExampleSpec extends Specification {
         lines*.sku == ['sku-1', 'sku-2']
         lines*.storeName == ['Central', 'Central']
     }
+
+    def 'an ambient with the type of the return value is not its source'() {
+        def mapper = new PrefixMapperImpl()
+
+        expect:
+        mapper.label(7, 'INV-') == 'INV-7'
+    }
+
+    def 'a named ambient is the source of the return value'() {
+        def mapper = new NamedAmbientMapperImpl()
+
+        expect:
+        mapper.label(7, 'INV-') == 'INV-'
+    }
 }

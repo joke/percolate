@@ -87,6 +87,7 @@ public final class ExpandStage implements Stage {
 
         private final MapperGraph graph;
         private final TargetProducer targetProducer;
+        private final MissingSource missingSource;
         private final SourcePathDescender sourcePathDescender;
         private final PortBinder portBinder;
         private final ResolveCtx resolveCtx;
@@ -104,7 +105,9 @@ public final class ExpandStage implements Stage {
             this.resolveCtx = resolveCtx;
             final var applier = new Applier();
             final var deduplicator = new SpecDeduplicator();
-            final var sourceCandidates = new SourceCandidates(graph, applier, resolveCtx);
+            final var implicitSource = new ImplicitSource(goalSpecs);
+            this.missingSource = new MissingSource(goalSpecs, implicitSource);
+            final var sourceCandidates = new SourceCandidates(graph, applier, resolveCtx, implicitSource);
             final var unifier = new Unifier(resolveCtx);
             final var grounding = new Grounding(
                     new SourceWidener(resolveCtx, projections),
@@ -128,6 +131,7 @@ public final class ExpandStage implements Stage {
         Driver(
                 final MapperGraph graph,
                 final TargetProducer targetProducer,
+                final MissingSource missingSource,
                 final SourcePathDescender sourcePathDescender,
                 final PortBinder portBinder,
                 final ResolveCtx resolveCtx,
@@ -135,6 +139,7 @@ public final class ExpandStage implements Stage {
                 final ExpansionLoop expansionLoop) {
             this.graph = graph;
             this.targetProducer = targetProducer;
+            this.missingSource = missingSource;
             this.sourcePathDescender = sourcePathDescender;
             this.portBinder = portBinder;
             this.resolveCtx = resolveCtx;
@@ -152,12 +157,14 @@ public final class ExpandStage implements Stage {
         // TargetProducer what it admits and SourcePathDescender for its directive-pinned source, then lands each
         // admitted spec, enqueueing every follow-up demand a landed operation's ports and child scope raise. ACCESS
         // (source-path Values produced by forward descent), LEAF (parameter/element roots), and CONSTANT are base
-        // cases: nothing to expand.
+        // cases: nothing to expand. A return value without a declared source is still expanded, because a producer may
+        // need no source; the recorded refusal explains the miss if none does.
         @VisibleForTesting
         void expandValue(final Value value, final Consumer<Value> enqueue) {
             if (value.getLoc().role() != Location.Role.FREE) {
                 return;
             }
+            missingSource.refusalFor(value).ifPresent(value::addInadmissible);
             final var pinnedSource = sourcePathDescender.pinnedSource(
                     value.getScope(), targetProducer.pinnedSourcePath(value), targetProducer.pinnedDirective(value));
             for (final var spec : targetProducer.produce(value)) {
@@ -188,12 +195,10 @@ public final class ExpandStage implements Stage {
                     .map(ports -> operationLander.landOperation(spec, ports, operationLander.outputOf(output)));
         }
 
-        // The self-call rule for a demand of a method scope: a source path without an accessor (none, or only the
-        // parameter name) draws on the whole parameter.
+        // The self-call rule for a demand of a method scope, judged by the source path of that demand.
         @VisibleForTesting
         SelfCallConstraint selfCallConstraint(final Value demand) {
-            final var wholeParameter = targetProducer.pinnedSourcePath(demand).size() <= 1;
-            return new SelfCallConstraint(resolveCtx, demand.getScope(), wholeParameter);
+            return new SelfCallConstraint(resolveCtx, demand.getScope(), targetProducer.pinnedSourcePath(demand));
         }
 
         // The method-scope demand that output serves: an element scope draws on the supply of the demand that owns it.

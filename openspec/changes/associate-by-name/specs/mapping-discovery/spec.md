@@ -4,7 +4,7 @@
 
 ### Requirement: A directive without a target describes the return value
 
-The member `target` of `@Map` SHALL be optional. A `@Map` without `target` SHALL have the same meaning as `target = ""`: it binds the return value of the method. All rules for a binding SHALL apply to it, and an error at its target SHALL be positioned at the annotation.
+The member `target` of `@Map` SHALL be optional. A `@Map` without `target` SHALL have the same meaning as `target = ""`: it binds the return value of the method. All rules for a binding SHALL apply to it, and an error at its target SHALL carry the annotation as its subject.
 
 #### Scenario: The source of the return value
 - **WHEN** a method declares `@Map(source = "ids")`
@@ -20,4 +20,4 @@ The member `target` of `@Map` SHALL be optional. A `@Map` without `target` SHALL
 
 #### Scenario: The return value is bound two times
 - **WHEN** a method declares `@Map(source = "a")` and `@Map(source = "b")`
-- **THEN** the compilation fails with one duplicate error at the second annotation, and the error says that it is the return value
+- **THEN** the compilation fails with one duplicate error that carries the subject of the second annotation, and the error says that it is the return value

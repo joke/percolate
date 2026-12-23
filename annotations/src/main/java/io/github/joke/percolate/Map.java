@@ -9,7 +9,8 @@ import static java.lang.annotation.ElementType.METHOD;
 import static java.lang.annotation.RetentionPolicy.CLASS;
 
 /**
- * Declares how one target member is produced. A directive supplies its value in exactly one of two ways:
+ * Declares how one target member, or the return value of the method, is produced. A directive supplies its value in
+ * exactly one of two ways:
  *
  * <ul>
  *   <li>from a {@link #source() source} path — the value is <em>moved</em> from a method parameter, optionally with
@@ -28,7 +29,7 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  * reads each member through {@code AnnotationMirror.getElementValues()}, which reports only the members an author
  * actually wrote. A member is therefore present exactly when it was written — including as the empty string
  * {@code ""} — and absent otherwise; the default exists only so the member may be omitted, and is never itself a
- * meaningful value.
+ * meaningful value. The default of {@code target} is the exception: it is the empty path of the return value.
  */
 @Documented
 @Target(METHOD)
@@ -36,8 +37,12 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
 @Repeatable(MapList.class) // Link to the container
 public @interface Map {
 
-    /** The target member path this directive produces, e.g. {@code "address.zip"}. Always required. */
-    String target();
+    /**
+     * The target member path this directive produces, e.g. {@code "address.zip"}. Optional: without it, the directive
+     * describes the return value of the method, e.g. {@code @Map(source = "ids")}. The empty string {@code ""} has the
+     * same meaning.
+     */
+    String target() default "";
 
     /**
      * The source path the value is moved from, e.g. {@code "person.firstName"}. Optional: absent for a

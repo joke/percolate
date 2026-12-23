@@ -21,6 +21,12 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  * binds under key {@code "simon"}. {@link #value()} overrides the key, so a consumer may declare its own
  * parameter under a different name while still binding the same key: {@code @Ambient("simon") Person p}.
  *
+ * <h2>A source only by name</h2>
+ *
+ * <p>An {@code @Ambient} parameter is a source only if a {@link Map#source() source} path starts with it, or if a
+ * method asks for it with its own {@code @Ambient} parameter. It is never the source of a return value because of its
+ * type.
+ *
  * <h2>Type verification</h2>
  *
  * <p>The key alone identifies a binding — the declared type is never part of it. Instead, the declared type

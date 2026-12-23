@@ -34,6 +34,10 @@ public class GoalSpec {
     // Every scopeInput override a reader published for this method (design D5/D7), in declaration order.
     List<ScopeInputOverride> scopeInputOverrides;
 
+    // Whether a bind declares what the return value itself is made from: a source path, or a value such as a constant.
+    // An input that is only attached at the empty path, such as a @MapEnum table, does not bind it.
+    boolean returnValueBound;
+
     // The declared child names at parentPath (empty when the level declares nothing).
     public Set<String> declaredChildren(final String parentPath) {
         return childrenByLevel.getOrDefault(parentPath, Set.of());
@@ -51,6 +55,6 @@ public class GoalSpec {
 
     // The empty goal spec: no bindings, no inputs, no constraints, no scope-input overrides.
     public static GoalSpec empty() {
-        return new GoalSpec(Map.of(), Map.of(), Map.of(), List.of());
+        return new GoalSpec(Map.of(), Map.of(), Map.of(), List.of(), false);
     }
 }

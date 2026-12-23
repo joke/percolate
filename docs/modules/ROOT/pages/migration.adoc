@@ -1,0 +1,44 @@
+= Migration
+:navtitle: Migration
+
+== To 2.0.0
+
+A name connects a source to a target, and a type only selects the conversion. Thus percolate no longer uses a
+parameter as the source of a return value because of its type. Two groups of mapper methods need a change:
+
+* a method with **two or more** parameters without `@Ambient` whose return value has no `@Map`. Before 2.0.0, percolate
+  used the first parameter with a matching type;
+* a method that returns its `@Ambient` parameter without a `@Map`. An `@Ambient` parameter is now a source only by
+  its name.
+
+A method with one parameter without `@Ambient` does not change. Also a method that has a `@Map` for each property of
+its return value does not change.
+
+=== The compiler reports a missing source
+
+[source,text]
+----
+the source of the return value of names(…) is not declared. Name one of its parameters (current, previous),
+for example with @Map(source = "current")
+----
+
+Add a `@Map` that names the source. It has no `target`, because it describes the return value:
+
+[source,java]
+----
+include::example$multiparameter/NamedSourceMapper.java[tag=namedsource-mapper]
+----
+
+To return an `@Ambient` parameter, name it in the same way:
+
+[source,java]
+----
+include::example$ambient/NamedAmbientMapper.java[tag=named-ambient-mapper]
+----
+
+[WARNING]
+====
+Examine each method that has one parameter without `@Ambient`, and an `@Ambient` parameter with the type of the return
+value. If a conversion for the first parameter exists, the method compiles without a change, but it now converts this
+parameter. Before 2.0.0, it returned the `@Ambient` parameter.
+====

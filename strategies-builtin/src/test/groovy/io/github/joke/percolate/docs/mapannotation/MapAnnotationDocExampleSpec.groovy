@@ -7,7 +7,8 @@ import spock.lang.Tag
  * Backs the manual's @Map-annotation page. {@code AccountMapper} is real source compiled by the ordinary
  * {@code compileTestJava} task through the real starter — no compile-testing. Demonstrates `source`, `constant`,
  * both `defaultValue` fallback forms ({@code requireNonNullElse} for an absent-capable reference source, and
- * {@code orElse} for an absent {@code Optional} source), and an implicit widening primitive conversion.
+ * {@code orElse} for an absent {@code Optional} source), an implicit widening primitive conversion, and a directive
+ * without a target.
  */
 @Tag('integration')
 class MapAnnotationDocExampleSpec extends Specification {
@@ -47,5 +48,12 @@ class MapAnnotationDocExampleSpec extends Specification {
 
         expect:
         mapper.map(new AccountForm(4, 'Ada', Optional.of('x'), 500)).balanceCents == 500L
+    }
+
+    def 'a directive without a target describes the return value'() {
+        def mapper = new RecipientMapperImpl()
+
+        expect:
+        mapper.email(new Invoice(new Recipient('ada@example.org'))) == 'ada@example.org'
     }
 }

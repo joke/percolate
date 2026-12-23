@@ -1,8 +1,9 @@
 = The @Map annotation
 :navtitle: The @Map annotation
 
-`@Map` describes how **one** target member is produced. It is repeatable, so a method carries one `@Map`
-per target field. Every field you want produced needs a directive — percolate does not auto-map by name.
+`@Map` describes how **one** target member, or the return value itself, is produced. It is repeatable, so a
+method carries one `@Map` per target field. Every field you want produced needs a directive — percolate does
+not auto-map by name.
 
 [source,java]
 ----
@@ -23,9 +24,10 @@ include::example$mapannotation/AccountMapperImpl.java[tag=map,indent=0]
 | Member | Required | Meaning
 
 | `target`
-| always
+| optional
 | The target member path this directive produces, for example `displayName` or `address.zip`
-  (see xref:nested-paths.adoc[Nested paths]).
+  (see xref:nested-paths.adoc[Nested paths]). Without it, the directive describes the
+  <<The return value,return value>>.
 
 | `source`
 | one of `source`/`constant`
@@ -56,6 +58,24 @@ A source and target that differ only by a widening primitive conversion (`byte`�
 `float`→`double`, or `char`→`int`) need no conversion method either — the `balanceCents` directive above
 (an `int` source into a `long` target) emits a plain `(long) form.getBalanceCents()` cast. A *narrowing*
 conversion (the reverse direction) is not implicit; write a xref:conversion-methods.adoc[conversion method].
+
+== The return value
+
+A directive without a `target` describes the return value of the method. Use it if the source is not the parameter
+itself, or if the method has more than one parameter
+(see xref:mapper-structure.adoc#_the_source_of_a_return_value[The source of a return value]):
+
+[source,java]
+----
+include::example$mapannotation/RecipientMapper.java[tag=returnvalue-mapper]
+----
+
+[source,java]
+----
+include::example$mapannotation/RecipientMapperImpl.java[tag=email,indent=0]
+----
+
+The form `target = ""` has the same meaning. All other members work as for a target member.
 
 == constant
 

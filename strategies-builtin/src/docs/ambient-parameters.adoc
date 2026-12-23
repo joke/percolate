@@ -26,11 +26,31 @@ conversion methods] cannot do. Percolate calls it with both arguments:
 include::example$ambient/AmbientMapperImpl.java[tag=map,indent=0]
 ----
 
-[TIP]
-====
-An `@Ambient` parameter is not special-cased out of ordinary sourcing: `orderRef` above is produced by an
-ordinary `@Map(source = "order.id")`, reading straight through the ambient parameter like any other.
-====
+== A source only by name
+
+Percolate uses an `@Ambient` parameter only if something names it: a `@Map`, or an `@Ambient` parameter of a method
+that it calls. `orderRef` above is produced by an ordinary `@Map(source = "order.id")`, so a source path can start at
+an ambient parameter like at any other.
+
+An `@Ambient` parameter is never the source of a return value because of its type. Here `prefix` already has the type
+of the return value, but percolate converts `number`:
+
+[source,java]
+----
+include::example$ambient/PrefixMapper.java[tag=prefix-mapper]
+----
+
+[source,java]
+----
+include::example$ambient/PrefixMapperImpl.java[tag=label,indent=0]
+----
+
+To return the ambient parameter itself, name it:
+
+[source,java]
+----
+include::example$ambient/NamedAmbientMapper.java[tag=named-ambient-mapper]
+----
 
 == Keying
 
