@@ -1,0 +1,50 @@
+# Proposal
+
+## Why
+
+Percolate adds `requireNonNull` and `orElseThrow` where the declared types contradict each other. It knows this contradiction during the compilation, but the user sees it only as an exception at run time. In other cases it throws although no contradiction exists: `null` cannot pass through a conversion to a nullable target. Release 2.0.0 is already a breaking release, so this is the time for a clear model.
+
+## What Changes
+
+The new rule: **percolate never generates a null check that throws.** A `null` passes through, a default replaces it, or the mapper does not compile.
+
+- `null` passes through a conversion to a nullable target. Today the mapper throws.
+- A generated method with a nullable parameter and a nullable result returns `null` for `null`. Today it throws a `NullPointerException`.
+- A nullable step in a source path makes the path nullable. Today the generated code throws a `NullPointerException`.
+- A `defaultValue` applies when the source of a conversion is `null`. Today this is a compile error.
+- **BREAKING**: a nullable source for a non-null target without a default is a compile error. Today the mapper throws at run time.
+- **BREAKING**: an `Optional<T>` for a non-null `T` without a default is a compile error. Today the mapper throws for an empty value.
+- **BREAKING**: a nullable conversion result for an element of a non-null list is a compile error. Today the list leaves out the element.
+- **BREAKING**: `List<Optional<T>>` to `List<T>` is a compile error. Today the list leaves out the empty elements.
+- **BREAKING**: an `Optional` is not a sequence any more. Thus `Optional<T>` to a list or a set needs a conversion method.
+- **BREAKING** (behaviour): an `Optional<T>` for a `T` without a declared nullness gives `null` for an empty value. Today it throws.
+
+Code without null marking does not change, with the exception of the last point.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `nullability`: no check that throws, `null` passes through, and the contradiction is an error.
+- `default-values`: the default is the only crossing, and it applies before a conversion.
+- `source-path-resolution`: a nullable step makes the path nullable.
+- `container-expansion`: an `Optional` is not a sequence, and no element is left out.
+- `plan-extraction`: nullness gives no partial operation any more.
+- `graph-model`: the examples of a partial operation.
+- `graph-expansion`: the binding of a null-safe mapping, and the recorded refusal.
+- `expansion-strategy-spi`: a port that demands a nullable source, and the producers for nullness.
+- `code-generation`: the rendering of a null-safe mapping.
+- `user-manual`: the nullness page and a migration section.
+
+## Impact
+
+- `spi`: `Port`, `Container` and `Accessor`.
+- `processor`: the expansion of a null-safe mapping, the recorded refusals, and the generation of method bodies.
+- `strategies-builtin`: `NullnessCrossing`, `OptionalContainer`, the accessors, and one new strategy.
+- `reactor` and `reactor-blocking`: conversions that use an `Optional` as a stream.
+- Users: mappers with nullable sources and non-null targets, for example for database entities, must resolve each contradiction. One method for each type is usually sufficient, for example `default String required(@Nullable String s)`.
+- The changes `select-by-cost-only` and `add-using-method` depend on this change.
