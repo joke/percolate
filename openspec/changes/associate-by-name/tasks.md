@@ -32,4 +32,3 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## Workflow follow-up
 
 - Archive this change before `select-by-cost-only` starts.
-- Redesign `make-nullness-explicit` after `select-by-cost-only`, with the reusable work of the branch `wip/make-nullness-explicit`.

@@ -46,6 +46,14 @@ Percolate SHALL produce cross-kind conversions (`List` to `Set`) and flatten con
 - **WHEN** a `List<Optional<A>>` feeds a `List<A>` with non-null elements
 - **THEN** the compilation fails, because an empty element would disappear without an error
 
+#### Scenario: A list of Optional values without null marking
+- **WHEN** a `List<Optional<A>>` feeds a `List<A>` and nothing marks the mapper
+- **THEN** the list contains `null` for each empty element
+
+#### Scenario: An Optional feeds an empty reactive value
+- **WHEN** an `Optional<A>` feeds a `Mono<B>` and a conversion from `A` to `B` exists
+- **THEN** an empty `Optional` gives an empty `Mono`, and the generated code never gives a `null` `Mono`
+
 ### Requirement: Element mapping keeps each element
 
 An element mapping into a collection SHALL demand the target element with its declared nullness. A `null` result SHALL stay in a collection that permits `null` elements. A `NULLABLE` result for a non-null element SHALL be a compile error.

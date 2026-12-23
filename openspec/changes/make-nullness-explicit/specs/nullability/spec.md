@@ -2,6 +2,18 @@
 
 ## ADDED Requirements
 
+### Requirement: One relation decides if a nullness fits
+
+`Nullability` SHALL answer if a value fits a demand. Only `NULLABLE` for `NON_NULL` SHALL NOT fit. The engine SHALL ask this question when it connects a source and when it lands a result, and SHALL contain no other rule about nullness. The relation SHALL NOT be a free edge of the graph, because it is not transitive.
+
+#### Scenario: The nine combinations
+- **WHEN** each nullness is compared with each demanded nullness
+- **THEN** only `NULLABLE` for `NON_NULL` does not fit
+
+#### Scenario: Unknown does not connect nullable to non-null
+- **WHEN** a `NULLABLE` value fits an `UNKNOWN` value of the same type, and a `NON_NULL` target of that type exists
+- **THEN** no route leads from the `NULLABLE` value to the target
+
 ### Requirement: The only crossing to a non-null value is a declared default
 
 The only bridge from `NULLABLE` to `NON_NULL` SHALL be a unary plan Operation `[coalesce <literal>]`, and it SHALL exist only when the binding declares a `defaultValue` (see `default-values`). All combinations that contain `UNKNOWN` SHALL pass through without an Operation.
@@ -40,7 +52,7 @@ Generated code SHALL NOT contain a check that percolate adds and that throws for
 
 ### Requirement: Null passes through a conversion to a nullable target
 
-If the source of a conversion is `NULLABLE` and the demanded result is `NULLABLE`, a `null` source SHALL give a `null` result, and the conversion SHALL NOT be called. This SHALL apply to conversion methods, built-in conversions and container mappings. A method that accepts `null` itself SHALL be called directly.
+If the source of a conversion is `NULLABLE` or an `Optional`, and the demanded result is `NULLABLE`, an absent source SHALL give a `null` result, and the conversion SHALL NOT be called. This SHALL apply to conversion methods, built-in conversions and container mappings. A method that accepts `null` itself SHALL be called directly.
 
 #### Scenario: A conversion method with a non-null parameter
 - **WHEN** a `@Nullable UUID` source feeds a `@Nullable String` slot through `String conv(UUID id)`
@@ -54,6 +66,14 @@ If the source of a conversion is `NULLABLE` and the demanded result is `NULLABLE
 - **WHEN** a `@Nullable UUID` source feeds an `Optional<String>` slot through a conversion
 - **THEN** a `null` source gives an empty `Optional`
 
+#### Scenario: An Optional source with a conversion
+- **WHEN** an `Optional<UUID>` source feeds a `@Nullable String` slot through `String conv(UUID id)`
+- **THEN** the generated code is `opt.map(…).orElse(null)`, and `conv` is not called for an empty value
+
+#### Scenario: A conversion with a nullable result
+- **WHEN** a `@Nullable UUID` source feeds a `@Nullable String` slot through `@Nullable String conv(UUID id)`
+- **THEN** the compilation succeeds, and a `null` source gives `null`
+
 #### Scenario: The options of the binding still apply
 - **WHEN** a binding with a `format` maps a `@Nullable LocalDate` to a `@Nullable String`
 - **THEN** a date that is not `null` is rendered with that format
@@ -64,11 +84,19 @@ If the source of a conversion is `NULLABLE` and the demanded result is `NULLABLE
 
 ### Requirement: A nullable mapper method returns null for null
 
-If a generated mapper method has exactly one parameter without `@Ambient`, and that parameter and the return value are both `NULLABLE`, the method SHALL return `null` for a `null` argument. For more than one such parameter this rule SHALL NOT apply.
+If the source of the return value of a generated method (see `graph-expansion`) is `NULLABLE` and the return value is `NULLABLE`, the method SHALL return `null` for a `null` source. This SHALL apply also if no binding reads the parameter. If the return value has no source, this rule SHALL NOT apply.
 
 #### Scenario: An assembled bean
 - **WHEN** a mapper declares `@Nullable V v(@Nullable U u)` with a binding from `u.a`
 - **THEN** the generated method returns `null` for `null` and reads no property of `u`
+
+#### Scenario: A bean with only a constant
+- **WHEN** a mapper declares `@Nullable V v(@Nullable U u)` and its only binding is a `constant`
+- **THEN** the generated method returns `null` for `null`
+
+#### Scenario: Two mapped parameters
+- **WHEN** a mapper declares `@Nullable V v(@Nullable U u, @Nullable W w)` with a binding from `u.a`
+- **THEN** the generated method returns an object, and `u.a` follows the rule for a nullable path
 
 #### Scenario: A nullable list method
 - **WHEN** a mapper declares `@Nullable List<String> list(@Nullable List<UUID> ids)`
@@ -80,11 +108,15 @@ If a generated mapper method has exactly one parameter without `@Ambient`, and t
 
 ### Requirement: A null contradiction names its solutions
 
-The error for a `NULLABLE` value in a `NON_NULL` position SHALL name the target and the type, and SHALL state that the source can be `null`. It SHALL name three solutions: a `defaultValue`, a `@Nullable` target, and a method that accepts `null`. The generic "no plan" message SHALL NOT replace it.
+The error for a `NULLABLE` value in a `NON_NULL` position SHALL name the target and SHALL state that the source can be `null`. For a nullable result it SHALL name the method. It SHALL NOT name the type of an intermediate value. It SHALL name three solutions: a `defaultValue`, a `@Nullable` target, and a method that accepts `null`. The generic "no plan" message SHALL NOT replace it.
 
 #### Scenario: The message helps the author
 - **WHEN** a nullable source feeds a non-null slot without a default
-- **THEN** the error names the slot, its type and the three solutions
+- **THEN** the error names the slot and the three solutions
+
+#### Scenario: A conversion is between the source and the target
+- **WHEN** a `@Nullable UUID` source feeds a non-null `String` slot through `String conv(UUID id)`
+- **THEN** the error names the slot and does not call `UUID` the type of the slot
 
 ## MODIFIED Requirements
 

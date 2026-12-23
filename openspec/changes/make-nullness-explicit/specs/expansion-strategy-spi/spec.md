@@ -18,17 +18,21 @@ The default for an absent value, the null-safe mapping and the source accessors 
 - **WHEN** the driver descends the `street` segment with the `p.address` `Value` already landed
 - **THEN** an accessor strategy emits the `getStreet()` Operation from the landed `address` parent, and demands no parent segment again
 
-### Requirement: A port can demand a nullable source
+### Requirement: The produce demand shows its one declared source
 
-A strategy SHALL be able to declare a port that binds only a source with the declared nullness `NULLABLE`. If the supply of the demand has a different nullness, the operation SHALL NOT apply. At a return value, such a port SHALL bind only if the scope has exactly one input that is not a named input.
+`ProduceDemand` SHALL give the type and the nullness of the one source that the demand can use, or nothing if it has no source. It SHALL NOT give a list, a `Value` or access to the graph. A strategy MAY use it to decide what it offers. The engine SHALL still connect each port.
 
-#### Scenario: A non-null source does not bind
-- **WHEN** the port is offered for a demand whose source is `NON_NULL` or `UNKNOWN`
-- **THEN** the operation does not apply
+#### Scenario: A declared path
+- **WHEN** a binding has the source `s.u.a`
+- **THEN** the demand gives the type and the nullness of the value of that path
 
-#### Scenario: Two mapped parameters
-- **WHEN** the port is offered for the return value of a method with two mapped parameters
-- **THEN** the operation does not apply
+#### Scenario: The implicit source of a return value
+- **WHEN** a method has one parameter without `@Ambient` and no directive binds its return value
+- **THEN** the demand of the return value gives the type and the nullness of that parameter
+
+#### Scenario: No source
+- **WHEN** a target has a `constant`, a `defaultValue`, or only nested targets below the return value
+- **THEN** the demand gives no source
 
 ## REMOVED Requirements
 

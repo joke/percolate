@@ -1,6 +1,6 @@
 # Tasks
 
-Start only after `select-by-cost-only` is archived. Load the convention skills and `percolate-testing-conventions` before you write code. Write each compile test first and verify that it fails.
+Start only after `make-nullness-explicit` is archived. Load the convention skills and `percolate-testing-conventions` before you write code. Write each compile test first and verify that it fails.
 
 ## 1. The named call
 

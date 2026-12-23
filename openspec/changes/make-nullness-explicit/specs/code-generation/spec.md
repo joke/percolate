@@ -10,6 +10,14 @@ The generated code of a null-safe mapping SHALL evaluate the source expression e
 - **WHEN** a nullable getter value passes through a conversion to a nullable target
 - **THEN** the generated code contains one call of that getter for this binding
 
+### Requirement: Names of null-safe lambdas do not collide
+
+The parameter of each lambda of a null-safe mapping or a null-safe access SHALL have a name that no parameter of the method, no local variable and no enclosing lambda uses.
+
+#### Scenario: Two nullable steps in a list element
+- **WHEN** the path of a binding inside an element mapping has two nullable steps
+- **THEN** each lambda parameter has its own name, and the generated code compiles
+
 ### Requirement: A complete method body renders inside a null-safe mapping
 
 A production that renders a complete method body SHALL also be usable as the content of a null-safe mapping of a mapper method.
