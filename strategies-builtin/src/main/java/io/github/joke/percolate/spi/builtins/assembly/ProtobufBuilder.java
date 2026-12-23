@@ -18,6 +18,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 public final class ProtobufBuilder extends BuilderAssembly {
 
     private static final String ENTRY = "newBuilder";
+    private static final int PLACE = 1;
 
     @Override
     @VisibleForTesting
@@ -41,5 +42,11 @@ public final class ProtobufBuilder extends BuilderAssembly {
     @VisibleForTesting
     protected String setterName(final String child) {
         return prefixed("set", child);
+    }
+
+    @Override
+    @VisibleForTesting
+    protected int rank() {
+        return PLACE;
     }
 }

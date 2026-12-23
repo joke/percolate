@@ -167,7 +167,7 @@ public final class ExpandStage implements Stage {
             missingSource.refusalFor(value).ifPresent(value::addInadmissible);
             final var pinnedSource = sourcePathDescender.pinnedSource(
                     value.getScope(), targetProducer.pinnedSourcePath(value), targetProducer.pinnedDirective(value));
-            for (final var spec : targetProducer.produce(value)) {
+            for (final var spec : targetProducer.produce(value, pinnedSource)) {
                 land(value, spec, pinnedSource).ifPresent(operation -> enqueueFollowUps(operation, enqueue));
             }
         }

@@ -640,9 +640,9 @@ class SetterAssemblySpec extends Specification {
 
         where:
         raw                           | weight
-        Optional.empty()              | Weights.EXPENSIVE + 1
+        Optional.empty()              | Weights.EXPENSIVE + Weights.STEP
         Optional.of('setter')         | Weights.STEP
-        Optional.of('builder')        | Weights.EXPENSIVE + 1
+        Optional.of('builder')        | Weights.EXPENSIVE + Weights.STEP
         Optional.of('builder,setter') | Weights.EXPENSIVE
     }
 

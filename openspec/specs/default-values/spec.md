@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `@Map defaultValue` member and the `[coalesce]` form of the `NullnessCrossing` built-in strategy that supplies a fallback used only when a source value is absent (there is no separate `DefaultValue` strategy — coalesce is folded into `NullnessCrossing`). A default never replaces a present source value; it coalesces target-side per source kind (`requireNonNullElse` for a nullable scalar, `orElse` for an `Optional`), reusing the constant literal-coercion to the target type. A default on a source that can never be absent (a `NON_NULL` reference or a primitive) is dead code: no crossing is demanded, so nothing consumes the `defaultValue` input and the generic option-consumption rail reports it, positioned at the written literal. An uncoercible default is refused by the crossing strategy itself. Coalesced values are non-null by construction.
+Defines the `@Map defaultValue` member and the `[coalesce]` form of the `NullnessCrossing` built-in strategy that supplies a fallback used only when a source value is absent (there is no separate `DefaultValue` strategy — coalesce is folded into `NullnessCrossing`). A default never replaces a present source value; it coalesces target-side per source kind (`requireNonNullElse` for a nullable scalar, `orElse` for an `Optional`), reusing the constant literal-coercion to the target type. A declared default is a part of each route to its target, because the declared source belongs to the argument of the coalesce. A default on a source that can never be absent (a `NON_NULL` reference or a primitive) is accepted and has no effect. An uncoercible default is refused by the crossing strategy itself. Coalesced values are non-null by construction.
 
 ## Requirements
 

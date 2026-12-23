@@ -33,6 +33,17 @@ class SideLocatedBuilderSpec extends Specification {
     TypeElement builderElement = Mock()
     TypeMirror builderType = Mock()
 
+    def 'the convention ranks 2, so another convention with the same members never ties with it'() {
+        when:
+        def rank = sideLocatedBuilder.rank()
+
+        then:
+        0 * _
+
+        expect:
+        rank == 2
+    }
+
     def 'builderName suffixes the target qualified name'() {
         when:
         def name = sideLocatedBuilder.builderName(targetElement)

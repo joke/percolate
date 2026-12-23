@@ -18,6 +18,7 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
 // The generic, kind-free element transform over a Stream<T> (design D3/D7) — a functor lift: given a demand for
 // Stream<B> it offers two scope-owning operations whose input port is the type-variable Stream<A> (a
@@ -33,6 +34,9 @@ import static io.github.joke.percolate.spi.Weights.CONTAINER;
 // exists (D8). It names no container kind beyond its own Stream; the grounded Stream<A> port is produced
 // target-driven by a container's own iterate, so cross-kind composition and flatten emerge from the graph
 // rather than from any multi-kind composer.
+//
+// Both weigh slightly more than the presence map of a single-value container, so a conversion stays inside an Optional
+// if both routes are equal; and map wins over flatMap, so nested containers keep their structure.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class StreamMap implements ExpansionStrategy {
@@ -59,8 +63,8 @@ public final class StreamMap implements ExpansionStrategy {
         final var mapChild = lifted(variable(0), NON_NULL, elementOut, demand.elementNullness(elementOut));
         final var flatMapChild = lifted(variable(0), NON_NULL, to, NON_NULL);
         return Stream.of(
-                        mapping("map", MAP, CONTAINER, ports, to, NON_NULL, mapChild),
-                        mapping("flatMap", FLAT_MAP, CONTAINER, ports, to, NON_NULL, flatMapChild))
+                        mapping("map", MAP, CONTAINER + TIE_BREAK, ports, to, NON_NULL, mapChild),
+                        mapping("flatMap", FLAT_MAP, CONTAINER + 2 * TIE_BREAK, ports, to, NON_NULL, flatMapChild))
                 .map(Offer::of);
     }
 }

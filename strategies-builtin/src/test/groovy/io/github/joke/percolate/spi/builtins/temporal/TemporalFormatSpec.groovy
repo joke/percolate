@@ -31,12 +31,14 @@ class TemporalFormatSpec extends Specification {
     TypeMirror localDateTimeType = Mock()
     TypeMirror offsetDateTimeType = Mock()
     TypeMirror zonedDateTimeType = Mock()
+    TypeMirror instantType = Mock()
 
     TypeElement stringElement = Mock()
     TypeElement localDateElement = Mock()
     TypeElement localDateTimeElement = Mock()
     TypeElement offsetDateTimeElement = Mock()
     TypeElement zonedDateTimeElement = Mock()
+    TypeElement instantElement = Mock()
 
     static IncomingValues memberInput(final CodeBlock single, final String dedupKey, final CodeBlock memberRef) {
         [single: { -> single }, member: { String key -> key == dedupKey ? memberRef : null }] as IncomingValues
@@ -51,6 +53,7 @@ class TemporalFormatSpec extends Specification {
 
         then:
         1 * ctx.isType(localDateType, 'java.lang.String') >> false
+        1 * ctx.isType(localDateType, 'java.time.Instant') >> false
         1 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
         1 * ctx.typeElementNamed('java.lang.String') >> stringElement
         1 * stringElement.asType() >> stringType
@@ -94,7 +97,11 @@ class TemporalFormatSpec extends Specification {
         1 * localDateTimeElement.asType() >> localDateTimeType
         1 * offsetDateTimeElement.asType() >> offsetDateTimeType
         1 * zonedDateTimeElement.asType() >> zonedDateTimeType
-        4 * stringType.kind
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * instantElement.asType() >> instantType
+        1 * ctx.option('percolate.time.zone') >> Optional.empty()
+        1 * instantType.kind
+        5 * stringType.kind
         1 * localDateType.kind
         1 * localDateTimeType.kind
         1 * offsetDateTimeType.kind
@@ -102,9 +109,9 @@ class TemporalFormatSpec extends Specification {
         0 * _
 
         expect:
-        specs.size() == 4
+        specs.size() == 5
         specs*.ports*.get(0)*.type as Set ==
-                [localDateType, localDateTimeType, offsetDateTimeType, zonedDateTimeType] as Set
+                [localDateType, localDateTimeType, offsetDateTimeType, zonedDateTimeType, instantType] as Set
         specs.every { !it.partial }
         specs*.memberRequests*.get(0)*.dedupKey.unique().size() == 1
 
@@ -122,6 +129,7 @@ class TemporalFormatSpec extends Specification {
 
         then:
         2 * ctx.isType(localDateType, 'java.lang.String') >> false
+        2 * ctx.isType(localDateType, 'java.time.Instant') >> false
         2 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
         2 * ctx.typeElementNamed('java.lang.String') >> stringElement
         2 * stringElement.asType() >> stringType
@@ -140,6 +148,7 @@ class TemporalFormatSpec extends Specification {
 
         then:
         2 * ctx.isType(localDateType, 'java.lang.String') >> false
+        2 * ctx.isType(localDateType, 'java.time.Instant') >> false
         2 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
         2 * ctx.typeElementNamed('java.lang.String') >> stringElement
         2 * stringElement.asType() >> stringType
@@ -170,6 +179,7 @@ class TemporalFormatSpec extends Specification {
 
         then:
         1 * ctx.isType(intType, 'java.lang.String') >> false
+        1 * ctx.isType(intType, 'java.time.Instant') >> false
         1 * ctx.isType(intType, 'java.time.LocalDate') >> false
         1 * ctx.isType(intType, 'java.time.LocalDateTime') >> false
         1 * ctx.isType(intType, 'java.time.OffsetDateTime') >> false
@@ -238,6 +248,109 @@ class TemporalFormatSpec extends Specification {
 
         expect:
         step.empty
+    }
+
+    def 'formatInstantStep formats with the zone and stamps #keys consumed'() {
+        when:
+        def step = temporalFormat.formatInstantStep(Demands.withFormat(stringType, 'p', declared), temporalFormat.formatterRequest('p'),
+                formatInput(), ctx).get()
+        def rendered = CodeBlock.of('$L\n', step.codegen
+                .render(memberInput(CodeBlock.of('i'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
+
+        then:
+        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
+        1 * instantElement.asType() >> instantType
+        optionReads * ctx.option('percolate.time.zone') >> Optional.empty()
+        1 * instantType.kind
+        1 * stringType.kind
+        0 * _
+
+        expect:
+        rendered == "FMT.withZone(java.time.ZoneId.${zone}).format(i)"
+        verifyAll(step) {
+            !partial
+            weight == Weights.STEP
+            ports[0].type.is(instantType)
+            outputType.is(stringType)
+            label == "${instantType}${Labels.ARROW}${stringType}"
+            consumed*.key as Set == keys
+            memberRequests*.dedupKey == ['temporal-format:p']
+        }
+
+        where:
+        declared | zone              | keys                      | optionReads
+        null     | 'systemDefault()' | ['format'] as Set         | 1
+        'Z'      | 'of("Z")'         | ['format', 'zone'] as Set | 0
+    }
+
+    def 'a String is parsed into an Instant with the zone, and the step is partial'() {
+        when:
+        def specs = temporalFormat.expand(Demands.withFormat(instantType, 'p', 'Z'), ctx)*.spec
+        def rendered = CodeBlock.of('$L\n', specs[0].codegen
+                .render(memberInput(CodeBlock.of('s'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
+
+        then:
+        1 * ctx.isType(instantType, 'java.lang.String') >> false
+        1 * ctx.isType(instantType, 'java.time.Instant') >> true
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> stringType
+        1 * instantType.kind
+        1 * stringType.kind
+        0 * _
+
+        expect:
+        specs.size() == 1
+        rendered == 'FMT.withZone(java.time.ZoneId.of("Z")).parse(s, java.time.Instant::from)'
+        verifyAll(specs[0]) {
+            partial
+            weight == Weights.STEP
+            ports[0].type.is(stringType)
+            outputType.is(instantType)
+            label == "${stringType}${Labels.ARROW}${instantType}"
+            consumed*.key as Set == ['format', 'zone'] as Set
+            memberRequests*.dedupKey == ['temporal-format:p']
+        }
+    }
+
+    def 'formatInstantStep returns empty when Instant is not resolvable'() {
+        when:
+        def step = temporalFormat.formatInstantStep(Demands.withFormat(stringType, 'p'),
+                temporalFormat.formatterRequest('p'), formatInput(), ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.time.Instant')
+        0 * _
+
+        expect:
+        step.empty
+    }
+
+    def 'parseInstantStep returns empty when String is not resolvable'() {
+        when:
+        def step = temporalFormat.parseInstantStep(Demands.withFormat(instantType, 'p'),
+                temporalFormat.formatterRequest('p'), formatInput(), ctx)
+
+        then:
+        1 * ctx.typeElementNamed('java.lang.String')
+        0 * _
+
+        expect:
+        step.empty
+    }
+
+    def 'consumed is the format input, and the zone input if it is declared'() {
+        def zone = DirectiveInput.scalar('zone', 'UTC', Subjects.none())
+
+        when:
+        def with = temporalFormat.consumed(formatInput(), Optional.of(zone))
+        def without = temporalFormat.consumed(formatInput(), Optional.empty())
+
+        then:
+        0 * _
+
+        expect:
+        with == [formatInput(), zone] as Set
+        without == [formatInput()] as Set
     }
 
     private static DirectiveInput formatInput() {

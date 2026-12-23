@@ -1,6 +1,8 @@
 package io.github.joke.percolate.spi.builtins
 
+import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.DirectiveSink
+import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -66,11 +68,11 @@ class MapDirectiveReaderSpec extends Specification {
         segments == ['a', '', 'b', '']
     }
 
-    def 'targetPath is the written target'() {
+    def 'pathOf is the written target'() {
         AnnotationValue target = Mock()
 
         when:
-        def path = reader.targetPath([target: target])
+        def path = reader.pathOf([target: target], 'target')
 
         then:
         1 * target.value >> 'address.street'
@@ -80,15 +82,51 @@ class MapDirectiveReaderSpec extends Specification {
         path == ['address', 'street']
     }
 
-    def 'targetPath of an entry without a target is the empty path of the return value'() {
+    def 'pathOf a member that is not written is the empty path'() {
         when:
-        def path = reader.targetPath([source: Mock(AnnotationValue)])
+        def path = reader.pathOf([source: Mock(AnnotationValue)], 'target')
 
         then:
         0 * _
 
         expect:
         path.empty
+    }
+
+    def 'bindArgument binds the source to the argument of #targetPath, not to the target'() {
+        Subject subject = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        reader.bindArgument(targetPath, ['person', 'name'], subject, sink)
+
+        then:
+        1 * sink.bind(argument, ['person', 'name'], subject)
+        0 * _
+
+        where:
+        targetPath         | argument
+        []                 | [Port.ARGUMENT]
+        ['address', 'zip'] | ['address', 'zip', Port.ARGUMENT]
+    }
+
+    def 'attach offers "#key" of an entry with an argument (#hasArgument) to the target and #argumentInputs arguments'() {
+        DirectiveSink sink = Mock()
+        def input = DirectiveInput.scalar(key, 'x', Subjects.none())
+
+        when:
+        reader.attach(['born'], hasArgument, input, sink)
+
+        then:
+        1 * sink.input(['born'], input)
+        argumentInputs * sink.input(['born', Port.ARGUMENT], input)
+        0 * _
+
+        where:
+        key            | hasArgument | argumentInputs
+        'format'       | false       | 0
+        'format'       | true        | 1
+        'defaultValue' | true        | 0
     }
 
     def 'toInput carries the member key and its written text, positioned at the annotation value'() {

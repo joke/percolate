@@ -32,7 +32,7 @@ None.
 ### Modified Capabilities
 
 - `nullability`: no check that throws, `null` passes through, and the contradiction is an error.
-- `default-values`: the default is the only crossing, and it is accepted for each source.
+- `default-values`: the default is the only crossing.
 - `source-path-resolution`: a nullable step makes the path nullable.
 - `container-expansion`: an `Optional` is not a sequence, and no element is left out.
 - `plan-extraction`: nullness gives no partial operation any more.

@@ -1,10 +1,8 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Demands
@@ -16,9 +14,8 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * {@link InstantLocalDateTimeBridge} unit-tested mock-only: the single zone-consuming hop between the two temporal
- * hubs, driven from {@code ProduceDemand}/{@code ResolveCtx} only (myopic — no graph access). Zone resolution
- * precedence (directive → processor option → generated {@code systemDefault()}) and consumption stamping are
- * covered by example-based cases.
+ * hubs, driven from {@code ProduceDemand}/{@code ResolveCtx} only (myopic — no graph access). {@code MappingZoneSpec}
+ * covers the precedence of the zones.
  */
 @Tag('unit')
 class InstantLocalDateTimeBridgeSpec extends Specification {
@@ -226,58 +223,6 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
         expect:
         spec.empty
-    }
-
-    def 'consumed is the zone input when a directive zone is present, else empty'() {
-        when:
-        def present = instantLocalDateTimeBridge.consumed(Optional.of(zoneInput('UTC')))
-        def absent = instantLocalDateTimeBridge.consumed(Optional.empty())
-
-        then:
-        0 * _
-
-        expect:
-        present == [zoneInput('UTC')] as Set
-        absent == [] as Set
-    }
-
-    def 'resolveZone prefers a present directive zone, frozen as ZoneId.of'() {
-        when:
-        def zone = instantLocalDateTimeBridge.resolveZone(Optional.of(zoneInput('Europe/Berlin')), ctx).toString()
-
-        then:
-        0 * _
-
-        expect:
-        zone == 'java.time.ZoneId.of("Europe/Berlin")'
-    }
-
-    def 'resolveZone falls back to the configured processor option when no directive zone is present'() {
-        when:
-        def zone = instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString()
-
-        then:
-        1 * ctx.option('percolate.time.zone') >> Optional.of('UTC')
-        0 * _
-
-        expect:
-        zone == 'java.time.ZoneId.of("UTC")'
-    }
-
-    def 'resolveZone defers to generated systemDefault() when neither directive nor configured zone is present'() {
-        when:
-        def zone = instantLocalDateTimeBridge.resolveZone(Optional.empty(), ctx).toString()
-
-        then:
-        1 * ctx.option('percolate.time.zone') >> Optional.empty()
-        0 * _
-
-        expect:
-        zone == 'java.time.ZoneId.systemDefault()'
-    }
-
-    private static DirectiveInput zoneInput(final String value) {
-        DirectiveInput.scalar('zone', value, Subjects.none())
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {

@@ -17,6 +17,7 @@ import java.time.ZoneOffset
 class TemporalMappingDocExampleSpec extends Specification {
 
     def mapper = new TemporalMapperImpl()
+    def instantText = new InstantTextMapperImpl()
 
     @SuppressWarnings('NoJavaUtilDate') // java.util.Date is the type under test — an auto-roster absolute spoke
     def 'a same-family spoke composes through the Instant hub with no truncation'() {
@@ -92,5 +93,36 @@ class TemporalMappingDocExampleSpec extends Specification {
 
         expect:
         text == '2026-07-11'
+    }
+
+    def '@Map(format) parses the text #text into the Instant #expected'() {
+        when:
+        def instant = instantText.parseInstant(text)
+
+        then:
+        0 * _
+
+        expect:
+        instant == Instant.parse(expected)
+
+        where:
+        text                     | expected
+        '2026-07-11 14:30'       | '2026-07-11T12:30:00Z'
+        '2026-07-11 14:30+09:00' | '2026-07-11T05:30:00Z'
+    }
+
+    def '@Map(format) renders an Instant in the declared zone, and the text gives the same Instant again'() {
+        def instant = Instant.parse('2026-07-11T12:30:00Z')
+
+        when:
+        def text = instantText.formatInstant(instant)
+        def parsed = instantText.parseInstant(text)
+
+        then:
+        0 * _
+
+        expect:
+        text == '2026-07-11 14:30+02:00'
+        parsed == instant
     }
 }

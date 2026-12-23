@@ -170,7 +170,7 @@ class NullableResultSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('Optional.ofNullable(this.conv(')
+        generated(compilation).contains('Stream.ofNullable(this.conv(')
         !generated(compilation).contains('requireNonNull(this.conv(')
     }
 
@@ -185,7 +185,7 @@ class NullableResultSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('Optional.ofNullable(this.conv(')
+        generated(compilation).contains('Stream.ofNullable(this.conv(')
         !generated(compilation).contains('this.map(')
     }
 
@@ -201,7 +201,7 @@ class NullableResultSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        !generated(compilation).contains('Optional.ofNullable')
+        !generated(compilation).contains('ofNullable')
         !generated(compilation).contains('requireNonNull(this.conv(')
     }
 
@@ -249,7 +249,7 @@ class NullableResultSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        !generated(compilation).contains('Optional.ofNullable')
+        !generated(compilation).contains('ofNullable')
         !generated(compilation).contains('requireNonNull(this.conv(')
     }
 

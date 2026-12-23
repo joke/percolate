@@ -23,6 +23,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.OperationSpec.callOf;
 import static io.github.joke.percolate.spi.Weights.METHOD;
+import static io.github.joke.percolate.spi.Weights.STEP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
@@ -95,7 +96,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
         final var element = method.getMethod();
         final var returnType = method.getReturnType();
         final var returnDistance = subtypeDistance.between(returnType, targetType, ctx);
-        final var weight = METHOD + returnDistance;
+        final var weight = METHOD + returnDistance * STEP;
         final var params = element.getParameters();
         final var ports = range(0, params.size())
                 .mapToObj(index ->

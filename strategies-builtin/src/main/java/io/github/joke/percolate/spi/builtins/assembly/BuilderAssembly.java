@@ -22,6 +22,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Port.subTarget;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.BUILDER;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.lang.Character.toUpperCase;
@@ -49,7 +50,7 @@ import static java.util.stream.IntStream.range;
  *
  * <p>A subclass supplies only its convention: where the builder comes from ({@link #builderFor}), how the chain opens
  * ({@link #entryCall}), how that reads in a debug label ({@link #labelHead}), and how a declared child's name maps to
- * a builder method ({@link #setterName}).
+ * a builder method ({@link #setterName}). Its {@link #rank} separates it from the other conventions.
  */
 public abstract class BuilderAssembly implements ExpansionStrategy {
 
@@ -88,6 +89,13 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     protected String setterName(final String child) {
         return child;
     }
+
+    /**
+     * The place of this convention if a target offers more than one of them; the lowest one wins. Two conventions with
+     * the same rank make such a target ambiguous.
+     */
+    @OverrideOnly
+    protected abstract int rank();
 
     /** {@code prefix} applied to {@code child} in camel case — the shared half of every prefix convention. */
     @VisibleForTesting
@@ -229,7 +237,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // inspects another strategy — myopia holds.
     @VisibleForTesting
     protected int weight(final ResolveCtx ctx) {
-        return weightOf(BUILDER, ctx.option(ConstructionPreference.KEY));
+        return weightOf(BUILDER, ctx.option(ConstructionPreference.KEY)) + rank() * TIE_BREAK;
     }
 
     @VisibleForTesting

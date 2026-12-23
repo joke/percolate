@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.processor.model.FieldReceiver;
 import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.MemberRequest;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import lombok.Getter;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.System.identityHashCode;
 
@@ -61,6 +63,17 @@ public final class Operation implements GraphVertex {
         this.consumed = Set.copyOf(consumed);
         this.memberRequests = List.copyOf(memberRequests);
         this.callTarget = callTarget;
+    }
+
+    // The position in uses of the type whose method this operation calls; 0 for each other operation.
+    @VisibleForTesting
+    int origin() {
+        return callTarget
+                .map(MethodCandidate::getReceiver)
+                .filter(FieldReceiver.class::isInstance)
+                .map(FieldReceiver.class::cast)
+                .map(FieldReceiver::getPosition)
+                .orElse(0);
     }
 
     @Override

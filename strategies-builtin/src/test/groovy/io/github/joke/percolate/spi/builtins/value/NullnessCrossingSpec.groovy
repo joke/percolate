@@ -6,7 +6,6 @@ import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.OperationCodegen
-import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
@@ -34,18 +33,6 @@ class NullnessCrossingSpec extends Specification {
     ResolveCtx ctx = Mock()
     NullnessCrossing crossing = new NullnessCrossing()
 
-    // Below every other strategy's default, so a crossing is applied before anything else competes for the slot.
-    def 'priority outcompetes the default strategy priority'() {
-        when:
-        def priority = crossing.priority()
-
-        then:
-        0 * _
-
-        expect:
-        priority == -1
-    }
-
     def 'emits a partial requireNonNull for a non-null reference-scalar demand'() {
         DeclaredType stringType = Mock()
 
@@ -54,11 +41,11 @@ class NullnessCrossingSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
 
         then:
-        2 * ctx.isDeclared(stringType) >> true
+        1 * ctx.isDeclared(stringType) >> true
         0 * _
 
         expect:
-        specs*.label == ['requireNonNull', 'requireNonNull']
+        specs*.label == ['requireNonNull']
         def spec = specs[0]
         spec.partial
         spec.weight == Weights.NOOP
@@ -66,12 +53,9 @@ class NullnessCrossingSpec extends Specification {
         spec.codegen instanceof OperationCodegen
         spec.ports[0].type.is(stringType)
         spec.ports[0].nullness == Nullability.NULLABLE
-        spec.ports[0].selector == Port.Selector.BY_TYPE && spec.ports[0].onMiss == Port.OnMiss.DECLINE
+        spec.ports[0].selector == Port.Selector.BY_TYPE && spec.ports[0].onMiss == Port.OnMiss.MINT
         spec.outputType.is(stringType)
         spec.outputNullness == Nullability.NON_NULL
-
-        and: 'the guard is offered again, last, over a value that another operation can produce'
-        specs[1].ports[0].onMiss == Port.OnMiss.MINT
 
         and: 'the rendered guard names the slot in its message (design D7 repatriation of NullnessCrossingEndToEndSpec)'
         rendered.contains('requireNonNull')
@@ -106,7 +90,7 @@ class NullnessCrossingSpec extends Specification {
         def optionalRendered = CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
 
         then:
-        4 * ctx.isDeclared(stringType) >> true
+        2 * ctx.isDeclared(stringType) >> true
         2 * stringType.kind >> TypeKind.DECLARED
         1 * stringType.asElement() >> stringElement
         1 * stringElement.qualifiedName >> nameOf('java.lang.String')
@@ -131,15 +115,10 @@ class NullnessCrossingSpec extends Specification {
         and: 'the partial requireNonNull is also offered (totality picks coalesce in extraction)'
         specs.any { it.partial }
 
-        and: 'the forms over an in-scope source come first, then the guard and the coalesce over a produced value'
-        specs*.label == ['requireNonNull', 'coalesce', 'coalesce', 'requireNonNull', 'coalesce']
-        specs.every { it.ports[0].selector == Port.Selector.BY_TYPE }
-        specs*.ports*.first()*.onMiss ==
-                [Port.OnMiss.DECLINE, Port.OnMiss.DECLINE, Port.OnMiss.DECLINE, Port.OnMiss.MINT, Port.OnMiss.MINT]
-
-        and: 'a produced form renders the same code as its in-scope form'
-        rendered(specs[3]) == rendered(specs[0])
-        rendered(specs[4]) == rendered(specs[1])
+        and: 'each coalesce reads the argument, which owns the declared source, and the guard reads the target'
+        specs*.label == ['requireNonNull', 'coalesce', 'coalesce']
+        specs*.ports*.first()*.name == ['value', Port.ARGUMENT, Port.ARGUMENT]
+        specs*.ports*.first()*.subTarget == [false, true, true]
 
         and: 'the guard names the demand\'s binding slot, and both coalesces consume the declared default'
         guardRendered == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
@@ -191,7 +170,7 @@ class NullnessCrossingSpec extends Specification {
         2 * integerType.kind >> TypeKind.DECLARED
         1 * integerType.asElement() >> integerElement
         1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        4 * ctx.isDeclared(integerType) >> true
+        2 * ctx.isDeclared(integerType) >> true
         1 * ctx.isReferenceType(integerType) >> true
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * ctx.declaredType(optionalElement, integerType) >> optionalOfInteger
@@ -211,7 +190,7 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         1 * intType.kind >> TypeKind.INT
-        4 * ctx.isDeclared(intType) >> false
+        2 * ctx.isDeclared(intType) >> false
         1 * ctx.isReferenceType(intType) >> false
         0 * _
 
@@ -239,35 +218,6 @@ class NullnessCrossingSpec extends Specification {
         refusal instanceof Offer.Refusal
         refusal.subject.is(Subjects.none())
         refusal.message == "cannot coerce 'abc' to Integer"
-    }
-
-    def 'guardOnly stays silent when the target is not NON_NULL'() {
-        DeclaredType stringType = Mock()
-
-        when:
-        def offers = crossing.guardOnly(stringType, 'name', false, ctx).toList()
-
-        then:
-        0 * _
-
-        expect:
-        offers.empty
-    }
-
-    def 'guardOnly offers the requireNonNull guard over both inputs when the target is NON_NULL'() {
-        DeclaredType stringType = Mock()
-
-        when:
-        def offers = crossing.guardOnly(stringType, 'name', true, ctx).toList()
-
-        then:
-        2 * ctx.isDeclared(stringType) >> true
-        0 * _
-
-        expect:
-        offers.size() == 2
-        offers.every { it.spec.partial }
-        offers*.spec*.label == ['requireNonNull', 'requireNonNull']
     }
 
     def 'coalesce over-emits both the scalar and the Optional form'() {
@@ -313,53 +263,46 @@ class NullnessCrossingSpec extends Specification {
         specs.empty
     }
 
-    def 'requireNonNullGuard is empty when the target is not NON_NULL-guarded'() {
+    def 'requireNonNullGuard is empty for a #nullness target'() {
         DeclaredType stringType = Mock()
 
         when:
-        def specs = crossing.requireNonNullGuard(stringType, 'name', false, ctx).toList()
+        def specs = crossing.requireNonNullGuard(Demands.forTarget(stringType, nullness), ctx).toList()
 
         then:
         0 * _
 
         expect:
         specs.empty
+
+        where:
+        nullness << [Nullability.NULLABLE, Nullability.UNKNOWN]
     }
 
-    def 'requireNonNullGuard is empty when the target is not declared even if guarded'() {
-        TypeMirror primitiveType = Mock()
+    def 'requireNonNullGuard of a non-null target has #size specs if the type is declared: #declared'() {
+        TypeMirror type = Mock()
 
         when:
-        def specs = crossing.requireNonNullGuard(primitiveType, 'name', true, ctx).toList()
+        def specs = crossing.requireNonNullGuard(Demands.forTarget(type), ctx).toList()
 
         then:
-        1 * ctx.isDeclared(primitiveType) >> false
+        1 * ctx.isDeclared(type) >> declared
         0 * _
 
         expect:
-        specs.empty
-    }
+        specs.size() == size
 
-    def 'requireNonNullGuard emits one requireNonNull spec when guarded and declared'() {
-        DeclaredType stringType = Mock()
-
-        when:
-        def specs = crossing.requireNonNullGuard(stringType, 'name', true, ctx).toList()
-
-        then:
-        1 * ctx.isDeclared(stringType) >> true
-        0 * _
-
-        expect:
-        specs.size() == 1
+        where:
+        declared | size
+        true     | 1
+        false    | 0
     }
 
     def 'requireNonNull builds a partial NOOP spec whose message names the slot'() {
         DeclaredType stringType = Mock()
-        def port = Port.byTypeOrDecline('value', stringType, Nullability.NULLABLE)
 
         when:
-        def spec = crossing.requireNonNull(port, stringType, 'name')
+        def spec = crossing.requireNonNull(stringType, 'name')
         def rendered = spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
 
         then:
@@ -367,7 +310,7 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         spec.partial
-        spec.ports == [port]
+        spec.ports == [Port.byType('value', stringType, Nullability.NULLABLE)]
         spec.weight == Weights.NOOP
         spec.outputType.is(stringType)
         spec.outputNullness == Nullability.NON_NULL
@@ -393,74 +336,6 @@ class NullnessCrossingSpec extends Specification {
         spec.ports == [port]
         spec.outputNullness == Nullability.NON_NULL
         spec.consumed == [DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())] as Set
-    }
-
-    def 'producedGuard is offered only for a non-null declared target (#guarded, #declared)'() {
-        TypeMirror target = Mock()
-
-        when:
-        def specs = crossing.producedGuard(target, 'name', guarded, ctx).toList()
-
-        then:
-        reads * ctx.isDeclared(target) >> declared
-        0 * _
-
-        expect:
-        specs*.label == labels
-
-        where:
-        guarded | declared | reads | labels
-        true    | true     | 1     | ['requireNonNull']
-        true    | false    | 1     | []
-        false   | true     | 0     | []
-    }
-
-    def 'producedCoalesce is offered only for a non-null declared target (#guarded, #declared)'() {
-        TypeMirror target = Mock()
-
-        when:
-        def specs = crossing.producedCoalesce(target, CodeBlock.of('$S', 'fallback'), guarded, defaultInput(), ctx).toList()
-
-        then:
-        reads * ctx.isDeclared(target) >> declared
-        0 * _
-
-        expect:
-        specs*.label == labels
-
-        where:
-        guarded | declared | reads | labels
-        true    | true     | 1     | ['coalesce']
-        true    | false    | 1     | []
-        false   | true     | 0     | []
-    }
-
-    def 'a produced form demands the nullable value under a port name of its own'() {
-        TypeMirror target = Mock()
-
-        when:
-        def guard = crossing.producedGuard(target, 'name', true, ctx).toList()[0]
-        def coalesce = crossing.producedCoalesce(target, CodeBlock.of('$S', 'fallback'), true, defaultInput(), ctx).toList()[0]
-
-        then:
-        2 * ctx.isDeclared(target) >> true
-        0 * _
-
-        expect:
-        guard.ports == [Port.byType('produced', target, Nullability.NULLABLE)]
-        coalesce.ports == guard.ports
-    }
-
-    def 'scalarElse renders the literal as the fallback operand'() {
-        when:
-        def rendered = crossing.scalarElse(CodeBlock.of('$S', 'fallback'))
-                .render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-
-        then:
-        0 * _
-
-        expect:
-        rendered == 'java.util.Objects.requireNonNullElse(src, "fallback")'
     }
 
     def 'optionalOf is empty for a non-reference element'() {
@@ -520,9 +395,5 @@ class NullnessCrossingSpec extends Specification {
 
     private static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
-    }
-
-    private String rendered(final OperationSpec spec) {
-        spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
     }
 }

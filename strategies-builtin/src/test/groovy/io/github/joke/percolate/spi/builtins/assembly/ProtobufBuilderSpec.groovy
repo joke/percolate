@@ -33,6 +33,17 @@ class ProtobufBuilderSpec extends Specification {
     TypeElement builderElement = Mock()
     TypeMirror builderType = Mock()
 
+    def 'the convention ranks 1, so another convention with the same members never ties with it'() {
+        when:
+        def rank = protobufBuilder.rank()
+
+        then:
+        0 * _
+
+        expect:
+        rank == 1
+    }
+
     def 'the protobuf convention prefixes the child with set'() {
         when:
         def name = protobufBuilder.setterName('name')
@@ -229,7 +240,7 @@ class ProtobufBuilderSpec extends Specification {
         specs.size() == 1
         verifyAll(specs[0]) {
             ports*.name == ['name', 'age']
-            weight == Weights.STEP
+            weight == Weights.STEP + Weights.TIE_BREAK
             label == 'Person.newBuilder(String, String).build()'
         }
     }

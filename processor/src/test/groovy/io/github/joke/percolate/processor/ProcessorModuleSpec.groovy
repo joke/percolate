@@ -16,6 +16,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jak
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
@@ -203,6 +204,7 @@ class ProcessorModuleSpec extends Specification {
         DumpPlanStage dumpPlan = Mock()
         ValidateOptionConsumptionStage optionConsumption = Mock()
         RealisationDiagnosticsStage realisation = Mock()
+        ValidateAmbiguityStage ambiguity = Mock()
         ValidateMethodCyclesStage methodCycles = Mock()
         GenerateStage generate = Mock()
 
@@ -210,7 +212,7 @@ class ProcessorModuleSpec extends Specification {
         def stages = ProcessorModule.stages(
                 [discoverA, discoverB], noDuplicateTargets, sourceParameters, expand,
                 dumpFullGraph, dumpTransforms, dumpPlan, optionConsumption,
-                realisation, methodCycles, generate)
+                realisation, ambiguity, methodCycles, generate)
 
         then:
         0 * _
@@ -220,7 +222,7 @@ class ProcessorModuleSpec extends Specification {
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
                 expand,
-                optionConsumption, realisation, methodCycles,
+                optionConsumption, realisation, ambiguity, methodCycles,
                 dumpFullGraph, dumpTransforms, dumpPlan,
                 generate
         ]
@@ -242,7 +244,7 @@ class ProcessorModuleSpec extends Specification {
         readers*.class == [FirstReader, SecondReader]
     }
 
-    def 'expansionStrategies loads strategies via ServiceLoader, ordered by priority then by FQN'() {
+    def 'expansionStrategies loads strategies via ServiceLoader, ordered by FQN'() {
         SpyStatic(ServiceLoader)
         ServiceLoader<ExpansionStrategy> loader = Mock()
 
@@ -251,11 +253,11 @@ class ProcessorModuleSpec extends Specification {
 
         then:
         1 * ServiceLoader.load(ExpansionStrategy, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [new Beta(), new Urgent(), new Alpha()].spliterator()
+        1 * loader.spliterator() >> [new Beta(), new Alpha()].spliterator()
         0 * _
 
         expect:
-        strategies*.class == [Urgent, Alpha, Beta]
+        strategies*.class == [Alpha, Beta]
     }
 
     def 'sourceProjections loads projections via ServiceLoader, sorted by FQN'() {
@@ -326,13 +328,6 @@ class ProcessorModuleSpec extends Specification {
     static class Alpha implements ExpansionStrategy {}
 
     static class Beta implements ExpansionStrategy {}
-
-    static class Urgent implements ExpansionStrategy {
-        @Override
-        int priority() {
-            -1
-        }
-    }
 
     static class FirstReader implements DirectiveReader {
         @Override

@@ -49,7 +49,7 @@ class FluxMapSpec extends Specification {
         map != null
         map.label == 'map'
         map.codegen instanceof ScopeCodegen
-        map.weight == Weights.CONTAINER
+        map.weight == Weights.CONTAINER + Weights.TIE_BREAK
         map.outputType.is(fluxOfString)
         map.ports[0].name == 'flux'
         map.ports[0].template == expectedTemplate
@@ -61,7 +61,7 @@ class FluxMapSpec extends Specification {
         def flatMap = specs.find { it.childScope.get().elementOut.is(fluxOfString) }
         flatMap != null
         flatMap.label == 'flatMap'
-        flatMap.weight == Weights.CONTAINER
+        flatMap.weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
         flatMap.outputType.is(fluxOfString)
         flatMap.ports[0].name == 'flux'
         flatMap.ports[0].template == expectedTemplate

@@ -24,6 +24,8 @@ import static io.github.joke.percolate.spi.MemberRequest.field;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
+import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.Stream.concat;
 
 // @Map(format = "…") for String ⇄ java.time types (design D6 of change add-temporal-type-mapping): parses a
 // String source into, and renders a String from, LocalDate, LocalDateTime, OffsetDateTime, or ZonedDateTime,
@@ -33,6 +35,10 @@ import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 // "format" consumed. Formatting is target-blind in one direction (any roster java.time type in scope may format
 // to String, over-emitted so the engine picks whichever is reachable) and source-blind in the other (String
 // always parses to the demanded java.time target).
+//
+// An Instant has no wall-clock reading, so its formatter gets a zone (MappingZone). This direct step wins over each
+// route
+// through a different type and loses nothing: an offset in the pattern is written, and an offset in the text is used.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class TemporalFormat implements ExpansionStrategy {
@@ -41,9 +47,12 @@ public final class TemporalFormat implements ExpansionStrategy {
     private static final String STRING = "java.lang.String";
     private static final List<String> JAVA_TIME_ROSTER = List.of(
             "java.time.LocalDate", "java.time.LocalDateTime", "java.time.OffsetDateTime", "java.time.ZonedDateTime");
+    private static final ClassName INSTANT = ClassName.get("java.time", "Instant");
     private static final String VALUE_ROLE = "value";
     private static final String FORMAT_KEY = "format";
     private static final String DEDUP_PREFIX = "temporal-format:";
+
+    private final MappingZone mappingZone = new MappingZone();
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
@@ -56,15 +65,16 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var memberRequest = formatterRequest(pattern.get());
         final var input = formatInput.orElseThrow();
         if (ctx.isType(target, STRING)) {
-            return JAVA_TIME_ROSTER.stream()
+            final var fromRoster = JAVA_TIME_ROSTER.stream()
                     .map(fqn -> formatStep(fqn, target, memberRequest, input, ctx))
-                    .flatMap(Optional::stream)
+                    .flatMap(Optional::stream);
+            return concat(fromRoster, formatInstantStep(demand, memberRequest, input, ctx).stream())
                     .map(Offer::of);
         }
-        return parseStep(target, memberRequest, input, ctx)
-                .map(Offer::of)
-                .map(Stream::of)
-                .orElseGet(Stream::empty);
+        final var parse = ctx.isType(target, INSTANT.canonicalName())
+                ? parseInstantStep(demand, memberRequest, input, ctx)
+                : parseStep(target, memberRequest, input, ctx);
+        return parse.map(Offer::of).stream();
     }
 
     @VisibleForTesting
@@ -120,5 +130,62 @@ public final class TemporalFormat implements ExpansionStrategy {
                 OperationSpec.ofPartial(conversion(stringType, target), codegen, STEP, List.of(port), target, NON_NULL)
                         .withConsumed(Set.of(formatInput))
                         .withMemberRequests(List.of(memberRequest)));
+    }
+
+    // formatter.withZone(zone).format(instant).
+    @VisibleForTesting
+    Optional<OperationSpec> formatInstantStep(
+            final ProduceDemand demand,
+            final MemberRequest memberRequest,
+            final DirectiveInput formatInput,
+            final ResolveCtx ctx) {
+        final var instantElement = ctx.typeElementNamed(INSTANT.canonicalName());
+        if (instantElement == null) {
+            return Optional.empty();
+        }
+        final var zoneInput = mappingZone.declared(demand);
+        final var zone = mappingZone.expression(zoneInput, ctx);
+        final OperationCodegen codegen = inputs -> CodeBlock.of(
+                "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
+        final var instantType = instantElement.asType();
+        final var target = demand.targetType();
+        final var port = new Port(VALUE_ROLE, instantType, NON_NULL);
+        return Optional.of(
+                OperationSpec.of(conversion(instantType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                        .withConsumed(consumed(formatInput, zoneInput))
+                        .withMemberRequests(List.of(memberRequest)));
+    }
+
+    // formatter.withZone(zone).parse(str, Instant::from); the zone applies only if the text has no offset.
+    @VisibleForTesting
+    Optional<OperationSpec> parseInstantStep(
+            final ProduceDemand demand,
+            final MemberRequest memberRequest,
+            final DirectiveInput formatInput,
+            final ResolveCtx ctx) {
+        final var stringElement = ctx.typeElementNamed(STRING);
+        if (stringElement == null) {
+            return Optional.empty();
+        }
+        final var zoneInput = mappingZone.declared(demand);
+        final var zone = mappingZone.expression(zoneInput, ctx);
+        final OperationCodegen codegen = inputs -> CodeBlock.of(
+                "$L$Z.withZone($L)$Z.parse($L, $T::from)",
+                inputs.member(memberRequest.getDedupKey()),
+                zone,
+                inputs.single(),
+                INSTANT);
+        final var stringType = stringElement.asType();
+        final var target = demand.targetType();
+        final var port = new Port(VALUE_ROLE, stringType, NON_NULL);
+        return Optional.of(
+                OperationSpec.ofPartial(conversion(stringType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                        .withConsumed(consumed(formatInput, zoneInput))
+                        .withMemberRequests(List.of(memberRequest)));
+    }
+
+    @VisibleForTesting
+    Set<DirectiveInput> consumed(final DirectiveInput formatInput, final Optional<DirectiveInput> zoneInput) {
+        return concat(Stream.of(formatInput), zoneInput.stream()).collect(toUnmodifiableSet());
     }
 }

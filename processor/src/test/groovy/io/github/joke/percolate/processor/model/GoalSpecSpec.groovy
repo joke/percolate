@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.model
 
 import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
@@ -20,6 +21,20 @@ class GoalSpecSpec extends Specification {
         expect:
         spec.declaredChildren('') == ['address'] as Set
         spec.declaredChildren('address') == ['street', 'zip'] as Set
+    }
+
+    def 'the argument of a target is never a declared child'() {
+        when:
+        def goal = new GoalSpecFactory().from(
+                [new Bind(['address'], [], Subjects.none()),
+                 new Bind(['address', Port.ARGUMENT], ['home'], Subjects.none())], [:], [:], [])
+
+        then:
+        0 * _
+
+        expect:
+        goal.declaredChildren('') == ['address'] as Set
+        goal.declaredChildren('address').empty
     }
 
     def 'a leaf binding is reachable by its exact target path; a structural level has none'() {

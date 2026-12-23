@@ -21,6 +21,9 @@ import javax.lang.model.element.VariableElement;
  *
  * <p>The set of declared children at a target level is <b>derived</b> from the bound target paths, never declared
  * separately, so it cannot disagree with the bindings.
+ *
+ * <p>If only one kind of operation may read the declared source, a reader binds the target without a source and binds the
+ * source to its child {@link Port#ARGUMENT}. No other route to the target then has a source.
  */
 public interface DirectiveSink {
 

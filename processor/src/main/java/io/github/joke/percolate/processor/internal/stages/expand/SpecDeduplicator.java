@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.spi.OperationSpec;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -20,7 +20,7 @@ final class SpecDeduplicator {
     // specs with duplicate structural signatures dropped, preserving first-seen order.
     @VisibleForTesting
     List<OperationSpec> dedup(final List<OperationSpec> specs) {
-        final var seen = new LinkedHashSet<String>();
+        final var seen = new HashSet<List<Object>>();
         final var unique = new ArrayList<OperationSpec>();
         for (final var spec : specs) {
             if (seen.add(signature(spec))) {
@@ -30,12 +30,14 @@ final class SpecDeduplicator {
         return unique;
     }
 
-    // The structural signature (label, output type, port shapes) two specs share iff they are duplicates.
+    // The structural signature (label, call target, output type, weight, port shapes) two specs share iff they are
+    // duplicates. Two offers with different weights are not: the cost selects between them.
     @VisibleForTesting
-    String signature(final OperationSpec spec) {
+    List<Object> signature(final OperationSpec spec) {
         final var ports = spec.getPorts().stream()
                 .map(port -> port.getName() + ':' + port.getType() + ':' + port.getNullness())
                 .collect(joining(","));
-        return spec.getLabel() + '|' + spec.getOutputType() + '|' + ports;
+        return List.of(
+                spec.getLabel(), spec.getCallTarget(), spec.getOutputType().toString(), spec.getWeight(), ports);
     }
 }

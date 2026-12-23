@@ -207,22 +207,61 @@ class SourceCandidatesSpec extends Specification {
 
     // ---- sourceTypes -----------------------------------------------------------------------------------------
 
-    def 'sourceTypes orders the LOCAL inputs before discovered graph sources, each in a stable order'() {
-        def firstDecl = inputDecl(personType, Nullability.NON_NULL, leaf('first'))
-        def secondDecl = inputDecl(intType, Nullability.NON_NULL, leaf('second'))
-        def scope = scopeOf('s', [firstDecl, secondDecl])
-        def firstGraphSource = source(scope, access('g', 'a'), personType, Nullability.NON_NULL)
-        def secondGraphSource = source(scope, access('g', 'b'), intType, Nullability.NON_NULL)
+    def 'sourceTypes is the type of the pinned source, whatever the scope declares'() {
+        def scope = scopeOf('s', [inputDecl(intType, Nullability.NON_NULL, leaf('other'))])
+        def pinned = source(scope, access('g', 'a'), personType, Nullability.NON_NULL)
 
         when:
-        def types = candidates.sourceTypes(scope)
+        def types = candidates.sourceTypes(demand(scope, 'a'), pinned)
 
         then:
-        1 * implicitSource.localInputs(scope) >> [firstDecl, secondDecl]
         0 * _
 
         expect:
-        types == [personType, intType, firstGraphSource.type(), secondGraphSource.type()]
+        types == [personType]
+    }
+
+    def 'sourceTypes of a return root without a pinned source is the type of the implicit source'() {
+        def decl = inputDecl(personType, Nullability.NON_NULL, leaf('p'))
+        def scope = scopeOf('s', [decl])
+
+        when:
+        def types = candidates.sourceTypes(demand(scope, ''), null)
+
+        then:
+        1 * implicitSource.of(scope) >> Optional.of(decl)
+        0 * _
+
+        expect:
+        types == [personType]
+    }
+
+    def 'sourceTypes is empty for a return root without an implicit source, although the graph has other sources'() {
+        def scope = scopeOf('s')
+        source(scope, leaf('ambient'), personType, Nullability.NON_NULL)
+
+        when:
+        def types = candidates.sourceTypes(demand(scope, ''), null)
+
+        then:
+        1 * implicitSource.of(scope) >> Optional.empty()
+        0 * _
+
+        expect:
+        types.empty
+    }
+
+    def 'sourceTypes is empty for a target below the return root without a pinned source'() {
+        def scope = scopeOf('s', [inputDecl(personType, Nullability.NON_NULL, leaf('p'))])
+
+        when:
+        def types = candidates.sourceTypes(demand(scope, 'a'), null)
+
+        then:
+        0 * _
+
+        expect:
+        types.empty
     }
 
     // ---- byNameSource: own scope first, then the nearest INHERITED ancestor ------------------------------------

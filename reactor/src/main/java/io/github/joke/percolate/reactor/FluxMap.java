@@ -18,6 +18,7 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
 // The generic, kind-free element transform over a Flux<T> — the reactive twin of StreamMap, keyed to
 // reactor.core.publisher.Flux instead of java.util.stream.Stream (design D3/D5). Given a demand for Flux<B> it
@@ -57,8 +58,8 @@ public final class FluxMap implements ExpansionStrategy {
         final var mapChild = lifted(variable(0), NON_NULL, elementOut, NON_NULL);
         final var flatMapChild = lifted(variable(0), NON_NULL, to, NON_NULL);
         return Stream.of(
-                        mapping("map", MAP, CONTAINER, ports, to, NON_NULL, mapChild),
-                        mapping("flatMap", FLAT_MAP, CONTAINER, ports, to, NON_NULL, flatMapChild))
+                        mapping("map", MAP, CONTAINER + TIE_BREAK, ports, to, NON_NULL, mapChild),
+                        mapping("flatMap", FLAT_MAP, CONTAINER + 2 * TIE_BREAK, ports, to, NON_NULL, flatMapChild))
                 .map(Offer::of);
     }
 }

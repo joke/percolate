@@ -32,7 +32,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('Optional.ofNullable(this.conv(')
+        generated(compilation).contains('Flux.fromStream(Stream.ofNullable(this.conv(')
         !generated(compilation).contains('this.map(')
         !generated(compilation).contains('requireNonNull')
     }

@@ -52,7 +52,7 @@ class StreamMapSpec extends Specification {
         def map = specs.find { it.childScope.get().elementOut.is(stringType) }
         map != null
         map.codegen instanceof ScopeCodegen
-        map.weight == Weights.CONTAINER
+        map.weight == Weights.CONTAINER + Weights.TIE_BREAK
         map.outputType.is(streamOfString)
         map.ports[0].name == 'stream'
         map.ports[0].type.is(streamRawType)
@@ -63,7 +63,7 @@ class StreamMapSpec extends Specification {
         and: 'flatMap: child A -> Stream<String>'
         def flatMap = specs.find { it.childScope.get().elementOut.is(streamOfString) }
         flatMap != null
-        flatMap.weight == Weights.CONTAINER
+        flatMap.weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
         flatMap.ports[0].type.is(streamRawType)
         flatMap.ports[0].template == expectedTemplate
         flatMap.childScope.get().elementInTemplate == PortType.variable(0)

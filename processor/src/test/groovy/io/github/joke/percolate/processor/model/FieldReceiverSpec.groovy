@@ -1,4 +1,4 @@
-package io.github.joke.percolate.processor.internal.stages.discover
+package io.github.joke.percolate.processor.model
 
 import spock.lang.Specification
 import spock.lang.Tag
@@ -6,8 +6,8 @@ import spock.lang.Tag
 @Tag('unit')
 class FieldReceiverSpec extends Specification {
 
-    def 'the receiver of a used type renders its field through this'() {
-        def receiver = new FieldReceiver('customerMapper')
+    def 'the receiver of a used type renders its field through this and keeps its position in uses'() {
+        def receiver = new FieldReceiver('customerMapper', 2)
 
         when:
         def rendered = receiver.asExpression().toString()
@@ -17,5 +17,6 @@ class FieldReceiverSpec extends Specification {
 
         expect:
         rendered == 'this.customerMapper'
+        receiver.position == 2
     }
 }

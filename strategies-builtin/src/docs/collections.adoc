@@ -85,6 +85,7 @@ include::example$collections/TeamMapperImpl.java[tag=toRoster,indent=0]
 
 | `Stream`
 | The element-sequence intermediate itself — usable directly as a source or target.
+  One value becomes a stream with `Stream.of`, or with `Stream.ofNullable` if it can be `null`.
 
 | `Optional`
 | A presence wrapper: percolate maps the contained value when present and preserves emptiness. See

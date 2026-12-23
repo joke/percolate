@@ -115,10 +115,6 @@ Three corrections of the error report are necessary. Without them, the prototype
 - The refusal of a self-call is a fallback. It is reported only if there is no other refusal and the deepest miss has the same location. Without the second condition, a `View` whose member `name` has no conversion gets the error that a conversion from `User` to `View` is missing. The engine declares the fallback when it records the refusal.
 - An option "without an effect" is reported only for a method that has a plan. Today this error hides the real one, for example for a default that cannot be converted.
 
-### D10: A default for a value that is never `null` is accepted
-
-The main spec calls this an error, but the processor of today accepts it. The new form of the default cannot see it, because the source belongs to the argument. The requirement is removed. A default without an effect is harmless.
-
 ## Measurement
 
 The documentation mappers of `strategies-builtin`, with the same fixtures, median of six runs in one Gradle daemon:

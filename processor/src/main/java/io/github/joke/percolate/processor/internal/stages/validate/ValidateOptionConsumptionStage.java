@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.graph.Operation;
+import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
@@ -22,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static java.util.Collections.newSetFromMap;
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // The consumption-tracked directive-option rail's diagnostic half (design D3/D7 of change decouple-engine-from-
@@ -59,8 +61,11 @@ public final class ValidateOptionConsumptionStage implements Stage {
             final ExtractedPlan plan,
             final MapperContext ctx) {
         final var scope = new MethodScope(directives.getMethod());
+        // An input of an argument is also an input of its target, whose plan contains the argument.
         final var boundPaths = directives.getBinds().stream()
-                .map(bind -> String.join(".", bind.getTargetPath()))
+                .map(bind -> new TargetPath(bind.getTargetPath()))
+                .filter(not(TargetPath::isArgument))
+                .map(TargetPath::toString)
                 .collect(toUnmodifiableSet());
         directives.getInputsByTarget().entrySet().stream()
                 .filter(entry -> boundPaths.contains(entry.getKey()))
@@ -84,8 +89,9 @@ public final class ValidateOptionConsumptionStage implements Stage {
                 .filter(input -> !consumed.contains(input))
                 .forEach(input -> ctx.report(Diagnostic.error(
                                 input.getSubject(),
-                                "'" + input.getKey() + "' has no effect on '" + path
-                                        + "': no production in the winning plan consumed it")
+                                "'" + input.getKey() + "' has no effect on "
+                                        + (path.isEmpty() ? "the return value" : "'" + path + "'")
+                                        + ": no production in the winning plan consumed it")
                         .asPermanent()));
     }
 

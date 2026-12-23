@@ -44,6 +44,14 @@ import static io.github.joke.percolate.spi.Port.Selector.BY_TYPE;
 @SuppressWarnings("PMD.AvoidFieldNameMatchingMethodName") // subTarget backs the unwrapped isSubTarget() accessor
 public class Port {
 
+    /**
+     * The name of the one child that owns the declared source of a binding, if the target does not read the source
+     * itself. A {@link DirectiveReader} binds the source to this child, and only an operation with an
+     * {@link #argument argument} port can then read it. It is not a Java identifier, so it never names a member, and
+     * {@link ProduceDemand#declaredChildren()} never contains it.
+     */
+    public static final String ARGUMENT = "<argument>";
+
     String name;
     TypeMirror type;
     Nullability nullness;
@@ -90,6 +98,11 @@ public class Port {
     /** A concrete sub-target port: a structural sub-target the engine demands at the child location. */
     public static Port subTarget(final String name, final TypeMirror type, final Nullability nullness) {
         return new Port(name, type, nullness, null, true, null, null, "");
+    }
+
+    /** The sub-target port for the {@link #ARGUMENT} of the demanded target. */
+    public static Port argument(final TypeMirror type, final Nullability nullness) {
+        return subTarget(ARGUMENT, type, nullness);
     }
 
     /**

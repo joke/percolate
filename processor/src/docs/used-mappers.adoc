@@ -46,14 +46,21 @@ Each type in `uses` is a dependency of the generated class, also when no mapping
 
 == Which method wins
 
-If two methods have the same parameter types and the same return type, percolate uses only one of them. The method
-name does not matter.
+The lowest cost wins, wherever the method is declared (see
+xref:conversion-methods.adoc#_how_a_method_is_chosen[How a method is chosen]). Only at equal cost, the place of the
+method decides:
 
 . A method of your mapper wins over a method of a used type.
 . Between used types, the type that comes first in `uses` wins.
 
-If the signatures differ, the closer type match wins, wherever the method is declared. At equal cost, your mapper
-wins, and then the order of `uses` decides.
+The method name does not matter. Two equal methods of one type are a
+xref:conversion-methods.adoc#_two_equal_conversions[compile error].
+
+A used method can win over an equal method of your mapper, for example if your method has a `@Nullable` result and
+the target does not accept `null`.
+
+Percolate always generates the body of an abstract method of your mapper. It does not replace this body with a call of
+a used method that has the same types.
 
 == Cycles
 
