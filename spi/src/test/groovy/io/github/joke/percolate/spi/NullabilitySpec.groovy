@@ -75,6 +75,29 @@ class NullabilitySpec extends Specification {
         unknown == Nullability.UNKNOWN
     }
 
+    def 'a #nullness value fits a #demanded demand: #expected'() {
+        when:
+        def fits = nullness.fits(demanded)
+
+        then:
+        0 * _
+
+        expect:
+        fits == expected
+
+        where:
+        nullness             | demanded             | expected
+        Nullability.NULLABLE | Nullability.NULLABLE | true
+        Nullability.NULLABLE | Nullability.UNKNOWN  | true
+        Nullability.NULLABLE | Nullability.NON_NULL | false
+        Nullability.UNKNOWN  | Nullability.NULLABLE | true
+        Nullability.UNKNOWN  | Nullability.UNKNOWN  | true
+        Nullability.UNKNOWN  | Nullability.NON_NULL | true
+        Nullability.NON_NULL | Nullability.NULLABLE | true
+        Nullability.NON_NULL | Nullability.UNKNOWN  | true
+        Nullability.NON_NULL | Nullability.NON_NULL | true
+    }
+
     def 'either is true when the receiver is on either side'() {
         when:
         def leftReceiver = Nullability.NULLABLE.either(Nullability.NULLABLE, Nullability.NON_NULL)

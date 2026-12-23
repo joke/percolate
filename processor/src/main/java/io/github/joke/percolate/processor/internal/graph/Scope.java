@@ -14,6 +14,11 @@ public interface Scope {
         return Optional.empty();
     }
 
+    // The scope whose declared bindings apply here: this one, unless it has the binding of its owner.
+    default Scope bindingScope() {
+        return this;
+    }
+
     // This scope's base-case input declarations (graph-expansion "Scopes declare base-case inputs uniformly",
     // design D5 of change decouple-engine-from-strategy-semantics): a method scope yields one per parameter, a
     // child (element) scope its single element input, the mapper root none (the default). Each declaration already

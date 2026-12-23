@@ -88,7 +88,7 @@ class OperationLanderSpec extends Specification {
         def spec = OperationSpec.mapping('map', codegen, 5, [port], outputType, Nullability.NON_NULL, child)
         def output = new AddValue(Mock(Scope), Mock(Location), outputType, Nullability.NON_NULL)
         def expectedDelta = new AddOperation('map', codegen, 5, false, ports, output,
-                Optional.of(new ChildScopeDecl(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)), [] as Set, [], Optional.empty())
+                Optional.of(new ChildScopeDecl(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE, false)), [] as Set, [], Optional.empty())
 
         when:
         def result = lander.landOperation(spec, ports, output)

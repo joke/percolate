@@ -5,6 +5,9 @@ import lombok.AllArgsConstructor;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+
 /**
  * The child-scope declaration of a scope-owning {@link OperationSpec} (a container element mapping): the element
  * types and nullness of the child plan's param-root (element in) and return-root (element out). The driver mints
@@ -33,13 +36,19 @@ public class ChildScopeSpec {
     @Nullable
     PortType elementOutTemplate;
 
+    /**
+     * Whether the child uses the bindings and inputs of the target that owns the operation. Its element is then the
+     * source the operation consumes, not an element of a container.
+     */
+    boolean ownerBinding;
+
     /** A concrete child scope (both element types fully known). */
     public ChildScopeSpec(
             final TypeMirror elementIn,
             final Nullability elementInNullness,
             final TypeMirror elementOut,
             final Nullability elementOutNullness) {
-        this(elementIn, elementInNullness, elementOut, elementOutNullness, null, null);
+        this(elementIn, elementInNullness, elementOut, elementOutNullness, null, null, false);
     }
 
     /**
@@ -53,6 +62,14 @@ public class ChildScopeSpec {
             final TypeMirror elementOut,
             final Nullability elementOutNullness) {
         return new ChildScopeSpec(
-                elementOut, elementInNullness, elementOut, elementOutNullness, elementInTemplate, null);
+                elementOut, elementInNullness, elementOut, elementOutNullness, elementInTemplate, null, false);
+    }
+
+    /**
+     * The child of a null-safe mapping, with the binding of its owner: {@code elementIn} is the value that is present,
+     * and the result can be {@code null}.
+     */
+    public static ChildScopeSpec withOwnerBinding(final TypeMirror elementIn, final TypeMirror elementOut) {
+        return new ChildScopeSpec(elementIn, NON_NULL, elementOut, NULLABLE, null, null, true);
     }
 }

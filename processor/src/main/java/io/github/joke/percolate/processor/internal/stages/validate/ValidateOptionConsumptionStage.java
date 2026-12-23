@@ -17,6 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +38,9 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 // when the sole strategy for that demand is refused outright (design D6's bound), nothing ever consumes
 // anything and this rail would otherwise report a spurious "no effect" ahead of — and, per
 // RealisationDiagnosticsStage's once-erred guard, in place of — the strategy's own, more specific refusal
-// message. This is a read-only pass over the plan already extracted for
+// message. A method without a plan is skipped: its missing plan is the error, and no option can have an effect without
+// one.
+// This is a read-only pass over the plan already extracted for
 // io.github.joke.percolate.processor.internal.stages.generate.GenerateStage; it mutates neither the graph nor
 // the plan (no engine-core change), and names no annotation.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -61,6 +64,9 @@ public final class ValidateOptionConsumptionStage implements Stage {
             final ExtractedPlan plan,
             final MapperContext ctx) {
         final var scope = new MethodScope(directives.getMethod());
+        if (!plan.reachable(graph.returnRootIn(scope))) {
+            return;
+        }
         // An input of an argument is also an input of its target, whose plan contains the argument.
         final var boundPaths = directives.getBinds().stream()
                 .map(bind -> new TargetPath(bind.getTargetPath()))
@@ -148,7 +154,7 @@ public final class ValidateOptionConsumptionStage implements Stage {
         var current = graph.returnRootIn(scope);
         for (final var segment : splitPath(target)) {
             final var declared = current;
-            final var next = graph.producersOf(declared)
+            final var next = assemblers(graph, declared)
                     .map(op -> graph.portSource(op, segment))
                     .flatMap(Optional::stream)
                     .filter(value -> value.getType().isPresent())
@@ -160,6 +166,18 @@ public final class ValidateOptionConsumptionStage implements Stage {
             current = next;
         }
         return current;
+    }
+
+    // The producers of value, plus those of the same target inside a child with the binding of its owner.
+    @VisibleForTesting
+    Stream<Operation> assemblers(final MapperGraph graph, final Value value) {
+        return graph.producersOf(value)
+                .flatMap(producer -> Stream.concat(
+                        Stream.of(producer),
+                        producer.getChildScope()
+                                .filter(child -> child.getOwnerSource().isPresent())
+                                .map(child -> assemblers(graph, child.getReturnRoot()))
+                                .orElseGet(Stream::empty)));
     }
 
     @VisibleForTesting

@@ -170,12 +170,36 @@ class WalkSpec extends Specification {
         when:
         def result = walk.renderLeaf(value)
 
-        then: 'getLoc is read twice — the instanceof check, then the SourceLocation cast'
-        2 * value.loc >> new SourceLocation(AccessPath.of('in'))
+        then: 'getLoc is read three times — the element check, the instanceof check and the cast'
+        3 * value.loc >> new SourceLocation(AccessPath.of('in'))
         0 * _
 
         expect:
         result.toString() == 'in'
+    }
+
+    def 'an element leaf of an enclosing child renders the lambda variable of that child'() {
+        def walk = walk()
+        ChildScope inner = Mock()
+        ChildScope outer = Mock()
+        InputDecl innerInput = Mock()
+        InputDecl outerInput = Mock()
+        def element = new ElementLocation('u')
+        walk.lambdaVars.put(outer, CodeBlock.of('user'))
+
+        when:
+        def result = walk.lambdaVariable(inner, element)
+
+        then:
+        1 * inner.elementInput >> innerInput
+        1 * innerInput.location >> new ElementLocation('<element>')
+        1 * inner.parent() >> Optional.of(outer)
+        1 * outer.elementInput >> outerInput
+        1 * outerInput.location >> element
+        0 * _
+
+        expect:
+        result.toString() == 'user'
     }
 
     def 'renderLeaf fails fast for an unproducible leaf with neither a bound lambda var nor a source segment'() {
@@ -187,7 +211,7 @@ class WalkSpec extends Specification {
         walk.renderLeaf(value)
 
         then:
-        1 * value.loc >> loc
+        2 * value.loc >> loc
         1 * value.id() >> 'v1'
         def error = thrown(IllegalStateException)
         0 * _
@@ -204,7 +228,7 @@ class WalkSpec extends Specification {
         walk.renderLeaf(value)
 
         then: 'a SourceLocation with an empty path falls through to the same failure as an unrecognised Location'
-        2 * value.loc >> new SourceLocation(new AccessPath([]))
+        3 * value.loc >> new SourceLocation(new AccessPath([]))
         1 * value.id() >> 'v1'
         def error = thrown(IllegalStateException)
         0 * _
@@ -406,7 +430,7 @@ class WalkSpec extends Specification {
 
     // ---- renderContainerMapping: not spied — a real integration check that the element root binds to its lambda --
 
-    def 'renderContainerMapping binds the materialised element root to its lambda var, readable as a leaf in the child body'() {
+    def 'renderContainerMapping binds an element leaf of its child to its lambda var, readable as a leaf in the child body'() {
         def walk = walk()
         Operation operation = Mock()
         def sourcePort = new Port('src', Mock(TypeMirror), Nullability.NON_NULL)
@@ -427,13 +451,14 @@ class WalkSpec extends Specification {
         1 * hoist.isHoisted(sourceValue) >> true
         1 * hoist.reference(sourceValue) >> CodeBlock.of('in')
         1 * operation.childScope >> Optional.of(child)
-        1 * child.elementInput >> elementInput
+        2 * child.elementInput >> elementInput
         1 * elementInput.type >> elementType
         1 * hoist.lambdaName(elementType) >> 'element'
-        1 * graph.valuesIn(child) >> Stream.of(elementRoot)
-        1 * elementRoot.loc >> new ElementLocation()
+        1 * elementInput.location >> new ElementLocation()
+        2 * elementRoot.loc >> new ElementLocation()
+        1 * elementRoot.scope >> child
         1 * child.returnRoot >> elementRoot
-        2 * plan.chosenProducer(elementRoot) >> Optional.empty()
+        3 * plan.chosenProducer(elementRoot) >> Optional.empty()
         1 * operation.codegen >> codegen
         1 * codegen.weave(CodeBlock.of('in'), 'element', CodeBlock.of('$N', 'element')) >> rendered
         0 * _
@@ -551,7 +576,7 @@ class WalkSpec extends Specification {
         def result = walk.renderMethodBody(root)
 
         then:
-        1 * plan.chosenProducer(root) >> Optional.empty()
+        1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> []
         1 * walk.renderInline(root) >> CodeBlock.of('x')
         1 * walk._
@@ -570,7 +595,7 @@ class WalkSpec extends Specification {
         def result = walk.renderMethodBody(root)
 
         then:
-        1 * plan.chosenProducer(root) >> Optional.empty()
+        1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> [hoisted]
         1 * walk.emitLocal({ it != null }, hoisted) >> { CodeBlock.Builder builder, Value v -> builder.addStatement('var m = in') }
         1 * walk.renderInline(root) >> CodeBlock.of('m')
@@ -595,6 +620,7 @@ class WalkSpec extends Specification {
         def result = walk.renderMethodBody(root)
 
         then:
+        1 * walk.renderIfBodyCodegen(root)
         1 * plan.chosenProducer(root) >> Optional.of(operation)
         1 * operation.codegen >> codegen
         1 * operation.ports >> [port]
@@ -626,6 +652,7 @@ class WalkSpec extends Specification {
         def result = walk.renderScopeBody(root)
 
         then:
+        1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> []
         1 * walk.renderInline(root) >> inline
         1 * walk._
@@ -644,14 +671,33 @@ class WalkSpec extends Specification {
         def result = walk.renderScopeBody(root)
 
         then:
+        1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> [hoisted]
         1 * walk.emitLocal({ it != null }, hoisted) >> { CodeBlock.Builder builder, Value v -> builder.addStatement('var m = in') }
         1 * walk.renderInline(root) >> CodeBlock.of('m')
+        1 * walk.block { it != null }
         1 * walk._
         0 * _
 
         expect:
-        result.toString() == '{\n  var m = in;\n  return m;\n}'
+        inStatement(result) == '{\n  var m = in;\n  return m;\n}'
+    }
+
+    def 'renderScopeBody renders a full body of the chosen producer as a block'() {
+        def walk = spyWalk()
+        Value root = Mock()
+
+        when:
+        def result = walk.renderScopeBody(root)
+
+        then:
+        1 * walk.renderIfBodyCodegen(root) >> Optional.of(CodeBlock.of('return x;\n'))
+        1 * walk.block { it != null }
+        1 * walk._
+        0 * _
+
+        expect:
+        inStatement(result) == '{\n  return x;\n}'
     }
 
     // ---- collectHoisted / hoistedInScope: post-order traversal over the plan's port sources -----------------------
@@ -700,6 +746,11 @@ class WalkSpec extends Specification {
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------
+
+    // A block lambda body suspends the statement around it, so it renders only inside one.
+    private static String inStatement(final CodeBlock block) {
+        CodeBlock.of('$[$L$]', block).toString()
+    }
 
     private BuildMethodBodies.Walk walk(final LocalStyle localStyle = style) {
         new BuildMethodBodies.Walk(graph, plan, hoist, memberPlan, localStyle, typeNameRenderer, resolveCtx,

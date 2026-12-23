@@ -25,7 +25,7 @@ import lombok.Value;
  * known. Every non-method production carries no call target.
  *
  * <p>Construct via {@link #of} (a plain total operation), {@link #ofPartial} (a plain operation that may throw on
- * a structurally-valid input, e.g. {@code Optional.orElseThrow} — a {@code partial} producer the plan-extraction
+ * a structurally-valid input, e.g. {@code LocalDate.parse} — a {@code partial} producer the plan-extraction
  * totality rule deprioritises), {@link #callOf} (a total method-call production carrying its call target), or
  * {@link #mapping} (a scope-owning element mapping).
  *
@@ -82,7 +82,7 @@ public class OperationSpec {
                 NO_MEMBER_REQUESTS);
     }
 
-    /** A plain partial operation (may throw on a structurally-valid input, e.g. {@code Optional.orElseThrow}). */
+    /** A plain partial operation (may throw on a structurally-valid input, e.g. {@code LocalDate.parse}). */
     public static OperationSpec ofPartial(
             final String label,
             final Codegen codegen,

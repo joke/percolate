@@ -13,4 +13,5 @@ public class ChildScopeDecl {
     Nullability elementInNullness;
     TypeMirror elementOut;
     Nullability elementOutNullness;
+    boolean ownerBinding;
 }

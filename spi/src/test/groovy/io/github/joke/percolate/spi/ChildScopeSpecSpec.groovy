@@ -34,6 +34,7 @@ class ChildScopeSpecSpec extends Specification {
         spec.elementOutNullness == Nullability.NULLABLE
         spec.elementInTemplate == null
         spec.elementOutTemplate == null
+        !spec.ownerBinding
     }
 
     def 'lifted seeds elementIn with the concrete elementOut and carries the elementInTemplate'() {
@@ -50,6 +51,26 @@ class ChildScopeSpecSpec extends Specification {
         spec.elementOutNullness == Nullability.NULLABLE
         spec.elementInTemplate.is(elementInTemplate)
         spec.elementOutTemplate == null
+        !spec.ownerBinding
+    }
+
+    def 'withOwnerBinding maps the present value to a result that can be null, with the binding of the owner'() {
+        when:
+        def spec = ChildScopeSpec.withOwnerBinding(elementIn, elementOut)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(spec) {
+            it.elementIn.is(this.elementIn)
+            elementInNullness == Nullability.NON_NULL
+            it.elementOut.is(this.elementOut)
+            elementOutNullness == Nullability.NULLABLE
+            it.elementInTemplate == null
+            elementOutTemplate == null
+            ownerBinding
+        }
     }
 
     // A child scope is a value too: the engine compares specs while pruning over-emitted offers.

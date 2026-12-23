@@ -11,9 +11,11 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.ChildScopeSpec.lifted;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
 /**
  * The single base a developer extends to declare a container in <b>one</b> class (design D5/D8). The author supplies a
@@ -63,18 +65,6 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
         CodeBlock render(CodeBlock operand);
     }
 
-    /**
-     * The (partial) {@code unwrap} snippet: collapse a wrapper to a scalar under the demanded nullability.
-     *
-     * <p>Follows the same {@code $Z} chain-wrap convention as {@link UnarySnippet} where its rendering chains a call
-     * onto its operand (e.g. {@code "$L$Z.orElseThrow()"}).
-     */
-    @FunctionalInterface
-    public interface UnwrapSnippet {
-        /** Render the collapse of {@code wrapper} to a scalar under {@code targetNullability}. */
-        CodeBlock render(CodeBlock wrapper, Nullability targetNullability);
-    }
-
     /** Whether {@code type} is this container's kind. */
     @OverrideOnly
     protected abstract boolean matches(TypeMirror type, ResolveCtx ctx);
@@ -119,15 +109,18 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
      * The nullness {@link #wrap}'s scalar element port declares — {@code NON_NULL} by default, since most kinds'
      * wrap ({@code List.of}, {@code Set.of}, {@code Mono.just}, {@code Flux.just}) reject a {@code null} element.
      * Override to {@code NULLABLE} for a kind whose wrap is itself null-safe (e.g. {@code Optional.ofNullable}), so a
-     * {@code @Nullable}-declared source binds directly instead of forcing a spurious {@code NullnessCrossing} guard.
+     * {@code @Nullable}-declared source binds directly.
      */
     @OverrideOnly
     protected Nullability wrapNullness() {
         return NON_NULL;
     }
 
-    /** Collapse this container to a scalar ({@code Cont<E> → E}, partial); empty for a sequence. */
-    public Optional<UnwrapSnippet> unwrap() {
+    /**
+     * Collapse this container to a scalar ({@code Cont<E> → E}); empty for a sequence. The snippet is total: it gives
+     * {@code null} for an empty container, and it never throws.
+     */
+    public Optional<UnarySnippet> unwrap() {
         return Optional.empty();
     }
 
@@ -139,7 +132,7 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     /**
      * Target-driven emission (design D1): keyed only on the demanded target. When the target is this kind it offers
      * {@code collect}/{@code wrap}/{@code map}; when the target is this container's intermediate it offers
-     * {@code iterate} (from its own kind); for any scalar target a wrapper offers a partial {@code unwrap}. The driver
+     * {@code iterate} (from its own kind); for any scalar target that accepts null a wrapper offers {@code unwrap}. The driver
      * sources each port and prunes the unreachable ones — no candidate is read.
      */
     @Override
@@ -227,16 +220,21 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
             final Stream.Builder<OperationSpec> specs) {
         // unwrap is a consuming operation whose source (the wrapper) is structurally larger than its output: its port
         // is therefore reuse-only (Port.reuse) — the driver binds an in-scope Cont<to> source or the op does not apply,
-        // never minting one. That is what keeps it bounded (you never wrap a value just to unwrap it) and matches the
-        // former candidate-keyed semantics (unwrap fired only against an existing wrapper source).
+        // never minting one. That is what keeps it bounded (you never wrap a value just to unwrap it).
+        //
+        // Its result can be null, so it is no offer for a NON_NULL demand. It weighs more than a mapping of the
+        // wrapper, so a conversion runs only for a value that is present.
+        if (demand.targetNullness() == NON_NULL) {
+            return;
+        }
         unwrap().ifPresent(collapse -> containerOf(to, ctx)
-                .ifPresent(source -> specs.add(OperationSpec.ofPartial(
+                .ifPresent(source -> specs.add(OperationSpec.of(
                         "unwrap",
-                        (OperationCodegen) inputs -> collapse.render(inputs.single(), demand.targetNullness()),
-                        CONTAINER,
+                        unary(collapse),
+                        CONTAINER + 2 * TIE_BREAK,
                         List.of(Port.byTypeOrDecline(SOURCE_ROLE, source, NON_NULL)),
                         to,
-                        demand.targetNullness()))));
+                        NULLABLE))));
     }
 
     // ---- intermediate derivation (from the author-declared intermediateErasure; names no kind) ----------------

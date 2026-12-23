@@ -7,7 +7,7 @@ import spock.lang.Tag
 
 /**
  * A method position of a generic base type is nullable by its declaration or by its type argument. A nullable source
- * that feeds a non-null position is guarded with {@code requireNonNull}, which shows what the processor read.
+ * for a non-null position is an error, which shows what the processor read.
  */
 @Tag('integration')
 class GenericNullnessSpec extends Specification {
@@ -21,14 +21,14 @@ class GenericNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        sourceOf(compilation).contains('requireNonNull') == guarded
+        compilation.errors().any { it.getMessage(null).contains('can be null') } == contradiction
+        compilation.errors().empty != contradiction
 
         where:
-        declared    | argument    | guarded | nullness
-        '@Nullable' | ''          | false   | 'nullable'
-        ''          | '@Nullable' | false   | 'nullable'
-        ''          | ''          | true    | 'non-null'
+        declared    | argument    | contradiction | nullness
+        '@Nullable' | ''          | false         | 'nullable'
+        ''          | '@Nullable' | false         | 'nullable'
+        ''          | ''          | true          | 'non-null'
     }
 
     def 'the parameter position is #nullness when the declaration is "#declared" and the type argument is "#argument"'() {
@@ -40,14 +40,14 @@ class GenericNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        sourceOf(compilation).contains('requireNonNull') == guarded
+        compilation.errors().any { it.getMessage(null).contains('can be null') } == contradiction
+        compilation.errors().empty != contradiction
 
         where:
-        declared    | argument    | guarded | nullness
-        '@Nullable' | ''          | true    | 'nullable'
-        ''          | '@Nullable' | true    | 'nullable'
-        ''          | ''          | false   | 'non-null'
+        declared    | argument    | contradiction | nullness
+        '@Nullable' | ''          | true          | 'nullable'
+        ''          | '@Nullable' | true          | 'nullable'
+        ''          | ''          | false         | 'non-null'
     }
 
     private static Compilation compile(String method, String typeArguments) {
@@ -67,9 +67,5 @@ class GenericNullnessSpec extends Specification {
                 '@io.github.joke.percolate.Mapper',
                 "public interface TextMapper extends Base<${typeArguments}> {}")
         PercolateCompiler.compile(base, mapper)
-    }
-
-    private static String sourceOf(Compilation compilation) {
-        compilation.generatedSourceFile('examples.TextMapperImpl').get().getCharContent(true)
     }
 }

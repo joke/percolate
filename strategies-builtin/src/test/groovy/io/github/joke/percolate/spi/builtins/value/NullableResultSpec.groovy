@@ -8,8 +8,8 @@ import spock.lang.Tag
 import javax.tools.JavaFileObject
 
 /**
- * A {@code @Nullable} result of a conversion method is handled like a {@code @Nullable} source: a non-null slot gets a
- * guard or the default, and an element of a non-null list is left out.
+ * A {@code @Nullable} result of a conversion method is handled like a {@code @Nullable} source: a non-null slot needs a
+ * default, and an element of a non-null list is an error.
  */
 @Tag('integration')
 class NullableResultSpec extends Specification {
@@ -40,7 +40,7 @@ class NullableResultSpec extends Specification {
             '    public static final class OptionalTarget { public OptionalTarget(Optional<B> value) {} }',
             '}')
 
-    def 'a @Nullable result that feeds #slot is guarded'() {
+    def 'a @Nullable result that feeds #slot is an error that names the method and the slot'() {
         when:
         Compilation compilation = compile(mapper(
                 "default @Nullable ${result} conv(A a) { return null; }",
@@ -51,9 +51,7 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('Objects.requireNonNull(')
-        generated(compilation).contains('this.conv(source.getValue())')
+        messages(compilation) == [refused("the target 'value' in map(examples.Types.Source)")]
 
         where:
         slot               | result    | target
@@ -61,7 +59,7 @@ class NullableResultSpec extends Specification {
         'a primitive slot' | 'Integer' | 'PrimitiveTarget'
     }
 
-    def 'a @Nullable result that is the non-null return value of the mapper is guarded'() {
+    def 'a @Nullable result that is the non-null return value of the mapper is an error'() {
         when:
         Compilation compilation = compile(mapper(
                 'default @Nullable B conv(A a) { return null; }',
@@ -71,11 +69,10 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('Objects.requireNonNull(this.conv(a)')
+        messages(compilation) == [refused('the return value in map(examples.Types.A)')]
     }
 
-    def 'a @Nullable result that feeds a @Nullable slot is not guarded'() {
+    def 'a @Nullable result feeds a @Nullable slot'() {
         when:
         Compilation compilation = compile(mapper(
                 'default @Nullable B conv(A a) { return null; }',
@@ -90,7 +87,7 @@ class NullableResultSpec extends Specification {
         generated(compilation).contains('new Types.NullableTarget(this.conv(source.getValue()))')
     }
 
-    def 'a @Nullable result of a used mapper is guarded'() {
+    def 'a @Nullable result of a used mapper is an error'() {
         def helper = PercolateCompiler.source(
                 'examples.Helper',
                 'package examples;',
@@ -118,8 +115,7 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('Objects.requireNonNull(this.helper.conv(source.getValue())')
+        messages(compilation) == [refused("the target 'value' in map(examples.Types.Source)")]
     }
 
     def 'a default applies to a @Nullable conversion result'() {
@@ -158,7 +154,7 @@ class NullableResultSpec extends Specification {
         'second' | 'default @Nullable B maybe(A a) { return null; }' | 'default B sure(A a) { return new B(); }'
     }
 
-    def 'a list of non-null elements leaves out a null result'() {
+    def 'a null result for a list of non-null elements is an error'() {
         when:
         Compilation compilation = compile(mapper(
                 'default @Nullable B conv(A a) { return null; }',
@@ -169,12 +165,10 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('Stream.ofNullable(this.conv(')
-        !generated(compilation).contains('requireNonNull(this.conv(')
+        messages(compilation) == [refused("an element of the target 'value' in map(examples.Types.ListSource)")]
     }
 
-    def 'a mapper method from list to list leaves out a null result and does not call itself'() {
+    def 'a null result for a mapper method from list to list is an error of the conversion'() {
         when:
         Compilation compilation = compile(mapper(
                 'default @Nullable B conv(A a) { return null; }',
@@ -184,9 +178,7 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('Stream.ofNullable(this.conv(')
-        !generated(compilation).contains('this.map(')
+        messages(compilation) == [refused('an element of the return value in map(java.util.List<examples.Types.A>)')]
     }
 
     def 'a list that permits null elements keeps a null result'() {
@@ -202,7 +194,6 @@ class NullableResultSpec extends Specification {
         expect:
         compilation.errors().empty
         !generated(compilation).contains('ofNullable')
-        !generated(compilation).contains('requireNonNull(this.conv(')
     }
 
     def 'an Optional element becomes empty for a null result'() {
@@ -218,10 +209,9 @@ class NullableResultSpec extends Specification {
         expect:
         compilation.errors().empty
         generated(compilation).contains('.map(')
-        !generated(compilation).contains('requireNonNull(this.conv(')
     }
 
-    def 'a list in code without null marking is mapped without a guard and without a filter'() {
+    def 'a list in code without null marking is mapped without a filter'() {
         def unmarked = PercolateCompiler.source(
                 'examples.Plain',
                 'package examples;',
@@ -250,7 +240,6 @@ class NullableResultSpec extends Specification {
         expect:
         compilation.errors().empty
         !generated(compilation).contains('ofNullable')
-        !generated(compilation).contains('requireNonNull(this.conv(')
     }
 
     def 'an Optional source with a default renders only orElse'() {
@@ -280,6 +269,16 @@ class NullableResultSpec extends Specification {
                 *members,
                 '}']
         PercolateCompiler.source('examples.M', lines as String[])
+    }
+
+    private static String refused(final String target) {
+        "'conv(…)' cannot produce ${target}, because its result can be null and the target is not @Nullable. Make the" +
+                ' target @Nullable, declare a defaultValue in @Map, or use a method whose result is not @Nullable'
+    }
+
+    // Without the error of auto-common for a mapper that waits for a later round.
+    private static List<String> messages(final Compilation compilation) {
+        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
     }
 
     private static Compilation compile(final JavaFileObject mapper) {

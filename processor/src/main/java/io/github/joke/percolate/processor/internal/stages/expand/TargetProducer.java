@@ -3,10 +3,12 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.TargetLocation;
+import io.github.joke.percolate.processor.internal.graph.TargetNames;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Constraint;
+import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.Directive;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Offer;
@@ -37,24 +39,27 @@ final class TargetProducer {
     private final ResolveCtx resolveCtx;
     private final NullabilityResolver resolver;
     private final SpecDeduplicator deduplicator;
+    private final TargetNames targetNames;
 
     // Every concrete, deduplicated spec the strategy set + grounding admit for the FREE demand value.
     @VisibleForTesting
     List<OperationSpec> produce(final Value value, final @Nullable Value pinnedSource) {
         final var scope = value.getScope();
         final var path = ((TargetLocation) value.getLoc()).getPath().toString();
-        final var goalSpec = goalSpecs.getOrDefault(scope, GoalSpec.empty());
+        final var goalSpec = goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty());
         final var children = goalSpec.declaredChildren(path);
         final var directive = goalSpec.bindingFor(path);
+        final var source = sourceCandidates.declaredSource(value, pinnedSource);
         final var demand = new DemandView(
                 value.type(),
                 value.nullness(),
+                source,
                 directive,
                 children,
-                value.getLoc().slotName(),
+                targetNames.declaredTarget(value),
                 resolver,
                 scope);
-        final var sourceTypes = sourceCandidates.sourceTypes(value, pinnedSource);
+        final var sourceTypes = source.map(DeclaredSource::getType).stream().collect(toUnmodifiableList());
         final var refusals = new ArrayList<Offer>();
         final var grounded = productionsOf(run(demand, resolveCtx), value).stream()
                 .flatMap(spec -> grounding.ground(spec, sourceTypes, refusals))
@@ -79,7 +84,7 @@ final class TargetProducer {
     Optional<Directive> pinnedDirective(final Value value) {
         final var scope = value.getScope();
         final var path = ((TargetLocation) value.getLoc()).getPath().toString();
-        final var goalSpec = goalSpecs.getOrDefault(scope, GoalSpec.empty());
+        final var goalSpec = goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty());
         return goalSpec.bindingFor(path);
     }
 
@@ -88,7 +93,7 @@ final class TargetProducer {
     List<Constraint> constraintsFor(final Value value) {
         final var scope = value.getScope();
         final var path = ((TargetLocation) value.getLoc()).getPath().toString();
-        return goalSpecs.getOrDefault(scope, GoalSpec.empty()).constraintsFor(path);
+        return goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty()).constraintsFor(path);
     }
 
     // Splits offers into their productions, recording every refusal on value's inadmissible list (design D2 of
@@ -112,7 +117,7 @@ final class TargetProducer {
     List<String> pinnedSourcePath(final Value value) {
         final var scope = value.getScope();
         final var path = ((TargetLocation) value.getLoc()).getPath().toString();
-        final var goalSpec = goalSpecs.getOrDefault(scope, GoalSpec.empty());
+        final var goalSpec = goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty());
         return goalSpec.bindingFor(path).map(Directive::sourcePath).orElse(List.of());
     }
 

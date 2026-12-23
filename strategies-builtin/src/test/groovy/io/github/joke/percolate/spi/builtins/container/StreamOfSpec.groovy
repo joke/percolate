@@ -2,6 +2,8 @@ package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.ProduceDemand
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Demands
@@ -23,9 +25,9 @@ class StreamOfSpec extends Specification {
     TypeMirror streamType = Mock()
     TypeMirror elementType = Mock()
 
-    def 'offers Stream.of for a value that is not null, and Stream.ofNullable for a slightly higher weight'() {
+    def 'offers Stream.of, and Stream.ofNullable for a slightly higher weight if the source is nullable'() {
         when:
-        def specs = streamOf.expand(Demands.forTarget(streamType), ctx)*.spec
+        def specs = streamOf.expand(demand(NULLABLE), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamType) >> true
@@ -43,9 +45,27 @@ class StreamOfSpec extends Specification {
                 ['java.util.stream.Stream.of(x)', 'java.util.stream.Stream.ofNullable(x)']
     }
 
-    def 'offers only Stream.ofNullable for an array, because Stream.of makes a stream of its elements'() {
+    def 'offers only Stream.of for a #nullness source, so a nullable conversion result never makes an empty stream'() {
         when:
-        def specs = streamOf.expand(Demands.forTarget(streamType), ctx)*.spec
+        def specs = streamOf.expand(demand(nullness), ctx)*.spec
+
+        then:
+        1 * ctx.isStream(streamType) >> true
+        1 * ctx.typeArgument(streamType, 0) >> elementType
+        1 * ctx.isArray(elementType) >> false
+        0 * _
+
+        expect:
+        specs*.label == ['Stream.of']
+        specs*.ports*.get(0)*.nullness == [NON_NULL]
+
+        where:
+        nullness << [NON_NULL, UNKNOWN]
+    }
+
+    def 'offers only Stream.ofNullable for a #nullness array, because Stream.of makes a stream of its elements'() {
+        when:
+        def specs = streamOf.expand(demand(nullness), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamType) >> true
@@ -55,6 +75,23 @@ class StreamOfSpec extends Specification {
 
         expect:
         specs*.label == ['Stream.ofNullable']
+        specs*.ports*.get(0)*.nullness == [accepted]
+
+        where:
+        nullness | accepted
+        NULLABLE | NULLABLE
+        UNKNOWN  | NON_NULL
+    }
+
+    def 'valueNullness is NON_NULL for a demand without a source'() {
+        when:
+        def nullness = streamOf.valueNullness(Demands.forTarget(streamType))
+
+        then:
+        0 * _
+
+        expect:
+        nullness == NON_NULL
     }
 
     def 'elementNullness is #expected for a stream whose elements are #declared'() {
@@ -88,5 +125,9 @@ class StreamOfSpec extends Specification {
 
     private static IncomingValues input() {
         [single: { -> CodeBlock.of('x') }] as IncomingValues
+    }
+
+    private ProduceDemand demand(final Nullability sourceNullness) {
+        Demands.withSource(streamType, NON_NULL, Mock(TypeMirror), sourceNullness)
     }
 }

@@ -5,6 +5,7 @@ import io.github.joke.percolate.Mapper;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 // tag::mapper[]
@@ -25,15 +26,18 @@ public interface TeamMapper {
     // A Stream source composes the same way as any other container.
     Set<String> toUniqueTags(Stream<String> tags);
 
-    // Presence composed inside a container: Optional elements are dropped while collecting
-    // (a flat-map over each element's 0-or-1 stream), so only the present tags survive.
-    Set<String> toPresentTags(List<Optional<String>> maybeTags);
+    // Nested containers of one kind become one container: each inner list is flat-mapped into the Set.
+    Set<String> toAllTags(List<List<String>> tagGroups);
 
-    // Composed containers: a List of Optional elements converts into an Optional of a Set. The pipeline
-    // chains iterate(List) -> flatMap(Optional's 0-or-1 stream) -> map(element conversion) -> collect(Set)
-    // -> wrap(Optional) -- no dedicated "nested container" composer is needed, the same building blocks
-    // just chain one more time.
-    Optional<Set<MemberView>> toRoster(List<Optional<Member>> maybeMembers);
+    // Composed containers: a List of Lists converts into an Optional of a Set. The pipeline chains
+    // iterate(List) -> flatMap(iterate(List)) -> map(element conversion) -> collect(Set) -> wrap(Optional) --
+    // no dedicated "nested container" composer is needed, the same building blocks just chain one more time.
+    Optional<Set<MemberView>> toRoster(List<List<Member>> squads);
+
+    // Percolate never leaves out an element. If empty elements must disappear, write it.
+    default Set<String> toPresentTags(List<Optional<String>> maybeTags) {
+        return maybeTags.stream().flatMap(Optional::stream).collect(Collectors.toSet());
+    }
 }
 // end::mapper[]
 

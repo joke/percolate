@@ -257,7 +257,7 @@ class BipartiteGraphSpec extends Specification {
 
     def 'a scope-owning Operation mints its child return-root eagerly and declares its element input lazily'() {
         final var decl = new ChildScopeDecl(
-                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL)
+                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
                 [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
@@ -386,16 +386,42 @@ class BipartiteGraphSpec extends Specification {
         0 * _
     }
 
+    def 'a child with the binding of its owner demands its root at the owner target, on an element for the #what source'() {
+        final var decl = new ChildScopeDecl(
+                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, true)
+        final var source = new AddValue(scope, new SourceLocation(new AccessPath(path)), INTEGER, Nullability.NULLABLE)
+
+        when:
+        final var op = graph.apply(new AddOperation('nullSafe', Stub(Codegen), 1, false,
+                [new PortBinding(new Port('source', INTEGER, Nullability.NULLABLE), source)],
+                target('out', STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
+        final var child = op.childScope.get()
+
+        then:
+        0 * _
+
+        expect:
+        child.returnRoot.loc == new TargetLocation(TargetPath.of('out'))
+        child.elementInput.location == new ElementLocation(name)
+        child.elementInput.name == name
+        child.ownerSource.get().is(source)
+
+        where:
+        what        | path       | name
+        'parameter' | ['u']      | 'u'
+        'deeper'    | ['u', 'a'] | '<element>'
+    }
+
     def 'initialising an already-landed child scope a second time is rejected'() {
         final var decl = new ChildScopeDecl(
-                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL)
+                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
                 [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
         final var child = op.childScope.get()
 
         when: 're-initialising with the roots already minted at landing time'
-        child.initialise(child.returnRoot, child.elementInput)
+        child.initialise(child.returnRoot, child.elementInput, null)
 
         then:
         thrown(IllegalStateException)

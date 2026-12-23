@@ -455,7 +455,7 @@ class ExtractedPlanSpec extends Specification {
         graph.apply(new AddOperation('map', Stub(Codegen), weight, false,
                 [new PortBinding(new Port('p0', source.type.get(), source.nullness.get()), av(source))],
                 av(out),
-                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)),
+                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)),
                 [] as Set, [], Optional.empty()))
     }
 

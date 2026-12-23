@@ -17,8 +17,10 @@ import org.jgrapht.Graph;
 import org.jgrapht.graph.AsUnmodifiableGraph;
 import org.jgrapht.graph.DirectedMultigraph;
 import org.jgrapht.graph.MaskSubgraph;
+import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.processor.internal.graph.Dep.port;
+import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static io.github.joke.percolate.processor.internal.graph.Visibility.LOCAL;
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -114,7 +116,7 @@ public final class MapperGraph {
                 delta.getMemberRequests(),
                 delta.getCallTarget());
         bipartite.addVertex(operation);
-        delta.getChildScope().ifPresent(decl -> initChildScope(operation, decl));
+        delta.getChildScope().ifPresent(decl -> initChildScope(operation, decl, delta));
         addDep(operation, output, Dep.output());
         range(0, ports.size())
                 .forEach(
@@ -124,15 +126,31 @@ public final class MapperGraph {
 
     // Initialises a freshly-landed scope-owning Operation's ChildScope: mints the return-root Value eagerly (the
     // child plan's demand) and records the element InputDecl. The element's LEAF Value is not minted here — it is
-    // materialised lazily only if the child plan sources from it.
+    // materialised lazily only if the child plan sources from it. A child with the binding of its owner demands its
+    // return root at the location of the owner's output, so that the declared bindings of that target apply to it.
     @VisibleForTesting
-    void initChildScope(final Operation operation, final ChildScopeDecl decl) {
+    void initChildScope(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
         final var child = operation.getChildScope().orElseThrow();
-        final var returnRoot = valueFor(
-                child, new TargetLocation(TargetPath.of("")), decl.getElementOut(), decl.getElementOutNullness());
-        final var elementInput = new InputDecl(
-                new ElementLocation(), decl.getElementIn(), decl.getElementInNullness(), "element", LOCAL);
-        child.initialise(returnRoot, elementInput);
+        final var ownerSource = decl.isOwnerBinding() ? delta.getPorts().get(0).getSource() : null;
+        final var rootLocation =
+                decl.isOwnerBinding() ? delta.getOutput().getLocation() : new TargetLocation(TargetPath.of(""));
+        final var element = elementLocation(ownerSource);
+        final var returnRoot = valueFor(child, rootLocation, decl.getElementOut(), decl.getElementOutNullness());
+        final var elementInput =
+                new InputDecl(element, decl.getElementIn(), decl.getElementInNullness(), element.slotName(), LOCAL);
+        child.initialise(returnRoot, elementInput, ownerSource);
+    }
+
+    @VisibleForTesting
+    ElementLocation elementLocation(final @Nullable AddValue ownerSource) {
+        return ownerSource == null ? new ElementLocation() : ownerElement(ownerSource.getLocation());
+    }
+
+    // The element that stands for the source of the owner. A parameter keeps its name, so that a source path still
+    // starts at it; a deeper source gets a name that no path can use.
+    @VisibleForTesting
+    ElementLocation ownerElement(final Location source) {
+        return source.role() == LEAF ? new ElementLocation(source.slotName()) : new ElementLocation("<element>");
     }
 
     // The single dependency-edge mutation site: enforces the no-Dep-crosses-scope invariant.

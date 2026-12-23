@@ -1,36 +1,44 @@
 = Defaults & nullness
 :navtitle: Defaults & nullness
 
-Percolate reads JSpecify `@Nullable` annotations to know which crossings need a guard. A source that may
-be absent (`@Nullable`, or an absent `Optional`) feeding a non-null target must resolve that gap somehow:
-either a declared fallback (see the `defaultValue` examples in xref:map-annotation.adoc[The `@Map`
-annotation]) or, lacking one, a runtime guard that fails loudly instead of assembling a bean with a silently
-missing value.
+A source can be absent in two ways: a `@Nullable` value can be `null`, and an `Optional` can be empty. Percolate
+reads the JSpecify annotations and handles both in the same way:
+
+* **It never generates a null check that throws.** If an absent value cannot reach the target, the mapper does not
+  compile.
+* A conversion runs only for a value that is present. An absent value passes it and gives `null`, a default, or an
+  empty container.
 
 [source,java]
 ----
 include::example$nullness/OrderMapper.java[tag=mapper]
 ----
 
-`OrderForm.trackingCode` is `@Nullable`; `Order.trackingCode` is plain (non-null) and no `defaultValue` is
-declared. Percolate guards the crossing with `Objects.requireNonNull`, naming the target slot in the
-message so a runtime failure points straight at the offending field:
+All three getters of `OrderForm` are `@Nullable`. In `Order`, only `trackingCode` is:
 
 [source,java]
 ----
 include::example$nullness/OrderMapperImpl.java[tag=map,indent=0]
 ----
 
-A present `trackingCode` flows through unchanged; an absent one throws immediately, with the message
-`source for slot 'trackingCode' is null but target is non-null` — rather than propagating the gap into a
-bean that silently holds a value its own type says it never can.
+* `trackingCode` is `null` if the source is `null`. `toTrackingCode` is not called.
+* `channel` uses its `defaultValue`.
+* `priority` is the result of `toPriority`, which accepts `null`.
 
-[TIP]
-====
-Declaring a `defaultValue` instead of leaving the crossing unguarded turns this thrown exception into a
-fallback value — see xref:map-annotation.adoc[The `@Map` annotation] for both the nullable-scalar
-(`requireNonNullElse`) and absent-`Optional` (`orElse`) fallback forms.
-====
+These are the three solutions for a source that can be absent.
+
+== The compiler reports a contradiction
+
+Without one of the three solutions, the mapper does not compile:
+
+[source,text]
+----
+the source of the target 'channel' in map(…) can be null, but the target is not @Nullable. Make the target @Nullable,
+declare a defaultValue in @Map, or add a method that accepts null
+----
+
+If a `null` value is an error in your data, write a method that throws. See
+xref:migration.adoc#_to_2_0_0[Migration] for an example.
 
 == Conversion results
 
@@ -42,15 +50,15 @@ so its result is `@Nullable`:
 include::example$nullness/ShipmentMapper.java[tag=mapper]
 ----
 
-Percolate guards the call for the non-null `carrier`, uses the `defaultValue` for `status`, and passes the result
-through for the `@Nullable` `previousCarrier`:
+`carrier` is `@Nullable` in `Shipment`, `nextCarrier` is an `Optional<Carrier>`, and `carriers` is a
+`List<@Nullable Carrier>`:
 
 [source,java]
 ----
 include::example$nullness/ShipmentMapperImpl.java[tag=map,indent=0]
 ----
 
-If a method with a non-null result can also do the conversion, percolate calls that method and needs no guard.
+If a method with a non-null result can also do the conversion, percolate calls that method.
 
 === Elements
 
@@ -61,19 +69,25 @@ For an element of a container, the element type decides what happens to a `null`
 | Target | A `null` result
 
 | `List<Carrier>`, `Set<Carrier>`, `Flux<Carrier>`
-| is **left out**, without an error. The target can have fewer elements than the source.
+| is a **compile error**. The element would be `null`, or it would disappear.
 
 | `List<@Nullable Carrier>`
-| stays in the list as `null`.
+| stays in the list as `null`. The target always has the same number of elements as the source.
 
 | `Optional<Carrier>`
 | gives an empty `Optional`.
 |===
 
-The `carriers` directive above shows the first row. Declare `List<@Nullable Carrier>` when each source element must
-keep its position.
+== Code without null marking
+
+In a type that is not `@NullMarked`, the nullness of a type without an annotation is unknown. Such a target accepts
+each value: a `null` source and an empty `Optional` give `null`, without a check. Such a parameter of a conversion
+method accepts each value too, so the method can get `null`.
+
+A built-in conversion, for example of a list or with a `format`, never accepts `null`. If its source is `@Nullable`, the
+target needs one of the three solutions, as in marked code.
 
 == Where to next
 
-* xref:map-annotation.adoc[The `@Map` annotation] — the `defaultValue` fallback that replaces this guard.
+* xref:map-annotation.adoc[The `@Map` annotation] — the `defaultValue` of a binding.
 * xref:optionals.adoc[Optionals] — presence as a container, not just a nullability annotation.

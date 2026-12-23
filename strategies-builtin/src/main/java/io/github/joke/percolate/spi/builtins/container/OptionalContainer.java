@@ -6,7 +6,6 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ScopeCodegen;
-import io.github.joke.percolate.spi.SourceProjection;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -15,11 +14,10 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 
-// The java.util.Optional presence container. It supplies no collect — that absence is what makes its kind a
-// presence wrapper. .iterate() yields a 0-or-1 element stream (Optional.stream()), which is how a flat-map
-// drops empties; .mapPresence() maps the wrapped value (opt.map) as a functor lift; .wrap() lifts a scalar via
-// ofNullable; .unwrap() collapses under the target's nullability.
-@AutoService({ExpansionStrategy.class, SourceProjection.class})
+// The java.util.Optional presence container. It supplies no collect and no iterate: an Optional is presence and not a
+// sequence, so an empty one never disappears from a list without an error. .mapPresence() maps the wrapped value
+// (opt.map) as a functor lift; .wrap() lifts a scalar via ofNullable; .unwrap() gives null for an empty one.
+@AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class OptionalContainer extends StreamContainer {
 
@@ -42,11 +40,6 @@ public final class OptionalContainer extends StreamContainer {
     }
 
     @Override
-    public Optional<UnarySnippet> iterate() {
-        return Optional.of(container -> CodeBlock.of("$L$Z.stream()", container));
-    }
-
-    @Override
     public Optional<UnarySnippet> wrap() {
         return Optional.of(scalar -> CodeBlock.of("$T.ofNullable($L)", Optional.class, scalar));
     }
@@ -58,10 +51,8 @@ public final class OptionalContainer extends StreamContainer {
     }
 
     @Override
-    public Optional<UnwrapSnippet> unwrap() {
-        return Optional.of((wrapper, targetNullability) -> targetNullability == NULLABLE
-                ? CodeBlock.of("$L$Z.orElse(null)", wrapper)
-                : CodeBlock.of("$L$Z.orElseThrow()", wrapper));
+    public Optional<UnarySnippet> unwrap() {
+        return Optional.of(wrapper -> CodeBlock.of("$L$Z.orElse(null)", wrapper));
     }
 
     @Override

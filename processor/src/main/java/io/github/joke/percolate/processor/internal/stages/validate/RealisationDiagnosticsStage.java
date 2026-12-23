@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.ChildScope;
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Operation;
@@ -9,10 +10,14 @@ import io.github.joke.percolate.processor.internal.graph.TargetLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -22,17 +27,19 @@ import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.ex
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.format;
 import static java.util.function.Predicate.not;
-import static java.util.stream.IntStream.range;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
-// Walks unsatisfied demands and records the closest miss (design D11): for each return-root Value left
-// unreachable (infinite extraction cost), it descends the deepest unreachable port chain to the demand with no
-// producer. When that demand, or the demand that it is an intermediate of, carries Value#getInadmissible() refusals
-// (design D2 of change decouple-engine-from-strategy-semantics), each is reported at its own Subject in place of the
-// generic message, deduplicated
-// only when byte-identical; otherwise the generic transient "no plan" Diagnostic is recorded (design D14) —
-// transient because a later round (e.g. Lombok interop) may still realise the mapper. A targeted earlier
-// diagnostic already explains an unreachable binding, so once the mapper already has an error nothing is
-// recorded here.
+// Explains each return root without a plan (design D9 of change make-nullness-explicit). It searches all unreachable
+// routes of the root, also in child scopes, and reports the refusals of the nearest value that has one, each at its own
+// Subject. Two equal texts are one error.
+//
+// A fallback refusal counts only if there is no other one, and only at the location of the closest miss: a refused
+// self-call does not explain why a member has no producer. Without a refusal, the generic "no plan" error names the
+// closest miss.
+//
+// The errors are transient, because a later round (e.g. Lombok interop) can still realise the mapper. After a different
+// error nothing is reported here.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RealisationDiagnosticsStage implements Stage {
 
@@ -48,10 +55,10 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @VisibleForTesting
     void report(final MapperContext ctx, final MapperGraph graph, final ExtractedPlan plan, final Value root) {
-        final var chain = missChain(graph, plan, root);
-        final var refusals = refusalsAtMiss(chain);
+        final var miss = closestMiss(graph, plan, root);
+        final var refusals = nearestRefusals(unreachableFrom(graph, plan, root), miss);
         if (refusals.isEmpty()) {
-            ctx.report(error(none(), genericMessage(root, chain.get(chain.size() - 1))));
+            ctx.report(error(none(), genericMessage(root, miss)));
             return;
         }
         final var reported = new LinkedHashSet<String>();
@@ -67,33 +74,58 @@ public final class RealisationDiagnosticsStage implements Stage {
                 label(root), label(miss), typeName(miss));
     }
 
-    // The refusals of the miss, or else of the nearest demand that the miss is an intermediate of: a conversion mints
-    // its intermediates at the location of its demand, and the reason can be known only for the demand itself.
+    // The refusals of the first of the values that has one. A fallback is the second choice, and only at the location
+    // of the miss.
     @VisibleForTesting
-    List<Refusal> refusalsAtMiss(final List<Value> chain) {
-        final var miss = chain.get(chain.size() - 1);
-        return range(0, chain.size())
-                .mapToObj(i -> chain.get(chain.size() - 1 - i))
-                .takeWhile(value -> value.getLoc().equals(miss.getLoc()))
-                .map(Value::getInadmissible)
-                .filter(not(List::isEmpty))
-                .findFirst()
+    List<Refusal> nearestRefusals(final List<Value> values, final Value miss) {
+        return firstRefusals(values.stream(), not(Refusal::isFallback))
+                .or(() -> firstRefusals(
+                        values.stream().filter(value -> value.getLoc().equals(miss.getLoc())), Refusal::isFallback))
                 .orElseGet(List::of);
     }
 
-    // Descends the first unreachable port chain from value to the demand with no reachable producer, which is the last.
-    // A cycle ends at the demand that it revisits.
     @VisibleForTesting
-    List<Value> missChain(final MapperGraph graph, final ExtractedPlan plan, final Value value) {
-        final var chain = new ArrayList<Value>();
-        chain.add(value);
-        var next = nextUnsatisfied(graph, plan, value);
-        while (next.isPresent() && !chain.contains(next.get())) {
-            chain.add(next.get());
-            next = nextUnsatisfied(graph, plan, next.get());
+    Optional<List<Refusal>> firstRefusals(final Stream<Value> values, final Predicate<Refusal> selected) {
+        return values.map(value ->
+                        value.getInadmissible().stream().filter(selected).collect(toUnmodifiableList()))
+                .filter(not(List::isEmpty))
+                .findFirst();
+    }
+
+    // Every value without a plan that root needs on some route, nearest first.
+    @VisibleForTesting
+    List<Value> unreachableFrom(final MapperGraph graph, final ExtractedPlan plan, final Value root) {
+        final var found = new LinkedHashSet<Value>(Set.of(root));
+        final var pending = new ArrayDeque<Value>(found);
+        while (!pending.isEmpty()) {
+            graph.producersOf(pending.remove())
+                    .flatMap(producer -> inputsOf(graph, producer))
+                    .filter(value -> !plan.reachable(value))
+                    .filter(found::add)
+                    .forEach(pending::add);
         }
-        next.ifPresent(chain::add);
-        return chain;
+        return List.copyOf(found);
+    }
+
+    // What operation needs: the value of each port, and the return root of its child scope.
+    @VisibleForTesting
+    Stream<Value> inputsOf(final MapperGraph graph, final Operation operation) {
+        return concat(
+                graph.portSourcesOf(operation), operation.getChildScope().map(ChildScope::getReturnRoot).stream());
+    }
+
+    // Descends the first unreachable port chain from value to the demand with no reachable producer. A cycle ends at
+    // the demand that it revisits.
+    @VisibleForTesting
+    Value closestMiss(final MapperGraph graph, final ExtractedPlan plan, final Value value) {
+        final var seen = new HashSet<Value>();
+        var miss = value;
+        var next = nextUnsatisfied(graph, plan, miss);
+        while (seen.add(miss) && next.isPresent()) {
+            miss = next.get();
+            next = nextUnsatisfied(graph, plan, miss);
+        }
+        return miss;
     }
 
     // The unsatisfied port feeding current's unreachable producer, or empty when current is the miss.

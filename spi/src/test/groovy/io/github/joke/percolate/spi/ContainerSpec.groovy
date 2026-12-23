@@ -212,7 +212,7 @@ class ContainerSpec extends Specification {
         wrap.ports[0].nullness == Nullability.NULLABLE
     }
 
-    def 'a wrapper unwraps a scalar target, plain and partial, under the demanded nullness'() {
+    def 'a wrapper unwraps a nullable scalar target, plain and total'() {
         when:
         def specs = new TestWrapper().expand(demand(STRING, Nullability.NULLABLE), ctx)*.spec
 
@@ -224,7 +224,7 @@ class ContainerSpec extends Specification {
         def unwrap = specs[0]
         unwrap.childScope.empty
         unwrap.codegen instanceof OperationCodegen
-        unwrap.partial
+        !unwrap.partial
         ctx.isSameType(unwrap.ports[0].type, optionalOfString)
         ctx.isSameType(unwrap.outputType, STRING)
         unwrap.outputNullness == Nullability.NULLABLE
@@ -432,7 +432,7 @@ class ContainerSpec extends Specification {
 
     // ---- unwrapInto (widened test seam) --------------------------------------------------------------------
 
-    def 'unwrapInto emits a partial unwrap op reusing an in-scope wrapper source'() {
+    def 'unwrapInto emits a total unwrap op reusing an in-scope wrapper source'() {
         def specs = Stream.<OperationSpec> builder()
 
         when:
@@ -445,43 +445,46 @@ class ContainerSpec extends Specification {
         expect:
         result.size() == 1
         result[0].label == 'unwrap'
-        result[0].partial
+        !result[0].partial
         result[0].childScope.empty
-        result[0].weight == Weights.CONTAINER
+        result[0].weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
         ctx.isSameType(result[0].ports[0].type, optionalOfString)
         result[0].ports[0].selector == Port.Selector.BY_TYPE
         result[0].ports[0].onMiss == Port.OnMiss.DECLINE
         ctx.isSameType(result[0].outputType, STRING)
         result[0].outputNullness == Nullability.NULLABLE
 
-        and: 'the snippet renders over the single incoming wrapper, under the demanded nullness'
+        and: 'the snippet renders over the single incoming wrapper'
         CodeBlock.of('$L\n', result[0].codegen.render(singleInput(CodeBlock.of('$N', 'box'))))
                 .toString() == 'box.orElse(null)\n'
     }
 
-    // The demanded nullness reaches the snippet, so the same container renders orElseThrow() for a NON_NULL target.
-    def 'unwrapInto renders the snippet under a non-null demanded nullness'() {
+    def 'unwrapInto of a #nullness target has #size specs, because the result can be null'() {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper().unwrapInto(STRING, demand(STRING, Nullability.NON_NULL), ctx, specs)
+        new TestWrapper().unwrapInto(STRING, demand(STRING, nullness), ctx, specs)
         def result = specs.build().toList()
 
         then:
         0 * _
 
         expect:
-        result.size() == 1
-        result[0].outputNullness == Nullability.NON_NULL
-        CodeBlock.of('$L\n', result[0].codegen.render(singleInput(CodeBlock.of('$N', 'box'))))
-                .toString() == 'box.orElseThrow()\n'
+        result.size() == size
+        result.every { it.outputNullness == Nullability.NULLABLE }
+
+        where:
+        nullness             | size
+        Nullability.NON_NULL | 0
+        Nullability.UNKNOWN  | 1
+        Nullability.NULLABLE | 1
     }
 
     def 'unwrapInto emits nothing when unwrap is not supplied'() {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestSeq().unwrapInto(STRING, demand(STRING), ctx, specs)
+        new TestSeq().unwrapInto(STRING, demand(STRING, Nullability.NULLABLE), ctx, specs)
 
         then:
         0 * _
@@ -495,7 +498,7 @@ class ContainerSpec extends Specification {
         def intType = FakeType.marker(TypeKind.INT)
 
         when:
-        new TestWrapper().unwrapInto(intType, demand(intType), ctx, specs)
+        new TestWrapper().unwrapInto(intType, demand(intType, Nullability.NULLABLE), ctx, specs)
 
         then:
         0 * _
@@ -664,7 +667,7 @@ class ContainerSpec extends Specification {
                 targetNullness  : { nullness },
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
-                bindingName     : { '' },
+                declaredTarget  : { Optional.empty() },
                 nullnessOf      : { TypeMirror t, Element s -> Nullability.NON_NULL },
         ] as ProduceDemand
     }
@@ -730,12 +733,8 @@ class ContainerSpec extends Specification {
         }
 
         @Override
-        Optional<UnwrapSnippet> unwrap() {
-            Optional.of({ wrapper, targetNullability ->
-                targetNullability == Nullability.NULLABLE
-                        ? CodeBlock.of('$L.orElse(null)', wrapper)
-                        : CodeBlock.of('$L.orElseThrow()', wrapper)
-            } as UnwrapSnippet)
+        Optional<UnarySnippet> unwrap() {
+            Optional.of({ wrapper -> CodeBlock.of('$L.orElse(null)', wrapper) } as UnarySnippet)
         }
 
         @Override

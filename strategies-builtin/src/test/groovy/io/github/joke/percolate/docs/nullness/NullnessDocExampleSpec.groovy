@@ -4,43 +4,63 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 /**
- * Backs the manual's Defaults & nullness chapter. {@code OrderMapper} is real source compiled by the
- * ordinary {@code compileTestJava} task through the real starter — no compile-testing. Witnesses the
- * {@code NULLABLE -> NON_NULL} crossing guard: a {@code @Nullable}-declared source with no {@code defaultValue}
- * is guarded by a {@code requireNonNull} check naming the target slot. {@code ShipmentMapper} witnesses the same rule for
- * the result of a conversion method.
+ * Backs the manual's Defaults & nullness chapter. {@code OrderMapper} is real source compiled by the ordinary
+ * {@code compileTestJava} task through the real starter — no compile-testing. It has one binding for each solution of a
+ * source that can be null: a nullable target, a default, and a method that accepts null. {@code ShipmentMapper} has the
+ * same rule for the result of a conversion method.
  */
 @Tag('integration')
 class NullnessDocExampleSpec extends Specification {
 
     OrderMapper mapper = new OrderMapperImpl()
+    ShipmentMapper shipments = new ShipmentMapperImpl()
 
-    def 'a present trackingCode flows through unguarded'() {
+    def 'present values are converted'() {
         when:
-        def trackingCode = mapper.map(new OrderForm('ABC123')).trackingCode
+        def order = mapper.map(new OrderForm('ABC123', 'shop', 9))
 
         then:
         0 * _
 
         expect:
-        trackingCode == 'ABC123'
+        verifyAll(order) {
+            trackingCode.value == 'ABC123'
+            channel == 'shop'
+            priority == Priority.HIGH
+        }
     }
 
-    def 'an absent trackingCode throws, naming the slot in the message'() {
+    def 'null passes the conversion, gives the default, or reaches the method that accepts it'() {
         when:
-        mapper.map(new OrderForm(null))
+        def order = mapper.map(new OrderForm(null, null, null))
 
         then:
-        def error = thrown(NullPointerException)
         0 * _
 
         expect:
-        error.message == "source for slot 'trackingCode' is null but target is non-null"
+        verifyAll(order) {
+            trackingCode == null
+            channel == 'web'
+            priority == Priority.NORMAL
+        }
     }
 
-    def 'a found carrier is mapped, and the list leaves out the unknown one'() {
-        ShipmentMapper shipments = new ShipmentMapperImpl()
+    def 'a null conversion result stays null, gives an empty Optional, or gives the default'() {
+        when:
+        def shipment = shipments.map(form('none', 2))
 
+        then:
+        0 * _
+
+        expect:
+        verifyAll(shipment) {
+            carrier == null
+            nextCarrier.empty
+            status == 'UNKNOWN'
+        }
+    }
+
+    def 'a list that permits null keeps each element'() {
         when:
         def shipment = shipments.map(form('DHL', 1))
 
@@ -50,41 +70,14 @@ class NullnessDocExampleSpec extends Specification {
         expect:
         verifyAll(shipment) {
             carrier.name == 'DHL'
-            previousCarrier == null
+            nextCarrier.get().name == 'DHL'
             status == 'SENT'
-            carriers*.name == ['DHL']
+            carriers*.name == ['DHL', null]
         }
     }
 
-    def 'a null status result gives the default'() {
-        ShipmentMapper shipments = new ShipmentMapperImpl()
-
-        when:
-        def shipment = shipments.map(form('DHL', 2))
-
-        then:
-        0 * _
-
-        expect:
-        shipment.status == 'UNKNOWN'
-    }
-
-    def 'an unknown carrier throws, naming the slot in the message'() {
-        ShipmentMapper shipments = new ShipmentMapperImpl()
-
-        when:
-        shipments.map(form('none', 1))
-
-        then:
-        def error = thrown(NullPointerException)
-        0 * _
-
-        expect:
-        error.message == "source for slot 'carrier' is null but target is non-null"
-    }
-
     private ShipmentForm form(final String carrier, final int status) {
-        def unknown = new CarrierCode('none')
-        new ShipmentForm(new CarrierCode(carrier), unknown, new StatusCode(status), [new CarrierCode('DHL'), unknown])
+        def code = new CarrierCode(carrier)
+        new ShipmentForm(code, code, new StatusCode(status), [new CarrierCode('DHL'), new CarrierCode('none')])
     }
 }

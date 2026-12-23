@@ -23,7 +23,7 @@ final class ImplicitSource {
     // Empty if a directive binds the return value, for example to a constant, or if the author must name the source.
     @VisibleForTesting
     Optional<InputDecl> of(final Scope scope) {
-        if (goalSpecs.getOrDefault(scope, GoalSpec.empty()).isReturnValueBound()) {
+        if (goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty()).isReturnValueBound()) {
             return Optional.empty();
         }
         final var inputs = localInputs(scope);

@@ -3,6 +3,7 @@ package io.github.joke.percolate.docs.nullness;
 import io.github.joke.percolate.Map;
 import io.github.joke.percolate.Mapper;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 // tag::mapper[]
@@ -10,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 public interface ShipmentMapper {
 
     @Map(target = "carrier", source = "form.carrierCode")
-    @Map(target = "previousCarrier", source = "form.previousCarrierCode")
+    @Map(target = "nextCarrier", source = "form.nextCarrierCode")
     @Map(target = "status", source = "form.statusCode", defaultValue = "UNKNOWN")
     @Map(target = "carriers", source = "form.carrierCodes")
     Shipment map(ShipmentForm form);
@@ -52,17 +53,17 @@ final class Carrier {
 
 final class ShipmentForm {
     private final CarrierCode carrierCode;
-    private final CarrierCode previousCarrierCode;
+    private final CarrierCode nextCarrierCode;
     private final StatusCode statusCode;
     private final List<CarrierCode> carrierCodes;
 
     ShipmentForm(
             CarrierCode carrierCode,
-            CarrierCode previousCarrierCode,
+            CarrierCode nextCarrierCode,
             StatusCode statusCode,
             List<CarrierCode> carrierCodes) {
         this.carrierCode = carrierCode;
-        this.previousCarrierCode = previousCarrierCode;
+        this.nextCarrierCode = nextCarrierCode;
         this.statusCode = statusCode;
         this.carrierCodes = carrierCodes;
     }
@@ -71,8 +72,8 @@ final class ShipmentForm {
         return carrierCode;
     }
 
-    public CarrierCode getPreviousCarrierCode() {
-        return previousCarrierCode;
+    public CarrierCode getNextCarrierCode() {
+        return nextCarrierCode;
     }
 
     public StatusCode getStatusCode() {
@@ -85,31 +86,32 @@ final class ShipmentForm {
 }
 
 final class Shipment {
-    private final Carrier carrier;
-    private final @Nullable Carrier previousCarrier;
+    private final @Nullable Carrier carrier;
+    private final Optional<Carrier> nextCarrier;
     private final String status;
-    private final List<Carrier> carriers;
+    private final List<@Nullable Carrier> carriers;
 
-    Shipment(Carrier carrier, @Nullable Carrier previousCarrier, String status, List<Carrier> carriers) {
+    Shipment(
+            @Nullable Carrier carrier, Optional<Carrier> nextCarrier, String status, List<@Nullable Carrier> carriers) {
         this.carrier = carrier;
-        this.previousCarrier = previousCarrier;
+        this.nextCarrier = nextCarrier;
         this.status = status;
         this.carriers = carriers;
     }
 
-    public Carrier getCarrier() {
+    public @Nullable Carrier getCarrier() {
         return carrier;
     }
 
-    public @Nullable Carrier getPreviousCarrier() {
-        return previousCarrier;
+    public Optional<Carrier> getNextCarrier() {
+        return nextCarrier;
     }
 
     public String getStatus() {
         return status;
     }
 
-    public List<Carrier> getCarriers() {
+    public List<@Nullable Carrier> getCarriers() {
         return carriers;
     }
 }

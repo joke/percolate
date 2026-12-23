@@ -4,15 +4,19 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.type.TypeMirror
+
 @Tag('unit')
 class IncomingValuesImplSpec extends Specification {
+
+    HoistPlan names = Mock()
 
     def 'byName returns the correct CodeBlock for a known slot name'() {
         def cb1 = CodeBlock.of('firstNameValue')
         def cb2 = CodeBlock.of('lastNameValue')
         def incoming = new IncomingValuesImpl(
                 List.of(cb1, cb2),
-                Map.of('firstName', cb1, 'lastName', cb2))
+                Map.of('firstName', cb1, 'lastName', cb2), Map.of(), names)
 
         when:
         def result = incoming.byName('firstName')
@@ -29,7 +33,7 @@ class IncomingValuesImplSpec extends Specification {
         def cb2 = CodeBlock.of('second')
         def incoming = new IncomingValuesImpl(
                 List.of(cb1, cb2),
-                Map.of())
+                Map.of(), Map.of(), names)
 
         when:
         def result0 = incoming.byGroupPosition(0)
@@ -45,7 +49,7 @@ class IncomingValuesImplSpec extends Specification {
 
     def 'single() returns the only positional entry when list has size 1'() {
         def cb = CodeBlock.of('onlyValue')
-        def incoming = new IncomingValuesImpl(List.of(cb), Map.of())
+        def incoming = new IncomingValuesImpl(List.of(cb), Map.of(), Map.of(), names)
 
         when:
         def result = incoming.single()
@@ -58,7 +62,7 @@ class IncomingValuesImplSpec extends Specification {
     }
 
     def 'single() throws when list is empty'() {
-        def incoming = new IncomingValuesImpl(List.of(), Map.of())
+        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of(), names)
 
         when:
         incoming.single()
@@ -71,7 +75,7 @@ class IncomingValuesImplSpec extends Specification {
     def 'single() throws when list has more than one entry'() {
         def cb1 = CodeBlock.of('first')
         def cb2 = CodeBlock.of('second')
-        def incoming = new IncomingValuesImpl(List.of(cb1, cb2), Map.of())
+        def incoming = new IncomingValuesImpl(List.of(cb1, cb2), Map.of(), Map.of(), names)
 
         when:
         incoming.single()
@@ -84,7 +88,7 @@ class IncomingValuesImplSpec extends Specification {
     def 'byName throws for unknown slot name'() {
         def incoming = new IncomingValuesImpl(
                 List.of(CodeBlock.of('x')),
-                Map.of())
+                Map.of(), Map.of(), names)
 
         when:
         incoming.byName('unknown')
@@ -96,7 +100,7 @@ class IncomingValuesImplSpec extends Specification {
 
     def 'member returns the correct CodeBlock for a known dedup key'() {
         def member = CodeBlock.of('FORMATTER')
-        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of('fmt-yyyy-MM-dd', member))
+        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of('fmt-yyyy-MM-dd', member), names)
 
         when:
         def result = incoming.member('fmt-yyyy-MM-dd')
@@ -109,7 +113,7 @@ class IncomingValuesImplSpec extends Specification {
     }
 
     def 'member throws for an unregistered dedup key'() {
-        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of())
+        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of(), names)
 
         when:
         incoming.member('unknown')
@@ -119,16 +123,18 @@ class IncomingValuesImplSpec extends Specification {
         0 * _
     }
 
-    def 'of() creates an IncomingValues with a single entry'() {
-        def cb = CodeBlock.of('singleValue')
+    def 'lambdaName allocates the name in the method that is generated'() {
+        TypeMirror type = Mock()
+        def incoming = new IncomingValuesImpl(List.of(), Map.of(), Map.of(), names)
 
         when:
-        def incoming = IncomingValuesImpl.of(cb)
+        def name = incoming.lambdaName(type)
 
         then:
+        1 * names.lambdaName(type) >> 'address_'
         0 * _
 
         expect:
-        incoming.single() == cb
+        name == 'address_'
     }
 }

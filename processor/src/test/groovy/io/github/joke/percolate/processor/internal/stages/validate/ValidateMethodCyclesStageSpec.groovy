@@ -332,7 +332,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
     }
 
     private Operation mapping(final Scope scope, final Location source) {
-        def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL)
+        def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL, false)
         graph.apply(new AddOperation('map', codegen(), 1, false, [new PortBinding(port(), value(scope, source))],
                 value(scope, root()), Optional.of(child), [] as Set, [], Optional.empty()))
     }

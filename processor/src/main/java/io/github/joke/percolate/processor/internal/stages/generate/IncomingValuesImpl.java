@@ -4,7 +4,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.IncomingValues;
 import java.util.List;
 import java.util.Map;
-import org.jetbrains.annotations.VisibleForTesting;
+import javax.lang.model.type.TypeMirror;
 
 final class IncomingValuesImpl implements IncomingValues {
 
@@ -13,18 +13,17 @@ final class IncomingValuesImpl implements IncomingValues {
     private final List<CodeBlock> positional;
     private final Map<String, CodeBlock> nameMap;
     private final Map<String, CodeBlock> memberMap;
-
-    IncomingValuesImpl(final List<CodeBlock> positional, final Map<String, CodeBlock> nameMap) {
-        this(positional, nameMap, Map.of());
-    }
+    private final HoistPlan names;
 
     IncomingValuesImpl(
             final List<CodeBlock> positional,
             final Map<String, CodeBlock> nameMap,
-            final Map<String, CodeBlock> memberMap) {
+            final Map<String, CodeBlock> memberMap,
+            final HoistPlan names) {
         this.positional = List.copyOf(positional);
         this.nameMap = Map.copyOf(nameMap);
         this.memberMap = Map.copyOf(memberMap);
+        this.names = names;
     }
 
     @Override
@@ -62,8 +61,8 @@ final class IncomingValuesImpl implements IncomingValues {
         return result;
     }
 
-    @VisibleForTesting
-    static IncomingValues of(final CodeBlock singleValue) {
-        return new IncomingValuesImpl(List.of(singleValue), Map.of());
+    @Override
+    public String lambdaName(final TypeMirror type) {
+        return names.lambdaName(type);
     }
 }

@@ -2,6 +2,8 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.AccessPath;
 import io.github.joke.percolate.processor.internal.graph.AddValue;
+import io.github.joke.percolate.processor.internal.graph.ChildScope;
+import io.github.joke.percolate.processor.internal.graph.ElementLocation;
 import io.github.joke.percolate.processor.internal.graph.InputDecl;
 import io.github.joke.percolate.processor.internal.graph.Location;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
@@ -74,10 +76,24 @@ final class SelfCallConstraint implements Constraint {
                 parameterRootLocations(((MethodScope) scope).getMethod().getMethod());
         return boundPorts.stream()
                 .filter(bound -> bound.getPort().getSelector() != BY_NAME)
-                .filter(bound -> isWholeParameter(((AddValue) bound.getValueIdentity()).getLocation(), parameterRoots))
+                .filter(bound -> isWholeParameter(sourceLocation((AddValue) bound.getValueIdentity()), parameterRoots))
                 .findFirst()
                 .map(bound -> new Offer.Refusal(
                         none(), message(candidate, sourceType(bound.getPort().getType()))));
+    }
+
+    // Where value comes from: the element of a child with the binding of its owner is the source of that owner.
+    @VisibleForTesting
+    Location sourceLocation(final AddValue value) {
+        if (!(value.getLocation() instanceof ElementLocation) || !(value.getScope() instanceof ChildScope)) {
+            return value.getLocation();
+        }
+        final var child = (ChildScope) value.getScope();
+        if (child.getElementInput().getLocation().equals(value.getLocation())) {
+            return child.getOwnerSource().map(this::sourceLocation).orElseGet(value::getLocation);
+        }
+        return sourceLocation(
+                new AddValue(child.parent().orElseThrow(), value.getLocation(), value.getType(), value.getNullness()));
     }
 
     @VisibleForTesting

@@ -20,6 +20,7 @@ class SelfCallSpec extends Specification {
             'import java.util.List;',
             'import java.util.Optional;',
             'import org.jspecify.annotations.NullMarked;',
+            'import org.jspecify.annotations.Nullable;',
             '@NullMarked',
             'public final class Types {',
             '    public static final class A {}',
@@ -31,7 +32,7 @@ class SelfCallSpec extends Specification {
             '    }',
             '    public static final class NextView { public NextView(NextView next) {} }',
             '    public static final class ChildrenView { public ChildrenView(List<ChildrenView> children) {} }',
-            '    public static final class OtherView { public OtherView(OtherView other) {} }',
+            '    public static final class OtherView { public OtherView(@Nullable OtherView other) {} }',
             '}')
 
     def 'a list without a conversion of its elements is an error that names the missing conversion'() {
@@ -49,7 +50,7 @@ class SelfCallSpec extends Specification {
     def 'a conversion of the unwrapped element is used instead of a self-call'() {
         when:
         Compilation compilation = compile(
-                'List<B> map(List<Optional<A>> source);',
+                'List<@Nullable B> map(List<Optional<A>> source);',
                 'default B conv(A a) { return new B(); }')
 
         then:
@@ -80,7 +81,7 @@ class SelfCallSpec extends Specification {
         source     | view           | call
         'next'     | 'NextView'     | 'this.map(node.getNext())'
         'children' | 'ChildrenView' | 'node.getChildren().stream()'
-        'other'    | 'OtherView'    | 'this.map(node.getOther().orElseThrow())'
+        'other'    | 'OtherView'    | 'node.getOther().map(node_ -> this.map(node_)).orElse(null)'
     }
 
     def 'recursion passes an ambient value on'() {
@@ -139,6 +140,7 @@ class SelfCallSpec extends Specification {
                 'import java.util.List;',
                 'import java.util.Optional;',
                 'import org.jspecify.annotations.NullMarked;',
+                'import org.jspecify.annotations.Nullable;',
                 '@NullMarked',
                 '@Mapper',
                 'public interface M {',

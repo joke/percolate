@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ChildScope
 import io.github.joke.percolate.processor.internal.graph.InputDecl
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
@@ -10,6 +11,7 @@ import io.github.joke.percolate.processor.internal.graph.PortBinding
 import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.Value
+import io.github.joke.percolate.processor.internal.graph.Visibility
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Directive
@@ -41,6 +43,28 @@ class SourcePathDescenderSpec extends Specification {
     MapperGraph graph = Mock()
     Applier applier = Mock()
     OperationLander operationLander = Mock()
+
+    // ---- element: the source of a child with the binding of its owner -------------------------------------------
+
+    def 'element materialises the element input of the child'() {
+        def descender = new SourcePathDescender(
+                strategies, resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator())
+        ChildScope child = Mock()
+        TypeMirror type = Mock()
+        Location location = Mock()
+        Value landed = Mock()
+
+        when:
+        def result = descender.element(child)
+
+        then:
+        1 * child.elementInput >> new InputDecl(location, type, Nullability.NON_NULL, 'u', Visibility.LOCAL)
+        1 * applier.apply(graph, new AddValue(child, location, type, Nullability.NON_NULL)) >> landed
+        0 * _
+
+        expect:
+        result.is(landed)
+    }
 
     // ---- pinnedSource: forward descent from the scope-input root, isolated via Spy from its siblings ------------
 

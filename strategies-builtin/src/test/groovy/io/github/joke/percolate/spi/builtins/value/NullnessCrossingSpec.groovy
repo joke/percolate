@@ -1,12 +1,14 @@
 package io.github.joke.percolate.spi.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.DeclaredSource
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.ProduceDemand
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
@@ -22,7 +24,7 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * {@link NullnessCrossing} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): the guard/coalesce over-emission is driven entirely by stubbed seam
+ * {@code cutover-strategies-to-mock-seam}): the refusal and the coalesce over-emission are driven entirely by stubbed seam
  * questions over opaque {@link TypeMirror} tokens; {@link io.github.joke.percolate.spi.LiteralCoercion} (a
  * production {@code spi} class, unchanged) still reads the target's raw {@code getKind()}/{@code asElement()}, which
  * are stubbed directly since they are not {@code ResolveCtx} seam questions. No javac.
@@ -33,49 +35,161 @@ class NullnessCrossingSpec extends Specification {
     ResolveCtx ctx = Mock()
     NullnessCrossing crossing = new NullnessCrossing()
 
-    def 'emits a partial requireNonNull for a non-null reference-scalar demand'() {
+    def 'a source that can be absent refuses a target without a default'() {
         DeclaredType stringType = Mock()
+        TypeMirror sourceType = Mock()
 
         when:
-        def specs = crossing.expand(Demands.crossing(stringType, 'name'), ctx)*.spec
-        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
+        def offers = crossing.expand(
+                Demands.withSource(stringType, Nullability.NON_NULL, sourceType, Nullability.NULLABLE), ctx).toList()
+        def refusal = offers[0]
 
         then:
-        1 * ctx.isDeclared(stringType) >> true
+        1 * ctx.isOptional(stringType) >> false
+        1 * ctx.isStream(stringType) >> false
         0 * _
 
         expect:
-        specs*.label == ['requireNonNull']
-        def spec = specs[0]
-        spec.partial
-        spec.weight == Weights.NOOP
-        spec.childScope.empty
-        spec.codegen instanceof OperationCodegen
-        spec.ports[0].type.is(stringType)
-        spec.ports[0].nullness == Nullability.NULLABLE
-        spec.ports[0].selector == Port.Selector.BY_TYPE && spec.ports[0].onMiss == Port.OnMiss.MINT
-        spec.outputType.is(stringType)
-        spec.outputNullness == Nullability.NON_NULL
-
-        and: 'the rendered guard names the slot in its message (design D7 repatriation of NullnessCrossingEndToEndSpec)'
-        rendered.contains('requireNonNull')
-        rendered.contains("source for slot 'name' is null but target is non-null")
+        offers.size() == 1
+        refusal instanceof Offer.Refusal
+        refusal.subject.is(Subjects.none())
+        refusal.message == crossing.message("the target 'slot'", true)
     }
 
-    def 'a nullable demand needs no crossing'() {
-        DeclaredType stringType = Mock()
+    def 'a #targetNullness target has a contradiction with a source that can be absent: #present'() {
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+        def demand = Demands.withSource(type, targetNullness, sourceType, Nullability.NULLABLE)
 
         when:
-        def specs = crossing.expand(Demands.forTarget(stringType, Nullability.NULLABLE), ctx).toList()
+        def refusal = crossing.contradiction(demand, ctx)
+
+        then:
+        (0..1) * ctx.isOptional(type) >> false
+        (0..1) * ctx.isStream(type) >> false
+        0 * _
+
+        expect:
+        refusal.present == present
+
+        where:
+        targetNullness       | present
+        Nullability.NON_NULL | true
+        Nullability.UNKNOWN  | true
+        Nullability.NULLABLE | false
+    }
+
+    def 'an Optional source that can be empty gets a message for an Optional'() {
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+
+        when:
+        def refusal = crossing.contradiction(
+                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NON_NULL), ctx)
+
+        then:
+        1 * ctx.isOptional(type) >> false
+        1 * ctx.isStream(type) >> false
+        1 * ctx.isOptional(sourceType) >> true
+        0 * _
+
+        expect:
+        refusal.get().message == crossing.message("the target 'slot'", false)
+    }
+
+    def 'a source that is always present is no contradiction'() {
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+
+        when:
+        def refusal = crossing.contradiction(
+                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NON_NULL), ctx)
+
+        then:
+        1 * ctx.isOptional(type) >> false
+        1 * ctx.isStream(type) >> false
+        1 * ctx.isOptional(sourceType) >> false
+        0 * _
+
+        expect:
+        refusal.empty
+    }
+
+    def 'an #kind target accepts each source, because it can be empty'() {
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+
+        when:
+        def refusal = crossing.contradiction(
+                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NULLABLE), ctx)
+
+        then:
+        1 * ctx.isOptional(type) >> optional
+        (0..1) * ctx.isStream(type) >> !optional
+        0 * _
+
+        expect:
+        refusal.empty
+
+        where:
+        kind       | optional
+        'Optional' | true
+        'Stream'   | false
+    }
+
+    def 'a demand without a declared source has no contradiction'() {
+        TypeMirror type = Mock()
+
+        when:
+        def refusal = crossing.contradiction(Demands.crossing(type, "the target 'name'"), ctx)
+
+        then:
+        1 * ctx.isOptional(type) >> false
+        1 * ctx.isStream(type) >> false
+        0 * _
+
+        expect:
+        refusal.empty
+    }
+
+    def 'an intermediate value has no contradiction, because the author did not declare it'() {
+        TypeMirror type = Mock()
+        ProduceDemand demand = Mock()
+
+        when:
+        def refusal = crossing.contradiction(demand, ctx)
+
+        then:
+        1 * demand.targetType() >> type
+        1 * demand.targetNullness() >> Nullability.NON_NULL
+        1 * ctx.isOptional(type) >> false
+        1 * ctx.isStream(type) >> false
+        1 * demand.source() >> Optional.of(new DeclaredSource(type, Nullability.NULLABLE))
+        1 * demand.declaredTarget() >> Optional.empty()
+        0 * _
+
+        expect:
+        refusal.empty
+    }
+
+    def 'the message for a source that can be #absent names the target and three solutions'() {
+        when:
+        def message = crossing.message("the target 'name' in map(X)", isNullable)
 
         then:
         0 * _
 
         expect:
-        specs.empty
+        message == "the source of the target 'name' in map(X) can be ${absent}, but the target is not @Nullable. Make" +
+                " the target @Nullable, declare a defaultValue in @Map, or add a method ${method}"
+
+        where:
+        isNullable | absent  | method
+        true       | 'null'  | 'that accepts null'
+        false      | 'empty' | 'with an Optional parameter'
     }
 
-    def 'a default over-emits a total scalar coalesce and the Optional coalesce alongside the partial requireNonNull'() {
+    def 'a default over-emits a total scalar coalesce and the Optional coalesce'() {
         DeclaredType stringType = Mock()
         TypeElement stringElement = Mock()
         TypeElement optionalElement = Mock()
@@ -85,12 +199,11 @@ class NullnessCrossingSpec extends Specification {
         def specs = crossing.expand(Demands.crossing(stringType, 'name', 'unknown'), ctx)*.spec
         def scalar = specs.find { !it.partial && it.ports[0].type.is(stringType) }
         def optional = specs.find { !it.partial && it.ports[0].type.is(optionalOfString) }
-        def guardRendered = specs.find { it.partial }.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
         def scalarRendered = scalar.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
         def optionalRendered = CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
 
         then:
-        2 * ctx.isDeclared(stringType) >> true
+        1 * ctx.isDeclared(stringType) >> true
         2 * stringType.kind >> TypeKind.DECLARED
         1 * stringType.asElement() >> stringElement
         1 * stringElement.qualifiedName >> nameOf('java.lang.String')
@@ -112,16 +225,10 @@ class NullnessCrossingSpec extends Specification {
         optional.ports[0].nullness == Nullability.NON_NULL
         optional.outputType.is(stringType)
 
-        and: 'the partial requireNonNull is also offered (totality picks coalesce in extraction)'
-        specs.any { it.partial }
-
-        and: 'each coalesce reads the argument, which owns the declared source, and the guard reads the target'
-        specs*.label == ['requireNonNull', 'coalesce', 'coalesce']
-        specs*.ports*.first()*.name == ['value', Port.ARGUMENT, Port.ARGUMENT]
-        specs*.ports*.first()*.subTarget == [false, true, true]
-
-        and: 'the guard names the demand\'s binding slot, and both coalesces consume the declared default'
-        guardRendered == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
+        and: 'each coalesce reads the argument, which owns the declared source, and consumes the declared default'
+        specs*.label == ['coalesce', 'coalesce']
+        specs*.ports*.first()*.name == [Port.ARGUMENT, Port.ARGUMENT]
+        specs*.ports*.first()*.subTarget == [true, true]
         scalar.consumed == [DirectiveInput.scalar('defaultValue', 'unknown', Subjects.none())] as Set
         optional.consumed == scalar.consumed
 
@@ -130,8 +237,7 @@ class NullnessCrossingSpec extends Specification {
         optionalRendered == 'box.orElse("unknown")\n'
     }
 
-    // A nullable target still uses its declared fallback; only the requireNonNull guard is tied to NON_NULL.
-    def 'a nullable demand with a declared default coalesces without any guard'() {
+    def 'a nullable demand with a declared default coalesces too'() {
         DeclaredType stringType = Mock()
         TypeElement stringElement = Mock()
         TypeElement optionalElement = Mock()
@@ -170,7 +276,7 @@ class NullnessCrossingSpec extends Specification {
         2 * integerType.kind >> TypeKind.DECLARED
         1 * integerType.asElement() >> integerElement
         1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        2 * ctx.isDeclared(integerType) >> true
+        1 * ctx.isDeclared(integerType) >> true
         1 * ctx.isReferenceType(integerType) >> true
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * ctx.declaredType(optionalElement, integerType) >> optionalOfInteger
@@ -190,7 +296,7 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         1 * intType.kind >> TypeKind.INT
-        2 * ctx.isDeclared(intType) >> false
+        1 * ctx.isDeclared(intType) >> false
         1 * ctx.isReferenceType(intType) >> false
         0 * _
 
@@ -198,7 +304,7 @@ class NullnessCrossingSpec extends Specification {
         specs.empty
     }
 
-    def 'an uncoercible default refuses the whole demand, dropping the partial guard'() {
+    def 'an uncoercible default refuses the whole demand'() {
         DeclaredType integerType = Mock()
         TypeElement integerElement = Mock()
 
@@ -213,7 +319,7 @@ class NullnessCrossingSpec extends Specification {
         1 * ctx.simpleName(integerType) >> 'Integer'
         0 * _
 
-        expect: 'a single refusal is emitted — no partial requireNonNull guard survives (design D1)'
+        expect: 'a single refusal is emitted'
         offers.size() == 1
         refusal instanceof Offer.Refusal
         refusal.subject.is(Subjects.none())
@@ -261,60 +367,6 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         specs.empty
-    }
-
-    def 'requireNonNullGuard is empty for a #nullness target'() {
-        DeclaredType stringType = Mock()
-
-        when:
-        def specs = crossing.requireNonNullGuard(Demands.forTarget(stringType, nullness), ctx).toList()
-
-        then:
-        0 * _
-
-        expect:
-        specs.empty
-
-        where:
-        nullness << [Nullability.NULLABLE, Nullability.UNKNOWN]
-    }
-
-    def 'requireNonNullGuard of a non-null target has #size specs if the type is declared: #declared'() {
-        TypeMirror type = Mock()
-
-        when:
-        def specs = crossing.requireNonNullGuard(Demands.forTarget(type), ctx).toList()
-
-        then:
-        1 * ctx.isDeclared(type) >> declared
-        0 * _
-
-        expect:
-        specs.size() == size
-
-        where:
-        declared | size
-        true     | 1
-        false    | 0
-    }
-
-    def 'requireNonNull builds a partial NOOP spec whose message names the slot'() {
-        DeclaredType stringType = Mock()
-
-        when:
-        def spec = crossing.requireNonNull(stringType, 'name')
-        def rendered = spec.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-
-        then:
-        0 * _
-
-        expect:
-        spec.partial
-        spec.ports == [Port.byType('value', stringType, Nullability.NULLABLE)]
-        spec.weight == Weights.NOOP
-        spec.outputType.is(stringType)
-        spec.outputNullness == Nullability.NON_NULL
-        rendered == 'java.util.Objects.requireNonNull(src, "source for slot \'name\' is null but target is non-null")'
     }
 
     def 'coalesceSpec builds a total NOOP spec over the given port'() {

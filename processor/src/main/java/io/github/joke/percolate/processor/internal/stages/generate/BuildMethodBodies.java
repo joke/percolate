@@ -7,9 +7,11 @@ import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.graph.ChildScope;
 import io.github.joke.percolate.processor.internal.graph.ElementLocation;
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
+import io.github.joke.percolate.processor.internal.graph.Location;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.graph.Operation;
+import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.SourceLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -30,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Composes each abstract method body by walking the ExtractedPlan from the method's return-root Value (design
@@ -114,7 +117,7 @@ public final class BuildMethodBodies {
         private final BodyRenderContextFactory bodyRenderContextFactory;
 
         @SuppressWarnings({"PMD.UseConcurrentHashMap", "IdentityHashMapUsage"})
-        private final Map<Value, CodeBlock> lambdaVars = new IdentityHashMap<>();
+        private final Map<Scope, CodeBlock> lambdaVars = new IdentityHashMap<>();
 
         // Every parameter is per-render state the Walk reads directly. It sat one over PMD's ceiling until the
         // switch.style option moved onto the generic ResolveCtx.option(…) seam and took a parameter with it.
@@ -145,8 +148,7 @@ public final class BuildMethodBodies {
         // return <return-root expression>;.
         @VisibleForTesting
         CodeBlock renderMethodBody(final Value root) {
-            final var bodyRendered = bodyRenderContextFactory.renderIfBodyCodegen(
-                    graph, plan.chosenProducer(root), this::renderOperand, memberPlan, resolveCtx, sourceVersion);
+            final var bodyRendered = renderIfBodyCodegen(root);
             if (bodyRendered.isPresent()) {
                 return bodyRendered.get();
             }
@@ -157,22 +159,47 @@ public final class BuildMethodBodies {
             return builder.addStatement("return $L", renderInline(root)).build();
         }
 
+        // The complete body that the chosen producer of root renders, or empty when it renders an expression.
+        @VisibleForTesting
+        Optional<CodeBlock> renderIfBodyCodegen(final Value root) {
+            return bodyRenderContextFactory.renderIfBodyCodegen(
+                    graph,
+                    plan.chosenProducer(root),
+                    this::renderOperand,
+                    memberPlan,
+                    hoist,
+                    resolveCtx,
+                    sourceVersion);
+        }
+
+        // statements as a block lambda body. A lambda body stands inside a statement, and JavaPoet does not nest
+        // statements: $] suspends the outer one and $[ resumes it.
+        @VisibleForTesting
+        CodeBlock block(final CodeBlock statements) {
+            return CodeBlock.builder()
+                    .add("{\n$>$]")
+                    .add(statements)
+                    .add("$[$<}")
+                    .build();
+        }
+
         // A child (lambda) scope body: the inline expression when it hoists nothing (an expression lambda stays terse),
         // otherwise a {@code { <decls>; return <expr>; }} block (a block lambda).
         @VisibleForTesting
         CodeBlock renderScopeBody(final Value root) {
+            final var bodyRendered = renderIfBodyCodegen(root);
+            if (bodyRendered.isPresent()) {
+                return block(bodyRendered.get());
+            }
             final var hoistedHere = hoistedInScope(root);
             if (hoistedHere.isEmpty()) {
                 return renderInline(root);
             }
-            final var builder = CodeBlock.builder().add("{\n").indent();
+            final var builder = CodeBlock.builder();
             for (final var value : hoistedHere) {
                 emitLocal(builder, value);
             }
-            return builder.addStatement("return $L", renderInline(root))
-                    .unindent()
-                    .add("}")
-                    .build();
+            return block(builder.addStatement("return $L", renderInline(root)).build());
         }
 
         // Emit one hoisted local: [final] <Type|var> <name> = <expr>; per the configured LocalStyle.
@@ -227,7 +254,7 @@ public final class BuildMethodBodies {
                     .forEach(
                             request -> members.put(request.getDedupKey(), memberPlan.reference(request.getDedupKey())));
             return ((OperationCodegen) operation.getCodegen())
-                    .render(new IncomingValuesImpl(positional, byName, members));
+                    .render(new IncomingValuesImpl(positional, byName, members, hoist));
         }
 
         @VisibleForTesting
@@ -238,27 +265,28 @@ public final class BuildMethodBodies {
                     .orElseThrow(() -> new IllegalStateException("container mapping has no source port"));
             final var child = operation.getChildScope().orElseThrow();
             final var var = hoist.lambdaName(child.getElementInput().getType());
-            materialisedElementRoot(child).ifPresent(paramRoot -> lambdaVars.put(paramRoot, CodeBlock.of("$N", var)));
+            lambdaVars.put(child, CodeBlock.of("$N", var));
             final var childBody = renderScopeBody(child.getReturnRoot());
             return ((ScopeCodegen) operation.getCodegen()).weave(sourceExpr, var, childBody);
         }
 
-        // The element param-root Value if the child plan sourced from it (lazily materialised), else empty.
-        @VisibleForTesting
-        Optional<Value> materialisedElementRoot(final ChildScope child) {
-            return graph.valuesIn(child)
-                    .filter(value -> value.getLoc() instanceof ElementLocation)
-                    .findFirst();
-        }
-
         @VisibleForTesting
         CodeBlock renderLeaf(final Value value) {
-            final var bound = lambdaVars.get(value);
-            if (bound != null) {
-                return bound;
+            if (value.getLoc() instanceof ElementLocation) {
+                return lambdaVariable(value.getScope(), value.getLoc());
             }
             return sourceSegmentRoot(value)
                     .orElseThrow(() -> new IllegalStateException("unproducible leaf Value in plan: " + value.id()));
+        }
+
+        // The lambda variable of the nearest scope that declares element: an inherited element is bound by an ancestor.
+        @VisibleForTesting
+        CodeBlock lambdaVariable(final Scope scope, final Location element) {
+            if (scope instanceof ChildScope
+                    && ((ChildScope) scope).getElementInput().getLocation().equals(element)) {
+                return requireNonNull(lambdaVars.get(scope));
+            }
+            return lambdaVariable(scope.parent().orElseThrow(), element);
         }
 
         // value's first source-path segment, rendered as a bare reference, or empty when it has none.

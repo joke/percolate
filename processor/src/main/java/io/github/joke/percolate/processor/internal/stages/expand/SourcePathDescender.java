@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.AccessPath;
 import io.github.joke.percolate.processor.internal.graph.AddValue;
+import io.github.joke.percolate.processor.internal.graph.ChildScope;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.PortBinding;
 import io.github.joke.percolate.processor.internal.graph.Scope;
@@ -55,6 +56,13 @@ final class SourcePathDescender {
         return parent;
     }
 
+    // The element LEAF of a child scope, which stands for the source of its owner.
+    @VisibleForTesting
+    Value element(final ChildScope child) {
+        final var decl = child.getElementInput();
+        return applier.apply(graph, new AddValue(child, decl.getLocation(), decl.getType(), decl.getNullness()));
+    }
+
     // The scope-input root LEAF for the path's first segment, or null when no input declares it.
     @VisibleForTesting
     @Nullable
@@ -89,9 +97,8 @@ final class SourcePathDescender {
         return child;
     }
 
-    // Accessors of one segment can have different types, but the descent continues with only one of them. This is the
-    // one
-    // with the lowest weight, and not the one that is asked first.
+    // Accessors of one segment can have different types, but the descent continues with only one of them. It is
+    // the one with the lowest weight, and not the one that is asked first.
     @VisibleForTesting
     List<OperationSpec> cheapestFirst(final List<OperationSpec> specs) {
         return specs.stream().sorted(comparingInt(OperationSpec::getWeight)).collect(toUnmodifiableList());

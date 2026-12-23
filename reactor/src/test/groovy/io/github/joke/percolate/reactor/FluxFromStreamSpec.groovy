@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.reactor.test.Demands
 import spock.lang.Specification
@@ -80,6 +81,26 @@ class FluxFromStreamSpec extends Specification {
         spec.outputNullness == Nullability.NON_NULL
         ((OperationCodegen) spec.codegen).render(singleInput(CodeBlock.of('$N', 'source'))).toString() ==
                 'reactor.core.publisher.Flux.fromStream(source)'
+    }
+
+    def 'refuses @Nullable elements for a declared target: #words'() {
+        when:
+        def offers = new FluxFromStream().expand(Demands.withNullableElements(to, words), ctx).toList()
+
+        then:
+        1 * ctx.isType(to, Reactors.FLUX) >> true
+        1 * ctx.typeArgument(to, 0) >> elementType
+        0 * _
+
+        expect:
+        offers*.message == messages
+        offers.every { it.subject == Subjects.none() }
+
+        where:
+        words        | messages
+        null         | []
+        'the target' | ['the elements of the target can be null, but a Flux cannot contain null. Remove @Nullable from' +
+                                ' the element type, and use a conversion whose result is not @Nullable']
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {

@@ -6,19 +6,15 @@ import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.graph.Visibility;
+import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ResolveCtx;
-import java.util.List;
 import java.util.Optional;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
-
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Source-binding lookup for the expansion driver (demand-driven-expansion D4): given a scope, the in-scope
 // source Value that can feed a demanded Port — the directive-pinned source of the demand, or the implicit
@@ -36,18 +32,20 @@ final class SourceCandidates {
     private final ResolveCtx resolveCtx;
     private final ImplicitSource implicitSource;
 
-    // The source types that grounding-by-match unifies a type-variable port against: the type of the declared supply of
-    // the demand, and no other. A source of a different binding, or an ambient value that a call uses, could ground a
-    // template that no route can feed, and a new element scope for each of them would never end.
+    // The declared supply of the demand, and no other: the pinned source, or the implicit source of a return root. A
+    // strategy reads it, and grounding-by-match unifies a type-variable port against its type. A source of a different
+    // binding, or an ambient value that a call uses, could ground a template that no route can feed, and a new element
+    // scope for each of them would never end.
     @VisibleForTesting
-    List<TypeMirror> sourceTypes(final Value output, final @Nullable Value pinnedSource) {
+    Optional<DeclaredSource> declaredSource(final Value output, final @Nullable Value pinnedSource) {
         if (pinnedSource != null) {
-            return List.of(pinnedSource.type());
+            return Optional.of(new DeclaredSource(pinnedSource.type(), pinnedSource.nullness()));
         }
         return output.getLoc().isReturnRoot()
-                ? implicitSource.of(output.getScope()).map(InputDecl::getType).stream()
-                        .collect(toUnmodifiableList())
-                : List.of();
+                ? implicitSource
+                        .of(output.getScope())
+                        .map(decl -> new DeclaredSource(decl.getType(), decl.getNullness()))
+                : Optional.empty();
     }
 
     // The source Value that can feed port, taken only from the declared supply of the demand (design D1 of change
@@ -64,7 +62,7 @@ final class SourceCandidates {
         return output.getLoc().isReturnRoot() ? materialiseImplicitSource(output.getScope(), port) : null;
     }
 
-    // Whether value can feed port: same type and a non-null source satisfies any nullness.
+    // Whether value can feed port: same type and a nullness that fits.
     @VisibleForTesting
     boolean matchesPort(final Value value, final Port port) {
         return matches(value.type(), value.nullness(), port);
@@ -132,10 +130,9 @@ final class SourceCandidates {
                 .findFirst();
     }
 
-    // Whether a source of (type, nullness) can feed port: same type, non-null satisfies any.
+    // Whether a source of (type, nullness) can feed port: same type and a nullness that fits.
     @VisibleForTesting
     boolean matches(final TypeMirror sourceType, final Nullability sourceNullness, final Port port) {
-        final var nullnessClash = port.getNullness() == NON_NULL && sourceNullness == NULLABLE;
-        return !nullnessClash && resolveCtx.isSameType(sourceType, port.getType());
+        return sourceNullness.fits(port.getNullness()) && resolveCtx.isSameType(sourceType, port.getType());
     }
 }

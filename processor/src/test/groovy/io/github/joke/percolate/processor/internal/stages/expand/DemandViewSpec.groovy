@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
+import io.github.joke.percolate.spi.DeclaredSource
 import io.github.joke.percolate.spi.Directive
 import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
@@ -23,21 +24,23 @@ class DemandViewSpec extends Specification {
 
     TypeMirror targetType = Mock()
     Directive directive = Mock()
+    DeclaredSource source = new DeclaredSource(targetType, Nullability.NON_NULL)
     NullabilityResolver resolver = Mock()
     Element scope = Mock()
     Scope demandScope = Mock()
 
     @Subject
-    DemandView view = new DemandView(targetType, Nullability.NULLABLE, Optional.of(directive), ['street'] as Set,
-            'street', resolver, demandScope)
+    DemandView view = new DemandView(targetType, Nullability.NULLABLE, Optional.of(source), Optional.of(directive),
+            ['street'] as Set, Optional.of("the target 'street'"), resolver, demandScope)
 
     def 'accessors return the demand fields it was built with'() {
         when:
         def type = view.targetType()
         def nullness = view.targetNullness()
+        def demandSource = view.source()
         def demandDirective = view.directive()
         def children = view.declaredChildren()
-        def binding = view.bindingName()
+        def declared = view.declaredTarget()
 
         then:
         0 * _
@@ -45,9 +48,10 @@ class DemandViewSpec extends Specification {
         expect:
         type.is(targetType)
         nullness == Nullability.NULLABLE
+        demandSource.get().is(source)
         demandDirective.get().is(directive)
         children == ['street'] as Set
-        binding == 'street'
+        declared.get() == "the target 'street'"
     }
 
     def 'nullnessOf delegates to the resolver for the given type and scope'() {
@@ -66,8 +70,8 @@ class DemandViewSpec extends Specification {
         ExecutableElement method = Mock()
         Element declaring = Mock()
         def methodScope = new MethodScope(new ResolvedMethod(method, targetType, [], []))
-        def view = new DemandView(targetType, Nullability.NON_NULL, Optional.empty(), [] as Set, '', resolver,
-                methodScope)
+        def view = new DemandView(targetType, Nullability.NON_NULL, Optional.empty(), Optional.empty(), [] as Set, Optional.empty(),
+                resolver, methodScope)
 
         when:
         def nullness = view.elementNullness(targetType)

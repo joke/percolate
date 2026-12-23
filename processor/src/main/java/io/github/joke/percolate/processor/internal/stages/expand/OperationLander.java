@@ -42,7 +42,8 @@ final class OperationLander {
                                 child.getElementIn(),
                                 child.getElementInNullness(),
                                 child.getElementOut(),
-                                child.getElementOutNullness())),
+                                child.getElementOutNullness(),
+                                child.isOwnerBinding())),
                 spec.getConsumed(),
                 spec.getMemberRequests(),
                 spec.getCallTarget()));

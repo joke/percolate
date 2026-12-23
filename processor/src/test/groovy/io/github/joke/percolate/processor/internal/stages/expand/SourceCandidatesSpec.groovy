@@ -12,6 +12,7 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.internal.graph.Visibility
 import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.DeclaredSource
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolveCtx
@@ -27,7 +28,7 @@ import java.util.stream.Stream
  * same-type and assignability — are interaction-verified on a mocked {@code ResolveCtx}, every {@link TypeMirror} is
  * a {@link FakeType} token, scopes are plain in-memory fakes, and the graph is a real in-memory structure. No javac.
  * The cases isolate the {@code matchesPort} type/nullness rule, the declared supply of {@code matchingSource} (the
- * pinned source, the implicit source for a return root, else {@code null}), {@code sourceTypes}, and
+ * pinned source, the implicit source for a return root, else {@code null}), {@code declaredSource}, and
  * {@code byNameSource}'s own-scope-then-nearest-inherited-ancestor walk (design D5).
  */
 @Tag('unit')
@@ -205,63 +206,63 @@ class SourceCandidatesSpec extends Specification {
         chosen == null
     }
 
-    // ---- sourceTypes -----------------------------------------------------------------------------------------
+    // ---- declaredSource --------------------------------------------------------------------------------------
 
-    def 'sourceTypes is the type of the pinned source, whatever the scope declares'() {
+    def 'declaredSource is the pinned source, whatever the scope declares'() {
         def scope = scopeOf('s', [inputDecl(intType, Nullability.NON_NULL, leaf('other'))])
-        def pinned = source(scope, access('g', 'a'), personType, Nullability.NON_NULL)
+        def pinned = source(scope, access('g', 'a'), personType, Nullability.NULLABLE)
 
         when:
-        def types = candidates.sourceTypes(demand(scope, 'a'), pinned)
+        def result = candidates.declaredSource(demand(scope, 'a'), pinned)
 
         then:
         0 * _
 
         expect:
-        types == [personType]
+        result.get() == new DeclaredSource(personType, Nullability.NULLABLE)
     }
 
-    def 'sourceTypes of a return root without a pinned source is the type of the implicit source'() {
-        def decl = inputDecl(personType, Nullability.NON_NULL, leaf('p'))
+    def 'declaredSource of a return root without a pinned source is the implicit source'() {
+        def decl = inputDecl(personType, Nullability.NULLABLE, leaf('p'))
         def scope = scopeOf('s', [decl])
 
         when:
-        def types = candidates.sourceTypes(demand(scope, ''), null)
+        def result = candidates.declaredSource(demand(scope, ''), null)
 
         then:
         1 * implicitSource.of(scope) >> Optional.of(decl)
         0 * _
 
         expect:
-        types == [personType]
+        result.get() == new DeclaredSource(personType, Nullability.NULLABLE)
     }
 
-    def 'sourceTypes is empty for a return root without an implicit source, although the graph has other sources'() {
+    def 'declaredSource is empty for a return root without an implicit source, although the graph has other sources'() {
         def scope = scopeOf('s')
         source(scope, leaf('ambient'), personType, Nullability.NON_NULL)
 
         when:
-        def types = candidates.sourceTypes(demand(scope, ''), null)
+        def result = candidates.declaredSource(demand(scope, ''), null)
 
         then:
         1 * implicitSource.of(scope) >> Optional.empty()
         0 * _
 
         expect:
-        types.empty
+        result.empty
     }
 
-    def 'sourceTypes is empty for a target below the return root without a pinned source'() {
+    def 'declaredSource is empty for a target below the return root without a pinned source'() {
         def scope = scopeOf('s', [inputDecl(personType, Nullability.NON_NULL, leaf('p'))])
 
         when:
-        def types = candidates.sourceTypes(demand(scope, 'a'), null)
+        def result = candidates.declaredSource(demand(scope, 'a'), null)
 
         then:
         0 * _
 
         expect:
-        types.empty
+        result.empty
     }
 
     // ---- byNameSource: own scope first, then the nearest INHERITED ancestor ------------------------------------

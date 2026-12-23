@@ -31,15 +31,20 @@ class CollectionsDocExampleSpec extends Specification {
         mapper.toUniqueTags(['x', 'x', 'y'].stream()) == ['x', 'y'] as Set
     }
 
-    def 'toPresentTags drops absent Optional elements while collecting'() {
+    def 'toPresentTags is handwritten and leaves out the empty elements'() {
         expect:
         mapper.toPresentTags([Optional.of('a'), Optional.empty(), Optional.of('b')]) == ['a', 'b'] as Set
     }
 
-    def 'toRoster composes a List of Optional elements into an Optional Set, converting and dropping absent elements'() {
-        def maybeMembers = [Optional.of(new Member('Ada')), Optional.empty(), Optional.of(new Member('Grace'))]
+    def 'toAllTags puts the elements of each inner List into one Set'() {
+        expect:
+        mapper.toAllTags([['a', 'b'], [], ['c']]) == ['a', 'b', 'c'] as Set
+    }
+
+    def 'toRoster composes a List of Lists into an Optional Set and converts each element'() {
+        def squads = [[new Member('Ada')], [], [new Member('Grace')]]
 
         expect:
-        mapper.toRoster(maybeMembers).get()*.name.toSorted() == ['Ada', 'Grace']
+        mapper.toRoster(squads).get()*.name.toSorted() == ['Ada', 'Grace']
     }
 }

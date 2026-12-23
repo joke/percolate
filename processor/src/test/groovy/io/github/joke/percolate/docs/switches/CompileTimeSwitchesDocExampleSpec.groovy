@@ -180,9 +180,8 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         expect:
         unregistered.errors().empty
         registered.errors().empty
-        !unregisteredContent.contains('requireNonNull')
-        registeredContent.contains('requireNonNull')
-        registeredContent.contains("source for slot 'trackingCode' is null but target is non-null")
+        !unregisteredContent.contains('Optional')
+        registeredContent.contains('Optional.ofNullable(form.getTrackingCode())')
 
         and:
         materialise('nullable-unregistered/NullableMapperImpl.java', unregisteredContent)
