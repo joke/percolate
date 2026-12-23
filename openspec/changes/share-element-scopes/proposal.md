@@ -20,24 +20,24 @@ method                                  method
 
 Number of operations, for mappers without null marking:
 
-| Mapper | Today | Shared scopes |
+| Mapper | Today | After this change |
 |---|---|---|
-| one list of `String` to a list of `Integer` | 85 | 71 |
-| two nested lists, same nesting in the target | 493 | 178 |
-| three nested lists, same nesting in the target | 3256 | 337 |
-| four nested lists to `Set<String>` | 6780 | 234 |
+| one list of `String` to a list of `Integer` | 85 | 79 |
+| two nested lists, same nesting in the target | 493 | 218 |
+| three nested lists, same nesting in the target | 3256 | 433 |
+| four nested lists to `Set<String>` | 6780 | 322 |
 
 A second cause makes each stage slower: seven stages calculate the plan again from the graph, and the text of identifiers is built for each comparison.
 
 Time of all stages in ms, for one mapper in a new JVM (JDK 21, median of three runs):
 
-| Mapper | Today | One plan, stored sort keys | + shared scopes |
+| Mapper | Today | One plan, stored sort keys | After this change |
 |---|---|---|---|
-| `TeamMapper` | 918 | 438 | 324 |
-| three nested lists, same nesting in the target | 2108 | 593 | 282 |
-| four nested lists to `Set<String>` | 3918 | 827 | 235 |
+| `TeamMapper` | 918 | 438 | 346 |
+| three nested lists, same nesting in the target | 2108 | 593 | 316 |
+| four nested lists to `Set<String>` | 3918 | 827 | 259 |
 
-The times show the proportion and are not a benchmark. The times with shared scopes come from an earlier variant of the prototype that created the same number of operations. All 403 integration tests passed with the prototype of this proposal.
+The times show the proportion and are not a benchmark. All 403 integration tests passed with the prototype.
 
 ## What Changes
 
@@ -46,6 +46,8 @@ The times show the proportion and are not a benchmark. The times with shared sco
 - An element scope is identified by its position: the parent scope, the target in that scope, and the element of the source (type and nullness). A list in a list gives a scope in a scope.
 - All operations that work on the same element use the same scope. Each operation asks the scope for the value that it needs, for example a `View` or a `Stream<View>`.
 - Two targets that read the same list keep separate scopes, because an error names the target.
+- An edge connects a result in an element scope to each operation that needs it. The levels of nesting are thus connected in the graph.
+- A scope is read through a view of the graph. All changes go to the complete graph.
 
 **A value states what it is**
 
@@ -59,7 +61,7 @@ The times show the proportion and are not a benchmark. The times with shared sco
 
 **Unused parts**
 
-- A value without a type and `Value.setTyping` are removed.
+- A value without a type, `Value.setTyping` and `MapperGraph.valuesIn` are removed.
 
 **No change**
 
@@ -77,23 +79,16 @@ None.
 - `graph-expansion`: operations share an element scope.
 - `plan-extraction`: the plan is calculated one time, and a scope can have more than one result.
 - `directive-options`: the check reads the plan.
+- `container-expansion`: an edge crosses the boundary of an element scope.
+- `expansion-test-harness`: the same rule in the checks of the tests.
+- `graph-debug-output`: the edge between two scopes is in no file.
 
 ## Impact
 
 - `processor`: `MapperGraph`, `ChildScope`, `Value`, `Operation`, `TargetNames`, `ExtractedPlan`, `CostSettler`, `MapperContext`, `SelfCallConstraint`, `ValidateMethodCyclesStage`, the other validation stages, the code generation and the debug output.
-- **This is a change in the core model.** Today an element scope has exactly one owner and one result. After this change it has one parent, and several operations and results. Code that goes from a scope to its owner must change.
+- **This is a shift in the architecture.** Today an element scope has exactly one owner and one result, and no edge crosses its boundary. After this change it has one parent, several operations and several results, and exactly one kind of edge crosses the boundary. Code that goes from a scope to its owner must change.
 - No change for users and for authors of strategies.
 
-## Order of the work
+## Out of scope
 
-1. One plan for all stages, and no text that is built for each comparison.
-2. The difference between a declared target and an intermediate value.
-3. Shared element scopes.
-4. The removal of the unused parts.
-
-## Questions for the design
-
-- **How does an operation connect to a result in an element scope?** Today a field of the operation holds the scope, and no edge crosses the boundary (`graph-model`, "Scope tree and child-scope ownership"). With several operations for each scope, a real edge from the result to the operation is possibly cleaner: the complete graph is then connected, and the calculation of the cost treats the edge as one more input.
-- **Is a scope a view of the graph?** `MapperGraph.scopeView` gives a read-only JGraphT view of one scope, but only a test uses it. The production code filters all values of the graph by their scope. Either the view becomes the one way to read a scope, or it is removed.
-- **How does an operation take over a binding?** A null-safe mapping removes its rivals through a rule in the engine (`graph-expansion`, "An operation that takes over a binding is its only user"), and its child scope uses the location and the bindings of its owner. Eleven classes of the processor know this special case. An argument, as `defaultValue` uses it, can possibly replace it. In the prototype, these scopes are not shared.
-- **Who changes a weight?** The engine adds a small weight to a conversion of an argument (`OperationLander.weightOf`). The other rule is that only a strategy states a preference. Is there a form without this exception?
+Two places where the engine influences the selection stay as they are: a null-safe mapping removes its rivals, and a conversion of an argument gets a small additional weight. A change there can select a different plan, and this change has no visible effect.
