@@ -33,7 +33,9 @@ flowchart TD
   P -- yes --> N[the named source]
   P -- no --> R{return value or element?}
   R -- no --> X[no source]
-  R -- yes --> O{exactly one LOCAL input?}
+  R -- yes --> K{bound by a directive,<br/>for example a constant?}
+  K -- yes --> X
+  K -- no --> O{exactly one LOCAL input?}
   O -- yes --> I[the implicit source]
   O -- no --> X
   N --> F{type fits the port?}
@@ -44,12 +46,14 @@ flowchart TD
 
 The count uses the visibility only. It is the same rule for a method scope and an element scope, because an element scope has exactly one `LOCAL` input. The type is examined after the source is known.
 
+A directive that binds the return value without a source, for example a `constant`, removes the implicit source. Without this rule, a direct assignment of the parameter wins, and the constant has no effect. This is an error on `main` today: `@Map(target = "", constant = "x") String text(String s)` does not compile.
+
 The implicit source stays lazy: the engine materialises it when a port fits. An unused parameter does not enter the graph.
 
 Alternatives:
 - *Each method must name its source.* Rejected: with one parameter there is no other possibility. In the prototype, 5 of 31 example files needed an additional annotation without a gain. MapStruct uses the same rule for lists and enums.
 - *An error for `String text(String something)`.* Rejected: it needs a special rule for equal types. The author asked for this method. Other mappings do not call it, because a direct assignment costs less.
-- *Two matching parameters are an ambiguity* (`select-by-cost-only`, D5). Replaced by this decision: the association does not depend on the cost.
+- *Two matching parameters are an ambiguity of the cost.* Rejected: the association must not depend on the cost.
 
 ### D2: `target` gets an empty default
 
@@ -72,7 +76,6 @@ Alternative: a validation stage before the expansion. Rejected: this stage must 
 ## Risks / Trade-offs
 
 - [A mapper of a user has two parameters and depends on the first match] → This is a compile error that names the solution. The generated code can never change to a different source without an error, with one exception: a method with one mapped parameter that returned an ambient value now converts the mapped parameter. This is the correction.
-- [`select-by-cost-only` removes a requirement that this change also removes] → Update that change before it starts.
 - [The unfinished work for `make-nullness-explicit` counts the `LOCAL` inputs in its own port kind] → It is on the branch `wip/make-nullness-explicit`. Its redesign uses the rule of this change.
 
 ## Migration Plan
