@@ -42,5 +42,5 @@ Start only after `associate-by-name` is archived. Load the convention skills and
 
 ## Workflow follow-up
 
-- Archive this change before the redesigned `make-nullness-explicit` starts.
+- Archive this change before `make-nullness-explicit` starts.
 - `add-using-method` uses the same form of an argument (its design D1). Use one shared concept for both.

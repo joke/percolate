@@ -35,4 +35,4 @@ Percolate selects a conversion method by its types. If the source and the target
 - `strategies-builtin`: `MapDirectiveReader` and one new strategy.
 - `processor`: the index of callable methods, the self-call rule, the cycle check and the text of diagnostics.
 - Existing mappers do not change.
-- This change depends on `select-by-cost-only` and replaces the branch `add-explicit-conversion-method` from July.
+- This change depends on `select-by-cost-only` and `make-nullness-explicit`, and it replaces the branch `add-explicit-conversion-method` from July.

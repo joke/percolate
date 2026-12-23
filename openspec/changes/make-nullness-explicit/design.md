@@ -2,24 +2,30 @@
 
 ## Context
 
-See proposal.md for the motivation. These facts control the design:
+See proposal.md for the motivation. This change starts after `associate-by-name` and `select-by-cost-only`. It uses these results:
+
+- Each target has at most one source. An `@Ambient` parameter is a source only if the author names it.
+- Only the cost selects a plan, and the extraction is correct for cycles.
+- A declared default is an assembly with one argument, and the argument owns the source.
+
+These facts of the code control the design:
 
 - Nullness is part of the identity of a `Value`. `T?` and `T!` are different nodes.
-- `NullnessCrossing` offers `requireNonNull` and `coalesce`. Each has a form for an in-scope source and a form for a produced value.
-- The produced form gives a nullable copy of most non-null values. For mappers with many containers this increased the compile time by about 68 percent (see `2026-12-22-guard-nullable-results`).
-- Bindings and inputs are looked up by method scope. A child scope sees none of them today.
-- A prototype with a strategy for the null-safe mapping corrected four of the five wrong cases for bindings. The prototype did not cover method bodies and paths.
+- `NullnessCrossing` offers `requireNonNull` for most non-null values and creates a nullable copy of each of them.
+- An `Optional` can become a stream of zero or one element. A mapping can thus leave out a value without an error.
+
+An earlier version of this design failed in its first task group. The unfinished code is on the branch `wip/make-nullness-explicit`. A new prototype contains the two changes above and the decisions D1 to D9.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - One model for `T?` that is equal to the model of `Optional<T>`.
-- A graph that is smaller than today.
+- Strategies know nullness. The solver knows only connections and costs.
+- A smaller graph than today.
 
 **Non-Goals:**
 - `null` elements in a source container. The element of a child scope stays `NON_NULL`.
-- A default for a nullable target behind a conversion. It has no effect today, and the processor reports it.
-- An empty `Mono` in a `Flux`. This is the usual meaning in Reactor.
+- A default for a target behind an empty `Mono`. This is the usual meaning in Reactor.
 
 ## Decisions
 
@@ -32,65 +38,108 @@ See proposal.md for the motivation. These facts control the design:
 | unwrap with a default | `orElse(d)` | `requireNonNullElse` |
 | unwrap that throws | removed | removed |
 
-The null-safe mapping is one more strategy: `B? <- A?` with the content `A! -> B!`. It is total. Without `requireNonNull` it is the only path for a nullable source with a non-null conversion. A method that accepts `null` costs less, so it wins without a special rule.
+One new strategy, `NullSafeMapping`, offers the mapping for a `NULLABLE` target. Its source is `NULLABLE` or an `Optional`. The content maps the value that is present, and an absent value gives `null`.
 
 ```mermaid
 flowchart LR
-  S["A? source"] --> N["null-safe mapping<br/>content: A! to B!"] --> T["B? target"]
-  S -. "no path" .-> X["B! target:<br/>compile error"]
-  N --> V["B?"] --> C["coalesce, only with a default"] --> D["B! target"]
+  S["source: A? or Optional A"] --> N["null-safe mapping<br/>content: A! to B"] --> T["target B?"]
+  S -. "no route" .-> X["target B!:<br/>compile error"]
+  S --> A["argument B?"] --> C["coalesce, only with a default"] --> D["target B!"]
 ```
 
-Alternative: the developer declares a nullable method for each conversion. Rejected: it doubles the number of methods, and it has no solution for built-in conversions.
+A method that accepts `null` costs less, so it is called directly. This needs no special rule.
 
-### D2: The content of the mapping has the binding of its owner
+For a target without a declared nullness, the strategy offers nothing. In the prototype, such an offer changed `Optional<A>` to `Mono<B>` into a `null` `Mono`, although an empty `Mono` was possible.
 
-**This is a shift in the architecture.** Today a child scope has no bindings. For the null-safe mapping, the child scope uses the bindings and inputs of its owner:
+### D2: A strategy sees the one source of its demand
+
+**This is a shift in the architecture.** Today a strategy sees only the target. The produce demand now also gives the type and the nullness of the one declared source, or nothing. A strategy can thus examine the structure of the source, which is necessary to decide about nullness.
+
+It is not a list of candidates, and it gives no access to the graph. The engine still connects the ports.
+
+This replaces three parts of the earlier design: the port kind that accepts only a nullable source, the search for a type by a type variable, and the rule for exactly one mapped parameter. The expansion ends, because the source of the content is `NON_NULL` and the strategy offers no second mapping for it.
+
+### D3: One relation decides if a value fits, and it belongs to the SPI
+
+`Nullability` gets one question: does a value with this nullness fit a demand? Only `NULLABLE` for `NON_NULL` does not fit. The engine asks this question when it connects a source and when it lands a result, in the same way as it asks `isSameType`. It contains no other rule about nullness.
+
+Alternative: the engine connects only identical nodes, and a strategy adds a free edge for each permitted change. This was the first idea for the clean model. **Rejected, because it is incorrect for code without null marking.** "Fits" is not transitive: `T?` fits an unknown `T`, and an unknown `T` fits `T!`, but `T?` does not fit `T!`. Free edges can be combined, so a nullable value would get into a non-null target without an error.
+
+### D4: The content of the mapping has the binding of its owner
+
+**This is a shift in the architecture.** Today a child scope has no bindings. The child scope of a null-safe mapping uses the bindings and the inputs of its owner:
 
 - At a binding, the content uses the inputs, for example `format`. The source of the binding is the element of the scope.
-- At the return value of a method, the content uses all bindings of the method. The element of the scope has the name of the parameter, so a path such as `u.a` starts at the non-null value.
+- At a return value, the content uses all bindings of the method. The element has the name of the parameter, so a path such as `u.a` starts at the value that is present.
 
-One mechanism then covers conversions and method bodies. Child scopes of containers do not change.
+One mechanism then covers conversions and method bodies. Child scopes of containers do not change. The content permits a `null` result, because `Optional.map` accepts it. The branch contains this mechanism.
 
-Alternative: write `if (u == null) return null;` in the generator. Rejected: the generator must not know nullness (`code-generation`), and there would be two mechanisms.
+### D5: An operation that takes over a binding is its only user
 
-The first task group proves this decision. If it fails, stop and ask.
+`@Nullable V v(@Nullable U u)` with a constant or with `u.a` has two routes: the null-safe mapping, and a direct assembly that ignores a `null` parameter. The direct assembly always costs less, because the mapping contains it. But it gives an object for `null`.
 
-### D3: A port that demands a nullable source
+The rule: if an operation takes over the binding of its target (D4), no other operation at that target uses this binding. The engine thus does not land an operation there that has only sub-target ports or no port. The rule does not contain nullness, and it does not depend on the order of the strategies.
 
-In the first prototype, the expansion did not end: the content of a mapping contained the next mapping, because a non-null source also satisfies a nullable port. A new kind of port binds only a `NULLABLE` source. The content has a `NON_NULL` source, so a second mapping cannot start. The port never creates an intermediate value.
+Methods that accept `null` are not affected, because they read the source.
 
-At a return value, the port binds only if the scope has exactly one input that is not a named input. Thus the rule for one mapped parameter needs no knowledge of `@Ambient` in the engine.
+Alternatives: a cost. Rejected: the direct assembly is not worse, it is incorrect. A check in each assembly strategy. Rejected: each third-party strategy must repeat it.
 
-### D4: Accessors propagate nullness
+### D6: Accessors propagate nullness
 
-The descend demand already gives the nullness of the parent. The `Accessor` base joins it with the nullness of the member (`Nullability.join`). For a nullable parent it offers a null-safe form with the wrapper type for a primitive. The three built-in accessors get this from the base.
+The descend demand already gives the nullness of the parent. For a nullable parent, the `Accessor` base offers a null-safe access with a `NULLABLE` result, and with the wrapper type for a primitive. The three built-in accessors do not change.
 
-### D5: An `Optional` is presence, not a sequence
+The access contains a lambda. The name of its parameter must come from the generator, as for each other lambda. The prototype used a fixed name, which can collide.
+
+### D7: An `Optional` is presence, not a sequence
 
 `OptionalContainer` loses `iterate`, and with it the projection to a `Stream`. This is the only way to drop an element without an error. Without it, a nullable result could become an `Optional`, then a stream, and disappear.
 
-The cost: `Optional<T>` to `List<T>` also needs a conversion method now, although no value is lost there. Alternative: refuse only the flattening. Rejected: the nullable result can still take the path through a wrapped `Optional`, so the engine would need a rule for one container kind.
+The cost: `Optional<T>` to `List<T>` also needs a conversion method now, although no value is lost there. Alternative: refuse only the flattening. Rejected: the engine would need a rule for one container kind.
 
-### D6: `unwrap` gives `null`
+### D8: `unwrap` gives `null`, and the weights have an order
 
-`unwrap` renders `orElse(null)`, is total, and declares a `NULLABLE` result. For a target without a declared nullness this replaces `orElseThrow`. It agrees with the rule for a nullable source, which also passes through to such a target.
+`unwrap` renders `orElse(null)`, is total, and has a `NULLABLE` result. The weights must have this order, from low to high: null-safe mapping, mapping of an `Optional` source, `unwrap`. Then `opt.map(conv).orElse("d")` wins over `requireNonNullElse(opt.map(conv).orElse(null), "d")`, and a conversion runs inside the `Optional`. The prototype found equal costs without this order.
 
-### D7: The engine records the contradiction
+### D9: The contradiction is a refusal
 
-A refused `NULLABLE` result and a nullable source that cannot bind a non-null port are recorded as refusals on the demanded value. The existing renderer reports them at the deepest miss. The message uses only port vocabulary and the three solutions. The refusal is transient, as each unrealised plan is.
+Two places find a contradiction, and each records a refusal on the demanded value:
 
-### D8: One coalesce form for a scalar
+- `NullnessCrossing`, if the source can be absent, the target is `NON_NULL` and no default is declared.
+- The engine, if the result of an operation does not fit (D3).
 
-The two forms for an in-scope source and a produced value become one form, which binds the source or demands a produced value. For an `Optional` source, `orElse(d)` stays the cheapest path, because the scalar form needs an additional `unwrap`.
+The message names the target and the three solutions. It does not name a type, because the demanded value can be an intermediate value with a type that the author did not write.
+
+Three corrections of the error report are necessary. Without them, the prototype showed a different error or a generic one:
+
+- The renderer searches all unreachable routes, also in child scopes, and reports the nearest refusal. Today it follows only the first route.
+- The refusal of a self-call is a fallback. It is reported only if there is no other refusal. The engine declares this when it records the refusal.
+- An option "without an effect" is reported only for a method that has a plan. Today this error hides the real one, for example for a default that cannot be converted.
+
+### D10: A default for a value that is never `null` is accepted
+
+The main spec calls this an error, but the processor of today accepts it. The new form of the default cannot see it, because the source belongs to the argument. The requirement is removed. A default without an effect is harmless.
+
+## Measurement
+
+The documentation mappers of `strategies-builtin`, with the same fixtures, median of six runs in one Gradle daemon:
+
+| | `main` | after `select-by-cost-only` | this change |
+|---|---|---|---|
+| Operations of `TeamMapper` | 2,283 | 2,254 | 228 |
+| Expansion of `TeamMapper` | 204 ms | 208 ms | 25 ms |
+| Operations of all 34 mappers | 3,743 | 3,707 | 814 |
+| Expansion of all 34 mappers | 429 ms | 423 ms | 179 ms |
+
+The number of operations is exact. The times are approximate. The nullable copies and the streams of an `Optional` caused most of the graph.
 
 ## Risks / Trade-offs
 
-- [D2 needs more changes in the expansion than expected] → The first task group is a proof with a stop rule.
-- [A complete method body, for example a `switch` for an enum, must render inside the mapping] → A lambda block can contain it. A compile test covers each switch style.
-- [The mapping adds nodes to the graph] → It applies only to nullable sources. The nullable copies for `requireNonNull` are removed. Task 6.1 measures both effects.
+- [The prototype ran the integration suites, but no unit specs, PMD or mutation tests] → 21 integration tests failed, and each one expects a behaviour that this change removes. Task group 5 updates them.
 - [Many mappers of a user stop compiling at the same time] → The error names the solutions, and the manual has a migration section.
-- [Reactor conversions use an `Optional` as a stream] → The integration suites of `reactor` and `reactor-blocking` run in the group that removes `iterate`.
+- [In code without null marking, `List<Optional<T>>` to `List<T>` keeps a `null` for an empty element; today it leaves the element out] → This follows from the rule for an undeclared target. The migration section names it.
+- [In code without null marking, a conversion method can get `null` from an empty `Optional`; today `orElseThrow` throws first] → The same rule applies to a nullable getter today. The migration section names it.
+- [A lambda in the generated code can have problems with wildcard types] → Task 2.1 contains a compile test for a wildcard type.
+- [The search for the nearest refusal shows an irrelevant refusal] → Task 3.4 tests the text for each kind of error.
 
 ## Migration Plan
 

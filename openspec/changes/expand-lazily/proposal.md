@@ -20,7 +20,7 @@ The graph becomes larger with each strategy and with each nullable value. An exp
 
 - **No plan exists**: the search must expand everything, because only then the error is correct. A mapper with an error does not become faster.
 - **Ties**: the search must also complete each plan with an equal cost, because an ambiguity is an error after `select-by-cost-only`.
-- **Free operations**: an operation with the weight 0 does not increase the cost, so it does not help to stop. The crossings of `make-nullness-explicit` can be free.
+- **Free operations**: an operation with the weight 0 does not increase the cost, so it does not help to stop. A plain assignment and a default are free.
 - **Partial operations**: the cost compares the number of partial operations before the weight. If the best plan contains one, the search must examine all plans without one.
 
 ## Capabilities
