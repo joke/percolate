@@ -48,7 +48,7 @@ The processor framework defines the entry point and wiring contract for the anno
 
 `ProcessorModule` SHALL additionally expose:
 - a `@Named("discover")` `@Provides` method returning the discover-stage group, and a `@Provides` method returning the full ordered `List<Stage>` consumed by `Pipeline` (the discover group followed by the validation, expansion, dump, and generate stages) in declared order;
-- a `@Singleton` `@Provides` method returning the `List<ExpansionStrategy>` (loaded once via `ServiceLoader`, sorted by `priority()` then FQN);
+- a `@Singleton` `@Provides` method returning the `List<ExpansionStrategy>` (loaded once via `ServiceLoader`, sorted by FQN);
 - a `@Singleton` `@Provides` method returning the `List<DirectiveReader>` (loaded once via `ServiceLoader`, in a deterministic order).
 
 `ResolveCtx` SHALL **not** be Dagger-provided: `ExpandStage` constructs a per-mapper `CompileResolveCtx(elements, types, callableMethods)` at expansion time (binding that mapper's callable-method index), so no `@Provides ResolveCtx` method exists and no `ThreadLocal` backs it.
@@ -57,7 +57,7 @@ The `ProcessorModule` class SHALL use `@RequiredArgsConstructor` to replace its 
 
 #### Scenario: ProcessorModule provides the ordered Stage list
 - **WHEN** the Dagger graph requests a `List<Stage>`
-- **THEN** the `@Provides` method on `ProcessorModule` returns a list whose elements are, in order, instances of the discover stages (as a group), the duplicate-binding and source-root validation stages, `ExpandStage`, the consumption-rail stage, the realisation renderer, the three dump stages, and `GenerateStage`
+- **THEN** the `@Provides` method on `ProcessorModule` returns a list whose elements are, in order, instances of the discover stages (as a group), the duplicate-binding and source-root validation stages, `ExpandStage`, the consumption-rail stage, the realisation renderer, the ambiguity stage, the method-cycle stage, the three dump stages, and `GenerateStage`
 - **AND** it contains no stage that interprets a mapping annotation or re-derives a strategy's decision
 
 #### Scenario: ProcessorModule provides the directive readers
@@ -90,11 +90,11 @@ The `Stage` interface and its context carrier SHALL be internal to the processor
 
 ### Requirement: Pipeline
 
-`Pipeline` SHALL be constructor-injected by Dagger with a single ordered `List<Stage>` dependency provided by `ProcessorModule`. The list, in declared order, SHALL contain instances of: `DiscoverAbstractMethodsStage`, `DiscoverMappingsStage`, `DiscoverCallableMethodsStage`, `ValidateNoDuplicateTargetsStage`, `ValidateSourceParametersStage`, `ExpandStage`, `ValidateOptionConsumptionStage`, `RealisationDiagnosticsStage`, `DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, `GenerateStage` (with the discover stages appearing first as a group).
+`Pipeline` SHALL be constructor-injected by Dagger with a single ordered `List<Stage>` dependency provided by `ProcessorModule`. The list, in declared order, SHALL contain instances of: `DiscoverAbstractMethodsStage`, `DiscoverMappingsStage`, `DiscoverCallableMethodsStage`, `ValidateNoDuplicateTargetsStage`, `ValidateSourceParametersStage`, `ExpandStage`, `ValidateOptionConsumptionStage`, `RealisationDiagnosticsStage`, `ValidateAmbiguityStage`, `ValidateMethodCyclesStage`, `DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, `GenerateStage` (with the discover stages appearing first as a group).
 
 Its `process(TypeElement)` method SHALL construct a fresh per-mapper context carrier, invoke each stage in list order against that context, and return **that per-mapper context carrier** (so `MapperStep` can read the recorded realisation outcome and the collected diagnostics). The `Pipeline` class SHALL use `@RequiredArgsConstructor(onConstructor_ = @Inject)`.
 
-Pipeline ordering invariant: the single graph-building stage (`ExpandStage`) SHALL appear strictly before every graph-dumping stage (`DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, plus any future `Dump*Stage`). The two stages that can only judge the finished graph — `ValidateOptionConsumptionStage` and `RealisationDiagnosticsStage` — SHALL appear after `ExpandStage` and before the dump stages, so the per-mapper realisation outcome is recorded before the `Filer`-writing stages decide whether to write (see "Filer-writing stages run only on the realised round"). `GenerateStage` is a read-only consumer and SHALL appear last. If a future change introduces a new graph-mutating stage (e.g., a graph-optimisation pass), it MUST be inserted before the dumping stages so the `.dot` outputs remain a faithful snapshot of what `GenerateStage` consumed.
+Pipeline ordering invariant: the single graph-building stage (`ExpandStage`) SHALL appear strictly before every graph-dumping stage (`DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, plus any future `Dump*Stage`). The stages that can only judge the finished graph — `ValidateOptionConsumptionStage`, `RealisationDiagnosticsStage`, `ValidateAmbiguityStage` and `ValidateMethodCyclesStage`, in this order — SHALL appear after `ExpandStage` and before the dump stages, so the per-mapper realisation outcome is recorded before the `Filer`-writing stages decide whether to write (see "Filer-writing stages run only on the realised round"). `GenerateStage` is a read-only consumer and SHALL appear last. If a future change introduces a new graph-mutating stage (e.g., a graph-optimisation pass), it MUST be inserted before the dumping stages so the `.dot` outputs remain a faithful snapshot of what `GenerateStage` consumed.
 
 #### Scenario: Pipeline declares an ordered List<Stage> dependency
 - **WHEN** the source of `Pipeline` is inspected
@@ -104,8 +104,8 @@ Pipeline ordering invariant: the single graph-building stage (`ExpandStage`) SHA
 #### Scenario: process() invokes the stages in declared order and returns the context
 - **WHEN** `Pipeline.process(typeElement)` is invoked with the stage list
 - **THEN** discover stages (`DiscoverAbstractMethodsStage`, `DiscoverMappingsStage`, `DiscoverCallableMethodsStage`) run first (as a group)
-- **AND** `ValidateNoDuplicateTargetsStage`, `ValidateSourceParametersStage`, `ExpandStage`, `ValidateOptionConsumptionStage`, `RealisationDiagnosticsStage`, `DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, `GenerateStage` run next in that order
-- **AND** `RealisationDiagnosticsStage` runs before the three dump stages and `GenerateStage`
+- **AND** `ValidateNoDuplicateTargetsStage`, `ValidateSourceParametersStage`, `ExpandStage`, `ValidateOptionConsumptionStage`, `RealisationDiagnosticsStage`, `ValidateAmbiguityStage`, `ValidateMethodCyclesStage`, `DumpFullGraphStage`, `DumpTransformsStage`, `DumpPlanStage`, `GenerateStage` run next in that order
+- **AND** `RealisationDiagnosticsStage` runs before `ValidateAmbiguityStage`, the three dump stages and `GenerateStage`
 - **AND** `process` returns the per-mapper context carrier (not `null`)
 
 #### Scenario: Every dump stage follows the graph-building stage

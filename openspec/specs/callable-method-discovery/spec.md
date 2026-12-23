@@ -218,3 +218,15 @@ The package SHALL declare `@NullMarked` via `package-info.java` (already declare
 - **WHEN** the location of `CallableMethods.java`, `MethodCandidate.java`, `Receiver.java`, and `ThisReceiver.java` is inspected
 - **THEN** all four reside under `spi/src/main/java/io/github/joke/percolate/spi/`
 - **AND** none reside under `processor/src/main/java/`
+
+### Requirement: The index contains equal methods of different types
+
+The index SHALL contain each callable method of the mapper and of its used types, also if two methods have the same parameter types and return type. Discovery SHALL NOT select between methods.
+
+#### Scenario: The mapper and a used type have the same signature
+- **WHEN** the mapper and a used type each have a method from `Customer` to `CustomerView`
+- **THEN** `producing(<CustomerView>)` returns both candidates
+
+#### Scenario: An inherited method exists one time
+- **WHEN** a used type inherits a method through two interfaces
+- **THEN** the index contains one candidate for it

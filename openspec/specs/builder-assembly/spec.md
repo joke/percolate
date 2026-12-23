@@ -147,7 +147,7 @@ When a target admits more than one assembly form, the choice SHALL be made by we
 
 The option's value is an **ordered list** of form tokens separated by commas, drawn from `constructor`, `builder` and `setter`. The parser SHALL append every token the author omitted, in the fixed default order `constructor`, `builder`, `setter`, so the effective order always ranks all three forms. An absent option SHALL yield that default order, and an unrecognised token SHALL be ignored rather than fail the round.
 
-Because the plan fold selects the **minimum** cost, a lower rank SHALL carry a lower weight. Rank 0 SHALL weigh `Weights.STEP`, rank 1 SHALL weigh `Weights.EXPENSIVE`, and rank 2 SHALL weigh `Weights.EXPENSIVE + 1`. The three weights are distinct, so two assembly forms can never tie. All assembly weights SHALL remain non-negative.
+Because the plan fold selects the **minimum** cost, a lower rank SHALL carry a lower weight. Rank 0 SHALL weigh `Weights.STEP`, rank 1 SHALL weigh `Weights.EXPENSIVE`, and rank 2 SHALL weigh one `Weights.STEP` more. The three weights are distinct, so two assembly forms can never tie. All assembly weights SHALL remain non-negative.
 
 The parse and the rank-to-weight mapping SHALL live in exactly one place, which each assembly strategy queries for its own form. A strategy SHALL NOT name another form's token.
 
@@ -159,7 +159,7 @@ The preference SHALL be a preference and never an exclusion: when a preferred fo
 
 #### Scenario: The default order ranks all three forms
 - **WHEN** `percolate.construction.preference` is unset
-- **THEN** the constructor form weighs `Weights.STEP`, the builder form weighs `Weights.EXPENSIVE`, and the setter form weighs `Weights.EXPENSIVE + 1`
+- **THEN** the constructor form weighs `Weights.STEP`, the builder form weighs `Weights.EXPENSIVE`, and the setter form weighs `Weights.EXPENSIVE + Weights.STEP`
 
 #### Scenario: The option flips the preference
 - **WHEN** the same target is compiled with `-Apercolate.construction.preference=builder`
@@ -167,7 +167,7 @@ The preference SHALL be a preference and never an exclusion: when a preferred fo
 
 #### Scenario: A single token keeps the remaining forms in default order
 - **WHEN** `-Apercolate.construction.preference=builder` is set
-- **THEN** the builder form weighs `Weights.STEP`, the constructor form weighs `Weights.EXPENSIVE`, and the setter form weighs `Weights.EXPENSIVE + 1`
+- **THEN** the builder form weighs `Weights.STEP`, the constructor form weighs `Weights.EXPENSIVE`, and the setter form weighs `Weights.EXPENSIVE + Weights.STEP`
 
 #### Scenario: A multi-token list is honoured in order
 - **WHEN** `-Apercolate.construction.preference=setter,builder` is set and `Person` admits all three forms
@@ -202,3 +202,11 @@ The manual SHALL carry a builder-assembly page owned by `percolate-strategies-bu
 #### Scenario: Shown output comes from real generation
 - **WHEN** the generated output shown on the builder page is compared with the fixture's compiled output
 - **THEN** they are the same text, included by tag rather than hand-typed
+
+### Requirement: Each builder convention has a rank
+
+If a target matches more than one builder convention, the choice SHALL be made by weight. A builder operation SHALL weigh the weight of its assembly form plus one `Weights.TIE_BREAK` for each place in this order: fluent, protobuf, side-located, `with`. The rank SHALL NOT change the order of the assembly forms.
+
+#### Scenario: A static factory method wins over a separate builder class
+- **WHEN** a target has a static `builder()` method and its package has a matching `<Target>Builder` class
+- **THEN** the generated code calls `builder()`, and no ambiguity is reported

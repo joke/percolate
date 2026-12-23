@@ -20,47 +20,43 @@ Defines the `@Map defaultValue` member and the `[coalesce]` form of the `Nullnes
 - **THEN** the binding carries a `defaultValue` input whose value is the empty string
 - **AND** it is NOT treated as absent, because the member was written
 
-### Requirement: A default on a non-absent source is a dead default
+### Requirement: A declared default is a part of each route
 
-A `defaultValue` SHALL only fire when the source can be absent. When the source resolves to a `NON_NULL`
-reference scalar or a primitive (which can never be absent), no nullness crossing is demanded, so no strategy is
-ever asked and none can refuse: the default is dead and nothing fails.
+If a binding declares a `defaultValue`, each route from its source to its target SHALL contain the coalesce. No cost, weight or order SHALL select a route without it. Percolate MAY convert the value before and after the coalesce. If both places need the same steps, the coalesce SHALL come first. This SHALL apply in the same way to code with and without null marking.
 
-The processor SHALL therefore diagnose a dead default through the **generic consumption rail**: the
-`defaultValue` input is declared and no operation in the winning plan stamps it consumed, so it is reported as
-having had no effect, positioned at that input's own `Subject`.
+#### Scenario: Equal types without null marking
+- **WHEN** a `String` source without a declared nullness feeds a `String` slot, and the binding declares a default
+- **THEN** the generated code applies `requireNonNullElse`
 
-No core stage SHALL independently decide when a default can fire, and no stage SHALL reimplement absence
-semantics.
+#### Scenario: A conversion before the default
+- **WHEN** a conversion method from `UUID` returns a `String` without a declared nullness, and the binding declares a default
+- **THEN** the generated code applies the default to the result of the call
 
-#### Scenario: Default on a NON_NULL source is reported by the rail
-- **WHEN** a binding declares a `defaultValue` for a source that resolves `NON_NULL`
-- **THEN** no crossing consumes the input, and an error is reported positioned at the `defaultValue` literal
+#### Scenario: A conversion after the default
+- **WHEN** a `String` source feeds a slot of type `Q` through `Q conv(String s)`, and the binding declares a default that is not a literal of `Q`
+- **THEN** the generated code applies the default to the source and gives the result to `conv`
 
-#### Scenario: Default on a primitive source is reported by the rail
-- **WHEN** a binding's source resolves to a primitive type
-- **THEN** the `defaultValue` input is unconsumed and is reported
+#### Scenario: A source that is never absent
+- **WHEN** a binding declares a default for a `NON_NULL` or a primitive source
+- **THEN** the compilation succeeds, no diagnostic is reported, and the generated code uses the source value
 
-#### Scenario: Default on a nullable or Optional source is accepted
-- **WHEN** a binding's source resolves to a `@Nullable` reference scalar or an `Optional<T>`
-- **THEN** the crossing consumes the input and no diagnostic is reported
+#### Scenario: A default together with a format
+- **WHEN** a binding declares a `defaultValue` and a `format`, and its source is a `@Nullable String` for a `LocalDate`
+- **THEN** both values are used, and neither is reported as without an effect
 
-#### Scenario: No core stage owns absence semantics
-- **WHEN** the processor's validation stages are inspected
-- **THEN** none tests whether a source can be absent in order to judge a default
+#### Scenario: The internal argument is not visible
+- **WHEN** an error for a binding with a default is reported
+- **THEN** the error names the target that the author wrote and contains no internal name
 
 ### Requirement: A default is the coalesce Operation on the nullness crossing
 
 A **strategy** (not the engine) SHALL emit a `[coalesce]` Operation when a binding's directive
-declares `defaultValue` and the binding crosses `NULLABLE → NON_NULL` (or an absent `Optional`): a
-unary, total Operation from the nullable/optional source Value to a `NON_NULL` target Value, rendering
+declares `defaultValue`: a unary, total Operation to a `NON_NULL` target Value, rendering
 `requireNonNullElse` for a nullable scalar and `orElse` for an `Optional`, reusing constant
 literal-coercion for the fallback. The strategy reads the `defaultValue` from the demand context
-(`graph-expansion` carries the directive on the demand). For a `(nullable scalar, default)` pair the
-strategy over-emits **both** the partial `[requireNonNull]` guard and the total `[coalesce]`; a default
-never replaces a present source value. Totality dominance (`plan-extraction`) then **selects** the
-total `[coalesce]` over the partial `[requireNonNull]` without a bespoke either/or rule, so exactly one
-crossing Operation survives into the plan.
+(`graph-expansion` carries the directive on the demand). The input of the Operation SHALL be a sub-target
+that owns the declared source of the binding, so a route without the default has no source. A default never
+replaces a present source value. If a scalar and an `Optional` form are both possible, the usual cost decides.
 
 #### Scenario: Default replaces requireNonNull on the crossing
 - **WHEN** a NULLABLE source feeds a NON_NULL port and the binding declares `defaultValue = "N/A"`

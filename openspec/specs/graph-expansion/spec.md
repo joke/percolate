@@ -131,8 +131,8 @@ callback, and SHALL be plain data.
 Source-binding and grounding-by-match SHALL consume this declaration **uniformly**, with no
 `instanceof` test on the scope kind:
 
-- the in-scope source **types** offered to grounding SHALL include the types of the declared `LOCAL` inputs, available
-  **without** materialising any `Value`;
+- the source **type** offered to grounding SHALL be the type of the declaration that is the implicit source of the scope,
+  available **without** materialising any `Value` (see "Grounding enumerates source types in a stable order");
 - a `BY_TYPE` port of a demand that draws on the implicit source of its scope (see "A single mapped input is the
   implicit source of a return value") SHALL be fed by that declaration if its `(type, nullness)` fits. The
   declaration SHALL be materialised as a `LEAF` source `Value` on demand, idempotent through the `Value`
@@ -146,8 +146,8 @@ named self-call) and remains so — see "A method never calls itself on its own 
 
 #### Scenario: Grounding sees a declared input type without materialising it
 
-- **WHEN** grounding-by-match gathers the in-scope source types for a type-variable port in a scope
-- **THEN** the types of the scope's `LOCAL` inputs are included even when no corresponding `Value` has yet been materialised
+- **WHEN** grounding-by-match gathers the source type for a type-variable port of a return value
+- **THEN** the type of the implicit source is included even when no corresponding `Value` has yet been materialised
 
 #### Scenario: A matched input declaration is materialised on demand
 
@@ -276,11 +276,19 @@ predicate. Whether a demand is ultimately producible is decided later, by the pl
 
 The driver SHALL convert each accepted strategy match into one atomic `AddOperation` delta, fanning
 out one demand per port, and SHALL deduplicate structurally identical Operation specs by signature
-(`label`, produced output type, and port `name:type:nullness` tuples) per demand before landing them.
+(`label`, call target, produced output type, weight, and port `name:type:nullness` tuples) per demand before landing them. Two Operations of one `Value` with the same signature and the same bound sources SHALL be one Operation in the graph.
 
 #### Scenario: Identical specs collapse
 - **WHEN** two strategies emit structurally identical Operation specs for one demand
 - **THEN** only one Operation is added to the graph
+
+#### Scenario: Two receivers are two Operations
+- **WHEN** the mapper and a used type each have a method with the same name and the same types
+- **THEN** the graph contains one Operation for each of them
+
+#### Scenario: One accessor is landed again
+- **WHEN** two bindings read the same source path
+- **THEN** the graph contains one accessor Operation for that path, and no ambiguity is reported
 
 ### Requirement: Conversion chains are unary Operation chains over deduped Values
 
@@ -420,7 +428,7 @@ If a return value or a container element has no directive that binds it, its imp
 
 ### Requirement: Grounding enumerates source types in a stable order
 
-The in-scope source types that grounding-by-match uses SHALL be the types of the `LOCAL` inputs in declaration order, then the types of the discovered sources in a stable order. The extracted plan SHALL be identical in each compilation.
+Grounding-by-match SHALL use only the type of the source that the binding of the demand declares, or the type of the implicit source for a return value. A demand without a source SHALL ground nothing. The projections of this source SHALL follow in a stable order. The extracted plan SHALL be identical in each compilation.
 
 #### Scenario: The same input is compiled again
 - **WHEN** a mapper with a container conversion is compiled two times
@@ -429,6 +437,14 @@ The in-scope source types that grounding-by-match uses SHALL be the types of the
 #### Scenario: An inherited input is not a template source
 - **WHEN** a mapper declares `List<String> list(List<UUID> ids, @Ambient List<String> other)` and a conversion from `UUID` to `String`
 - **THEN** the generated method maps `ids`
+
+#### Scenario: A source of a different binding is not a template source
+- **WHEN** a mapper maps `List<UUID> a` to the target `x` and `List<Long> b` to the target `y`, and both targets are lists of `String`
+- **THEN** the expansion of `x` uses only the type of `a`
+
+#### Scenario: Unrelated containers do not extend the graph
+- **WHEN** a mapper has several container parameters and each conversion can produce a type that a different conversion accepts
+- **THEN** the expansion ends
 
 ### Requirement: Assembly is gated by the declared-bindings goal spec
 
@@ -689,3 +705,15 @@ The engine SHALL NOT use an operation with a declared result nullness of `NULLAB
 #### Scenario: Unknown nullness stays lenient
 - **WHEN** a result or a demand has the nullness `UNKNOWN`
 - **THEN** the operation is a producer of the demanded value
+
+### Requirement: An abstract method does not delegate to its equal in a used type
+
+The engine SHALL refuse a call of a used method as the producer of the return value of an abstract mapper method if both have the same parameter types and return type and the argument is the whole parameter. The refusal SHALL use the one admissibility mechanism (see `demand-constraints`).
+
+#### Scenario: The own body is generated
+- **WHEN** a mapper declares an abstract method from `Customer` to `CustomerView` and a used type has a method with the same types
+- **THEN** the generated body assembles `CustomerView`
+
+#### Scenario: The own body cannot be generated
+- **WHEN** no plan exists for the body of the abstract method
+- **THEN** the compilation fails, and percolate does not call the used method instead
