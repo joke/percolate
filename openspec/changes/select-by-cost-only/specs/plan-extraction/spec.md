@@ -22,9 +22,25 @@ If two different producers of a `Value` in the selected plan have the same lowes
 - **WHEN** the same sources are compiled more than once
 - **THEN** each compilation gives the same plan or the same error
 
-### Requirement: Cost is a vector of four ordered components
+#### Scenario: A producer that needs the value itself
+- **WHEN** two values can produce each other without a cost, and only one of them has a different producer
+- **THEN** no ambiguity is reported
 
-Selection SHALL compare one `Cost` value. Its components SHALL be, in this order: **totality** (fewer partial Operations win), **weight** (the lower sum wins), **used declarations** (more consumed directive inputs win), and **origin** (the lower sum wins). At an Operation the components add. At a `Value` the minimum wins. A new preference SHALL be a new component, with no change to the fold or to a strategy.
+### Requirement: The cheapest plan does not depend on the reading order
+
+Extraction SHALL find the cheapest plan for each graph, also if values can produce each other. The order in which it reads values, ports and producers SHALL NOT have an effect on a cost or on reachability.
+
+#### Scenario: Two values can produce each other
+- **WHEN** `A` has a producer from a leaf with the weight 10 and a producer from `B` with the weight 1, `B` has one producer from `A` with the weight 1, and one Operation without a weight needs both
+- **THEN** `A` costs 10, `B` costs 11 and the Operation costs 21, in each order of its ports
+
+#### Scenario: No producer outside the cycle
+- **WHEN** two values can produce each other and neither has a different producer
+- **THEN** both are unreachable
+
+### Requirement: Cost is a vector of three ordered components
+
+Selection SHALL compare one `Cost` value. Its components SHALL be, in this order: **totality** (fewer partial Operations win), **weight** (the lower sum wins), and **origin** (the lower sum wins). At an Operation the components add. At a `Value` the minimum wins. An additional Operation SHALL NOT make a plan cheaper in any component. A new preference SHALL be a new component.
 
 #### Scenario: Totality wins over weight
 - **WHEN** two producers differ in totality
@@ -34,9 +50,9 @@ Selection SHALL compare one `Cost` value. Its components SHALL be, in this order
 - **WHEN** a method of the mapper itself needs one more conversion step than a method of a used type
 - **THEN** the method of the used type wins
 
-#### Scenario: A declared default wins at equal weight
-- **WHEN** a binding declares a `defaultValue`, and the source has no declared nullness
-- **THEN** the plan uses the default, also if a conversion is before the target
+#### Scenario: An Operation without a weight
+- **WHEN** an Operation with the weight 0 is added to a plan
+- **THEN** the cost of the plan stays equal or increases
 
 #### Scenario: A declared option does not cause a detour
 - **WHEN** a binding declares a `zone`, its source and target have the same type, and a longer route could use the zone
@@ -50,6 +66,26 @@ The origin of a call SHALL be 0 for a method of the mapper itself and the one-ba
 - **WHEN** the offers of the conversion-method strategy for an own method and for a used method are compared
 - **THEN** they have the same weight and no other statement of preference
 
+## MODIFIED Requirements
+
+### Requirement: Reachability is derived from cost
+
+There SHALL be no stored satisfaction predicate on the graph; a vertex is reachable **iff** its
+extraction `Cost` is finite (`< Cost.INFINITE`). `ExtractedPlan` SHALL expose `reachable(Value)` (and
+the underlying `cost(Value)`), computed by the same extraction, so a cycle without a derivation from a
+supply root yields `Cost.INFINITE` and is never chosen. Downstream consumers (realisation
+diagnostics, the full debug dump) SHALL query this rather than a SAT bit.
+
+#### Scenario: Reachable iff finite cost
+- **WHEN** a `Value`'s only producers form a zero-weight cycle with no acyclic derivation from a
+  supply root
+- **THEN** `reachable` for that Value is false because its cost is `Cost.INFINITE`
+
+#### Scenario: No stored SAT predicate
+- **WHEN** the graph and plan surfaces are inspected
+- **THEN** reachability is available only as a derived query over extraction cost, with no
+  `markSat`/`isSat` predicate stored on the graph
+
 ## REMOVED Requirements
 
 ### Requirement: Deterministic tie-breaking
@@ -57,5 +93,5 @@ The origin of a call SHALL be 0 for a method of the mapper itself and the one-ba
 **Migration**: See "Equal costs are an ambiguity". Remove one of the methods, or replace the mapping with a method that calls the correct one.
 
 ### Requirement: Cost is a lexicographically-ordered vector
-**Reason**: The vector has two more components, and no tie-break exists outside it.
-**Migration**: See "Cost is a vector of four ordered components".
+**Reason**: The vector has one more component, and no tie-break exists outside it.
+**Migration**: See "Cost is a vector of three ordered components".

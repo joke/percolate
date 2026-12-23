@@ -4,7 +4,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The implicit source
 
-- [ ] 1.1 Use only the single `LOCAL` input as the source of a return value or an element without a binding (design D1). Verify with unit specs for `SourceCandidates` with no, one and two `LOCAL` inputs and with an `INHERITED` input. Replace the spec that expects the first of two parameters.
+- [ ] 1.1 Use only the single `LOCAL` input as the source of a return value or an element without a binding (design D1). Verify with unit specs for `SourceCandidates` with no, one and two `LOCAL` inputs, with an `INHERITED` input, and with a constant. Replace the spec that expects the first of two parameters.
 - [ ] 1.2 Offer only the types of `LOCAL` inputs and of discovered sources to grounding. Verify with a unit spec, and with a compile test for a list method with an ambient list.
 - [ ] 1.3 Add compile tests for each scenario of "A single mapped input is the implicit source of a return value" and of the delta for `ambient-parameters`. Verify that they pass, and that the integration suites of `processor`, `strategies-builtin`, `reactor` and `reactor-blocking` pass without a change to a fixture.
 
@@ -32,5 +32,4 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## Workflow follow-up
 
 - Archive this change before `select-by-cost-only` starts.
-- Update `select-by-cost-only`: remove design D5, task 3.4 and the requirement "Each matching input is offered", and add the correction of the plan extraction for cycles.
 - Redesign `make-nullness-explicit` after `select-by-cost-only`, with the reusable work of the branch `wip/make-nullness-explicit`.

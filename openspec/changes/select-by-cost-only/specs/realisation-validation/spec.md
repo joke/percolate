@@ -4,7 +4,7 @@
 
 ### Requirement: An ambiguity is a compile error that names its routes
 
-The processor SHALL report one error for each ambiguous value of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the target, its type and each equal route. For a method call it SHALL name the method and the type that declares it. For an input it SHALL name the parameter. The position SHALL be the binding, or the mapper type if no binding exists. A method that has no plan SHALL give no ambiguity error.
+The processor SHALL report one error for each ambiguous value of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the target, its type and each equal route. For a method call it SHALL name the method and the type that declares it. The position SHALL be the binding, or the mapper type if no binding exists. A method that has no plan SHALL give no ambiguity error.
 
 #### Scenario: The message names both methods
 - **WHEN** `a(UUID)` and `b(UUID)` are equal for the target `name`

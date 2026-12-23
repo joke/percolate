@@ -4,7 +4,7 @@
 
 ### Requirement: A single mapped input is the implicit source of a return value
 
-If a return value or a container element has no declared source, its implicit source SHALL be the only `LOCAL` input of its scope. If the scope has no `LOCAL` input or more than one, there SHALL be no implicit source. An `INHERITED` input SHALL NOT be an implicit source and SHALL NOT be counted. Type, cost and order SHALL NOT have an effect on this rule.
+If a return value or a container element has no directive that binds it, its implicit source SHALL be the only `LOCAL` input of its scope. If the scope has no `LOCAL` input or more than one, there SHALL be no implicit source. An `INHERITED` input SHALL NOT be an implicit source and SHALL NOT be counted. Type, cost and order SHALL NOT have an effect on this rule.
 
 #### Scenario: One parameter
 - **WHEN** a mapper declares `List<String> list(List<UUID> ids)` and a conversion from `UUID` to `String`
@@ -29,6 +29,10 @@ If a return value or a container element has no declared source, its implicit so
 #### Scenario: A named source
 - **WHEN** the same method declares `@Map(source = "id")` and a conversion from `UUID` to `String` exists
 - **THEN** the generated method converts `id`
+
+#### Scenario: A constant return value has no source
+- **WHEN** a mapper declares `@Map(constant = "x") String text(String something)`
+- **THEN** the generated method returns the constant, and `something` is not a source
 
 #### Scenario: An identity method is not a detour
 - **WHEN** a mapper declares `String text(String something)`, and a different method maps a `String` property to a `String` property
@@ -137,7 +141,7 @@ be introduced.
 
 ### Requirement: A demand draws only on its declared supply
 
-A `BY_TYPE` port SHALL match only the supply of its demand. A target with a declared source path SHALL use only the source of that path. A return value or a container element without a declared path SHALL use only the implicit source of its scope. Each other target SHALL use no source. Cost and order SHALL NOT select a source outside this supply.
+A `BY_TYPE` port SHALL match only the supply of its demand. A target with a declared source path SHALL use only the source of that path. A return value or a container element that no directive binds SHALL use only the implicit source of its scope. Each other target SHALL use no source. Cost and order SHALL NOT select a source outside this supply.
 
 #### Scenario: A sibling source has the demanded type
 - **WHEN** `a` is bound to a `String` source, `b` is bound to a source of type `A`, and a conversion from `A` to `String` exists
