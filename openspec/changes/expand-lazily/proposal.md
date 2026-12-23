@@ -1,27 +1,60 @@
 # Proposal
 
-**Status: an idea for later.** This change has only a proposal. Do not start it before `select-by-cost-only` is archived.
+**Status: proposal only.** This change comes first, before `element-nullness`. It changes the internal model and not the behaviour: the generated code and the errors stay the same. The existing tests can thus prove that it is correct.
 
 ## Why
 
-The expansion creates each possible operation before the plan extraction selects the cheapest plan. Most of this work is not used. For the example mapper `TeamMapper`, the graph has 1,797 operations and the plan uses 23 of them. The expansion took 411 ms and the extraction 9 ms. These numbers are from one run of a prototype, so they show the proportion and are not a benchmark.
+Percolate does much work that it does not use, and the internal model hides the cause. Measurements with a prototype showed three causes:
 
-The graph becomes larger with each strategy and with each nullable value. An expansion that stops when the cheapest plan is known makes the compile time depend on the plan, and not on the number of possibilities.
+1. **The plan is calculated seven times.** Each stage after the expansion extracts the plan again from the graph. Two of these stages are for the debug output, and they do this also if the debug output is off.
+2. **The same question is asked many times.** An element scope belongs to the operation that created it. Two operations that both ask "how does a `String` become an `Integer`?" get two scopes, and each scope is expanded separately. This is the cause of the growth with each level of nesting.
+3. **The expansion creates each possible operation** before the cheapest plan is known.
+
+Time of all stages in ms, for one mapper in a new JVM (JDK 21, median of three runs, mappers without null marking):
+
+| Mapper | Today | One plan | + stored sort keys | + lazy search |
+|---|---|---|---|---|
+| `TeamMapper` | 918 | 599 | 424 | 302 |
+| `List<List<List<String>>>` to the same nesting of `Integer` | 2108 | 1074 | 565 | 420 |
+| four nested lists to `Set<String>` | 3918 | 1728 | 863 | 197 |
+
+Number of operations for *n* nested lists of `String` to *n* nested lists of `Integer`:
+
+| | n = 1 | n = 2 | n = 3 |
+|---|---|---|---|
+| Today | 85 | 493 | 3256 |
+| Lazy search only | 42 | 205 | 972 |
+| One value for each question only | 71 | 178 | 337 |
+| Both | 42 | 119 | 218 |
+
+The times show the proportion and are not a benchmark. The numbers in the row "one value for each question" and "both" come from a simulation on the complete graph. The lazy search and the single plan ran as a prototype: all 403 integration tests passed with them.
 
 ## What Changes
 
-- The expansion and the extraction become one search. The search expands the open demand with the lowest possible cost first.
-- The search of a method stops when no open demand can give a plan with a lower or an equal cost. This is safe and not an assumption, because a weight is never negative: a partial plan can only become more expensive.
-- The generated code and the errors do not change.
-- Strategies do not change. They still answer one demand at a time and do not see the graph.
-- The debug graph shows only the expanded part. An option for the complete graph is an open question.
+**Search**
+
+- The expansion and the extraction become one search. It assumes that an open demand costs nothing, finds the cheapest plan, expands only the open demands of that plan, and repeats. It stops when the cheapest plan has no open demand.
+- The search calculates the plan one time. All later stages read this plan. No stage extracts it again.
+- If a method has no plan, the search expands all its demands. The errors thus stay complete.
+
+**Model**
+
+- A demand in an element scope is identified by its question: the source of the element, and the demanded type and nullness. Operations that ask the same question share the answer.
+- A value states if it is a declared target or an intermediate value of a conversion. Today both have the same location, and several classes contain a workaround to separate them.
+- The text of a type or of an identifier is not used as a key or to sort in the search. The order stays deterministic.
+- Unused parts are removed: a value without a type, `Value.setTyping`, and `MapperGraph.scopeView`.
+- The check for options without an effect reads the plan. Today it reads the first operation in the graph that has a matching port, also if the plan does not use it.
+
+**No change**
+
+- The strategies do not change. They still answer one demand at a time and do not see the graph.
+- The search stays target-driven. It never starts at a source.
 
 ## Limits
 
-- **No plan exists**: the search must expand everything, because only then the error is correct. A mapper with an error does not become faster.
-- **Ties**: the search must also complete each plan with an equal cost, because an ambiguity is an error after `select-by-cost-only`.
-- **Free operations**: an operation with the weight 0 does not increase the cost, so it does not help to stop. A plain assignment and a default are free.
-- **Partial operations**: the cost compares the number of partial operations before the weight. If the best plan contains one, the search must examine all plans without one.
+- **No plan exists**: the search must expand everything. One value for each question makes this case faster too.
+- **Ties**: the search must also complete each plan with an equal cost, because an ambiguity is an error.
+- **Partial operations**: the cost compares the number of partial operations before the weight. A date that is parsed from a text thus needs the expansion of all date types. This is a constant number of demands (eight in the test) and does not grow with the mapper. `element-nullness` removes this case, because it makes a parse with a `format` a normal conversion.
 
 ## Capabilities
 
@@ -31,23 +64,31 @@ None.
 
 ### Modified Capabilities
 
-- `graph-expansion`: the end of the expansion, and the order of the demands.
-- `plan-extraction`: the selection is a part of the search.
-- `realisation-validation`: a missing plan is known only after the complete expansion.
-- `graph-debug-output`: the graph is not complete.
+- `graph-expansion`: the end of the expansion, the order of the demands, and shared element scopes.
+- `graph-model`: the identity of an element scope and of its values, the difference between a declared target and an intermediate value, and the removed parts.
+- `plan-extraction`: the selection is a part of the search, and the plan is calculated one time.
+- `realisation-validation`: a missing plan is known only after the complete expansion of a method.
+- `directive-options`: the check reads the plan.
+- `graph-debug-output`: the graph shows only the expanded part.
 
 ## Impact
 
-- `processor`: `ExpandStage`, `ExpansionLoop`, `ExtractedPlan` and the debug output. **This is a shift in the architecture**: today the expansion has no knowledge of costs, and the extraction is a separate step on a complete graph.
+- `processor`: `ExpandStage`, `ExpansionLoop`, `MapperGraph`, `Value`, `ChildScope`, `ExtractedPlan`, `CostSettler`, `TargetNames`, `MapperContext`, all validation stages, the code generation and the debug output.
+- **This is a shift in the architecture.** Today the expansion has no knowledge of costs, and an element scope has exactly one owner. Code that goes from a scope to its owner must change: the self-call rule, the check for method cycles, the text of errors and the names of lambda variables.
 - No change for users and for authors of strategies is planned.
 
-## Prerequisites
+## Order of the work
 
-- `select-by-cost-only`: only the cost selects a plan. A selection by priority or by creation order needs all operations.
-- A correct extraction for cycles. If two values can produce each other, the extraction of today can miss a plan. The result depends on the order of the visits. A small test graph showed this; a real mapper did not. The correction is planned for `select-by-cost-only`.
+Each step is useful alone and can be measured alone:
+
+1. One plan for all stages, and no text as a sort key.
+2. One value for each question.
+3. The lazy search.
 
 ## Questions for the design
 
-- Does a simpler step give most of the gain? Examples are a cache for type queries, or fewer offers from the container strategies.
-- How much of the 411 ms is the expansion itself, and how much are the first calls of the Java compiler? A benchmark must answer this before the design starts.
-- How does the search calculate the lowest possible cost of an operation with more than one port, if some of its ports are not expanded?
+- **What belongs to a question?** The self-call rule depends on the declared source of the binding that surrounds the element. Two bindings of one method can thus get different answers for the same types. The key must contain this difference, or the rule must move.
+- **How does an operation take over a binding?** A null-safe mapping removes its rivals through a rule in the engine (`graph-expansion`, "An operation that takes over a binding is its only user"), and its child scope uses the location and the bindings of its owner. Eleven classes of the processor know this special case. An argument, as `defaultValue` uses it, can possibly replace it.
+- **Who changes a weight?** The engine adds a small weight to a conversion of an argument (`OperationLander.weightOf`). The other rule is that only a strategy states a preference. Is there a form without this exception?
+- **Can the search assume more than zero for an open demand?** If the source does not have the demanded type, at least one conversion is necessary. In the simulation this removed a further 10 to 25 percent of the operations. It is correct only if each conversion has a minimum weight, and this would become a rule for the authors of strategies.
+- Is an option for the complete debug graph necessary?
