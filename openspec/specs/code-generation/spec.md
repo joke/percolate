@@ -468,10 +468,10 @@ Operation's own codegen snippet; the composer (`BuildMethodBodies`) SHALL NOT it
 otherwise manage wrap points — it continues to only thread operand expressions together.
 
 #### Scenario: Cross-kind pipeline threads stage by stage
-- **WHEN** the plan for `List<Optional<A>> → Optional<Set<B>>` is
-  `wrap ⟵ collect ⟵ map ⟵ flatMap ⟵ iterate`
+- **WHEN** the plan for `List<List<A>> → Optional<Set<B>>` is
+  `wrap ⟵ collect ⟵ flatMap ⟵ iterate`
 - **THEN** the rendered expression is a single chain
-  `Optional.ofNullable(src.stream().flatMap(…).map(…).collect(…))`, each stage's snippet threaded onto
+  `Optional.ofNullable(src.stream().flatMap(…).collect(…))`, each stage's snippet threaded onto
   its operand
 
 #### Scenario: A short pipeline renders unwrapped
@@ -512,14 +512,13 @@ weighting, or port semantics.
 
 ### Requirement: Nullness handling renders as ordinary Operations
 
-Code generation SHALL contain no nullability weaving: `[requireNonNull]` and `[coalesce]` are plan
-Operations rendered through the same codegen contract as any other Operation. The generated output
-for a `NULLABLE → NON_NULL` crossing remains `java.util.Objects.requireNonNull(expr, message)` with
-the existing message format, or the coalescing form when the binding declares a default.
+Code generation SHALL contain no nullability weaving: `[coalesce]` and the null-safe mapping
+are plan Operations rendered through the same codegen contract as any other Operation. The generated
+output for a `NULLABLE → NON_NULL` crossing is the coalescing form of a declared default.
 
 #### Scenario: Crossing renders via its Operation
-- **WHEN** a nullable source feeds a non-null port without a default
-- **THEN** the rendered expression is produced by the `[requireNonNull]` Operation's codegen, not by
+- **WHEN** a nullable source feeds a non-null port and the binding declares a default
+- **THEN** the rendered expression is produced by the `[coalesce]` Operation's codegen, not by
   generator-side wrapping
 
 ### Requirement: Documentation include tags are emitted under an opt-in option
@@ -599,3 +598,27 @@ A generated method SHALL declare the parameter types, the return type and the ex
 #### Scenario: Method from a generic superclass
 - **WHEN** an abstract class mapper extends a generic abstract class with the type arguments `Customer` and `CustomerView`
 - **THEN** the generated class overrides the inherited abstract method with these types, and compiles
+
+### Requirement: A source expression is evaluated once in a null-safe mapping
+
+The generated code of a null-safe mapping SHALL evaluate the source expression exactly one time.
+
+#### Scenario: A getter is called once
+- **WHEN** a nullable getter value passes through a conversion to a nullable target
+- **THEN** the generated code contains one call of that getter for this binding
+
+### Requirement: Names of null-safe lambdas do not collide
+
+The parameter of each lambda of a null-safe mapping or a null-safe access SHALL have a name that no parameter of the method, no local variable and no enclosing lambda uses.
+
+#### Scenario: Two nullable steps in a list element
+- **WHEN** the path of a binding inside an element mapping has two nullable steps
+- **THEN** each lambda parameter has its own name, and the generated code compiles
+
+### Requirement: A complete method body renders inside a null-safe mapping
+
+A production that renders a complete method body SHALL also be usable as the content of a null-safe mapping of a mapper method.
+
+#### Scenario: A nullable enum method
+- **WHEN** a mapper declares `@Nullable TargetEnum map(@Nullable SourceEnum e)`
+- **THEN** the generated method returns `null` for `null`, converts each constant, and compiles for each switch style

@@ -79,30 +79,6 @@ the caller violates the precondition (e.g., calling
 - **WHEN** `Containers.arrayComponentType(<Dog[]>)` is invoked
 - **THEN** returns the `TypeMirror` for `Dog`
 
-### Requirement: Containers iterate and collect through an author-declared intermediate
-
-A container SHALL expose its element sequence as an explicit intermediate `Value` of **its own declared
-type** (a JVM-collection container over `Stream<E>`; a reactive container over its own reactive type).
-Each container emits a plain `iterate` Operation `Cont<E> → Intermediate<E>` and (if it is a sequence —
-kind emergent from the presence of `collect`) a plain `collect` Operation `Intermediate<E> → Seq<E>`,
-**for its own kind only**, referencing no other container kind and **no privileged universal
-intermediate**. `java.util.stream.Stream` is one container's intermediate, not the engine's.
-
-#### Scenario: A list iterates and a set collects through Stream
-- **WHEN** a `Stream<E>` is demanded from a `List<E>` source, and a `Set<E>` from a `Stream<E>` source
-- **THEN** the `List` container emits `iterate` (`.stream()`) and the `Set` container emits `collect`
-  (`Collectors.toSet()`), each unaware of the other kind
-
-#### Scenario: A presence wrapper iterates but does not collect
-- **WHEN** a `Stream<E>` is demanded from an `Optional<E>` source
-- **THEN** the `Optional` container emits an `iterate` rendering `Optional.stream()`, and supplies no
-  `collect` (it is a wrapper by the absence of `collect`)
-
-#### Scenario: A reactive container uses its own intermediate
-- **WHEN** a third-party `Flux` container is declared
-- **THEN** it iterates/collects through its own reactive intermediate (not `java.util.stream.Stream`),
-  with no engine change
-
 ### Requirement: A container projects its own kind to its intermediate for cross-kind grounding
 
 A container SHALL implement `SourceProjection` (design D8) to project an in-scope source of **its own
@@ -115,11 +91,9 @@ container SHALL project **only** its own kind and SHALL NOT project across parad
 bridges").
 
 #### Scenario: A list projects to a stream so a stream map grounds across the kind boundary
-- **WHEN** `Optional<Set<Claw>>` is demanded from a `List<Optional<Paw>>` source (cross-kind, mismatched
-  nesting, drop-empties)
-- **THEN** the list container's projection contributes `Stream<Optional<Paw>>`, the decomposed
-  `wrap ← collect ← map ← flatMap ← iterate` pipeline grounds with every demand concrete, and the
-  empty-dropping `flatMap` branch is the one totality keeps
+- **WHEN** `Optional<Set<Claw>>` is demanded from a `List<Paw>` source (cross-kind, mismatched nesting)
+- **THEN** the list container's projection contributes `Stream<Paw>`, and the decomposed
+  `wrap ← collect ← map ← iterate` pipeline grounds with every demand concrete
 
 ### Requirement: Element mapping is a functor lift grounded by matching
 
@@ -157,21 +131,6 @@ a stream round-trip.
 - **THEN** the plan contains a scope-owning `mapPresence` Operation rendering `opt.map(a -> …)`, with
   no `iterate`/`collect`
 
-### Requirement: Wrap and unwrap are plain Operations
-
-Wrapping (`Optional.of`, singleton collection) and unwrapping (element get) SHALL be plain unary
-Operations with no child scope. `unwrap` (`Optional.orElseThrow`) SHALL be marked **partial** (it may
-throw on an empty input; see `plan-extraction` totality dominance). The wrap-versus-element-mapping
-distinction is structural (plain Operation vs scope-owning Operation), not an SPI mode.
-
-#### Scenario: Wrap emits no child scope
-- **WHEN** `T → Optional<T>` is produced by wrapping
-- **THEN** the emitted Operation declares no child scope and is total
-
-#### Scenario: Unwrap is partial
-- **WHEN** `Optional<T> → T` is produced by unwrapping
-- **THEN** the emitted Operation is plain and flagged partial
-
 ### Requirement: No engine-invented cross-paradigm bridges
 
 The engine SHALL NOT synthesise a conversion between container paradigms that no strategy declared. A
@@ -182,29 +141,6 @@ reactive code from being silently given a blocking conversion.
 #### Scenario: Reactive-to-collection is not auto-bridged
 - **WHEN** a `List<B>` target is fed only by a `Flux<A>` source and no strategy declares the bridge
 - **THEN** no blocking conversion is generated and the demand has no producer
-
-### Requirement: Cross-kind and flatten emerge from Stream OR-matching
-
-The engine SHALL produce cross-kind conversions (`List → Set`) and mismatched-nesting / flatten
-conversions (`List<Optional<A>> → Optional<Set<B>>`) with no dedicated Operation, by composing the
-kind-local `iterate`/`collect`/`wrap`/`unwrap` and the generic `map`/`flatMap` over shared `Stream`
-Values. To bootstrap the first `Stream` port from a non-stream source (target→source), the engine
-grounds the stream strategy's type-variable `Stream<A>` port against the `Stream<X>` each in-scope
-container source projects via its `SourceProjection` (see "A container projects its own kind to its
-intermediate for cross-kind grounding"); the grounded concrete `Stream<X>` is then produced by that
-container's own `iterate`. No container Operation and no engine component SHALL hold multi-kind
-composition logic.
-
-#### Scenario: Mismatched nesting composes from single-kind operations
-- **WHEN** `List<Optional<A>> → Optional<Set<B>>` is demanded with the source `List` as the only
-  in-scope source
-- **THEN** the plan is `wrap ⟵ collect ⟵ map[A→B] ⟵ flatMap[Optional→Stream] ⟵ iterate(List)`, every
-  Operation single-kind or kind-free
-
-#### Scenario: Flatten drops empties, never throws
-- **WHEN** a sequence element is itself a presence wrapper (`Stream<Optional<A>> → Stream<A>`)
-- **THEN** the chosen producer is the total `flatMap` (`Optional.stream`) drop, not a partial
-  `unwrap`/`orElseThrow` (see `plan-extraction` totality dominance)
 
 ### Requirement: Scope-ownership invariant for containers
 
@@ -217,9 +153,61 @@ strictly-linear REALISED-chain invariant.
 - **THEN** every vertex it contains belongs to the child scope, and the parent plan references it
   only through the owning Operation
 
-### Requirement: Element mapping honours the nullness of the target element
+### Requirement: A sequence container uses the intermediate that its author declares
 
-An element mapping into a collection SHALL demand the target element with its declared nullness. A `null` result SHALL stay in a collection that permits `null` elements. A collection of non-null elements SHALL NOT contain a `null` result.
+A sequence container SHALL emit an `iterate` Operation to its own intermediate type and a `collect` Operation from it, for its own kind only. JVM collections use `Stream<E>`, a reactive container uses its own reactive type. No intermediate SHALL be privileged. A presence wrapper SHALL NOT emit `collect`. An `Optional` SHALL also not emit `iterate`, because an empty `Optional` in a list would disappear without an error. A `Mono` SHALL emit `iterate`, because an empty `Mono` in a `Flux` is the usual behaviour of a reactive stream.
+
+#### Scenario: A list iterates and a set collects through Stream
+- **WHEN** a `Stream<E>` is demanded from a `List<E>` source, and a `Set<E>` from a `Stream<E>` source
+- **THEN** the `List` container emits `iterate` and the `Set` container emits `collect`, each without knowledge of the other kind
+
+#### Scenario: A reactive container uses its own intermediate
+- **WHEN** a third-party `Flux` container is declared
+- **THEN** it iterates and collects through its own reactive intermediate, with no engine change
+
+#### Scenario: An Optional is not a sequence
+- **WHEN** a `List<T>` is demanded from an `Optional<T>` source and no conversion method exists
+- **THEN** the compilation fails
+
+### Requirement: Wrap and unwrap are total plain Operations
+
+Wrapping and unwrapping SHALL be plain, unary, total Operations without a child scope. `unwrap` of an `Optional` SHALL render `orElse(null)` and SHALL have a `NULLABLE` result. The generated code SHALL NOT contain `orElseThrow`.
+
+#### Scenario: Wrap emits no child scope
+- **WHEN** `T` to `Optional<T>` is produced by wrapping
+- **THEN** the emitted Operation declares no child scope and is total
+
+#### Scenario: Unwrap to a nullable or unmarked target
+- **WHEN** an `Optional<T>` feeds a `@Nullable T`, or a `T` with no declared nullness
+- **THEN** the generated code is `opt.orElse(null)`
+
+#### Scenario: Unwrap to a non-null target
+- **WHEN** an `Optional<T>` feeds a non-null `T` and the binding has no default
+- **THEN** the compilation fails
+
+### Requirement: Cross-kind and flatten conversions emerge from single-kind Operations
+
+Percolate SHALL produce cross-kind conversions (`List` to `Set`) and flatten conversions (`List<List<A>>` to `List<B>`) from single-kind Operations over a shared intermediate, with no dedicated Operation. No container and no engine component SHALL contain logic for more than one kind. A conversion SHALL NOT leave out an element.
+
+#### Scenario: Mismatched nesting composes from single-kind Operations
+- **WHEN** `List<List<A>>` to `Optional<Set<B>>` is demanded with the outer `List` as the only source
+- **THEN** each Operation of the plan is single-kind or kind-free, and the result contains each element
+
+#### Scenario: A list of Optional values is not flattened
+- **WHEN** a `List<Optional<A>>` feeds a `List<A>` with non-null elements
+- **THEN** the compilation fails, because an empty element would disappear without an error
+
+#### Scenario: A list of Optional values without null marking
+- **WHEN** a `List<Optional<A>>` feeds a `List<A>` and nothing marks the mapper
+- **THEN** the list contains `null` for each empty element
+
+#### Scenario: An Optional feeds an empty reactive value
+- **WHEN** an `Optional<A>` feeds a `Mono<B>` and a conversion from `A` to `B` exists
+- **THEN** an empty `Optional` gives an empty `Mono`, and the generated code never gives a `null` `Mono`
+
+### Requirement: Element mapping keeps each element
+
+An element mapping into a collection SHALL demand the target element with its declared nullness. A `null` result SHALL stay in a collection that permits `null` elements. A `NULLABLE` result for a non-null element SHALL be a compile error.
 
 #### Scenario: The target permits null elements
 - **WHEN** a `@Nullable` conversion result feeds the elements of `List<@Nullable B>`
@@ -227,14 +215,14 @@ An element mapping into a collection SHALL demand the target element with its de
 
 #### Scenario: The target has non-null elements
 - **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `List<B>`
-- **THEN** the list leaves out each `null` result
+- **THEN** the compilation fails
 
-#### Scenario: A Flux leaves out null results
+#### Scenario: A Flux of non-null elements
 - **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `Flux<B>` and the stream strategies are present
-- **THEN** the `Flux` leaves out each `null` result
+- **THEN** the compilation fails
 
 #### Scenario: A mapper method that is a container mapping
-- **WHEN** `List<B> map(List<A>)` uses a `@Nullable` conversion from `A` to `B`
+- **WHEN** `List<@Nullable B> map(List<A>)` uses a `@Nullable` conversion from `A` to `B`
 - **THEN** the generated code calls the conversion and does not call `map`
 
 #### Scenario: The mapper has no null marking
@@ -255,7 +243,7 @@ A presence mapping SHALL demand its target element as `NULLABLE` when the wrappe
 
 ### Requirement: One value becomes a stream in one step
 
-A strategy SHALL offer `Stream.of(x)` for a `NON_NULL` value and `Stream.ofNullable(x)` for a different value, if the demand is a `Stream` of the type of the value. It SHALL weigh less than each route through a `List`, a `Set` or an `Optional`.
+A strategy SHALL offer `Stream.of(x)` for a value that fits a `NON_NULL` element, if the demand is a `Stream` of the type of the value. It SHALL offer `Stream.ofNullable(x)` for a value that can be `null` only if the declared source of the demand is `NULLABLE`. For an array it SHALL offer `Stream.ofNullable(x)` instead of `Stream.of(x)`, which makes a stream of the elements. A different value SHALL NOT disappear from a stream. It SHALL weigh less than each route through a `List`, a `Set` or an `Optional`.
 
 #### Scenario: A value that is never null
 - **WHEN** a `NON_NULL` `String` source feeds a `Stream<String>` slot
@@ -265,13 +253,17 @@ A strategy SHALL offer `Stream.of(x)` for a `NON_NULL` value and `Stream.ofNulla
 - **WHEN** a `@Nullable String` source feeds a `Stream<String>` slot
 - **THEN** the generated code is `Stream.ofNullable(s)`, and no `null` check that throws is generated
 
+#### Scenario: A conversion with a nullable result
+- **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `List<B>`, and the source is a `List<A>`
+- **THEN** the compilation fails, and no `Stream.ofNullable` leaves out an element
+
 ### Requirement: A conversion of an element stays in the container of the source
 
 If a conversion can run in the container of the source or after the change to a stream, with the same number of steps, it SHALL run in the container of the source. If `map` and `flatMap` need the same number of steps, `map` SHALL win, so that the structure of the source stays.
 
-#### Scenario: An optional value becomes a set
-- **WHEN** an `Optional<UUID>` source feeds a `Set<String>` slot, and a conversion from `UUID` to `String` exists
-- **THEN** the generated code converts with `Optional.map` before it makes the stream
+#### Scenario: A conversion runs inside an Optional
+- **WHEN** an `Optional<UUID>` source feeds a `@Nullable String` slot, and a conversion from `UUID` to `String` exists
+- **THEN** the generated code converts with `Optional.map` before it calls `orElse(null)`
 
 #### Scenario: Nested containers keep their structure
 - **WHEN** a `List<List<UUID>>` source feeds a `List<List<String>>` slot
