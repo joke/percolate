@@ -38,7 +38,9 @@ Alternative considered: a plain `mavenLocal()` or a Maven Central version. Rejec
 - `io.github.joke.lint:codenarc-rules:1.0.0-20261215.141713-18` (latest snapshot; the reference's older build `20261009.181420-3` is superseded)
 - `org.codenarc:CodeNarc:4.0.0`
 
-PMD dist stays at 7.26.0, as in both projects. Timestamped snapshot versions keep the build reproducible.
+PMD dist stays at 7.26.0, as in both projects. Timestamped snapshot versions pin the exact rule build, but only for as long as the snapshot repository keeps it (see Risks).
+
+Build `20261216.140112-19` of both artifacts appeared after these versions were chosen. spock-deepmock still pins build 18 (checked 2026-12-24), so percolate stays on build 18.
 
 ### CodeNarc configuration is inline in the conventions plugin
 
@@ -55,4 +57,21 @@ The reference's exclusions are constraints of the spock-deepmock library. Percol
 - **Snapshot paths are unverified.** The ruleset paths `rulesets/java/joke-strict.xml` and `rulesets/groovy/joke-strict.groovy` are taken from the reference. The first resolution of the artifacts must confirm them. If a path differs, the change stops and the mismatch is reported.
 - **Large violation count.** Earlier work recorded about 2,600 CodeNarc violations under the lint rules. The refactor is expected to be large. Work proceeds one rule and one module at a time, with a commit per rule and module, so each step can be reverted on its own.
 - **Snapshot drift.** Snapshot artifacts can change without notice. The timestamped versions above pin the exact build, so a change in the rules needs a deliberate version bump.
+- **Snapshot expiry.** Central Portal removes snapshots after a period, [currently documented as 90 days](https://central.sonatype.org/publish/publish-portal-snapshots/). Build 18 was published on 2026-12-15, so from about mid-March 2027 a build without a warm cache can fail to resolve the lint rules. This also applies to rebuilding a release tag. Neither artifact has a release on Maven Central yet (checked 2026-12-24). The fix is to pin `lint-rules` 1.0.0 when it is released.
 - **Build time.** Extra resolution from the snapshot repository and stricter checks lengthen `check`.
+
+## Baseline
+
+Findings when the rules were wired in (`42bfe6f0`, CodeNarc build 18), taken from the task notes of that run:
+
+| Module             | PMD | CodeNarc (priority 2) |
+| ------------------ | --- | --------------------- |
+| annotations        | 0   | 3                     |
+| spi                | 0   | 421                   |
+| processor          | 0   | 647                   |
+| strategies-builtin | 0   | 1529                  |
+| reactor            | 0   | 48                    |
+| reactor-blocking   | 0   | 33                    |
+| **Total**          | 0   | 2681                  |
+
+Forced run of `./gradlew check --no-configuration-cache --continue --rerun-tasks` on 2026-12-24 (`19204c6d`): zero PMD and zero CodeNarc findings in every module, all 175 tasks executed, pitest thresholds met. A temporary violating file for each tool made `pmdMain` and `codenarcTest` fail, so both rule sets are loaded.
