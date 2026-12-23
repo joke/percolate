@@ -42,6 +42,12 @@ PMD dist stays at 7.26.0, as in both projects. Timestamped snapshot versions pin
 
 Build `20261216.140112-19` of both artifacts appeared after these versions were chosen. spock-deepmock still pins build 18 (checked 2026-12-24), so percolate stays on build 18.
 
+### A timestamped snapshot is an accepted pin
+
+The `method-shape-analysis` spec required a released ruleset artifact and forbade snapshots. Its reason is that the rules must not change without a commit. A timestamped snapshot version keeps that property, because it names one build. The requirement now permits a release or a timestamped snapshot, and still forbids a floating `-SNAPSHOT` version.
+
+Alternative considered: wait for `lint-rules` 1.0.0. Rejected because this change exists to adopt the snapshot rules now.
+
 ### CodeNarc configuration is inline in the conventions plugin
 
 Replace the `.codenarc.groovy` file reference with the inline `config = resources.text.fromString(...)` block that loads `rulesets/groovy/joke-strict.groovy`. Keep the zero-violation gate on priorities 1 to 3. Delete `.codenarc.groovy`, since no module reads it after this change.

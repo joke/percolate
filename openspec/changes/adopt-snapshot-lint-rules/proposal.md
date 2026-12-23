@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-None. The change alters build tooling and rule versions. No spec-level behavior changes.
+- `method-shape-analysis`: the PMD ruleset comes from `io.github.joke.lint:pmd-rules`. The pin can be a release or a timestamped snapshot. It was a release of `io.github.joke.pmd:rules` only. The method-shape rules themselves do not change.
 
 ## Impact
 
