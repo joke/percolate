@@ -26,11 +26,50 @@ include::example$conversion/CustomerMapperImpl.java[tag=toView,indent=0]
 * The method must take **exactly one non-`@Ambient` argument** and return a type assignable to what is
   demanded.
 * Methods are discovered across the whole mapper interface, including inherited ones.
-* Percolate prefers calling an existing method over inlining an equivalent assembly, so declaring a
-  conversion method is enough to make nested mappings reuse it.
+* **The lowest cost wins.** Each conversion step has a cost. Percolate compares all routes from the source to the
+  target and uses the cheapest one.
+* A route that can throw, for example because of a `null` check, costs more than each route that cannot throw.
+* A call of your method costs less than one built-in step. Thus your method wins if a built-in conversion does the
+  same, and declaring a conversion method is enough to make nested mappings reuse it.
+* At equal cost, a method of the mapper itself wins, and then the order of `uses` decides
+  (see xref:used-mappers.adoc#_which_method_wins[Which method wins]).
+* The method name and the order of the declarations have no effect.
 
 This is the mechanism behind element conversions in xref:collections.adoc[Collections]: the per-element
 `map(...)` step calls the same kind of method.
+
+== Two equal conversions
+
+If two routes still have the same cost, percolate does not select one of them. The mapper does not compile:
+
+[source,java]
+----
+@Mapper
+public interface CustomerMapper {
+    @Map(target = "id", source = "id")
+    CustomerView map(Customer customer);
+
+    default String shortId(UUID id) { … }
+
+    default String longId(UUID id) { … }
+}
+----
+
+[source,text]
+----
+ambiguous conversion to java.lang.String for the target 'id' in map(example.Customer):
+'example.CustomerMapper.longId(java.util.UUID)' and 'example.CustomerMapper.shortId(java.util.UUID)' have the
+same cost. Remove one of them, or add a method that does the whole conversion in one step
+----
+
+To solve this, do one of these steps:
+
+* Move one of the methods to a class that is not in `uses`.
+* Give one of the methods a different parameter or return type, for example a type `ShortId`.
+
+Nested containers can cause the same error, because the types do not contain the answer. A `Set<UUID>` can become a
+`List<List<String>>` with one list for each element, or with one list for all elements. Write a `default` method for
+the pair of types, and it wins.
 
 [TIP]
 ====

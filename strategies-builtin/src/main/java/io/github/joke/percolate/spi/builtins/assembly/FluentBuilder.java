@@ -36,4 +36,10 @@ public final class FluentBuilder extends BuilderAssembly {
     protected String labelHead(final TypeElement targetElement, final TypeElement builderElement) {
         return targetElement.getSimpleName() + "." + ENTRY;
     }
+
+    @Override
+    @VisibleForTesting
+    protected int rank() {
+        return 0;
+    }
 }

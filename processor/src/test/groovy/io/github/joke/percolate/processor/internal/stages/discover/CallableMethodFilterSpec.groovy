@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
@@ -45,8 +46,8 @@ class CallableMethodFilterSpec extends Specification {
         TypeMirror output = Mock()
         def descriptors = [
                 candidate(METHOD, 1, false, humanReturn, makeHuman),
-                candidate(METHOD, 0, false, irrelevant, noArg),
-                candidate(METHOD, 2, false, irrelevant, pair),
+                candidate(METHOD, 0, false, irrelevant, noArg, 'noArg'),
+                candidate(METHOD, 2, false, irrelevant, pair, 'pair'),
                 candidate(METHOD, 1, true, irrelevant, equalsObject),
                 candidate(FIELD, 1, false, irrelevant, field),
         ]
@@ -73,7 +74,7 @@ class CallableMethodFilterSpec extends Specification {
         TypeMirror output = Mock()
         def descriptors = [
                 candidate(METHOD, 1, false, humanReturn, makeHuman),
-                candidate(METHOD, 1, false, stringReturn, describe),
+                candidate(METHOD, 1, false, stringReturn, describe, 'describe'),
         ]
 
         when:
@@ -154,14 +155,14 @@ class CallableMethodFilterSpec extends Specification {
         [PUBLIC, STATIC]    | true        | false
     }
 
-    def 'an earlier method with the same types drops a method of a used type'() {
+    def 'one method that a type inherits two times is one candidate'() {
         TypeMirror view = Mock()
         TypeMirror customer = Mock()
-        def mine = own(signature(view, customer))
-        def theirs = used('first', [PUBLIC], true, signature(view, customer))
+        def first = used('first', [PUBLIC], true, signature(view, customer))
+        def again = used('first', [PUBLIC], true, signature(view, customer))
 
         when:
-        def result = filter.applyPrecedence([mine, theirs])
+        def result = filter.withoutRepetition([first, again])
 
         then:
         1 * types.isSameType(view, view) >> true
@@ -169,38 +170,39 @@ class CallableMethodFilterSpec extends Specification {
         0 * _
 
         expect:
-        result == [mine]
+        result == [first]
     }
 
-    def 'between used types the first one wins'() {
+    def 'equal methods of different receivers or with different names all stay'() {
         TypeMirror view = Mock()
+        def mine = own(signature(view))
+        def other = candidate(METHOD, 0, false, view, signature(view), 'other')
         def first = used('first', [PUBLIC], true, signature(view))
         def second = used('second', [PUBLIC], true, signature(view))
 
         when:
-        def result = filter.applyPrecedence([first, second])
+        def result = filter.withoutRepetition([mine, other, first, second])
 
         then:
-        1 * types.isSameType(view, view) >> true
         0 * _
 
         expect:
-        result == [first]
+        result == [mine, other, first, second]
     }
 
-    def 'the methods of the mapper itself all stay, whatever their types'() {
+    def 'isSameCall is false for one name with different types'() {
         TypeMirror view = Mock()
-        def first = own(signature(view))
-        def second = own(signature(view))
+        TypeMirror other = Mock()
 
         when:
-        def result = filter.applyPrecedence([first, second])
+        def same = filter.isSameCall(own(signature(view)), own(signature(other)))
 
         then:
+        1 * types.isSameType(view, other) >> false
         0 * _
 
         expect:
-        result == [first, second]
+        !same
     }
 
     def 'different return types, parameter types or arities are different signatures'() {
@@ -228,14 +230,15 @@ class CallableMethodFilterSpec extends Specification {
 
     private CandidateDescriptor candidate(
             final ElementKind kind, final int parameterCount, final boolean enclosingIsObject,
-            final TypeMirror returnType, final ResolvedMethod method) {
+            final TypeMirror returnType, final ResolvedMethod method, final String name = 'map') {
         new CandidateDescriptor(
-                kind, parameterCount, enclosingIsObject, returnType, method, ThisReceiver.INSTANCE, [] as Set, true)
+                kind, name, parameterCount, enclosingIsObject, returnType, method, ThisReceiver.INSTANCE, [] as Set, true)
     }
 
     private CandidateDescriptor used(String field, List modifiers, boolean samePackage, ResolvedMethod method) {
         new CandidateDescriptor(
-                METHOD, method.parameterTypes.size(), false, method.returnType, method, new FieldReceiver(field),
+                METHOD, 'map', method.parameterTypes.size(), false, method.returnType, method,
+                new FieldReceiver(field, 1),
                 modifiers as Set, samePackage)
     }
 

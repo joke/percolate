@@ -24,6 +24,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 public final class SideLocatedBuilder extends BuilderAssembly {
 
     private static final String SUFFIX = "Builder";
+    private static final int PLACE = 2;
 
     @Override
     @VisibleForTesting
@@ -62,5 +63,11 @@ public final class SideLocatedBuilder extends BuilderAssembly {
     @VisibleForTesting
     protected String labelHead(final TypeElement targetElement, final TypeElement builderElement) {
         return "new " + builderElement.getSimpleName();
+    }
+
+    @Override
+    @VisibleForTesting
+    protected int rank() {
+        return PLACE;
     }
 }

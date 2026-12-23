@@ -42,6 +42,17 @@ class FluentBuilderSpec extends Specification {
     TypeElement builderElement = Mock()
     TypeMirror builderType = Mock()
 
+    def 'the convention ranks 0, so another convention with the same members never ties with it'() {
+        when:
+        def rank = fluentBuilder.rank()
+
+        then:
+        0 * _
+
+        expect:
+        rank == 0
+    }
+
     def 'emits no operation when the target type is not DECLARED'() {
         when:
         def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name'] as Set), ctx).toList()

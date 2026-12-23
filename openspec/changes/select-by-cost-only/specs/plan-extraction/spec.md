@@ -86,6 +86,31 @@ diagnostics, the full debug dump) SHALL query this rather than a SAT bit.
 - **THEN** reachability is available only as a derived query over extraction cost, with no
   `markSat`/`isSat` predicate stored on the graph
 
+### Requirement: Total producers dominate partial producers
+
+Totality SHALL be the **most significant component** of the `Cost` vector: a producer whose subtree
+contains fewer **partial** Operations (a production that may throw on a structurally-valid input —
+`unwrap`/`orElseThrow`, `[requireNonNull]`, counted transitively through ports and child plans) is
+strictly preferred, **independent of weight**, because the single `min`-over-`Cost` comparison orders
+the totality component ahead of the weight component. A partial producer is selected only when every
+alternative carries at least as much partiality; the weight component and the origin component
+decide only among producers of equal totality. There is no separate dominance pass — it is one
+comparison of one vector.
+
+#### Scenario: Drop-empties beats throwing unwrap
+- **WHEN** a stream element `Stream<Optional<A>> → Stream<B>` has both a total `flatMap` (drop empties)
+  producer and a partial `map`+`orElseThrow` producer
+- **THEN** extraction selects the `flatMap` producer regardless of which has the lower weight component
+
+#### Scenario: Partial chosen only as the sole producer
+- **WHEN** a non-null target field is fed from a nullable source with no declared default
+- **THEN** the partial `[requireNonNull]` producer is selected because the Value has no total producer
+
+#### Scenario: Default coalesce dominates requireNonNull
+- **WHEN** a crossing has both a total `[coalesce]` (declared default) and a partial `[requireNonNull]`
+  producer
+- **THEN** extraction selects `[coalesce]` by the totality component, not by weight
+
 ## REMOVED Requirements
 
 ### Requirement: Deterministic tie-breaking

@@ -210,6 +210,7 @@ class SourcePathDescenderSpec extends Specification {
                 segment() == 'firstName'
             }
         }, resolveCtx) >> [spec]
+        1 * descender.cheapestFirst([spec])
         1 * operationLander.reuse(parent) >> reused
         1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
         1 * graph.outputOf(operation) >> Optional.of(source)
@@ -220,7 +221,7 @@ class SourcePathDescenderSpec extends Specification {
         result.is(source)
     }
 
-    def 'descendSegment lands every deduplicated accessor but returns only the first-produced source Value'() {
+    def 'descendSegment lands every deduplicated accessor but returns only the source Value of the cheapest one'() {
         def descender = spyDescender()
         Scope scope = Mock()
         Value parent = Mock()
@@ -229,7 +230,7 @@ class SourcePathDescenderSpec extends Specification {
         Codegen codegen = Mock()
         def port = new Port('self', parentType, Nullability.NON_NULL)
         def getter = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
-        def field = OperationSpec.of('firstNameField', codegen, 1, [port], outputType, Nullability.NON_NULL)
+        def field = OperationSpec.of('firstNameField', codegen, 3, [port], outputType, Nullability.NON_NULL)
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
         def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
         def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
@@ -244,7 +245,8 @@ class SourcePathDescenderSpec extends Specification {
         then:
         1 * parent.type() >> parentType
         1 * parent.nullness() >> Nullability.NON_NULL
-        1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [getter, field]
+        1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [field, getter]
+        1 * descender.cheapestFirst([field, getter])
         2 * operationLander.reuse(parent) >> reused
         1 * operationLander.landOperation(getter, [new PortBinding(port, reused)], expectedOutput) >> firstOperation
         1 * operationLander.landOperation(field, [new PortBinding(port, reused)], expectedOutput) >> secondOperation
@@ -265,7 +267,7 @@ class SourcePathDescenderSpec extends Specification {
         Codegen codegen = Mock()
         def port = new Port('self', parentType, Nullability.NON_NULL)
         def spec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
-        def duplicateSpec = OperationSpec.of('getFirstName', codegen, 9, [port], outputType, Nullability.NON_NULL)
+        def duplicateSpec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
         def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
         def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
@@ -280,6 +282,7 @@ class SourcePathDescenderSpec extends Specification {
         1 * parent.type() >> parentType
         1 * parent.nullness() >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [spec, duplicateSpec]
+        1 * descender.cheapestFirst([spec])
         1 * operationLander.reuse(parent) >> reused
         1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
         1 * graph.outputOf(operation) >> Optional.of(source)
@@ -288,6 +291,23 @@ class SourcePathDescenderSpec extends Specification {
 
         expect:
         result.is(source)
+    }
+
+    def 'cheapestFirst orders by weight and keeps the order of equal weights'() {
+        def descender = spyDescender()
+        def specs = [a: 3, b: 1, c: 1].collect { label, weight ->
+            OperationSpec.of(label, Mock(Codegen), weight, [], Mock(TypeMirror), Nullability.NON_NULL)
+        }
+
+        when:
+        def ordered = descender.cheapestFirst(specs)
+
+        then:
+        1 * descender._
+        0 * _
+
+        expect:
+        ordered*.label == ['b', 'c', 'a']
     }
 
     def 'descendSegment returns null when no accessor resolves the segment'() {
@@ -304,6 +324,7 @@ class SourcePathDescenderSpec extends Specification {
         1 * parent.type() >> parentType
         1 * parent.nullness() >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> []
+        1 * descender.cheapestFirst([])
         1 * descender._
         0 * _
 

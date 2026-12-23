@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import com.groupcdg.pitest.annotations.CoverageIgnore;
+import io.github.joke.percolate.processor.model.FieldReceiver;
 import io.github.joke.percolate.processor.model.UsedType;
 import io.github.joke.percolate.spi.Receiver;
 import io.github.joke.percolate.spi.ThisReceiver;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 
 // The thin javax.lang.model leaf of callable-method discovery: it enumerates the members of a mapper type and of its
@@ -31,16 +33,22 @@ final class CallableMethodIndexer {
     private final Elements elements;
     private final SignatureResolver signatures;
 
-    // The methods of the mapper first, then those of each used type in declaration order: the order is the
-    // precedence CallableMethodFilter applies.
+    // The methods of the mapper and of each used type. The receiver carries the position in uses, so the order of this
+    // list has no meaning.
     @VisibleForTesting
     List<CandidateDescriptor> index(final TypeElement mapperType, final List<UsedType> usedTypes) {
         return concat(
                         members(mapperType, mapperType, ThisReceiver.INSTANCE),
-                        usedTypes.stream()
-                                .flatMap(used ->
-                                        members(mapperType, used.getType(), new FieldReceiver(used.getFieldName()))))
+                        range(0, usedTypes.size())
+                                .boxed()
+                                .flatMap(index -> usedMembers(mapperType, usedTypes.get(index), index + 1)))
                 .collect(toUnmodifiableList());
+    }
+
+    // The methods of the used type at position (one-based) in uses.
+    @VisibleForTesting
+    Stream<CandidateDescriptor> usedMembers(final TypeElement mapperType, final UsedType used, final int position) {
+        return members(mapperType, used.getType(), new FieldReceiver(used.getFieldName(), position));
     }
 
     @VisibleForTesting
@@ -61,6 +69,7 @@ final class CallableMethodIndexer {
         final var resolved = signatures.resolve(container, method);
         return new CandidateDescriptor(
                 method.getKind(),
+                method.getSimpleName().toString(),
                 method.getParameters().size(),
                 enclosingIsObject(method),
                 resolved.getReturnType(),

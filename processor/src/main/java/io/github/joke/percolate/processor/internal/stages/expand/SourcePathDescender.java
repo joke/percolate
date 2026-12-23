@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Materialises a directive's source-path leaf by forward, target-bound descent (design D1/D2 of change forward-
@@ -67,7 +68,8 @@ final class SourcePathDescender {
     }
 
     // Lands every accessor that reads path's last segment off parent, returning the produced source Value at path —
-    // the deduped child shared by equal-typed accessors. null when no accessor resolves the segment.
+    // the deduped child shared by equal-typed accessors, else that of the cheapest accessor. null when no accessor
+    // resolves the segment.
     @VisibleForTesting
     @Nullable
     Value descendSegment(
@@ -76,7 +78,7 @@ final class SourcePathDescender {
                 new DescendView(parent.type(), parent.nullness(), path.get(path.size() - 1), directive, resolver);
         final var childLoc = new SourceLocation(new AccessPath(List.copyOf(path)));
         Value child = null;
-        for (final var spec : deduplicator.dedup(descend(demand, resolveCtx))) {
+        for (final var spec : cheapestFirst(deduplicator.dedup(descend(demand, resolveCtx)))) {
             final var ports = List.of(new PortBinding(spec.getPorts().get(0), operationLander.reuse(parent)));
             final var output = new AddValue(scope, childLoc, spec.getOutputType(), spec.getOutputNullness());
             final var operation = operationLander.landOperation(spec, ports, output);
@@ -85,6 +87,14 @@ final class SourcePathDescender {
             }
         }
         return child;
+    }
+
+    // Accessors of one segment can have different types, but the descent continues with only one of them. This is the
+    // one
+    // with the lowest weight, and not the one that is asked first.
+    @VisibleForTesting
+    List<OperationSpec> cheapestFirst(final List<OperationSpec> specs) {
+        return specs.stream().sorted(comparingInt(OperationSpec::getWeight)).collect(toUnmodifiableList());
     }
 
     // Every production an accessor offers for demand. No accessor in the repo refuses today (design D9): a decline

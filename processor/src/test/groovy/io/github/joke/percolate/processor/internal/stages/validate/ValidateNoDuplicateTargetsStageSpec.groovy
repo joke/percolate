@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
 import javax.lang.model.type.TypeMirror
+import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
@@ -133,6 +134,17 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         grouped.keySet() == ['a', 'b'] as Set
         grouped['a'].size() == 2
         grouped['b'].size() == 1
+    }
+
+    def 'groupByTarget ignores the argument of a target, which is a duplicate exactly if its target is'() {
+        when:
+        def grouped = stage.groupByTarget([bind('a'), new Bind(['a', Port.ARGUMENT], ['x'], Subjects.none())])
+
+        then:
+        0 * _
+
+        expect:
+        grouped.keySet() == ['a'] as Set
     }
 
     private static Bind bind(final String target) {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
@@ -8,6 +9,9 @@ import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.Operation
 import io.github.joke.percolate.processor.internal.graph.PortBinding
 import io.github.joke.percolate.processor.internal.graph.Scope
+import io.github.joke.percolate.processor.internal.graph.SourceLocation
+import io.github.joke.percolate.processor.internal.graph.TargetLocation
+import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.ChildScopeSpec
 import io.github.joke.percolate.spi.Codegen
@@ -17,6 +21,7 @@ import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -112,6 +117,26 @@ class OperationLanderSpec extends Specification {
 
         expect:
         result.is(landed)
+    }
+
+    def 'an operation of weight #weight at #location lands with the weight #expected'() {
+        def spec = OperationSpec.of('x', codegen, weight, [], outputType, Nullability.NON_NULL)
+
+        when:
+        def actual = lander.weightOf(spec, new AddValue(Mock(Scope), location, outputType, Nullability.NON_NULL))
+
+        then:
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        location                                                    | weight | expected
+        new TargetLocation(new TargetPath(['name']))                | 7      | 7
+        new TargetLocation(new TargetPath(['name', Port.ARGUMENT])) | 7      | 7 + Weights.TIE_BREAK
+        new TargetLocation(new TargetPath(['name', Port.ARGUMENT])) | 0      | 0
+        new SourceLocation(new AccessPath([Port.ARGUMENT]))         | 7      | 7
     }
 
     def 'apply delegates the delta to the injected Applier'() {

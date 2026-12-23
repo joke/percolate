@@ -54,6 +54,50 @@ The strategy list SHALL be sorted by the ascending class name, so that the outpu
 - **WHEN** a mapper is compiled with the list in the opposite order
 - **THEN** the generated code is identical
 
+### Requirement: A weight leaves room between two steps
+
+`Weights.STEP` SHALL equal `1000`, and each other step constant SHALL be a multiple of it. `Weights.TIE_BREAK` SHALL equal `10`. A strategy SHALL add it to the worse one of two routes that need the same number of steps. It SHALL NOT make a longer route win.
+
+#### Scenario: A tie-break does not cause a detour
+- **WHEN** a route of one step carries one `TIE_BREAK` and a different route has two steps
+- **THEN** the route of one step wins
+
+### Requirement: A strategy can ask for one argument
+
+`Port.argument(type, nullness)` SHALL create a sub-target port for the one value that a binding gives to an Operation, for example the source of a binding with a `defaultValue`. The engine SHALL NOT show the name of the argument in a diagnostic, and the declared children of a demand SHALL NOT contain it.
+
+#### Scenario: The argument is not a declared child
+- **WHEN** a binding declares a `defaultValue` for a target without children
+- **THEN** the demand for the target has no declared children
+
+## MODIFIED Requirements
+
+### Requirement: Weights.METHOD constant
+
+The percolate-spi module SHALL expose a constant `METHOD` on `io.github.joke.percolate.spi.Weights`, the weight of a call of a method that the author wrote. `Weights.METHOD` SHALL equal `Weights.STEP - Weights.TIE_BREAK`, so such a method wins over one built-in conversion step and never over a shorter route.
+
+#### Scenario: Weights.METHOD exists and is positive
+- **WHEN** the source of `Weights` is inspected
+- **THEN** the class declares a public static final int `METHOD`
+- **AND** `Weights.METHOD > 0`
+
+#### Scenario: A method wins over a built-in conversion
+- **WHEN** a mapper has `default LocalDateTime own(Instant i)`, and an `Instant` source feeds a `LocalDateTime` slot
+- **THEN** the generated code calls `own`
+
+### Requirement: Weights.CONTAINER constant
+
+The percolate-spi module SHALL expose a constant `CONTAINER` (a positive `int`) on `io.github.joke.percolate.spi.Weights` representing the base cost of a container-shaped hop. `Weights.CONTAINER` SHALL equal two steps, so it is heavier than `Weights.STEP` and `Weights.METHOD` and cheaper than `Weights.EXPENSIVE` (three steps). The container built-in strategies (`OptionalContainer`, `ListContainer`, `SetContainer`, `ArrayContainer` — extending the single `Container` base, with `CollectionContainer` as a shared collection base) SHALL use this constant as the base `weight` of the container `OperationSpec`s they emit.
+
+#### Scenario: Weights.CONTAINER exists and is positive
+- **WHEN** the source of `Weights` is inspected
+- **THEN** the class declares a public static final int `CONTAINER`
+- **AND** `Weights.CONTAINER > 0`
+
+#### Scenario: Weights.CONTAINER value
+- **WHEN** `Weights.CONTAINER` is read
+- **THEN** the value is `2000`
+
 ## REMOVED Requirements
 
 ### Requirement: ExpansionStrategy interface

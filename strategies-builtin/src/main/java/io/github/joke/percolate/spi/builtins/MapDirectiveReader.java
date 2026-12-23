@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.ExecutableElement;
@@ -17,9 +18,12 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.DirectiveInput.scalar;
+import static io.github.joke.percolate.spi.Port.ARGUMENT;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.entriesOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMembers;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
 // Reads a method's @Map/@MapList declarations into DirectiveSink calls (design D4/D7 of change decouple-engine-
 // from-strategy-semantics): target is always written, while source, constant, defaultValue, format and zone
@@ -54,27 +58,61 @@ public final class MapDirectiveReader implements DirectiveReader {
     @VisibleForTesting
     void readEntry(final ExecutableElement method, final AnnotationMirror mirror, final DirectiveSink sink) {
         final var written = writtenMembers(mirror);
-        final var targetPath = targetPath(written);
+        // An entry without a target describes the return value, which is the empty path.
+        final var targetPath = pathOf(written, TARGET);
         final var targetSubject = Subjects.of(method, mirror, written.get(TARGET));
 
         if (declinesShape(method, mirror, written, sink)) {
             return;
         }
 
-        final var sourcePath = written.containsKey(SOURCE)
-                ? splitDotted(written.get(SOURCE).getValue().toString())
-                : List.<String>of();
-        sink.bind(targetPath, sourcePath, targetSubject);
+        final var sourcePath = pathOf(written, SOURCE);
+        if (written.containsKey(DEFAULT_VALUE)) {
+            sink.bind(targetPath, List.of(), targetSubject);
+            bindArgument(targetPath, sourcePath, targetSubject, sink);
+        } else {
+            sink.bind(targetPath, sourcePath, targetSubject);
+        }
         OPTIONAL_MEMBERS.stream()
                 .filter(key -> !SOURCE.equals(key) && written.containsKey(key))
-                .forEach(key -> sink.input(targetPath, toInput(method, mirror, key, requireNonNull(written.get(key)))));
+                .map(key -> toInput(method, mirror, key, requireNonNull(written.get(key))))
+                .forEach(input -> attach(targetPath, written.containsKey(DEFAULT_VALUE), input, sink));
     }
 
-    // An entry without a target describes the return value, which is the empty path.
+    // A default applies in each case, so only its argument can read the source (design D4 of change
+    // select-by-cost-only).
     @VisibleForTesting
-    List<String> targetPath(final java.util.Map<String, AnnotationValue> written) {
-        final var target = written.get(TARGET);
-        return target == null ? List.of() : splitDotted(target.getValue().toString());
+    void bindArgument(
+            final List<String> targetPath,
+            final List<String> sourcePath,
+            final Subject subject,
+            final DirectiveSink sink) {
+        sink.bind(argumentOf(targetPath), sourcePath, subject);
+    }
+
+    // A conversion can run before and after the default, so each other option is available on both sides.
+    @VisibleForTesting
+    void attach(
+            final List<String> targetPath,
+            final boolean hasArgument,
+            final DirectiveInput input,
+            final DirectiveSink sink) {
+        sink.input(targetPath, input);
+        if (hasArgument && !DEFAULT_VALUE.equals(input.getKey())) {
+            sink.input(argumentOf(targetPath), input);
+        }
+    }
+
+    @VisibleForTesting
+    List<String> argumentOf(final List<String> targetPath) {
+        return concat(targetPath.stream(), Stream.of(ARGUMENT)).collect(toUnmodifiableList());
+    }
+
+    // The path that member declares, or the empty path if the author did not write it.
+    @VisibleForTesting
+    List<String> pathOf(final java.util.Map<String, AnnotationValue> written, final String member) {
+        final var value = written.get(member);
+        return value == null ? List.of() : splitDotted(value.getValue().toString());
     }
 
     // Enforces @Map's own shape rules, refusing the target path outright when violated.

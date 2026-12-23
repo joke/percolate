@@ -97,11 +97,10 @@ different fallback forms:
 * an absent-capable **reference** source (`displayName`, above) coalesces with `Objects.requireNonNullElse(...)`;
 * an absent **`Optional`** source (`nickname`, above) coalesces with `.orElse(...)` instead of a null-guard.
 
-[WARNING]
-====
-A `defaultValue` requires a source that *can* be absent. Declaring one on a source that is known
-non-nullable (a primitive, or a reference proven non-null) is rejected as a dead default.
-====
+A default applies together with a conversion. Percolate can convert the value before or after the default. If both
+are possible, the default comes first.
+
+If the source can never be absent, for example a primitive, the default has no effect and is not an error.
 
 == Presence and the empty string
 

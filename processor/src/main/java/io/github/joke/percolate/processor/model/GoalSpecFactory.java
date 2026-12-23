@@ -12,7 +12,10 @@ import java.util.Set;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Port.ARGUMENT;
 import static java.lang.String.join;
+import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Derives a GoalSpec from one method's sink-recorded facts. Split from GoalSpec by change tighten-testability-
 // conventions (design D2): the derivation rules — every path segment declaring a child at its parent level,
@@ -47,12 +50,15 @@ public class GoalSpecFactory {
         return binds.stream().anyMatch(bind -> bind.getTargetPath().isEmpty());
     }
 
-    // Parent dotted path -> declared child names at that level, derived from every bind's target path segments.
+    // Parent dotted path -> declared child names at that level, derived from every bind's target path segments. The
+    // argument of a target is not a member of it, so an assembly must not see it.
     @VisibleForTesting
     Map<String, Set<String>> childLevels(final List<Bind> binds) {
         final var levels = new LinkedHashMap<String, Set<String>>();
         for (final var bind : binds) {
-            final var segments = bind.getTargetPath();
+            final var segments = bind.getTargetPath().stream()
+                    .takeWhile(not(ARGUMENT::equals))
+                    .collect(toUnmodifiableList());
             for (var i = 0; i < segments.size(); i++) {
                 final var parent = join(".", segments.subList(0, i));
                 levels.computeIfAbsent(parent, key -> new LinkedHashSet<>()).add(segments.get(i));

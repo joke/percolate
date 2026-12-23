@@ -247,7 +247,7 @@ class MethodCallBridgeSpec extends Specification {
         0 * _
 
         expect:
-        spec.weight == Weights.METHOD + 1
+        spec.weight == Weights.METHOD + Weights.STEP
     }
 
     def 'portFor types the port with the nullness the demand\'s oracle reports for the parameter'() {

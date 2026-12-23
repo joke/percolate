@@ -114,7 +114,7 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     String label(final Value value) {
         if (value.getLoc() instanceof TargetLocation) {
-            return "tgt[" + ((TargetLocation) value.getLoc()).getPath() + "]";
+            return "tgt[" + ((TargetLocation) value.getLoc()).getPath().declared() + "]";
         }
         return value.id();
     }

@@ -69,7 +69,7 @@ class ConstructionPreferenceSpec extends Specification {
         ConstructionPreference.effectiveOrder(Optional.of('')) == [CONSTRUCTOR, BUILDER, SETTER]
     }
 
-    def 'rank 0 weighs STEP, rank 1 weighs EXPENSIVE, and each later rank weighs one more'() {
+    def 'rank 0 weighs STEP, rank 1 weighs EXPENSIVE, and each later rank weighs one STEP more'() {
         expect:
         ConstructionPreference.weightOf(form, Optional.of('setter,builder,constructor')) == weight
 
@@ -77,28 +77,28 @@ class ConstructionPreferenceSpec extends Specification {
         form        | weight
         SETTER      | STEP
         BUILDER     | EXPENSIVE
-        CONSTRUCTOR | EXPENSIVE + 1
+        CONSTRUCTOR | EXPENSIVE + STEP
     }
 
     def 'the default ranking reproduces the weights this option carried before it grew a third form'() {
         expect:
         ConstructionPreference.weightOf(CONSTRUCTOR, Optional.empty()) == STEP
         ConstructionPreference.weightOf(BUILDER, Optional.empty()) == EXPENSIVE
-        ConstructionPreference.weightOf(SETTER, Optional.empty()) == EXPENSIVE + 1
+        ConstructionPreference.weightOf(SETTER, Optional.empty()) == EXPENSIVE + STEP
     }
 
     def 'an explicit builder preference reproduces the weights it carried before'() {
         expect:
         ConstructionPreference.weightOf(BUILDER, Optional.of('builder')) == STEP
         ConstructionPreference.weightOf(CONSTRUCTOR, Optional.of('builder')) == EXPENSIVE
-        ConstructionPreference.weightOf(SETTER, Optional.of('builder')) == EXPENSIVE + 1
+        ConstructionPreference.weightOf(SETTER, Optional.of('builder')) == EXPENSIVE + STEP
     }
 
     def 'an explicit constructor preference reproduces the weights it carried before'() {
         expect:
         ConstructionPreference.weightOf(CONSTRUCTOR, Optional.of('constructor')) == STEP
         ConstructionPreference.weightOf(BUILDER, Optional.of('constructor')) == EXPENSIVE
-        ConstructionPreference.weightOf(SETTER, Optional.of('constructor')) == EXPENSIVE + 1
+        ConstructionPreference.weightOf(SETTER, Optional.of('constructor')) == EXPENSIVE + STEP
     }
 
     def 'no two forms ever share a weight, and no weight is negative'() {

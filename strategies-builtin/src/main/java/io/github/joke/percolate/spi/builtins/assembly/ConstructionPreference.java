@@ -45,13 +45,13 @@ public enum ConstructionPreference {
     /**
      * The weight {@code form} carries under the preference {@code raw} names. Rank 0 weighs
      * {@link io.github.joke.percolate.spi.Weights#STEP}, rank 1 weighs
-     * {@link io.github.joke.percolate.spi.Weights#EXPENSIVE}, and every later rank weighs one more than the last
+     * {@link io.github.joke.percolate.spi.Weights#EXPENSIVE}, and every later rank weighs one step more than the last
      * — three distinct, non-negative weights, reproducing the two weights this option produced before it grew a
      * third form.
      */
     public static int weightOf(final ConstructionPreference form, final Optional<String> raw) {
         final var rank = effectiveOrder(raw).indexOf(form);
-        return rank == 0 ? STEP : EXPENSIVE + rank - 1;
+        return rank == 0 ? STEP : EXPENSIVE + (rank - 1) * STEP;
     }
 
     /**

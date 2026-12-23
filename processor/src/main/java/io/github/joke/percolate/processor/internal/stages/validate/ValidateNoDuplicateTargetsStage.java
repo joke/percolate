@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.MethodDirectives;
@@ -38,9 +39,11 @@ public final class ValidateNoDuplicateTargetsStage implements Stage {
                 .forEach(binds -> reportDuplicates(binds, ctx));
     }
 
+    // The argument of a target is a duplicate exactly if its target is.
     @VisibleForTesting
     Map<String, List<Bind>> groupByTarget(final List<Bind> binds) {
         return binds.stream()
+                .filter(bind -> !new TargetPath(bind.getTargetPath()).isArgument())
                 .collect(groupingBy(bind -> join(".", bind.getTargetPath()), HashMap::new, toUnmodifiableList()));
     }
 

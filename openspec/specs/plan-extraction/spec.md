@@ -3,9 +3,9 @@
 ## Purpose
 
 This spec defines cheapest-plan selection over the bipartite `Value`/`Operation` graph: the bottom-up
-cost recursion (minimum over a Value's SAT producers, weight plus the sum over an Operation's ports),
-totality dominance (a total producer always beats a partial one, before cost), deterministic
-tie-breaking, recursion through scope-owning Operations into their child plans, and the read-only
+cost calculation (minimum over a Value's producers, weight plus the sum over an Operation's ports),
+totality dominance (a total producer always beats a partial one, before cost), the report of equal
+costs as an ambiguity, recursion through scope-owning Operations into their child plans, and the read-only
 single-producer plan view that code generation consumes. It replaces the former `PlanView` selection
 requirements and the Dijkstra cost oracle: extraction never walks losing producers, so no pruning
 pass is required.

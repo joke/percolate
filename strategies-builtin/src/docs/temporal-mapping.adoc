@@ -95,6 +95,27 @@ include::example$temporal/TemporalMapperImpl.java[tag=formatDate,indent=0]
 include::example$temporal/TemporalMapperImpl.java[tags=**]
 ----
 
+An `Instant` has no calendar fields, so a pattern also needs a zone. The zone follows the precedence of the zone
+bridge. If the text contains an offset, the offset wins:
+
+[source,java]
+----
+include::example$temporal/InstantTextMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$temporal/InstantTextMapperImpl.java[tag=parseInstant,indent=0]
+
+include::example$temporal/InstantTextMapperImpl.java[tag=formatInstant,indent=0]
+----
+
+[WARNING]
+====
+A pattern for an `Instant` must contain a date and a time. A pattern with only a date compiles, but the text fails
+at run time. Map such a text to a `LocalDate` instead.
+====
+
 For `java.util.Date`/`java.sql.*` targets, `@Map(format = …)` instead constructs a fresh
 `new SimpleDateFormat(pattern)` per call site — `SimpleDateFormat` is not thread-safe, so it is never shared.
 

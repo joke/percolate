@@ -12,6 +12,9 @@ import java.util.stream.Stream;
  * and a message when the demand is recognisably its own but cannot be served — or {@link Stream#empty()} when it does
  * not apply at all. Implementations MUST NOT throw on a non-applicable demand, MUST NOT throw to report a refusal, and
  * MUST NOT receive or traverse the graph, nor read a candidate snapshot.
+ *
+ * <p>The {@link OperationSpec#getWeight() weight} of its own operation is the only preference that a strategy can state.
+ * The order in which the strategies are asked has no effect on the plan.
  */
 public interface ExpansionStrategy {
 
@@ -23,9 +26,5 @@ public interface ExpansionStrategy {
     /** An accessor answers what reading one segment off a parent yields; default empty so producers need not. */
     default Stream<Offer> descend(final DescendDemand demand, final ResolveCtx ctx) {
         return Stream.empty();
-    }
-
-    default int priority() {
-        return 0;
     }
 }

@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -39,7 +40,7 @@ final class TargetProducer {
 
     // Every concrete, deduplicated spec the strategy set + grounding admit for the FREE demand value.
     @VisibleForTesting
-    List<OperationSpec> produce(final Value value) {
+    List<OperationSpec> produce(final Value value, final @Nullable Value pinnedSource) {
         final var scope = value.getScope();
         final var path = ((TargetLocation) value.getLoc()).getPath().toString();
         final var goalSpec = goalSpecs.getOrDefault(scope, GoalSpec.empty());
@@ -53,7 +54,7 @@ final class TargetProducer {
                 value.getLoc().slotName(),
                 resolver,
                 scope);
-        final var sourceTypes = sourceCandidates.sourceTypes(scope);
+        final var sourceTypes = sourceCandidates.sourceTypes(value, pinnedSource);
         final var refusals = new ArrayList<Offer>();
         final var grounded = productionsOf(run(demand, resolveCtx), value).stream()
                 .flatMap(spec -> grounding.ground(spec, sourceTypes, refusals))

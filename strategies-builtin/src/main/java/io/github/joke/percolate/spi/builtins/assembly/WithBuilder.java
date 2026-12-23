@@ -17,6 +17,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 public final class WithBuilder extends BuilderAssembly {
 
     private static final String ENTRY = "builder";
+    private static final int PLACE = 3;
 
     @Override
     @VisibleForTesting
@@ -40,5 +41,11 @@ public final class WithBuilder extends BuilderAssembly {
     @VisibleForTesting
     protected String setterName(final String child) {
         return prefixed("with", child);
+    }
+
+    @Override
+    @VisibleForTesting
+    protected int rank() {
+        return PLACE;
     }
 }

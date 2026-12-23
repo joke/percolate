@@ -42,3 +42,26 @@ Examine each method that has one parameter without `@Ambient`, and an `@Ambient`
 value. If a conversion for the first parameter exists, the method compiles without a change, but it now converts this
 parameter. Before 2.0.0, it returned the `@Ambient` parameter.
 ====
+
+=== The compiler reports an ambiguous conversion
+
+Only the cost selects a conversion. Before 2.0.0, percolate used the method that is declared first if two methods had
+the same cost. This is now a compile error that names both methods. See
+xref:conversion-methods.adoc#_two_equal_conversions[Two equal conversions] for the solutions.
+
+=== Generated code that changes
+
+* If a method of a used type satisfies the target and the equal method of your mapper does not, percolate now calls
+  the used method. An example is a method of your mapper with a `@Nullable` result for a target without `@Nullable`.
+* A `format` for an `Instant` uses a `DateTimeFormatter`. Before 2.0.0, it used a `SimpleDateFormat`. A pattern with
+  only a date no longer parses an `Instant` and fails at run time. Some pattern letters have a different meaning, for
+  example `u`.
+* A `defaultValue` for a source that is never absent is not an error.
+
+=== Changes for strategy authors
+
+* `ExpansionStrategy.priority()` no longer exists. Remove the method, and state a preference with the weight of the
+  `OperationSpec`. The order of the strategies has no effect on the generated code.
+* The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number.
+* If your strategy offers a second route with the same number of steps, add `Weights.TIE_BREAK` to the worse one.
+  Two equal routes are a compile error for the user of your strategy.

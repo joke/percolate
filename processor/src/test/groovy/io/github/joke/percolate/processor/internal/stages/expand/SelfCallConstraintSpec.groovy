@@ -11,6 +11,7 @@ import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Visibility
+import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BoundPort
 import io.github.joke.percolate.spi.Codegen
@@ -178,20 +179,28 @@ class SelfCallConstraintSpec extends Specification {
         new ElementLocation()                 | []              | false
     }
 
-    def 'admits a same-shaped abstract call on a receiver that is not the mapper'() {
-        def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
-        Receiver other = Mock()
-        def candidate = callSpec('map(…)', method, other)
+    def 'refuses a same-shaped method of a used type, because the author wants the generated body'() {
+        def method = new ResolvedMethod(element([getModifiers : { -> [Modifier.ABSTRACT] as Set },
+                                                 getParameters: { -> [parameter('dto', paramType)] }]),
+                FakeType.declared('Out'), [paramType], [])
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), [])
+        def candidate = callSpec('map(…)', methodOf([modifier], ['other']), Mock(Receiver))
 
         when:
         def refusal = constraint.check(candidate, [boundTo(parameterRoot('dto'))])
 
         then:
+        1 * ctx.isSameType(returnType, method.returnType) >> true
+        1 * ctx.isSameType(paramType, paramType) >> true
         0 * _
 
         expect:
-        refusal.empty
+        refusal.get().message == "no conversion from ${paramType} to Out: 'map(…)' of a used type has the same types," +
+                ' and percolate does not delegate an abstract method to it. Remove one of the two methods, or add a' +
+                " method that converts ${paramType}, or a part of it such as its element type"
+
+        where:
+        modifier << [Modifier.ABSTRACT, Modifier.PUBLIC]
     }
 
     def 'refuses an inherited generic self-call by its resolved types'() {
@@ -256,13 +265,13 @@ class SelfCallConstraintSpec extends Specification {
         refusal.empty
     }
 
-    def 'isSameShapedAbstractSelfCallTarget holds for an abstract, same-shaped call target'() {
+    def 'isRefusedCallTarget holds for an abstract, same-shaped call target'() {
         def method = abstractMethod('dto')
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def candidate = callSpec('map(…)', method)
 
         when:
-        def same = constraint.isSameShapedAbstractSelfCallTarget(candidate)
+        def same = constraint.isRefusedCallTarget(candidate)
 
         then:
         1 * ctx.isSameType(returnType, returnType) >> true
@@ -273,13 +282,13 @@ class SelfCallConstraintSpec extends Specification {
         same
     }
 
-    def 'isSameShapedAbstractSelfCallTarget is false for an abstract call target of a different shape'() {
+    def 'isRefusedCallTarget is false for an abstract call target of a different shape'() {
         def method = abstractMethod('dto')
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def other = methodOf([Modifier.ABSTRACT], ['dto', 'locale'])
 
         when:
-        def same = constraint.isSameShapedAbstractSelfCallTarget(callSpec('map(…)', other))
+        def same = constraint.isRefusedCallTarget(callSpec('map(…)', other))
 
         then:
         0 * _
@@ -288,23 +297,24 @@ class SelfCallConstraintSpec extends Specification {
         !same
     }
 
-    def 'isAbstractCallOnMapper requires an abstract method and the mapper as receiver'() {
+    def 'a call target with the modifier #modifier on #receiver is abstract: #isAbstract, used: #isUsed'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
-        def target = methodOf([modifier], ['dto'])
+        def target = new MethodCandidate(methodOf([modifier], ['dto']), receiver)
 
         when:
-        def onMapper = constraint.isAbstractCallOnMapper(new MethodCandidate(target, ThisReceiver.INSTANCE))
+        def actual = [constraint.isAbstract(target), constraint.isUsed(target)]
 
         then:
         0 * _
 
         expect:
-        onMapper == expected
+        actual == [isAbstract, isUsed]
 
         where:
-        modifier          | expected
-        Modifier.ABSTRACT | true
-        Modifier.DEFAULT  | false
+        modifier          | receiver                      || isAbstract | isUsed
+        Modifier.ABSTRACT | ThisReceiver.INSTANCE         || true       | false
+        Modifier.DEFAULT  | ThisReceiver.INSTANCE         || false      | false
+        Modifier.PUBLIC   | new FieldReceiver('other', 1) || false      | true
     }
 
     def 'parameterRootLocations is one LEAF source location per parameter, keyed by its own name'() {

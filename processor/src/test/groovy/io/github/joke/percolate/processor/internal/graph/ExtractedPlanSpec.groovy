@@ -1,13 +1,19 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.ExecutableElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -20,6 +26,8 @@ class ExtractedPlanSpec extends Specification {
     TypeMirror STRING = FakeType.declared('java.lang.String')
 
     final MapperGraph graph = new MapperGraph()
+    // Each operation of these features is a different one, so each gets a label of its own.
+    int operations = 0
     final Scope scope = new HarnessScope('m()')
     // Extraction roots at the graph's seeded return roots, so the harness root must be marked like the driver does.
     final Value root = graph.valueFor(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL)
@@ -77,20 +85,116 @@ class ExtractedPlanSpec extends Specification {
         plan.chosenProducer(root).get().is(single)
     }
 
-    def 'equal-cost producers select deterministically and stably'() {
+    def 'producers with the same lowest cost are an ambiguity, and a more expensive one is no part of it'() {
         final var param = source('p', STRING)
-        produce(root, 1, [param])
-        produce(root, 1, [param])
+        final var first = produce(root, 1, [param])
+        final var second = produce(root, 1, [param])
+        produce(root, 2, [param])
 
         when:
-        final var first = extract().chosenProducer(root).get()
-        final var second = ExtractedPlan.extract(graph).chosenProducer(root).get()
+        final var ambiguities = extract().ambiguities()
 
         then:
         0 * _
 
         expect:
-        first.is(second)
+        ambiguities*.value == [root]
+        ambiguities*.producers*.toSet() == [[first, second] as Set]
+    }
+
+    def 'equal costs outside the plan are no ambiguity'() {
+        final var param = source('p', STRING)
+        final var unused = intermediate('unused', STRING, 1, [param])
+        produce(unused, 1, [param])
+        produce(root, 5, [unused])
+        produce(root, 1, [param])
+
+        when:
+        final var ambiguities = extract().ambiguities()
+
+        then:
+        0 * _
+
+        expect:
+        ambiguities.empty
+    }
+
+    def 'an ambiguity in a child scope is reported, and a shared value only one time'() {
+        final var param = source('p', STRING)
+        final var shared = intermediate('shared', STRING, 1, [param])
+        produce(shared, 1, [param])
+        final var mapping = scopeOwner(target('mapped'), 2, shared)
+        final var childRoot = mapping.childScope.get().returnRoot
+        final var element = graph.valueFor(
+                mapping.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
+        2.times { produce(childRoot, 5, [element]) }
+        produce(root, 0, [shared, target('mapped'), shared])
+
+        when:
+        final var ambiguities = extract().ambiguities()
+
+        then:
+        0 * _
+
+        expect:
+        ambiguities*.value.toSet() == [shared, childRoot] as Set
+        ambiguities.size() == 2
+    }
+
+    def 'a producer that needs the value itself is no alternative'() {
+        final var a = target('a')
+        final var b = target('b')
+        final var c = target('c')
+        produce(a, 0, [source('p', STRING)])
+        produce(a, 0, [c])
+        produce(b, 0, [a])
+        produce(c, 0, [b])
+        produce(root, 0, [a])
+
+        when:
+        final var ambiguities = extract().ambiguities()
+
+        then:
+        0 * _
+
+        expect:
+        ambiguities.empty
+    }
+
+    def 'a call on the mapper itself wins over an equal call on a used type, and the first used type over the second'() {
+        final var param = source('p', STRING)
+        final var calls = receivers.collect { landCall(root, it, param) }
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.ambiguities().empty
+        plan.chosenProducer(root).get().is(calls[winner])
+
+        where:
+        receivers                                                      | winner
+        [new FieldReceiver('first', 1), ThisReceiver.INSTANCE]         | 1
+        [new FieldReceiver('second', 2), new FieldReceiver('first', 1)] | 1
+    }
+
+    def 'a shorter route through a used type wins over a longer own route'() {
+        final var param = source('p', STRING)
+        final var used = landCall(root, new FieldReceiver('second', 2), param)
+        final var step = intermediate('step', STRING, 1, [param])
+        landCall(root, ThisReceiver.INSTANCE, step)
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.chosenProducer(root).get().is(used)
     }
 
     def 'the losing producer subgraph remains in the underlying graph, unselected'() {
@@ -211,13 +315,116 @@ class ExtractedPlanSpec extends Specification {
         !plan.reachable(b)
     }
 
+    def 'values that can produce each other cost the same in each reading order'() {
+        final var leaf = source('p', STRING)
+        final var a = target('a')
+        final var b = target('b')
+        final var fromLeaf = produce(a, 10, [leaf])
+        produce(a, 1, [b])
+        produce(b, 1, [a])
+        produce(root, 0, [[a, b], [b, a]][order])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.cost(a) == Cost.finite(0, 10.0, 0)
+        plan.cost(b) == Cost.finite(0, 11.0, 0)
+        plan.cost(root) == Cost.finite(0, 21.0, 0)
+        plan.chosenProducer(a).get().is(fromLeaf)
+
+        where:
+        order << [0, 1]
+    }
+
+    def 'a cycle without a weight never becomes a part of the plan'() {
+        final var a = target('a')
+        final var b = target('b')
+        produce(a, 0, [b])
+        final var fromA = produce(b, 0, [a])
+        final var fromLeaf = produce(a, 0, [source('p', STRING)])
+        produce(root, 0, [b])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.chosenProducer(b).get().is(fromA)
+        plan.chosenProducer(a).get().is(fromLeaf)
+    }
+
+    def 'an operation that uses one value two times pays for it two times'() {
+        final var a = intermediate('a', STRING, 3, [source('p', STRING)])
+        produce(root, 1, [a, a])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.cost(root) == Cost.finite(0, 7.0, 0)
+    }
+
+    def 'the cost and the plan of an operation contain its child scope'() {
+        final var param = source('p', STRING)
+        final var mapping = scopeOwner(root, 2, param)
+        final var element = graph.valueFor(
+                mapping.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
+        final var perElement = produce(mapping.childScope.get().returnRoot, 5, [element])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.cost(root) == Cost.finite(0, 7.0, 0)
+        plan.chosenProducer(mapping.childScope.get().returnRoot).get().is(perElement)
+    }
+
+    def 'an operation without an input is reachable'() {
+        final var constant = produce(root, 1, [])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.chosenProducer(root).get().is(constant)
+        plan.reachable(constant)
+    }
+
+    def 'a producer outside the plan is not chosen'() {
+        final var param = source('p', STRING)
+        produce(root, 1, [param])
+        final var unused = intermediate('unused', STRING, 1, [param])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.reachable(unused)
+        plan.chosenProducer(unused).empty
+    }
+
     def 'a scope-owning operation is unreachable when its child return-root has no producer'() {
         // a scope-owning producer of root whose outer port is reachable but whose child return-root is never produced
         final var param = source('p', STRING)
-        graph.apply(new AddOperation('map', Stub(Codegen), 0, false,
-                [new PortBinding(new Port('p0', param.type.get(), param.nullness.get()), av(param))],
-                av(root),
-                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)), [] as Set, [], Optional.empty()))
+        scopeOwner(root, 0, param)
 
         when:
         final var plan = extract()
@@ -240,6 +447,25 @@ class ExtractedPlanSpec extends Specification {
         graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), type, Nullability.NON_NULL)
     }
 
+    private Value target(final String slot) {
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)
+    }
+
+    private Operation scopeOwner(final Value out, final int weight, final Value source) {
+        graph.apply(new AddOperation('map', Stub(Codegen), weight, false,
+                [new PortBinding(new Port('p0', source.type.get(), source.nullness.get()), av(source))],
+                av(out),
+                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)),
+                [] as Set, [], Optional.empty()))
+    }
+
+    private Operation landCall(final Value out, final Receiver receiver, final Value source) {
+        final var target = new MethodCandidate(new ResolvedMethod(Stub(ExecutableElement), STRING, [STRING], []), receiver)
+        graph.apply(new AddOperation('call', Stub(Codegen), 1, false,
+                [new PortBinding(new Port('p0', STRING, Nullability.NON_NULL), av(source))],
+                av(out), Optional.empty(), [] as Set, [], Optional.of(target)))
+    }
+
     private AddValue av(final Value value) {
         new AddValue(value.scope, value.loc, value.type.get(), value.nullness.get())
     }
@@ -258,7 +484,7 @@ class ExtractedPlanSpec extends Specification {
         final var ports = (0..<portSources.size()).collect { i ->
             new PortBinding(new Port('p' + i, portSources[i].type.get(), portSources[i].nullness.get()), av(portSources[i]))
         }
-        graph.apply(new AddOperation('op', Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
+        graph.apply(new AddOperation('op' + operations++, Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     /** Mints an intermediate target Value of {@code type} produced with {@code weight} from {@code portSources}. */

@@ -11,25 +11,21 @@ import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
-import static io.github.joke.percolate.processor.internal.graph.Location.Role.ACCESS;
-import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Stream.concat;
 
 // Source-binding lookup for the expansion driver (demand-driven-expansion D4): given a scope, the in-scope
 // source Value that can feed a demanded Port — the directive-pinned source of the demand, or the implicit
 // source of the scope (ImplicitSource) materialised on demand as a LEAF through the Applier (inputs are
-// declared, not pre-seeded). It also exposes the in-scope source types (declared inputs plus discovered graph
-// sources) that grounding-by-match unifies a type-variable port against — never a strategy-facing candidate
-// snapshot (the engine sources inputs). The path is uniform across scope kinds: a method parameter and a
+// declared, not pre-seeded). It also exposes the type of that supply, which grounding-by-match unifies a type-variable
+// port against — never a strategy-facing candidate snapshot (the engine sources inputs). The path is uniform across
+// scope kinds: a method parameter and a
 // container element root are both just input declarations, with no instanceof test. A cohesive collaborator the
 // work-list driver delegates to, so the driver stays the work-list dispatch + Operation landing site.
 @RequiredArgsConstructor
@@ -40,19 +36,18 @@ final class SourceCandidates {
     private final ResolveCtx resolveCtx;
     private final ImplicitSource implicitSource;
 
-    // The in-scope source types — LOCAL inputs plus discovered graph sources — that grounding-by-match unifies a
-    // type-variable port against. The declared input types are available without materialising any Value, so a
-    // template port grounds without the (producer-facing) candidate snapshot. An INHERITED input is a source only by
-    // its name, thus it grounds a template only after a declared path discovered it.
-    //
-    // The order is stable (graph-expansion "Grounding enumerates source types in a stable order"): Scope.inputDecls
-    // streams an ordered List in declaration order, and MapperGraph.valuesIn is sorted by Value.id.
+    // The source types that grounding-by-match unifies a type-variable port against: the type of the declared supply of
+    // the demand, and no other. A source of a different binding, or an ambient value that a call uses, could ground a
+    // template that no route can feed, and a new element scope for each of them would never end.
     @VisibleForTesting
-    List<TypeMirror> sourceTypes(final Scope scope) {
-        return concat(
-                        implicitSource.localInputs(scope).stream().map(InputDecl::getType),
-                        sourceValues(scope).map(Value::type))
-                .collect(toUnmodifiableList());
+    List<TypeMirror> sourceTypes(final Value output, final @Nullable Value pinnedSource) {
+        if (pinnedSource != null) {
+            return List.of(pinnedSource.type());
+        }
+        return output.getLoc().isReturnRoot()
+                ? implicitSource.of(output.getScope()).map(InputDecl::getType).stream()
+                        .collect(toUnmodifiableList())
+                : List.of();
     }
 
     // The source Value that can feed port, taken only from the declared supply of the demand (design D1 of change
@@ -135,19 +130,6 @@ final class SourceCandidates {
                 .filter(decl -> decl.getVisibility() == Visibility.INHERITED
                         && decl.getName().equals(name))
                 .findFirst();
-    }
-
-    @VisibleForTesting
-    Stream<Value> sourceValues(final Scope scope) {
-        return graph.valuesIn(scope).filter(this::isSourceRole);
-    }
-
-    // ACCESS (a descended source-path value) and LEAF (a parameter or element root) are the two roles a value
-    // may hold to feed a port; FREE and CONSTANT are not sources.
-    @VisibleForTesting
-    boolean isSourceRole(final Value value) {
-        final var role = value.getLoc().role();
-        return role == ACCESS || role == LEAF;
     }
 
     // Whether a source of (type, nullness) can feed port: same type, non-null satisfies any.

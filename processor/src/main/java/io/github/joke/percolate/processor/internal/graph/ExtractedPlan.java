@@ -1,49 +1,42 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.processor.internal.graph.Cost.INFINITE;
-import static io.github.joke.percolate.processor.internal.graph.Cost.ZERO;
-import static io.github.joke.percolate.processor.internal.graph.Cost.finite;
-import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
+import static java.util.Collections.unmodifiableList;
+import static lombok.AccessLevel.PRIVATE;
 
-// The read-only extracted plan (design D1/D8): a single chosenProducer per in-plan Value, selected by one
-// bottom-up minimum-cost-hyperpath fold over the bipartite graph. Cost is the lexicographic vector (partials,
-// weight): cost(Value) is the min (⊕) over its producers, and cost(Operation) is its own Cost combined (⊗,
-// Cost.plus) with the sum over its port Values and the child return-root. Totality therefore dominates weight
-// by construction, and a partial producer is chosen only when no total one is reachable; ties break on the
-// graph-assigned seq (creation order), compared numerically — never on Operation.id(), whose seq substring
-// compares lexicographically and silently inverts across a digit-count boundary (e.g. "op9" > "op10") — for
-// compilation-stable selection. The one fold subsumes satisfaction — a vertex is reachable iff its cost is
-// finite (there is no separate SAT pass). Losing producers remain in the underlying graph, unselected; this
-// view never mutates it.
-// IdentityHashMap is the point: every memo here is keyed by vertex instance identity, not value equality.
+// The read-only extracted plan: a single chosenProducer per in-plan Value, selected only by the lowest Cost that
+// CostSettler found. If more than one producer has it, the plan reports an ambiguity. cost(Value) is the minimum over
+// its producers, and the cost of an Operation is its own Cost plus
+// the costs of its port Values and of its child return-root. Totality dominates weight by construction, so a partial
+// producer is chosen only when no total one is reachable. There is no separate satisfaction pass: a vertex is reachable
+// iff its cost is finite. Losing producers remain in the underlying graph, unselected; this view never mutates it.
+// IdentityHashMap is the point: the plan is keyed by vertex instance identity, not value equality.
+@RequiredArgsConstructor(access = PRIVATE)
 @SuppressWarnings({"PMD.UseConcurrentHashMap", "IdentityHashMapUsage"})
 public final class ExtractedPlan {
 
-    private final MapperGraph graph;
+    private final CostSettler costs;
 
     private final Map<Value, Operation> chosen = new IdentityHashMap<>();
 
-    private final Map<Value, Cost> valueCost = new IdentityHashMap<>();
-
-    private final Map<Operation, Cost> operationCost = new IdentityHashMap<>();
-
-    private ExtractedPlan(final MapperGraph graph) {
-        this.graph = graph;
-    }
+    private final List<Ambiguity> ties = new ArrayList<>();
 
     // Extracts the plan, rooted at every reachable seeded method return root (the graph's recorded roots, not every
     // Value at the empty-path location). Child element plans flow from there through .walk's child-scope recursion,
     // so a same-location conversion way-point (a Stream<E> minted while producing a List<E> root) participates only
     // as a producer's port, never as an independent root.
     public static ExtractedPlan extract(final MapperGraph graph) {
-        final var plan = new ExtractedPlan(graph);
-        graph.returnRoots().filter(plan::reachable).forEach(plan::walk);
+        final var costs = new CostSettler(graph);
+        costs.settle();
+        final var plan = new ExtractedPlan(costs);
+        graph.returnRoots().forEach(plan::walk);
         return plan;
     }
 
@@ -52,77 +45,32 @@ public final class ExtractedPlan {
         return Optional.ofNullable(chosen.get(value));
     }
 
+    // The Values of the plan that the cost does not decide, each one time, in the order of the plan.
+    public List<Ambiguity> ambiguities() {
+        return unmodifiableList(ties);
+    }
+
     // Whether vertex is producible: its extraction Cost is finite. Replaces the stored SAT bit.
     public boolean reachable(final GraphVertex vertex) {
-        return costOf(vertex).isReachable();
+        return costs.costOf(vertex).isReachable();
     }
 
     // The extraction Cost of value (finite ⇒ reachable).
     public Cost cost(final Value value) {
-        final var memo = valueCost.get(value);
-        if (memo != null) {
-            return memo;
-        }
-        valueCost.put(value, INFINITE); // cycle guard: a not-yet-resolved value is unreachable
-        final var cost = cheapestProducer(value).map(this::cost).orElseGet(() -> isBaseCase(value) ? ZERO : INFINITE);
-        valueCost.put(value, cost);
-        return cost;
+        return costs.costOf(value);
     }
 
-    @VisibleForTesting
-    Cost costOf(final GraphVertex vertex) {
-        return vertex instanceof Value ? cost((Value) vertex) : cost((Operation) vertex);
-    }
-
+    // Adds value and everything that its cheapest producer needs to the plan. A leaf and an unreachable value have no
+    // producer.
     @VisibleForTesting
     void walk(final Value value) {
-        if (chosen.containsKey(value)) {
+        final var producer = costs.producerOf(value);
+        if (producer.isEmpty() || chosen.putIfAbsent(value, producer.get()) != null) {
             return;
         }
-        final var producer = cheapestProducer(value);
-        if (producer.isEmpty()) {
-            return;
-        }
-        chosen.put(value, producer.get());
-        graph.portSourcesOf(producer.get()).forEach(this::walk);
-        producer.get().getChildScope().ifPresent(child -> walk(child.getReturnRoot()));
-    }
-
-    // The chosen producer of value: the reachable producer of least Cost (totality dominating weight by the vector
-    // order), with Operation.getSeq() the deterministic, numeric tie-break. Empty when the value has no reachable
-    // producer (so an all-unreachable Value falls back to its base case in .cost).
-    // Comparator.comparing needs an explicit type witness here, which a static import cannot carry.
-    @VisibleForTesting
-    @SuppressWarnings("PMD.UseStaticImports")
-    Optional<Operation> cheapestProducer(final Value value) {
-        return graph.producersOf(value)
-                .filter(operation -> cost(operation).isReachable())
-                .min(Comparator.<Operation, Cost>comparing(this::cost).thenComparingInt(Operation::getSeq));
-    }
-
-    @VisibleForTesting
-    Cost cost(final Operation operation) {
-        final var memo = operationCost.get(operation);
-        if (memo != null) {
-            return memo;
-        }
-        operationCost.put(operation, INFINITE);
-        final var own = finite(operation.isPartial() ? 1 : 0, operation.getWeight());
-        final var ports = graph.portSourcesOf(operation).map(this::cost).reduce(ZERO, Cost::plus);
-        final var child = operation
-                .getChildScope()
-                .map(scope -> cost(scope.getReturnRoot()))
-                .orElse(ZERO);
-        final var cost = own.plus(ports).plus(child);
-        operationCost.put(operation, cost);
-        return cost;
-    }
-
-    // A producerless Value is a base case (cost ZERO) only when it is a LEAF — a parameter root or a container
-    // element root. Every other producerless Value is unreachable (INFINITE), including a multi-segment ACCESS
-    // source demand whose accessor never matched.
-    @VisibleForTesting
-    boolean isBaseCase(final Value value) {
-        return value.getLoc().role() == LEAF;
+        Optional.of(costs.cheapestProducersOf(value))
+                .filter(cheapest -> cheapest.size() > 1)
+                .ifPresent(cheapest -> ties.add(new Ambiguity(value, cheapest)));
+        costs.inputsOf(producer.get()).forEach(this::walk);
     }
 }

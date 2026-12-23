@@ -70,6 +70,18 @@ class PortSpec extends Specification {
         port.bindingName == ''
     }
 
+    def 'Port.argument is the sub-target with the reserved name'() {
+        when:
+        def port = Port.argument(type, Nullability.NULLABLE)
+
+        then:
+        0 * _
+
+        expect:
+        port == Port.subTarget(Port.ARGUMENT, type, Nullability.NULLABLE)
+        port.name == '<argument>'
+    }
+
     def 'Port.byType builds the same BY_TYPE/MINT port as the plain constructor'() {
         when:
         def port = Port.byType('value', type, Nullability.NULLABLE)

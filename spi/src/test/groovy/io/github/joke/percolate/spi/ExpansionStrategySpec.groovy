@@ -5,7 +5,7 @@ import spock.lang.Tag
 
 /**
  * {@link ExpansionStrategy}'s default methods: {@code expand}/{@code descend} default to {@link Stream#empty()} so a
- * producer needs not implement {@code descend} and vice versa, and {@code priority} defaults to {@code 0}.
+ * producer needs not implement {@code descend} and vice versa.
  */
 @Tag('unit')
 class ExpansionStrategySpec extends Specification {
@@ -38,16 +38,5 @@ class ExpansionStrategySpec extends Specification {
 
         expect:
         result.toList() == []
-    }
-
-    def 'priority defaults to zero'() {
-        when:
-        def priority = strategy.priority()
-
-        then:
-        0 * _
-
-        expect:
-        priority == 0
     }
 }

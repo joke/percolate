@@ -47,7 +47,13 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
 // A self-call on a sub-part of the parameter (an ACCESS source, or an intermediate derived from one) or a container
 // element is not refused;
 // delegation to a call target of a different shape is not refused; and delegation to a same-shaped call target
-// that is a default method is not refused either. Applied by the driver through the same admissibility
+// that is a default method is not refused either.
+//
+// A same-shaped method of a used type is refused in the same places, for a different reason (design D6 of change
+// select-by-cost-only): the author declared the abstract method so that percolate generates its body. Such a route is
+// not worse, it is incorrect, so a cost cannot express it.
+//
+// Applied by the driver through the same admissibility
 // mechanism as any reader-contributed Constraint — there is exactly one admissibility mechanism in the engine,
 // so this is not a second, bespoke landing filter.
 @RequiredArgsConstructor
@@ -61,7 +67,7 @@ final class SelfCallConstraint implements Constraint {
 
     @Override
     public Optional<Offer.Refusal> check(final OperationSpec candidate, final List<BoundPort> boundPorts) {
-        if (!isSameShapedAbstractSelfCallTarget(candidate)) {
+        if (!isRefusedCallTarget(candidate)) {
             return Optional.empty();
         }
         final var parameterRoots =
@@ -102,9 +108,12 @@ final class SelfCallConstraint implements Constraint {
     @VisibleForTesting
     String message(final OperationSpec candidate, final TypeMirror sourceType) {
         final var returnType = ((MethodScope) scope).getMethod().getReturnType();
-        return "no conversion from " + sourceType + " to " + returnType + ": '" + candidate.getLabel()
-                + "' would call the generated method again on its whole source and never end. Add a method that"
-                + " converts " + sourceType + ", or a part of it such as its element type";
+        final var reason = candidate.getCallTarget().filter(this::isUsed).isPresent()
+                ? "' of a used type has the same types, and percolate does not delegate an abstract method to it."
+                        + " Remove one of the two methods, or add"
+                : "' would call the generated method again on its whole source and never end. Add";
+        return "no conversion from " + sourceType + " to " + returnType + ": '" + candidate.getLabel() + reason
+                + " a method that converts " + sourceType + ", or a part of it such as its element type";
     }
 
     // An intermediate of a demand on the whole parameter can only be made from that parameter.
@@ -114,20 +123,28 @@ final class SelfCallConstraint implements Constraint {
     }
 
     @VisibleForTesting
-    boolean isSameShapedAbstractSelfCallTarget(final OperationSpec spec) {
-        if (!(scope instanceof MethodScope) || spec.getCallTarget().isEmpty()) {
-            return false;
-        }
-        final var callTarget = spec.getCallTarget().get();
-        final var method = ((MethodScope) scope).getMethod();
-        return isAbstractCallOnMapper(callTarget) && sameShape(callTarget.getMethod(), method);
+    boolean isRefusedCallTarget(final OperationSpec spec) {
+        return scope instanceof MethodScope
+                && spec.getCallTarget()
+                        .filter(this::isUsedOrAbstract)
+                        .filter(callTarget -> sameShape(callTarget.getMethod(), ((MethodScope) scope).getMethod()))
+                        .isPresent();
     }
 
-    // Only an abstract method called on the mapper itself is one this run generates.
     @VisibleForTesting
-    boolean isAbstractCallOnMapper(final MethodCandidate callTarget) {
-        return callTarget.getReceiver() instanceof ThisReceiver
-                && callTarget.getMethod().getMethod().getModifiers().contains(ABSTRACT);
+    boolean isUsedOrAbstract(final MethodCandidate callTarget) {
+        return isUsed(callTarget) || isAbstract(callTarget);
+    }
+
+    @VisibleForTesting
+    boolean isUsed(final MethodCandidate callTarget) {
+        return !(callTarget.getReceiver() instanceof ThisReceiver);
+    }
+
+    // An abstract method of the mapper itself is one this run generates.
+    @VisibleForTesting
+    boolean isAbstract(final MethodCandidate callTarget) {
+        return callTarget.getMethod().getMethod().getModifiers().contains(ABSTRACT);
     }
 
     // The whole-parameter source locations of method: a LEAF SourceLocation per parameter.

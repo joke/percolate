@@ -1,9 +1,11 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.Port;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +22,8 @@ import static io.github.joke.percolate.processor.internal.graph.Dep.port;
 import static io.github.joke.percolate.processor.internal.graph.Visibility.LOCAL;
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
+import static java.util.stream.Stream.concat;
 
 // The bipartite resolution graph: a single JGraphT DirectedMultigraph of GraphVertex (Value / Operation)
 // connected by pure Dep dependency edges. It is append-only after construction — vertices and edges are never
@@ -41,7 +45,9 @@ public final class MapperGraph {
     // so a LinkedHashSet is a deterministic identity set.
     private final Set<Value> seededRoots = new LinkedHashSet<>();
 
-    private int operationSeq;
+    // The identity of a landed operation behind .apply(AddOperation).
+    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
+    private final Map<List<Object>, Operation> operationIndex = new HashMap<>();
 
     // The canonical Value for (scope, location, type, nullness) — get-or-create. Nullness is part of identity
     // (JSpecify: String! and String? are different types), so type-identical demands share one instance while type-
@@ -73,15 +79,30 @@ public final class MapperGraph {
 
     // Applies an AddOperation atomically: the Operation vertex, its output Dep into the produced Value, and one
     // port edge per declared port — each feeding Value resolved through the AddValue rule. A scope-owning
-    // Operation's ChildScope is initialised with it (return-root minted, element input declared). Applier-only
-    // during expansion.
+    // Operation's ChildScope is initialised with it (return-root minted, element input declared). A second landing of
+    // the same operation over the same sources returns the first one, so a repeated accessor is no ambiguity.
+    // Applier-only during expansion.
     public Operation apply(final AddOperation delta) {
         final var output = apply(delta.getOutput());
+        final var sources = delta.getPorts().stream()
+                .map(PortBinding::getSource)
+                .map(this::apply)
+                .collect(toUnmodifiableList());
+        final var key = operationKey(delta, output, sources);
+        final var existing = operationIndex.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        final var operation = land(delta, output, sources);
+        operationIndex.put(key, operation);
+        return operation;
+    }
+
+    @VisibleForTesting
+    Operation land(final AddOperation delta, final Value output, final List<Value> sources) {
         final var ports = delta.getPorts().stream().map(PortBinding::getPort).collect(toUnmodifiableList());
-        final var seq = operationSeq;
-        operationSeq++;
         final var operation = new Operation(
-                seq,
+                operationIndex.size(),
                 delta.getLabel(),
                 delta.getCodegen(),
                 delta.getWeight(),
@@ -95,10 +116,9 @@ public final class MapperGraph {
         bipartite.addVertex(operation);
         delta.getChildScope().ifPresent(decl -> initChildScope(operation, decl));
         addDep(operation, output, Dep.output());
-        for (final var binding : delta.getPorts()) {
-            final var source = apply(binding.getSource());
-            addDep(source, operation, port(binding.getPort().getName()));
-        }
+        range(0, ports.size())
+                .forEach(
+                        i -> addDep(sources.get(i), operation, port(ports.get(i).getName())));
         return operation;
     }
 
@@ -162,6 +182,26 @@ public final class MapperGraph {
                 .filter(Value.class::isInstance)
                 .map(Value.class::cast)
                 .findFirst();
+    }
+
+    // The Operations that need value: those with a port that it feeds, and the owner of the child scope whose return
+    // root it is.
+    public Stream<Operation> consumersOf(final Value value) {
+        final var fed = bipartite.outgoingEdgesOf(value).stream()
+                .map(bipartite::getEdgeTarget)
+                .filter(Operation.class::isInstance)
+                .map(Operation.class::cast);
+        return concat(fed, ownerOf(value).stream()).distinct();
+    }
+
+    // The scope-owning Operation whose result per element is value.
+    @VisibleForTesting
+    Optional<Operation> ownerOf(final Value value) {
+        return Optional.of(value.getScope())
+                .filter(ChildScope.class::isInstance)
+                .map(ChildScope.class::cast)
+                .filter(child -> child.getReturnRoot().equals(value))
+                .map(ChildScope::getOwner);
     }
 
     // All Values living directly in scope, deterministically ordered.
@@ -232,6 +272,16 @@ public final class MapperGraph {
 
     public int vertexCount() {
         return bipartite.vertexSet().size();
+    }
+
+    // Two operations are one if they have the same label, call target and weight, and connect the same Values.
+    @VisibleForTesting
+    List<Object> operationKey(final AddOperation delta, final Value output, final List<Value> sources) {
+        final var names = delta.getPorts().stream()
+                .map(PortBinding::getPort)
+                .map(Port::getName)
+                .collect(toUnmodifiableList());
+        return List.of(delta.getLabel(), delta.getCallTarget(), delta.getWeight(), names, output, sources);
     }
 
     @VisibleForTesting

@@ -67,6 +67,27 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         }
     }
 
+    def 'an option without an effect at the target path "#path" names #place'() {
+        def graph = new MapperGraph()
+        landOp(graph, 'assign', Weights.STEP, [] as Set)
+        def ctx = context(graph, path, zoneInput())
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == messages
+
+        where:
+        path                    | place              | messages
+        ''                      | 'the return value' | ["'zone' has no effect on the return value: no production in the winning plan consumed it"]
+        'born'                  | 'the target'       | ["'zone' has no effect on 'born': no production in the winning plan consumed it"]
+        "born.${Port.ARGUMENT}" | 'nothing'          | []
+    }
+
     def 'a zone consumed by the winning plan raises no diagnostic'() {
         def graph = new MapperGraph()
         def zone = zoneInput()

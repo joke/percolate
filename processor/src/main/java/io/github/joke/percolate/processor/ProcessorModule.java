@@ -19,6 +19,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jak
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel;
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage;
@@ -46,7 +47,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults;
 import static java.util.Comparator.comparing;
-import static java.util.Comparator.comparingInt;
 import static java.util.ServiceLoader.load;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -188,6 +188,7 @@ public final class ProcessorModule {
             final DumpPlanStage dumpPlan,
             final ValidateOptionConsumptionStage validateOptionConsumption,
             final RealisationDiagnosticsStage realisationDiagnostics,
+            final ValidateAmbiguityStage validateAmbiguity,
             final ValidateMethodCyclesStage validateMethodCycles,
             final GenerateStage generateStage) {
         return concat(
@@ -200,6 +201,7 @@ public final class ProcessorModule {
                                 // generate) so they can skip a deferred round and write each artifact once.
                                 validateOptionConsumption,
                                 realisationDiagnostics,
+                                validateAmbiguity,
                                 validateMethodCycles,
                                 dumpFullGraph,
                                 dumpTransforms,
@@ -209,7 +211,7 @@ public final class ProcessorModule {
     }
 
     // The single ExpansionStrategy list, loaded once and tried as one round each pass (no kind-ordering). Ordered
-    // by ExpansionStrategy.priority() then FQN for deterministic, stable expansion.
+    // by FQN, so that the graph and the generated file are repeatable; the order has no effect on the selected plan.
     @VisibleForTesting
     @Singleton
     @Provides
@@ -218,8 +220,7 @@ public final class ProcessorModule {
                         load(ExpansionStrategy.class, ProcessorModule.class.getClassLoader())
                                 .spliterator(),
                         false)
-                .sorted(comparingInt(ExpansionStrategy::priority)
-                        .thenComparing(strategy -> strategy.getClass().getName()))
+                .sorted(comparing(strategy -> strategy.getClass().getName()))
                 .collect(toUnmodifiableList());
     }
 

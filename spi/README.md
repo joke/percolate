@@ -10,6 +10,17 @@ Third-party strategy authors need only this module at compile time:
 implementation 'io.github.joke.percolate:spi'
 ```
 
+## The weight decides
+
+Percolate compares the weights of all routes and uses the lowest sum. This is the only way to state a preference. The
+order in which strategies are asked has no effect, and two equal routes are a compile error for the user.
+
+- Use the constants of `Weights`. One conversion step weighs `STEP`.
+- Add `TIE_BREAK` to the worse one of two routes that need the same number of steps. It never makes a longer route win.
+- A strategy does not know if a method belongs to the mapper or to a used type. The engine adds this preference.
+
+## Specs
+
 Strategy specs need no shared type substrate: `spi`'s `testFixtures` export **no** javac-backed
 (`JavacTask`/`Types`/`Elements`) type at all. The former real-javac `ResolveCtx` substrates — `HarnessResolveCtx`,
 `TypeUniverse`, and the per-spec `PrivateTypeUniverse` — have all been deleted (changes `type-query-seam`,

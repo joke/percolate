@@ -307,7 +307,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
-        1 * targetProducer.produce(value) >> [spec]
+        1 * targetProducer.produce(value, pinned) >> [spec]
         1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
@@ -345,7 +345,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value) >> [spec]
+        1 * targetProducer.produce(value, null) >> [spec]
         1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
@@ -380,7 +380,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value) >> [spec]
+        1 * targetProducer.produce(value, null) >> [spec]
         1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.empty()
         0 * _
@@ -408,7 +408,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedSourcePath(value) >> []
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value) >> []
+        1 * targetProducer.produce(value, null) >> []
         0 * _
 
         expect:

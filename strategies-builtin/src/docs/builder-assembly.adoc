@@ -77,6 +77,9 @@ include::example$builders/BuilderMapper.java[tag=sidelocated]
 include::example$builders/BuilderMapperImpl.java[tag=toWidget,indent=0]
 ----
 
+If a target matches more than one of these conventions, percolate uses the first one of this order: fluent, protobuf,
+side-located, with-style.
+
 == Only the declared members are set
 
 Builder setters are optional, so a builder needs only to *offer* the members you declare — it may offer many

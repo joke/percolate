@@ -31,7 +31,7 @@ final class CallableMethodFilter {
     CallableMethods filter(final List<CandidateDescriptor> descriptors) {
         final var callable =
                 descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList());
-        return new IndexCallableMethods(applyPrecedence(callable), types);
+        return new IndexCallableMethods(withoutRepetition(callable), types);
     }
 
     @VisibleForTesting
@@ -55,20 +55,22 @@ final class CallableMethodFilter {
                 && (modifiers.contains(PUBLIC) || descriptor.isSamePackage());
     }
 
-    // A method of a used type is dropped when an earlier method has the same parameter and return types. The methods
-    // of the mapper itself all stay.
+    // A type can inherit one method through two interfaces. A call has only one form then, so the method is one
+    // candidate. Methods with different names or receivers all stay: only the cost selects between them.
     @VisibleForTesting
-    List<CandidateDescriptor> applyPrecedence(final List<CandidateDescriptor> ordered) {
+    List<CandidateDescriptor> withoutRepetition(final List<CandidateDescriptor> candidates) {
         final var kept = new ArrayList<CandidateDescriptor>();
-        ordered.forEach(candidate -> keepUnlessShadowed(kept, candidate));
+        candidates.stream()
+                .filter(candidate -> kept.stream().noneMatch(earlier -> isSameCall(earlier, candidate)))
+                .forEach(kept::add);
         return List.copyOf(kept);
     }
 
     @VisibleForTesting
-    void keepUnlessShadowed(final List<CandidateDescriptor> kept, final CandidateDescriptor candidate) {
-        if (isOwn(candidate) || kept.stream().noneMatch(earlier -> isSameSignature(earlier, candidate))) {
-            kept.add(candidate);
-        }
+    boolean isSameCall(final CandidateDescriptor first, final CandidateDescriptor second) {
+        return first.getReceiver().equals(second.getReceiver())
+                && first.getName().equals(second.getName())
+                && isSameSignature(first, second);
     }
 
     @VisibleForTesting

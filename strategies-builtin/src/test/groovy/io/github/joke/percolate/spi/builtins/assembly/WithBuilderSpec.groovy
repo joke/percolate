@@ -32,6 +32,17 @@ class WithBuilderSpec extends Specification {
     TypeElement builderElement = Mock()
     TypeMirror builderType = Mock()
 
+    def 'the convention ranks 3, so another convention with the same members never ties with it'() {
+        when:
+        def rank = withBuilder.rank()
+
+        then:
+        0 * _
+
+        expect:
+        rank == 3
+    }
+
     def 'the with convention prefixes the child with with'() {
         when:
         def name = withBuilder.setterName('name')
