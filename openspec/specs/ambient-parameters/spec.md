@@ -252,19 +252,9 @@ single input.
 - **WHEN** the source of `MethodCallBridge` is reviewed
 - **THEN** it contains no named-input lookup and no graph access; it only stamps the axes and the binding name
 
-### Requirement: An @Ambient parameter remains an ordinary @Map source
+### Requirement: An @Ambient parameter is a source only by name
 
-An annotated parameter SHALL remain an ordinary source root: a binding may descend a source path from it, and a
-`BY_TYPE` port in that parameter's own scope may bind it by type. Publishing a name is **additive** — it adds a
-by-name access path and descendant visibility, and removes nothing. There SHALL be no rule excluding such a
-parameter from source resolution, because supply is declaration-rooted: nothing is a source unless a binding
-names it.
-
-Because a parameter is declared exactly once, both access paths SHALL materialise at that one declaration's
-location; a same-scope match dedups to the identical `Value` (there being one declaration, not an invariant
-maintained between two), while a `BY_NAME` match from a descendant scope materialises its own `Value` at that
-same location — a `Dep` edge never crosses a scope boundary, so a value consumed by a descendant's operation
-cannot be the declaring scope's own `Value`.
+An `@Ambient` parameter SHALL be a source only if a declared source path starts with it, or if a method asks for it with its own `@Ambient` parameter. It SHALL NOT be the implicit source of a return value, and it SHALL NOT be counted when the implicit source is found (see `graph-expansion`). A `BY_TYPE` port SHALL NOT bind it by its type.
 
 #### Scenario: An ambient parameter roots a source path
 
@@ -279,25 +269,39 @@ cannot be the declaring scope's own `Value`.
 - **THEN** `orderRef` is produced by descending `order.getId()`
 - **AND** `order` is simultaneously published as an ambient binding under key `"order"`
 
-#### Scenario: ValidateSourceParametersStage accepts an ambient parameter as a source root
+#### Scenario: The source validation accepts an ambient parameter
 
 - **WHEN** a `@Map` source's first segment names an `@Ambient` parameter
 - **THEN** the directive is accepted, with no ambient-specific exclusion
 
-#### Scenario: A named parameter is still type-matchable in its own scope
+#### Scenario: An ambient parameter has the type of the return value
 
-- **WHEN** a `BY_TYPE` port in the declaring method's scope matches the annotated parameter's type
-- **THEN** it binds that parameter
+- **WHEN** a mapper declares `String text(UUID id, @Ambient String prefix)` without a directive
+- **THEN** the generated method never returns `prefix`
+
+#### Scenario: A method has only an ambient parameter
+
+- **WHEN** a mapper declares `String text(@Ambient String prefix)` without a directive
+- **THEN** the compilation fails, because the return value has no source
+
+#### Scenario: A named ambient parameter is the return value
+
+- **WHEN** a mapper declares `@Map(source = "prefix") String text(UUID id, @Ambient String prefix)`
+- **THEN** the generated method returns `prefix`
+
+#### Scenario: An ambient parameter is not matched by type in an element scope
+
+- **WHEN** a `BY_TYPE` port in a child (element) scope matches the type of an enclosing method's ambient parameter
+- **THEN** it does not bind it
+
+### Requirement: Each access to an @Ambient parameter uses its one declaration
+
+A parameter is declared one time. Thus a declared source path and a request by name SHALL each materialise a `Value` at the location of that declaration, in the scope that requests it. In one scope, both SHALL give the identical `Value`. A `Dep` edge SHALL NOT cross a scope boundary.
 
 #### Scenario: Both access paths resolve to the declaration's one location
 
-- **WHEN** the parameter is reached once by name from a child scope and once by type in its own scope
+- **WHEN** the parameter is reached once by name from a child scope and once by a source path in its own scope
 - **THEN** each materialises a `Value` at that declaration's location, in its own requesting scope
-
-#### Scenario: A named parameter is not type-matchable from a descendant scope
-
-- **WHEN** a `BY_TYPE` port in a child (element) scope matches the type of an enclosing method's named parameter
-- **THEN** it does not bind it; inherited visibility widens by-name resolution only
 
 ### Requirement: Ambient keys depend on declared parameter names
 
