@@ -94,6 +94,29 @@ include::example$multiparameter/SubTargetMapper.java[tag=subtarget-mapper]
 include::example$multiparameter/SubTargetMapper.java[tag=subtarget-model]
 ----
 
+=== The source of a return value
+
+A name connects a source to a target, and a type only selects the conversion. For a return value without a `@Map`,
+this rule applies:
+
+* If the method has **one** parameter without xref:ambient-parameters.adoc[`@Ambient`], this parameter is the source.
+* If the method has **two or more**, you must name the source. Percolate does not select one by its type or its
+  position.
+
+To name the source, write a `@Map` without a `target`:
+
+[source,java]
+----
+include::example$multiparameter/NamedSourceMapper.java[tag=namedsource-mapper]
+----
+
+[source,java]
+----
+include::example$multiparameter/NamedSourceMapperImpl.java[tag=names,indent=0]
+----
+
+Without this `@Map`, the mapper does not compile, and the error names the parameters that you can use.
+
 == Recursion
 
 A generated method can call itself, or another generated method, on a **part** of its source. Thus you can map a

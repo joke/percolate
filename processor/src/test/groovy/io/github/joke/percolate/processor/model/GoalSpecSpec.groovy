@@ -108,7 +108,7 @@ class GoalSpecSpec extends Specification {
         def children = ['': ['address'] as Set]
 
         when:
-        def spec = new GoalSpec(children, [:], ['address': [constraint]], [])
+        def spec = new GoalSpec(children, [:], ['address': [constraint]], [], true)
 
         then:
         0 * _
@@ -117,6 +117,37 @@ class GoalSpecSpec extends Specification {
         spec.childrenByLevel == children
         spec.directiveByTarget == [:]
         spec.constraintsByTarget == ['address': [constraint]]
+        spec.returnValueBound
+    }
+
+    def 'a bind for the target path #targetPath binds the return value: #bound'() {
+        when:
+        def spec = goalSpecFactory.from([bind('id', 'p.id'), new Bind(targetPath, ['p'], Subjects.none())], [:], [:], [])
+
+        then:
+        0 * _
+
+        expect:
+        spec.returnValueBound == bound
+
+        where:
+        targetPath | bound
+        []         | true
+        ['name']   | false
+    }
+
+    def 'neither an attached input nor the empty goal spec binds the return value'() {
+        def inputs = [DirectiveInput.scalar('zone', 'UTC', Subjects.none())]
+
+        when:
+        def spec = goalSpecFactory.from([], ['': inputs], [:], [])
+
+        then:
+        0 * _
+
+        expect:
+        !spec.returnValueBound
+        !GoalSpec.empty().returnValueBound
     }
 
     private static Bind bind(final String target, final String source) {

@@ -15,6 +15,7 @@ import io.github.joke.percolate.processor.internal.graph.Refusal
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
+import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Nullability
@@ -157,6 +158,56 @@ class RealisationDiagnosticsStageSpec extends Specification {
         ctx.diagnostics*.message == ['no accessor for this type']
     }
 
+    def 'a miss without a refusal reports the refusal of the demand that it is an intermediate of'() {
+        def graph = new MapperGraph()
+        def returnValue = demandOver(graph, new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no conversion of the element'))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['no conversion of the element']
+    }
+
+    def 'the refusal of the miss itself wins over the refusal of its demand'() {
+        def graph = new MapperGraph()
+        def intermediate = new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL)
+        demandOver(graph, intermediate).addInadmissible(new Refusal(Subjects.none(), 'demand'))
+        graph.apply(intermediate).addInadmissible(new Refusal(Subjects.none(), 'miss'))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['miss']
+    }
+
+    def 'a refusal of the return value does not explain a member without a producer'() {
+        def graph = new MapperGraph()
+        def member = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
+        demandOver(graph, member).addInadmissible(new Refusal(Subjects.none(), 'no conversion'))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.size() == 1
+        ctx.diagnostics[0].message.contains('tgt[x] has no producer')
+    }
+
     def 'the deepest miss on a source-path demand is labelled by its node id, not a target path'() {
         // a producer whose reachable leaf port is skipped for the unreachable multi-segment ACCESS port
         def graph = new MapperGraph()
@@ -227,10 +278,19 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         expect:
         ctx.diagnostics.size() == 1
+        ctx.diagnostics[0].message.contains('tgt[] has no producer')
     }
 
     private static TargetLocation root() {
         new TargetLocation(new TargetPath([]))
+    }
+
+    // The return root of the graph, produced only from the given source, which has no producer.
+    private Value demandOver(final MapperGraph graph, final AddValue source) {
+        def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
+                false, [new PortBinding(new Port('x', source.type, Nullability.NON_NULL), source)],
+                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
+        graph.outputOf(operation).get().tap { graph.markReturnRoot(it) }
     }
 
     private MapperContext context(final MapperGraph graph) {

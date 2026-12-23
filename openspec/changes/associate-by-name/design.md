@@ -73,6 +73,15 @@ Alternative: a validation stage before the expansion. Rejected: this stage must 
 
 `SelfCallConstraint` puts the types of all parameters in its message, also those of ambient parameters. It will name only the source of the return value. It will first name the missing conversion from the source type to the return type, and then the conversion of a part, such as the element type.
 
+### D5: The error for an intermediate uses the refusal of its demand
+
+A list without a conversion of its elements stops at the intermediate `Stream<B>`, but the self-call refusal is on the demand `List<B>`. The renderer reported only refusals of the deepest miss, so the author saw the generic text. It now uses the refusals of the nearest demand above the miss at the same location. An intermediate always has the location of its demand, so a refusal of the return value never hides a missing member. This changes `realisation-validation` and `strategy-refusals`.
+
+### Positions of the errors
+
+- The error for a missing source is transient, because a later round can add a producer. A deferred error keeps only its text and is positioned at the mapper type (`processor`, "MapperStep"). Thus the text names the method.
+- The duplicate error carries the second annotation. `javac` shows it at the method, because it does not find the position of a repeated annotation. This is the same for each duplicate target on `main`.
+
 ## Risks / Trade-offs
 
 - [A mapper of a user has two parameters and depends on the first match] → This is a compile error that names the solution. The generated code can never change to a different source without an error, with one exception: a method with one mapped parameter that returned an ambient value now converts the mapped parameter. This is the correction.

@@ -93,6 +93,35 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
         ctx.diagnostics[0].message.contains("duplicate target 'status'")
     }
 
+    def 'the duplicate is reported at the subject of its own binding'() {
+        def second = Subjects.of(Mock(ExecutableElement), null, null)
+
+        when:
+        stage.validate(directives(new Bind([], ['a'], Subjects.none()), new Bind([], ['b'], second)), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.position == [second]
+    }
+
+    def 'the message for the target path #targetPath is "#expected"'() {
+        when:
+        def message = stage.duplicateMessage(targetPath)
+
+        then:
+        0 * _
+
+        expect:
+        message == expected
+
+        where:
+        targetPath         | expected
+        ['address', 'zip'] | "duplicate target 'address.zip'"
+        []                 | 'duplicate target: the return value has more than one source or constant'
+    }
+
     def 'groupByTarget buckets bindings by their dotted target path'() {
         when:
         def grouped = stage.groupByTarget([bind('a'), bind('a'), bind('b')])

@@ -25,8 +25,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
 // Source-binding lookup for the expansion driver (demand-driven-expansion D4): given a scope, the in-scope
-// source Value that can feed a demanded Port — the directive-pinned source of the demand, or a matching
-// scope input declaration (Scope.inputDecls) materialised on demand as a LEAF through the Applier (inputs are
+// source Value that can feed a demanded Port — the directive-pinned source of the demand, or the implicit
+// source of the scope (ImplicitSource) materialised on demand as a LEAF through the Applier (inputs are
 // declared, not pre-seeded). It also exposes the in-scope source types (declared inputs plus discovered graph
 // sources) that grounding-by-match unifies a type-variable port against — never a strategy-facing candidate
 // snapshot (the engine sources inputs). The path is uniform across scope kinds: a method parameter and a
@@ -38,35 +38,35 @@ final class SourceCandidates {
     private final MapperGraph graph;
     private final Applier applier;
     private final ResolveCtx resolveCtx;
+    private final ImplicitSource implicitSource;
 
-    // The in-scope source types — declared inputs plus discovered graph sources — that grounding-by-match unifies a
+    // The in-scope source types — LOCAL inputs plus discovered graph sources — that grounding-by-match unifies a
     // type-variable port against. The declared input types are available without materialising any Value, so a
-    // template port grounds without the (producer-facing) candidate snapshot.
+    // template port grounds without the (producer-facing) candidate snapshot. An INHERITED input is a source only by
+    // its name, thus it grounds a template only after a declared path discovered it.
     //
-    // Deterministic by construction (graph-expansion "Type-matched source selection SHALL be deterministic"):
-    // declared inputs precede discovered graph sources, each in a stable order — Scope.inputDecls streams an
-    // ordered List in declaration order, and MapperGraph.valuesIn is sorted by Value.id. A same-typed pair of
-    // parameters is therefore always offered to BindingEnumerator in declaration order, so grounding-by-match over-
-    // emits and the extraction fold prunes ties in that same order.
+    // The order is stable (graph-expansion "Grounding enumerates source types in a stable order"): Scope.inputDecls
+    // streams an ordered List in declaration order, and MapperGraph.valuesIn is sorted by Value.id.
     @VisibleForTesting
     List<TypeMirror> sourceTypes(final Scope scope) {
         return concat(
-                        scope.inputDecls().map(InputDecl::getType),
+                        implicitSource.localInputs(scope).stream().map(InputDecl::getType),
                         sourceValues(scope).map(Value::type))
                 .collect(toUnmodifiableList());
     }
 
     // The source Value that can feed port, taken only from the declared supply of the demand (design D1 of change
-    // bind-only-the-declared-source): the source pinned by its own directive, or, for a return root without one (a
-    // mapper method's or an element's), a scope input. Any other demand — a constant, or a nested target assembled from
-    // its children — draws on no source. A source of another binding is never a candidate, whatever its type or cost.
+    // associate-by-name): the source pinned by its own directive, or, for a return root that no directive binds (a
+    // mapper method's or an element's), the implicit source of its scope. Any other demand — a constant, or a nested
+    // target assembled from its children — draws on no source. The source is known before its type is examined, so a
+    // source of another binding or another parameter is never a candidate, whatever its type or cost.
     @VisibleForTesting
     @Nullable
     Value matchingSource(final Value output, final Port port, final @Nullable Value pinnedSource) {
         if (pinnedSource != null) {
             return matchesPort(pinnedSource, port) ? pinnedSource : null;
         }
-        return output.getLoc().isReturnRoot() ? materialiseMatchingInput(output.getScope(), port) : null;
+        return output.getLoc().isReturnRoot() ? materialiseImplicitSource(output.getScope(), port) : null;
     }
 
     // Whether value can feed port: same type and a non-null source satisfies any nullness.
@@ -75,15 +75,13 @@ final class SourceCandidates {
         return matches(value.type(), value.nullness(), port);
     }
 
-    // Deterministic by construction: Scope.inputDecls streams the scope's input declarations in declaration order
-    // (an ordered List, never a hash-ordered collection), so findFirst() always selects the earlier-declared match
-    // when two declarations — e.g. two same-typed parameters — both fit.
+    // The implicit source of scope if it fits port. It enters the graph only then, so an unused parameter never does.
     @VisibleForTesting
     @Nullable
-    Value materialiseMatchingInput(final Scope scope, final Port port) {
-        return scope.inputDecls()
+    Value materialiseImplicitSource(final Scope scope, final Port port) {
+        return implicitSource
+                .of(scope)
                 .filter(decl -> matches(decl.getType(), decl.getNullness(), port))
-                .findFirst()
                 .map(decl -> applier.apply(
                         graph, new AddValue(scope, decl.getLocation(), decl.getType(), decl.getNullness())))
                 .orElse(null);

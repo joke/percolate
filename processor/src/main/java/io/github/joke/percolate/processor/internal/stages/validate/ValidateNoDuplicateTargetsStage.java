@@ -12,6 +12,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.lang.String.join;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -40,17 +41,23 @@ public final class ValidateNoDuplicateTargetsStage implements Stage {
     @VisibleForTesting
     Map<String, List<Bind>> groupByTarget(final List<Bind> binds) {
         return binds.stream()
-                .collect(
-                        groupingBy(bind -> String.join(".", bind.getTargetPath()), HashMap::new, toUnmodifiableList()));
+                .collect(groupingBy(bind -> join(".", bind.getTargetPath()), HashMap::new, toUnmodifiableList()));
     }
 
     @VisibleForTesting
     void reportDuplicates(final List<Bind> binds, final MapperContext ctx) {
         binds.stream()
                 .skip(1)
-                .forEach(duplicate -> ctx.report(Diagnostic.error(
-                                duplicate.getSubject(),
-                                "duplicate target '" + String.join(".", duplicate.getTargetPath()) + "'")
-                        .asPermanent()));
+                .forEach(duplicate ->
+                        ctx.report(Diagnostic.error(duplicate.getSubject(), duplicateMessage(duplicate.getTargetPath()))
+                                .asPermanent()));
+    }
+
+    // The empty path is the return value itself, which has no name to quote.
+    @VisibleForTesting
+    String duplicateMessage(final List<String> targetPath) {
+        return targetPath.isEmpty()
+                ? "duplicate target: the return value has more than one source or constant"
+                : "duplicate target '" + join(".", targetPath) + "'";
     }
 }

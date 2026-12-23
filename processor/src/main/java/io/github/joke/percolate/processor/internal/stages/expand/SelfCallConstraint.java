@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.AccessPath;
 import io.github.joke.percolate.processor.internal.graph.AddValue;
+import io.github.joke.percolate.processor.internal.graph.InputDecl;
 import io.github.joke.percolate.processor.internal.graph.Location;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.graph.Scope;
@@ -19,12 +20,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Port.Selector.BY_NAME;
 import static io.github.joke.percolate.spi.Subjects.none;
-import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.IntStream.range;
 import static javax.lang.model.element.Modifier.ABSTRACT;
@@ -54,8 +55,9 @@ final class SelfCallConstraint implements Constraint {
 
     private final ResolveCtx ctx;
     private final Scope scope;
-    // Whether the demand draws on the whole parameter: its source path contains no accessor.
-    private final boolean wholeParameter;
+    // The declared source path of the demand. Without an accessor (no path, or only a parameter name), the demand
+    // draws on the whole parameter.
+    private final List<String> sourcePath;
 
     @Override
     public Optional<Offer.Refusal> check(final OperationSpec candidate, final List<BoundPort> boundPorts) {
@@ -64,31 +66,51 @@ final class SelfCallConstraint implements Constraint {
         }
         final var parameterRoots =
                 parameterRootLocations(((MethodScope) scope).getMethod().getMethod());
-        final var refuses = boundPorts.stream()
+        return boundPorts.stream()
                 .filter(bound -> bound.getPort().getSelector() != BY_NAME)
-                .map(bound -> ((AddValue) bound.getValueIdentity()).getLocation())
-                .anyMatch(location -> parameterRoots.contains(location) || isRebuiltParameter(location));
-        if (!refuses) {
-            return Optional.empty();
-        }
-        return Optional.of(new Offer.Refusal(none(), message(candidate)));
+                .filter(bound -> isWholeParameter(((AddValue) bound.getValueIdentity()).getLocation(), parameterRoots))
+                .findFirst()
+                .map(bound -> new Offer.Refusal(
+                        none(), message(candidate, sourceType(bound.getPort().getType()))));
+    }
+
+    @VisibleForTesting
+    boolean isWholeParameter(final Location location, final Set<Location> parameterRoots) {
+        return parameterRoots.contains(location) || isRebuiltParameter(location);
+    }
+
+    // The type of the source that the demand names, or else the type of the refused argument: without a name, the
+    // argument is the implicit source itself, or it is rebuilt from a value such as a constant.
+    @VisibleForTesting
+    TypeMirror sourceType(final TypeMirror argumentType) {
+        return sourcePath.stream()
+                .findFirst()
+                .flatMap(this::inputNamed)
+                .map(InputDecl::getType)
+                .orElse(argumentType);
+    }
+
+    @VisibleForTesting
+    Optional<InputDecl> inputNamed(final String parameter) {
+        final var location = new SourceLocation(AccessPath.of(parameter));
+        return scope.inputDecls()
+                .filter(decl -> decl.getLocation().equals(location))
+                .findFirst();
     }
 
     // Names what the author can add, because this text can be the only one that the author sees.
     @VisibleForTesting
-    String message(final OperationSpec candidate) {
-        final var method = ((MethodScope) scope).getMethod();
-        final var from =
-                method.getParameterTypes().stream().map(Object::toString).collect(joining(", "));
-        return "no plan from " + from + " to " + method.getReturnType() + ": '" + candidate.getLabel()
-                + "' would call the generated method again on its whole parameter and never end. Likely missing: a"
-                + " conversion method for a part of the parameter, such as its element type";
+    String message(final OperationSpec candidate, final TypeMirror sourceType) {
+        final var returnType = ((MethodScope) scope).getMethod().getReturnType();
+        return "no conversion from " + sourceType + " to " + returnType + ": '" + candidate.getLabel()
+                + "' would call the generated method again on its whole source and never end. Add a method that"
+                + " converts " + sourceType + ", or a part of it such as its element type";
     }
 
     // An intermediate of a demand on the whole parameter can only be made from that parameter.
     @VisibleForTesting
     boolean isRebuiltParameter(final Location location) {
-        return wholeParameter && location instanceof TargetLocation;
+        return sourcePath.size() <= 1 && location instanceof TargetLocation;
     }
 
     @VisibleForTesting

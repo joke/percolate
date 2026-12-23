@@ -54,9 +54,8 @@ public final class MapDirectiveReader implements DirectiveReader {
     @VisibleForTesting
     void readEntry(final ExecutableElement method, final AnnotationMirror mirror, final DirectiveSink sink) {
         final var written = writtenMembers(mirror);
-        final var targetValue = requireNonNull(written.get(TARGET));
-        final var targetPath = splitDotted(targetValue.getValue().toString());
-        final var targetSubject = Subjects.of(method, mirror, targetValue);
+        final var targetPath = targetPath(written);
+        final var targetSubject = Subjects.of(method, mirror, written.get(TARGET));
 
         if (declinesShape(method, mirror, written, sink)) {
             return;
@@ -69,6 +68,13 @@ public final class MapDirectiveReader implements DirectiveReader {
         OPTIONAL_MEMBERS.stream()
                 .filter(key -> !SOURCE.equals(key) && written.containsKey(key))
                 .forEach(key -> sink.input(targetPath, toInput(method, mirror, key, requireNonNull(written.get(key)))));
+    }
+
+    // An entry without a target describes the return value, which is the empty path.
+    @VisibleForTesting
+    List<String> targetPath(final java.util.Map<String, AnnotationValue> written) {
+        final var target = written.get(TARGET);
+        return target == null ? List.of() : splitDotted(target.getValue().toString());
     }
 
     // Enforces @Map's own shape rules, refusing the target path outright when violated.
@@ -108,9 +114,7 @@ public final class MapDirectiveReader implements DirectiveReader {
             if (hasSource() || hasConstant()) {
                 return false;
             }
-            refuse(
-                    Subjects.of(method, mirror, requireNonNull(written.get(TARGET))),
-                    "@Map must declare a 'source' or a 'constant'");
+            refuse(Subjects.of(method, mirror, written.get(TARGET)), "@Map must declare a 'source' or a 'constant'");
             return true;
         }
 

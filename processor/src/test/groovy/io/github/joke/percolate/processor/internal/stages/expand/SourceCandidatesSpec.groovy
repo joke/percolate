@@ -27,7 +27,7 @@ import java.util.stream.Stream
  * same-type and assignability — are interaction-verified on a mocked {@code ResolveCtx}, every {@link TypeMirror} is
  * a {@link FakeType} token, scopes are plain in-memory fakes, and the graph is a real in-memory structure. No javac.
  * The cases isolate the {@code matchesPort} type/nullness rule, the declared supply of {@code matchingSource} (the
- * pinned source, a materialised input for a return root, else {@code null}), {@code sourceTypes}, and
+ * pinned source, the implicit source for a return root, else {@code null}), {@code sourceTypes}, and
  * {@code byNameSource}'s own-scope-then-nearest-inherited-ancestor walk (design D5).
  */
 @Tag('unit')
@@ -35,7 +35,8 @@ class SourceCandidatesSpec extends Specification {
 
     ResolveCtx resolveCtx = Mock()
     MapperGraph graph = new MapperGraph()
-    SourceCandidates candidates = new SourceCandidates(graph, new Applier(), resolveCtx)
+    ImplicitSource implicitSource = Mock()
+    SourceCandidates candidates = new SourceCandidates(graph, new Applier(), resolveCtx, implicitSource)
 
     TypeMirror personType = FakeType.declared('Person')
     TypeMirror intType = FakeType.declared('int')
@@ -126,13 +127,15 @@ class SourceCandidatesSpec extends Specification {
         path << ['', 'a']
     }
 
-    def 'matchingSource materialises the matching parameter for a return root without a pinned source'() {
-        def scope = scopeOf('s', [inputDecl(personType, Nullability.NON_NULL, leaf('p'))])
+    def 'matchingSource materialises the implicit source for a return root without a pinned source'() {
+        def decl = inputDecl(personType, Nullability.NON_NULL, leaf('p'))
+        def scope = scopeOf('s', [decl])
 
         when:
         def chosen = candidates.matchingSource(demand(scope, ''), port(personType, Nullability.NON_NULL), null)
 
         then:
+        1 * implicitSource.of(scope) >> Optional.of(decl)
         1 * resolveCtx.isSameType(personType, personType) >> true
         0 * _
 
@@ -142,21 +145,51 @@ class SourceCandidatesSpec extends Specification {
         chosen.type.get().is(personType)
     }
 
-    def 'matchingSource never offers a discovered graph source that the demand does not declare'() {
+    def 'matchingSource returns null for an implicit source of a different type, and adds no value for it'() {
+        def decl = inputDecl(intType, Nullability.NON_NULL, leaf('p'))
+        def scope = scopeOf('s', [decl])
+        def output = demand(scope, '')
+
+        when:
+        def chosen = candidates.matchingSource(output, port(personType, Nullability.NON_NULL), null)
+
+        then:
+        1 * implicitSource.of(scope) >> Optional.of(decl)
+        1 * resolveCtx.isSameType(intType, personType) >> false
+        0 * _
+
+        expect:
+        chosen == null
+        graph.valuesIn(scope).toList() == [output]
+    }
+
+    def 'matchingSource never offers an input or a discovered source to a return root without an implicit source'() {
+        def scope = scopeOf('s', [inputDecl(personType, Nullability.NON_NULL, leaf('p'))])
+        source(scope, access('a', 'b'), personType, Nullability.NON_NULL)
+
+        when:
+        def chosen = candidates.matchingSource(demand(scope, ''), port(personType, Nullability.NON_NULL), null)
+
+        then:
+        1 * implicitSource.of(scope) >> Optional.empty()
+        0 * _
+
+        expect:
+        chosen == null
+    }
+
+    def 'matchingSource never offers a discovered source to a target that does not declare it'() {
         def scope = scopeOf('s')
         source(scope, access('a', 'b'), personType, Nullability.NON_NULL)
 
         when:
-        def chosen = candidates.matchingSource(demand(scope, path), port(personType, Nullability.NON_NULL), null)
+        def chosen = candidates.matchingSource(demand(scope, 'a'), port(personType, Nullability.NON_NULL), null)
 
         then:
         0 * _
 
         expect:
         chosen == null
-
-        where:
-        path << ['', 'a']
     }
 
     def 'matchingSource offers no parameter to a target below the return root without a pinned source'() {
@@ -172,55 +205,9 @@ class SourceCandidatesSpec extends Specification {
         chosen == null
     }
 
-    def 'matchingSource selects the earlier-declared input when two same-typed inputs both match'() {
-        def before = inputDecl(personType, Nullability.NON_NULL, leaf('before'))
-        def after = inputDecl(personType, Nullability.NON_NULL, leaf('after'))
-        def scope = scopeOf('s', [before, after])
-
-        when:
-        def chosen = candidates.matchingSource(demand(scope, ''), port(personType, Nullability.NON_NULL), null)
-
-        then:
-        1 * resolveCtx.isSameType(personType, personType) >> true
-        0 * _
-
-        expect:
-        chosen.loc == before.location
-    }
-
-    def "matchingSource never matches an ancestor scope's INHERITED declaration — BY_TYPE stays scope-own-only"() {
-        def inherited = inputDecl(personType, Nullability.NON_NULL, leaf('order'), 'order', Visibility.INHERITED)
-        def parent = scopeOf('s', [inherited])
-        def childScope = scopeOf('c', [], parent)
-
-        when:
-        def chosen = candidates.matchingSource(demand(childScope, ''), port(personType, Nullability.NON_NULL), null)
-
-        then:
-        0 * _
-
-        expect:
-        chosen == null
-    }
-
     // ---- sourceTypes -----------------------------------------------------------------------------------------
 
-    def 'sourceTypes lists the declared parameter input types plus discovered graph sources'() {
-        def scope = scopeOf('s', [inputDecl(personType, Nullability.NON_NULL, leaf('p'))])
-        source(scope, access('x', 'y'), intType, Nullability.NON_NULL)
-
-        when:
-        def types = candidates.sourceTypes(scope)
-
-        then:
-        0 * _
-
-        expect:
-        types.any { it.is(personType) }
-        types.any { it.is(intType) }
-    }
-
-    def 'sourceTypes orders declared inputs before discovered graph sources, each in a stable order'() {
+    def 'sourceTypes orders the LOCAL inputs before discovered graph sources, each in a stable order'() {
         def firstDecl = inputDecl(personType, Nullability.NON_NULL, leaf('first'))
         def secondDecl = inputDecl(intType, Nullability.NON_NULL, leaf('second'))
         def scope = scopeOf('s', [firstDecl, secondDecl])
@@ -231,6 +218,7 @@ class SourceCandidatesSpec extends Specification {
         def types = candidates.sourceTypes(scope)
 
         then:
+        1 * implicitSource.localInputs(scope) >> [firstDecl, secondDecl]
         0 * _
 
         expect:

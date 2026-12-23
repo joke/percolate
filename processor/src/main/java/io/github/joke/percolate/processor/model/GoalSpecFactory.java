@@ -37,7 +37,14 @@ public class GoalSpecFactory {
                 Map.copyOf(levels),
                 Map.copyOf(directivesByTarget(sourceByTarget, inputsByTarget)),
                 Map.copyOf(constraintsByTarget),
-                List.copyOf(scopeInputOverrides));
+                List.copyOf(scopeInputOverrides),
+                bindsReturnValue(binds));
+    }
+
+    // Whether a bind targets the empty path, which is the return value itself.
+    @VisibleForTesting
+    boolean bindsReturnValue(final List<Bind> binds) {
+        return binds.stream().anyMatch(bind -> bind.getTargetPath().isEmpty());
     }
 
     // Parent dotted path -> declared child names at that level, derived from every bind's target path segments.

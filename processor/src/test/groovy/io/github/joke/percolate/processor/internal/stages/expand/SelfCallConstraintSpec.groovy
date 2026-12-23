@@ -3,12 +3,14 @@ package io.github.joke.percolate.processor.internal.stages.expand
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ElementLocation
+import io.github.joke.percolate.processor.internal.graph.InputDecl
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
+import io.github.joke.percolate.processor.internal.graph.Visibility
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BoundPort
 import io.github.joke.percolate.spi.Codegen
@@ -47,7 +49,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'refuses a same-shaped abstract self-call bound to the enclosing method\'s own whole parameter'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def candidate = callSpec('map(…)', method)
 
         when:
@@ -60,27 +62,49 @@ class SelfCallConstraintSpec extends Specification {
 
         expect:
         refusal.get().subject == Subjects.none()
-        refusal.get().message == constraint.message(candidate)
+        refusal.get().message == constraint.message(candidate, paramType)
     }
 
-    def 'the refusal names the types of the method and the conversion that is likely missing'() {
+    def 'the refusal names the source, the return type and the conversion that is missing'() {
         def method = new ResolvedMethod(element([:]), FakeType.declared('Out'), [FakeType.declared('In')], [])
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), true)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), [])
 
         when:
-        def message = constraint.message(callSpec('map(…)', method))
+        def message = constraint.message(callSpec('map(…)', method), FakeType.declared('Source'))
 
         then:
         0 * _
 
         expect:
-        message == "no plan from In to Out: 'map(…)' would call the generated method again on its whole parameter" +
-                ' and never end. Likely missing: a conversion method for a part of the parameter, such as its element type'
+        message == "no conversion from Source to Out: 'map(…)' would call the generated method again on its whole" +
+                ' source and never end. Add a method that converts Source, or a part of it such as its element type'
+    }
+
+    def 'the source type of the path #path is #expected'() {
+        def types = [named: FakeType.declared('Named'), argument: FakeType.declared('Argument')]
+        def declaration = new InputDecl(parameterRoot('dto'), types.named, Nullability.NON_NULL, 'dto', Visibility.LOCAL)
+        def scope = new MethodScope(abstractMethod('dto'), [declaration])
+
+        when:
+        def sourceType = new SelfCallConstraint(ctx, scope, path).sourceType(types.argument)
+
+        then:
+        0 * _
+
+        expect:
+        sourceType.is(types[expected])
+
+        where:
+        path             | expected
+        []               | 'argument'
+        ['dto']          | 'named'
+        ['other']        | 'argument'
+        ['dto', 'inner'] | 'named'
     }
 
     def 'admits a same-shaped abstract call bound to a sub-part of the parameter rather than its root'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
 
         when:
         def refusal = constraint.check(callSpec('map(…)', method), [boundTo(new SourceLocation(new AccessPath(['dto', 'street'])))])
@@ -96,7 +120,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'admits an ambient argument, which is always the parameter itself'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), true)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), [])
         def ambient = Port.byName('context', paramType, Nullability.NON_NULL, 'dto')
 
         when:
@@ -111,9 +135,9 @@ class SelfCallConstraintSpec extends Specification {
         refusal.empty
     }
 
-    def 'an argument at #location on a demand of the whole parameter (#wholeParameter) is refused: #refused'() {
+    def 'an argument at #location on a demand of the source path #sourcePath is refused: #refused'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), wholeParameter)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), sourcePath)
 
         when:
         def refusal = constraint.check(callSpec('map(…)', method), [boundTo(location)])
@@ -127,15 +151,15 @@ class SelfCallConstraintSpec extends Specification {
         refusal.present == refused
 
         where:
-        location                                 | wholeParameter | refused
-        new TargetLocation(TargetPath.of(''))    | true           | true
-        new TargetLocation(TargetPath.of('a'))   | true           | true
-        new TargetLocation(TargetPath.of(''))    | false          | false
-        new ElementLocation()                    | true           | false
+        location                               | sourcePath      | refused
+        new TargetLocation(TargetPath.of(''))  | []              | true
+        new TargetLocation(TargetPath.of('a')) | ['dto']         | true
+        new TargetLocation(TargetPath.of(''))  | ['dto', 'part'] | false
+        new ElementLocation()                  | []              | false
     }
 
     def 'isRebuiltParameter holds only for an intermediate of a demand on the whole parameter'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), wholeParameter)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), sourcePath)
 
         when:
         def rebuilt = constraint.isRebuiltParameter(location)
@@ -147,15 +171,16 @@ class SelfCallConstraintSpec extends Specification {
         rebuilt == expected
 
         where:
-        location                              | wholeParameter | expected
-        new TargetLocation(TargetPath.of('')) | true           | true
-        new TargetLocation(TargetPath.of('')) | false          | false
-        new ElementLocation()                 | true           | false
+        location                              | sourcePath      | expected
+        new TargetLocation(TargetPath.of('')) | []              | true
+        new TargetLocation(TargetPath.of('')) | ['dto']         | true
+        new TargetLocation(TargetPath.of('')) | ['dto', 'part'] | false
+        new ElementLocation()                 | []              | false
     }
 
     def 'admits a same-shaped abstract call on a receiver that is not the mapper'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         Receiver other = Mock()
         def candidate = callSpec('map(…)', method, other)
 
@@ -173,7 +198,7 @@ class SelfCallConstraintSpec extends Specification {
         ExecutableElement declaration = element([getModifiers : { -> [Modifier.ABSTRACT] as Set },
                                                  getParameters: { -> [parameter('dto', Mock(TypeMirror))] }])
         def inherited = new ResolvedMethod(declaration, returnType, [paramType], [])
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(inherited), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(inherited), ['dto', 'part'])
 
         when:
         def refusal = constraint.check(callSpec('map(…)', inherited), [boundTo(parameterRoot('dto'))])
@@ -188,7 +213,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'admits a candidate carrying no call target at all'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
         def candidate = OperationSpec.of('copy', codegen, 1, [], returnType, Nullability.NON_NULL)
 
         when:
@@ -203,7 +228,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'admits a call target that is not abstract — a default method is real delegation, not recursion'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def defaultMethod = methodOf([Modifier.DEFAULT], ['dto'])
 
         when:
@@ -218,7 +243,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'admits any candidate at all when the enclosing scope is not a method scope'() {
         Scope childScope = Mock()
-        def constraint = new SelfCallConstraint(ctx, childScope, false)
+        def constraint = new SelfCallConstraint(ctx, childScope, ['dto', 'part'])
         def method = abstractMethod('dto')
 
         when:
@@ -233,7 +258,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'isSameShapedAbstractSelfCallTarget holds for an abstract, same-shaped call target'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def candidate = callSpec('map(…)', method)
 
         when:
@@ -250,7 +275,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'isSameShapedAbstractSelfCallTarget is false for an abstract call target of a different shape'() {
         def method = abstractMethod('dto')
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
         def other = methodOf([Modifier.ABSTRACT], ['dto', 'locale'])
 
         when:
@@ -264,7 +289,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'isAbstractCallOnMapper requires an abstract method and the mapper as receiver'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
         def target = methodOf([modifier], ['dto'])
 
         when:
@@ -283,7 +308,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'parameterRootLocations is one LEAF source location per parameter, keyed by its own name'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
 
         when:
         def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], ['dto', 'locale']).method)
@@ -296,7 +321,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'parameterRootLocations is empty for a method taking no parameters'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
 
         when:
         def locations = constraint.parameterRootLocations(methodOf([Modifier.ABSTRACT], []).method)
@@ -309,7 +334,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'sameShape is false when the parameter counts differ, without asking the seam anything'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
 
         when:
         def same = constraint.sameShape(methodOf([Modifier.ABSTRACT], ['dto']), methodOf([Modifier.ABSTRACT], []))
@@ -322,7 +347,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'sameShape is false when the return types differ, without comparing any parameter'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
 
         when:
         def same = constraint.sameShape(methodOf([Modifier.ABSTRACT], ['dto']), methodOf([Modifier.ABSTRACT], ['other']))
@@ -336,7 +361,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'sameShape is false when a parameter type differs positionally'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
         TypeMirror otherParamType = Mock()
         def other = new ResolvedMethod(Mock(ExecutableElement), returnType, [otherParamType], [])
 
@@ -353,7 +378,7 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     def 'sameShape holds for equal parameter types and return type, whatever the names'() {
-        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), false)
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
 
         when:
         def same = constraint.sameShape(methodOf([Modifier.ABSTRACT], ['dto']), methodOf([Modifier.ABSTRACT], ['other']))

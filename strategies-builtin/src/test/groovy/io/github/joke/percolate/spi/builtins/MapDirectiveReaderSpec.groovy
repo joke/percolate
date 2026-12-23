@@ -66,6 +66,31 @@ class MapDirectiveReaderSpec extends Specification {
         segments == ['a', '', 'b', '']
     }
 
+    def 'targetPath is the written target'() {
+        AnnotationValue target = Mock()
+
+        when:
+        def path = reader.targetPath([target: target])
+
+        then:
+        1 * target.value >> 'address.street'
+        0 * _
+
+        expect:
+        path == ['address', 'street']
+    }
+
+    def 'targetPath of an entry without a target is the empty path of the return value'() {
+        when:
+        def path = reader.targetPath([source: Mock(AnnotationValue)])
+
+        then:
+        0 * _
+
+        expect:
+        path.empty
+    }
+
     def 'toInput carries the member key and its written text, positioned at the annotation value'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
@@ -128,17 +153,22 @@ class MapDirectiveReaderSpec extends Specification {
         declined
     }
 
-    def 'declinesShape refuses to position a missing-source-or-constant rejection on an absent target'() {
+    def 'declinesShape positions a missing source or constant at the annotation if no target is written'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
         DirectiveSink sink = Mock()
 
         when:
-        reader.declinesShape(method, mirror, [:], sink)
+        def declined = reader.declinesShape(method, mirror, [:], sink)
 
         then:
-        thrown(NullPointerException)
+        1 * sink.reject(
+                { Subject it -> positions(it, method, mirror, null) },
+                "@Map must declare a 'source' or a 'constant'")
         0 * _
+
+        expect:
+        declined
     }
 
     def 'declinesShape rejects a defaultValue written without a source, positioned at the defaultValue'() {

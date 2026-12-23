@@ -6,8 +6,8 @@ import spock.lang.Tag
 /**
  * Backs the manual's multi-parameter mapper method section. Each mapper is real source compiled by the
  * ordinary {@code compileTestJava} task through the real starter — no compile-testing. Covers two
- * differently-typed parameters, two same-typed parameters distinguished by name, and a sub-target assembled
- * from both parameter roots.
+ * differently-typed parameters, two same-typed parameters distinguished by name, a sub-target assembled from both
+ * parameter roots, and a named source for the return value.
  */
 @Tag('integration')
 class MultiParameterDocExampleSpec extends Specification {
@@ -40,5 +40,12 @@ class MultiParameterDocExampleSpec extends Specification {
             customerName == 'Ada'
             street == 'Baker Street'
         }
+    }
+
+    def 'the source of a return value is named with two mapped parameters'() {
+        def mapper = new NamedSourceMapperImpl()
+
+        expect:
+        mapper.names([new Person('Ada')], [new Person('Grace')]) == ['Ada']
     }
 }
