@@ -27,7 +27,27 @@ class OneValueToStreamSpec extends Specification {
         'String'           | 'Stream.of(source)'
         '@Nullable String' | 'Stream.ofNullable(source)'
         'UUID'             | 'Stream.of(this.conv(source))'
-        'Long'             | 'Stream.ofNullable(this.maybe(source))'
+        '@Nullable UUID'   | 'Stream.ofNullable(Optional.ofNullable(source).map(uUID -> this.conv(uUID)).orElse(null))'
+        '@Nullable Long'   | 'Stream.ofNullable(Optional.ofNullable(source).map(long_ -> this.maybe(long_)).orElse(null))'
+    }
+
+    def 'a nullable conversion result of #method gives no empty stream, so no element can disappear'() {
+        when:
+        Compilation compilation = compile(method, 'default @Nullable String maybe(Long number) { return null; }')
+
+        then:
+        0 * _
+
+        expect:
+        !compilation.errors().empty
+
+        where:
+        method << [
+                'Stream<String> map(Long source);',
+                'List<String> map(Long source);',
+                'Stream<String> map(Stream<Long> source);',
+                'List<String> map(List<Long> source);',
+        ]
     }
 
     def 'an array becomes one element of the stream'() {
@@ -45,6 +65,7 @@ class OneValueToStreamSpec extends Specification {
     private static Compilation compile(final String... members) {
         def lines = [
                 'package examples;',
+                'import java.util.List;',
                 'import java.util.UUID;',
                 'import java.util.stream.Stream;',
                 'import org.jspecify.annotations.Nullable;',

@@ -46,6 +46,11 @@ final class BodyRenderContextImpl implements BodyRenderContext {
     }
 
     @Override
+    public String lambdaName(final TypeMirror type) {
+        return incomingValues.lambdaName(type);
+    }
+
+    @Override
     public TypeMirror portType(final String portName) {
         final var type = portTypes.get(portName);
         if (type == null) {

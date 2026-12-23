@@ -26,9 +26,10 @@ class BuiltinServiceRegistrationSpec extends Specification {
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.WidenPrimitive')
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.PrimitiveWrapperConversion')
 
-        // Constants and the nullness crossing (requireNonNull / coalesce)
+        // Constants, the default for an absent value, and the null-safe mapping
         discovered.contains('io.github.joke.percolate.spi.builtins.value.ConstantValue')
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
+        discovered.contains('io.github.joke.percolate.spi.builtins.value.NullSafeMapping')
 
         // Containers (the nine per-operation bridges were consolidated into these four)
         discovered.contains('io.github.joke.percolate.spi.builtins.container.ListContainer')

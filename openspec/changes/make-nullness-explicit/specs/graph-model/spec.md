@@ -2,6 +2,31 @@
 
 ## MODIFIED Requirements
 
+### Requirement: IncomingValues interface
+The `IncomingValues` interface SHALL be defined in the SPI package `io.github.joke.percolate.spi` (it is part of the codegen author surface, consumed by `OperationCodegen.render`), exposing the upstream-rendered inputs to an operation's codegen. The interface SHALL declare:
+
+```java
+interface IncomingValues {
+    CodeBlock single();
+    CodeBlock byGroupPosition(int idx);
+    CodeBlock byName(String slotName);
+    CodeBlock member(String dedupKey);
+    String lambdaName(TypeMirror type);
+}
+```
+
+The processor SHALL supply a concrete `IncomingValuesImpl` in its generate stage that keys the rendered port values by name.
+
+`member` SHALL give the reference to a class-level member that the operation requested. `lambdaName` SHALL give a name for the parameter of a lambda that the codegen writes itself. The name SHALL be different from each other name in the generated method.
+
+#### Scenario: IncomingValues exposes three accessors
+- **WHEN** the `IncomingValues` interface is inspected
+- **THEN** it declares `single()`, `byGroupPosition(int)` and `byName(String)` for the inputs, all returning `CodeBlock`
+
+#### Scenario: Two lambdas in one method
+- **WHEN** a codegen asks for a lambda name two times for the same type
+- **THEN** the two names are different, and neither is equal to a parameter of the method
+
 ### Requirement: Operation vertex type
 
 `Operation` SHALL represent a single production (constructor call, accessor, conversion, container

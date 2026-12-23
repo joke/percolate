@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.Directive;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.ProduceDemand;
@@ -17,7 +18,7 @@ import static java.util.Objects.requireNonNull;
 
 // The myopic ProduceDemand the driver hands a producer strategy for one unsatisfied Value (design D9). It
 // exposes only local decision context — the demanded type and nullness, the in-effect @Map Directive, the
-// declared-children goal set, the binding/slot name the demand serves, and the nullness oracle — and no graph
+// declared-children goal set, the words for the declared target, and the nullness oracle — and no graph
 // or engine handle. It carries no candidate snapshot: the engine sources every input port (design D1).
 @RequiredArgsConstructor
 // each field backs the ProduceDemand accessor of the same name; this is a deliberate myopic data-carrier adapter
@@ -26,9 +27,10 @@ final class DemandView implements ProduceDemand {
 
     private final TypeMirror targetType;
     private final Nullability targetNullness;
+    private final Optional<DeclaredSource> source;
     private final Optional<Directive> directive;
     private final Set<String> declaredChildren;
-    private final String bindingName;
+    private final Optional<String> declaredTarget;
     private final NullabilityResolver resolver;
     private final Scope demandScope;
 
@@ -43,6 +45,11 @@ final class DemandView implements ProduceDemand {
     }
 
     @Override
+    public Optional<DeclaredSource> source() {
+        return source;
+    }
+
+    @Override
     public Optional<Directive> directive() {
         return directive;
     }
@@ -53,8 +60,8 @@ final class DemandView implements ProduceDemand {
     }
 
     @Override
-    public String bindingName() {
-        return bindingName;
+    public Optional<String> declaredTarget() {
+        return declaredTarget;
     }
 
     @Override

@@ -49,7 +49,62 @@ Only the cost selects a conversion. Before 2.0.0, percolate used the method that
 the same cost. This is now a compile error that names both methods. See
 xref:conversion-methods.adoc#_two_equal_conversions[Two equal conversions] for the solutions.
 
+=== The compiler reports a contradiction
+
+Percolate no longer generates a check that throws, and it no longer leaves out an element. If a source can be absent
+and the target does not accept this, the mapper does not compile. See
+xref:defaults-and-nullness.adoc[Defaults and nullness] for the rules. These mappings compiled before 2.0.0:
+
+[cols="2,2,1"]
+|===
+| Source and target | Before 2.0.0 | Replacement
+
+| A `@Nullable` value, or a path with a `@Nullable` step, for a non-null target
+| `Objects.requireNonNull`
+| `required`
+
+| A conversion method with a `@Nullable` result for a non-null target
+| `Objects.requireNonNull`
+| `required`
+
+| An `Optional<T>` for a non-null `T`
+| `orElseThrow()`
+| `present`
+
+| A `List<Optional<T>>` or an `Optional<T>` for a collection or a `Flux` of `T`
+| empty elements were left out
+| `presentEmails`
+
+| A conversion method with a `@Nullable` result for the elements of a collection
+| `null` results were left out
+| `knownGroups`
+|===
+
+A `defaultValue` or a `@Nullable` target is usually the better solution. To keep the behaviour from before 2.0.0, add
+a method that does it. Percolate then calls the method:
+
+[source,java]
+----
+include::example$migration/AccountMapper.java[tag=mapper]
+----
+
+For a conversion method with a `@Nullable` result, you can also throw in the method itself and remove `@Nullable`.
+
+[WARNING]
+====
+In code that is not `@NullMarked`, there is no compile error, but the behaviour changes:
+
+* a `List<Optional<T>>` for a `List<T>` gives `null` for an empty element. Before 2.0.0, the element was left out;
+* an empty `Optional<T>` for a `T` gives `null`, also as the argument of a conversion method. Before 2.0.0,
+  `orElseThrow()` threw an exception.
+====
+
 === Generated code that changes
+
+* A `@Nullable` source with a conversion for a `@Nullable` target gives `null` for `null`. Before 2.0.0, percolate
+  threw an exception before the conversion.
+* A path with a `@Nullable` step gives `null` if the step is absent. Before 2.0.0, it threw an exception.
+* `@Nullable Target map(@Nullable Source source)` returns `null` for `null`.
 
 * If a method of a used type satisfies the target and the equal method of your mapper does not, percolate now calls
   the used method. An example is a method of your mapper with a `@Nullable` result for a target without `@Nullable`.
@@ -63,5 +118,10 @@ xref:conversion-methods.adoc#_two_equal_conversions[Two equal conversions] for t
 * `ExpansionStrategy.priority()` no longer exists. Remove the method, and state a preference with the weight of the
   `OperationSpec`. The order of the strategies has no effect on the generated code.
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number.
+* `ProduceDemand.source()` gives the type and the nullness of the one source of the demand.
+* `ProduceDemand.bindingName()` is now `declaredTarget()`. It gives the words for the target in the text of a refusal.
+* `Container.unwrap()` gives a `UnarySnippet`. It must give `null` for an empty container and must not throw.
+  `UnwrapSnippet` no longer exists.
+* `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
 * If your strategy offers a second route with the same number of steps, add `Weights.TIE_BREAK` to the worse one.
   Two equal routes are a compile error for the user of your strategy.

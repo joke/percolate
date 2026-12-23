@@ -165,7 +165,7 @@ class SpecInstantiatorSpec extends Specification {
         TypeMirror elementOut = Mock()
         TypeMirror groundedIn = Mock()
         TypeMirror groundedOut = Mock()
-        def child = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE, inTemplate, outTemplate)
+        def child = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE, inTemplate, outTemplate, false)
         def bindings = [:]
 
         when:

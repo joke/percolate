@@ -158,23 +158,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         ctx.diagnostics*.message == ['no accessor for this type']
     }
 
-    def 'a miss without a refusal reports the refusal of the demand that it is an intermediate of'() {
-        def graph = new MapperGraph()
-        def returnValue = demandOver(graph, new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL))
-        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no conversion of the element'))
-        def ctx = context(graph)
-
-        when:
-        stage.run(ctx)
-
-        then:
-        0 * _
-
-        expect:
-        ctx.diagnostics*.message == ['no conversion of the element']
-    }
-
-    def 'the refusal of the miss itself wins over the refusal of its demand'() {
+    def 'the refusal that is nearest to the return value wins over the refusal of the miss'() {
         def graph = new MapperGraph()
         def intermediate = new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL)
         demandOver(graph, intermediate).addInadmissible(new Refusal(Subjects.none(), 'demand'))
@@ -188,13 +172,46 @@ class RealisationDiagnosticsStageSpec extends Specification {
         0 * _
 
         expect:
+        ctx.diagnostics*.message == ['demand']
+    }
+
+    def 'a refusal wins over a fallback that is nearer to the return value'() {
+        def graph = new MapperGraph()
+        def intermediate = new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL)
+        demandOver(graph, intermediate).addInadmissible(new Refusal(Subjects.none(), 'demand', true))
+        graph.apply(intermediate).addInadmissible(new Refusal(Subjects.none(), 'miss'))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
         ctx.diagnostics*.message == ['miss']
     }
 
-    def 'a refusal of the return value does not explain a member without a producer'() {
+    def 'a miss without a refusal reports the fallback of the demand that it is an intermediate of'() {
+        def graph = new MapperGraph()
+        def returnValue = demandOver(graph, new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL))
+        returnValue.addInadmissible(new Refusal(Subjects.none(), 'no conversion of the element', true))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['no conversion of the element']
+    }
+
+    def 'a fallback of the return value does not explain a member without a producer'() {
         def graph = new MapperGraph()
         def member = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
-        demandOver(graph, member).addInadmissible(new Refusal(Subjects.none(), 'no conversion'))
+        demandOver(graph, member).addInadmissible(new Refusal(Subjects.none(), 'no conversion', true))
         def ctx = context(graph)
 
         when:
@@ -206,6 +223,26 @@ class RealisationDiagnosticsStageSpec extends Specification {
         expect:
         ctx.diagnostics.size() == 1
         ctx.diagnostics[0].message.contains('tgt[x] has no producer')
+    }
+
+    def 'the refusal of an element explains the container without a plan'() {
+        def graph = new MapperGraph()
+        def childScope = new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        def operation = graph.apply(new AddOperation('map', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
+                false, [], new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL),
+                Optional.of(childScope), [] as Set, [], Optional.empty()))
+        graph.markReturnRoot(graph.outputOf(operation).get())
+        operation.childScope.get().returnRoot.addInadmissible(new Refusal(Subjects.none(), 'element'))
+        def ctx = context(graph)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['element']
     }
 
     def 'the deepest miss on a source-path demand is labelled by its node id, not a target path'() {
@@ -238,7 +275,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         // a scope-owning operation with no unsatisfied port — its child return-root is what is unreachable
         def graph = new MapperGraph()
         def childScope = new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING,
-                Nullability.NON_NULL)
+                Nullability.NON_NULL, false)
         def operation = graph.apply(new AddOperation('map', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
                 false, [], new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL),
                 Optional.of(childScope), [] as Set, [], Optional.empty()))

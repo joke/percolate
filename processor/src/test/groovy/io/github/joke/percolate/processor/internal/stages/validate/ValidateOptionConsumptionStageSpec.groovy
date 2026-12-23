@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
@@ -138,8 +139,9 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     }
 
     def 'an input attached at a path with no bind (e.g. a method-level @MapEnum table) is never checked'() {
-        // nothing lands at all, so a bound path's zone would ordinarily be flagged
+        // no operation consumes the zone, so a bound path's zone would ordinarily be flagged
         def graph = new MapperGraph()
+        landOp(graph, 'assign', Weights.STEP, [] as Set)
         def ctx = new MapperContext(mapperType)
         ctx.graph = graph
         ctx.methodDirectives = [new MethodDirectives(method, [], ['': [zoneInput()]], [], [:])]
@@ -248,6 +250,8 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def graph = new MapperGraph()
         // root's assembly op declares only port "y" — a directive naming target "x" cannot be resolved
         def child = new AddValue(scope, new TargetLocation(new TargetPath(['y'])), STRING, Nullability.NON_NULL)
+        graph.apply(new AddOperation('child', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP,
+                false, [], child, Optional.empty(), [] as Set, [], Optional.empty()))
         def op = graph.apply(new AddOperation('build', { CodeBlock.of('build') } as OperationCodegen, Weights.STEP,
                 false, [new PortBinding(new Port('y', STRING, Nullability.NON_NULL), child)],
                 new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
@@ -272,6 +276,51 @@ class ValidateOptionConsumptionStageSpec extends Specification {
 
         when:
         stage.checkPath('address', [], scope, new MapperGraph(), plan, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.empty
+    }
+
+    def 'nothing is checked for a method without a plan, because a different stage reports it'() {
+        def graph = new MapperGraph()
+        graph.markReturnRoot(graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL)))
+        def ctx = context(graph, '', zoneInput())
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics.empty
+    }
+
+    def 'an option of a member is found inside a child with the binding of its owner'() {
+        def graph = new MapperGraph()
+        def zone = zoneInput()
+        def leaf = new AddValue(scope, source('in'), STRING, Nullability.NULLABLE)
+        def child = new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, true)
+        def owner = graph.apply(new AddOperation('nullSafe', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
+                false, [new PortBinding(new Port('source', STRING, Nullability.NULLABLE), leaf)],
+                new AddValue(scope, root(), STRING, Nullability.NULLABLE), Optional.of(child), [] as Set, [],
+                Optional.empty()))
+        def inner = owner.childScope.get().returnRoot
+        def member = new AddValue(inner.scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
+        graph.apply(new AddOperation('format', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP, false, [],
+                member, Optional.empty(), [zone] as Set, [], Optional.empty()))
+        graph.apply(new AddOperation('build', { CodeBlock.of('b') } as OperationCodegen, Weights.STEP, false,
+                [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), member)],
+                new AddValue(inner.scope, inner.loc, STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [],
+                Optional.empty()))
+        graph.markReturnRoot(graph.outputOf(owner).get())
+        def ctx = context(graph, 'x', zone)
+
+        when:
+        stage.run(ctx)
 
         then:
         0 * _

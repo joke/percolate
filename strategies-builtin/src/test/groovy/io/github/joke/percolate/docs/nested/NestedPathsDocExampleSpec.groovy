@@ -18,4 +18,16 @@ class NestedPathsDocExampleSpec extends Specification {
         expect:
         mapper.map(user).location.city == 'Springfield'
     }
+
+    def 'a nullable step gives null for the target'() {
+        def mapper = new ContactMapperImpl()
+
+        expect:
+        mapper.map(new Person(address)).city == city
+
+        where:
+        address                    | city
+        new Address('Springfield') | 'Springfield'
+        null                       | null
+    }
 }

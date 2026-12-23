@@ -4,7 +4,7 @@
 When a target field is a container, percolate maps it element-by-element, reusing one of your mapper methods
 for the element conversion. Every container mechanism composes over an internal element-sequence stream, so
 the same small set of building blocks — iterate, element-map, collect, wrap/unwrap — covers same-kind
-mapping, cross-kind conversion, a `Stream` source, and presence composed with a container. Each is shown
+mapping, cross-kind conversion, a `Stream` source, and nested containers. Each is shown
 below with one worked example; the mechanism is parametric over its element type; see
 xref:conversion-methods.adoc[Conversion methods] for how the element itself is converted.
 
@@ -44,15 +44,14 @@ A `Stream` is a container like any other — it needs no special handling on eit
 include::example$collections/TeamMapperImpl.java[tag=toUniqueTags,indent=0]
 ----
 
-== Presence composed inside a container
+== Nested containers become one container
 
-A container of `Optional` elements flattens while collecting: each element's 0-or-1 stream is flat-mapped
-in, so only the *present* values survive. `toPresentTags` converts `List<Optional<String>>` into
-`Set<String>`, dropping the absent tags:
+A container of containers flattens while collecting: each inner list is flat-mapped into the pipeline.
+`toAllTags` converts `List<List<String>>` into `Set<String>` and keeps each element:
 
 [source,java]
 ----
-include::example$collections/TeamMapperImpl.java[tag=toPresentTags,indent=0]
+include::example$collections/TeamMapperImpl.java[tag=toAllTags,indent=0]
 ----
 
 Notice percolate reuses `toUniqueTags` for the `Stream<String> → Set<String>` half of the pipeline — the
@@ -62,14 +61,24 @@ container conversion it has already generated elsewhere on the mapper.
 == Composed containers: nesting flattens through the same pipeline
 
 Because every kind composes over the same stream intermediate, a *nested* mismatch needs no dedicated
-composer either. `toRoster` converts `List<Optional<Member>>` into `Optional<Set<MemberView>>`: iterate the
-`List`, flat-map each element's 0-or-1 `Optional` stream (dropping the absent ones), convert the survivors
-with `toView`, collect into a `Set`, then wrap the result in an `Optional`:
+composer either. `toRoster` converts `List<List<Member>>` into `Optional<Set<MemberView>>`: iterate the outer
+`List`, flat-map each inner one, convert the elements with `toView`, collect into a `Set`, then wrap the result
+in an `Optional`:
 
 [source,java]
 ----
 include::example$collections/TeamMapperImpl.java[tag=toRoster,indent=0]
 ----
+
+== No element disappears
+
+An `Optional` is presence and not a sequence. Percolate does not flatten a `List<Optional<String>>` into a
+`Set<String>`, because an empty element would disappear without an error. This is a compile error, also for one
+`Optional<T>` as the source of a collection. If the empty elements must disappear, write the method, as
+`toPresentTags` does.
+
+The same rule applies to a `null` result of an element conversion. See
+xref:defaults-and-nullness.adoc#_elements[Elements].
 
 == Supported container kinds
 
@@ -99,7 +108,7 @@ include::example$collections/TeamMapperImpl.java[tag=toRoster,indent=0]
 == Nesting
 
 Because every kind composes over the same stream intermediate, percolate also bridges *nested* containers
-without inventing a dedicated composer — for example `Optional<Set<X>>` flattens into `Set<X>`, and
+without inventing a dedicated composer — for example `List<Set<X>>` flattens into `Set<X>`, and
 `List<Set<X>>` converts into `Set<List<X>>` element-wise. It never invents an *unsound* crossing, such as
 collapsing an asynchronous `Flux` into a synchronous `List` (that upward crossing requires the opt-in
 `reactor-blocking` module — see xref:reactive.adoc[Reactive containers]).

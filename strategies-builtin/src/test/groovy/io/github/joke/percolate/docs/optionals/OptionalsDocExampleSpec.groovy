@@ -46,16 +46,15 @@ class OptionalsDocExampleSpec extends Specification {
         handle == 'ada'
     }
 
-    def 'unwrapHandle throws on an absent Optional, via orElseThrow'() {
+    def 'unwrapHandle gives the default for an empty Optional, via orElse'() {
         when:
-        mapper.unwrapHandle(Optional.empty())
+        def handle = mapper.unwrapHandle(Optional.empty())
 
         then:
-        def error = thrown(NoSuchElementException)
         0 * _
 
         expect:
-        error.message == 'No value present'
+        handle == 'anonymous'
     }
 
     def 'unwrapNickname collapses a present Optional into its value'() {

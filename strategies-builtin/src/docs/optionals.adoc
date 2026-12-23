@@ -20,31 +20,34 @@ directly — a `null` source becomes an empty `Optional`, not a thrown exception
 include::example$optionals/PreferencesMapperImpl.java[tag=wrapBio,indent=0]
 ----
 
-== Unwrap into a non-null target: absence throws
+== Unwrap into a non-null target: a default is necessary
 
-`unwrapHandle` collapses an `Optional<String>` into a plain, non-null `String`. An absent source has
-nothing to fall back to, so percolate emits `orElseThrow()`:
+`unwrapHandle` collapses an `Optional<String>` into a plain, non-null `String`. An empty source has nothing to
+fall back to, so the method declares a `defaultValue`, and percolate emits `orElse(…)`:
 
 [source,java]
 ----
 include::example$optionals/PreferencesMapperImpl.java[tag=unwrapHandle,indent=0]
 ----
 
+Without the `defaultValue`, the mapper does not compile. Percolate never emits `orElseThrow()`. See
+xref:defaults-and-nullness.adoc[Defaults and nullness] for the other solutions.
+
 == Unwrap into a nullable target: absence becomes `null`
 
-`unwrapNickname` collapses the same `Optional<String>` into a `@Nullable String` instead. Because the
-target itself tolerates absence, percolate emits `orElse(null)` rather than throwing:
+`unwrapNickname` collapses the same `Optional<String>` into a `@Nullable String` instead. The
+target accepts `null`, so percolate emits `orElse(null)`:
 
 [source,java]
 ----
 include::example$optionals/PreferencesMapperImpl.java[tag=unwrapNickname,indent=0]
 ----
 
-== Composed with a container
+== An `Optional` is not a sequence
 
-`Optional` composes with a surrounding container the same way any presence wrapper does — see
-xref:collections.adoc[Collections]' `toRoster` example, which converts a `List<Optional<Member>>` into an
-`Optional<Set<MemberView>>` by flattening the elements' presence while collecting.
+Percolate does not use an `Optional` as a list of zero or one element. Thus `Optional<T>` to `List<T>`, and
+`List<Optional<T>>` to `List<T>`, need a method that you write. See
+xref:collections.adoc#_no_element_disappears[No element disappears].
 
 == Where to next
 

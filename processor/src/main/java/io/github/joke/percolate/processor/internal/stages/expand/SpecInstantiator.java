@@ -87,7 +87,14 @@ final class SpecInstantiator {
     ChildScopeSpec groundChild(final ChildScopeSpec child, final Map<Integer, TypeMirror> bindings) {
         final var elementIn = groundOr(child.getElementInTemplate(), child.getElementIn(), bindings);
         final var elementOut = groundOr(child.getElementOutTemplate(), child.getElementOut(), bindings);
-        return new ChildScopeSpec(elementIn, child.getElementInNullness(), elementOut, child.getElementOutNullness());
+        return new ChildScopeSpec(
+                elementIn,
+                child.getElementInNullness(),
+                elementOut,
+                child.getElementOutNullness(),
+                null,
+                null,
+                child.isOwnerBinding());
     }
 
     // concrete when template is null, else template substituted by bindings.

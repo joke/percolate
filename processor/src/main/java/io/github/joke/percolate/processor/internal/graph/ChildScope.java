@@ -6,6 +6,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Stream.concat;
 
 // The element scope owned by a scope-owning Operation (a container element mapping): the per-element transform
 // is a child plan with the same shape as a method body — an element input (declared, materialised lazily like
@@ -23,6 +24,7 @@ public final class ChildScope implements Scope {
     private final Scope parentScope;
     private @Nullable Value returnRoot;
     private @Nullable InputDecl elementInput;
+    private @Nullable AddValue ownerSource;
 
     ChildScope(final Operation owner, final Scope parentScope) {
         this.owner = owner;
@@ -43,19 +45,37 @@ public final class ChildScope implements Scope {
         return requireNonNull(elementInput, "child scope roots are minted when the owning Operation lands");
     }
 
+    // The source of the owner that the element stands for, or empty when this child has no binding of its owner.
+    public Optional<AddValue> getOwnerSource() {
+        return Optional.ofNullable(ownerSource);
+    }
+
     @VisibleForTesting
-    void initialise(final Value newReturnRoot, final InputDecl newElementInput) {
+    void initialise(
+            final Value newReturnRoot, final InputDecl newElementInput, final @Nullable AddValue newOwnerSource) {
         if (returnRoot != null || elementInput != null) {
             throw new IllegalStateException("child scope roots are set exactly once");
         }
         this.returnRoot = newReturnRoot;
         this.elementInput = newElementInput;
+        this.ownerSource = newOwnerSource;
     }
 
-    // The single element input declaration — already resolved, set when the owning Operation lands.
+    // The element input declaration, set when the owning Operation lands; with the binding of its owner also the
+    // inputs of the parent, except the one that the element shadows.
     @Override
     public Stream<InputDecl> inputDecls() {
-        return Stream.of(getElementInput());
+        final var element = getElementInput();
+        if (ownerSource == null) {
+            return Stream.of(element);
+        }
+        return concat(Stream.of(element), parentScope.inputDecls().filter(decl -> !decl.getName()
+                .equals(element.getName())));
+    }
+
+    @Override
+    public Scope bindingScope() {
+        return ownerSource == null ? this : parentScope.bindingScope();
     }
 
     @Override

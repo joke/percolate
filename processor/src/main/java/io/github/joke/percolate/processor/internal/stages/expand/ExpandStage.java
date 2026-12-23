@@ -10,14 +10,15 @@ import io.github.joke.percolate.processor.internal.graph.PortBinding;
 import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.TargetLocation;
+import io.github.joke.percolate.processor.internal.graph.TargetNames;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.BoundPort;
+import io.github.joke.percolate.spi.ChildScopeSpec;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -88,6 +90,7 @@ public final class ExpandStage implements Stage {
         private final MapperGraph graph;
         private final TargetProducer targetProducer;
         private final MissingSource missingSource;
+        private final NullableResult nullableResult;
         private final SourcePathDescender sourcePathDescender;
         private final PortBinder portBinder;
         private final ResolveCtx resolveCtx;
@@ -113,8 +116,17 @@ public final class ExpandStage implements Stage {
                     new SourceWidener(resolveCtx, projections),
                     new BindingEnumerator(unifier),
                     new SpecInstantiator(resolveCtx));
+            final var targetNames = new TargetNames(graph);
+            this.nullableResult = new NullableResult(targetNames);
             this.targetProducer = new TargetProducer(
-                    strategies, goalSpecs, sourceCandidates, grounding, resolveCtx, resolver, deduplicator);
+                    strategies,
+                    goalSpecs,
+                    sourceCandidates,
+                    grounding,
+                    resolveCtx,
+                    resolver,
+                    deduplicator,
+                    targetNames);
             this.operationLander = new OperationLander(graph, applier);
             final var portSourceResolver = new PortSourceResolver(sourceCandidates, operationLander);
             this.portBinder = new PortBinder(portSourceResolver);
@@ -132,6 +144,7 @@ public final class ExpandStage implements Stage {
                 final MapperGraph graph,
                 final TargetProducer targetProducer,
                 final MissingSource missingSource,
+                final NullableResult nullableResult,
                 final SourcePathDescender sourcePathDescender,
                 final PortBinder portBinder,
                 final ResolveCtx resolveCtx,
@@ -140,6 +153,7 @@ public final class ExpandStage implements Stage {
             this.graph = graph;
             this.targetProducer = targetProducer;
             this.missingSource = missingSource;
+            this.nullableResult = nullableResult;
             this.sourcePathDescender = sourcePathDescender;
             this.portBinder = portBinder;
             this.resolveCtx = resolveCtx;
@@ -165,11 +179,66 @@ public final class ExpandStage implements Stage {
                 return;
             }
             missingSource.refusalFor(value).ifPresent(value::addInadmissible);
-            final var pinnedSource = sourcePathDescender.pinnedSource(
-                    value.getScope(), targetProducer.pinnedSourcePath(value), targetProducer.pinnedDirective(value));
-            for (final var spec : targetProducer.produce(value, pinnedSource)) {
-                land(value, spec, pinnedSource).ifPresent(operation -> enqueueFollowUps(operation, enqueue));
+            final var pinnedSource = pinnedSource(value);
+            final var specs = targetProducer.produce(value, pinnedSource);
+            final var takeovers = landAll(value, specs, this::takesOverBinding, pinnedSource);
+            final var others = landAll(
+                    value,
+                    specs,
+                    spec -> !takesOverBinding(spec) && (takeovers.isEmpty() || readsSource(spec)),
+                    pinnedSource);
+            Stream.concat(takeovers.stream(), others.stream())
+                    .forEach(operation -> enqueueFollowUps(operation, enqueue));
+        }
+
+        // The operations that land for the specs that selected accepts.
+        @VisibleForTesting
+        List<Operation> landAll(
+                final Value value,
+                final List<OperationSpec> specs,
+                final Predicate<OperationSpec> selected,
+                final @Nullable Value pinnedSource) {
+            return specs.stream()
+                    .filter(selected)
+                    .map(spec -> land(value, spec, pinnedSource))
+                    .flatMap(Optional::stream)
+                    .collect(toUnmodifiableList());
+        }
+
+        // Whether the child scope of spec uses the binding of its target. If such an operation lands, it is the only
+        // user of that binding (design D5 of change make-nullness-explicit): an operation that does not read the source
+        // would ignore that the source is absent.
+        @VisibleForTesting
+        boolean takesOverBinding(final OperationSpec spec) {
+            return spec.getChildScope().filter(ChildScopeSpec::isOwnerBinding).isPresent();
+        }
+
+        @VisibleForTesting
+        boolean readsSource(final OperationSpec spec) {
+            return spec.getPorts().stream().anyMatch(port -> !port.isSubTarget());
+        }
+
+        // The source that value declares. A child with the binding of its owner stands on the element instead of the
+        // source path of that binding.
+        @VisibleForTesting
+        @Nullable
+        Value pinnedSource(final Value value) {
+            final var path = targetProducer.pinnedSourcePath(value);
+            final var scope = value.getScope();
+            if (!path.isEmpty() && isOwnerTarget(value)) {
+                return sourcePathDescender.element((ChildScope) scope);
             }
+            return sourcePathDescender.pinnedSource(scope, path, targetProducer.pinnedDirective(value));
+        }
+
+        @VisibleForTesting
+        boolean isOwnerTarget(final Value value) {
+            if (!(value.getScope() instanceof ChildScope)) {
+                return false;
+            }
+            final var child = (ChildScope) value.getScope();
+            return child.getOwnerSource().isPresent()
+                    && child.getReturnRoot().getLoc().equals(value.getLoc());
         }
 
         // Every demand a landed operation raises: one per port source, plus its child scope's return root.
@@ -185,58 +254,59 @@ public final class ExpandStage implements Stage {
         // enqueues).
         @VisibleForTesting
         Optional<Operation> land(final Value output, final OperationSpec spec, final @Nullable Value pinnedSource) {
-            if (!honoursNullness(output, spec)) {
-                return Optional.empty();
-            }
             final var parentPath = ((TargetLocation) output.getLoc()).getPath().toString();
             return portBinder
                     .bind(output, parentPath, spec, pinnedSource)
                     .filter(ports -> admissible(output, spec, ports))
+                    .filter(ports -> honoursNullness(output, spec, ports))
                     .map(ports -> operationLander.landOperation(spec, ports, operationLander.outputOf(output)));
         }
 
         // The self-call rule for a demand of a method scope, judged by the source path of that demand.
         @VisibleForTesting
         SelfCallConstraint selfCallConstraint(final Value demand) {
-            return new SelfCallConstraint(resolveCtx, demand.getScope(), targetProducer.pinnedSourcePath(demand));
+            return new SelfCallConstraint(
+                    resolveCtx, demand.getScope().bindingScope(), targetProducer.pinnedSourcePath(demand));
         }
 
-        // The method-scope demand that output serves: an element scope draws on the supply of the demand that owns it.
+        // The demand with the binding that output draws on. An element scope draws on the supply of the demand that
+        // owns it.
         @VisibleForTesting
         Value rootDemand(final Value output) {
-            if (!(output.getScope() instanceof ChildScope)) {
+            if (!(output.getScope().bindingScope() instanceof ChildScope)) {
                 return output;
             }
             final var owner = ((ChildScope) output.getScope()).getOwner();
             return rootDemand(graph.outputOf(owner).orElseThrow());
         }
 
-        // A NULLABLE result never produces a NON_NULL demand directly; UNKNOWN on either side stays lenient. Silent,
-        // because a crossing strategy offers the guarded path over the same result. Checked before the ports are bound,
-        // so a refused spec mints no intermediate.
+        // Whether the result of spec fits the demand. If not, the reason is recorded on output.
         @VisibleForTesting
-        boolean honoursNullness(final Value output, final OperationSpec spec) {
-            return output.nullness() != Nullability.NON_NULL || spec.getOutputNullness() != Nullability.NULLABLE;
+        boolean honoursNullness(final Value output, final OperationSpec spec, final List<PortBinding> ports) {
+            final var fits = spec.getOutputNullness().fits(output.nullness());
+            if (!fits) {
+                output.addInadmissible(nullableResult.refusalFor(output, spec, ports));
+            }
+            return fits;
         }
 
         // Applies every constraint bearing on output's demand — the engine's own self-call rule plus whatever a reader
         // attached — as a conjunction, recording each refusal on output's inadmissible list (design D2). There is
-        // exactly one admissibility mechanism: this method, not a second bespoke guard.
+        // exactly one admissibility mechanism: this method, not a second bespoke guard. The self-call is only a
+        // fallback reason: the declared method is one of many routes, and the author did not ask for it.
         @VisibleForTesting
         boolean admissible(final Value output, final OperationSpec spec, final List<PortBinding> ports) {
             final var boundPorts = ports.stream()
                     .map(binding -> new BoundPort(binding.getPort(), binding.getSource()))
                     .collect(toUnmodifiableList());
-            final var constraints = Stream.concat(
-                            Stream.of(selfCallConstraint(rootDemand(output))),
-                            targetProducer.constraintsFor(output).stream())
-                    .collect(toUnmodifiableList());
-            final var refusals = constraints.stream()
+            final var selfCall = selfCallConstraint(rootDemand(output)).check(spec, boundPorts).stream()
+                    .map(refusal -> new Refusal(refusal.getSubject(), refusal.getMessage(), true));
+            final var declared = targetProducer.constraintsFor(output).stream()
                     .map(constraint -> constraint.check(spec, boundPorts))
                     .flatMap(Optional::stream)
-                    .collect(toUnmodifiableList());
-            refusals.forEach(
-                    refusal -> output.addInadmissible(new Refusal(refusal.getSubject(), refusal.getMessage())));
+                    .map(refusal -> new Refusal(refusal.getSubject(), refusal.getMessage()));
+            final var refusals = Stream.concat(selfCall, declared).collect(toUnmodifiableList());
+            refusals.forEach(output::addInadmissible);
             return refusals.isEmpty();
         }
     }

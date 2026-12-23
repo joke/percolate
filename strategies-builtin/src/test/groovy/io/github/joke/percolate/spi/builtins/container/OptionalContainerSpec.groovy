@@ -24,12 +24,9 @@ class OptionalContainerSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     TypeElement optionalElement = Mock()
-    TypeElement streamElement = Mock()
     TypeMirror optionalOfString = Mock()
-    TypeMirror streamOfString = Mock()
     TypeMirror stringType = Mock()
     TypeMirror optionalRawType = Mock()
-    TypeMirror streamRawType = Mock()
 
     def 'an Optional<E> target offers a plain ofNullable wrap from a scalar, no child scope, a NULLABLE element port'() {
         when:
@@ -42,7 +39,6 @@ class OptionalContainerSpec extends Specification {
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * optionalElement.asType() >> optionalRawType
         1 * ctx.isDeclared(optionalOfString) >> false
-        1 * ctx.isReferenceType(optionalOfString) >> false
         0 * _
 
         expect: 'the element port is NULLABLE — ofNullable is null-safe, so a @Nullable source binds directly'
@@ -68,7 +64,6 @@ class OptionalContainerSpec extends Specification {
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * optionalElement.asType() >> optionalRawType
         1 * ctx.isDeclared(optionalOfString) >> false
-        1 * ctx.isReferenceType(optionalOfString) >> false
         0 * _
 
         expect: 'a scope-owning mapPresence Optional<A> -> Optional<String>, child A -> String'
@@ -84,43 +79,23 @@ class OptionalContainerSpec extends Specification {
         rendered == 'o.map(v -> b)\n'
     }
 
-    def 'an Optional<E> iterates to a 0-or-1 Stream via Optional.stream(), a plain operation'() {
+    def 'has no iterate — an Optional is not a sequence, so an empty element never disappears'() {
         when:
-        def specs = new OptionalContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
-        def rendered = CodeBlock.of('$L\n', new OptionalContainer().iterate().get().render(CodeBlock.of('$N', 'o'))).toString()
+        def iterate = new OptionalContainer().iterate()
 
         then:
-        1 * ctx.isOptional(streamOfString) >> false
-        1 * ctx.isDeclared(streamOfString) >> true
-        1 * ctx.erasure(streamOfString) >> streamOfString
-        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        1 * streamElement.asType() >> streamRawType
-        1 * ctx.erasure(streamRawType) >> streamRawType
-        1 * ctx.isSameType(streamOfString, streamRawType) >> true
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
-        1 * ctx.isReferenceType(stringType) >> true
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
-        1 * ctx.isReferenceType(streamOfString) >> false
         0 * _
 
-        expect: 'the iterate produces Stream<String> from Optional<String>'
-        def iterate = specs.find { it.ports[0].type.is(optionalOfString) }
-        iterate != null
-        iterate.childScope.empty
-        iterate.codegen instanceof OperationCodegen
-        iterate.outputType.is(streamOfString)
-        rendered.contains('.stream()')
+        expect:
+        iterate.empty
     }
 
-    def 'a scalar target offers a plain partial unwrap from Optional<scalar> under the demanded nullness'() {
+    def 'a nullable scalar target offers a plain total unwrap from Optional<scalar>'() {
         when:
         def demand = Demands.forTarget(stringType, Nullability.NULLABLE)
         def specs = new OptionalContainer().expand(demand, ctx)*.spec
-        def nullableRendered = CodeBlock.of('$L\n', new OptionalContainer().unwrap().get()
-                .render(CodeBlock.of('$N', 'o'), Nullability.NULLABLE)).toString()
-        def nonNullRendered = CodeBlock.of('$L\n', new OptionalContainer().unwrap().get()
-                .render(CodeBlock.of('$N', 'o'), Nullability.NON_NULL)).toString()
+        def rendered = CodeBlock.of('$L\n', new OptionalContainer().unwrap().get().render(CodeBlock.of('$N', 'o')))
+                .toString()
 
         then:
         1 * ctx.isOptional(stringType) >> false
@@ -135,12 +110,11 @@ class OptionalContainerSpec extends Specification {
         def unwrap = specs[0]
         unwrap.childScope.empty
         unwrap.codegen instanceof OperationCodegen
-        unwrap.partial
+        !unwrap.partial
         unwrap.ports[0].type.is(optionalOfString)
         unwrap.outputType.is(stringType)
         unwrap.outputNullness == Nullability.NULLABLE
-        nullableRendered.contains('orElse(null)')
-        nonNullRendered.contains('orElseThrow')
+        rendered == 'o.orElse(null)\n'
     }
 
     def 'matches delegates the optional-kind question to the seam'() {

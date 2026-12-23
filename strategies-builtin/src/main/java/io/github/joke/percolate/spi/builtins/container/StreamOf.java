@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
@@ -22,10 +23,11 @@ import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
 // Makes a Stream<E> of one value in one step, as handwritten code does: Stream.of(x), or Stream.ofNullable(x) if the
-// value can be null. A route through a List, a Set or an Optional of one element needs two steps, so it never wins.
+// declared source is nullable. A route through a List or a Set of one element needs two steps, so it never wins.
 //
-// Stream.ofNullable also accepts a non-null value, so it weighs slightly more. It is the only form for an array,
-// because Stream.of(array) makes a stream of the elements of the array.
+// Only a nullable source can give an empty stream. If a conversion result alone could do that, an element mapping with
+// flatMap would leave out elements without an error. Stream.ofNullable weighs slightly more, so Stream.of wins if a
+// conversion accepts null. It is the only form for an array, because Stream.of(array) makes a stream of its elements.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class StreamOf implements ExpansionStrategy {
@@ -39,12 +41,22 @@ public final class StreamOf implements ExpansionStrategy {
             return Stream.empty();
         }
         final var element = ctx.typeArgument(to, 0);
-        final var ofNullable = singleton("ofNullable", CONTAINER + TIE_BREAK, element, NULLABLE, to);
+        final var sourceNullness = valueNullness(demand);
+        final var ofNullable = singleton("ofNullable", CONTAINER + TIE_BREAK, element, sourceNullness, to);
         if (ctx.isArray(element)) {
             return Stream.of(Offer.of(ofNullable));
         }
         final var of = singleton("of", CONTAINER, element, elementNullness(element, demand), to);
-        return Stream.of(of, ofNullable).map(Offer::of);
+        return (sourceNullness == NULLABLE ? Stream.of(of, ofNullable) : Stream.of(of)).map(Offer::of);
+    }
+
+    // The value can be null only if the declared source can.
+    @VisibleForTesting
+    Nullability valueNullness(final ProduceDemand demand) {
+        return demand.source()
+                .map(DeclaredSource::getNullness)
+                .filter(NULLABLE::equals)
+                .orElse(NON_NULL);
     }
 
     // A stream that permits null elements keeps a null value; each other stream must not get one.

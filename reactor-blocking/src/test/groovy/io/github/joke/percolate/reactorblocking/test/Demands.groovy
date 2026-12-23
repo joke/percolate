@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking.test
 
+import io.github.joke.percolate.spi.DeclaredSource
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ProduceDemand
 
@@ -26,9 +27,11 @@ final class Demands {
 
             Optional<io.github.joke.percolate.spi.Directive> directive() { Optional.empty() }
 
+            Optional<DeclaredSource> source() { Optional.empty() }
+
             Set<String> declaredChildren() { [] as Set }
 
-            String bindingName() { '' }
+            Optional<String> declaredTarget() { Optional.empty() }
 
             @SuppressWarnings('UnusedMethodParameter')
             Nullability nullnessOf(final TypeMirror type, final Element scope) { Nullability.NON_NULL }

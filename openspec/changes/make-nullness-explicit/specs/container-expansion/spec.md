@@ -4,7 +4,7 @@
 
 ### Requirement: A sequence container uses the intermediate that its author declares
 
-A sequence container SHALL emit an `iterate` Operation to its own intermediate type and a `collect` Operation from it, for its own kind only. JVM collections use `Stream<E>`, a reactive container uses its own reactive type. No intermediate SHALL be privileged. A presence wrapper, for example `Optional`, SHALL NOT emit `iterate` or `collect`.
+A sequence container SHALL emit an `iterate` Operation to its own intermediate type and a `collect` Operation from it, for its own kind only. JVM collections use `Stream<E>`, a reactive container uses its own reactive type. No intermediate SHALL be privileged. A presence wrapper SHALL NOT emit `collect`. An `Optional` SHALL also not emit `iterate`, because an empty `Optional` in a list would disappear without an error. A `Mono` SHALL emit `iterate`, because an empty `Mono` in a `Flux` is the usual behaviour of a reactive stream.
 
 #### Scenario: A list iterates and a set collects through Stream
 - **WHEN** a `Stream<E>` is demanded from a `List<E>` source, and a `Set<E>` from a `Stream<E>` source
@@ -95,6 +95,22 @@ bridges").
 - **WHEN** `Optional<Set<Claw>>` is demanded from a `List<Paw>` source (cross-kind, mismatched nesting)
 - **THEN** the list container's projection contributes `Stream<Paw>`, and the decomposed
   `wrap ← collect ← map ← iterate` pipeline grounds with every demand concrete
+
+### Requirement: One value becomes a stream in one step
+
+A strategy SHALL offer `Stream.of(x)` for a value that fits a `NON_NULL` element, if the demand is a `Stream` of the type of the value. It SHALL offer `Stream.ofNullable(x)` for a value that can be `null` only if the declared source of the demand is `NULLABLE`. For an array it SHALL offer `Stream.ofNullable(x)` instead of `Stream.of(x)`, which makes a stream of the elements. A different value SHALL NOT disappear from a stream. It SHALL weigh less than each route through a `List`, a `Set` or an `Optional`.
+
+#### Scenario: A value that is never null
+- **WHEN** a `NON_NULL` `String` source feeds a `Stream<String>` slot
+- **THEN** the generated code is `Stream.of(s)`
+
+#### Scenario: A value that can be null
+- **WHEN** a `@Nullable String` source feeds a `Stream<String>` slot
+- **THEN** the generated code is `Stream.ofNullable(s)`, and no `null` check that throws is generated
+
+#### Scenario: A conversion with a nullable result
+- **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `List<B>`, and the source is a `List<A>`
+- **THEN** the compilation fails, and no `Stream.ofNullable` leaves out an element
 
 ## REMOVED Requirements
 

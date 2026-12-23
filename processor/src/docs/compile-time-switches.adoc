@@ -181,9 +181,9 @@ include::example$switches/CustomNullable.java[tag=annotation]
 include::example$switches/NullableMapper.java[tag=mapper]
 ----
 
-`ShipmentForm.trackingCode` is annotated with a third-party `@Nullable` (`examples.switches.CustomNullable`),
-not JSpecify's own. Left unregistered, percolate does not recognise it as a nullness marker, so the crossing
-is unguarded:
+`trackingCode` is annotated with a third-party `@Nullable` (`examples.switches.CustomNullable`) in `ShipmentForm`
+and in `Shipment`, not with JSpecify's own. Left unregistered, percolate does not recognise it as a nullness marker,
+so `toTrackingCode` can get `null`:
 
 [source,java]
 ----
@@ -191,8 +191,8 @@ include::example$switches/nullable-unregistered/NullableMapperImpl.java[tag=map,
 ----
 
 Passed as `-Apercolate.nullable.annotations=examples.switches.CustomNullable`, percolate treats it exactly
-like a JSpecify `@Nullable` (see xref:defaults-and-nullness.adoc[Defaults & nullness]) and guards the
-crossing:
+like a JSpecify `@Nullable` (see xref:defaults-and-nullness.adoc[Defaults & nullness]) and calls the method only
+for a value that is present:
 
 [source,java]
 ----

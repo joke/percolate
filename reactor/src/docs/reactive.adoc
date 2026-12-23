@@ -31,6 +31,28 @@ backpressure and laziness are preserved. The same holds for `Mono`, and for brid
 kinds (a `Mono` opens to a `Flux` via `flux()`, a `List` enters a `Flux` via `fromStream`, and a `Flux`
 reduces to a `Mono` via `single()` or `collectList()`) — always without leaving the reactive world.
 
+== Values that can be absent
+
+A `Mono` and a `Flux` can be empty, so a value that is absent can become an empty one. A conversion runs only if the
+value is present.
+
+[cols="1,1,2"]
+|===
+| Source | Target | Generated code
+
+| `String` | `Mono<String>`, `Flux<String>` | `Mono.just(s)`, `Flux.just(s)`
+| `@Nullable String` | `Mono<String>` | `Mono.justOrEmpty(s)`
+| `@Nullable String` | `Flux<String>` | `Mono.justOrEmpty(s).flux()`
+| `Optional<String>` | `Mono<String>` | `Mono.justOrEmpty(s)`
+| `Optional<String>` | `Flux<String>` | A compile error, as for a `List<String>`
+| `Flux<Optional<String>>` | `Flux<Mono<String>>` | `s.map(optional -> Mono.justOrEmpty(optional))`
+| `Flux<Optional<String>>` | `Flux<String>` | A compile error, because the empty elements would disappear
+|===
+
+A conversion with a `@Nullable` result does not feed a `Flux`. Reactor does not permit `null` elements, and Percolate
+never leaves out an element without your knowledge. For the same reason, a `Flux<@Nullable String>` is a compile error
+if a `null` element can reach it. To leave out elements, write a method that does it.
+
 == Adding the reactor module
 
 `reactor` is an optional add-on: put it on the `annotationProcessor` classpath alongside the

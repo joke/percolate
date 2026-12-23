@@ -5,7 +5,6 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
-import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.Operation
@@ -125,43 +124,6 @@ class ValidateAmbiguityStageSpec extends Specification {
         empty.diagnostics.empty
     }
 
-    def 'the place of #location is "#expected"'() {
-        def value = graph.valueFor(scope, location, type, Nullability.NON_NULL)
-
-        when:
-        def place = stage.place(graph, value)
-
-        then:
-        0 * _
-
-        expect:
-        place == expected
-
-        where:
-        location                                                      | expected
-        new TargetLocation(new TargetPath([]))                        | 'the return value'
-        new TargetLocation(new TargetPath([Port.ARGUMENT]))           | 'the return value'
-        new TargetLocation(new TargetPath(['a', 'b']))                | "the target 'a.b'"
-        new TargetLocation(new TargetPath(['a', 'b', Port.ARGUMENT])) | "the target 'a.b'"
-        new SourceLocation(new AccessPath(['p', 'zip']))              | "the source 'zip'"
-    }
-
-    def 'the place in a child scope is an element of the target of its owner'() {
-        def owner = operation('map', target('names'), true, leaf())
-        def childRoot = owner.childScope.get().returnRoot
-
-        when:
-        def place = stage.place(graph, childRoot)
-        def method = stage.methodScope(childRoot.scope)
-
-        then:
-        0 * _
-
-        expect:
-        place == "an element of the target 'names'"
-        method.is(scope)
-    }
-
     def 'the route of a call is the method with its declaring type'() {
         ExecutableElement method = [getEnclosingElement: { -> FakeElements.simpleElement('a.Used') },
                                     toString           : { -> 'map(X)' }] as ExecutableElement
@@ -196,14 +158,11 @@ class ValidateAmbiguityStageSpec extends Specification {
         ctx.graph = graph
     }
 
-    private Operation operation(final String label, final Value output, final boolean mapping = false, final Value... sources) {
+    private Operation operation(final String label, final Value output, final Value... sources) {
         def ports = sources.toList().withIndex().collect { source, i ->
             new PortBinding(new Port('p' + i, type, source.nullness()), add(source))
         }
-        def child = mapping
-                ? Optional.of(new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL))
-                : Optional.empty()
-        graph.apply(new AddOperation(label, Stub(Codegen), 1, false, ports, add(output), child, [] as Set, [],
-                Optional.empty()))
+        graph.apply(new AddOperation(label, Stub(Codegen), 1, false, ports, add(output),
+                Optional.empty(), [] as Set, [], Optional.empty()))
     }
 }

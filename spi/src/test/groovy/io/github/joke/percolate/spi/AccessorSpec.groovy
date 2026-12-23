@@ -6,6 +6,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -89,7 +90,7 @@ class AccessorSpec extends Specification {
         ] as DescendDemand
 
         when:
-        def spec = new TestAccessor(outputType).toSpec(step, demand)
+        def spec = new TestAccessor(outputType).toSpec(step, demand, ctx)
 
         then:
         0 * _
@@ -105,6 +106,62 @@ class AccessorSpec extends Specification {
         spec.ports[0].nullness == Nullability.NON_NULL
         spec.outputType.is(outputType)
         spec.outputNullness == Nullability.NULLABLE
+    }
+
+    def 'a nullable parent gives a null-safe access with a nullable result, and a wrapper for a primitive: #kind'() {
+        TypeMirror parentType = Mock()
+        TypeMirror outputType = Mock()
+        TypeMirror wrapper = Mock()
+        def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
+        def step = new Accessor.Step(outputType, Mock(Element), 'known()', 4, codegen)
+        def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> 'p' }] as IncomingValues
+        DescendDemand demand = [
+                parentType    : { parentType },
+                parentNullness: { Nullability.NULLABLE },
+        ] as DescendDemand
+
+        when:
+        def spec = new TestAccessor(outputType).toSpec(step, demand, ctx)
+
+        then:
+        1 * ctx.kind(outputType) >> kind
+        boxed * ctx.boxed(outputType) >> wrapper
+        0 * _
+
+        expect:
+        verifyAll(spec) {
+            label == 'known()'
+            weight == 4
+            !partial
+            ports == [new Port('value', parentType, Nullability.NULLABLE)]
+            it.outputType.is(boxed ? wrapper : outputType)
+            outputNullness == Nullability.NULLABLE
+        }
+        spec.codegen.render(inputs) ==
+                CodeBlock.of('$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)', Optional, 'x', 'p', 'p.known()')
+
+        where:
+        kind              | boxed
+        TypeKind.DECLARED | 0
+        TypeKind.INT      | 1
+    }
+
+    def 'nullSafe renders the access over a parameter whose name the generator gives'() {
+        TypeMirror parentType = Mock()
+        IncomingValues inputs = Mock()
+        def access = { IncomingValues values -> CodeBlock.of('$L.known()', values.single()) } as OperationCodegen
+
+        when:
+        def rendered = CodeBlock.of('$L\n', new TestAccessor(stringType).nullSafe(access, parentType).render(inputs))
+                .toString()
+
+        then:
+        1 * inputs.lambdaName(parentType) >> 'parent_'
+        1 * inputs.single() >> CodeBlock.of('x.getParent()')
+        0 * _
+
+        expect:
+        rendered == 'java.util.Optional.ofNullable(x.getParent()).map(parent_ -> parent_.known()).orElse(null)\n'
     }
 
     private static DescendDemand descend(final TypeMirror parent, final String segment) {

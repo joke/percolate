@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ChildScope
 import io.github.joke.percolate.processor.internal.graph.ElementLocation
 import io.github.joke.percolate.processor.internal.graph.InputDecl
 import io.github.joke.percolate.processor.internal.graph.Location
@@ -402,6 +403,84 @@ class SelfCallConstraintSpec extends Specification {
         same
     }
 
+    // ---- sourceLocation: an element with the binding of its owner stands for the source of that owner ------------
+
+    def 'an element that stands for the whole parameter is refused like the parameter'() {
+        def method = abstractMethod('dto')
+        def constraint = new SelfCallConstraint(ctx, new MethodScope(method), ['dto', 'part'])
+        def candidate = callSpec('map(…)', method)
+        ChildScope child = Mock()
+        def element = new ElementLocation('dto')
+        def bound = new BoundPort(Port.byTypeOrDecline('value', paramType, Nullability.NON_NULL),
+                new AddValue(child, element, paramType, Nullability.NON_NULL))
+
+        when:
+        def refusal = constraint.check(candidate, [bound])
+
+        then:
+        1 * child.elementInput >> input(element)
+        1 * child.ownerSource >> Optional.of(
+                new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
+        1 * ctx.isSameType(returnType, returnType) >> true
+        1 * ctx.isSameType(paramType, paramType) >> true
+        0 * _
+
+        expect:
+        refusal.present
+    }
+
+    def 'the location of a container element is the element'() {
+        ChildScope child = Mock()
+        def element = new ElementLocation()
+
+        when:
+        def location = constraint().sourceLocation(new AddValue(child, element, paramType, Nullability.NON_NULL))
+
+        then:
+        1 * child.elementInput >> input(element)
+        1 * child.ownerSource >> Optional.empty()
+        0 * _
+
+        expect:
+        location == element
+    }
+
+    def 'an element of an enclosing child is resolved in that child'() {
+        ChildScope inner = Mock()
+        ChildScope outer = Mock()
+        def element = new ElementLocation('dto')
+
+        when:
+        def location = constraint().sourceLocation(new AddValue(inner, element, paramType, Nullability.NON_NULL))
+
+        then:
+        1 * inner.elementInput >> input(new ElementLocation('<element>'))
+        1 * inner.parent() >> Optional.of(outer)
+        1 * outer.elementInput >> input(element)
+        1 * outer.ownerSource >> Optional.of(
+                new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
+        0 * _
+
+        expect:
+        location == parameterRoot('dto')
+    }
+
+    def 'each other value has its own location'() {
+        when:
+        def location = constraint().sourceLocation(new AddValue(scope, own, paramType, Nullability.NON_NULL))
+
+        then:
+        0 * _
+
+        expect:
+        location == own
+
+        where:
+        scope            | own
+        Mock(ChildScope) | new TargetLocation(TargetPath.of('a'))
+        Mock(Scope)      | new ElementLocation()
+    }
+
     private static Location parameterRoot(final String name) {
         new SourceLocation(AccessPath.of(name))
     }
@@ -416,6 +495,14 @@ class SelfCallConstraintSpec extends Specification {
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
+    }
+
+    private SelfCallConstraint constraint() {
+        new SelfCallConstraint(ctx, Mock(Scope), [])
+    }
+
+    private InputDecl input(final Location location) {
+        new InputDecl(location, paramType, Nullability.NON_NULL, 'x', Visibility.LOCAL)
     }
 
     private OperationSpec callSpec(

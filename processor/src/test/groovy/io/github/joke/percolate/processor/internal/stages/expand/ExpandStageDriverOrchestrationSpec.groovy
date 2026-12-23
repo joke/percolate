@@ -11,6 +11,7 @@ import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.BoundPort
+import io.github.joke.percolate.spi.ChildScopeSpec
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Constraint
 import io.github.joke.percolate.spi.Nullability
@@ -41,6 +42,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     MapperGraph graph = Mock()
     TargetProducer targetProducer = Mock()
     MissingSource missingSource = Mock()
+    NullableResult nullableResult = Mock()
     SourcePathDescender sourcePathDescender = Mock()
     PortBinder portBinder = Mock()
     ResolveCtx resolveCtx = Mock()
@@ -67,6 +69,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.loc >> loc
         1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
+        scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
         1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> []
@@ -78,44 +81,53 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         result.get().is(landed)
     }
 
-    def 'land declines a nullable result for a non-null demand before it binds a port'() {
+    def 'land declines a nullable result for a non-null demand and records the reason'() {
         def driver = driver()
         Value output = Mock()
+        Scope scope = Mock()
         def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), Nullability.NULLABLE)
+        def refusal = new Refusal(Subjects.none(), 'can be null')
 
         when:
         def result = driver.land(output, spec, null)
 
         then:
+        1 * output.loc >> new TargetLocation(TargetPath.of('addr'))
+        output.scope >> scope
+        scope.bindingScope() >> scope
+        1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of([])
+        1 * targetProducer.pinnedSourcePath(output) >> []
+        1 * targetProducer.constraintsFor(output) >> []
         1 * output.nullness() >> Nullability.NON_NULL
+        1 * nullableResult.refusalFor(output, spec, []) >> refusal
+        1 * output.addInadmissible(refusal)
         0 * _
 
         expect:
         result.empty
     }
 
-    def 'a #result result honours a #demanded demand: #honoured'() {
+    def 'a #result result honours a #demanded demand'() {
         def driver = driver()
         Value output = Mock()
         def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), result)
 
         when:
-        def actual = driver.honoursNullness(output, spec)
+        def actual = driver.honoursNullness(output, spec, [])
 
         then:
         1 * output.nullness() >> demanded
         0 * _
 
         expect:
-        actual == honoured
+        actual
 
         where:
-        result               | demanded             | honoured
-        Nullability.NULLABLE | Nullability.NON_NULL | false
-        Nullability.NULLABLE | Nullability.NULLABLE | true
-        Nullability.NULLABLE | Nullability.UNKNOWN  | true
-        Nullability.NON_NULL | Nullability.NON_NULL | true
-        Nullability.UNKNOWN  | Nullability.NON_NULL | true
+        result               | demanded
+        Nullability.NULLABLE | Nullability.NULLABLE
+        Nullability.NULLABLE | Nullability.UNKNOWN
+        Nullability.NON_NULL | Nullability.NON_NULL
+        Nullability.UNKNOWN  | Nullability.NON_NULL
     }
 
     def 'land declines when PortBinder cannot bind every port, never consulting admissibility'() {
@@ -131,7 +143,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(output, '', spec, null) >> Optional.empty()
         0 * _
 
@@ -155,8 +166,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
+        scope.bindingScope() >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> [refuses]
@@ -185,8 +196,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.nullness() >> Nullability.NON_NULL
         output.scope >> scope
+        scope.bindingScope() >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> [refusesFirst, refusesSecond]
@@ -200,10 +211,11 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     // ---- the self-call rule: which demand it judges ----------------------------------------------------------
 
-    def 'selfCallConstraint judges the scope and the source path of the demand'() {
+    def 'selfCallConstraint judges the source path of the demand and the scope that declares it'() {
         def driver = driver()
         Value demand = Mock()
         Scope scope = Mock()
+        Scope bindings = Mock()
 
         when:
         def constraint = driver.selfCallConstraint(demand)
@@ -211,11 +223,12 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         1 * targetProducer.pinnedSourcePath(demand) >> ['node']
         1 * demand.scope >> scope
+        1 * scope.bindingScope() >> bindings
         0 * _
 
         expect:
         constraint.sourcePath == ['node']
-        constraint.scope.is(scope)
+        constraint.scope.is(bindings)
     }
 
     def 'rootDemand is the output itself in a method scope'() {
@@ -228,6 +241,25 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         1 * output.scope >> scope
+        1 * scope.bindingScope() >> scope
+        0 * _
+
+        expect:
+        root.is(output)
+    }
+
+    def 'rootDemand is the output itself in a child that has the binding of a method scope'() {
+        def driver = driver()
+        Value output = Mock()
+        ChildScope scope = Mock()
+        Scope methodScope = Mock()
+
+        when:
+        def root = driver.rootDemand(output)
+
+        then:
+        1 * output.scope >> scope
+        1 * scope.bindingScope() >> methodScope
         0 * _
 
         expect:
@@ -252,6 +284,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         inner.scope >> innerScope
         middle.scope >> middleScope
         outer.scope >> methodScope
+        1 * innerScope.bindingScope() >> innerScope
+        1 * middleScope.bindingScope() >> middleScope
+        1 * methodScope.bindingScope() >> methodScope
         1 * innerScope.owner >> innerOwner
         1 * graph.outputOf(innerOwner) >> Optional.of(middle)
         1 * middleScope.owner >> middleOwner
@@ -263,6 +298,58 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     }
 
     // ---- expandValue: FREE dispatch, produce + pinnedSource, land each spec, enqueue follow-ups --------------------
+
+    // ---- pinnedSource: a child with the binding of its owner stands on the element -------------------------------
+
+    def 'pinnedSource is the element for the #what source of the owner target in a child with its binding'() {
+        def driver = driver()
+        Value value = Mock()
+        Value returnRoot = Mock()
+        Value element = Mock()
+        ChildScope child = Mock()
+        def loc = new TargetLocation(TargetPath.of(path))
+
+        when:
+        def result = driver.pinnedSource(value)
+
+        then:
+        1 * targetProducer.pinnedSourcePath(value) >> ['u', 'a']
+        value.scope >> child
+        value.loc >> loc
+        1 * child.ownerSource >> Optional.of(Mock(AddValue))
+        1 * child.returnRoot >> returnRoot
+        1 * returnRoot.loc >> loc
+        1 * sourcePathDescender.element(child) >> element
+        0 * _
+
+        expect:
+        result.is(element)
+
+        where:
+        what           | path
+        'binding'      | 'name'
+        'return value' | ''
+    }
+
+    def 'pinnedSource descends the source path outside the owner target'() {
+        def driver = driver()
+        Value value = Mock()
+        Value landed = Mock()
+        Scope scope = Mock()
+
+        when:
+        def result = driver.pinnedSource(value)
+
+        then:
+        1 * targetProducer.pinnedSourcePath(value) >> ['u', 'a']
+        value.scope >> scope
+        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
+        1 * sourcePathDescender.pinnedSource(scope, ['u', 'a'], Optional.empty()) >> landed
+        0 * _
+
+        expect:
+        result.is(landed)
+    }
 
     def 'expandValue is a no-op for a non-FREE Value, touching no collaborator'() {
         def driver = driver()
@@ -303,6 +390,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
+        scope.bindingScope() >> scope
         2 * targetProducer.pinnedSourcePath(value) >> ['person']
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
@@ -341,6 +429,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
+        scope.bindingScope() >> scope
         2 * targetProducer.pinnedSourcePath(value) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
@@ -381,7 +470,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value, null) >> [spec]
-        1 * value.nullness() >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.empty()
         0 * _
 
@@ -415,10 +503,107 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         enqueued.empty
     }
 
+    // ---- an operation that takes over the binding of its target is the only user of it ---------------------------
+
+    def 'expandValue lands no operation that ignores the source beside a takeover, the takeover is number #position'() {
+        def driver = driver()
+        Value value = Mock()
+        Scope scope = Mock()
+        Value source = Mock()
+        def loc = new TargetLocation(TargetPath.of(''))
+        Codegen codegen = Mock()
+        TypeMirror type = Mock()
+        def reads = new Port('source', type, Nullability.NULLABLE)
+        def assembly = OperationSpec.of('new', codegen, 1, [Port.subTarget('a', type, Nullability.NON_NULL)], type,
+                Nullability.NON_NULL)
+        def noPort = OperationSpec.of('constant', codegen, 1, [], type, Nullability.NON_NULL)
+        def method = OperationSpec.of('conv', codegen, 1, [reads], type, Nullability.NULLABLE)
+        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [reads], type, Nullability.NULLABLE,
+                ChildScopeSpec.withOwnerBinding(type, type))
+        def specs = [assembly, noPort, method]
+        specs.add(position, takeover)
+        Operation landedTakeover = Mock()
+        Operation landedMethod = Mock()
+        AddValue output = Mock()
+        List<Value> enqueued = []
+
+        when:
+        driver.expandValue(value, enqueued.&add)
+
+        then:
+        value.loc >> loc
+        value.scope >> scope
+        value.nullness() >> Nullability.NULLABLE
+        scope.bindingScope() >> scope
+        targetProducer.pinnedSourcePath(value) >> ['u']
+        1 * missingSource.refusalFor(value) >> Optional.empty()
+        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
+        1 * sourcePathDescender.pinnedSource(scope, ['u'], Optional.empty()) >> source
+        1 * targetProducer.produce(value, source) >> specs
+        2 * targetProducer.constraintsFor(value) >> []
+        2 * operationLander.outputOf(value) >> output
+        1 * portBinder.bind(value, '', takeover, source) >> Optional.of([])
+        1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
+        1 * portBinder.bind(value, '', method, source) >> Optional.of([])
+        1 * operationLander.landOperation(method, [], output) >> landedMethod
+        1 * graph.portSourcesOf(landedTakeover) >> Stream.empty()
+        1 * landedTakeover.childScope >> Optional.empty()
+        1 * graph.portSourcesOf(landedMethod) >> Stream.of(source)
+        1 * landedMethod.childScope >> Optional.empty()
+        0 * _
+
+        expect:
+        enqueued == [source]
+
+        where:
+        position << [0, 3]
+    }
+
+    def 'a takeover that finds no source does not keep other operations out'() {
+        def driver = driver()
+        Value value = Mock()
+        Scope scope = Mock()
+        def loc = new TargetLocation(TargetPath.of(''))
+        Codegen codegen = Mock()
+        TypeMirror type = Mock()
+        def noPort = OperationSpec.of('constant', codegen, 1, [], type, Nullability.NON_NULL)
+        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [], type, Nullability.NULLABLE,
+                ChildScopeSpec.withOwnerBinding(type, type))
+        Operation landed = Mock()
+        AddValue output = Mock()
+        List<Value> enqueued = []
+
+        when:
+        driver.expandValue(value, enqueued.&add)
+
+        then:
+        value.loc >> loc
+        value.scope >> scope
+        value.nullness() >> Nullability.NULLABLE
+        scope.bindingScope() >> scope
+        targetProducer.pinnedSourcePath(value) >> []
+        1 * missingSource.refusalFor(value) >> Optional.empty()
+        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
+        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
+        1 * targetProducer.produce(value, null) >> [noPort, takeover]
+        1 * portBinder.bind(value, '', takeover, null) >> Optional.empty()
+        1 * portBinder.bind(value, '', noPort, null) >> Optional.of([])
+        1 * targetProducer.constraintsFor(value) >> []
+        1 * operationLander.outputOf(value) >> output
+        1 * operationLander.landOperation(noPort, [], output) >> landed
+        1 * graph.portSourcesOf(landed) >> Stream.empty()
+        1 * landed.childScope >> Optional.empty()
+        0 * _
+
+        expect:
+        enqueued.empty
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------
 
     private ExpandStage.Driver driver() {
         new ExpandStage.Driver(
-                graph, targetProducer, missingSource, sourcePathDescender, portBinder, resolveCtx, operationLander, null)
+                graph, targetProducer, missingSource, nullableResult, sourcePathDescender, portBinder, resolveCtx,
+                operationLander, null)
     }
 }

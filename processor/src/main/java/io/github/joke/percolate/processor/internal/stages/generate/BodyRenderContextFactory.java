@@ -33,6 +33,7 @@ final class BodyRenderContextFactory {
             final Optional<Operation> producer,
             final Function<Value, CodeBlock> operandRenderer,
             final MemberPlan memberPlan,
+            final HoistPlan hoist,
             final ResolveCtx resolveCtx,
             final SourceVersion sourceVersion) {
         if (producer.isEmpty()) {
@@ -43,7 +44,7 @@ final class BodyRenderContextFactory {
         if (!(codegen instanceof BodyCodegen)) {
             return Optional.empty();
         }
-        final var context = buildFor(graph, operation, operandRenderer, memberPlan, resolveCtx, sourceVersion);
+        final var context = buildFor(graph, operation, operandRenderer, memberPlan, hoist, resolveCtx, sourceVersion);
         return Optional.of(((BodyCodegen) codegen).render(context));
     }
 
@@ -54,6 +55,7 @@ final class BodyRenderContextFactory {
             final Operation operation,
             final Function<Value, CodeBlock> operandRenderer,
             final MemberPlan memberPlan,
+            final HoistPlan hoist,
             final ResolveCtx resolveCtx,
             final SourceVersion sourceVersion) {
         final var positional = new ArrayList<CodeBlock>();
@@ -75,7 +77,7 @@ final class BodyRenderContextFactory {
         operation
                 .getMemberRequests()
                 .forEach(request -> members.put(request.getDedupKey(), memberPlan.reference(request.getDedupKey())));
-        final var incoming = new IncomingValuesImpl(positional, byName, members);
+        final var incoming = new IncomingValuesImpl(positional, byName, members, hoist);
         return new BodyRenderContextImpl(incoming, portTypes, resolveCtx, sourceVersion);
     }
 }

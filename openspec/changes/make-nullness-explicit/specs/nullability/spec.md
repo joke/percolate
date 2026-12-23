@@ -108,7 +108,7 @@ If the source of the return value of a generated method (see `graph-expansion`) 
 
 ### Requirement: A null contradiction names its solutions
 
-The error for a `NULLABLE` value in a `NON_NULL` position SHALL name the target and SHALL state that the source can be `null`. For a nullable result it SHALL name the method. It SHALL NOT name the type of an intermediate value. It SHALL name three solutions: a `defaultValue`, a `@Nullable` target, and a method that accepts `null`. The generic "no plan" message SHALL NOT replace it.
+The error for a `NULLABLE` value in a `NON_NULL` position SHALL name the target and SHALL state that the source can be `null`. For a nullable result it SHALL name the method. It SHALL NOT name the type of an intermediate value. It SHALL name three solutions: a `defaultValue`, a `@Nullable` target, and a method that accepts `null`. The generic "no plan" message SHALL NOT replace it. The error SHALL also be reported for a target with no declared nullness, if the method has no plan.
 
 #### Scenario: The message helps the author
 - **WHEN** a nullable source feeds a non-null slot without a default
@@ -117,6 +117,14 @@ The error for a `NULLABLE` value in a `NON_NULL` position SHALL name the target 
 #### Scenario: A conversion is between the source and the target
 - **WHEN** a `@Nullable UUID` source feeds a non-null `String` slot through `String conv(UUID id)`
 - **THEN** the error names the slot and does not call `UUID` the type of the slot
+
+#### Scenario: An unmarked target that cannot be null
+- **WHEN** a mapper without null marking declares `int t(@Nullable Integer s)`
+- **THEN** the error names the return value and the three solutions
+
+#### Scenario: A method that does not read the source
+- **WHEN** a method with a nullable result could produce the target, but it does not read the declared source
+- **THEN** the error about its result is reported only if there is no other reason
 
 ## MODIFIED Requirements
 

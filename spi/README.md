@@ -19,6 +19,20 @@ order in which strategies are asked has no effect, and two equal routes are a co
 - Add `TIE_BREAK` to the worse one of two routes that need the same number of steps. It never makes a longer route win.
 - A strategy does not know if a method belongs to the mapper or to a used type. The engine adds this preference.
 
+## Nullness
+
+`Nullability` has three values: `NON_NULL`, `NULLABLE` and `UNKNOWN`. A strategy declares it for each port and for its
+result. The engine connects a value to a port, and a result to a demand, only if `Nullability.fits` accepts it: only
+`NULLABLE` for `NON_NULL` does not fit.
+
+- Declare a result that can be null as `NULLABLE`. Do not generate a check that throws.
+- `ProduceDemand.source()` gives the type and the nullness of the one source of the demand. Use it to decide what to
+  offer. The engine still connects each port.
+- An `Accessor` needs no code for a nullable parent. The base reads the member only if the parent is present.
+- To convert a value only if it is present, offer an operation with `ChildScopeSpec.withOwnerBinding`. Its content has the
+  bindings of the target, and its element is the value that is present.
+- If a demand is a contradiction, return a refusal. `ProduceDemand.declaredTarget()` gives the words for the target.
+
 ## Specs
 
 Strategy specs need no shared type substrate: `spi`'s `testFixtures` export **no** javac-backed

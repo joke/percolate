@@ -29,6 +29,30 @@ A source path like `user.company.address.city` resolves one segment at a time, s
 parameter (`user`). Each segment is matched to an accessor — a JavaBean getter (`getCity()`), a record-style
 or fluent accessor (`city()`), or a public field — and the hops are chained: `user.getCompany().getAddress().getCity()`.
 
+== Nullable steps
+
+A step of a source path can be `@Nullable`. Percolate then reads the next member only if the step is present.
+If it is absent, the result of the path is `null`:
+
+[source,java]
+----
+include::example$nested/ContactMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$nested/ContactMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$nested/ContactMapperImpl.java[tag=map,indent=0]
+----
+
+The complete path is thus nullable, also if its last member is not. A target that is not nullable needs a
+`defaultValue`. Without it, the mapper does not compile. See
+xref:defaults-and-nullness.adoc[Defaults and nullness].
+
 == Path access forms
 
 Each path segment is resolved independently, so a single path can freely mix all three accessor forms.

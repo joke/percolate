@@ -81,7 +81,7 @@ class ConversionSpec extends Specification {
                 targetNullness  : { Nullability.NON_NULL },
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
-                bindingName     : { '' },
+                declaredTarget  : { Optional.empty() },
                 nullnessOf      : { TypeMirror t, Element s -> Nullability.NON_NULL },
         ] as ProduceDemand
     }

@@ -36,6 +36,7 @@ class ImplicitSourceSpec extends Specification {
         def source = implicitSource.of(scope)
 
         then:
+        1 * scope.bindingScope() >> scope
         1 * scope.inputDecls() >> declarations.subMap(names).values().stream()
         0 * _
 
@@ -58,6 +59,7 @@ class ImplicitSourceSpec extends Specification {
         def source = implicitSource.of(scope)
 
         then:
+        1 * scope.bindingScope() >> scope
         1 * scope.inputDecls() >> Stream.of(first)
         0 * _
 
@@ -73,6 +75,7 @@ class ImplicitSourceSpec extends Specification {
         def source = implicitSource.of(scope)
 
         then:
+        1 * scope.bindingScope() >> scope
         0 * _
 
         expect:
@@ -87,11 +90,28 @@ class ImplicitSourceSpec extends Specification {
         def source = implicitSource.of(scope)
 
         then:
+        1 * scope.bindingScope() >> scope
         1 * scope.inputDecls() >> Stream.of(first)
         0 * _
 
         expect:
         source.get().is(first)
+    }
+
+    def 'a scope with the binding of its owner asks the goal spec of that owner'() {
+        Scope owner = Mock()
+        def goalSpec = new GoalSpecFactory().from([new Bind([], [], Subjects.none())], [:], [:], [])
+        def implicitSource = new ImplicitSource([(owner): goalSpec])
+
+        when:
+        def source = implicitSource.of(scope)
+
+        then:
+        1 * scope.bindingScope() >> owner
+        0 * _
+
+        expect:
+        source.empty
     }
 
     def 'localInputs keeps the LOCAL inputs in declaration order'() {

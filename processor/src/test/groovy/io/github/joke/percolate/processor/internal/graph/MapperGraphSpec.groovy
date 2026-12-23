@@ -113,7 +113,7 @@ class MapperGraphSpec extends Specification {
 
     def 'the return root of a child scope is consumed by the operation that owns the scope'() {
         def owner = land(childScope: Optional.of(
-                new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL)))
+                new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)))
         def childRoot = owner.childScope.get().returnRoot
         def element = graph.valueFor(owner.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
 

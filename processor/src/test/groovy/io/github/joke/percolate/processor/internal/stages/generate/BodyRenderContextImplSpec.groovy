@@ -26,6 +26,7 @@ class BodyRenderContextImplSpec extends Specification {
 
     MapperGraph graph = Mock()
     MemberPlan memberPlan = Mock()
+    HoistPlan hoist = Mock()
     ResolveCtx resolveCtx = Mock()
     SourceVersion sourceVersion = SourceVersion.RELEASE_17
 
@@ -40,7 +41,7 @@ class BodyRenderContextImplSpec extends Specification {
 
         when:
         def context = bodyRenderContextFactory.buildFor(graph, operation,
-                { Value v -> v.is(source0) ? CodeBlock.of('x') : CodeBlock.of('y') }, memberPlan, resolveCtx,
+                { Value v -> v.is(source0) ? CodeBlock.of('x') : CodeBlock.of('y') }, memberPlan, hoist, resolveCtx,
                 sourceVersion)
 
         then:
@@ -66,7 +67,7 @@ class BodyRenderContextImplSpec extends Specification {
         def memberRequest = MemberRequest.field(null, CodeBlock.of('null'), 'fmt-yyyy-MM-dd')
 
         when:
-        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan,
+        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist,
                 resolveCtx, sourceVersion)
 
         then:
@@ -84,7 +85,7 @@ class BodyRenderContextImplSpec extends Specification {
         def port = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
 
         when:
-        bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, resolveCtx,
+        bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist, resolveCtx,
                 sourceVersion)
 
         then:
@@ -103,7 +104,7 @@ class BodyRenderContextImplSpec extends Specification {
         Value source = Mock()
 
         when:
-        bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, resolveCtx,
+        bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist, resolveCtx,
                 sourceVersion)
 
         then:
@@ -121,7 +122,7 @@ class BodyRenderContextImplSpec extends Specification {
         Operation operation = Mock()
 
         when:
-        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan,
+        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist,
                 resolveCtx, sourceVersion)
 
         then:
@@ -144,7 +145,7 @@ class BodyRenderContextImplSpec extends Specification {
         Operation operation = Mock()
 
         when:
-        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan,
+        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist,
                 resolveCtx, sourceVersion)
 
         then:
@@ -164,7 +165,7 @@ class BodyRenderContextImplSpec extends Specification {
         def port = new Port('value', Mock(TypeMirror), Nullability.NON_NULL)
 
         when:
-        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan,
+        def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist,
                 resolveCtx, sourceVersion)
 
         then:
@@ -176,5 +177,23 @@ class BodyRenderContextImplSpec extends Specification {
 
         expect:
         context.single().toString() == 'x'
+    }
+
+    def 'lambdaName delegates to the composed IncomingValues'() {
+        Operation operation = Mock()
+        TypeMirror type = Mock()
+
+        when:
+        def name = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan,
+                hoist, resolveCtx, sourceVersion).lambdaName(type)
+
+        then:
+        1 * operation.ports >> []
+        1 * operation.memberRequests >> []
+        1 * hoist.lambdaName(type) >> 'status'
+        0 * _
+
+        expect:
+        name == 'status'
     }
 }

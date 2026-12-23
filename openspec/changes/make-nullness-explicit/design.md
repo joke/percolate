@@ -96,6 +96,19 @@ The access contains a lambda. The name of its parameter must come from the gener
 
 The cost: `Optional<T>` to `List<T>` also needs a conversion method now, although no value is lost there. Alternative: refuse only the flattening. Rejected: the engine would need a rule for one container kind.
 
+Two other strategies can leave out an element, and both read the declared source of the demand (D2):
+
+- `Stream.ofNullable` is offered only for a `NULLABLE` source. `Stream.of` is always offered.
+- `Mono.justOrEmpty` is offered only for an `Optional` or a `NULLABLE` source. Without this rule, `Flux<A>` to `Flux<B>` left out the `null` results of a conversion, because a `Mono` can be iterated.
+
+One value becomes a `Flux` in the same way as a `Stream`: `Flux.just(x)`, or `Mono.justOrEmpty(x).flux()` for a `NULLABLE` source. The route `Flux.fromStream(Stream.ofNullable(x))` permits only one subscription.
+
+An `Optional` becomes a `Mono` only if the author declared that `Mono` (`ProduceDemand.declaredTarget()`). As an intermediate value of a `Flux`, it left out the empty elements of a `Flux<Optional<T>>`. Thus `Optional<T>` to `Flux<T>` is an error, as `Optional<T>` to `List<T>` is.
+
+A `Flux` cannot contain `null`. `Flux.fromStream` is therefore no offer for a `Flux<@Nullable T>`, and it records a refusal. This closes only the route with a declared nullness. A `null` element of a source or of an unmarked `Stream` is the subject of the change `element-nullness`.
+
+`Mono` keeps its `iterate`: `Mono<T>` to `Flux<T>` is a documented conversion, and an empty `Mono` has no error in Reactor.
+
 ### D8: `unwrap` gives `null`, and the weights have an order
 
 `unwrap` renders `orElse(null)`, is total, and has a `NULLABLE` result. The weights must have this order, from low to high: null-safe mapping, mapping of an `Optional` source, `unwrap`. Then `opt.map(conv).orElse("d")` wins over `requireNonNullElse(opt.map(conv).orElse(null), "d")`, and a conversion runs inside the `Optional`. The prototype found equal costs without this order.
@@ -104,8 +117,8 @@ The cost: `Optional<T>` to `List<T>` also needs a conversion method now, althoug
 
 Two places find a contradiction, and each records a refusal on the demanded value:
 
-- `NullnessCrossing`, if the source can be absent, the target is `NON_NULL` and no default is declared.
-- The engine, if the result of an operation does not fit (D3).
+- `NullnessCrossing`, if the source can be absent, the target is not `NULLABLE` and no default is declared. The refusal has no effect if the method has a plan. Thus it is also correct for a target without null marking, for example `int t(@Nullable Integer s)`.
+- The engine, if the result of an operation does not fit (D3). If the operation does not read the declared source, the refusal is a fallback, because the method is probably not the one that the author expects.
 
 The message names the target and the three solutions. It does not name a type, because the demanded value can be an intermediate value with a type that the author did not write.
 
@@ -125,6 +138,19 @@ The documentation mappers of `strategies-builtin`, with the same fixtures, media
 | Expansion of `TeamMapper` | 204 ms | 208 ms | 25 ms |
 | Operations of all 34 mappers | 3,743 | 3,707 | 814 |
 | Expansion of all 34 mappers | 429 ms | 423 ms | 179 ms |
+
+These are the numbers of the prototype. The final implementation, with the fixture `TeamMapper` of this table, has 206 operations.
+
+This change also changes the fixture, because its two methods with a `List<Optional<T>>` source no longer compile. The new fixture has two methods with a `List<List<T>>` source. The final measurement uses the new fixture on both sides, with the median of six runs:
+
+| | `main` (`e845cf05`) | this change |
+|---|---|---|
+| Operations of `TeamMapper` | 5,054 | 699 |
+| Expansion of `TeamMapper` | 171 ms | 40 ms |
+| Operations of all mappers of the test sources | 6,784 (39 mappers) | 1,501 (41 mappers) |
+| Expansion of all mappers of the test sources | 366 ms | 214 ms |
+
+`Set<String> toAllTags(List<List<String>>)` causes 419 of the 699 operations, and `toRoster` causes 176. A nested container is thus still the most expensive case. The change `expand-lazily` is the place for it. The limit of 500 operations in task 6.1 was for the old fixture, and the user accepted 699 for the new one.
 
 The number of operations is exact. The times are approximate. The nullable copies and the streams of an `Optional` caused most of the graph.
 

@@ -90,13 +90,13 @@ class DeclaredSourceSpec extends Specification {
         verifyAll(generated(compilation)) {
             contains('node.getChildren().stream()')
             contains('this.map(node.getNext())')
-            contains('this.map(node.getOther().orElseThrow())')
+            it =~ /node\.getOther\(\)\.map\((\w+) -> this\.map\(\1\)\)\.orElse\(null\)/
         }
 
         where:
         parameters << [
-                'List<Target> children, Target next, Target other',
-                'Target next, Target other, List<Target> children',
+                'List<Target> children, Target next, @Nullable Target other',
+                'Target next, @Nullable Target other, List<Target> children',
         ]
     }
 
