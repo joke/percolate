@@ -10,8 +10,8 @@
 
 ## 2. Baseline the violations
 
-- [ ] 2.1 Run `./gradlew check --no-configuration-cache --continue` and record PMD and CodeNarc violation counts per module in the change's `design.md` under a "Baseline" heading.
-- [ ] 2.2 Group the modules that report violations into one task per module, in dependency order, and add them to this file as sections 3 and onward.
+- [x] 2.1 Run `./gradlew check --no-configuration-cache --continue` and record PMD and CodeNarc violation counts per module in the change's `design.md` under a "Baseline" heading.
+- [x] 2.2 Group the modules that report violations into one task per module, in dependency order, and add them to this file as sections 3 and onward.
 
 ## 3. Fix violations one module at a time
 
@@ -21,6 +21,15 @@ Sections 3 and onward are created from the baseline in task 2.2. Each module sec
 - If a rule appears wrong for percolate, stop and report it to the user instead of tuning it.
 - Commit per rule and module, using conventional commits.
 - Verify with `./gradlew :<module>:pmdMain :<module>:pmdTest :<module>:codenarcMain :<module>:codenarcTest --no-configuration-cache` passing with zero violations.
+
+The modules below are those with findings in the `design.md` baseline, in dependency order. All were verified by the forced full `check` on 2026-12-24, which runs those four tasks for every module.
+
+- [x] 3.1 annotations: fix 3 CodeNarc findings.
+- [x] 3.2 spi: fix 421 CodeNarc findings.
+- [x] 3.3 processor: fix 647 CodeNarc findings.
+- [x] 3.4 strategies-builtin: fix 1529 CodeNarc findings.
+- [x] 3.5 reactor: fix 48 CodeNarc findings.
+- [x] 3.6 reactor-blocking: fix 33 CodeNarc findings.
 
 ## 4. Full verification
 
