@@ -40,6 +40,7 @@ None.
 - `graph-expansion`: the binding of a null-safe mapping, its only user, and the recorded refusal.
 - `expansion-strategy-spi`: the source of a demand, and the producers for nullness.
 - `realisation-validation`: the nearest refusal is reported.
+- `strategy-refusals`: the same rule from the view of a refusal.
 - `code-generation`: the rendering of a null-safe mapping.
 - `user-manual`: the nullness page and a migration section.
 

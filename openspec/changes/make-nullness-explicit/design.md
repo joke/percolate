@@ -111,8 +111,8 @@ The message names the target and the three solutions. It does not name a type, b
 
 Three corrections of the error report are necessary. Without them, the prototype showed a different error or a generic one:
 
-- The renderer searches all unreachable routes, also in child scopes, and reports the nearest refusal. Today it follows only the first route.
-- The refusal of a self-call is a fallback. It is reported only if there is no other refusal. The engine declares this when it records the refusal.
+- The renderer searches all unreachable routes, also in child scopes, and reports the nearest refusal. Today it follows only the first route, and uses a refusal above the miss only at the same location (`associate-by-name`, D5). The new search replaces this rule for all refusals that are not a fallback.
+- The refusal of a self-call is a fallback. It is reported only if there is no other refusal and the deepest miss has the same location. Without the second condition, a `View` whose member `name` has no conversion gets the error that a conversion from `User` to `View` is missing. The engine declares the fallback when it records the refusal.
 - An option "without an effect" is reported only for a method that has a plan. Today this error hides the real one, for example for a default that cannot be converted.
 
 ### D10: A default for a value that is never `null` is accepted
