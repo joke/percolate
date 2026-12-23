@@ -1,8 +1,8 @@
 # Proposal
 
-**Status: proposal only.** Do not start it before `expand-lazily` is archived. It contains new compile errors, so it must be complete before the release of 2.0.0.
+**Status: proposal only.** Do not start it before `share-element-scopes` is archived. It contains new compile errors, so it must be complete before the release of 2.0.0.
 
-`expand-lazily` changes the internal model without a visible effect. This change contains all visible corrections: percolate becomes strict about which value fits which target.
+`share-element-scopes` changes the internal model without a visible effect. This change contains all visible corrections: percolate becomes strict about which value fits which target.
 
 ## Why
 
@@ -65,7 +65,6 @@ More tests showed further errors. Most of them have the same or a related cause:
 **Parsing with a `format`**
 
 - A parse with a declared `format` is a normal conversion and not a partial operation. The rule for partial operations protects against a risk that percolate selects, but here the author selects it. A blocking read stays a partial operation.
-- The search then needs fewer demands for a date: two and not eight in the test.
 
 ## Capabilities
 
