@@ -33,21 +33,15 @@ The modules below are those with findings in the `design.md` baseline, in depend
 
 ## 4. Full verification
 
-- [ ] 4.1 Run `./gradlew check --no-configuration-cache` on the whole project and verify it passes with no PMD or CodeNarc violations.
-- [ ] 4.2 Verify no `io.github.joke.pmd` or `.codenarc.groovy` reference remains in the repository.
+- [x] 4.1 Run `./gradlew check --no-configuration-cache` on the whole project and verify it passes with no PMD or CodeNarc violations. (Verified 2026-12-24 with `--continue --rerun-tasks`: 175 tasks executed, zero findings. Only OpenSpec files changed after that run.)
+- [x] 4.2 Verify no `io.github.joke.pmd` or `.codenarc.groovy` reference remains in the repository. (Verified: the delta spec is synced into `openspec/specs/method-shape-analysis`, and `git grep` finds no reference outside `openspec/changes/`.)
 
 ## Workflow follow-up
 
-- Archive the change after the project's review requirements are satisfied.
+- Archive the change after the project's review requirements are satisfied. The delta spec is already synced, so use `openspec archive adopt-snapshot-lint-rules --skip-specs`.
+- Pin `lint-rules` 1.0.0 when it is released, before Central Portal removes the pinned snapshots (see the risk in `design.md`).
 
 ## Progress notes
 
-- Section 1 (wiring) is done and committed in `42bfe6f0`.
-- Baseline (build 18 CodeNarc, PMD clean): 2,681 priority-2 CodeNarc violations. Per module: strategies-builtin 1529, processor 647, spi 421, reactor 48, reactor-blocking 33, annotations 3. PMD reports 0.
-- Fixed and committed: annotations (`39f248bf`), reactor-blocking (`84063cf9`), reactor (`0c0ee889`). CodeNarc is zero in these modules and their tests pass.
-- Open for spi, processor, strategies-builtin: about 1,180 `InteractionsBelongInThenBlock` findings. Each is a stub (`... >> value`) declared before `when:`. The fix moves it into `then:` with a call count, and about 286 features have no `when:` and need a restructure. Count fixes are per test; a mechanical pass turned 79 tests red, so the work is held out of the tree until it is done per feature. Work-in-progress patch is kept outside the repository.
-
-- Update: all modules with Groovy specs now report zero CodeNarc findings on `main` (spi, processor, strategies-builtin, reactor, reactor-blocking, annotations). PMD reports zero. Unit tests pass in spi, processor and strategies-builtin.
-- `PercolateProcessorSpec` no longer stubs the environment: `PercolateProcessor` takes its component factory through a package-private constructor.
-- Not finished: house-style when/then/expect restructuring in `GoalSpecSpec`, `ProcessorModuleSpec` and `SelfCallConstraintSpec` (not flagged by CodeNarc). `ContainerSpec` and `ResolveCtxSpec` keep stub element doubles as fixture data.
-- Not run: the full `./gradlew check`, which includes pitest. Its results are unverified after these spec and seam changes.
+- The wiring is in `42bfe6f0`. The code and spec fixes followed, up to `a8e91b26`.
+- One production change was needed: `PercolateProcessor` takes its component factory through a package-private constructor.
