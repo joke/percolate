@@ -71,36 +71,32 @@ class TargetNamesSpec extends Specification {
         description == "the target 'names' in ${scope.encode()}"
     }
 
-    def 'the return value is declared'() {
-        def root = target('')
-        graph.markReturnRoot(root)
-
+    def 'the return value and a member are declared, also with no operation that uses them'() {
         when:
-        def declared = names.declaredTarget(root)
+        def declared = ['', 'name'].collect { names.declaredTarget(target(it)) }
 
         then:
         0 * _
 
         expect:
-        declared.get() == "the return value in ${scope.encode()}"
+        declared*.get() == ["the return value in ${scope.encode()}", "the target 'name' in ${scope.encode()}"]*.toString()
     }
 
-    def 'a member is declared, and the input of a conversion is not'() {
-        def member = target('name')
-        def input = target('name', Nullability.NULLABLE)
-        consume(target(''), Port.subTarget('name', type, Nullability.NON_NULL), member)
-        consume(member, Port.byType('value', type, Nullability.NULLABLE), input)
-
+    def '#what is not declared'() {
         when:
-        def ofMember = names.declaredTarget(member)
-        def ofInput = names.declaredTarget(input)
+        def declared = names.declaredTarget(graph.valueFor(scope, location, type, Nullability.NON_NULL))
 
         then:
         0 * _
 
         expect:
-        ofMember.get() == "the target 'name' in ${scope.encode()}"
-        ofInput.empty
+        declared.empty
+
+        where:
+        what                           | location
+        'a step to a member'           | new TargetLocation(TargetPath.of('name')).asStep()
+        'a step to the return value'   | new TargetLocation(TargetPath.of('')).asStep()
+        'a source'                     | new SourceLocation(AccessPath.of('p'))
     }
 
     def 'an element of a container is declared'() {
@@ -116,17 +112,12 @@ class TargetNamesSpec extends Specification {
         declared.get() == "an element of the target 'names' in ${scope.encode()}"
     }
 
-    private Value target(final String path, final Nullability nullness = Nullability.NON_NULL) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), type, nullness)
+    private Value target(final String path) {
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), type, Nullability.NON_NULL)
     }
 
     private AddValue add(final Value value) {
         new AddValue(value.scope, value.loc, value.type, value.nullness)
-    }
-
-    private void consume(final Value output, final Port port, final Value source) {
-        graph.apply(new AddOperation('op', Stub(Codegen), 1, false, [new PortBinding(port, add(source))], add(output),
-                Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     private Operation mapping(final Value output, final boolean ownerBinding) {

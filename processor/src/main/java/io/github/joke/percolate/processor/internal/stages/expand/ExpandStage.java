@@ -238,7 +238,7 @@ public final class ExpandStage implements Stage {
             }
             final var child = (ChildScope) value.getScope();
             return child.getOwnerSource().isPresent()
-                    && child.getReturnRoot().getLoc().equals(value.getLoc());
+                    && child.getReturnRoot().getLoc().isSamePlace(value.getLoc());
         }
 
         // Every demand a landed operation raises: one per port source, plus its child scope's return root.

@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Port;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -17,29 +16,16 @@ public final class TargetNames {
         return place(value) + " in " + methodScope(value.getScope()).encode();
     }
 
-    // The description of a target that the author declared. Empty for an intermediate value: it is at the location of a
-    // target, but its type and nullness come from a conversion.
+    // The description of a target that the author declared. Empty for a step: it is at the place of a target, but its
+    // type
+    // and nullness come from a conversion.
     public Optional<String> declaredTarget(final Value value) {
         return isDeclared(value) ? Optional.of(describe(value)) : Optional.empty();
     }
 
     @VisibleForTesting
     boolean isDeclared(final Value value) {
-        return graph.returnRoots().anyMatch(value::equals)
-                || graph.consumersOf(value).anyMatch(consumer -> declares(consumer, value));
-    }
-
-    // Whether consumer needs value as a member, an argument or an element, and not as the input of a conversion.
-    @VisibleForTesting
-    boolean declares(final Operation consumer, final Value value) {
-        final var isElement = consumer.getChildScope()
-                .filter(child -> child.getReturnRoot().equals(value))
-                .isPresent();
-        return isElement
-                || consumer.getPorts().stream().filter(Port::isSubTarget).anyMatch(port -> graph.portSource(
-                                consumer, port.getName())
-                        .filter(value::equals)
-                        .isPresent());
+        return value.getLoc() instanceof TargetLocation && !((TargetLocation) value.getLoc()).isStep();
     }
 
     @VisibleForTesting

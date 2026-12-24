@@ -36,6 +36,50 @@ class TargetLocationSpec extends Specification {
         slot == 'street'
     }
 
+    def 'a step has the path of its target, but a different segment'() {
+        when:
+        def step = nested.asStep()
+
+        then:
+        0 * _
+
+        expect:
+        step.path == nested.path
+        step.step
+        step.segment() == 'step[address.street]'
+        step.slotName() == 'street'
+        step.asStep() == step
+    }
+
+    def 'a location is a declared target if nothing else is said, and two locations are equal by path and kind'() {
+        when:
+        def same = new TargetLocation(new TargetPath(['address', 'street']))
+
+        then:
+        0 * _
+
+        expect:
+        !nested.step
+        same == nested
+        same.hashCode() == nested.hashCode()
+        nested != nested.asStep()
+        nested != new TargetLocation(new TargetPath(['address']))
+    }
+
+    def 'a step is at the same place as its target, and nothing else is'() {
+        when:
+        def places = [nested, nested.asStep(), new TargetLocation(new TargetPath(['address'])),
+                      new SourceLocation(new AccessPath(['address', 'street']))].collect { nested.isSamePlace(it) }
+
+        then:
+        0 * _
+
+        expect:
+        places == [true, true, false, false]
+        new ElementLocation().isSamePlace(new ElementLocation())
+        !new ElementLocation().isSamePlace(new ElementLocation('other'))
+    }
+
     def 'only the empty target path is a return root'() {
         when:
         def root = new TargetLocation(new TargetPath([])).returnRoot

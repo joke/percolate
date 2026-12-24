@@ -13,10 +13,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. Declared targets and steps
 
-- [ ] 2.1 Add the difference between a declared target and a step to `TargetLocation` (design D4). Verify with unit specs for equality and for the text of the segment.
-- [ ] 2.2 Create a step for a port of a conversion that has no source yet, and a declared target in each other case. Verify with unit specs for each row of the table in design D4.
-- [ ] 2.3 Let `TargetNames.declaredTarget` read the location, and remove the search through the consumers. Verify with its unit spec.
-- [ ] 2.4 Verify with a unit spec that uses two assemblies for the same name that the order of the expansion has no effect on the declared target (scenario "A step is not the declared target" of `graph-model`).
+- [x] 2.1 Add the difference between a declared target and a step to `TargetLocation` (design D4). Verify with unit specs for equality and for the text of the segment.
+- [x] 2.2 Create a step for a port of a conversion that has no source yet, and a declared target in each other case. Verify with unit specs for each row of the table in design D4.
+- [x] 2.3 Let `TargetNames.declaredTarget` read the location, and remove the search through the consumers. Verify with its unit spec.
+- [x] 2.4 Verify with a unit spec that uses two assemblies for the same name that the order of the expansion has no effect on the declared target (scenario "A step is not the declared target" of `graph-model`).
 
 ## 3. The element edge
 
