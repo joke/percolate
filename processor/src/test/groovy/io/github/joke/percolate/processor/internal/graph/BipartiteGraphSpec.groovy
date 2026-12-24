@@ -418,7 +418,8 @@ class BipartiteGraphSpec extends Specification {
     }
 
     private Scope childOf(final Scope parentScope) {
-        new ChildScope(parentScope, TargetPath.of(''), null, Optional.empty(), parentScope.encode() + '::elem')
+        final var element = new InputDecl(new ElementLocation(), STRING, Nullability.NON_NULL, 'element', Visibility.LOCAL)
+        new ChildScope(parentScope, TargetPath.of(''), element, Optional.empty())
     }
 
     private AddValue leaf(final String slot, final TypeMirror type) {
