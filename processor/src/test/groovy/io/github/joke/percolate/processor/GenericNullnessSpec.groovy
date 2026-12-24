@@ -29,6 +29,7 @@ class GenericNullnessSpec extends Specification {
         '@Nullable' | ''          | false         | 'nullable'
         ''          | '@Nullable' | false         | 'nullable'
         ''          | ''          | true          | 'non-null'
+        '@NonNull'  | '@Nullable' | true          | 'non-null'
     }
 
     def 'the parameter position is #nullness when the declaration is "#declared" and the type argument is "#argument"'() {
@@ -48,12 +49,14 @@ class GenericNullnessSpec extends Specification {
         '@Nullable' | ''          | true          | 'nullable'
         ''          | '@Nullable' | true          | 'nullable'
         ''          | ''          | false         | 'non-null'
+        '@NonNull'  | '@Nullable' | false         | 'non-null'
     }
 
     private static Compilation compile(String method, String typeArguments) {
         def base = PercolateCompiler.source(
                 'examples.Base',
                 'package examples;',
+                'import org.jspecify.annotations.NonNull;',
                 'import org.jspecify.annotations.NullMarked;',
                 'import org.jspecify.annotations.Nullable;',
                 '@NullMarked',
