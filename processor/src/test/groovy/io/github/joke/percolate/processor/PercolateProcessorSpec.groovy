@@ -38,7 +38,7 @@ class PercolateProcessorSpec extends Specification {
         second.toList() == [step]
     }
 
-    def 'PercolateProcessor advertises exactly the fourteen recognised options'() {
+    def 'PercolateProcessor advertises exactly the recognised options'() {
         when:
         def supported = new PercolateProcessor().supportedOptions
 
@@ -48,7 +48,8 @@ class PercolateProcessorSpec extends Specification {
         expect:
         supported == [
                 'percolate.debug.graphs',
-                'percolate.nullable.annotations',
+                'percolate.nullness.annotations.nullable',
+                'percolate.nullness.annotations.nonnull',
                 'percolate.locals.final',
                 'percolate.locals.var',
                 'percolate.parameters.final',

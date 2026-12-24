@@ -12,7 +12,8 @@ import lombok.Value;
 public class ProcessorOptions {
 
     public static final String DEBUG_GRAPHS = "percolate.debug.graphs";
-    public static final String NULLABLE_ANNOTATIONS = "percolate.nullable.annotations";
+    public static final String NULLABLE_ANNOTATIONS = "percolate.nullness.annotations.nullable";
+    public static final String NONNULL_ANNOTATIONS = "percolate.nullness.annotations.nonnull";
     public static final String LOCALS_FINAL = "percolate.locals.final";
     public static final String LOCALS_VAR = "percolate.locals.var";
     public static final String PARAMETERS_FINAL = "percolate.parameters.final";
@@ -28,6 +29,7 @@ public class ProcessorOptions {
 
     boolean debugGraphs;
     Set<String> customNullableAnnotations;
+    Set<String> customNonNullAnnotations;
     boolean localsFinal;
     boolean localsVar;
     boolean parametersFinal;
@@ -45,6 +47,7 @@ public class ProcessorOptions {
     public ProcessorOptions(
             final boolean debugGraphs,
             final Set<String> customNullableAnnotations,
+            final Set<String> customNonNullAnnotations,
             final boolean localsFinal,
             final boolean localsVar,
             final boolean parametersFinal,
@@ -54,6 +57,7 @@ public class ProcessorOptions {
             final Map<String, String> raw) {
         this.debugGraphs = debugGraphs;
         this.customNullableAnnotations = Set.copyOf(customNullableAnnotations);
+        this.customNonNullAnnotations = Set.copyOf(customNonNullAnnotations);
         this.localsFinal = localsFinal;
         this.localsVar = localsVar;
         this.parametersFinal = parametersFinal;

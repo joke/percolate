@@ -216,6 +216,7 @@ class BuildMethodBodiesSpec extends Specification {
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
                 .customNullableAnnotations([] as Set)
+                .customNonNullAnnotations([] as Set)
                 .localsFinal(false)
                 .localsVar(localsVar)
                 .parametersFinal(false)

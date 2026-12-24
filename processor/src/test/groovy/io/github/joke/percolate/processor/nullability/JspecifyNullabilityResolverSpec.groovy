@@ -112,6 +112,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
                 }''')
         def custom = new NullabilityAnnotations(
                 ['org.jspecify.annotations.Nullable', 'test.CustomNullable'] as Set,
+                ['org.jspecify.annotations.NonNull'] as Set,
                 ['org.jspecify.annotations.NullMarked'] as Set,
                 ['org.jspecify.annotations.NullUnmarked'] as Set)
 

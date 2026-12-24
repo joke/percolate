@@ -64,6 +64,7 @@ class ExpandStageSpec extends Specification {
                 ProcessorOptions.builder()
                         .debugGraphs(false)
                         .customNullableAnnotations([] as Set)
+                        .customNonNullAnnotations([] as Set)
                         .localsFinal(false)
                         .localsVar(false)
                         .parametersFinal(false)

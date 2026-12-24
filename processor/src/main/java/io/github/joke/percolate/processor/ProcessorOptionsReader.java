@@ -16,6 +16,7 @@ import static io.github.joke.percolate.processor.ProcessorOptions.HELPERS_VISIBI
 import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_VAR;
 import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.NONNULL_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static java.util.Arrays.stream;
@@ -26,7 +27,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // Reads the raw -A option map into a ProcessorOptions. Split out of that value type by change tighten-
 // testability-conventions (design D2): the parsing decisions — a missing flag defaulting to false, an empty
-// nullable.annotations meaning "none declared" rather than one empty name — are the part worth testing, and as
+// annotation list meaning "none declared" rather than one empty name — are the part worth testing, and as
 // statics on the value type they could not be intercepted. ProcessorOptions is left as plain data.
 //
 // It parses only the options an engine-internal consumer reads (change add-builder-assembly). A strategy-consumed
@@ -38,7 +39,8 @@ public class ProcessorOptionsReader {
     public ProcessorOptions from(final Map<String, String> options) {
         return ProcessorOptions.builder()
                 .debugGraphs(flag(options, DEBUG_GRAPHS))
-                .customNullableAnnotations(nullableAnnotations(options))
+                .customNullableAnnotations(annotations(options, NULLABLE_ANNOTATIONS))
+                .customNonNullAnnotations(annotations(options, NONNULL_ANNOTATIONS))
                 .localsFinal(flag(options, LOCALS_FINAL))
                 .localsVar(flag(options, LOCALS_VAR))
                 .parametersFinal(flag(options, PARAMETERS_FINAL))
@@ -57,10 +59,10 @@ public class ProcessorOptionsReader {
                 .collect(toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    // The comma-separated custom nullable annotations, empty segments dropped so a trailing comma is harmless.
+    // The comma-separated additional annotations of key, empty segments dropped so a trailing comma is harmless.
     @VisibleForTesting
-    Set<String> nullableAnnotations(final Map<String, String> options) {
-        final var raw = options.get(NULLABLE_ANNOTATIONS);
+    Set<String> annotations(final Map<String, String> options, final String key) {
+        final var raw = options.get(key);
         if (raw == null || raw.isEmpty()) {
             return Set.of();
         }
