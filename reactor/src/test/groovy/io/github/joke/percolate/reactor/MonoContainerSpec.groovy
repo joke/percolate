@@ -125,7 +125,7 @@ class MonoContainerSpec extends Specification {
 
     def 'collect is not supported — Mono is a presence wrapper, not a sequence'() {
         expect:
-        new MonoContainer().collect().empty
+        new MonoContainer().collect(TypeUse.nonNull(monoOfString), ctx).empty
     }
 
     def 'unwrap is not supported — collapsing to a scalar is block(), reserved for reactor-blocking'() {

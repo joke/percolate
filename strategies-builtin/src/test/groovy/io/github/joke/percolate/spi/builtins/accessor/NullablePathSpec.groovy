@@ -60,7 +60,21 @@ class NullablePathSpec extends Specification {
         'a field'             | 'zip'    | 'Text'  | 'address.zip'
         'a primitive'         | 'number' | 'Count' | 'address.getNumber()'
         'a boolean'           | 'active' | 'Flag'  | 'address.isActive()'
-        'a wildcard type'     | 'codes'  | 'Codes' | 'address.getCodes()'
+    }
+
+    def 'a list after a nullable step is read null-safe, and copied only if it is present'() {
+        when:
+        Compilation compilation = compile(
+                '@Map(target = "value", source = "source.address.codes")',
+                'Codes map(Source source);')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        generated(compilation).contains('new Types.Codes(Optional.ofNullable(Optional.ofNullable(source.getAddress())' +
+                '.map(address -> address.getCodes()).orElse(null)).map(list -> new ArrayList<>(list)).orElse(null))')
     }
 
     def 'two nullable steps are read one in the other'() {

@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
@@ -32,7 +33,7 @@ abstract class CollectionContainer extends StreamContainer {
     }
 
     @Override
-    public Optional<UnarySnippet> collect() {
+    public Optional<UnarySnippet> collect(final TypeUse target, final ResolveCtx ctx) {
         return Optional.of(stream -> CodeBlock.of("$L$Z.collect($L)", stream, collector()));
     }
 

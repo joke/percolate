@@ -95,8 +95,11 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
         return Optional.empty();
     }
 
-    /** Close the intermediate into this container ({@code Intermediate<E> → Cont<E>}, a sequence); empty for a wrapper. */
-    public Optional<UnarySnippet> collect() {
+    /**
+     * Close the intermediate into a {@code target} of this container's kind ({@code Intermediate<E> → Cont<E>}, a
+     * sequence); empty for a wrapper. Most kinds ignore the {@code target}; an array needs its component type.
+     */
+    public Optional<UnarySnippet> collect(final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
@@ -166,7 +169,7 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     @VisibleForTesting
     protected void produceMyKind(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
         final var elementOut = element(to, ctx);
-        collect().ifPresent(close -> intermediateOf(elementOut, ctx)
+        collect(to, ctx).ifPresent(close -> intermediateOf(elementOut, ctx)
                 .ifPresent(intermediate -> specs.add(OperationSpec.of(
                         "collect", unary(close), CONTAINER, List.of(new Port(STREAM_ROLE, intermediate)), to))));
         wrap().ifPresent(lift -> specs.add(OperationSpec.of(

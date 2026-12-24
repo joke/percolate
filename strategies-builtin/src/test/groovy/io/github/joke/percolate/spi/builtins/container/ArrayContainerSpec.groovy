@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -11,6 +12,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVisitor
 
 /**
  * {@link ArrayContainer} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
@@ -55,9 +57,12 @@ class ArrayContainerSpec extends Specification {
     }
 
     def 'collects a Stream into an array and offers no single-element wrap (arrays have no factory)'() {
+        TypeMirror erasedType = Mock()
+
         when:
         def specs = new ArrayContainer().expand(Demands.demanding(TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType))), ctx)*.spec
-        def rendered = CodeBlock.of('$L\n', new ArrayContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
+        def rendered = CodeBlock.of('$L\n', new ArrayContainer()
+                .collect(TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType)), ctx).get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isArray(stringArray) >> true
@@ -65,6 +70,8 @@ class ArrayContainerSpec extends Specification {
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
         1 * ctx.declaredType(streamElement, stringType) >> streamOfString
         1 * ctx.isDeclared(stringArray) >> false
+        2 * ctx.erasure(stringType) >> erasedType
+        1 * erasedType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         0 * _
 
         expect:
@@ -74,7 +81,7 @@ class ArrayContainerSpec extends Specification {
         collect.codegen instanceof OperationCodegen
         collect.ports[0].use.type.is(streamOfString)
         collect.output.type.is(stringArray)
-        rendered.contains('toArray()')
+        rendered == 's.toArray(java.lang.String[]::new)\n'
     }
 
     def 'declines a target that is neither an array nor a Stream'() {

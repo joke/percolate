@@ -32,6 +32,9 @@ class BuiltinServiceRegistrationSpec extends Specification {
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullSafeMapping')
 
+        // The copy of a container with the same content
+        discovered.contains('io.github.joke.percolate.spi.builtins.container.ContainerCopy')
+
         // Containers (the nine per-operation bridges were consolidated into these four)
         discovered.contains('io.github.joke.percolate.spi.builtins.container.ListContainer')
         discovered.contains('io.github.joke.percolate.spi.builtins.container.SetContainer')

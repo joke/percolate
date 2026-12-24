@@ -22,13 +22,13 @@ This group does not change the behaviour. The integration tests and the generate
 
 ## 3. Containers are always copied
 
-- [ ] 3.1 Add `ContainerCopy` with the table of design D5, and let `DirectAssign` make no offer for these types. Verify with unit specs for each type, for a type that is not copied, and for the non-null port.
-- [ ] 3.2 Verify with compile tests for each scenario of "A source container never becomes a target". Compare the complete generated code, and run the generated mapper for the scenario with a change of the source and for the order of a `Set`.
-- [ ] 3.3 Verify with compile tests for each scenario of "Values that cannot change are passed on".
-- [ ] 3.4 Give `Container.collect` the target type, and let `ArrayContainer` make an array of this type. Verify with compile tests for each scenario of "An element mapping into an array compiles", without a warning of the compiler in the generated code of the first two.
-- [ ] 3.5 Verify with compile tests that a copy in a nested position compiles: a nullable `Map` in a list, a nullable `Set` in a list in a list, and an element that is assembled with a list.
-- [ ] 3.6 Correct the text of `NullablePathSpec` for the passed list, and each other test that compares a passed container. **Stop and ask if a test fails for a different reason than the copy.**
-- [ ] 3.7 Document the copy in `collections.adoc` with compiled examples, also for the method that passes on a list. Verify that the example specs pass.
+- [x] 3.1 Add `ContainerCopy` with the table of design D5, and let `DirectAssign` make no offer for these types. Verify with unit specs for each type, for a type that is not copied, and for the non-null port.
+- [x] 3.2 Verify with compile tests for each scenario of "A source container never becomes a target". Compare the complete generated code, and run the generated mapper for the scenario with a change of the source and for the order of a `Set`.
+- [x] 3.3 Verify with compile tests for each scenario of "Values that cannot change are passed on".
+- [x] 3.4 Give `Container.collect` the target type, and let `ArrayContainer` make an array of this type. Verify with compile tests for each scenario of "An element mapping into an array compiles", without a warning of the compiler in the generated code of the first two.
+- [x] 3.5 Verify with compile tests that a copy in a nested position compiles: a nullable `Map` in a list, a nullable `Set` in a list in a list, and an element that is assembled with a list.
+- [x] 3.6 Correct the text of `NullablePathSpec` for the passed list, and each other test that compares a passed container. **Stop and ask if a test fails for a different reason than the copy.**
+- [x] 3.7 Document the copy in `collections.adoc` with compiled examples, also for the method that passes on a list. Verify that the example specs pass.
 
 ## 4. Nullness of elements
 

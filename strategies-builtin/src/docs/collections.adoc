@@ -23,6 +23,50 @@ stream pipeline and delegates each element to `toView`:
 include::example$collections/TeamMapperImpl.java[tag=map,indent=0]
 ----
 
+== Same content: a copy
+
+If the source and the target have the same content, no element needs a conversion. Percolate then makes a new container
+and passes on the elements, so a later change of the source does not change the target:
+
+[source,java]
+----
+include::example$collections/ShelfMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$collections/ShelfMapperImpl.java[tag=map,indent=0]
+----
+
+[cols="1,2"]
+|===
+| Target | The copy, which keeps the order of the source
+
+| `List`, `Collection`
+| `new ArrayList<>(…)`
+
+| `Set`
+| `new LinkedHashSet<>(…)`
+
+| `Map`
+| `new LinkedHashMap<>(…)`
+
+| an array
+| `clone()`
+|===
+
+This applies also if the source is a parameter of the method. The copy is not deep: a list in a list is passed on. An
+`Optional`, a `Stream`, a `Mono`, a `Flux` and each type that is not in the table, such as `ArrayList`, are passed on.
+
+Percolate does not copy the argument or the result of a
+xref:conversion-methods.adoc[conversion method], because you decide there. Thus a method can also replace the copy. With
+`share`, the target gets the list of the source itself:
+
+[source,java]
+----
+include::example$collections/ShelfMapper.java[tag=sharing]
+----
+
 == Cross-kind: `Set` to `List`
 
 A top-level method whose return type is itself a container needs no `@Map` directive — the sole parameter
@@ -91,6 +135,12 @@ xref:defaults-and-nullness.adoc#_elements[Elements].
 
 | `Set`
 | A sequence: mapped through a stream and collected into a set.
+
+| an array
+| A sequence: mapped through a stream and collected into an array of the target type.
+
+| `Collection`, `Map`
+| Only copied. To convert the elements, write a conversion method.
 
 | `Stream`
 | The element-sequence intermediate itself — usable directly as a source or target.
