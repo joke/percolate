@@ -29,6 +29,11 @@ class OptionalContainerSpec extends Specification {
     TypeMirror stringType = Mock()
     TypeMirror optionalRawType = Mock()
 
+    def 'the content of an Optional is never null'() {
+        expect:
+        new OptionalContainer().typeNames() == ['java.util.Optional'] as Set
+    }
+
     def 'an Optional<E> target offers a plain ofNullable wrap from a scalar, no child scope, a NULLABLE element port'() {
         when:
         def specs = new OptionalContainer().expand(Demands.demanding(TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType))), ctx)*.spec

@@ -16,9 +16,9 @@ This group does not change the behaviour. The integration tests and the generate
 
 ## 2. Content that is never null
 
-- [ ] 2.1 Add the service `NonNullContent` to the SPI, load it in `ProcessorModule`, and use it in the resolver (design D3). Verify with unit specs for an explicit `@Nullable`, for a mark and for the option.
-- [ ] 2.2 Declare `Optional` in `strategies-builtin`, and `Mono` and `Flux` in `reactor`. Verify with compile tests with `percolate.nullness.default=nullable` for `Optional<A>` to `Optional<B>`, `Mono<A>` to `Mono<B>` and `Flux<A>` to `Flux<B>`, each with a `@NonNull` conversion result, and for the error with a result without a mark.
-- [ ] 2.3 Document the service in `extending.adoc` and remove the limit for a `Flux` from `defaults-and-nullness.adoc`. State there that a conversion method without a mark cannot feed a `Flux` or a `Mono`. Verify that the example specs pass.
+- [x] 2.1 Add the service `NonNullContent` to the SPI, load it in `ProcessorModule`, and use it in the resolver (design D3). Verify with unit specs for an explicit `@Nullable`, for a mark and for the option.
+- [x] 2.2 Declare `Optional` in `strategies-builtin`, and `Mono` and `Flux` in `reactor`. Verify with compile tests with `percolate.nullness.default=nullable` for `Optional<A>` to `Optional<B>`, `Mono<A>` to `Mono<B>` and `Flux<A>` to `Flux<B>`, each with a `@NonNull` conversion result, and for the error with a result without a mark.
+- [x] 2.3 Document the service in `extending.adoc` and remove the limit for a `Flux` from `defaults-and-nullness.adoc`. State there that a conversion method without a mark cannot feed a `Flux` or a `Mono`. Verify that the example specs pass.
 
 ## 3. Containers are always copied
 

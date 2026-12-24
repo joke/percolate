@@ -30,6 +30,11 @@ class FluxContainerSpec extends Specification {
     TypeMirror stringType = Mock()
     TypeMirror otherType = Mock()
 
+    def 'the content of a Flux is never null'() {
+        expect:
+        new FluxContainer().typeNames() == ['reactor.core.publisher.Flux'] as Set
+    }
+
     def 'matches delegates the Flux-kind question to the seam'() {
         when:
         def result = new FluxContainer().matches(fluxOfString, ctx)

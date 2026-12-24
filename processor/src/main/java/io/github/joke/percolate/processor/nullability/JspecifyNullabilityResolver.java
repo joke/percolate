@@ -32,49 +32,86 @@ import static javax.lang.model.type.TypeKind.VOID;
 
 // The one reader of nullness. The first rule with an answer decides (design D3 of change
 // align-nullness-with-jspecify): a primitive type, the annotations of the declaration, the annotations of the type
-// argument that replaces a type variable, the nearest mark, and then the default for unspecified nullness.
-// Contradictory annotations at one place give no answer at this place. JSpecify makes no difference between
+// argument that replaces a type variable, the declaration that the content of a type is never null, the nearest mark,
+// and then the default for unspecified nullness. Contradictory annotations at one place give no answer at this place.
+// JSpecify makes no difference between
 // @NullUnmarked and a missing mark, so both give the default. The rules apply to each part of a type.
 @RequiredArgsConstructor
 public final class JspecifyNullabilityResolver implements NullabilityResolver {
 
     private final NullabilityAnnotations annotations;
+    private final Set<String> nonNullContent;
     private final Nullability unspecified;
 
     @Override
     public TypeUse resolve(final TypeMirror type, final Element scope) {
         return new TypeUse(
-                type, nullness(type, annotatedPlaces(type, scope), scope), arguments(type, writtenType(scope), scope));
+                type,
+                nullness(type, annotatedPlaces(type, scope), Optional.empty(), scope),
+                arguments(type, writtenType(scope), Optional.empty(), scope));
     }
 
+    // content is the nullness that the type around this one declares for its content.
     @VisibleForTesting
-    Nullability nullness(final TypeMirror type, final List<List<AnnotatedConstruct>> places, final Element scope) {
+    Nullability nullness(
+            final TypeMirror type,
+            final List<List<AnnotatedConstruct>> places,
+            final Optional<Nullability> content,
+            final Element scope) {
         if (isNeverNull(type)) {
             return NON_NULL;
         }
         final var annotated = places.stream().map(this::annotatedNullness);
         final var marked = enclosing(scope).map(this::markedNullness);
-        return concat(annotated, marked).flatMap(Optional::stream).findFirst().orElse(unspecified);
+        return concat(concat(annotated, Stream.of(content)), marked)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(unspecified);
     }
 
     // The parts of type, each with the same rules. An annotation on the member itself describes only the outermost
     // type, so it is no place for a part. written is the same type as the declaration writes it, before a type variable
     // is replaced; it has no matching parts if the whole type replaces a type variable.
     @VisibleForTesting
-    List<TypeUse> arguments(final TypeMirror type, final Optional<TypeMirror> written, final Element scope) {
+    List<TypeUse> arguments(
+            final TypeMirror type,
+            final Optional<TypeMirror> written,
+            final Optional<Nullability> outer,
+            final Element scope) {
         final var parts = partsOf(type);
+        final var content = contentOf(type, outer);
         final var writtenParts = written.map(this::partsOf)
                 .filter(candidates -> candidates.size() == parts.size())
                 .orElseGet(List::of);
         return range(0, parts.size())
                 .mapToObj(index -> argument(
-                        parts.get(index), writtenParts.stream().skip(index).findFirst(), scope))
+                        parts.get(index), writtenParts.stream().skip(index).findFirst(), content, scope))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    TypeUse argument(final TypeMirror part, final Optional<TypeMirror> written, final Element scope) {
-        return new TypeUse(part, nullness(part, partPlaces(part, written), scope), arguments(part, written, scope));
+    TypeUse argument(
+            final TypeMirror part,
+            final Optional<TypeMirror> written,
+            final Optional<Nullability> content,
+            final Element scope) {
+        return new TypeUse(
+                part,
+                nullness(part, partPlaces(part, written), content, scope),
+                arguments(part, written, content, scope));
+    }
+
+    // The nullness that type declares for its parts. The bound of a wildcard is the content of the type around it.
+    @VisibleForTesting
+    Optional<Nullability> contentOf(final TypeMirror type, final Optional<Nullability> outer) {
+        if (type instanceof WildcardType) {
+            return outer;
+        }
+        return Optional.of(type)
+                .filter(DeclaredType.class::isInstance)
+                .map(declared -> ((DeclaredType) declared).asElement().toString())
+                .filter(nonNullContent::contains)
+                .map(name -> NON_NULL);
     }
 
     // Like annotatedPlaces, but for a part of a type.

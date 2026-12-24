@@ -32,6 +32,11 @@ class MonoContainerSpec extends Specification {
     TypeMirror monoOfString = Mock()
     TypeMirror otherType = Mock()
 
+    def 'the content of a Mono is never null'() {
+        expect:
+        new MonoContainer().typeNames() == ['reactor.core.publisher.Mono'] as Set
+    }
+
     def 'matches delegates the Mono-kind question to the seam'() {
         when:
         def result = new MonoContainer().matches(monoOfString, ctx)
