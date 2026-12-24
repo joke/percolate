@@ -16,6 +16,7 @@ public class ProcessorOptions {
     public static final String NULLABLE_ANNOTATIONS = "percolate.nullness.annotations.nullable";
     public static final String NONNULL_ANNOTATIONS = "percolate.nullness.annotations.nonnull";
     public static final String NULLNESS_DEFAULT = "percolate.nullness.default";
+    public static final String NULLNESS_UNREADABLE = "percolate.nullness.unreadable";
     public static final String LOCALS_FINAL = "percolate.locals.final";
     public static final String LOCALS_VAR = "percolate.locals.var";
     public static final String PARAMETERS_FINAL = "percolate.parameters.final";
@@ -35,6 +36,9 @@ public class ProcessorOptions {
 
     // The nullness of a position that has no annotation and no mark.
     Nullability nullnessDefault;
+
+    // Whether the error for hidden annotations of compiled classes is switched off.
+    boolean ignoreUnreadable;
     boolean localsFinal;
     boolean localsVar;
     boolean parametersFinal;
@@ -54,6 +58,7 @@ public class ProcessorOptions {
             final Set<String> customNullableAnnotations,
             final Set<String> customNonNullAnnotations,
             final Nullability nullnessDefault,
+            final boolean ignoreUnreadable,
             final boolean localsFinal,
             final boolean localsVar,
             final boolean parametersFinal,
@@ -65,6 +70,7 @@ public class ProcessorOptions {
         this.customNullableAnnotations = Set.copyOf(customNullableAnnotations);
         this.customNonNullAnnotations = Set.copyOf(customNonNullAnnotations);
         this.nullnessDefault = nullnessDefault;
+        this.ignoreUnreadable = ignoreUnreadable;
         this.localsFinal = localsFinal;
         this.localsVar = localsVar;
         this.parametersFinal = parametersFinal;

@@ -8,8 +8,11 @@ import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
@@ -46,11 +49,19 @@ final class MapperStep implements Step {
     private final Pipeline pipeline;
     private final DiagnosticEmitter diagnosticEmitter;
     private final Elements elements;
+    private final HiddenAnnotationCheck hiddenAnnotationCheck;
 
     // Retained by FQN, message text only — never an Element/javax.lang.model.type.TypeMirror, which go stale across
     // rounds (design D14).
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
     private final Map<String, List<String>> deferred = new HashMap<>();
+
+    // The classes that each mapper read and that the end of the round still has to check, by qualified name.
+    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
+    private final Map<String, Set<String>> unchecked = new LinkedHashMap<>();
+
+    // The types that were a root type of a round, and thus come from source.
+    private final Set<String> sourceTypes = new HashSet<>();
 
     @Override
     public Set<String> annotations() {
@@ -74,6 +85,7 @@ final class MapperStep implements Step {
     boolean processAndShouldDefer(final TypeElement mapperType) {
         final var ctx = pipeline.process(mapperType);
         final var fqn = mapperType.getQualifiedName().toString();
+        unchecked.put(fqn, ctx.getReadClasses());
         final var errors = ctx.getDiagnostics().stream()
                 .filter(diagnostic -> diagnostic.getSeverity() == Diagnostic.Severity.ERROR)
                 .collect(toUnmodifiableList());
@@ -85,6 +97,26 @@ final class MapperStep implements Step {
         deferred.remove(fqn);
         diagnosticEmitter.flush(mapperType, ctx.getDiagnostics());
         return false;
+    }
+
+    // Checks, for each mapper that is not deferred, the classes that it read. The types that come from source are known
+    // only when a round ends (design D6 of change align-nullness-with-jspecify).
+    void endRound(final Set<TypeElement> rootTypes) {
+        rootTypes.forEach(type -> sourceTypes.add(type.getQualifiedName().toString()));
+        final var finished = unchecked.keySet().stream()
+                .filter(fqn -> !deferred.containsKey(fqn))
+                .collect(toUnmodifiableList());
+        finished.forEach(this::checkReadClasses);
+    }
+
+    // Emits one error for each class of the mapper fqn whose annotations the compiler hides.
+    @VisibleForTesting
+    void checkReadClasses(final String fqn) {
+        final var errors = hiddenAnnotationCheck.errors(Objects.requireNonNull(unchecked.remove(fqn)), sourceTypes);
+        final var location = errors.isEmpty() ? null : elements.getTypeElement(fqn);
+        if (location != null) {
+            diagnosticEmitter.flush(location, errors);
+        }
     }
 
     // Emits the recorded no plan diagnostic for every mapper still deferred when processing ends, re-resolving each
