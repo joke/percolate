@@ -4,11 +4,13 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
@@ -26,12 +28,17 @@ import static java.util.Objects.requireNonNull;
 // It supplies no unwrap: collapsing a Mono to a scalar is block() — an async-to-sync crossing that blocks a
 // thread. That edge lives only in the opt-in reactor-blocking module, never here (design D3, the boundary-
 // direction rule), so the engine reports "no producer" for Mono<T> → T unless blocking is explicitly enabled.
-@AutoService({ExpansionStrategy.class, SourceProjection.class})
+@AutoService({ExpansionStrategy.class, SourceProjection.class, NonNullContent.class})
 @NoArgsConstructor
-public final class MonoContainer extends Container {
+public final class MonoContainer extends Container implements NonNullContent {
 
     static final String MONO = "reactor.core.publisher.Mono";
     static final String FLUX = "reactor.core.publisher.Flux";
+
+    @Override
+    public Set<String> typeNames() {
+        return Set.of(MONO);
+    }
 
     @Override
     @VisibleForTesting

@@ -74,7 +74,7 @@ ext:
   # package segment becomes the example$ subpath, matching the page's include::.
   - scan:
       dir: reactor/src/main/java/io/github/joke/percolate
-      files: reactor/JustOrEmpty.java
+      files: reactor/{JustOrEmpty,FluxContainer}.java
       into: modules/ROOT/examples
   # spi's own page (design D3 — the Extending page is co-located with the published contract it documents).
   - scan:

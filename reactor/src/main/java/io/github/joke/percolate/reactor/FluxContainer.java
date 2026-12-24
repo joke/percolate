@@ -4,10 +4,12 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
@@ -21,11 +23,19 @@ import static java.util.Objects.requireNonNull;
 // (Flux<X> ← Flux<X>), so both are omitted (spike finding, design D2): a Flux<X> source unifies a generic
 // Flux<A> map port directly, and the per-element transform is supplied by the external FluxMap. Only .wrap()
 // (Flux.just) lifts a single scalar into a one-element Flux.
-@AutoService({ExpansionStrategy.class, SourceProjection.class})
+// tag::content[]
+@AutoService({ExpansionStrategy.class, SourceProjection.class, NonNullContent.class})
 @NoArgsConstructor
-public final class FluxContainer extends Container {
+public final class FluxContainer extends Container implements NonNullContent {
 
     static final String FLUX = "reactor.core.publisher.Flux";
+
+    @Override
+    public Set<String> typeNames() {
+        return Set.of(FLUX);
+    }
+
+    // end::content[]
 
     @Override
     @VisibleForTesting

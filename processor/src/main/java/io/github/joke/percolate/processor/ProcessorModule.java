@@ -30,6 +30,7 @@ import io.github.joke.percolate.processor.nullability.NullabilityAnnotations;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.SourceProjection;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -163,9 +164,15 @@ public final class ProcessorModule {
     @Provides
     @Singleton
     NullabilityResolver nullabilityResolver(
-            final NullabilityAnnotations annotations, final ProcessorOptions processorOptions) {
+            final NullabilityAnnotations annotations,
+            final List<NonNullContent> nonNullContents,
+            final ProcessorOptions processorOptions) {
         return new JspecifyNullabilityResolver(
-                annotations, processorOptions.getNullness().getNullnessDefault());
+                annotations,
+                nonNullContents.stream()
+                        .flatMap(content -> content.typeNames().stream())
+                        .collect(toUnmodifiableSet()),
+                processorOptions.getNullness().getNullnessDefault());
     }
 
     @VisibleForTesting
@@ -267,6 +274,19 @@ public final class ProcessorModule {
                                 .spliterator(),
                         false)
                 .sorted(comparing(projection -> projection.getClass().getName()))
+                .collect(toUnmodifiableList());
+    }
+
+    // The declarations of types whose content is never null (design D3 of change element-nullness), loaded once. Their
+    // names go into one set, so their order has no effect.
+    @VisibleForTesting
+    @Singleton
+    @Provides
+    static List<NonNullContent> nonNullContents() {
+        return stream(
+                        load(NonNullContent.class, ProcessorModule.class.getClassLoader())
+                                .spliterator(),
+                        false)
                 .collect(toUnmodifiableList());
     }
 }

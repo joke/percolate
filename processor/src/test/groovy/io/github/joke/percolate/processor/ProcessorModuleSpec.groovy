@@ -30,7 +30,10 @@ import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.SourceProjection
 import javax.lang.model.element.Element
+import javax.lang.model.element.TypeElement
+import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
+import io.github.joke.percolate.spi.NonNullContent
 import io.github.joke.percolate.spi.Nullability
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults
 import spock.lang.Specification
@@ -171,7 +174,7 @@ class ProcessorModuleSpec extends Specification {
         def options = defaultOptions([] as Set, [] as Set, nullness)
 
         when:
-        def resolved = module.nullabilityResolver(jspecifyDefaults(), options).resolve(type, scope)
+        def resolved = module.nullabilityResolver(jspecifyDefaults(), [], options).resolve(type, scope)
 
         then:
         1 * type.kind >> TypeKind.DECLARED
@@ -298,6 +301,54 @@ class ProcessorModuleSpec extends Specification {
 
         expect:
         projections*.class == [FirstProjection, SecondProjection]
+    }
+
+    def 'nonNullContents loads the declarations via ServiceLoader'() {
+        SpyStatic(ServiceLoader)
+        ServiceLoader<NonNullContent> loader = Mock()
+        NonNullContent content = Mock()
+
+        when:
+        def contents = ProcessorModule.nonNullContents()
+
+        then:
+        1 * ServiceLoader.load(NonNullContent, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [content].spliterator()
+        0 * _
+
+        expect:
+        contents == [content]
+    }
+
+    def 'nullabilityResolver uses the declared types whose content is never null'() {
+        DeclaredType box = Mock()
+        TypeElement boxElement = Mock()
+        TypeMirror content = Mock()
+        Element scope = Mock()
+        NonNullContent boxes = Mock()
+        NonNullContent others = Mock()
+        def options = defaultOptions([] as Set, [] as Set, Nullability.NULLABLE)
+
+        when:
+        def resolved = module.nullabilityResolver(jspecifyDefaults(), [others, boxes], options).resolve(box, scope)
+
+        then:
+        1 * others.typeNames() >> (['examples.Other'] as Set)
+        1 * boxes.typeNames() >> (['examples.Box'] as Set)
+        1 * box.kind >> TypeKind.DECLARED
+        2 * box.annotationMirrors >> []
+        1 * box.asElement() >> boxElement
+        1 * boxElement.toString() >> 'examples.Box'
+        1 * box.typeArguments >> [content]
+        1 * content.kind >> TypeKind.DECLARED
+        2 * content.annotationMirrors >> []
+        2 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
+        0 * _
+
+        expect:
+        resolved.nullness == Nullability.NULLABLE
+        resolved.argument(0).nullness == Nullability.NON_NULL
     }
 
     def 'helperStyle reads the helper visibility and static options from the environment'() {

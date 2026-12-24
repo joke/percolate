@@ -47,6 +47,8 @@ class JspecifyNullabilityResolverSpec extends Specification {
             ['org.jspecify.annotations.NullMarked'] as Set,
             ['org.jspecify.annotations.NullUnmarked'] as Set)
 
+    private static final Set<String> NON_NULL_CONTENT = ['java.util.Optional'] as Set
+
     def 'the parameter of #declaration is #expected with the default #fallback'() {
         expect:
         resolveParameter("""
@@ -240,6 +242,27 @@ class JspecifyNullabilityResolverSpec extends Specification {
         Nullability.NULLABLE | 'java.util.List?<java.util.List?<java.lang.String?>>'
     }
 
+    def 'the content of a type that never contains null ignores the mark and the default: #declaration'() {
+        expect:
+        resolveParameter("""
+                package test;
+                import java.util.*;
+                import org.jspecify.annotations.*;
+                ${declaration}""", Nullability.NULLABLE).toString() == expected
+
+        where:
+        declaration                                                                                | expected
+        'public class Holder { void consume(Optional<String> s) {} }'                              | 'java.util.Optional?<java.lang.String!>'
+        '@NullUnmarked public class Holder { void consume(Optional<String> s) {} }'                | 'java.util.Optional?<java.lang.String!>'
+        '@NullMarked public class Holder { void consume(Optional<@Nullable String> s) {} }'        | 'java.util.Optional!<java.lang.String?>'
+        'public class Holder { void consume(Optional<@Nullable String> s) {} }'                    | 'java.util.Optional?<java.lang.String?>'
+        'public class Holder { void consume(Optional<List<String>> s) {} }'                        | 'java.util.Optional?<java.util.List!<java.lang.String?>>'
+        'public class Holder { void consume(List<Optional<String>> s) {} }'                        | 'java.util.List?<java.util.Optional?<java.lang.String!>>'
+        'public class Holder { void consume(Optional<? extends String> s) {} }'                    | 'java.util.Optional?<? extends java.lang.String!!>'
+        'public class Holder { void consume(Optional<? extends List<? extends String>> s) {} }'    | 'java.util.Optional?<? extends java.util.List!<? extends java.lang.String??>!>'
+        'public class Holder { void consume(Optional<String[]> s) {} }'                            | 'java.util.Optional?<java.lang.String?[]!>'
+    }
+
     def 'the part #part of #declared is #expected with the type argument #argument'() {
         def base = """
                 package test;
@@ -275,7 +298,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
         Element scope = Mock(ExecutableElement)
         TypeMirror written = Mock()
         TypeMirror argument = Mock()
-        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, Nullability.NON_NULL])
+        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL])
 
         when:
         def places = resolver.annotatedPlaces(argument, scope)
@@ -294,7 +317,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
         Element scope = Mock(ExecutableElement)
         TypeMirror written = Mock()
         TypeMirror type = Mock()
-        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, Nullability.NON_NULL])
+        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL])
 
         when:
         def places = resolver.annotatedPlaces(type, scope)
@@ -312,7 +335,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
     def 'only the given type is a place at a scope without a written type'() {
         Element scope = Mock(TypeElement)
         TypeMirror type = Mock()
-        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, Nullability.NON_NULL])
+        JspecifyNullabilityResolver resolver = Spy(constructorArgs: [ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL])
 
         when:
         def places = resolver.annotatedPlaces(type, scope)
@@ -334,7 +357,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
         DeclaredType declared = Mock()
         TypeElement annotation = Mock()
         Name fqn = Mock()
-        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, Nullability.NON_NULL)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
 
         when:
         def result = resolver.resolve(type, scope)
@@ -360,7 +383,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
         AnnotationMirror mirror = Mock()
         DeclaredType declared = Mock()
         Element nonType = Mock()
-        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, Nullability.NON_NULL)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
 
         when:
         def result = resolver.hasAny(construct, ['anything'] as Set)
@@ -378,7 +401,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
     def 'writtenType is the return type of a method'() {
         ExecutableElement scope = Mock()
         TypeMirror type = Mock()
-        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, Nullability.NON_NULL)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
 
         when:
         def result = resolver.writtenType(scope)
@@ -394,7 +417,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
     def 'writtenType is the own type of a parameter or field'() {
         VariableElement scope = Mock()
         TypeMirror type = Mock()
-        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, Nullability.NON_NULL)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
 
         when:
         def result = resolver.writtenType(scope)
@@ -409,7 +432,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
 
     def 'writtenType is empty for any other element'() {
         Element scope = Mock()
-        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, Nullability.NON_NULL)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
 
         when:
         def result = resolver.writtenType(scope)
@@ -484,7 +507,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
         boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment env) {
             if (!env.processingOver() && result.get() == null) {
                 def (type, scope) = locator(processingEnv)
-                result.set(new JspecifyNullabilityResolver(ANNOTATIONS, fallback).resolve(type, scope))
+                result.set(new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, fallback).resolve(type, scope))
             }
             false
         }

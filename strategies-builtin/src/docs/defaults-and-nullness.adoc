@@ -88,6 +88,7 @@ of these rules with an answer decides:
 . A primitive type and `void` are non-null.
 . An annotation of the declaration: on its written type, or on the method, field or parameter itself.
 . An annotation of the type argument that replaces a type variable.
+. The content of an `Optional`, a `Mono` and a `Flux` is non-null, because these types cannot contain `null`.
 . The nearest mark: `@NullMarked` or `@NullUnmarked` on the method, the class, an enclosing class, the package or the
 module.
 . The compiler option `percolate.nullness.default`.
@@ -137,9 +138,10 @@ include::example$nullness/unmarked-nullable/UnmarkedMapperImpl.java[tag=map,inde
 With this value, `null` also gets to a target without null marking. A target in `@NullMarked` code is still non-null,
 so an unmarked source cannot feed it, and an `Integer` without an annotation cannot feed an `int`.
 
-The value `nullable` has two limits, because an element of a container without an annotation is then nullable too:
+An element of a container without an annotation is then nullable too. This has two effects:
 
-* A `Flux` without null marking does not compile, because a `Flux` cannot contain `null`.
+* The result of a conversion method without a mark can be `null`. The method thus cannot feed the content of a `Flux` or
+  a `Mono`, which is never `null`. Put `@NonNull` on the result, or `@NullMarked` on the class of the method.
 * A conversion of a `T` to a `List<T>` or a `Set<T>` is ambiguous. Add a method that does the conversion.
 
 == Compiled classes with hidden annotations

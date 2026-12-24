@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins
 
 import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.NonNullContent
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -52,6 +53,13 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Enum-to-enum conversion (change add-enum-conversion-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    }
+
+    def 'ServiceLoader discovers the declaration that the content of an Optional is never null'() {
+        expect:
+        ServiceLoader.load(NonNullContent).stream()
+                .flatMap { it.get().typeNames().stream() }
+                .collect(Collectors.toList()) == ['java.util.Optional']
     }
 
     def 'the retired per-operation and per-SPI builtins are gone'() {

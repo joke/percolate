@@ -85,6 +85,15 @@ A strategy gets a `TypeUse` in one of three ways:
 `Nullability` has only the constants `NON_NULL` and `NULLABLE`. A strategy never sees an unspecified nullness, and it
 never reads an annotation.
 
+If the content of a type can never be `null`, declare this with the service `NonNullContent`. The option
+`percolate.nullness.default` and the null marks then have no effect on its type arguments. Percolate declares
+`Optional`, `Mono` and `Flux` in this way. One class can be the container and the declaration:
+
+[source,java]
+----
+include::example$reactor/FluxContainer.java[tag=content]
+----
+
 Each operation declares the nullness of its result, and the engine honours it. A `NULLABLE` result never feeds a
 `NON_NULL` demand directly. The engine asks for the nullable value first, and the built-in crossing then guards it or
 applies the default. Thus a strategy declares what it really returns and never writes a guard itself.
