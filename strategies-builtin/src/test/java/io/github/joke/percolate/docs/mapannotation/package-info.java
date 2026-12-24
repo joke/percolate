@@ -1,5 +1,5 @@
-// Deliberately @NullUnmarked (not @NullMarked): this example demonstrates the requireNonNullElse fallback for
-// an absent-capable (unannotated, non-JSpecify-tracked) reference source, which requires it resolve as UNKNOWN
-// nullness rather than the NON_NULL a @NullMarked package would default unannotated types to.
+// Deliberately @NullUnmarked (not @NullMarked): this example is code without null marking. A type without an annotation
+// then means what the option percolate.nullness.default says, and a declared defaultValue still renders
+// requireNonNullElse.
 @org.jspecify.annotations.NullUnmarked
 package io.github.joke.percolate.docs.mapannotation;
