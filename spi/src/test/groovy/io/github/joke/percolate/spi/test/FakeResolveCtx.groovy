@@ -74,7 +74,7 @@ class FakeResolveCtx implements ResolveCtx {
 
     @Override
     boolean fits(final TypeUse value, final TypeUse demanded) {
-        value == demanded
+        value == demanded || assignableFacts.any { isSameType(it[0], value.type) && isSameType(it[1], demanded.type) }
     }
 
     @Override

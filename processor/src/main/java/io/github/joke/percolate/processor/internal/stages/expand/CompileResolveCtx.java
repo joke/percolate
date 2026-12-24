@@ -13,6 +13,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 // The per-mapper ResolveCtx the expansion driver hands to strategies. It is constructed once per mapper inside
@@ -76,7 +77,16 @@ final class CompileResolveCtx implements ResolveCtx {
 
     @Override
     public boolean fits(final TypeUse value, final TypeUse demanded) {
-        return isSameType(value.getType(), demanded.getType()) && nullnessRelation.fits(value, demanded);
+        return isSubtype(value.getType(), demanded.getType()) && nullnessRelation.fits(value, demanded);
+    }
+
+    // The compiler calls an int a subtype of a long. Here a primitive type fits only itself: a strategy converts it.
+    @VisibleForTesting
+    boolean isSubtype(final TypeMirror value, final TypeMirror demanded) {
+        if (isPrimitive(value) || isPrimitive(demanded)) {
+            return isSameType(value, demanded);
+        }
+        return elemTypes.isSubtype(value, demanded);
     }
 
     @Override

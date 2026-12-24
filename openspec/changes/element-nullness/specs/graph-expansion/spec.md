@@ -10,6 +10,10 @@ The engine SHALL use one relation for the source of a port, the argument of a me
 - **WHEN** a mapper declares `Number m(Integer s)`
 - **THEN** the generated code is `return s;`
 
+#### Scenario: A method for the conversion to the supertype
+- **WHEN** the mapper also has `default Number conv(Integer i)`
+- **THEN** the generated code calls `conv`
+
 #### Scenario: A subtype of a container
 - **WHEN** a mapper declares `List<String> m(ArrayList<String> s)`
 - **THEN** the compilation succeeds, and the target gets a copy

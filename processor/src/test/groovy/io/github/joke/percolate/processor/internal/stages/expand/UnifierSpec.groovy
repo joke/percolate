@@ -295,11 +295,9 @@ class UnifierSpec extends Specification {
         !result
     }
 
-    def 'unifyApp never unifies a source whose erasure differs from the template\'s, checking no argument arity'() {
+    def 'unifyApp never unifies a source that is no subtype of the template'() {
         Unifier unifier = new Unifier(ctx)
         TypeElement erasureElement = Mock()
-        TypeMirror erasureType = Mock()
-        TypeMirror sourceErasure = Mock()
         def template = PortType.app(erasureElement, [PortType.variable(0)])
 
         when:
@@ -307,21 +305,16 @@ class UnifierSpec extends Specification {
 
         then:
         1 * ctx.isDeclared(sourceType) >> true
-        1 * ctx.erasure(sourceType) >> sourceErasure
-        1 * erasureElement.asType() >> erasureType
-        1 * ctx.erasure(erasureType) >> erasureType
-        1 * ctx.isSameType(sourceErasure, erasureType) >> false
+        1 * ctx.asSuper(source, erasureElement) >> Optional.empty()
         0 * _
 
         expect:
         !result
     }
 
-    def 'unifyApp never unifies a source with a different type-argument arity, checking no argument'() {
+    def 'unifyApp never unifies a source with a different number of type arguments, such as a raw type'() {
         Unifier unifier = new Unifier(ctx)
         TypeElement erasureElement = Mock()
-        def source = TypeUse.nonNull(sourceType, TypeUse.nonNull(concreteType), TypeUse.nonNull(concreteType))
-        TypeMirror erasureType = Mock()
         def template = PortType.app(erasureElement, [PortType.variable(0)])
 
         when:
@@ -329,25 +322,39 @@ class UnifierSpec extends Specification {
 
         then:
         1 * ctx.isDeclared(sourceType) >> true
-        1 * ctx.erasure(sourceType) >> erasureType
-        1 * erasureElement.asType() >> erasureType
-        1 * ctx.erasure(erasureType) >> erasureType
-        1 * ctx.isSameType(erasureType, erasureType) >> true
+        1 * ctx.asSuper(source, erasureElement) >> Optional.of(TypeUse.nonNull(sourceType))
         0 * _
 
         expect:
         !result
     }
 
-    // ---- unifyApp: the arity-matching path recurses into unify per argument (self-recursion, isolated by Spy) ----
-    // matchesErasure is stubbed on the spy so each feature exercises only unifyApp's own recursion; its erasure and
-    // arity checks are covered by the two feature methods above, which run it for real.
+    def 'asTemplate describes a source of a subtype as the type of the template'() {
+        Unifier unifier = new Unifier(ctx)
+        TypeElement erasureElement = Mock()
+        def described = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(concreteType))
+
+        when:
+        def result = unifier.asTemplate(PortType.app(erasureElement, [PortType.variable(0)]), source)
+
+        then:
+        1 * ctx.isDeclared(sourceType) >> true
+        1 * ctx.asSuper(source, erasureElement) >> Optional.of(described)
+        0 * _
+
+        expect:
+        result.get().is(described)
+    }
+
+    // ---- unifyApp: the matching path recurses into unify per argument (self-recursion, isolated by Spy) ----
+    // asTemplate is stubbed on the spy so each feature exercises only unifyApp's own recursion; its checks are covered
+    // by the feature methods above, which run it for real.
 
     def 'unifyApp unifies a single-argument template by recursing into unify at depth + 1'() {
         TypeElement erasureElement = Mock()
         TypeMirror argType = Mock()
         def argSource = TypeUse.nullable(Mock(TypeMirror))
-        def source = TypeUse.nonNull(sourceType, argSource)
+        def described = TypeUse.nonNull(sourceType, argSource)
         Unifier unifier = Spy(constructorArgs: [ctx])
         def argTemplate = PortType.concrete(TypeUse.nonNull(argType))
         def template = PortType.app(erasureElement, [argTemplate])
@@ -358,7 +365,7 @@ class UnifierSpec extends Specification {
         def result = unifier.unifyApp(template, source, bindings, 0, refusals)
 
         then:
-        1 * unifier.matchesErasure(template, source) >> true
+        1 * unifier.asTemplate(template, source) >> Optional.of(described)
         1 * unifier.unify(argTemplate, argSource, bindings, 1, refusals) >> true
         1 * unifier._
         0 * _
@@ -370,7 +377,7 @@ class UnifierSpec extends Specification {
     def 'unifyApp short-circuits on the first argument that fails to unify, never checking the rest'() {
         TypeElement erasureElement = Mock()
         def firstArgSource = TypeUse.nonNull(Mock(TypeMirror))
-        def source = TypeUse.nonNull(sourceType, firstArgSource, TypeUse.nonNull(Mock(TypeMirror)))
+        def described = TypeUse.nonNull(sourceType, firstArgSource, TypeUse.nonNull(Mock(TypeMirror)))
         Unifier unifier = Spy(constructorArgs: [ctx])
         def firstTemplate = PortType.variable(0)
         def secondTemplate = PortType.variable(1)
@@ -382,7 +389,7 @@ class UnifierSpec extends Specification {
         def result = unifier.unifyApp(template, source, bindings, 0, refusals)
 
         then:
-        1 * unifier.matchesErasure(template, source) >> true
+        1 * unifier.asTemplate(template, source) >> Optional.of(described)
         1 * unifier.unify(firstTemplate, firstArgSource, bindings, 1, refusals) >> false
         1 * unifier._
         0 * _

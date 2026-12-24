@@ -85,12 +85,18 @@ public final class NullnessCrossing implements ExpansionStrategy {
         return target.isNullable() || ctx.isOptional(target.getType()) || ctx.isStream(target.getType());
     }
 
+    // A raw type has no arguments, so there is nothing to compare.
+    @VisibleForTesting
+    boolean hasNoParts(final TypeUse source, final TypeUse demanded) {
+        return source.getArguments().isEmpty() || demanded.getArguments().isEmpty();
+    }
+
     // The types are equal for Java, and only the nullness of a type argument is different. It is reported if no
     // element mapping and no method solves the difference.
     @VisibleForTesting
     Optional<String> differentParts(
             final TypeUse source, final TypeUse demanded, final String target, final ResolveCtx ctx) {
-        if (demanded.getArguments().isEmpty()
+        if (hasNoParts(source, demanded)
                 || !ctx.isAssignable(source.getType(), demanded.getType())
                 || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
             return Optional.empty();

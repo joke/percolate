@@ -16,6 +16,8 @@ import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
+import static io.github.joke.percolate.spi.Widening.hidesElements;
+import static io.github.joke.percolate.spi.Widening.weight;
 
 /**
  * The single base a developer extends to declare a container in <b>one</b> class (design D5/D8). The author supplies a
@@ -142,8 +144,8 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     public final Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
         final var to = demand.target().withNullness(NON_NULL);
         final var specs = Stream.<OperationSpec>builder();
-        if (matches(to.getType(), ctx)) {
-            produceMyKind(to, ctx, specs);
+        if (isProducible(to, ctx)) {
+            produceMyKind(demand, to, ctx, specs);
         }
         if (isIntermediate(to.getType(), ctx)) {
             iterateInto(to, ctx, specs);
@@ -153,31 +155,58 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     }
 
     /**
-     * Projects an in-scope {@code source} of this container's kind to its intermediate ({@code Cont<X> →
+     * Projects an in-scope {@code source} of this container's kind, or of a subtype, to its intermediate ({@code Cont<X> →
      * Intermediate<X>}) for grounding-by-match only (design D8) — empty for any other source, and empty for a kind that
      * cannot be opened (no {@link #iterate}). The engine widens its match set with this so a generic intermediate-map
      * port grounds; the concrete intermediate is then produced by this container's own {@code iterate}.
      */
     @Override
     public final Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
-        if (iterate().isEmpty() || !matches(source.getType(), ctx)) {
+        if (iterate().isEmpty()) {
             return Stream.empty();
         }
-        return intermediateOf(element(source, ctx), ctx).stream();
+        return asMyKind(source, ctx)
+                .filter(this::hasElement)
+                .flatMap(container -> intermediateOf(element(container, ctx), ctx))
+                .stream();
     }
 
     @VisibleForTesting
-    protected void produceMyKind(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
+    protected boolean isProducible(final TypeUse target, final ResolveCtx ctx) {
+        return matches(target.getType(), ctx) && hasElement(target);
+    }
+
+    /** A raw type says nothing about its element, so there is nothing to map. */
+    @VisibleForTesting
+    protected boolean hasElement(final TypeUse container) {
+        return !container.getArguments().isEmpty();
+    }
+
+    /** {@code source} as a type of this container's kind: a class that implements {@code List<A>} is a {@code List<A>}. */
+    @VisibleForTesting
+    protected Optional<TypeUse> asMyKind(final TypeUse source, final ResolveCtx ctx) {
+        return matches(source.getType(), ctx)
+                ? Optional.of(source)
+                : kindErasure(ctx).flatMap(kind -> ctx.asSuper(source, kind));
+    }
+
+    @VisibleForTesting
+    protected void produceMyKind(
+            final ProduceDemand demand,
+            final TypeUse to,
+            final ResolveCtx ctx,
+            final Stream.Builder<OperationSpec> specs) {
         final var elementOut = element(to, ctx);
         collect(to, ctx).ifPresent(close -> intermediateOf(elementOut, ctx)
                 .ifPresent(intermediate -> specs.add(OperationSpec.of(
                         "collect", unary(close), CONTAINER, List.of(new Port(STREAM_ROLE, intermediate)), to))));
-        wrap().ifPresent(lift -> specs.add(OperationSpec.of(
-                "wrap",
-                unary(lift),
-                CONTAINER,
-                List.of(new Port(ELEMENT_ROLE, elementOut.withNullness(wrapNullness()))),
-                to)));
+        wrap().filter(lift -> !hidesElements(demand, elementOut, ctx))
+                .ifPresent(lift -> specs.add(OperationSpec.of(
+                        "wrap",
+                        unary(lift),
+                        CONTAINER + weight(demand, elementOut, ctx),
+                        List.of(new Port(ELEMENT_ROLE, elementOut.withNullness(wrapNullness()))),
+                        to)));
         mapPresence().ifPresent(map -> kindErasure(ctx)
                 .ifPresent(erasure -> addPresenceMap(map, erasure, elementOut, to, specs)));
     }

@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.lib.javapoet.ArrayTypeName
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.MapperContext
@@ -33,15 +34,18 @@ import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
 import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.ScopeCodegen
 import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.SourceVersion
+import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
@@ -134,17 +138,20 @@ class BuildMethodBodiesSpec extends Specification {
     def 'two chosen operations that use one element scope render two lambdas, each with its own variables'() {
         def graph = new MapperGraph()
         def element = FakeType.declared('Person')
+        def namesType = FakeType.declared('Names')
+        def viewsType = FakeType.declared('Views')
+        def idType = FakeType.declared('Id')
         def scope = new MethodScope(method)
         def list = value(scope, new SourceLocation(AccessPath.of('in')), FakeType.declared('List'))
-        def names = value(scope, step(), FakeType.declared('Names'))
-        def views = value(scope, step(), FakeType.declared('Views'))
+        def names = value(scope, step(), namesType)
+        def views = value(scope, step(), viewsType)
         def pair = value(scope, new TargetLocation(TargetPath.of('')), FakeType.declared('Pair'))
         def operations = [
                 mapping(graph, 'names', list, names, element, FakeType.declared('Name')),
                 mapping(graph, 'views', list, views, element, FakeType.declared('View'))]
         def results = operations.collect { graph.elementResultOf(it).get() }
         def person = value(results[0].scope, new ElementLocation(), element)
-        def id = value(results[0].scope, new SourceLocation(new AccessPath(['person', 'id'])), FakeType.declared('Id'))
+        def id = value(results[0].scope, new SourceLocation(new AccessPath(['person', 'id'])), idType)
         operation(graph, 'id', [person], id) { "${it[0]}.id()" }
         operation(graph, 'name', [id, id], asDelta(results[0])) { "new Name(${it.join(', ')})" }
         operation(graph, 'view', [id, id], asDelta(results[1])) { "new View(${it.join(', ')})" }
@@ -159,6 +166,10 @@ class BuildMethodBodiesSpec extends Specification {
         def result = engine(true).build(ctx)
 
         then:
+        2 * resolveCtx.isArray(element) >> false
+        1 * resolveCtx.isArray(namesType) >> false
+        1 * resolveCtx.isArray(viewsType) >> false
+        4 * resolveCtx.isArray(idType) >> false
         0 * _
 
         expect:
@@ -441,8 +452,8 @@ class WalkSpec extends Specification {
         1 * operation.ports >> [port0, port1]
         1 * graph.portSource(operation, 'a') >> Optional.of(source0)
         1 * graph.portSource(operation, 'b') >> Optional.of(source1)
-        1 * walk.renderOperand(source0) >> CodeBlock.of('x')
-        1 * walk.renderOperand(source1) >> CodeBlock.of('y')
+        1 * walk.renderArgument(operation, port0, source0) >> CodeBlock.of('x')
+        1 * walk.renderArgument(operation, port1, source1) >> CodeBlock.of('y')
         1 * operation.memberRequests >> []
         1 * operation.codegen >> codegen
         1 * codegen.render { IncomingValues values ->
@@ -529,7 +540,8 @@ class WalkSpec extends Specification {
         1 * elementInput.location >> new ElementLocation()
         2 * elementRoot.loc >> new ElementLocation()
         2 * elementRoot.scope >> child
-        3 * plan.chosenProducer(elementRoot) >> Optional.empty()
+        4 * plan.chosenProducer(elementRoot) >> Optional.empty()
+        1 * elementRoot.use >> TypeUse.nonNull(elementType)
         1 * operation.codegen >> codegen
         1 * codegen.weave(CodeBlock.of('in'), 'element', CodeBlock.of('$N', 'element')) >> rendered
         0 * _
@@ -725,7 +737,7 @@ class WalkSpec extends Specification {
         then:
         1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> []
-        1 * walk.renderInline(root) >> inline
+        1 * walk.renderResult(root) >> inline
         1 * walk._
         0 * _
 
@@ -745,7 +757,7 @@ class WalkSpec extends Specification {
         1 * walk.renderIfBodyCodegen(root) >> Optional.empty()
         1 * walk.hoistedInScope(root) >> [hoisted]
         1 * walk.emitLocal({ it != null }, hoisted) >> { CodeBlock.Builder builder, Value v -> builder.addStatement('var m = in') }
-        1 * walk.renderInline(root) >> CodeBlock.of('m')
+        1 * walk.renderResult(root) >> CodeBlock.of('m')
         1 * walk.block { it != null }
         1 * walk._
         0 * _
@@ -769,6 +781,182 @@ class WalkSpec extends Specification {
 
         expect:
         inStatement(result) == '{\n  return x;\n}'
+    }
+
+    // ---- renderResult / renderArgument: a cast where the compiler cannot find the type of a supertype ---------------
+
+    def 'renderResult casts the result of a lambda only if it has a subtype: #expected'() {
+        def walk = spyWalk()
+        Value root = Mock()
+
+        when:
+        def result = walk.renderResult(root)
+
+        then:
+        1 * walk.renderInline(root) >> CodeBlock.of('x')
+        1 * walk.hasSubtype(root) >> subtype
+        (subtype ? 1 : 0) * walk.localType(root) >> ClassName.get(Number)
+        1 * walk._
+        0 * _
+
+        expect:
+        result.toString() == expected
+
+        where:
+        subtype | expected
+        true    | '(java.lang.Number) x'
+        false   | 'x'
+    }
+
+    def 'hasSubtype compares the result type of a method: #expected'() {
+        def walk = spyWalk()
+        Value root = Mock()
+        Operation producer = Mock()
+        TypeMirror type = Mock()
+        TypeMirror returnType = Mock()
+        def candidate = new MethodCandidate(
+                new ResolvedMethod(Mock(ExecutableElement), returnType, [], []), Mock(Receiver))
+
+        when:
+        def result = walk.hasSubtype(root)
+
+        then:
+        1 * root.use >> TypeUse.nonNull(type)
+        1 * plan.chosenProducer(root) >> Optional.of(producer)
+        1 * producer.callTarget >> Optional.of(candidate)
+        1 * resolveCtx.isPrimitive(returnType) >> primitive
+        (primitive ? 0 : 1) * resolveCtx.isSameType(returnType, type) >> same
+        1 * walk._
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        primitive | same  | expected
+        false     | false | true
+        false     | true  | false
+        true      | false | false
+    }
+
+    def 'hasSubtype compares the source that an operation passes on'() {
+        def walk = spyWalk()
+        Value root = Mock()
+        Operation producer = Mock()
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+
+        when:
+        def result = walk.hasSubtype(root)
+
+        then:
+        1 * root.use >> TypeUse.nonNull(type)
+        1 * plan.chosenProducer(root) >> Optional.of(producer)
+        1 * producer.callTarget >> Optional.empty()
+        1 * walk.passedOn(producer, type) >> Optional.of(sourceType)
+        1 * resolveCtx.isPrimitive(sourceType) >> false
+        1 * resolveCtx.isSameType(sourceType, type) >> false
+        1 * walk._
+        0 * _
+
+        expect:
+        result
+    }
+
+    def 'hasSubtype is false for a leaf'() {
+        def walk = spyWalk()
+        Value root = Mock()
+
+        when:
+        def result = walk.hasSubtype(root)
+
+        then:
+        1 * root.use >> TypeUse.nonNull(Mock(TypeMirror))
+        1 * plan.chosenProducer(root) >> Optional.empty()
+        1 * walk._
+        0 * _
+
+        expect:
+        !result
+    }
+
+    def 'passedOn is the type of the source if the only port has the type of the result: #found'() {
+        def walk = spyWalk()
+        Operation producer = Mock()
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+        Value source = Mock()
+        def port = new Port('value', TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def result = walk.passedOn(producer, type)
+
+        then:
+        2 * producer.ports >> [port]
+        1 * resolveCtx.isArray(type) >> array
+        (array ? 0 : 1) * resolveCtx.isSameType(port.use.type, type) >> same
+        (found ? 1 : 0) * graph.portSource(producer, 'value') >> Optional.of(source)
+        (found ? 1 : 0) * source.use >> TypeUse.nonNull(sourceType)
+        1 * walk._
+        0 * _
+
+        expect:
+        result == (found ? Optional.of(sourceType) : Optional.empty())
+
+        where:
+        array | same  | found
+        false | true  | true
+        false | false | false
+        true  | true  | false
+    }
+
+    def 'passedOn is empty for an operation with more than one port'() {
+        def walk = spyWalk()
+        Operation producer = Mock()
+        def ports = [new Port('a', TypeUse.nonNull(Mock(TypeMirror))), new Port('b', TypeUse.nonNull(Mock(TypeMirror)))]
+
+        when:
+        def result = walk.passedOn(producer, Mock(TypeMirror))
+
+        then:
+        3 * producer.ports >> ports
+        1 * walk._
+        0 * _
+
+        expect:
+        result.empty
+    }
+
+    def 'renderArgument casts an array of a subtype, but not for a method of the author: #expected'() {
+        def walk = spyWalk()
+        Operation operation = Mock()
+        Value source = Mock()
+        TypeMirror type = Mock()
+        TypeMirror sourceType = Mock()
+        def port = new Port('value', TypeUse.nonNull(type))
+
+        when:
+        def result = walk.renderArgument(operation, port, source)
+
+        then:
+        1 * walk.renderOperand(source) >> CodeBlock.of('x')
+        1 * operation.callTarget >> Optional.ofNullable(target)
+        (target ? 0 : 1) * resolveCtx.isArray(type) >> array
+        (array && !target ? 1 : 0) * source.use >> TypeUse.nonNull(sourceType)
+        (array && !target ? 1 : 0) * resolveCtx.isSameType(sourceType, type) >> same
+        (expected == 'x' ? 0 : 1) * typeNameRenderer.render(type) >> ArrayTypeName.of(Number)
+        1 * walk._
+        0 * _
+
+        expect:
+        result.toString() == expected
+
+        where:
+        target                                             | array | same  | expected
+        null                                               | true  | false | '(java.lang.Number[]) x'
+        null                                               | true  | true  | 'x'
+        null                                               | false | false | 'x'
+        new MethodCandidate(Mock(ResolvedMethod), Mock(Receiver)) | true  | false | 'x'
     }
 
     // ---- collectHoisted / hoistedInScope: post-order traversal over the plan's port sources -----------------------

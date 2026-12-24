@@ -205,6 +205,21 @@ class NullnessCrossingSpec extends Specification {
         false      | false | 0     | false
     }
 
+    def 'a type without arguments has no parts to compare'() {
+        def raw = TypeUse.nonNull(Mock(TypeMirror))
+        def described = TypeUse.nonNull(Mock(TypeMirror), raw)
+
+        when:
+        def answers = [[raw, raw], [raw, described], [described, raw], [described, described]]
+                .collect { source, demanded -> new NullnessCrossing().hasNoParts(source, demanded) }
+
+        then:
+        0 * _
+
+        expect:
+        answers == [true, true, true, false]
+    }
+
     def 'the message for a source that can be #absent names the target and the solutions'() {
         when:
         def message = crossing.message("the target 'name' in map(X)", isNullable, isElement)
