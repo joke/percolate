@@ -181,7 +181,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
 
     def 'endlessCalls attributes a call in an element scope to the method that owns it'() {
         def owner = root(mapping(first, leaf()))
-        call(owner.childScope.get(), second, new ElementLocation())
+        call(graph.elementResultOf(owner).get().scope, second, new ElementLocation())
         root(operation(second, port(), leaf()))
 
         when:
@@ -196,10 +196,10 @@ class ValidateMethodCyclesStageSpec extends Specification {
 
     def 'methodScope climbs nested element scopes to the method'() {
         def outer = mapping(first, leaf())
-        def inner = mapping(outer.childScope.get(), new ElementLocation())
+        def inner = mapping(graph.elementResultOf(outer).get().scope, new ElementLocation())
 
         when:
-        def scope = stage.methodScope(inner.childScope.get())
+        def scope = stage.methodScope(graph.elementResultOf(inner).get().scope)
 
         then:
         0 * _
@@ -286,7 +286,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
     def 'an element is a part of the source when its owner reads an accessor'() {
         operation(first, port(), leaf(), part())
         def owner = root(mapping(first, part()))
-        def candidate = call(owner.childScope.get(), second, new ElementLocation())
+        def candidate = call(graph.elementResultOf(owner).get().scope, second, new ElementLocation())
 
         when:
         def reads = stage.readsPart(graph, ExtractedPlan.extract(graph), candidate)

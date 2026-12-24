@@ -109,7 +109,7 @@ class BipartiteGraphSpec extends Specification {
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
         final var value = graph.outputOf(op).get()
-        final var child = op.childScope.get()
+        final var child = graph.elementResultOf(op).get().scope
 
         when:
         final var first = [value.id(), op.id(), child.encode(), method.encode()]
@@ -219,35 +219,62 @@ class BipartiteGraphSpec extends Specification {
         outputShared
     }
 
-    // ---- Scope invariant (design D7) -----------------------------------------------------------
+    // ---- Scope invariant (design D2 of change share-element-scopes) --------------------------------------------
 
-    def 'a Dep that would cross a scope boundary is rejected'() {
-        final var other = new HarnessScope('other()')
-        final var crossing = new AddOperation('cross', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
-                        new AddValue(other, new SourceLocation(AccessPath.of('p')), STRING, Nullability.NON_NULL))],
-                target('out', STRING), Optional.empty(), [] as Set, [], Optional.empty())
+    def 'an element edge goes from a scope to an operation in its direct parent'() {
+        final var op = graph.apply(constructor('out', []))
+        final var element = elementOf(scope)
 
         when:
-        graph.apply(crossing)
+        graph.addDep(element, op, Dep.element())
 
         then:
-        thrown(IllegalStateException)
         0 * _
+
+        expect:
+        graph.elementResultOf(op).get().is(element)
     }
 
-    def 'a scope-owning Operation mints its child return-root eagerly and declares its element input lazily'() {
+    def '#what is rejected, because it crosses a scope boundary'() {
+        final var op = graph.apply(constructor('out', []))
+        final var nested = graph.apply(new AddOperation('nested', Stub(Codegen), 1, false, [],
+                new AddValue(childOf(scope), new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
+                Optional.empty(), [] as Set, [], Optional.empty()))
+        final var vertices = [
+                operation: op, output: graph.outputOf(op).get(), nestedOperation: nested,
+                element  : elementOf(scope), deeper: elementOf(childOf(scope)), sameLevel: graph.apply(leaf('p', STRING))]
+
+        when:
+        graph.addDep(vertices[from], vertices[to], dep)
+
+        then:
+        final var error = thrown(IllegalStateException)
+        0 * _
+
+        expect:
+        error.message.contains(vertices[from].id())
+
+        where:
+        what                                     | from              | to                | dep
+        'a port edge out of a child scope'       | 'element'         | 'operation'       | Dep.port('p')
+        'an output edge out of a child scope'    | 'nestedOperation' | 'output'          | Dep.output()
+        'an element edge into a child scope'     | 'sameLevel'       | 'nestedOperation' | Dep.element()
+        'an element edge that skips a level'     | 'deeper'          | 'operation'       | Dep.element()
+        'an element edge in one scope'           | 'sameLevel'       | 'operation'       | Dep.element()
+        'an element edge to a value'             | 'element'         | 'output'          | Dep.element()
+        'an element edge from an operation'      | 'nestedOperation' | 'operation'       | Dep.element()
+    }
+
+    def 'an element mapping mints the result for each element eagerly and declares its element input lazily'() {
         final var decl = new ChildScopeDecl(
                 INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
                 [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
-        final var child = op.childScope.get()
+        final var result = graph.elementResultOf(op).get()
+        final var child = result.scope
 
         when:
-        final var present = op.childScope.present
-        final var rootType = child.returnRoot.type
-        final var rootInChild = child.returnRoot.scope.is(child)
         final var elementType = child.elementInput.type
         final var elementNullness = child.elementInput.nullness
         final var elementAtLocation = child.elementInput.location instanceof ElementLocation
@@ -260,9 +287,8 @@ class BipartiteGraphSpec extends Specification {
         // (type INTEGER at an ElementLocation), not minted as a Value; no element param-root Value exists
         // until a port reuses it
         expect:
-        present
-        rootType == STRING
-        rootInChild
+        result.type == STRING
+        child.parent().get().is(scope)
         elementType == INTEGER
         elementNullness == Nullability.NON_NULL
         elementAtLocation
@@ -348,26 +374,7 @@ class BipartiteGraphSpec extends Specification {
         other
     }
 
-    def 'an uninitialised child scope rejects access to its roots until the owning Operation lands'() {
-        final var op = new Operation(0, 'map', Stub(Codegen), 1, false, [], scope, true, [] as Set, [], Optional.empty())
-        final var child = op.childScope.get()
-
-        when:
-        child.returnRoot
-
-        then:
-        thrown(NullPointerException)
-        0 * _
-
-        when:
-        child.elementInput
-
-        then:
-        thrown(NullPointerException)
-        0 * _
-    }
-
-    def 'a child with the binding of its owner demands its root at the owner target, on an element for the #what source'() {
+    def 'the result of a null-safe mapping is at the declared target, on an element for the #what source'() {
         final var decl = new ChildScopeDecl(
                 INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, true)
         final var source = new AddValue(scope, new SourceLocation(new AccessPath(path)), INTEGER, Nullability.NULLABLE)
@@ -378,37 +385,22 @@ class BipartiteGraphSpec extends Specification {
         final var op = graph.apply(new AddOperation('nullSafe', Stub(Codegen), 1, false,
                 [new PortBinding(new Port('source', INTEGER, Nullability.NULLABLE), source)],
                 new AddValue(scope, step, STRING, Nullability.NON_NULL), Optional.of(decl), [] as Set, [], Optional.empty()))
-        final var child = op.childScope.get()
+        final var result = graph.elementResultOf(op).get()
+        final var child = result.scope
 
         then:
         0 * _
 
         expect:
-        child.returnRoot.loc == new TargetLocation(TargetPath.of('out'))
+        result.loc == new TargetLocation(TargetPath.of('out'))
         child.elementInput.location == new ElementLocation(name)
         child.elementInput.name == name
-        child.ownerSource.get().is(source)
+        child.nullSafeSource.get().is(source)
 
         where:
         what        | path       | name
         'parameter' | ['u']      | 'u'
         'deeper'    | ['u', 'a'] | '<element>'
-    }
-
-    def 'initialising an already-landed child scope a second time is rejected'() {
-        final var decl = new ChildScopeDecl(
-                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
-        final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
-                [port('src', LIST_OF_INT)],
-                target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
-        final var child = op.childScope.get()
-
-        when: 're-initialising with the roots already minted at landing time'
-        child.initialise(child.returnRoot, child.elementInput, null)
-
-        then:
-        thrown(IllegalStateException)
-        0 * _
     }
 
     // ---- helpers --------------------------------------------------------------------------------
@@ -419,6 +411,14 @@ class BipartiteGraphSpec extends Specification {
 
     private static GraphVertex outputOf(final Graph<GraphVertex, Dep> view, final Operation op) {
         view.getEdgeTarget(view.outgoingEdgesOf(op).first())
+    }
+
+    private Value elementOf(final Scope parent) {
+        graph.valueFor(childOf(parent), new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL)
+    }
+
+    private Scope childOf(final Scope parentScope) {
+        new ChildScope(parentScope, TargetPath.of(''), null, Optional.empty(), parentScope.encode() + '::elem')
     }
 
     private AddValue leaf(final String slot, final TypeMirror type) {

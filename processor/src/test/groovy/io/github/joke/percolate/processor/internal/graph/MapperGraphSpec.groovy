@@ -108,7 +108,7 @@ class MapperGraphSpec extends Specification {
         0 * _
 
         expect:
-        inputs == [[fed, fed], [fed, mapping.childScope.get().returnRoot]]
+        inputs == [[fed, fed], [fed, graph.elementResultOf(mapping).get()]]
     }
 
     def 'consumersOf are the operations that a value feeds, each one time'() {
@@ -127,22 +127,35 @@ class MapperGraphSpec extends Specification {
         consumers.size() == 2
     }
 
-    def 'the return root of a child scope is consumed by the operation that owns the scope'() {
-        def owner = land(childScope: Optional.of(
+    def 'the result for each element is consumed by its operation, but it is not a port source'() {
+        def mapping = land(childScope: Optional.of(
                 new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)))
-        def childRoot = owner.childScope.get().returnRoot
-        def element = graph.valueFor(owner.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
+        def result = graph.elementResultOf(mapping).get()
+        def element = graph.valueFor(result.scope, new ElementLocation(), STRING, Nullability.NON_NULL)
 
         when:
-        def consumers = [childRoot, element, graph.outputOf(owner).get()].collect { graph.consumersOf(it).toList() }
-        def owners = [childRoot, element, graph.outputOf(owner).get()].collect { graph.ownerOf(it) }
+        def consumers = [result, element, graph.outputOf(mapping).get()].collect { graph.consumersOf(it).toList() }
 
         then:
         0 * _
 
         expect:
-        consumers == [[owner], [], []]
-        owners == [Optional.of(owner), Optional.empty(), Optional.empty()]
+        consumers == [[mapping], [], []]
+        !graph.portSourcesOf(mapping).toList().contains(result)
+        result.scope instanceof ChildScope
+    }
+
+    def 'an operation that maps no element has no result for one'() {
+        def plain = land()
+
+        when:
+        def result = graph.elementResultOf(plain)
+
+        then:
+        0 * _
+
+        expect:
+        result.empty
     }
 
     private Operation land(final Map<String, Object> change = [:]) {

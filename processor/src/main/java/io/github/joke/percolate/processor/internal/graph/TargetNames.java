@@ -1,15 +1,13 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import java.util.Optional;
-import lombok.RequiredArgsConstructor;
+import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 // The words that an error uses for a value: the target as the author wrote it, and the mapper method. The position of a
 // transient error is the mapper type, thus the text must name both.
-@RequiredArgsConstructor
+@NoArgsConstructor
 public final class TargetNames {
-
-    private final MapperGraph graph;
 
     // For example: the target 'name' in map(examples.User).
     public String describe(final Value value) {
@@ -30,32 +28,31 @@ public final class TargetNames {
 
     @VisibleForTesting
     String place(final Value value) {
-        return value.getScope() instanceof ChildScope
-                ? childPlace((ChildScope) value.getScope())
-                : locationPlace(value);
+        if (value.getScope() instanceof ChildScope) {
+            return childPlace((ChildScope) value.getScope());
+        }
+        return value.getLoc() instanceof TargetLocation
+                ? targetPlace(((TargetLocation) value.getLoc()).getPath())
+                : "the source '" + value.getLoc().slotName() + "'";
     }
 
-    // A value in a child scope is an element of the target that the owner makes, unless the child has the binding of
-    // the owner.
+    // A value in a child scope is an element of the target of that scope, or the target itself in a null-safe mapping.
     @VisibleForTesting
     String childPlace(final ChildScope child) {
-        final var owner = place(graph.outputOf(child.getOwner()).orElseThrow());
-        return child.getOwnerSource().isPresent() ? owner : "an element of " + owner;
+        final var parent = child.parent().orElseThrow();
+        final var target =
+                parent instanceof ChildScope ? childPlace((ChildScope) parent) : targetPlace(child.getTarget());
+        return child.getNullSafeSource().isPresent() ? target : "an element of " + target;
     }
 
     @VisibleForTesting
-    String locationPlace(final Value value) {
-        if (!(value.getLoc() instanceof TargetLocation)) {
-            return "the source '" + value.getLoc().slotName() + "'";
-        }
-        final var path = ((TargetLocation) value.getLoc()).getPath().declared().toString();
-        return path.isEmpty() ? "the return value" : "the target '" + path + "'";
+    String targetPlace(final TargetPath path) {
+        final var declared = path.declared().toString();
+        return declared.isEmpty() ? "the return value" : "the target '" + declared + "'";
     }
 
     @VisibleForTesting
     Scope methodScope(final Scope scope) {
-        return scope instanceof ChildScope
-                ? methodScope(((ChildScope) scope).getOwner().getScope())
-                : scope;
+        return scope instanceof ChildScope ? methodScope(scope.parent().orElseThrow()) : scope;
     }
 }

@@ -427,21 +427,19 @@ class WalkSpec extends Specification {
         def rendered = CodeBlock.of('in.map(element -> element)')
 
         when:
-        def result = walk.renderContainerMapping(operation)
+        def result = walk.renderContainerMapping(operation, elementRoot)
 
         then:
         1 * operation.ports >> [sourcePort]
         1 * graph.portSource(operation, 'src') >> Optional.of(sourceValue)
         1 * hoist.isHoisted(sourceValue) >> true
         1 * hoist.reference(sourceValue) >> CodeBlock.of('in')
-        1 * operation.childScope >> Optional.of(child)
         2 * child.elementInput >> elementInput
         1 * elementInput.type >> elementType
         1 * hoist.lambdaName(elementType) >> 'element'
         1 * elementInput.location >> new ElementLocation()
         2 * elementRoot.loc >> new ElementLocation()
-        1 * elementRoot.scope >> child
-        1 * child.returnRoot >> elementRoot
+        2 * elementRoot.scope >> child
         3 * plan.chosenProducer(elementRoot) >> Optional.empty()
         1 * operation.codegen >> codegen
         1 * codegen.weave(CodeBlock.of('in'), 'element', CodeBlock.of('$N', 'element')) >> rendered
@@ -520,7 +518,7 @@ class WalkSpec extends Specification {
 
         then:
         1 * plan.chosenProducer(value) >> Optional.of(operation)
-        1 * operation.childScope >> Optional.empty()
+        1 * graph.elementResultOf(operation) >> Optional.empty()
         1 * walk.renderPlain(operation) >> rendered
         1 * walk._
         0 * _
@@ -529,11 +527,11 @@ class WalkSpec extends Specification {
         result.is(rendered)
     }
 
-    def 'renderInline dispatches a scope-owning producer to renderContainerMapping'() {
+    def 'renderInline dispatches an element mapping to renderContainerMapping'() {
         def walk = spyWalk()
         Value value = Mock()
         Operation operation = Mock()
-        ChildScope childScope = Mock()
+        Value elementResult = Mock()
         def rendered = CodeBlock.of('x.map(y -> y)')
 
         when:
@@ -541,8 +539,8 @@ class WalkSpec extends Specification {
 
         then:
         1 * plan.chosenProducer(value) >> Optional.of(operation)
-        1 * operation.childScope >> Optional.of(childScope)
-        1 * walk.renderContainerMapping(operation) >> rendered
+        1 * graph.elementResultOf(operation) >> Optional.of(elementResult)
+        1 * walk.renderContainerMapping(operation, elementResult) >> rendered
         1 * walk._
         0 * _
 

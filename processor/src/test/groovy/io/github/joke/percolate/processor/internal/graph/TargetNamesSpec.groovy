@@ -22,7 +22,7 @@ class TargetNamesSpec extends Specification {
     MethodScope scope = new MethodScope(FakeElements.resolved(FakeElements.method('map', type)))
 
     @Subject
-    TargetNames names = new TargetNames(graph)
+    TargetNames names = new TargetNames()
 
     def 'the place of #location is "#expected"'() {
         def value = graph.valueFor(scope, location, type, Nullability.NON_NULL)
@@ -45,8 +45,8 @@ class TargetNamesSpec extends Specification {
         new SourceLocation(new AccessPath(['p', 'zip']))              | "the source 'zip'"
     }
 
-    def 'an element is described with the target of its owner and the method'() {
-        def element = mapping(target('names'), false).childScope.get().returnRoot
+    def 'an element is described with the target of its scope and the method'() {
+        def element = mapping(target('names'), false)
 
         when:
         def description = names.describe(element)
@@ -58,8 +58,8 @@ class TargetNamesSpec extends Specification {
         description == "an element of the target 'names' in ${scope.encode()}"
     }
 
-    def 'a value in a child with the binding of its owner is described as the target of the owner'() {
-        def value = mapping(target('names'), true).childScope.get().returnRoot
+    def 'the value of a null-safe mapping is described as the target itself'() {
+        def value = mapping(target('names'), true)
 
         when:
         def description = names.describe(value)
@@ -69,6 +69,19 @@ class TargetNamesSpec extends Specification {
 
         expect:
         description == "the target 'names' in ${scope.encode()}"
+    }
+
+    def 'a nested element is described with each level'() {
+        def inner = mapping(mapping(target('names'), false), false)
+
+        when:
+        def description = names.describe(inner)
+
+        then:
+        0 * _
+
+        expect:
+        description == "an element of an element of the target 'names' in ${scope.encode()}"
     }
 
     def 'the return value and a member are declared, also with no operation that uses them'() {
@@ -100,7 +113,7 @@ class TargetNamesSpec extends Specification {
     }
 
     def 'an element of a container is declared'() {
-        def element = mapping(target('names'), false).childScope.get().returnRoot
+        def element = mapping(target('names'), false)
 
         when:
         def declared = names.declaredTarget(element)
@@ -120,11 +133,13 @@ class TargetNamesSpec extends Specification {
         new AddValue(value.scope, value.loc, value.type, value.nullness)
     }
 
-    private Operation mapping(final Value output, final boolean ownerBinding) {
+    // The result for each element of a mapping that makes output.
+    private Value mapping(final Value output, final boolean ownerBinding) {
         def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL, ownerBinding)
-        def source = add(graph.valueFor(scope, new SourceLocation(AccessPath.of('p')), type, Nullability.NON_NULL))
+        def source = add(graph.valueFor(output.scope, new SourceLocation(AccessPath.of('p')), type, Nullability.NON_NULL))
         def port = new PortBinding(Port.byType('source', type, Nullability.NON_NULL), source)
-        graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port], add(output), Optional.of(child),
-                [] as Set, [], Optional.empty()))
+        def operation = graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port], add(output),
+                Optional.of(child), [] as Set, [], Optional.empty()))
+        graph.elementResultOf(operation).get()
     }
 }

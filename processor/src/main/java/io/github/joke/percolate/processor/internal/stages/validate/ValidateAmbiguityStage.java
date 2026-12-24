@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Ambiguity;
-import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Operation;
 import io.github.joke.percolate.processor.internal.graph.TargetNames;
 import io.github.joke.percolate.processor.internal.stages.Stage;
@@ -30,15 +29,15 @@ public final class ValidateAmbiguityStage implements Stage {
             return;
         }
         plan.ambiguities().stream()
-                .map(ambiguity -> message(plan.getGraph(), ambiguity))
+                .map(this::message)
                 .distinct()
                 .forEach(message -> ctx.report(error(none(), message)));
     }
 
     @VisibleForTesting
-    String message(final MapperGraph graph, final Ambiguity ambiguity) {
+    String message(final Ambiguity ambiguity) {
         final var value = ambiguity.getValue();
-        return "ambiguous conversion to " + value.getType() + " for " + new TargetNames(graph).describe(value) + ": "
+        return "ambiguous conversion to " + value.getType() + " for " + new TargetNames().describe(value) + ": "
                 + ambiguity.getProducers().stream().map(this::route).sorted().collect(joining(" and "))
                 + " have the same cost. Remove one of them, or add a method that does the whole conversion in one step";
     }

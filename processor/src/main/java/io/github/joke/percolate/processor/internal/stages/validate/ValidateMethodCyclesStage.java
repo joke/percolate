@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jgrapht.Graph;
@@ -81,9 +82,7 @@ public final class ValidateMethodCyclesStage implements Stage {
 
     @VisibleForTesting
     Scope methodScope(final Scope scope) {
-        return scope instanceof ChildScope
-                ? methodScope(((ChildScope) scope).getOwner().getScope())
-                : scope;
+        return scope instanceof ChildScope ? methodScope(scope.parent().orElseThrow()) : scope;
     }
 
     // Whether an argument of operation comes from an accessor. An ambient value does not control the recursion, and a
@@ -97,18 +96,28 @@ public final class ValidateMethodCyclesStage implements Stage {
                 .anyMatch(source -> isPart(graph, plan, source));
     }
 
-    // Whether value comes from an accessor. An element is as large as the source of the operation that owns its scope.
+    // Whether value comes from an accessor. An element is as large as the source of the
+    // operations that map it.
     @VisibleForTesting
     boolean isPart(final MapperGraph graph, final ExtractedPlan plan, final Value value) {
         if (value.getLoc().role() == ACCESS) {
             return true;
         }
         if (value.getLoc().role() == LEAF) {
-            return value.getScope() instanceof ChildScope
-                    && readsPart(graph, plan, ((ChildScope) value.getScope()).getOwner());
+            return elementMappings(graph, plan, value.getScope())
+                    .anyMatch(operation -> readsPart(graph, plan, operation));
         }
         return plan.chosenProducer(value)
                 .filter(producer -> readsPart(graph, plan, producer))
                 .isPresent();
+    }
+
+    // The operations of the plan whose result for each element is in scope. A method scope has none.
+    @VisibleForTesting
+    Stream<Operation> elementMappings(final MapperGraph graph, final ExtractedPlan plan, final Scope scope) {
+        return graph.operations().filter(plan::contains).filter(operation -> graph.elementResultOf(operation)
+                .map(Value::getScope)
+                .filter(scope::equals)
+                .isPresent());
     }
 }

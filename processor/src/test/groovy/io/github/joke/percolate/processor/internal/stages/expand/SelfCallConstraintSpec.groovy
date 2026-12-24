@@ -403,7 +403,7 @@ class SelfCallConstraintSpec extends Specification {
         same
     }
 
-    // ---- sourceLocation: an element with the binding of its owner stands for the source of that owner ------------
+    // ---- sourceLocation: the element of a null-safe mapping stands for its source ------------
 
     def 'an element that stands for the whole parameter is refused like the parameter'() {
         def method = abstractMethod('dto')
@@ -419,7 +419,7 @@ class SelfCallConstraintSpec extends Specification {
 
         then:
         1 * child.elementInput >> input(element)
-        1 * child.ownerSource >> Optional.of(
+        1 * child.nullSafeSource >> Optional.of(
                 new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
         1 * ctx.isSameType(returnType, returnType) >> true
         1 * ctx.isSameType(paramType, paramType) >> true
@@ -438,7 +438,7 @@ class SelfCallConstraintSpec extends Specification {
 
         then:
         1 * child.elementInput >> input(element)
-        1 * child.ownerSource >> Optional.empty()
+        1 * child.nullSafeSource >> Optional.empty()
         0 * _
 
         expect:
@@ -457,7 +457,7 @@ class SelfCallConstraintSpec extends Specification {
         1 * inner.elementInput >> input(new ElementLocation('<element>'))
         1 * inner.parent() >> Optional.of(outer)
         1 * outer.elementInput >> input(element)
-        1 * outer.ownerSource >> Optional.of(
+        1 * outer.nullSafeSource >> Optional.of(
                 new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
         0 * _
 

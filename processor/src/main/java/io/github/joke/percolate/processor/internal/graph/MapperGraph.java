@@ -17,8 +17,8 @@ import org.jgrapht.Graph;
 import org.jgrapht.graph.AsUnmodifiableGraph;
 import org.jgrapht.graph.DirectedMultigraph;
 import org.jgrapht.graph.MaskSubgraph;
-import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.processor.internal.graph.Dep.element;
 import static io.github.joke.percolate.processor.internal.graph.Dep.port;
 import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static io.github.joke.percolate.processor.internal.graph.Visibility.LOCAL;
@@ -78,8 +78,8 @@ public final class MapperGraph {
     }
 
     // Applies an AddOperation atomically: the Operation vertex, its output Dep into the produced Value, and one
-    // port edge per declared port — each feeding Value resolved through the AddValue rule. A scope-owning
-    // Operation's ChildScope is initialised with it (return-root minted, element input declared). A second landing of
+    // port edge per declared port — each feeding Value resolved through the AddValue rule. An Operation that maps an
+    // element also gets an element edge from the result in its child scope. A second landing of
     // the same operation over the same sources returns the first one, so a repeated accessor is no ambiguity.
     // Applier-only during expansion.
     public Operation apply(final AddOperation delta) {
@@ -109,61 +109,67 @@ public final class MapperGraph {
                 delta.isPartial(),
                 ports,
                 output.getScope(),
-                delta.getChildScope().isPresent(),
                 delta.getConsumed(),
                 delta.getMemberRequests(),
                 delta.getCallTarget());
         bipartite.addVertex(operation);
-        delta.getChildScope().ifPresent(decl -> initChildScope(operation, decl, delta));
         addDep(operation, output, Dep.output());
         range(0, ports.size())
                 .forEach(
                         i -> addDep(sources.get(i), operation, port(ports.get(i).getName())));
+        delta.getChildScope().ifPresent(decl -> addDep(elementResult(operation, decl, delta), operation, element()));
         return operation;
     }
 
-    // Initialises a freshly-landed scope-owning Operation's ChildScope: mints the return-root Value eagerly (the
-    // child plan's demand) and records the element InputDecl. The element's LEAF Value is not minted here — it is
-    // materialised lazily only if the child plan sources from it. A child with the binding of its owner demands its
-    // return root at the target path of the owner's output, so that the declared bindings of that target apply to it.
+    // The result that operation needs for each element: the demand of the child plan, minted with the operation. The
+    // LEAF
+    // Value of the element is not minted here, but materialised if the child plan sources from it. The result of a
+    // null-safe mapping is at the target of the operation, so that the declared bindings of that target apply to it.
     @VisibleForTesting
-    void initChildScope(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
-        final var child = operation.getChildScope().orElseThrow();
-        final var ownerSource = decl.isOwnerBinding() ? delta.getPorts().get(0).getSource() : null;
-        final var rootLocation =
-                new TargetLocation(decl.isOwnerBinding() ? targetPath(delta.getOutput()) : TargetPath.of(""));
-        final var element = elementLocation(ownerSource);
-        final var returnRoot = valueFor(child, rootLocation, decl.getElementOut(), decl.getElementOutNullness());
-        final var elementInput =
-                new InputDecl(element, decl.getElementIn(), decl.getElementInNullness(), element.slotName(), LOCAL);
-        child.initialise(returnRoot, elementInput, ownerSource);
+    Value elementResult(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
+        final var child = childScope(operation, decl, delta);
+        final var location = new TargetLocation(decl.isOwnerBinding() ? child.getTarget() : TargetPath.of(""));
+        return valueFor(child, location, decl.getElementOut(), decl.getElementOutNullness());
     }
 
     @VisibleForTesting
-    TargetPath targetPath(final AddValue target) {
-        return ((TargetLocation) target.getLocation()).getPath();
+    ChildScope childScope(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
+        final var source = Optional.of(delta.getPorts())
+                .filter(ports -> decl.isOwnerBinding())
+                .map(ports -> ports.get(0).getSource());
+        final var location =
+                source.map(AddValue::getLocation).map(this::nullSafeElement).orElseGet(ElementLocation::new);
+        final var element =
+                new InputDecl(location, decl.getElementIn(), decl.getElementInNullness(), location.slotName(), LOCAL);
+        final var target = ((TargetLocation) delta.getOutput().getLocation()).getPath();
+        return new ChildScope(operation.getScope(), target, element, source, operation.id() + "::elem");
     }
 
-    @VisibleForTesting
-    ElementLocation elementLocation(final @Nullable AddValue ownerSource) {
-        return ownerSource == null ? new ElementLocation() : ownerElement(ownerSource.getLocation());
-    }
-
-    // The element that stands for the source of the owner. A parameter keeps its name, so that a source path still
+    // The element that stands for the source of a null-safe mapping. A parameter keeps its name, so that a source path
+    // still
     // starts at it; a deeper source gets a name that no path can use.
     @VisibleForTesting
-    ElementLocation ownerElement(final Location source) {
+    ElementLocation nullSafeElement(final Location source) {
         return source.role() == LEAF ? new ElementLocation(source.slotName()) : new ElementLocation("<element>");
     }
 
-    // The single dependency-edge mutation site: enforces the no-Dep-crosses-scope invariant.
+    // The single dependency-edge mutation site. An edge stays in one scope, except the element edge, which goes from
+    // the
+    // result in a scope to an operation in its direct parent.
     @VisibleForTesting
     void addDep(final GraphVertex from, final GraphVertex to, final Dep dep) {
-        if (!from.getScope().equals(to.getScope())) {
-            throw new IllegalStateException(
-                    "Dep edge must not cross a scope boundary: " + from.id() + " -> " + to.id());
+        if (!(dep.isElementEdge() ? isElementOf(from, to) : from.getScope().equals(to.getScope()))) {
+            throw new IllegalStateException("Dep edge must not cross a scope boundary, except an element edge to the"
+                    + " direct parent scope: " + from.id() + " -> " + to.id());
         }
         bipartite.addEdge(from, to, dep);
+    }
+
+    @VisibleForTesting
+    boolean isElementOf(final GraphVertex from, final GraphVertex to) {
+        return from instanceof Value
+                && to instanceof Operation
+                && from.getScope().parent().filter(to.getScope()::equals).isPresent();
     }
 
     // ---- Queries (read-only) ----------------------------------------------------------------------------------
@@ -185,9 +191,19 @@ public final class MapperGraph {
                 .map(Optional::get);
     }
 
-    // The Values that operation needs: its port sources, and the result of its child scope.
+    // The Values that operation needs: its port sources, and the result for each element.
     public Stream<Value> inputsOf(final Operation operation) {
-        return concat(portSourcesOf(operation), operation.getChildScope().map(ChildScope::getReturnRoot).stream());
+        return concat(portSourcesOf(operation), elementResultOf(operation).stream());
+    }
+
+    // The result that operation needs for each element, in the child scope of that element. Empty for an operation that
+    // maps no element. It is not a port source.
+    public Optional<Value> elementResultOf(final Operation operation) {
+        return bipartite.incomingEdgesOf(operation).stream()
+                .filter(Dep::isElementEdge)
+                .map(bipartite::getEdgeSource)
+                .map(Value.class::cast)
+                .findFirst();
     }
 
     // The Value feeding operation's named port, or empty when no such port edge exists.
@@ -210,24 +226,12 @@ public final class MapperGraph {
                 .findFirst();
     }
 
-    // The Operations that need value: those with a port that it feeds, and the owner of the child scope whose return
-    // root it is.
+    // The Operations that need value: with a port that it feeds, or as the result for each element.
     public Stream<Operation> consumersOf(final Value value) {
-        final var fed = bipartite.outgoingEdgesOf(value).stream()
+        return bipartite.outgoingEdgesOf(value).stream()
                 .map(bipartite::getEdgeTarget)
-                .filter(Operation.class::isInstance)
-                .map(Operation.class::cast);
-        return concat(fed, ownerOf(value).stream()).distinct();
-    }
-
-    // The scope-owning Operation whose result per element is value.
-    @VisibleForTesting
-    Optional<Operation> ownerOf(final Value value) {
-        return Optional.of(value.getScope())
-                .filter(ChildScope.class::isInstance)
-                .map(ChildScope.class::cast)
-                .filter(child -> child.getReturnRoot().equals(value))
-                .map(ChildScope::getOwner);
+                .map(Operation.class::cast)
+                .distinct();
     }
 
     // All Values living directly in scope, deterministically ordered.

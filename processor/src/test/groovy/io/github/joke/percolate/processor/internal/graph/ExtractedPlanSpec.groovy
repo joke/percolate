@@ -124,9 +124,9 @@ class ExtractedPlanSpec extends Specification {
         final var shared = intermediate('shared', STRING, 1, [param])
         produce(shared, 1, [param])
         final var mapping = scopeOwner(target('mapped'), 2, shared)
-        final var childRoot = mapping.childScope.get().returnRoot
+        final var childRoot = graph.elementResultOf(mapping).get()
         final var element = graph.valueFor(
-                mapping.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
+                graph.elementResultOf(mapping).get().scope, new ElementLocation(), STRING, Nullability.NON_NULL)
         2.times { produce(childRoot, 5, [element]) }
         produce(root, 0, [shared, target('mapped'), shared])
 
@@ -373,12 +373,12 @@ class ExtractedPlanSpec extends Specification {
         plan.cost(root) == Cost.finite(0, 7.0, 0)
     }
 
-    def 'the cost and the plan of an operation contain its child scope'() {
+    def 'the cost and the plan of an operation contain the result of its element edge'() {
         final var param = source('p', STRING)
         final var mapping = scopeOwner(root, 2, param)
         final var element = graph.valueFor(
-                mapping.childScope.get(), new ElementLocation(), STRING, Nullability.NON_NULL)
-        final var perElement = produce(mapping.childScope.get().returnRoot, 5, [element])
+                graph.elementResultOf(mapping).get().scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+        final var perElement = produce(graph.elementResultOf(mapping).get(), 5, [element])
 
         when:
         final var plan = extract()
@@ -388,7 +388,7 @@ class ExtractedPlanSpec extends Specification {
 
         expect:
         plan.cost(root) == Cost.finite(0, 7.0, 0)
-        plan.chosenProducer(mapping.childScope.get().returnRoot).get().is(perElement)
+        plan.chosenProducer(graph.elementResultOf(mapping).get()).get().is(perElement)
     }
 
     def 'an operation without an input is reachable'() {
@@ -439,7 +439,7 @@ class ExtractedPlanSpec extends Specification {
         plan.chosenProducer(unused).empty
     }
 
-    def 'a scope-owning operation is unreachable when its child return-root has no producer'() {
+    def 'an operation with an element edge is unreachable if the result for each element has no producer'() {
         // a scope-owning producer of root whose outer port is reachable but whose child return-root is never produced
         final var param = source('p', STRING)
         scopeOwner(root, 0, param)
