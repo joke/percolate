@@ -1,8 +1,6 @@
 # Proposal
 
-**Status: proposal only.** Do not start it before `align-nullness-with-jspecify` is archived. It contains new compile errors, so it must be complete before the release of 2.0.0.
-
-`align-nullness-with-jspecify` corrects how percolate reads nullness, and leaves only two states: nullable and non-null. This change makes percolate strict about which value fits which target, also for the elements of a container.
+`align-nullness-with-jspecify` corrected how percolate reads nullness, and left only two states: nullable and non-null. This change makes percolate strict about which value fits which target, also for the elements of a container. It contains new compile errors, so it must be complete before the release of 2.0.0.
 
 ## Why
 
@@ -16,8 +14,10 @@ The nullness of a value is explicit, but it does not apply to the elements of a 
 | `List<@Nullable String>` | `List<@Nullable Integer>` with the same `conv` | `.map(string -> this.conv(string))` | `conv` gets `null`; the correct result is a `null` element |
 | `List<@Nullable String>` | `Integer` with `Integer size(List<String> s)` | `this.size(s)` | the method gets a list with `null` |
 | `List<@Nullable String>` | `Flux<String>` | `Flux.fromStream(s.stream())` | Reactor throws, because a `Flux` cannot contain `null` |
+| `Integer` | `List<String>` with `List<@Nullable String> names(Integer i)` | `this.names(i)` | the target contains `null` |
+| `List<@Nullable List<String>>` | `List<String>` | `s.stream().flatMap(list -> list.stream())` | throws for a `null` list |
 
-The compiler reports nothing in all six cases.
+The compiler reports nothing in all eight cases.
 
 The cause is that a type and its nullness are two separate values in the model, and that the model has three different answers to the question "is this the same type?":
 
@@ -30,11 +30,14 @@ More tests showed further errors. Most of them have the same or a related cause:
 | Case | Result today | Correct result |
 |---|---|---|
 | target `List<@Nullable Integer>` or `List<Integer>` in a class, and a different null marking of the mapper | the mark of the mapper decides | the mark of the class decides |
-| `Number m(Integer s)`, or `List<String> m(ArrayList<String> s)` | compile error | `return s;` |
+| `Number m(Integer s)` | compile error | `return s;` |
+| `List<String> m(ArrayList<String> s)` | compile error | a copy of the list |
+| `List<String> m(List<String> s)` | `return s;`: a later change of one list also changes the other one | a copy of the list |
+| `String[] m(List<String> s)`, or `Integer[] m(String[] s)` with a conversion | the generated code does not compile | an array of the target type |
 | source with `String getX()` and `public int x`, target `int x` | compile error, because only the getter is examined | uses the field |
 | `String` to `LocalDate` with a `format`, and an unrelated method `LocalDateTime x(String)` in the mapper | compile error: `format` has no effect, because the route through the method wins | parses with the `format` |
-| `percolate.nullness.default=nullable`, no null marking, `List<String>` to `Flux<String>` | compile error | converts the list |
-| the same option, `String` to `List<String>` | compile error: two routes have the same cost | one route wins |
+| `percolate.nullness.default=nullable`, no null marking, `Flux<A>` to `Flux<B>` | compile error, because the elements of the target count as nullable | the elements of a `Flux` are never `null`; a conversion method without a mark still counts as nullable |
+| the same option, `String` to `List<String>` | compile error: a list with one `null` element and a `null` list have the same cost | `null` gives `null` |
 
 ## What Changes
 
@@ -46,15 +49,27 @@ More tests showed further errors. Most of them have the same or a related cause:
 
 **Nullness of elements**
 
-- **BREAKING**: a source element that can be `null`, for a target element that is not nullable, is a compile error. This applies to an element mapping, a plain assignment and the argument of a method.
+- **BREAKING**: a source element that can be `null`, for a target element that is not nullable, is a compile error. This applies to an element mapping, a plain assignment, the argument of a method and the result of a method.
+- **BREAKING**: the nullness of each type argument and array component must be equal, at each depth and for each generic type. `List<String>` to `List<@Nullable String>` is thus an element mapping and not `s`. A type that percolate cannot convert, such as `Map<String, Address>` to `Map<String, @Nullable Address>`, needs a method of the author.
 - An element mapping gives a `null` element for a `null` element if the target permits it, and it does not call the conversion. This is the rule for a single value.
 - A method that accepts `null` gets the element directly.
+- **BREAKING**: to flatten a container whose inner containers can be `null` is a compile error.
 - No option leaves out `null` elements. An author who wants this writes a method.
+- The content of an `Optional`, a `Mono` and a `Flux` is never `null`. `percolate.nullness.default` does not apply to it. A strategy module declares such types.
 
-**One relation "fits"**
+**Containers are always copied**
 
-- One relation decides if a value can be used for a demand. It compares the type and the nullness, also of the elements. The connection of a source, the argument of a method, an ambient value and the result of a method all use it.
+- **BREAKING**: a source container never becomes a target. The generated code makes a new one, as MapStruct does: `new ArrayList<>(s)`, `new LinkedHashSet<>(s)`, `new LinkedHashMap<>(s)` or `s.clone()`. This applies to `List`, `Set`, `Collection`, `Map` and each array, also if the types and the nullness are equal.
+- The copy is not deep: the elements are passed on, as for each other object.
+- The argument of a method and the result of a method are not copied, because the author decides there.
+- An `Optional`, a `Stream`, a `Mono` and a `Flux` are passed on, because no one can change their content.
+- An element mapping into an array generates code that compiles.
+
+**Subtypes**
+
 - A value of a subtype fits a demand for its supertype. This also applies to the source of an element mapping, for example `ArrayList<A>` to `List<B>`.
+- `List<Integer>` does not fit `List<Number>`, as in Java. An element mapping converts it.
+- If more than one method accepts the source, the method with the more specific parameter wins, as in Java.
 
 **Accessors**
 
@@ -72,14 +87,17 @@ None.
 
 ### Modified Capabilities
 
-- `nullability`: the nullness of a type argument, the place where it is read, and the relation "fits".
+- `nullability`: the nullness of a type argument, the place where it is read, the types whose content is never `null`, and the equality of type arguments.
 - `graph-model`: the identity of a value, and the examples of a partial operation.
-- `graph-expansion`: the connection of a source, and the nullness of the element in a child scope.
+- `graph-expansion`: the relation "fits", the source of a subtype, and more than one source value for one path.
 - `source-path-resolution`: several accessors with different types.
-- `polymorphic-conversion`: a type variable that matches an element gets its nullness.
-- `container-expansion`: the null-safe mapping of an element.
-- `expansion-strategy-spi`: `TypeUse`, and how a strategy declares the nullness of an element.
-- `reactor-containers`: the rule for a `Flux`.
+- `polymorphic-conversion`: a type variable takes the nullness of its match, and a template matches a subtype.
+- `container-expansion`: the null-safe mapping of an element, the copy of a container, arrays as a target, and the refusal to flatten.
+- `container-codegen-spi`: the snippet that closes a container gets the target type.
+- `callable-method-discovery`: the more specific method, and the place where the nullness of a method is read.
+- `ambient-parameters`: the relation "fits" for an ambient value.
+- `expansion-strategy-spi`: `TypeUse`, and how a strategy reads a type.
+- `reactor-containers`: the content of a `Flux` and a `Mono`.
 - `temporal-conversion`: a parse with a `format` is a normal conversion.
 - `plan-extraction`: the examples of a partial operation do not name the parsing of a text any more.
 - `user-manual`: the rules for elements and subtypes, and the migration.
@@ -87,31 +105,12 @@ None.
 ## Impact
 
 - `processor`: `Value`, the matching of sources and type variables, the child scopes, the descent of a source path, the resolver, and the text of errors. **This is a change in the core model**, because each comparison of two types is affected.
-- `spi`: ports, `OperationSpec`, `ChildScopeSpec`, `DeclaredSource`, `ResolvedMethod`, both demands, and the container and accessor bases. **Each author of a strategy is affected.**
+- `spi`: ports, `OperationSpec`, `ChildScopeSpec`, both demands, `ResolveCtx`, and the container and accessor bases. `DeclaredSource`, `nullnessOf` and `elementNullness` are removed. **Each author of a strategy is affected.**
 - `strategies-builtin`, `reactor`, `reactor-blocking`: most strategies.
-- Users: mappers with `@Nullable` elements in the source can stop compiling. Each of them can pass on a `null` today.
+- Users: mappers with `@Nullable` elements in the source can stop compiling. Each of them can pass on a `null` today. The generated code of each mapper that passes on a container changes. A mapper with `percolate.nullness.default=nullable` is affected more, because each element without a mark is then nullable.
 
-## Decided
+## Not in this change
 
-- The nullness of the elements is a part of the identity of a value (user, 2026-12-23).
-- A parse with a declared `format` is a normal conversion (user, 2026-12-23). A prototype passed the integration tests of the built-in strategies.
-- `TypeUse` is the one representation of a type and its nullness, also if this breaks the SPI (user, 2026-12-24).
-
-## Facts for the design
-
-These facts were tested on JDK 17, 21 and 25, except where stated:
-
-- `Types.directSupertypes` loses the annotations of type arguments. For `ArrayList<@Nullable A>` as a `List<A>`, percolate must transfer the nullness itself.
-- `List<List<Integer>>` to `List<List<Number>>` with `i -> i` in the inner mapping does not compile. A cast or a type witness is necessary (JDK 21).
-- From the code, not tested: a nullable element together with `flatMap` and `Stream.ofNullable` would leave out `null` elements without an error.
-
-## Questions for the design
-
-Each question has a proposed answer that the user has not confirmed:
-
-1. Does `List<String>` fit `List<@Nullable String>`? *Proposal: yes, with `return s;` and without a copy, although the receiver can then add `null` to the same list.*
-2. Does the rule apply to each type argument, or only to the element of a container that a strategy knows? *Proposal: to each one, for example also to `Map<String, @Nullable Address>`. A safe case such as `Comparator<@Nullable T>` for a `Comparator<T>` is then also an error.*
-3. Is a `List<Integer>` a fit for a `List<Number>`? *Proposal: no, as in Java. An element mapping converts it.*
-4. Which of two methods wins, if both accept the source? *Proposal: the one with the more specific parameter. The distance is the longest path to the supertype, including interfaces. The shortest path has the same length for `Object` and `CharSequence` from a `String`.*
-5. How does `flatMap` prevent that an element disappears? *Proposal: it refuses a nullable element. With `percolate.nullness.default=nullable`, a list of lists without null marking is then a compile error.*
-6. Which nullness does an element of a `Flux` have? *Proposal: always non-null, independent of the option. This also corrects the `Flux` with `percolate.nullness.default=nullable`.*
+- An option for a binding that permits to pass on a container without a copy. The user plans it as a separate change. The copy is the default, so the option can be added without a new breaking change.
+- The conversion of the keys and values of a `Map`. This change only copies a `Map`.
+- A copy for other types, for example an `ArrayList` or a `SortedSet` as the target. Percolate passes them on.
