@@ -15,18 +15,18 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
-import org.jspecify.annotations.Nullable;
 
-import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// Materialises a directive's source-path leaf by forward, target-bound descent (design D1/D2 of change forward-
-// target-bound-accessor-descent, decomposed out of ExpandStage.Driver by decompose-engine-stages): the scope-
-// input root LEAF is created, then each further segment's accessor is landed against the type of the Value
-// landed for the previous segment, advancing to the leaf — over-emitting every matching accessor per segment
-// (cost prunes later), with no typing pre-walk and no findFirst.
+// Materialises the leaves of a directive's source path by forward, target-bound descent (design D1/D2 of change
+// forward-target-bound-accessor-descent, decomposed out of ExpandStage.Driver by decompose-engine-stages): the scope-
+// input root LEAF is created, then the accessors of each further segment are landed against the type of each Value
+// landed for the previous segment. A segment can have accessors with different types, so a path can have several leaves
+// (design D11 of change element-nullness). The cost of the complete plan decides, with no typing pre-walk and no
+// findFirst.
 @RequiredArgsConstructor
 final class SourcePathDescender {
 
@@ -37,21 +37,33 @@ final class SourcePathDescender {
     private final OperationLander operationLander;
     private final SpecDeduplicator deduplicator;
 
-    // The leaf source Value for a directive's source segments, or null when the path is empty or a segment resolves
-    // no accessor. Idempotent through the dedup index, so re-deriving the same source path re-lands nothing new.
-    // directive is the walked binding's own configuration (design D9) — not a per-segment one — threaded into every
-    // segment's DescendView.
+    // The leaf source Values for a directive's source segments, one for each different type use. Empty when the path is
+    // empty or no accessor resolves a segment. Idempotent through the dedup index, so re-deriving the same source path
+    // re-lands nothing new. directive is the walked binding's own configuration (design D9) — not a per-segment one —
+    // threaded into every segment's DescendView.
     @VisibleForTesting
-    @Nullable
-    Value pinnedSource(final Scope scope, final List<String> segments, final Optional<Directive> directive) {
+    List<Value> leaves(final Scope scope, final List<String> segments, final Optional<Directive> directive) {
         if (segments.isEmpty()) {
-            return null;
+            return List.of();
         }
-        var parent = materialiseRoot(scope, segments.get(0));
-        for (var depth = 1; parent != null && depth < segments.size(); depth++) {
-            parent = descendSegment(scope, parent, segments.subList(0, depth + 1), directive);
+        var parents = materialiseRoot(scope, segments.get(0)).stream().collect(toUnmodifiableList());
+        for (var depth = 1; depth < segments.size(); depth++) {
+            parents = descendAll(scope, parents, segments.subList(0, depth + 1), directive);
         }
-        return parent;
+        return parents;
+    }
+
+    // The different Values at path, read from each of parents.
+    @VisibleForTesting
+    List<Value> descendAll(
+            final Scope scope,
+            final List<Value> parents,
+            final List<String> path,
+            final Optional<Directive> directive) {
+        return parents.stream()
+                .flatMap(parent -> descendSegment(scope, parent, path, directive))
+                .distinct()
+                .collect(toUnmodifiableList());
     }
 
     // The element LEAF of a child scope, which stands for the source of a null-safe mapping.
@@ -61,43 +73,31 @@ final class SourcePathDescender {
         return applier.apply(graph, new AddValue(child, decl.getLocation(), decl.getUse()));
     }
 
-    // The scope-input root LEAF for the path's first segment, or null when no input declares it.
+    // The scope-input root LEAF for the path's first segment, or empty when no input declares it.
     @VisibleForTesting
-    @Nullable
-    Value materialiseRoot(final Scope scope, final String segment) {
+    Optional<Value> materialiseRoot(final Scope scope, final String segment) {
         return scope.inputDecls()
                 .filter(decl -> decl.getLocation().slotName().equals(segment))
                 .findFirst()
-                .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())))
-                .orElse(null);
+                .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())));
     }
 
-    // Lands every accessor that reads path's last segment off parent, returning the produced source Value at path —
-    // the deduped child shared by equal-typed accessors, else that of the cheapest accessor. null when no accessor
-    // resolves the segment.
+    // Lands every accessor that reads path's last segment off parent, returning the source Value that each of them
+    // produces. Accessors with an equal type use share one Value.
     @VisibleForTesting
-    @Nullable
-    Value descendSegment(
+    Stream<Value> descendSegment(
             final Scope scope, final Value parent, final List<String> path, final Optional<Directive> directive) {
         final var demand = new DescendView(parent.getUse(), path.get(path.size() - 1), directive);
         final var childLoc = new SourceLocation(new AccessPath(List.copyOf(path)));
-        Value child = null;
-        for (final var spec : cheapestFirst(deduplicator.dedup(descend(demand, resolveCtx)))) {
-            final var ports = List.of(new PortBinding(spec.getPorts().get(0), operationLander.reuse(parent)));
-            final var output = new AddValue(scope, childLoc, spec.getOutput());
-            final var operation = operationLander.landOperation(spec, ports, output);
-            if (child == null) {
-                child = graph.outputOf(operation).orElse(null);
-            }
-        }
-        return child;
+        return deduplicator.dedup(descend(demand, resolveCtx)).stream()
+                .map(spec -> land(spec, parent, new AddValue(scope, childLoc, spec.getOutput())))
+                .flatMap(Optional::stream);
     }
 
-    // Accessors of one segment can have different types, but the descent continues with only one of them. It is
-    // the one with the lowest weight, and not the one that is asked first.
     @VisibleForTesting
-    List<OperationSpec> cheapestFirst(final List<OperationSpec> specs) {
-        return specs.stream().sorted(comparingInt(OperationSpec::getWeight)).collect(toUnmodifiableList());
+    Optional<Value> land(final OperationSpec accessor, final Value parent, final AddValue output) {
+        final var ports = List.of(new PortBinding(accessor.getPorts().get(0), operationLander.reuse(parent)));
+        return graph.outputOf(operationLander.landOperation(accessor, ports, output));
     }
 
     // Every production an accessor offers for demand. No accessor in the repo refuses today (design D9): a decline

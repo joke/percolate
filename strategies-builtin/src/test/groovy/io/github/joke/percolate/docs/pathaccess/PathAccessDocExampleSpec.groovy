@@ -27,4 +27,9 @@ class PathAccessDocExampleSpec extends Specification {
         view.areaCode == '020'
         view.zip == '90210'
     }
+
+    def 'the field has the type of the target, so percolate does not read the getter'() {
+        expect:
+        new MeasurementMapperImpl().map(new Measurement(21)).celsius == 21
+    }
 }

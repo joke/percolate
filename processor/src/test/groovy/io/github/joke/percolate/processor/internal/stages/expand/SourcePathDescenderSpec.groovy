@@ -29,7 +29,7 @@ import java.util.stream.Stream
 
 /**
  * {@link SourcePathDescender} unit-tested mock-only: {@code materialiseRoot} and {@code descend} directly (no
- * sibling calls), {@code pinnedSource} and {@code descendSegment} via a {@code Spy} isolating their sibling
+ * sibling calls), {@code leaves}, {@code descendAll} and {@code descendSegment} via a {@code Spy} isolating their sibling
  * delegation (design D1/D2 of change {@code forward-target-bound-accessor-descent}, decomposed by
  * {@code decompose-engine-stages}).
  */
@@ -64,96 +64,101 @@ class SourcePathDescenderSpec extends Specification {
         result.is(landed)
     }
 
-    // ---- pinnedSource: forward descent from the scope-input root, isolated via Spy from its siblings ------------
+    // ---- leaves: forward descent from the scope-input root, isolated via Spy from its siblings ------------
 
-    def 'pinnedSource with no segments pins nothing, touching no collaborator'() {
+    def 'leaves with no segments has no source, touching no collaborator'() {
         def descender = spyDescender()
         Scope scope = Mock()
-        Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.pinnedSource(scope, [], directive)
+        def result = descender.leaves(scope, [], Optional.empty())
 
         then:
         1 * descender._
         0 * _
 
         expect:
-        result == null
+        result.empty
     }
 
-    def 'pinnedSource with a single segment returns just the materialised root'() {
+    def 'leaves with a single segment returns just the materialised root'() {
         def descender = spyDescender()
         Scope scope = Mock()
         Value root = Mock()
-        Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.pinnedSource(scope, ['person'], directive)
+        def result = descender.leaves(scope, ['person'], Optional.empty())
 
         then:
-        1 * descender.materialiseRoot(scope, 'person') >> root
+        1 * descender.materialiseRoot(scope, 'person') >> Optional.of(root)
         1 * descender._
         0 * _
 
         expect:
-        result.is(root)
+        result == [root]
     }
 
-    def 'pinnedSource returns null immediately when the root does not materialise, without descending'() {
+    def 'leaves is empty when the root does not materialise'() {
         def descender = spyDescender()
         Scope scope = Mock()
         Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.pinnedSource(scope, ['ghost', 'firstName'], directive)
+        def result = descender.leaves(scope, ['ghost', 'firstName'], directive)
 
         then:
-        1 * descender.materialiseRoot(scope, 'ghost') >> null
+        1 * descender.materialiseRoot(scope, 'ghost') >> Optional.empty()
+        1 * descender.descendAll(scope, [], ['ghost', 'firstName'], directive)
         1 * descender._
         0 * _
 
         expect:
-        result == null
+        result.empty
     }
 
-    def 'pinnedSource with multiple segments descends each further segment from the materialised root'() {
+    def 'leaves descends each further segment from all Values of the previous one'() {
         def descender = spyDescender()
         Scope scope = Mock()
         Value root = Mock()
+        Value getter = Mock()
+        Value field = Mock()
         Value leaf = Mock()
         Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.pinnedSource(scope, ['person', 'firstName'], directive)
+        def result = descender.leaves(scope, ['p', 'a', 'b'], directive)
 
         then:
-        1 * descender.materialiseRoot(scope, 'person') >> root
-        1 * descender.descendSegment(scope, root, ['person', 'firstName'], directive) >> leaf
+        1 * descender.materialiseRoot(scope, 'p') >> Optional.of(root)
+        1 * descender.descendAll(scope, [root], ['p', 'a'], directive) >> [getter, field]
+        1 * descender.descendAll(scope, [getter, field], ['p', 'a', 'b'], directive) >> [leaf]
         1 * descender._
         0 * _
 
         expect:
-        result.is(leaf)
+        result == [leaf]
     }
 
-    def 'pinnedSource stops descending the moment a segment fails to resolve'() {
+    def 'descendAll joins the Values of all parents and drops duplicates'() {
         def descender = spyDescender()
         Scope scope = Mock()
-        Value root = Mock()
+        Value parent0 = Mock()
+        Value parent1 = Mock()
+        Value shared = Mock()
+        Value other = Mock()
         Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.pinnedSource(scope, ['person', 'ghost', 'x'], directive)
+        def result = descender.descendAll(scope, [parent0, parent1], ['p', 'a'], directive)
 
         then:
-        1 * descender.materialiseRoot(scope, 'person') >> root
-        1 * descender.descendSegment(scope, root, ['person', 'ghost'], directive) >> null
+        1 * descender.descendSegment(scope, parent0, ['p', 'a'], directive) >> Stream.of(shared)
+        1 * descender.descendSegment(scope, parent1, ['p', 'a'], directive) >> Stream.of(shared, other)
         1 * descender._
         0 * _
 
         expect:
-        result == null
+        result == [shared, other]
     }
 
     // ---- materialiseRoot: the scope-input LEAF for the path's first segment ---------------------------------------
@@ -178,10 +183,10 @@ class SourcePathDescenderSpec extends Specification {
         0 * _
 
         expect:
-        result.is(root)
+        result.get().is(root)
     }
 
-    def 'materialiseRoot returns null when no input declares the segment'() {
+    def 'materialiseRoot is empty when no input declares the segment'() {
         def descender = descender()
         Scope scope = Mock()
         InputDecl decl = Mock()
@@ -197,155 +202,69 @@ class SourcePathDescenderSpec extends Specification {
         0 * _
 
         expect:
-        result == null
+        result.empty
     }
 
-    // ---- descendSegment: lands every accessor for the segment, isolated via Spy from its sibling `descend` -------
+    // ---- descendSegment: lands every accessor for the segment, isolated via Spy from its siblings ---------------
 
-    def 'descendSegment lands the accessor and returns its produced source Value'() {
+    def 'descendSegment lands each different accessor and returns the Value of each'() {
         def descender = spyDescender()
         Scope scope = Mock()
         Value parent = Mock()
-        TypeMirror expectedParentType = Mock()
-        TypeMirror outputType = Mock()
+        def parentUse = TypeUse.nonNull(Mock(TypeMirror))
+        def getterUse = TypeUse.nullable(Mock(TypeMirror))
+        def fieldUse = TypeUse.nonNull(Mock(TypeMirror))
         Codegen codegen = Mock()
-        def port = new Port('self', TypeUse.nonNull(expectedParentType))
-        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
-        def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
-        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(expectedParentType))
-        Operation operation = Mock()
-        Value source = Mock()
+        def port = new Port('self', parentUse)
+        def getter = OperationSpec.of('getX', codegen, 1, [port], getterUse)
+        def duplicate = OperationSpec.of('getX', codegen, 1, [port], getterUse)
+        def field = OperationSpec.of('x', codegen, 3, [port], fieldUse)
+        def childLoc = new SourceLocation(new AccessPath(['person', 'x']))
+        Value getterValue = Mock()
+        Value fieldValue = Mock()
         Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
+        def result = descender.descendSegment(scope, parent, ['person', 'x'], directive).toList()
 
         then:
-        1 * parent.use >> TypeUse.nonNull(expectedParentType)
+        1 * parent.use >> parentUse
         1 * descender.descend({ demand ->
             verifyAll(demand) {
-                demand.parent() == TypeUse.nonNull(expectedParentType)
-                segment() == 'firstName'
+                demand.parent() == parentUse
+                segment() == 'x'
             }
-        }, resolveCtx) >> [spec]
-        1 * descender.cheapestFirst([spec])
-        1 * operationLander.reuse(parent) >> reused
-        1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
-        1 * graph.outputOf(operation) >> Optional.of(source)
+        }, resolveCtx) >> [getter, duplicate, field]
+        1 * descender.land(getter, parent, new AddValue(scope, childLoc, getterUse)) >> Optional.of(getterValue)
+        1 * descender.land(field, parent, new AddValue(scope, childLoc, fieldUse)) >> Optional.of(fieldValue)
         1 * descender._
         0 * _
 
         expect:
-        result.is(source)
+        result == [getterValue, fieldValue]
     }
 
-    def 'descendSegment lands every deduplicated accessor but returns only the source Value of the cheapest one'() {
-        def descender = spyDescender()
-        Scope scope = Mock()
+    def 'land binds the parent to the port of the accessor and returns the produced Value'() {
+        def descender = descender()
         Value parent = Mock()
-        TypeMirror parentType = Mock()
-        TypeMirror outputType = Mock()
-        Codegen codegen = Mock()
-        def port = new Port('self', TypeUse.nonNull(parentType))
-        def getter = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
-        def field = OperationSpec.of('firstNameField', codegen, 3, [port], TypeUse.nonNull(outputType))
-        def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
-        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(parentType))
-        Operation firstOperation = Mock()
-        Operation secondOperation = Mock()
-        Value firstSource = Mock()
-        Optional<Directive> directive = Optional.empty()
-
-        when:
-        def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
-
-        then:
-        1 * parent.use >> TypeUse.nonNull(parentType)
-        1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [field, getter]
-        1 * descender.cheapestFirst([field, getter])
-        2 * operationLander.reuse(parent) >> reused
-        1 * operationLander.landOperation(getter, [new PortBinding(port, reused)], expectedOutput) >> firstOperation
-        1 * operationLander.landOperation(field, [new PortBinding(port, reused)], expectedOutput) >> secondOperation
-        1 * graph.outputOf(firstOperation) >> Optional.of(firstSource)
-        1 * descender._
-        0 * _
-
-        expect:
-        result.is(firstSource)
-    }
-
-    def 'descendSegment deduplicates accessors sharing a structural signature, landing only one operation'() {
-        def descender = spyDescender()
-        Scope scope = Mock()
-        Value parent = Mock()
-        TypeMirror parentType = Mock()
-        TypeMirror outputType = Mock()
-        Codegen codegen = Mock()
-        def port = new Port('self', TypeUse.nonNull(parentType))
-        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
-        def duplicateSpec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
-        def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
-        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(parentType))
+        def port = new Port('self', TypeUse.nonNull(Mock(TypeMirror)))
+        def accessor = OperationSpec.of('getX', Mock(Codegen), 1, [port], TypeUse.nonNull(Mock(TypeMirror)))
+        def output = new AddValue(Mock(Scope), Mock(Location), accessor.output)
+        def reused = new AddValue(Mock(Scope), Mock(Location), port.use)
         Operation operation = Mock()
         Value source = Mock()
-        Optional<Directive> directive = Optional.empty()
 
         when:
-        def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
+        def result = descender.land(accessor, parent, output)
 
         then:
-        1 * parent.use >> TypeUse.nonNull(parentType)
-        1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [spec, duplicateSpec]
-        1 * descender.cheapestFirst([spec])
         1 * operationLander.reuse(parent) >> reused
-        1 * operationLander.landOperation(spec, [new PortBinding(port, reused)], expectedOutput) >> operation
+        1 * operationLander.landOperation(accessor, [new PortBinding(port, reused)], output) >> operation
         1 * graph.outputOf(operation) >> Optional.of(source)
-        1 * descender._
         0 * _
 
         expect:
-        result.is(source)
-    }
-
-    def 'cheapestFirst orders by weight and keeps the order of equal weights'() {
-        def descender = spyDescender()
-        def specs = [a: 3, b: 1, c: 1].collect { label, weight ->
-            OperationSpec.of(label, Mock(Codegen), weight, [], TypeUse.nonNull(Mock(TypeMirror)))
-        }
-
-        when:
-        def ordered = descender.cheapestFirst(specs)
-
-        then:
-        1 * descender._
-        0 * _
-
-        expect:
-        ordered*.label == ['b', 'c', 'a']
-    }
-
-    def 'descendSegment returns null when no accessor resolves the segment'() {
-        def descender = spyDescender()
-        Scope scope = Mock()
-        Value parent = Mock()
-        TypeMirror parentType = Mock()
-        Optional<Directive> directive = Optional.empty()
-
-        when:
-        def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
-
-        then:
-        1 * parent.use >> TypeUse.nonNull(parentType)
-        1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> []
-        1 * descender.cheapestFirst([])
-        1 * descender._
-        0 * _
-
-        expect:
-        result == null
+        result.get().is(source)
     }
 
     // ---- descend: queries every strategy for one accessor demand, no sibling call ----------------------------------
