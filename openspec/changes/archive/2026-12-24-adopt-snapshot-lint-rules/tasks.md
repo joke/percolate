@@ -38,8 +38,8 @@ The modules below are those with findings in the `design.md` baseline, in depend
 
 ## Workflow follow-up
 
-- Archive the change after the project's review requirements are satisfied. The delta spec is already synced, so use `openspec archive adopt-snapshot-lint-rules --skip-specs`.
-- Pin `lint-rules` 1.0.0 when it is released, before Central Portal removes the pinned snapshots (see the risk in `design.md`).
+- `lint-rules` 1.0.0 is pinned and the snapshot repository is removed. `./gradlew check --no-configuration-cache
+  --rerun-tasks --refresh-dependencies` passed on 2026-12-24 with all 175 tasks executed.
 
 ## Progress notes
 

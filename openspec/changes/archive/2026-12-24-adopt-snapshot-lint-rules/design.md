@@ -1,5 +1,11 @@
 # Design
 
+## Outcome
+
+`lint-rules` 1.0.0 was released on 2026-12-24, before this change was archived. The build pins `pmd-rules` and
+`codenarc-rules` 1.0.0 from Maven Central, and the snapshot repository is removed. The snapshot decisions and
+the snapshot risks below no longer apply.
+
 ## Context
 
 `percolate.conventions.gradle` applies PMD and CodeNarc to every Java and Groovy module. The current wiring:

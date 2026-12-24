@@ -6,13 +6,6 @@ group = 'io.github.joke.percolate'
 
 repositories {
     mavenCentral()
-    // The lint rules are published as snapshots only. The content filter keeps every other dependency on Maven
-    // Central.
-    maven {
-        url = 'https://central.sonatype.com/repository/maven-snapshots/'
-        mavenContent { snapshotsOnly() }
-        content { includeGroup 'io.github.joke.lint' }
-    }
 }
 
 pluginManager.withPlugin('java-base') {
@@ -94,7 +87,7 @@ pluginManager.withPlugin('groovy') {
     }
     dependencies {
         codenarc 'org.codenarc:CodeNarc:4.0.0'
-        codenarc 'io.github.joke.lint:codenarc-rules:1.0.0-20261215.141713-18'
+        codenarc 'io.github.joke.lint:codenarc-rules:1.0.0'
     }
     tasks.withType(CodeNarc).configureEach {
         reports {
@@ -173,7 +166,7 @@ pluginManager.withPlugin('pmd') {
     }
     dependencies {
         pmd 'net.sourceforge.pmd:pmd-dist:7.26.0'
-        pmd 'io.github.joke.lint:pmd-rules:1.0.0-20261215.141713-18'
+        pmd 'io.github.joke.lint:pmd-rules:1.0.0'
     }
 }
 
