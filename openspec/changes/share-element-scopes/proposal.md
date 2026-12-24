@@ -83,6 +83,8 @@ None.
 - `expansion-test-harness`: the same rule in the checks of the tests.
 - `graph-debug-output`: the edge between two scopes is in no file, and a file name does not refer to an owner of a scope.
 - `ambient-parameters`: the rule that no edge crosses a scope is limited to edges that feed a port.
+- `source-path-resolution`: a scope is created for the first operation that uses it, and not for its owner.
+- `code-generation`: each operation renders its own lambda, also if several operations use one scope.
 
 ## Impact
 
