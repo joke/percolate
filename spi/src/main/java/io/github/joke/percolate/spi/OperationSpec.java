@@ -3,7 +3,6 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 
 /**
@@ -11,7 +10,7 @@ import lombok.Value;
  * human-readable, fully-typed {@code label} describing the production (e.g. {@code int→long},
  * {@code new Address(int, String)}, {@code getStreet()} — conversions use the glyph arrow {@code →}), the
  * operation's {@link Codegen} handle, its {@code weight}, its ordered {@link Port} signature (an AND over the
- * inputs it consumes), the produced output type and {@link Nullability}, optionally a {@link ChildScopeSpec}
+ * inputs it consumes), the type and the nullness of its output, optionally a {@link ChildScopeSpec}
  * (present only for a container element mapping — a scope-owning operation), and optionally a {@code callTarget} —
  * the {@link MethodCandidate} (method and receiver) a method-call production invokes. The {@code label} is the operation's debug-graph
  * identity; it MUST NOT be derived from the codegen handle's runtime (lambda) class. The driver turns one spec into
@@ -50,9 +49,8 @@ public class OperationSpec {
     Codegen codegen;
     int weight;
     List<Port> ports;
-    TypeMirror outputType;
-    /** The engine honours it: a {@code NULLABLE} result never produces a {@code NON_NULL} demand directly. */
-    Nullability outputNullness;
+    /** The engine honours its nullness: a {@code NULLABLE} result never produces a {@code NON_NULL} demand directly. */
+    TypeUse output;
 
     Optional<ChildScopeSpec> childScope;
     boolean partial;
@@ -62,19 +60,13 @@ public class OperationSpec {
 
     /** A plain total operation (constructor, accessor, conversion, constant, wrap, iterate, collect): no child scope. */
     public static OperationSpec of(
-            final String label,
-            final Codegen codegen,
-            final int weight,
-            final List<Port> ports,
-            final TypeMirror outputType,
-            final Nullability outputNullness) {
+            final String label, final Codegen codegen, final int weight, final List<Port> ports, final TypeUse output) {
         return new OperationSpec(
                 label,
                 codegen,
                 weight,
                 List.copyOf(ports),
-                outputType,
-                outputNullness,
+                output,
                 Optional.empty(),
                 false,
                 Optional.empty(),
@@ -84,19 +76,13 @@ public class OperationSpec {
 
     /** A plain partial operation (may throw on a structurally-valid input, e.g. {@code LocalDate.parse}). */
     public static OperationSpec ofPartial(
-            final String label,
-            final Codegen codegen,
-            final int weight,
-            final List<Port> ports,
-            final TypeMirror outputType,
-            final Nullability outputNullness) {
+            final String label, final Codegen codegen, final int weight, final List<Port> ports, final TypeUse output) {
         return new OperationSpec(
                 label,
                 codegen,
                 weight,
                 List.copyOf(ports),
-                outputType,
-                outputNullness,
+                output,
                 Optional.empty(),
                 true,
                 Optional.empty(),
@@ -113,16 +99,14 @@ public class OperationSpec {
             final Codegen codegen,
             final int weight,
             final List<Port> ports,
-            final TypeMirror outputType,
-            final Nullability outputNullness,
+            final TypeUse output,
             final MethodCandidate callTarget) {
         return new OperationSpec(
                 label,
                 codegen,
                 weight,
                 List.copyOf(ports),
-                outputType,
-                outputNullness,
+                output,
                 Optional.empty(),
                 false,
                 Optional.of(callTarget),
@@ -136,16 +120,14 @@ public class OperationSpec {
             final Codegen codegen,
             final int weight,
             final List<Port> ports,
-            final TypeMirror outputType,
-            final Nullability outputNullness,
+            final TypeUse output,
             final ChildScopeSpec childScope) {
         return new OperationSpec(
                 label,
                 codegen,
                 weight,
                 List.copyOf(ports),
-                outputType,
-                outputNullness,
+                output,
                 Optional.of(childScope),
                 false,
                 Optional.empty(),
@@ -160,8 +142,7 @@ public class OperationSpec {
                 codegen,
                 weight,
                 ports,
-                outputType,
-                outputNullness,
+                output,
                 childScope,
                 partial,
                 callTarget,
@@ -176,8 +157,7 @@ public class OperationSpec {
                 codegen,
                 weight,
                 ports,
-                outputType,
-                outputNullness,
+                output,
                 childScope,
                 partial,
                 callTarget,

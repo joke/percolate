@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.NullnessOptions
 import io.github.joke.percolate.processor.ProcessorOptions
@@ -35,15 +36,15 @@ class DeclaredTargetSpec extends Specification {
     static final TypeMirror MONO = FakeType.declared('Mono')
     static final TypeMirror FLUX = FakeType.declared('Flux')
 
-    NullabilityResolver resolver = { TypeMirror type, def scope -> Nullability.NON_NULL } as NullabilityResolver
+    NullabilityResolver resolver = { TypeMirror type, def scope -> TypeUse.nonNull(type) } as NullabilityResolver
     List<String> demands = []
 
     def 'a step is not the declared target, if the strategies are asked in the order #order'() {
         def ctx = new MapperContext(Stub(TypeElement))
         ctx.shape = new MapperShape(Stub(TypeElement), [FakeElements.resolved(FakeElements.method('map', VIEW))])
-        def all = [mono: producer(VIEW, Port.subTarget('x', MONO, Nullability.NON_NULL)),
-                   flux: producer(VIEW, Port.subTarget('x', FLUX, Nullability.NON_NULL)),
-                   wrap: producer(FLUX, Port.byType('mono', MONO, Nullability.NON_NULL)),
+        def all = [mono: producer(VIEW, Port.subTarget('x', TypeUse.nonNull(MONO))),
+                   flux: producer(VIEW, Port.subTarget('x', TypeUse.nonNull(FLUX))),
+                   wrap: producer(FLUX, Port.byType('mono', TypeUse.nonNull(MONO))),
                    see : recorder()]
 
         when:
@@ -66,15 +67,15 @@ class DeclaredTargetSpec extends Specification {
 
     private ExpansionStrategy recorder() {
         strategy { ProduceDemand demand ->
-            demands << demand.targetType().toString() + ' is ' + demand.declaredTarget().orElse('a step')
+            demands << demand.target().type.toString() + ' is ' + demand.declaredTarget().orElse('a step')
             []
         }
     }
 
     private ExpansionStrategy producer(final TypeMirror output, final Port port) {
         def offer = Offer.of(OperationSpec.of(
-                "from $port.type", Stub(Codegen), 1, [port], output, Nullability.NON_NULL))
-        strategy { ProduceDemand demand -> demand.targetType().is(output) ? [offer] : [] }
+                "from $port.use.type", Stub(Codegen), 1, [port], TypeUse.nonNull(output)))
+        strategy { ProduceDemand demand -> demand.target().type.is(output) ? [offer] : [] }
     }
 
     private ExpansionStrategy strategy(final Closure<List<Offer>> offers) {

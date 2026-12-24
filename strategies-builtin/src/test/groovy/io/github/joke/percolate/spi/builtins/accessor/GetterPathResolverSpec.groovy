@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -48,6 +49,7 @@ class GetterPathResolverSpec extends Specification {
         1 * getter.parameters >> []
         2 * getter.simpleName >> nameOf('getName')
         1 * getter.returnType >> returnType
+        1 * ctx.typeUse(returnType, getter) >> TypeUse.nonNull(returnType)
         0 * _
 
         expect:
@@ -57,19 +59,19 @@ class GetterPathResolverSpec extends Specification {
         spec.codegen instanceof OperationCodegen
         spec.weight == Weights.STEP_GETTER
         spec.ports.size() == 1
-        spec.ports[0].type.is(parentType)
-        spec.outputType.is(returnType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(parentType)
+        spec.output.type.is(returnType)
+        spec.output.nullness == Nullability.NON_NULL
     }
 
-    def 'types the produced value through the demand nullness oracle'() {
+    def 'reads the produced value at its member'() {
         ExecutableElement getter = Mock()
         TypeElement declaring = Mock()
         TypeMirror returnType = Mock()
 
         when:
         def specs = getterPathResolver
-                .descend(Demands.descend(parentType, 'name', Nullability.NULLABLE), ctx)*.spec
+                .descend(Demands.descend(parentType, 'name'), ctx)*.spec
 
         then:
         1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
@@ -80,11 +82,12 @@ class GetterPathResolverSpec extends Specification {
         1 * getter.parameters >> []
         2 * getter.simpleName >> nameOf('getName')
         1 * getter.returnType >> returnType
+        1 * ctx.typeUse(returnType, getter) >> TypeUse.nullable(returnType)
         0 * _
 
         expect:
         specs.size() == 1
-        specs[0].outputNullness == Nullability.NULLABLE
+        specs[0].output.nullness == Nullability.NULLABLE
     }
 
     def 'matches an isX accessor for a boolean-returning method'() {
@@ -104,12 +107,13 @@ class GetterPathResolverSpec extends Specification {
         2 * getter.parameters >> []
         3 * getter.simpleName >> nameOf('isFlag')
         2 * getter.returnType >> returnType
+        1 * ctx.typeUse(returnType, getter) >> TypeUse.nonNull(returnType)
         1 * ctx.kind(returnType) >> TypeKind.BOOLEAN
         0 * _
 
         expect:
         specs.size() == 1
-        specs[0].outputType.is(returnType)
+        specs[0].output.type.is(returnType)
         specs[0].weight == Weights.STEP_GETTER
     }
 

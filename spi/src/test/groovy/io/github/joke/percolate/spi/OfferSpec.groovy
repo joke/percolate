@@ -16,7 +16,7 @@ class OfferSpec extends Specification {
 
     TypeMirror type = Mock()
     Codegen codegen = Mock()
-    OperationSpec spec = OperationSpec.of('label', codegen, 0, [], type, Nullability.NON_NULL)
+    OperationSpec spec = OperationSpec.of('label', codegen, 0, [], TypeUse.nonNull(type))
     Subject subject = Mock()
 
     def 'of wraps the given spec in a Production'() {
@@ -42,7 +42,7 @@ class OfferSpec extends Specification {
     }
 
     def 'two Production instances over the same spec are equal; over different specs are not'() {
-        def otherSpec = OperationSpec.of('other', codegen, 0, [], type, Nullability.NON_NULL)
+        def otherSpec = OperationSpec.of('other', codegen, 0, [], TypeUse.nonNull(type))
 
         when:
         def sameSpec = Offer.of(spec) == Offer.of(spec)

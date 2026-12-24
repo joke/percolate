@@ -3,7 +3,6 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
@@ -11,15 +10,16 @@ import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.STREAM;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.view;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Flux<T> → Stream<T> via flux.toStream(): a distinct (lazily streaming, not
 // buffering) blocking bridge into the JDK Stream world — not redundant with collectList().block() + iterate
@@ -37,24 +37,23 @@ public final class FluxToStream implements ExpansionStrategy, SourceProjection {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!ctx.isStream(to)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!ctx.isStream(to.getType())) {
             return Stream.empty();
         }
-        return declared(ctx, FLUX, ctx.typeArgument(to, 0))
+        return declared(ctx, FLUX, to.argument(0))
                 .map(flux -> OperationSpec.of(
                         "toStream",
                         (OperationCodegen) inputs -> CodeBlock.of("$L$Z.toStream()", inputs.single()),
                         Blockings.WEIGHT,
-                        List.of(Port.byTypeOrDecline("flux", flux, Nullability.NON_NULL)),
-                        to,
-                        Nullability.NON_NULL))
+                        List.of(Port.byTypeOrDecline("flux", flux)),
+                        to))
                 .map(Offer::of)
                 .stream();
     }
 
     @Override
-    public Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
+    public Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
         return view(source, FLUX, STREAM, ctx);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.PortType
@@ -31,12 +32,11 @@ class FluxMapSpec extends Specification {
 
     def 'a Flux<B> demand emits scope-owning map and flatMap over a type-variable Flux<A> port'() {
         when:
-        def specs = new FluxMap().expand(Demands.forTarget(fluxOfString), ctx)*.spec
+        def specs = new FluxMap().expand(Demands.demanding(TypeUse.nullable(fluxOfString, TypeUse.nullable(stringType))), ctx)*.spec
 
         then:
         1 * ctx.isType(fluxOfString, Reactors.FLUX) >> true
         1 * ctx.typeElementNamed(Reactors.FLUX) >> fluxElement
-        1 * ctx.typeArgument(fluxOfString, 0) >> stringType
         1 * fluxElement.asType() >> fluxRawType
         0 * _
 
@@ -45,12 +45,12 @@ class FluxMapSpec extends Specification {
 
         and: 'map: child A -> String (B from the target) over the type-variable Flux<A> port'
         def expectedTemplate = PortType.app(fluxElement, [PortType.variable(0)])
-        def map = specs.find { it.childScope.get().elementOut.is(stringType) }
+        def map = specs.find { it.childScope.get().elementOut.type.is(stringType) }
         map != null
         map.label == 'map'
         map.codegen instanceof ScopeCodegen
         map.weight == Weights.CONTAINER + Weights.TIE_BREAK
-        map.outputType.is(fluxOfString)
+        map.output.type.is(fluxOfString)
         map.ports[0].name == 'flux'
         map.ports[0].template == expectedTemplate
         map.childScope.get().elementInTemplate == PortType.variable(0)
@@ -58,11 +58,11 @@ class FluxMapSpec extends Specification {
                 .toString() == 'f.map(v -> b)\n'
 
         and: 'flatMap: child A -> Flux<B> (the demanded target itself)'
-        def flatMap = specs.find { it.childScope.get().elementOut.is(fluxOfString) }
+        def flatMap = specs.find { it.childScope.get().elementOut.type.is(fluxOfString) }
         flatMap != null
         flatMap.label == 'flatMap'
         flatMap.weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
-        flatMap.outputType.is(fluxOfString)
+        flatMap.output.type.is(fluxOfString)
         flatMap.ports[0].name == 'flux'
         flatMap.ports[0].template == expectedTemplate
         flatMap.childScope.get().elementInTemplate == PortType.variable(0)
@@ -71,14 +71,15 @@ class FluxMapSpec extends Specification {
 
         and: 'every emitted port carries the App template — grounding, not the strategy, supplies the concrete source'
         specs.every { it.ports[0].template instanceof PortType.App }
-        specs.every { it.ports[0].nullness == Nullability.NON_NULL }
-        specs.every { it.childScope.get().elementInNullness == Nullability.NON_NULL }
-        specs.every { it.childScope.get().elementOutNullness == Nullability.NON_NULL }
+        specs.every { it.output.nullness == Nullability.NON_NULL }
+        specs.every { it.ports[0].use.nullness == Nullability.NON_NULL }
+        specs.every { it.childScope.get().elementIn.nullness == Nullability.NON_NULL }
+        specs.every { it.childScope.get().elementOut.nullness == Nullability.NON_NULL }
     }
 
     def 'declines when the target is not a Flux'() {
         when:
-        def specs = new FluxMap().expand(Demands.forTarget(listOfString), ctx).toList()
+        def specs = new FluxMap().expand(Demands.demanding(TypeUse.nonNull(listOfString)), ctx).toList()
 
         then:
         1 * ctx.isType(listOfString, Reactors.FLUX) >> false
@@ -90,7 +91,7 @@ class FluxMapSpec extends Specification {
 
     def 'declines when reactor-core Flux is not on the compile classpath'() {
         when:
-        def specs = new FluxMap().expand(Demands.forTarget(fluxOfString), ctx).toList()
+        def specs = new FluxMap().expand(Demands.demanding(TypeUse.nonNull(fluxOfString)), ctx).toList()
 
         then:
         1 * ctx.isType(fluxOfString, Reactors.FLUX) >> true

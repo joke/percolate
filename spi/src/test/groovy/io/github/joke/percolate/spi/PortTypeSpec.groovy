@@ -20,13 +20,13 @@ class PortTypeSpec extends Specification {
 
     def 'concrete wraps the given type'() {
         when:
-        def concrete = PortType.concrete(type)
+        def concrete = PortType.concrete(TypeUse.nonNull(type))
 
         then:
         0 * _
 
         expect:
-        concrete == new PortType.Concrete(type)
+        concrete == new PortType.Concrete(TypeUse.nonNull(type))
     }
 
     def 'variable wraps the given index'() {
@@ -65,7 +65,7 @@ class PortTypeSpec extends Specification {
     }
 
     def 'app wraps the erasure over a defensive copy of the argument shapes'() {
-        def args = [PortType.variable(0), PortType.concrete(type)]
+        def args = [PortType.variable(0), PortType.concrete(TypeUse.nonNull(type))]
 
         when:
         def app = PortType.app(erasure, args)
@@ -75,7 +75,7 @@ class PortTypeSpec extends Specification {
         0 * _
 
         expect:
-        app == new PortType.App(erasure, [PortType.variable(0), PortType.concrete(type)])
+        app == new PortType.App(erasure, [PortType.variable(0), PortType.concrete(TypeUse.nonNull(type))])
         app.args.size() == 2
     }
 
@@ -83,8 +83,8 @@ class PortTypeSpec extends Specification {
         TypeMirror otherType = Mock()
 
         when:
-        def sameType = PortType.concrete(type) == PortType.concrete(type)
-        def differentType = PortType.concrete(type) == PortType.concrete(otherType)
+        def sameType = PortType.concrete(TypeUse.nonNull(type)) == PortType.concrete(TypeUse.nonNull(type))
+        def differentType = PortType.concrete(TypeUse.nonNull(type)) == PortType.concrete(TypeUse.nonNull(otherType))
 
         then:
         0 * _

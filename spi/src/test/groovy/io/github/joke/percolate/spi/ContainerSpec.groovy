@@ -6,11 +6,12 @@ import io.github.joke.percolate.spi.test.FakeType
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
+
+import static io.github.joke.percolate.spi.test.FakeType.use
 
 /**
  * Exercises the single {@link Container} base through a sequence-shaped and a wrapper-shaped test subclass. The base is
@@ -88,31 +89,32 @@ class ContainerSpec extends Specification {
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
         iterate.weight == Weights.CONTAINER
-        ctx.isSameType(iterate.ports[0].type, listOfString)
-        ctx.isSameType(iterate.outputType, streamOfString)
+        ctx.isSameType(iterate.ports[0].use.type, listOfString)
+        ctx.isSameType(iterate.output.type, streamOfString)
         !iterate.partial
     }
 
     def 'a sequence target collects a Stream<E> and wraps a scalar, both plain'() {
         when:
-        def specs = new TestSeq().expand(demand(listOfString), ctx)*.spec
+        def specs = new TestSeq().expand(demand(listOfString, Nullability.NULLABLE), ctx)*.spec
 
         then:
         0 * _
 
         expect: 'a plain collect Stream<String> -> List<String>'
-        def collect = specs.find { ctx.isSameType(it.ports[0].type, streamOfString) }
+        def collect = specs.find { ctx.isSameType(it.ports[0].use.type, streamOfString) }
         collect != null
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
-        ctx.isSameType(collect.outputType, listOfString)
+        ctx.isSameType(collect.output.type, listOfString)
+        specs.every { it.output.nullness == Nullability.NON_NULL }
 
         and: 'a plain single-element wrap String -> List<String>, its port NON_NULL by default (List.of rejects null)'
-        def wrap = specs.find { ctx.isSameType(it.ports[0].type, STRING) }
+        def wrap = specs.find { ctx.isSameType(it.ports[0].use.type, STRING) }
         wrap != null
         wrap.childScope.empty
-        ctx.isSameType(wrap.outputType, listOfString)
-        wrap.ports[0].nullness == Nullability.NON_NULL
+        ctx.isSameType(wrap.output.type, listOfString)
+        wrap.ports[0].use.nullness == Nullability.NON_NULL
 
         and: 'nothing carries a child scope (no fused element mapping)'
         specs.every { it.childScope.empty }
@@ -126,7 +128,7 @@ class ContainerSpec extends Specification {
         0 * _
 
         expect:
-        specs.every { !Containers.isStream(it.outputType, ctx) }
+        specs.every { !Containers.isStream(it.output.type, ctx) }
         specs.every { it.childScope.empty }
     }
 
@@ -139,8 +141,8 @@ class ContainerSpec extends Specification {
 
         expect:
         specs.size() == 1
-        ctx.isSameType(specs[0].ports[0].type, streamOfString)
-        ctx.isSameType(specs[0].outputType, listOfString)
+        ctx.isSameType(specs[0].ports[0].use.type, streamOfString)
+        ctx.isSameType(specs[0].output.type, listOfString)
     }
 
     def 'a sequence declines a target that is neither its kind nor its intermediate'() {
@@ -164,11 +166,11 @@ class ContainerSpec extends Specification {
         0 * _
 
         expect: 'a plain wrap String -> Optional<String>, no child scope, port NON_NULL by default'
-        def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
+        def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].use.type, STRING) }
         wrap != null
         wrap.codegen instanceof OperationCodegen
-        ctx.isSameType(wrap.outputType, optionalOfString)
-        wrap.ports[0].nullness == Nullability.NON_NULL
+        ctx.isSameType(wrap.output.type, optionalOfString)
+        wrap.ports[0].use.nullness == Nullability.NON_NULL
 
         and: 'a scope-owning functor-lift mapPresence Optional<A> -> Optional<String> over a type-variable port'
         def mapping = specs.find { it.childScope.present }
@@ -177,8 +179,8 @@ class ContainerSpec extends Specification {
         mapping.ports[0].template == PortType.app(optionalElement, [PortType.variable(0)])
         def child = mapping.childScope.get()
         child.elementInTemplate == PortType.variable(0)
-        ctx.isSameType(child.elementOut, STRING)
-        ctx.isSameType(mapping.outputType, optionalOfString)
+        ctx.isSameType(child.elementOut.type, STRING)
+        ctx.isSameType(mapping.output.type, optionalOfString)
         !mapping.partial
     }
 
@@ -190,11 +192,11 @@ class ContainerSpec extends Specification {
         0 * _
 
         expect: 'the iterate produces Stream<String> from Optional<String> (the wrapper of the stream element)'
-        def iterate = specs.find { ctx.isSameType(it.ports[0].type, optionalOfString) }
+        def iterate = specs.find { ctx.isSameType(it.ports[0].use.type, optionalOfString) }
         iterate != null
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
-        ctx.isSameType(iterate.outputType, streamOfString)
+        ctx.isSameType(iterate.output.type, streamOfString)
         !iterate.partial
         specs.every { !it.childScope.present }
     }
@@ -207,9 +209,9 @@ class ContainerSpec extends Specification {
         0 * _
 
         expect:
-        def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].type, STRING) }
+        def wrap = specs.find { it.childScope.empty && ctx.isSameType(it.ports[0].use.type, STRING) }
         wrap != null
-        wrap.ports[0].nullness == Nullability.NULLABLE
+        wrap.ports[0].use.nullness == Nullability.NULLABLE
     }
 
     def 'a wrapper unwraps a nullable scalar target, plain and total'() {
@@ -225,9 +227,9 @@ class ContainerSpec extends Specification {
         unwrap.childScope.empty
         unwrap.codegen instanceof OperationCodegen
         !unwrap.partial
-        ctx.isSameType(unwrap.ports[0].type, optionalOfString)
-        ctx.isSameType(unwrap.outputType, STRING)
-        unwrap.outputNullness == Nullability.NULLABLE
+        ctx.isSameType(unwrap.ports[0].use.type, optionalOfString)
+        ctx.isSameType(unwrap.output.type, STRING)
+        unwrap.output.nullness == Nullability.NULLABLE
     }
 
     def 'a presence map demands its target element with the nullness that the wrap accepts'() {
@@ -238,7 +240,7 @@ class ContainerSpec extends Specification {
         0 * _
 
         expect:
-        specs.find { it.childScope.present }.childScope.get().elementOutNullness == expected
+        specs.find { it.childScope.present }.childScope.get().elementOut.nullness == expected
 
         where:
         wrapNullable | expected
@@ -250,19 +252,19 @@ class ContainerSpec extends Specification {
 
     def 'a container that can be opened projects its own kind to its intermediate'() {
         when:
-        def projected = new TestSeq().project(listOfString, ctx).toList()
+        def projected = new TestSeq().project(use(listOfString), ctx).toList()
 
         then:
         0 * _
 
         expect:
         projected.size() == 1
-        ctx.isSameType(projected[0], streamOfString)
+        ctx.isSameType(projected[0].type, streamOfString)
     }
 
     def 'a container declines projecting a source of a different kind'() {
         when:
-        def projections = new TestSeq().project(optionalOfString, ctx).toList()
+        def projections = new TestSeq().project(use(optionalOfString), ctx).toList()
 
         then:
         0 * _
@@ -273,7 +275,7 @@ class ContainerSpec extends Specification {
 
     def 'a container that cannot be opened (no iterate) never projects'() {
         when:
-        def projections = new TestBare().project(listOfString, ctx).toList()
+        def projections = new TestBare().project(use(listOfString), ctx).toList()
 
         then:
         0 * _
@@ -288,7 +290,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestSeq().produceMyKind(listOfString, ctx, specs)
+        new TestSeq().produceMyKind(use(listOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -301,21 +303,21 @@ class ContainerSpec extends Specification {
         collect.codegen instanceof OperationCodegen
         collect.childScope.empty
         !collect.partial
-        ctx.isSameType(collect.ports[0].type, streamOfString)
-        collect.ports[0].nullness == Nullability.NON_NULL
-        ctx.isSameType(collect.outputType, listOfString)
-        collect.outputNullness == Nullability.NON_NULL
+        ctx.isSameType(collect.ports[0].use.type, streamOfString)
+        collect.ports[0].use.nullness == Nullability.NON_NULL
+        ctx.isSameType(collect.output.type, listOfString)
+        collect.output.nullness == Nullability.NON_NULL
         def wrap = result.find { it.label == 'wrap' }
         wrap.weight == Weights.CONTAINER
-        ctx.isSameType(wrap.ports[0].type, STRING)
-        ctx.isSameType(wrap.outputType, listOfString)
+        ctx.isSameType(wrap.ports[0].use.type, STRING)
+        ctx.isSameType(wrap.output.type, listOfString)
     }
 
     def 'produceMyKind emits wrap and map for a wrapper (no collect supplied)'() {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper().produceMyKind(optionalOfString, ctx, specs)
+        new TestWrapper().produceMyKind(use(optionalOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -327,12 +329,12 @@ class ContainerSpec extends Specification {
         map.weight == Weights.CONTAINER
         map.codegen instanceof ScopeCodegen
         map.ports[0].name == 'source'
-        ctx.isSameType(map.ports[0].type, FakeType.declared(optionalElement))
+        ctx.isSameType(map.ports[0].use.type, FakeType.declared(optionalElement))
         map.ports[0].template == PortType.app(optionalElement, [PortType.variable(0)])
         map.childScope.present
         def child = map.childScope.get()
         child.elementInTemplate == PortType.variable(0)
-        ctx.isSameType(child.elementOut, STRING)
+        ctx.isSameType(child.elementOut.type, STRING)
         !map.partial
     }
 
@@ -340,7 +342,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper(hasKindErasure: false).produceMyKind(optionalOfString, ctx, specs)
+        new TestWrapper(hasKindErasure: false).produceMyKind(use(optionalOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -356,7 +358,7 @@ class ContainerSpec extends Specification {
         def listOfInt = FakeType.declared(listElement, FakeType.marker(TypeKind.INT))
 
         when:
-        new TestSeq().produceMyKind(listOfInt, ctx, specs)
+        new TestSeq().produceMyKind(use(listOfInt), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -371,7 +373,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestBare().produceMyKind(listOfString, ctx, specs)
+        new TestBare().produceMyKind(use(listOfString), ctx, specs)
 
         then:
         0 * _
@@ -386,7 +388,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestSeq().iterateInto(streamOfString, ctx, specs)
+        new TestSeq().iterateInto(use(streamOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -398,16 +400,16 @@ class ContainerSpec extends Specification {
         result[0].codegen instanceof OperationCodegen
         result[0].childScope.empty
         !result[0].partial
-        ctx.isSameType(result[0].ports[0].type, listOfString)
-        result[0].ports[0].nullness == Nullability.NON_NULL
-        ctx.isSameType(result[0].outputType, streamOfString)
+        ctx.isSameType(result[0].ports[0].use.type, listOfString)
+        result[0].ports[0].use.nullness == Nullability.NON_NULL
+        ctx.isSameType(result[0].output.type, streamOfString)
     }
 
     def 'iterateInto emits nothing when iterate is not supplied'() {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestBare().iterateInto(streamOfString, ctx, specs)
+        new TestBare().iterateInto(use(streamOfString), ctx, specs)
 
         then:
         0 * _
@@ -421,7 +423,7 @@ class ContainerSpec extends Specification {
         def streamOfInt = FakeType.declared(streamElement, FakeType.marker(TypeKind.INT))
 
         when:
-        new TestSeq().iterateInto(streamOfInt, ctx, specs)
+        new TestSeq().iterateInto(use(streamOfInt), ctx, specs)
 
         then:
         0 * _
@@ -436,7 +438,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper().unwrapInto(STRING, demand(STRING, Nullability.NULLABLE), ctx, specs)
+        new TestWrapper().unwrapInto(use(STRING, Nullability.NULLABLE), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -448,11 +450,12 @@ class ContainerSpec extends Specification {
         !result[0].partial
         result[0].childScope.empty
         result[0].weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
-        ctx.isSameType(result[0].ports[0].type, optionalOfString)
+        ctx.isSameType(result[0].ports[0].use.type, optionalOfString)
+        result[0].ports[0].use.argument(0).nullness == Nullability.NON_NULL
         result[0].ports[0].selector == Port.Selector.BY_TYPE
         result[0].ports[0].onMiss == Port.OnMiss.DECLINE
-        ctx.isSameType(result[0].outputType, STRING)
-        result[0].outputNullness == Nullability.NULLABLE
+        ctx.isSameType(result[0].output.type, STRING)
+        result[0].output.nullness == Nullability.NULLABLE
 
         and: 'the snippet renders over the single incoming wrapper'
         CodeBlock.of('$L\n', result[0].codegen.render(singleInput(CodeBlock.of('$N', 'box'))))
@@ -463,7 +466,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper().unwrapInto(STRING, demand(STRING, nullness), ctx, specs)
+        new TestWrapper().unwrapInto(use(STRING, nullness), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -471,7 +474,7 @@ class ContainerSpec extends Specification {
 
         expect:
         result.size() == size
-        result.every { it.outputNullness == Nullability.NULLABLE }
+        result.every { it.output.nullness == Nullability.NULLABLE }
 
         where:
         nullness             | size
@@ -483,7 +486,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestSeq().unwrapInto(STRING, demand(STRING, Nullability.NULLABLE), ctx, specs)
+        new TestSeq().unwrapInto(use(STRING, Nullability.NULLABLE), ctx, specs)
 
         then:
         0 * _
@@ -497,7 +500,7 @@ class ContainerSpec extends Specification {
         def intType = FakeType.marker(TypeKind.INT)
 
         when:
-        new TestWrapper().unwrapInto(intType, demand(intType, Nullability.NULLABLE), ctx, specs)
+        new TestWrapper().unwrapInto(use(intType, Nullability.NULLABLE), ctx, specs)
 
         then:
         0 * _
@@ -571,29 +574,29 @@ class ContainerSpec extends Specification {
 
     def 'intermediateElement reads the first type argument of the intermediate'() {
         when:
-        def element = new TestSeq().intermediateElement(streamOfString, ctx)
+        def element = new TestSeq().intermediateElement(use(streamOfString))
 
         then:
         0 * _
 
         expect:
-        ctx.isSameType(element, STRING)
+        ctx.isSameType(element.type, STRING)
     }
 
     def 'intermediateOf forms the intermediate erasure over a reference element'() {
         when:
-        def intermediate = new TestSeq().intermediateOf(STRING, ctx)
+        def intermediate = new TestSeq().intermediateOf(use(STRING), ctx)
 
         then:
         0 * _
 
         expect:
-        ctx.isSameType(intermediate.get(), streamOfString)
+        ctx.isSameType(intermediate.get().type, streamOfString)
     }
 
     def 'intermediateOf is empty for a non-reference element'() {
         when:
-        def intermediate = new TestSeq().intermediateOf(FakeType.marker(TypeKind.INT), ctx)
+        def intermediate = new TestSeq().intermediateOf(use(FakeType.marker(TypeKind.INT)), ctx)
 
         then:
         0 * _
@@ -624,18 +627,18 @@ class ContainerSpec extends Specification {
 
     def 'containerOf builds this kind over a reference element when a kindErasure exists'() {
         when:
-        def container = new TestSeq().containerOf(STRING, ctx)
+        def container = new TestSeq().containerOf(use(STRING), ctx)
 
         then:
         0 * _
 
         expect:
-        ctx.isSameType(container.get(), listOfString)
+        ctx.isSameType(container.get().type, listOfString)
     }
 
     def 'containerOf is empty for a non-reference element'() {
         when:
-        def container = new TestSeq().containerOf(FakeType.marker(TypeKind.INT), ctx)
+        def container = new TestSeq().containerOf(use(FakeType.marker(TypeKind.INT)), ctx)
 
         then:
         0 * _
@@ -646,7 +649,7 @@ class ContainerSpec extends Specification {
 
     def 'containerOf is empty when the kind has no erasure'() {
         when:
-        def container = new TestSeq(hasKindErasure: false).containerOf(STRING, ctx)
+        def container = new TestSeq(hasKindErasure: false).containerOf(use(STRING), ctx)
 
         then:
         0 * _
@@ -662,12 +665,10 @@ class ContainerSpec extends Specification {
 
     private static ProduceDemand demand(final TypeMirror target, final Nullability nullness = Nullability.NON_NULL) {
         [
-                targetType      : { target },
-                targetNullness  : { nullness },
+                target          : { use(target, nullness) },
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
                 declaredTarget  : { Optional.empty() },
-                nullnessOf      : { TypeMirror t, Element s -> Nullability.NON_NULL },
         ] as ProduceDemand
     }
 
@@ -700,8 +701,8 @@ class ContainerSpec extends Specification {
         }
 
         @Override
-        protected TypeMirror element(final TypeMirror type, final ResolveCtx c) {
-            Containers.typeArgument(type, 0)
+        protected TypeUse element(final TypeUse type, final ResolveCtx c) {
+            type.argument(0)
         }
 
         @Override
@@ -747,8 +748,8 @@ class ContainerSpec extends Specification {
         }
 
         @Override
-        protected TypeMirror element(final TypeMirror type, final ResolveCtx c) {
-            Containers.typeArgument(type, 0)
+        protected TypeUse element(final TypeUse type, final ResolveCtx c) {
+            type.argument(0)
         }
 
         @Override
@@ -776,8 +777,8 @@ class ContainerSpec extends Specification {
         }
 
         @Override
-        protected TypeMirror element(final TypeMirror type, final ResolveCtx c) {
-            Containers.typeArgument(type, 0)
+        protected TypeUse element(final TypeUse type, final ResolveCtx c) {
+            type.argument(0)
         }
 
         @Override

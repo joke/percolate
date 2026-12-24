@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.AccessPath
@@ -14,7 +15,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.test.FakeElements
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
 import spock.lang.Specification
@@ -171,21 +171,21 @@ class HoistPlanSpec extends Specification {
     }
 
     private Value target(final String slot) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(STRING))
     }
 
     private Value source(final String slot) {
-        graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), STRING, Nullability.NON_NULL)
+        graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), TypeUse.nonNull(STRING))
     }
 
     private void operation(final Value out, final List<Value> portSources) {
         def ports = (0..<portSources.size()).collect { i ->
-            new PortBinding(new Port('p' + i, portSources[i].type, portSources[i].nullness), av(portSources[i]))
+            new PortBinding(new Port('p' + i, portSources[i].use), av(portSources[i]))
         }
         graph.apply(new AddOperation('op', OP, 1, false, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     private AddValue av(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 }

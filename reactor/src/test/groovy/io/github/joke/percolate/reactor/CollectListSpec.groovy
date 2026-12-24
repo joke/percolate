@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -32,7 +33,7 @@ class CollectListSpec extends Specification {
 
     def 'declines a target that is not a Mono'() {
         when:
-        def specs = new CollectList().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new CollectList().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> false
@@ -44,11 +45,10 @@ class CollectListSpec extends Specification {
 
     def 'declines a Mono target whose inner type is not a List'() {
         when:
-        def specs = new CollectList().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new CollectList().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(inner))), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isList(inner) >> false
         0 * _
 
@@ -58,13 +58,11 @@ class CollectListSpec extends Specification {
 
     def 'declines when reactor-core Flux is not on the compile classpath'() {
         when:
-        def specs = new CollectList().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new CollectList().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(inner, TypeUse.nonNull(elementType)))), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isList(inner) >> true
-        1 * ctx.typeArgument(inner, 0) >> elementType
         1 * ctx.typeElementNamed(Reactors.FLUX) >> null
         0 * _
 
@@ -74,13 +72,11 @@ class CollectListSpec extends Specification {
 
     def 'emits a collectList operation converting a concrete Flux<T> into Mono<List<T>>'() {
         when:
-        def specs = new CollectList().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new CollectList().expand(Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(inner, TypeUse.nonNull(elementType)))), ctx)*.spec
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isList(inner) >> true
-        1 * ctx.typeArgument(inner, 0) >> elementType
         1 * ctx.typeElementNamed(Reactors.FLUX) >> fluxElement
         1 * ctx.declaredType(fluxElement, elementType) >> fluxOfElement
         0 * _
@@ -94,10 +90,10 @@ class CollectListSpec extends Specification {
         spec.childScope.empty
         spec.ports.size() == 1
         spec.ports[0].name == 'flux'
-        spec.ports[0].type.is(fluxOfElement)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(fluxOfElement)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         CodeBlock.of('$L\n', ((OperationCodegen) spec.codegen).render(singleInput(CodeBlock.of('$N', 'source'))))
                 .toString() == 'source.collectList()\n'
     }

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.InputDecl
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.Scope
@@ -8,7 +9,6 @@ import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.GoalSpec
 import io.github.joke.percolate.processor.model.GoalSpecFactory
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
@@ -127,6 +127,6 @@ class ImplicitSourceSpec extends Specification {
     }
 
     private InputDecl input(final String name, final Visibility visibility) {
-        new InputDecl(Mock(Location), Mock(TypeMirror), Nullability.NON_NULL, name, visibility)
+        new InputDecl(Mock(Location), TypeUse.nonNull(Mock(TypeMirror)), name, visibility)
     }
 }

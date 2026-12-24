@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -31,7 +32,7 @@ class SingleOptionalSpec extends Specification {
 
     def 'declines a target that is not a Mono'() {
         when:
-        def specs = new SingleOptional().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new SingleOptional().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> false
@@ -43,11 +44,10 @@ class SingleOptionalSpec extends Specification {
 
     def 'declines a Mono target whose inner type is not an Optional'() {
         when:
-        def specs = new SingleOptional().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new SingleOptional().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(inner))), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isOptional(inner) >> false
         0 * _
 
@@ -57,13 +57,11 @@ class SingleOptionalSpec extends Specification {
 
     def 'declines when reactor-core Mono is not on the compile classpath'() {
         when:
-        def specs = new SingleOptional().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new SingleOptional().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(inner, TypeUse.nonNull(elementType)))), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isOptional(inner) >> true
-        1 * ctx.typeArgument(inner, 0) >> elementType
         1 * ctx.typeElementNamed(Reactors.MONO) >> null
         0 * _
 
@@ -73,13 +71,11 @@ class SingleOptionalSpec extends Specification {
 
     def 'emits a singleOptional operation surfacing emptiness of a concrete Mono<T> as Mono<Optional<T>>'() {
         when:
-        def specs = new SingleOptional().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new SingleOptional().expand(Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(inner, TypeUse.nonNull(elementType)))), ctx)*.spec
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> true
-        1 * ctx.typeArgument(to, 0) >> inner
         1 * ctx.isOptional(inner) >> true
-        1 * ctx.typeArgument(inner, 0) >> elementType
         1 * ctx.typeElementNamed(Reactors.MONO) >> monoElement
         1 * ctx.declaredType(monoElement, elementType) >> monoOfElement
         0 * _
@@ -93,10 +89,10 @@ class SingleOptionalSpec extends Specification {
         spec.childScope.empty
         spec.ports.size() == 1
         spec.ports[0].name == 'mono'
-        spec.ports[0].type.is(monoOfElement)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(monoOfElement)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         CodeBlock.of('$L\n', ((OperationCodegen) spec.codegen).render(singleInput(CodeBlock.of('$N', 'source'))))
                 .toString() == 'source.singleOptional()\n'
     }

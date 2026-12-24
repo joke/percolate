@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.MethodCandidate
@@ -38,10 +38,10 @@ class PortSourceResolverSpec extends Specification {
     Scope scope = Mock()
     Value output = Mock()
     TypeMirror portType = Mock()
-    OperationSpec spec = OperationSpec.of('call', Mock(Codegen), 1, [], Mock(TypeMirror), Nullability.NON_NULL)
+    OperationSpec spec = OperationSpec.of('call', Mock(Codegen), 1, [], TypeUse.nonNull(Mock(TypeMirror)))
 
     def 'a sub-target port mints a fresh child-target demand at the child location, touching no collaborator'() {
-        def port = Port.subTarget('addr', portType, Nullability.NON_NULL)
+        def port = Port.subTarget('addr', TypeUse.nonNull(portType))
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -51,14 +51,14 @@ class PortSourceResolverSpec extends Specification {
         0 * _
 
         expect:
-        result == new AddValue(scope, Location.child('root', 'addr'), portType, Nullability.NON_NULL)
+        result == new AddValue(scope, Location.child('root', 'addr'), TypeUse.nonNull(portType))
         !result.location.step
     }
 
     def 'a BY_TYPE/MINT port with a matching in-scope source reuses it'() {
-        def port = new Port('src', portType, Nullability.NON_NULL)
+        def port = new Port('src', TypeUse.nonNull(portType))
         Value matched = Mock()
-        AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
+        AddValue reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(portType))
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -73,7 +73,7 @@ class PortSourceResolverSpec extends Specification {
     }
 
     def 'a BY_TYPE/DECLINE port with no in-scope source declines — the operation does not apply'() {
-        def port = Port.byTypeOrDecline('src', portType, Nullability.NON_NULL)
+        def port = Port.byTypeOrDecline('src', TypeUse.nonNull(portType))
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -87,7 +87,7 @@ class PortSourceResolverSpec extends Specification {
     }
 
     def 'a BY_TYPE/MINT port with no in-scope source mints a step at the place of the output'() {
-        def port = new Port('src', portType, Nullability.NON_NULL)
+        def port = new Port('src', TypeUse.nonNull(portType))
         def outputLoc = new TargetLocation(TargetPath.of(''))
 
         when:
@@ -100,13 +100,13 @@ class PortSourceResolverSpec extends Specification {
         0 * _
 
         expect:
-        result == new AddValue(scope, outputLoc.asStep(), portType, Nullability.NON_NULL)
+        result == new AddValue(scope, outputLoc.asStep(), TypeUse.nonNull(portType))
     }
 
     def 'a BY_NAME/REQUIRE port with a resolved binding reuses it, touching no BY_TYPE path'() {
-        def port = Port.byName('order', portType, Nullability.NON_NULL, 'order')
+        def port = Port.byName('order', TypeUse.nonNull(portType), 'order')
         Value bound = Mock()
-        AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
+        AddValue reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(portType))
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -122,7 +122,7 @@ class PortSourceResolverSpec extends Specification {
     }
 
     def 'a BY_NAME/REQUIRE port with no resolvable binding records a refusal naming the unbound binding name'() {
-        def port = Port.byName('order', portType, Nullability.NON_NULL, 'order')
+        def port = Port.byName('order', TypeUse.nonNull(portType), 'order')
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -145,7 +145,7 @@ class PortSourceResolverSpec extends Specification {
     }
 
     def 'a BY_NAME/REQUIRE port with a mismatched binding type records a refusal naming both types'() {
-        def port = Port.byName('order', portType, Nullability.NON_NULL, 'order')
+        def port = Port.byName('order', TypeUse.nonNull(portType), 'order')
         TypeMirror declaredType = Mock()
 
         when:
@@ -169,10 +169,10 @@ class PortSourceResolverSpec extends Specification {
     }
 
     def 'a pinned source is passed through to SourceCandidates'() {
-        def port = new Port('src', portType, Nullability.NON_NULL)
+        def port = new Port('src', TypeUse.nonNull(portType))
         Value pinned = Mock()
         Value matched = Mock()
-        AddValue reused = new AddValue(scope, Mock(Location), portType, Nullability.NON_NULL)
+        AddValue reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(portType))
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, pinned, spec)
@@ -221,6 +221,6 @@ class PortSourceResolverSpec extends Specification {
 
     private OperationSpec call(ExecutableElement method, Receiver receiver) {
         def candidate = new MethodCandidate(new ResolvedMethod(method, portType, [], []), receiver)
-        OperationSpec.callOf('view', Mock(Codegen), 1, [], portType, Nullability.NON_NULL, candidate)
+        OperationSpec.callOf('view', Mock(Codegen), 1, [], TypeUse.nonNull(portType), candidate)
     }
 }

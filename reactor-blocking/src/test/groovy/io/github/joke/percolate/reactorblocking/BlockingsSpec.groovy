@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
@@ -24,7 +25,7 @@ class BlockingsSpec extends Specification {
         TypeMirror fluxOfString = Mock()
 
         when:
-        def result = Blockings.declared(ctx, Blockings.FLUX, stringType)
+        def result = Blockings.declared(ctx, Blockings.FLUX, TypeUse.nonNull(stringType))
 
         then:
         1 * ctx.typeElementNamed(Blockings.FLUX) >> fluxElement
@@ -32,7 +33,7 @@ class BlockingsSpec extends Specification {
         0 * _
 
         expect:
-        result == Optional.of(fluxOfString)
+        result == Optional.of(TypeUse.nonNull(fluxOfString, TypeUse.nonNull(stringType)))
     }
 
     def 'declared() is empty when the fqn does not resolve on the compile classpath'() {
@@ -40,7 +41,7 @@ class BlockingsSpec extends Specification {
         TypeMirror stringType = Mock()
 
         when:
-        def result = Blockings.declared(ctx, Blockings.FLUX, stringType)
+        def result = Blockings.declared(ctx, Blockings.FLUX, TypeUse.nonNull(stringType))
 
         then:
         1 * ctx.typeElementNamed(Blockings.FLUX) >> null
@@ -55,7 +56,7 @@ class BlockingsSpec extends Specification {
         TypeMirror source = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> false
@@ -70,7 +71,7 @@ class BlockingsSpec extends Specification {
         TypeMirror source = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
@@ -86,7 +87,7 @@ class BlockingsSpec extends Specification {
         TypeMirror source = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
@@ -104,7 +105,7 @@ class BlockingsSpec extends Specification {
         TypeMirror arg = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source, TypeUse.nullable(arg)), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
@@ -124,7 +125,7 @@ class BlockingsSpec extends Specification {
         TypeMirror arg = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source, TypeUse.nullable(arg)), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
@@ -147,20 +148,20 @@ class BlockingsSpec extends Specification {
         TypeMirror streamOfArg = Mock()
 
         when:
-        def result = Blockings.view(source, Blockings.FLUX, Blockings.STREAM, ctx)
+        def result = Blockings.view(TypeUse.nonNull(source, TypeUse.nullable(arg)), Blockings.FLUX, Blockings.STREAM, ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
         1 * ctx.isType(source, Blockings.FLUX) >> true
         1 * ctx.typeArgumentCount(source) >> 1
-        2 * ctx.typeArgument(source, 0) >> arg
+        1 * ctx.typeArgument(source, 0) >> arg
         1 * ctx.isReferenceType(arg) >> true
         1 * ctx.typeElementNamed(Blockings.STREAM) >> streamElement
         1 * ctx.declaredType(streamElement, arg) >> streamOfArg
         0 * _
 
         expect:
-        result.toList() == [streamOfArg]
+        result.toList() == [TypeUse.nonNull(streamOfArg, TypeUse.nullable(arg))]
     }
 
     def 'isBlockableScalar() is false for a non-declared type'() {

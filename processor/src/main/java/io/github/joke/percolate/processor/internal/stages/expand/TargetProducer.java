@@ -7,9 +7,7 @@ import io.github.joke.percolate.processor.internal.graph.TargetNames;
 import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.model.GoalSpec;
-import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Constraint;
-import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.Directive;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Offer;
@@ -38,7 +36,6 @@ final class TargetProducer {
     private final SourceCandidates sourceCandidates;
     private final Grounding grounding;
     private final ResolveCtx resolveCtx;
-    private final NullabilityResolver resolver;
     private final SpecDeduplicator deduplicator;
     private final TargetNames targetNames;
 
@@ -51,19 +48,12 @@ final class TargetProducer {
         final var children = goalSpec.declaredChildren(path);
         final var directive = goalSpec.bindingFor(path);
         final var source = sourceCandidates.declaredSource(value, pinnedSource);
-        final var demand = new DemandView(
-                value.getType(),
-                value.getNullness(),
-                source,
-                directive,
-                children,
-                targetNames.declaredTarget(value),
-                resolver,
-                scope);
-        final var sourceTypes = source.map(DeclaredSource::getType).stream().collect(toUnmodifiableList());
+        final var demand =
+                new DemandView(value.getUse(), source, directive, children, targetNames.declaredTarget(value));
+        final var sources = source.stream().collect(toUnmodifiableList());
         final var refusals = new ArrayList<Offer>();
         final var grounded = productionsOf(run(demand, resolveCtx), value).stream()
-                .flatMap(spec -> grounding.ground(spec, sourceTypes, refusals))
+                .flatMap(spec -> grounding.ground(spec, sources, refusals))
                 .collect(toUnmodifiableList());
         recordRefusals(refusals, value);
         return deduplicator.dedup(grounded);

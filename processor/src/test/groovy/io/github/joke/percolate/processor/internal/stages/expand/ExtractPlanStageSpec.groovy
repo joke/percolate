@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
@@ -9,7 +10,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -28,7 +28,7 @@ class ExtractPlanStageSpec extends Specification {
     def 'the plan of the graph is stored in the context'() {
         MapperGraph graph = new MapperGraph()
         def output = new AddValue(new HarnessScope('m()'), new TargetLocation(TargetPath.of('')),
-                FakeType.declared('T'), Nullability.NON_NULL)
+                TypeUse.nonNull(FakeType.declared('T')))
         def operation = graph.apply(new AddOperation('new T', Stub(Codegen), 1, false, [], output,
                 Optional.empty(), [] as Set, [], Optional.empty()))
         def root = graph.outputOf(operation).get()

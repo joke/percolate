@@ -67,7 +67,7 @@ final class BodyRenderContextFactory {
             final var operand = operandRenderer.apply(source);
             positional.add(operand);
             byName.put(port.getName(), operand);
-            portTypes.put(port.getName(), source.getType());
+            portTypes.put(port.getName(), source.getUse().getType());
         }
         final var members = new LinkedHashMap<String, CodeBlock>();
         operation

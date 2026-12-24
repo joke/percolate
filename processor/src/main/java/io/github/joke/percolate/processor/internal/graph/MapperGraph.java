@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Port;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jgrapht.Graph;
@@ -36,7 +35,7 @@ public final class MapperGraph {
 
     private final DirectedMultigraph<GraphVertex, Dep> bipartite = new DirectedMultigraph<>(Dep.class);
 
-    // The dedup index behind .valueFor: the id of a Value encodes (scope, location, type, nullness).
+    // The dedup index behind .valueFor: the id of a Value encodes (scope, location, type use).
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
     private final Map<String, Value> valueIndex = new HashMap<>();
 
@@ -54,12 +53,11 @@ public final class MapperGraph {
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
     private final Map<List<Object>, Operation> operationIndex = new HashMap<>();
 
-    // The canonical Value for (scope, location, type, nullness) — get-or-create. Nullness is part of identity
+    // The canonical Value for (scope, location, type use) — get-or-create. Nullness is part of identity
     // (JSpecify: String! and String? are different types), so type-identical demands share one instance while type-
     // or nullness-divergent demands stay distinct.
-    public Value valueFor(
-            final Scope scope, final Location location, final TypeMirror type, final Nullability nullness) {
-        final var value = new Value(location, scope, type, nullness);
+    public Value valueFor(final Scope scope, final Location location, final TypeUse use) {
+        final var value = new Value(location, scope, use);
         final var existing = valueIndex.putIfAbsent(value.id(), value);
         if (existing != null) {
             return existing;
@@ -70,7 +68,7 @@ public final class MapperGraph {
 
     // Applies an AddValue: the .valueFor get-or-create rule. Applier-only during expansion.
     public Value apply(final AddValue delta) {
-        return valueFor(delta.getScope(), delta.getLocation(), delta.getType(), delta.getNullness());
+        return valueFor(delta.getScope(), delta.getLocation(), delta.getUse());
     }
 
     // Records value as a seeded method return root (the driver's only seed). This is the authority for return-root
@@ -131,7 +129,7 @@ public final class MapperGraph {
     Value elementResult(final ChildScopeDecl decl, final AddOperation delta) {
         final var child = childScope(decl, delta);
         final var location = new TargetLocation(decl.isOwnerBinding() ? child.getTarget() : TargetPath.of(""));
-        return valueFor(child, location, decl.getElementOut(), decl.getElementOutNullness());
+        return valueFor(child, location, decl.getElementOut());
     }
 
     // The canonical scope of one element at one target — get-or-create, like a Value.
@@ -142,8 +140,7 @@ public final class MapperGraph {
                 .map(ports -> ports.get(0).getSource());
         final var location =
                 source.map(AddValue::getLocation).map(this::nullSafeElement).orElseGet(ElementLocation::new);
-        final var element =
-                new InputDecl(location, decl.getElementIn(), decl.getElementInNullness(), location.slotName(), LOCAL);
+        final var element = new InputDecl(location, decl.getElementIn(), location.slotName(), LOCAL);
         final var target = ((TargetLocation) delta.getOutput().getLocation()).getPath();
         final var child = new ChildScope(delta.getOutput().getScope(), target, element, source);
         return childScopes.computeIfAbsent(child.encode(), key -> child);

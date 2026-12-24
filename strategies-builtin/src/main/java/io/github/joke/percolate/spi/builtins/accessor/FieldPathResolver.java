@@ -19,7 +19,7 @@ import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMem
 // Resolves one source-path segment to a visible (non-private, non-static) field on the parent type, on the
 // Accessor archetype base: candidate-free, the base pins the parent and the segment and wires the one-port
 // accessor io.github.joke.percolate.spi.OperationSpec; this strategy supplies only the field match and its
-// parent.field rendering. The produced value's nullness is the field's, resolved through the demand oracle.
+// parent.field rendering. The produced value's nullness is the field's, read at its declaration.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class FieldPathResolver extends Accessor {

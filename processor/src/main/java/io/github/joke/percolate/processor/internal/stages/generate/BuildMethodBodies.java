@@ -263,7 +263,7 @@ public final class BuildMethodBodies {
                     .map(this::renderOperand)
                     .orElseThrow(() -> new IllegalStateException("container mapping has no source port"));
             final var child = (ChildScope) result.getScope();
-            final var var = hoist.lambdaName(child.getElementInput().getType());
+            final var var = hoist.lambdaName(child.getElementInput().getUse().getType());
             lambdaVars.put(child, CodeBlock.of("$N", var));
             final var childBody = renderScopeBody(result);
             return ((ScopeCodegen) operation.getCodegen()).weave(sourceExpr, var, childBody);
@@ -301,7 +301,7 @@ public final class BuildMethodBodies {
         // The declared type of a hoisted local, rendered through the injected TypeNameRenderer.
         @VisibleForTesting
         TypeName localType(final Value value) {
-            return typeNameRenderer.render(value.getType());
+            return typeNameRenderer.render(value.getUse().getType());
         }
 
         // The hoisted Values of root's scope in dependency (post-order) order, so each local precedes its first

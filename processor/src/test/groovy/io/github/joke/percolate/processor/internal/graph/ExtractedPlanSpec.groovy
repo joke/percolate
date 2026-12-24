@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolvedMethod
@@ -30,7 +30,7 @@ class ExtractedPlanSpec extends Specification {
     int operations = 0
     final Scope scope = new HarnessScope('m()')
     // Extraction roots at the graph's seeded return roots, so the harness root must be marked like the driver does.
-    final Value root = graph.valueFor(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL)
+    final Value root = graph.valueFor(scope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING))
             .tap { graph.markReturnRoot(it) }
 
     def 'an OR resolves to the cheapest producer'() {
@@ -50,7 +50,7 @@ class ExtractedPlanSpec extends Specification {
 
     def 'an UNSAT producer never participates, regardless of weight'() {
         final var param = source('p', STRING)
-        final var starved = graph.valueFor(scope, new TargetLocation(TargetPath.of('missing')), STRING, Nullability.NON_NULL)
+        final var starved = graph.valueFor(scope, new TargetLocation(TargetPath.of('missing')), TypeUse.nonNull(STRING))
         final var satExpensive = produce(root, 9, [param])
         produce(root, 1, [starved]) // cheaper but UNSAT (its port has no producer)
 
@@ -126,7 +126,7 @@ class ExtractedPlanSpec extends Specification {
         final var mapping = scopeOwner(target('mapped'), 2, shared)
         final var childRoot = graph.elementResultOf(mapping).get()
         final var element = graph.valueFor(
-                graph.elementResultOf(mapping).get().scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+                graph.elementResultOf(mapping).get().scope, new ElementLocation(), TypeUse.nonNull(STRING))
         2.times { produce(childRoot, 5, [element]) }
         produce(root, 0, [shared, target('mapped'), shared])
 
@@ -265,7 +265,7 @@ class ExtractedPlanSpec extends Specification {
     def 'reachability is derived from cost: a value reachable from a supply root is reachable, an orphan is not'() {
         final var param = source('p', STRING)
         produce(root, 1, [param])
-        final var orphan = graph.valueFor(scope, new TargetLocation(TargetPath.of('orphan')), STRING, Nullability.NON_NULL)
+        final var orphan = graph.valueFor(scope, new TargetLocation(TargetPath.of('orphan')), TypeUse.nonNull(STRING))
 
         when:
         final var plan = extract()
@@ -283,7 +283,7 @@ class ExtractedPlanSpec extends Specification {
         // a single-segment param (LEAF) and an orphan multi-segment source value (ACCESS) with no accessor producer
         final var param = source('p', STRING)
         final var orphanAccess = graph.valueFor(
-                scope, new SourceLocation(new AccessPath(['p', 'addr'])), STRING, Nullability.NON_NULL)
+                scope, new SourceLocation(new AccessPath(['p', 'addr'])), TypeUse.nonNull(STRING))
 
         when:
         final var plan = extract()
@@ -299,8 +299,8 @@ class ExtractedPlanSpec extends Specification {
 
     def 'a zero-weight cycle is unreachable (well-foundedness: no value is reachable through its own cycle)'() {
         // a and b each produced only from the other, with weight 0 and no supply root feeding the cycle
-        final var a = graph.valueFor(scope, new TargetLocation(TargetPath.of('a')), STRING, Nullability.NON_NULL)
-        final var b = graph.valueFor(scope, new TargetLocation(TargetPath.of('b')), STRING, Nullability.NON_NULL)
+        final var a = graph.valueFor(scope, new TargetLocation(TargetPath.of('a')), TypeUse.nonNull(STRING))
+        final var b = graph.valueFor(scope, new TargetLocation(TargetPath.of('b')), TypeUse.nonNull(STRING))
         operation(a, 0, false, [b])
         operation(b, 0, false, [a])
 
@@ -377,7 +377,7 @@ class ExtractedPlanSpec extends Specification {
         final var param = source('p', STRING)
         final var mapping = scopeOwner(root, 2, param)
         final var element = graph.valueFor(
-                graph.elementResultOf(mapping).get().scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+                graph.elementResultOf(mapping).get().scope, new ElementLocation(), TypeUse.nonNull(STRING))
         final var perElement = produce(graph.elementResultOf(mapping).get(), 5, [element])
 
         when:
@@ -445,7 +445,7 @@ class ExtractedPlanSpec extends Specification {
         final var flatMap = scopeOwner(root, 2, param, FakeType.declared('Stream'))
         final var needed = graph.elementResultOf(map).get()
         final var notNeeded = graph.elementResultOf(flatMap).get()
-        final var element = graph.valueFor(needed.scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+        final var element = graph.valueFor(needed.scope, new ElementLocation(), TypeUse.nonNull(STRING))
         [needed, notNeeded].each { produce(it, 1, [element]) }
 
         when:
@@ -485,31 +485,31 @@ class ExtractedPlanSpec extends Specification {
     }
 
     private Value source(final String slot, final TypeMirror type) {
-        graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), type, Nullability.NON_NULL)
+        graph.valueFor(scope, new SourceLocation(AccessPath.of(slot)), TypeUse.nonNull(type))
     }
 
     private Value target(final String slot) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(STRING))
     }
 
     private Operation scopeOwner(
             final Value out, final int weight, final Value source, final TypeMirror elementOut = STRING) {
         graph.apply(new AddOperation('map', Stub(Codegen), weight, false,
-                [new PortBinding(new Port('p0', source.type, source.nullness), av(source))],
+                [new PortBinding(new Port('p0', source.use), av(source))],
                 av(out),
-                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, elementOut, Nullability.NON_NULL, false)),
+                Optional.of(new ChildScopeDecl(TypeUse.nonNull(STRING), TypeUse.nonNull(elementOut), false)),
                 [] as Set, [], Optional.empty()))
     }
 
     private Operation landCall(final Value out, final Receiver receiver, final Value source) {
         final var target = new MethodCandidate(new ResolvedMethod(Stub(ExecutableElement), STRING, [STRING], []), receiver)
         graph.apply(new AddOperation('call', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('p0', STRING, Nullability.NON_NULL), av(source))],
+                [new PortBinding(new Port('p0', TypeUse.nonNull(STRING)), av(source))],
                 av(out), Optional.empty(), [] as Set, [], Optional.of(target)))
     }
 
     private AddValue av(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 
     /** A total producer of {@code out} with {@code weight}, fed by the given existing port-source Values. */
@@ -524,21 +524,21 @@ class ExtractedPlanSpec extends Specification {
 
     private Operation operation(final Value out, final int weight, final boolean partial, final List<Value> portSources) {
         final var ports = (0..<portSources.size()).collect { i ->
-            new PortBinding(new Port('p' + i, portSources[i].type, portSources[i].nullness), av(portSources[i]))
+            new PortBinding(new Port('p' + i, portSources[i].use), av(portSources[i]))
         }
         graph.apply(new AddOperation('op' + operations++, Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     /** Mints an intermediate target Value of {@code type} produced with {@code weight} from {@code portSources}. */
     private Value intermediate(final String slot, final TypeMirror type, final int weight, final List<Value> portSources) {
-        final var value = graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), type, Nullability.NON_NULL)
+        final var value = graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(type))
         produce(value, weight, portSources)
         value
     }
 
     /** Like {@link #intermediate} but produced by a partial operation. */
     private Value intermediatePartial(final String slot, final TypeMirror type, final int weight, final List<Value> portSources) {
-        final var value = graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), type, Nullability.NON_NULL)
+        final var value = graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(type))
         producePartial(value, weight, portSources)
         value
     }

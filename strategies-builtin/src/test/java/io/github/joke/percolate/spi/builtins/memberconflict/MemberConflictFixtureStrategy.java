@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -35,7 +36,7 @@ public final class MemberConflictFixtureStrategy implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (!ctx.isType(demand.targetType(), WIDGET)) {
+        if (!ctx.isType(demand.target().getType(), WIDGET)) {
             return Stream.empty();
         }
         final var stringElement = ctx.typeElementNamed(STRING);
@@ -45,13 +46,17 @@ public final class MemberConflictFixtureStrategy implements ExpansionStrategy {
         final var formatInput = demand.directive().flatMap(d -> d.input("format"));
         final var tag = formatInput.flatMap(DirectiveInput::getValue).orElse("default");
         final var request = field(STRING_TYPE, CodeBlock.of("$S", tag), "widget-member");
-        final var port = new Port("value", stringElement.asType(), NON_NULL);
+        final var port = new Port("value", nonNull(stringElement.asType()));
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("new $T($L, $L)", WIDGET_TYPE, inputs.single(), inputs.member("widget-member"));
         final var consumed = formatInput.map(Set::of).orElseGet(Set::of);
-        return Stream.of(Offer.of(
-                OperationSpec.of("widget-from-" + tag, codegen, STEP, List.of(port), demand.targetType(), NON_NULL)
-                        .withConsumed(consumed)
-                        .withMemberRequests(List.of(request))));
+        return Stream.of(Offer.of(OperationSpec.of(
+                        "widget-from-" + tag,
+                        codegen,
+                        STEP,
+                        List.of(port),
+                        demand.target().withNullness(NON_NULL))
+                .withConsumed(consumed)
+                .withMemberRequests(List.of(request))));
     }
 }

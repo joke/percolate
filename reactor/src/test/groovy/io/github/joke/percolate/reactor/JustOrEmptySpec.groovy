@@ -1,8 +1,8 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
@@ -33,7 +33,7 @@ class JustOrEmptySpec extends Specification {
 
     def 'declines a target that is neither a Mono nor a Flux'() {
         when:
-        def offers = new JustOrEmpty().expand(Demands.withSource(to, elementType, Nullability.NULLABLE, 'x'), ctx).toList()
+        def offers = new JustOrEmpty().expand(Demands.demanding(TypeUse.nonNull(to), TypeUse.nullable(elementType), 'x'), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.MONO) >> false
@@ -46,7 +46,7 @@ class JustOrEmptySpec extends Specification {
 
     def 'a Mono can come from an Optional and from a nullable value'() {
         JustOrEmpty strategy = Spy()
-        def demand = Demands.forTarget(to)
+        def demand = Demands.demanding(TypeUse.nonNull(to))
         def optional = spec('a')
         def nullable = spec('b')
 
@@ -66,7 +66,7 @@ class JustOrEmptySpec extends Specification {
 
     def 'a Flux can come only from a nullable value'() {
         JustOrEmpty strategy = Spy()
-        def demand = Demands.forTarget(to)
+        def demand = Demands.demanding(TypeUse.nonNull(to))
         def nullable = spec('b')
 
         when:
@@ -86,7 +86,7 @@ class JustOrEmptySpec extends Specification {
     def 'an Optional is no offer for a Mono that is an intermediate value'() {
         when:
         def specs = new JustOrEmpty().fromOptional(
-                Demands.withSource(to, optionalOfElement, Nullability.NULLABLE), ctx).toList()
+                Demands.demanding(TypeUse.nonNull(to), TypeUse.nullable(optionalOfElement)), ctx).toList()
 
         then:
         0 * _
@@ -98,7 +98,7 @@ class JustOrEmptySpec extends Specification {
     def 'an Optional is no offer for a source that is always present'() {
         when:
         def specs = new JustOrEmpty().fromOptional(
-                Demands.withSource(to, elementType, Nullability.NON_NULL, 'x'), ctx).toList()
+                Demands.demanding(TypeUse.nonNull(to), TypeUse.nonNull(elementType), 'x'), ctx).toList()
 
         then:
         1 * ctx.isOptional(elementType) >> false
@@ -111,10 +111,9 @@ class JustOrEmptySpec extends Specification {
     def 'declines when java.util.Optional is not on the compile classpath'() {
         when:
         def specs = new JustOrEmpty().fromOptional(
-                Demands.withSource(to, optionalOfElement, Nullability.NULLABLE, 'x'), ctx).toList()
+                Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(elementType)), TypeUse.nullable(optionalOfElement), 'x'), ctx).toList()
 
         then:
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.typeElementNamed('java.util.Optional') >> null
         0 * _
 
@@ -125,11 +124,10 @@ class JustOrEmptySpec extends Specification {
     def 'bridges a concrete Optional<T> into a declared Mono<T>'() {
         when:
         def specs = new JustOrEmpty().fromOptional(
-                Demands.withSource(to, optionalOfElement, Nullability.NON_NULL, 'x'), ctx).toList()
+                Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(elementType)), TypeUse.nonNull(optionalOfElement), 'x'), ctx).toList()
 
         then:
         1 * ctx.isOptional(optionalOfElement) >> true
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * ctx.declaredType(optionalElement, elementType) >> optionalOfElement
         0 * _
@@ -140,9 +138,8 @@ class JustOrEmptySpec extends Specification {
             label == 'justOrEmpty'
             weight == Weights.CONTAINER
             childScope.empty
-            ports == [new Port('optional', optionalOfElement, Nullability.NON_NULL)]
-            outputType.is(to)
-            outputNullness == Nullability.NON_NULL
+            ports == [new Port('optional', TypeUse.nonNull(optionalOfElement, TypeUse.nonNull(elementType)))]
+            output == TypeUse.nonNull(to, TypeUse.nonNull(elementType))
         }
         rendered(specs[0]) == 'reactor.core.publisher.Mono.justOrEmpty(source)\n'
     }
@@ -150,10 +147,9 @@ class JustOrEmptySpec extends Specification {
     def 'bridges a nullable value with the format of the target'() {
         when:
         def specs = new JustOrEmpty().fromNullable(
-                Demands.withSource(to, elementType, Nullability.NULLABLE), '$T.justOrEmpty($L)$Z.flux()', ctx).toList()
+                Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(elementType)), TypeUse.nullable(elementType)), '$T.justOrEmpty($L)$Z.flux()', ctx).toList()
 
         then:
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.isOptional(elementType) >> false
         0 * _
 
@@ -163,9 +159,8 @@ class JustOrEmptySpec extends Specification {
             label == 'justOrEmpty'
             weight == Weights.CONTAINER + Weights.TIE_BREAK
             childScope.empty
-            ports == [new Port('value', elementType, Nullability.NULLABLE)]
-            outputType.is(to)
-            outputNullness == Nullability.NON_NULL
+            ports == [new Port('value', TypeUse.nullable(elementType))]
+            output == TypeUse.nonNull(to, TypeUse.nonNull(elementType))
         }
         rendered(specs[0]) == 'reactor.core.publisher.Mono.justOrEmpty(source).flux()\n'
     }
@@ -173,7 +168,7 @@ class JustOrEmptySpec extends Specification {
     def 'a source that is not nullable is no offer for the form with a value'() {
         when:
         def specs = new JustOrEmpty()
-                .fromNullable(Demands.withSource(to, elementType, Nullability.NON_NULL), 'x', ctx)
+                .fromNullable(Demands.demanding(TypeUse.nonNull(to), TypeUse.nonNull(elementType)), 'x', ctx)
                 .toList()
 
         then:
@@ -186,10 +181,9 @@ class JustOrEmptySpec extends Specification {
     def 'an Optional element is no offer for the form with a value, because Java selects the other overload'() {
         when:
         def specs = new JustOrEmpty().fromNullable(
-                Demands.withSource(to, elementType, Nullability.NULLABLE), 'x', ctx).toList()
+                Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(elementType)), TypeUse.nullable(elementType)), 'x', ctx).toList()
 
         then:
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.isOptional(elementType) >> true
         0 * _
 
@@ -203,6 +197,6 @@ class JustOrEmptySpec extends Specification {
     }
 
     private OperationSpec spec(final String label) {
-        OperationSpec.of(label, Mock(OperationCodegen), 1, [], to, Nullability.NON_NULL)
+        OperationSpec.of(label, Mock(OperationCodegen), 1, [], TypeUse.nonNull(to))
     }
 }

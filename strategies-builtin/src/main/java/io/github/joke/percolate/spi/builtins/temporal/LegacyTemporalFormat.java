@@ -11,15 +11,16 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 
@@ -50,9 +51,9 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
-        final var target = demand.targetType();
+        final var target = demand.target().withNullness(NON_NULL);
         final var input = formatInput.orElseThrow();
-        if (ctx.isType(target, STRING)) {
+        if (ctx.isType(target.getType(), STRING)) {
             return Stream.of("java.util.Date", "java.sql.Timestamp")
                     .map(fqn -> formatStep(fqn, target, pattern.get(), input, ctx))
                     .flatMap(Optional::stream)
@@ -68,7 +69,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
     @VisibleForTesting
     Optional<OperationSpec> formatStep(
             final String sourceFqn,
-            final TypeMirror target,
+            final TypeUse target,
             final String pattern,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
@@ -79,16 +80,16 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, inputs.single());
-        final var port = new Port(VALUE_ROLE, sourceType, NON_NULL);
+        final var port = new Port(VALUE_ROLE, nonNull(sourceType));
         return Optional.of(
-                OperationSpec.of(conversion(sourceType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.of(conversion(sourceType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput)));
     }
 
     // String -> Date/Timestamp via a fresh SimpleDateFormat, its checked ParseException rethrown.
     @VisibleForTesting
     Optional<OperationSpec> parseStep(
-            final TypeMirror target, final String pattern, final DirectiveInput formatInput, final ResolveCtx ctx) {
+            final TypeUse target, final String pattern, final DirectiveInput formatInput, final ResolveCtx ctx) {
         final var isTimestamp = legacyTargetKind(target, ctx);
         if (isTimestamp.isEmpty()) {
             return Optional.empty();
@@ -99,19 +100,19 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         }
         final var stringType = stringElement.asType();
         final var codegen = isTimestamp.get() ? timestampParseCodegen(pattern) : dateParseCodegen(pattern);
-        final var port = new Port(VALUE_ROLE, stringType, NON_NULL);
+        final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput)));
     }
 
     // Empty when target is neither legacy type; else true for Timestamp, false for Date.
     @VisibleForTesting
-    Optional<Boolean> legacyTargetKind(final TypeMirror target, final ResolveCtx ctx) {
-        if (ctx.isType(target, "java.util.Date")) {
+    Optional<Boolean> legacyTargetKind(final TypeUse target, final ResolveCtx ctx) {
+        if (ctx.isType(target.getType(), "java.util.Date")) {
             return Optional.of(false);
         }
-        if (ctx.isType(target, "java.sql.Timestamp")) {
+        if (ctx.isType(target.getType(), "java.sql.Timestamp")) {
             return Optional.of(true);
         }
         return Optional.empty();

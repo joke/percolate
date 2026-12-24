@@ -43,8 +43,7 @@ final class PortSourceResolver {
             final @Nullable Value pinnedSource,
             final OperationSpec spec) {
         if (port.isSubTarget()) {
-            return new AddValue(
-                    output.getScope(), child(parentPath, port.getName()), port.getType(), port.getNullness());
+            return new AddValue(output.getScope(), child(parentPath, port.getName()), port.getUse());
         }
         final var bound = boundSource(output, port, pinnedSource);
         return bound != null ? operationLander.reuse(bound) : onMiss(output, port, spec);
@@ -63,7 +62,7 @@ final class PortSourceResolver {
     AddValue onMiss(final Value output, final Port port, final OperationSpec spec) {
         if (port.getOnMiss() == MINT) {
             final var step = ((TargetLocation) output.getLoc()).asStep();
-            return new AddValue(output.getScope(), step, port.getType(), port.getNullness());
+            return new AddValue(output.getScope(), step, port.getUse());
         }
         recordRequireRefusal(output, port, spec);
         return null;
@@ -102,7 +101,8 @@ final class PortSourceResolver {
         return sourceCandidates
                 .byNameDeclaredType(output.getScope(), port)
                 .map(declaredType -> "port '" + port.getName() + "' names scope input '" + port.getBindingName()
-                        + "' of type " + declaredType + ", not assignable to declared type " + port.getType())
+                        + "' of type " + declaredType + ", not assignable to declared type "
+                        + port.getUse().getType())
                 .orElseGet(() -> "port '" + port.getName() + "' names scope input '" + port.getBindingName()
                         + "', which no enclosing scope publishes");
     }

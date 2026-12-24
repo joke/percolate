@@ -1,9 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Map;
 import java.util.Optional;
+import javax.lang.model.element.Element;
+import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ final class CompileResolveCtx implements ResolveCtx {
     private final @Nullable CallableMethods elemCallableMethods;
 
     private final Map<String, String> elemOptions;
+    private final NullabilityResolver elemNullness;
 
     @Override
     public Types types() {
@@ -44,5 +49,10 @@ final class CompileResolveCtx implements ResolveCtx {
     @Override
     public Optional<String> option(final String key) {
         return Optional.ofNullable(elemOptions.get(key));
+    }
+
+    @Override
+    public TypeUse typeUse(final TypeMirror type, final Element declaration) {
+        return elemNullness.resolve(type, declaration);
     }
 }

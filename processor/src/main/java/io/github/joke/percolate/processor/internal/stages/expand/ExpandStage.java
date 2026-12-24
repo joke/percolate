@@ -75,10 +75,11 @@ public final class ExpandStage implements Stage {
         }
         final var graph = new MapperGraph();
         ctx.setGraph(graph);
-        final var resolveCtx = new CompileResolveCtx(elements, types, ctx.getCallableMethods(), options.getRaw());
-        ctx.setResolveCtx(resolveCtx);
         final var recording = new RecordingNullabilityResolver(resolver, ctx);
-        new Driver(strategies, projections, recording, graph, ctx.getGoalSpecs(), resolveCtx).seedAndExpand(shape);
+        final var resolveCtx =
+                new CompileResolveCtx(elements, types, ctx.getCallableMethods(), options.getRaw(), recording);
+        ctx.setResolveCtx(resolveCtx);
+        new Driver(strategies, projections, graph, ctx.getGoalSpecs(), resolveCtx).seedAndExpand(shape);
     }
 
     // One expansion run over a single graph (design D5, decomposed by change decompose-engine-stages into single-
@@ -102,7 +103,6 @@ public final class ExpandStage implements Stage {
         Driver(
                 final List<ExpansionStrategy> strategies,
                 final List<SourceProjection> projections,
-                final NullabilityResolver resolver,
                 final MapperGraph graph,
                 final Map<Scope, GoalSpec> goalSpecs,
                 final ResolveCtx resolveCtx) {
@@ -121,20 +121,13 @@ public final class ExpandStage implements Stage {
             final var targetNames = new TargetNames();
             this.nullableResult = new NullableResult(targetNames);
             this.targetProducer = new TargetProducer(
-                    strategies,
-                    goalSpecs,
-                    sourceCandidates,
-                    grounding,
-                    resolveCtx,
-                    resolver,
-                    deduplicator,
-                    targetNames);
+                    strategies, goalSpecs, sourceCandidates, grounding, resolveCtx, deduplicator, targetNames);
             this.operationLander = new OperationLander(graph, applier);
             final var portSourceResolver = new PortSourceResolver(sourceCandidates, operationLander);
             this.portBinder = new PortBinder(portSourceResolver);
-            this.sourcePathDescender = new SourcePathDescender(
-                    strategies, resolveCtx, resolver, graph, applier, operationLander, deduplicator);
-            final var seeder = new Seeder(graph, applier, resolver, goalSpecs);
+            this.sourcePathDescender =
+                    new SourcePathDescender(strategies, resolveCtx, graph, applier, operationLander, deduplicator);
+            final var seeder = new Seeder(graph, applier, resolveCtx, goalSpecs);
             this.expansionLoop = new ExpansionLoop(seeder, this::expandValue);
         }
 
@@ -277,7 +270,7 @@ public final class ExpandStage implements Stage {
         // Whether the result of spec fits the demand. If not, the reason is recorded on output.
         @VisibleForTesting
         boolean honoursNullness(final Value output, final OperationSpec spec, final List<PortBinding> ports) {
-            final var fits = spec.getOutputNullness().fits(output.getNullness());
+            final var fits = spec.getOutput().getNullness().fits(output.getUse().getNullness());
             if (!fits) {
                 output.addInadmissible(nullableResult.refusalFor(output, spec, ports));
             }

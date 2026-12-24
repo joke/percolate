@@ -54,10 +54,10 @@ public final class MethodCallBridge implements ExpansionStrategy {
         if (callableMethods == null) {
             return Stream.empty();
         }
-        final var targetType = demand.targetType();
+        final var targetType = demand.target().getType();
         return callableMethods.producing(targetType).collect(toUnmodifiableList()).stream()
                 .filter(candidate -> isBridgeable(candidate, targetType, ctx))
-                .map(candidate -> buildSpec(candidate, targetType, demand, ctx))
+                .map(candidate -> buildSpec(candidate, targetType, ctx))
                 .map(Offer::of);
     }
 
@@ -87,11 +87,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    OperationSpec buildSpec(
-            final MethodCandidate candidate,
-            final TypeMirror targetType,
-            final ProduceDemand demand,
-            final ResolveCtx ctx) {
+    OperationSpec buildSpec(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
         final var element = method.getMethod();
         final var returnType = method.getReturnType();
@@ -100,25 +96,22 @@ public final class MethodCallBridge implements ExpansionStrategy {
         final var params = element.getParameters();
         final var ports = range(0, params.size())
                 .mapToObj(index ->
-                        portFor(params.get(index), method.getParameterTypes().get(index), demand))
+                        portFor(params.get(index), method.getParameterTypes().get(index), ctx))
                 .collect(toUnmodifiableList());
         return callOf(
                 element.getSimpleName() + "(…)",
                 renderCodegen(candidate, ports),
                 weight,
                 ports,
-                returnType,
-                demand.nullnessOf(returnType, element),
+                ctx.typeUse(returnType, element),
                 candidate);
     }
 
     @VisibleForTesting
-    Port portFor(final VariableElement param, final TypeMirror type, final ProduceDemand demand) {
+    Port portFor(final VariableElement param, final TypeMirror type, final ResolveCtx ctx) {
         final var name = param.getSimpleName().toString();
-        final var nullness = demand.nullnessOf(type, param);
-        return ambientKey(param)
-                .map(key -> Port.byName(name, type, nullness, key))
-                .orElseGet(() -> new Port(name, type, nullness));
+        final var use = ctx.typeUse(type, param);
+        return ambientKey(param).map(key -> Port.byName(name, use, key)).orElseGet(() -> new Port(name, use));
     }
 
     @VisibleForTesting

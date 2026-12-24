@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -11,7 +12,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetNames
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
@@ -34,7 +34,7 @@ class NullableResultSpec extends Specification {
     NullableResult nullableResult = new NullableResult(targetNames)
 
     def 'a declared target gets the three solutions'() {
-        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], type, Nullability.NULLABLE)
+        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], TypeUse.nullable(type))
 
         when:
         def refusal = nullableResult.refusalFor(demand, spec, [binding(sourceLocation())])
@@ -50,7 +50,7 @@ class NullableResultSpec extends Specification {
     }
 
     def 'an intermediate value has no target to change'() {
-        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], type, Nullability.NULLABLE)
+        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], TypeUse.nullable(type))
 
         when:
         def refusal = nullableResult.refusalFor(demand, spec, [binding(sourceLocation())])
@@ -66,7 +66,7 @@ class NullableResultSpec extends Specification {
     }
 
     def 'a method that does not read the source is only a fallback'() {
-        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], type, Nullability.NULLABLE)
+        def spec = OperationSpec.of('conv(…)', Mock(Codegen), 1, [], TypeUse.nullable(type))
 
         when:
         def refusal = nullableResult.refusalFor(demand, spec, [binding(new TargetLocation(TargetPath.of('a')))])
@@ -81,8 +81,7 @@ class NullableResultSpec extends Specification {
 
     def 'readsSource is #expected for #what'() {
         when:
-        def result = nullableResult.readsSource(ports.collect { new PortBinding(it[0], new AddValue(scope, it[1], type,
-                Nullability.NON_NULL)) })
+        def result = nullableResult.readsSource(ports.collect { new PortBinding(it[0], new AddValue(scope, it[1], TypeUse.nonNull(type))) })
 
         then:
         0 * _
@@ -104,15 +103,14 @@ class NullableResultSpec extends Specification {
     }
 
     private static Port port() {
-        Port.byType('value', null, Nullability.NON_NULL)
+        Port.byType('value', null)
     }
 
     private static Port byName() {
-        Port.byName('value', null, Nullability.NON_NULL, 'ambient')
+        Port.byName('value', null, 'ambient')
     }
 
     private PortBinding binding(final location) {
-        new PortBinding(Port.byType('value', type, Nullability.NON_NULL), new AddValue(scope, location, type,
-                Nullability.NON_NULL))
+        new PortBinding(Port.byType('value', TypeUse.nonNull(type)), new AddValue(scope, location, TypeUse.nonNull(type)))
     }
 }

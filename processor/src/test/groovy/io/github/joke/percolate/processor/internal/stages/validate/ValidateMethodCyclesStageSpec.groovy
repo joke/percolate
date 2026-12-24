@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
@@ -21,7 +22,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Receiver
@@ -304,8 +304,8 @@ class ValidateMethodCyclesStageSpec extends Specification {
 
         where:
         description         | entry
-        'an ambient port'   | Port.byName('context', FakeType.declared('T'), Nullability.NON_NULL, 'context')
-        'a sub-target port' | Port.subTarget('child', FakeType.declared('T'), Nullability.NON_NULL)
+        'an ambient port'   | Port.byName('context', TypeUse.nonNull(FakeType.declared('T')), 'context')
+        'a sub-target port' | Port.subTarget('child', TypeUse.nonNull(FakeType.declared('T')))
     }
 
     def 'an element is a part of the source when its owner reads an accessor'() {
@@ -357,7 +357,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
     }
 
     private Operation mapping(final Scope scope, final Location source, final Location output = root()) {
-        def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL, false)
+        def child = new ChildScopeDecl(TypeUse.nonNull(type), TypeUse.nonNull(type), false)
         graph.apply(new AddOperation('map', codegen(), 1, false, [new PortBinding(port(), value(scope, source))],
                 value(scope, output), Optional.of(child), [] as Set, [], Optional.empty()))
     }
@@ -367,11 +367,11 @@ class ValidateMethodCyclesStageSpec extends Specification {
     }
 
     private AddValue value(final Scope scope, final Location location) {
-        new AddValue(scope, location, type, Nullability.NON_NULL)
+        new AddValue(scope, location, TypeUse.nonNull(type))
     }
 
     private Port port() {
-        Port.byTypeOrDecline('value', type, Nullability.NON_NULL)
+        Port.byTypeOrDecline('value', TypeUse.nonNull(type))
     }
 
     private Location leaf() {

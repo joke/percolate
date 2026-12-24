@@ -6,13 +6,13 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 This group does not change the behaviour. The integration tests and the generated code stay the same.
 
-- [ ] 1.1 Add `TypeUse` to the SPI (design D1) with the text for the identity. Verify with unit specs for a declared type, a nested argument, an array, a primitive type, each kind of wildcard, and two equal types with and without an annotation.
-- [ ] 1.2 Let the resolver give a `TypeUse` with all parts, and use the annotation of a method, field or parameter only for the outermost part. Verify with unit specs for each rule at the depth 1 and 2.
-- [ ] 1.3 Add the method that reads a type at its declaration to `ResolveCtx` (design D2), with the record of the classes for hidden annotations around it. Verify with `HiddenAnnotationSpec` and with a unit spec for `CompileResolveCtx`.
-- [ ] 1.4 Replace the pairs in `Port`, `OperationSpec`, `ChildScopeSpec`, `PortType` and both demands, and remove `DeclaredSource`. Change the strategies of the three modules. Verify that their unit specs pass.
-- [ ] 1.5 Replace the pairs in `Value`, `InputDecl`, `AddValue`, `ChildScopeDecl` and the debug output. Keep the comparisons of today. Verify that all integration tests pass without a change to a test. **Stop and ask if an integration test needs a change.**
-- [ ] 1.6 Read the type at its declaration in the assembly strategies, the accessors and `MethodCallBridge`, and remove `nullnessOf` and `elementNullness`. Verify with a compile test for both directions of a different mark of the mapper and the target class.
-- [ ] 1.7 Rewrite "Declaring nullness" in `extending.adoc`. Verify that the example specs and the Antora build pass.
+- [x] 1.1 Add `TypeUse` to the SPI (design D1) with the text for the identity. Verify with unit specs for a declared type, a nested argument, an array, a primitive type, each kind of wildcard, and two equal types with and without an annotation.
+- [x] 1.2 Let the resolver give a `TypeUse` with all parts, and use the annotation of a method, field or parameter only for the outermost part. Verify with unit specs for each rule at the depth 1 and 2.
+- [x] 1.3 Add the method that reads a type at its declaration to `ResolveCtx` (design D2), with the record of the classes for hidden annotations around it. Verify with `HiddenAnnotationSpec` and with a unit spec for `CompileResolveCtx`.
+- [x] 1.4 Replace the pairs in `Port`, `OperationSpec`, `ChildScopeSpec`, `PortType` and both demands, and remove `DeclaredSource`. Change the strategies of the three modules. Verify that their unit specs pass.
+- [x] 1.5 Replace the pairs in `Value`, `InputDecl`, `AddValue`, `ChildScopeDecl` and the debug output. Keep the comparisons of today. Verify that all integration tests pass without a change to a test. **Stop and ask if an integration test needs a change.**
+- [x] 1.6 Read the type at its declaration in the assembly strategies, the accessors and `MethodCallBridge`, and remove `nullnessOf` and `elementNullness`. Verify with a compile test for both directions of a different mark of the mapper and the target class.
+- [x] 1.7 Rewrite "Declaring nullness" in `extending.adoc`. Verify that the example specs and the Antora build pass.
 
 ## 2. Content that is never null
 

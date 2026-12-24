@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
@@ -53,8 +54,8 @@ class DotRendererSpec extends Specification {
     def 'value types render simple names with a JSpecify nullness mark, no package qualifiers'() {
         // a non-null String target and a nullable String source
         graph.apply(new AddOperation('assign', Stub(Codegen), 0, false,
-                [new PortBinding(new Port('value', STRING, Nullability.NULLABLE),
-                        new AddValue(scope, new SourceLocation(AccessPath.of('s')), STRING, Nullability.NULLABLE))],
+                [new PortBinding(new Port('value', TypeUse.nullable(STRING)),
+                        new AddValue(scope, new SourceLocation(AccessPath.of('s')), TypeUse.nullable(STRING)))],
                 target('name', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
@@ -116,7 +117,7 @@ class DotRendererSpec extends Specification {
 
     def 'the vertices are in the order of their ids'() {
         def values = ['c', 'a', 'b'].collect { name ->
-            graph.valueFor(scope, new SourceLocation(AccessPath.of(name)), STRING, Nullability.NON_NULL)
+            graph.valueFor(scope, new SourceLocation(AccessPath.of(name)), TypeUse.nonNull(STRING))
         }
 
         when:
@@ -131,7 +132,7 @@ class DotRendererSpec extends Specification {
 
     def 'the edges are in the order of their source, their target and their port'() {
         def source = port('s', INT).source
-        def ports = ['b', 'a'].collect { new PortBinding(new Port(it, INT, Nullability.NON_NULL), source) }
+        def ports = ['b', 'a'].collect { new PortBinding(new Port(it, TypeUse.nonNull(INT)), source) }
         def operations = ['first', 'second'].collect {
             graph.apply(new AddOperation(it, Stub(Codegen), 1, false, ports, target('t', STRING),
                     Optional.empty(), [] as Set, [], Optional.empty()))
@@ -217,7 +218,7 @@ class DotRendererSpec extends Specification {
     }
 
     def 'valueLabel: combines the location segment with the formatted type'() {
-        def value = new Value(new SourceLocation(AccessPath.of('addr')), scope, STRING, Nullability.NON_NULL)
+        def value = new Value(new SourceLocation(AccessPath.of('addr')), scope, TypeUse.nonNull(STRING))
 
         when:
         def label = renderer.valueLabel(value)
@@ -452,18 +453,18 @@ class DotRendererSpec extends Specification {
     }
 
     private Value valueAt(final Location loc) {
-        new Value(loc, scope, STRING, Nullability.NON_NULL)
+        new Value(loc, scope, TypeUse.nonNull(STRING))
     }
 
     private AddValue leaf(final String slot, final TypeMirror type) {
-        new AddValue(scope, new SourceLocation(AccessPath.of(slot)), type, Nullability.NON_NULL)
+        new AddValue(scope, new SourceLocation(AccessPath.of(slot)), TypeUse.nonNull(type))
     }
 
     private AddValue target(final String slot, final TypeMirror type) {
-        new AddValue(scope, new TargetLocation(TargetPath.of(slot)), type, Nullability.NON_NULL)
+        new AddValue(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(type))
     }
 
     private PortBinding port(final String name, final TypeMirror type) {
-        new PortBinding(new Port(name, type, Nullability.NON_NULL), leaf(name, type))
+        new PortBinding(new Port(name, TypeUse.nonNull(type)), leaf(name, type))
     }
 }

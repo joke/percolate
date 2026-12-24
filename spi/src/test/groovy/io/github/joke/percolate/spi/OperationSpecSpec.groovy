@@ -27,10 +27,10 @@ class OperationSpecSpec extends Specification {
             new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], []), ThisReceiver.INSTANCE)
 
     def 'of wires a plain total operation from a defensive copy of the ports: no child scope, not partial, no call target, no options or members'() {
-        def ports = [new Port('value', portType, Nullability.NON_NULL)]
+        def ports = [new Port('value', TypeUse.nonNull(portType))]
 
         when:
-        def spec = OperationSpec.of('label', codegen, 3, ports, outputType, Nullability.NON_NULL)
+        def spec = OperationSpec.of('label', codegen, 3, ports, TypeUse.nonNull(outputType))
         ports.clear()
 
         then:
@@ -42,8 +42,8 @@ class OperationSpecSpec extends Specification {
         spec.weight == 3
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.outputType.is(outputType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(outputType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         !spec.partial
         spec.callTarget.empty
@@ -52,10 +52,10 @@ class OperationSpecSpec extends Specification {
     }
 
     def 'ofPartial wires the same shape as of, but marked partial'() {
-        def ports = [new Port('value', portType, Nullability.NON_NULL)]
+        def ports = [new Port('value', TypeUse.nonNull(portType))]
 
         when:
-        def spec = OperationSpec.ofPartial('label', codegen, 3, ports, outputType, Nullability.NON_NULL)
+        def spec = OperationSpec.ofPartial('label', codegen, 3, ports, TypeUse.nonNull(outputType))
         ports.clear()
 
         then:
@@ -67,8 +67,8 @@ class OperationSpecSpec extends Specification {
         spec.weight == 3
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.outputType.is(outputType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(outputType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         spec.partial
         spec.callTarget.empty
@@ -77,10 +77,10 @@ class OperationSpecSpec extends Specification {
     }
 
     def 'callOf wires a total method-call production carrying its call target'() {
-        def ports = [new Port('value', portType, Nullability.NON_NULL)]
+        def ports = [new Port('value', TypeUse.nonNull(portType))]
 
         when:
-        def spec = OperationSpec.callOf('label', codegen, 1, ports, outputType, Nullability.NON_NULL, callTarget)
+        def spec = OperationSpec.callOf('label', codegen, 1, ports, TypeUse.nonNull(outputType), callTarget)
 
         then:
         0 * _
@@ -90,8 +90,8 @@ class OperationSpecSpec extends Specification {
         spec.codegen.is(codegen)
         spec.weight == 1
         spec.ports.size() == 1
-        spec.outputType.is(outputType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(outputType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         !spec.partial
         spec.callTarget.present
@@ -101,11 +101,11 @@ class OperationSpecSpec extends Specification {
     }
 
     def 'mapping wires a scope-owning element mapping carrying its child scope'() {
-        def child = new ChildScopeSpec(portType, Nullability.NON_NULL, outputType, Nullability.NON_NULL)
-        def ports = [new Port('source', portType, Nullability.NON_NULL)]
+        def child = new ChildScopeSpec(TypeUse.nonNull(portType), TypeUse.nonNull(outputType))
+        def ports = [new Port('source', TypeUse.nonNull(portType))]
 
         when:
-        def spec = OperationSpec.mapping('map', codegen, 2, ports, outputType, Nullability.NON_NULL, child)
+        def spec = OperationSpec.mapping('map', codegen, 2, ports, TypeUse.nonNull(outputType), child)
 
         then:
         0 * _
@@ -115,8 +115,8 @@ class OperationSpecSpec extends Specification {
         spec.codegen.is(codegen)
         spec.weight == 2
         spec.ports.size() == 1
-        spec.outputType.is(outputType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(outputType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.present
         spec.childScope.get().is(child)
         !spec.partial
@@ -127,7 +127,7 @@ class OperationSpecSpec extends Specification {
 
     def 'withConsumed replaces the consumed-input set with a defensive copy, preserving every other field'() {
         def original = OperationSpec.of(
-                'label', codegen, 1, [new Port('value', portType, Nullability.NON_NULL)], outputType, Nullability.NON_NULL)
+                'label', codegen, 1, [new Port('value', TypeUse.nonNull(portType))], TypeUse.nonNull(outputType))
         def input = DirectiveInput.scalar('format', 'yyyy', Subjects.none())
         def inputs = [input] as Set
 
@@ -144,8 +144,8 @@ class OperationSpecSpec extends Specification {
         spec.codegen.is(original.codegen)
         spec.weight == original.weight
         spec.ports == original.ports
-        spec.outputType.is(original.outputType)
-        spec.outputNullness == original.outputNullness
+        spec.output.type.is(original.output.type)
+        spec.output.nullness == original.output.nullness
         spec.childScope == original.childScope
         spec.partial == original.partial
         spec.callTarget == original.callTarget
@@ -154,7 +154,7 @@ class OperationSpecSpec extends Specification {
 
     def 'withMemberRequests replaces the member-request list with a defensive copy, preserving every other field'() {
         def original = OperationSpec.of(
-                'label', codegen, 1, [new Port('value', portType, Nullability.NON_NULL)], outputType, Nullability.NON_NULL)
+                'label', codegen, 1, [new Port('value', TypeUse.nonNull(portType))], TypeUse.nonNull(outputType))
         def request = MemberRequest.field(TypeName.INT, CodeBlock.of('$L', 0), 'key')
         def requests = [request]
 
@@ -171,8 +171,8 @@ class OperationSpecSpec extends Specification {
         spec.codegen.is(original.codegen)
         spec.weight == original.weight
         spec.ports == original.ports
-        spec.outputType.is(original.outputType)
-        spec.outputNullness == original.outputNullness
+        spec.output.type.is(original.output.type)
+        spec.output.nullness == original.output.nullness
         spec.childScope == original.childScope
         spec.partial == original.partial
         spec.callTarget == original.callTarget

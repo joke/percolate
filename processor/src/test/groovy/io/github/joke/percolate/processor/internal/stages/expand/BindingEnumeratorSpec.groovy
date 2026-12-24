@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.PortType
 import spock.lang.Specification
@@ -19,8 +19,8 @@ import javax.lang.model.type.TypeMirror
 class BindingEnumeratorSpec extends Specification {
 
     Unifier unifier = Mock()
-    TypeMirror sourceA = Mock()
-    TypeMirror sourceB = Mock()
+    TypeUse sourceA = TypeUse.nonNull(Mock(TypeMirror))
+    TypeUse sourceB = TypeUse.nullable(Mock(TypeMirror))
 
     def 'enumerate with no template ports yields exactly one empty binding, for any source set'() {
         BindingEnumerator enumerator = new BindingEnumerator(unifier)
@@ -37,7 +37,7 @@ class BindingEnumeratorSpec extends Specification {
 
     def 'enumerate yields one binding per source that unifies, dropping the rest'() {
         BindingEnumerator enumerator = new BindingEnumerator(unifier)
-        def port = new Port('p', Mock(TypeElement).asType(), Nullability.NON_NULL, PortType.variable(0))
+        def port = new Port('p', TypeUse.nonNull(Mock(TypeElement).asType()), PortType.variable(0))
         def refusals = []
 
         when:
@@ -54,8 +54,8 @@ class BindingEnumeratorSpec extends Specification {
 
     def 'enumerate extends only the trials that unify to the next port, forming the cross product'() {
         BindingEnumerator enumerator = new BindingEnumerator(unifier)
-        def port0 = new Port('a', Mock(TypeElement).asType(), Nullability.NON_NULL, PortType.variable(0))
-        def port1 = new Port('b', Mock(TypeElement).asType(), Nullability.NON_NULL, PortType.variable(1))
+        def port0 = new Port('a', TypeUse.nonNull(Mock(TypeElement).asType()), PortType.variable(0))
+        def port1 = new Port('b', TypeUse.nonNull(Mock(TypeElement).asType()), PortType.variable(1))
         def refusals = []
 
         when:

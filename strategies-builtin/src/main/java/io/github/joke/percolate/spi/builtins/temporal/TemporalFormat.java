@@ -12,16 +12,17 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -61,17 +62,17 @@ public final class TemporalFormat implements ExpansionStrategy {
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
-        final var target = demand.targetType();
+        final var target = demand.target().withNullness(NON_NULL);
         final var memberRequest = formatterRequest(pattern.get());
         final var input = formatInput.orElseThrow();
-        if (ctx.isType(target, STRING)) {
+        if (ctx.isType(target.getType(), STRING)) {
             final var fromRoster = JAVA_TIME_ROSTER.stream()
                     .map(fqn -> formatStep(fqn, target, memberRequest, input, ctx))
                     .flatMap(Optional::stream);
             return concat(fromRoster, formatInstantStep(demand, memberRequest, input, ctx).stream())
                     .map(Offer::of);
         }
-        final var parse = ctx.isType(target, INSTANT.canonicalName())
+        final var parse = ctx.isType(target.getType(), INSTANT.canonicalName())
                 ? parseInstantStep(demand, memberRequest, input, ctx)
                 : parseStep(target, memberRequest, input, ctx);
         return parse.map(Offer::of).stream();
@@ -89,7 +90,7 @@ public final class TemporalFormat implements ExpansionStrategy {
     @VisibleForTesting
     Optional<OperationSpec> formatStep(
             final String sourceFqn,
-            final TypeMirror target,
+            final TypeUse target,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
@@ -100,9 +101,9 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.format($L)", inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        final var port = new Port(VALUE_ROLE, sourceType, NON_NULL);
+        final var port = new Port(VALUE_ROLE, nonNull(sourceType));
         return Optional.of(
-                OperationSpec.of(conversion(sourceType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.of(conversion(sourceType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput))
                         .withMemberRequests(List.of(memberRequest)));
     }
@@ -110,11 +111,11 @@ public final class TemporalFormat implements ExpansionStrategy {
     // Target.parse(str, formatter) — the demanded java.time target, parsed from a String.
     @VisibleForTesting
     Optional<OperationSpec> parseStep(
-            final TypeMirror target,
+            final TypeUse target,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var isRosterTarget = JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target, fqn));
+        final var isRosterTarget = JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target.getType(), fqn));
         if (!isRosterTarget) {
             return Optional.empty();
         }
@@ -123,11 +124,11 @@ public final class TemporalFormat implements ExpansionStrategy {
             return Optional.empty();
         }
         final var stringType = stringElement.asType();
-        final OperationCodegen codegen = inputs ->
-                CodeBlock.of("$T.parse($L, $L)", target, inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        final var port = new Port(VALUE_ROLE, stringType, NON_NULL);
+        final OperationCodegen codegen = inputs -> CodeBlock.of(
+                "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
+        final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput))
                         .withMemberRequests(List.of(memberRequest)));
     }
@@ -148,10 +149,10 @@ public final class TemporalFormat implements ExpansionStrategy {
         final OperationCodegen codegen = inputs -> CodeBlock.of(
                 "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
         final var instantType = instantElement.asType();
-        final var target = demand.targetType();
-        final var port = new Port(VALUE_ROLE, instantType, NON_NULL);
+        final var target = demand.target().withNullness(NON_NULL);
+        final var port = new Port(VALUE_ROLE, nonNull(instantType));
         return Optional.of(
-                OperationSpec.of(conversion(instantType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.of(conversion(instantType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(consumed(formatInput, zoneInput))
                         .withMemberRequests(List.of(memberRequest)));
     }
@@ -176,10 +177,10 @@ public final class TemporalFormat implements ExpansionStrategy {
                 inputs.single(),
                 INSTANT);
         final var stringType = stringElement.asType();
-        final var target = demand.targetType();
-        final var port = new Port(VALUE_ROLE, stringType, NON_NULL);
+        final var target = demand.target().withNullness(NON_NULL);
+        final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target), codegen, STEP, List.of(port), target, NON_NULL)
+                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(consumed(formatInput, zoneInput))
                         .withMemberRequests(List.of(memberRequest)));
     }

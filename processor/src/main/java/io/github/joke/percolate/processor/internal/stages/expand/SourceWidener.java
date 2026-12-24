@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.ArrayList;
 import java.util.List;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -21,7 +21,7 @@ final class SourceWidener {
 
     // The in-scope sources plus each projector's one-step view of them.
     @VisibleForTesting
-    List<TypeMirror> widen(final List<TypeMirror> sources) {
+    List<TypeUse> widen(final List<TypeUse> sources) {
         if (projections.isEmpty()) {
             return sources;
         }

@@ -10,11 +10,11 @@ import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.Weights;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 
 // tag::strategy[]
 // The strategy side reads only the "literal" key LiteralDirectiveReader published — exactly how the
@@ -25,7 +25,7 @@ public final class LiteralValue implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
+        final var target = demand.target().withNullness(Nullability.NON_NULL);
         return demand.directive()
                 .flatMap(directive -> directive.input(LITERAL_KEY))
                 .flatMap(input -> input.getValue().map(raw -> offerFor(input, raw, target)))
@@ -33,15 +33,16 @@ public final class LiteralValue implements ExpansionStrategy {
                 .orElseGet(Stream::empty);
     }
 
-    static Offer offerFor(final DirectiveInput input, final String raw, final TypeMirror target) {
-        return LiteralCoercion.coerce(raw, target)
+    static Offer offerFor(final DirectiveInput input, final String raw, final TypeUse target) {
+        return LiteralCoercion.coerce(raw, target.getType())
                 .<Offer>map(literal -> Offer.of(literalSpec(target, literal, input)))
-                .orElseGet(() -> Offer.refusal(input.getSubject(), "cannot coerce '" + raw + "' to " + target));
+                .orElseGet(
+                        () -> Offer.refusal(input.getSubject(), "cannot coerce '" + raw + "' to " + target.getType()));
     }
 
-    static OperationSpec literalSpec(final TypeMirror target, final CodeBlock literal, final DirectiveInput input) {
+    static OperationSpec literalSpec(final TypeUse target, final CodeBlock literal, final DirectiveInput input) {
         final OperationCodegen codegen = inputs -> literal;
-        return OperationSpec.of(literal.toString(), codegen, Weights.STEP, List.of(), target, Nullability.NON_NULL)
+        return OperationSpec.of(literal.toString(), codegen, Weights.STEP, List.of(), target)
                 .withConsumed(Set.of(input));
     }
 }

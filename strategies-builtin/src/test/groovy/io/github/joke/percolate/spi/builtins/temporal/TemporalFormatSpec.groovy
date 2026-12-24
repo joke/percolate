@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
@@ -46,7 +48,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'parsing String into LocalDate requests a hoisted formatter, stamps format consumed, and is partial'() {
         when:
-        def specs = temporalFormat.expand(Demands.withFormat(localDateType, 'yyyy-MM-dd'), ctx)*.spec
+        def specs = temporalFormat.expand(Demands.withFormat(localDateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx)*.spec
         def spec = specs[0]
         def dedupKey = spec.memberRequests[0].dedupKey
         def rendered = spec.codegen.render(memberInput(CodeBlock.of('s'), dedupKey, CodeBlock.of('FMT'))).toString()
@@ -67,8 +69,8 @@ class TemporalFormatSpec extends Specification {
         specs.size() == 1
         spec.partial
         spec.ports.size() == 1
-        spec.ports[0].type.is(stringType)
-        spec.outputType.is(localDateType)
+        spec.ports[0].use.type.is(stringType)
+        spec.output == TypeUse.nonNull(localDateType)
         spec.weight == Weights.STEP
         spec.consumed*.key == ['format']
         spec.memberRequests.size() == 1
@@ -83,7 +85,7 @@ class TemporalFormatSpec extends Specification {
     def 'formatting a java.time value to String over-emits one candidate per roster type, all sharing the formatter dedup key'() {
         when:
         def specs = temporalFormat.expand(Demands.withFormat(stringType, 'yyyy-MM-dd'), ctx)*.spec
-        def localDateSpec = specs.find { it.ports[0].type.is(localDateType) }
+        def localDateSpec = specs.find { it.ports[0].use.type.is(localDateType) }
         def dedupKey = localDateSpec.memberRequests[0].dedupKey
         def rendered = localDateSpec.codegen.render(memberInput(CodeBlock.of('d'), dedupKey, CodeBlock.of('FMT'))).toString()
 
@@ -110,7 +112,7 @@ class TemporalFormatSpec extends Specification {
 
         expect:
         specs.size() == 5
-        specs*.ports*.get(0)*.type as Set ==
+        specs*.ports*.get(0)*.use*.type as Set ==
                 [localDateType, localDateTimeType, offsetDateTimeType, zonedDateTimeType, instantType] as Set
         specs.every { !it.partial }
         specs*.memberRequests*.get(0)*.dedupKey.unique().size() == 1
@@ -207,7 +209,7 @@ class TemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = temporalFormat.formatStep('java.time.LocalDate', stringType, temporalFormat.formatterRequest('p'),
+        def step = temporalFormat.formatStep('java.time.LocalDate', TypeUse.nonNull(stringType), temporalFormat.formatterRequest('p'),
                 formatInput(), freshCtx)
 
         then:
@@ -222,7 +224,7 @@ class TemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def step = temporalFormat.parseStep(intType, temporalFormat.formatterRequest('p'), formatInput(), ctx)
+        def step = temporalFormat.parseStep(TypeUse.nonNull(intType), temporalFormat.formatterRequest('p'), formatInput(), ctx)
 
         then:
         1 * ctx.isType(intType, 'java.time.LocalDate') >> false
@@ -239,7 +241,7 @@ class TemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = temporalFormat.parseStep(localDateType, temporalFormat.formatterRequest('p'), formatInput(), freshCtx)
+        def step = temporalFormat.parseStep(TypeUse.nonNull(localDateType), temporalFormat.formatterRequest('p'), formatInput(), freshCtx)
 
         then:
         1 * freshCtx.isType(localDateType, 'java.time.LocalDate') >> true
@@ -252,7 +254,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'formatInstantStep formats with the zone and stamps #keys consumed'() {
         when:
-        def step = temporalFormat.formatInstantStep(Demands.withFormat(stringType, 'p', declared), temporalFormat.formatterRequest('p'),
+        def step = temporalFormat.formatInstantStep(Demands.withFormat(stringType, 'p', declared, Nullability.NULLABLE), temporalFormat.formatterRequest('p'),
                 formatInput(), ctx).get()
         def rendered = CodeBlock.of('$L\n', step.codegen
                 .render(memberInput(CodeBlock.of('i'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
@@ -270,8 +272,8 @@ class TemporalFormatSpec extends Specification {
         verifyAll(step) {
             !partial
             weight == Weights.STEP
-            ports[0].type.is(instantType)
-            outputType.is(stringType)
+            ports[0].use.type.is(instantType)
+            output == TypeUse.nonNull(stringType)
             label == "${instantType}${Labels.ARROW}${stringType}"
             consumed*.key as Set == keys
             memberRequests*.dedupKey == ['temporal-format:p']
@@ -285,7 +287,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'a String is parsed into an Instant with the zone, and the step is partial'() {
         when:
-        def specs = temporalFormat.expand(Demands.withFormat(instantType, 'p', 'Z'), ctx)*.spec
+        def specs = temporalFormat.expand(Demands.withFormat(instantType, 'p', 'Z', Nullability.NULLABLE), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', specs[0].codegen
                 .render(memberInput(CodeBlock.of('s'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
 
@@ -304,8 +306,8 @@ class TemporalFormatSpec extends Specification {
         verifyAll(specs[0]) {
             partial
             weight == Weights.STEP
-            ports[0].type.is(stringType)
-            outputType.is(instantType)
+            ports[0].use.type.is(stringType)
+            output == TypeUse.nonNull(instantType)
             label == "${stringType}${Labels.ARROW}${instantType}"
             consumed*.key as Set == ['format', 'zone'] as Set
             memberRequests*.dedupKey == ['temporal-format:p']

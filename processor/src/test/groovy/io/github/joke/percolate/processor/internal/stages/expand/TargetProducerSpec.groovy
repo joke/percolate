@@ -9,11 +9,9 @@ import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.GoalSpec
 import io.github.joke.percolate.processor.model.GoalSpecFactory
-import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.DeclaredSource
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ExpansionStrategy
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
@@ -38,7 +36,6 @@ class TargetProducerSpec extends Specification {
     SourceCandidates sourceCandidates = Mock()
     Grounding grounding = Mock()
     ResolveCtx resolveCtx = Mock()
-    NullabilityResolver resolver = Mock()
     TargetNames targetNames = Mock()
     Codegen codegen = Mock()
     TypeMirror valueType = Mock()
@@ -51,10 +48,10 @@ class TargetProducerSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of('address'))
         Value value = Mock()
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
-                resolveCtx, resolver, new SpecDeduplicator(), targetNames)
-        def spec0 = OperationSpec.of('a', codegen, 1, [], valueType, Nullability.NON_NULL)
-        def spec1 = OperationSpec.of('b', codegen, 1, [], valueType, Nullability.NON_NULL)
-        def source = new DeclaredSource(Mock(TypeMirror), Nullability.NULLABLE)
+                resolveCtx, new SpecDeduplicator(), targetNames)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(valueType))
+        def spec1 = OperationSpec.of('b', codegen, 1, [], TypeUse.nonNull(valueType))
+        def source = TypeUse.nullable(Mock(TypeMirror))
 
         when:
         def result = producer.produce(value, pinned)
@@ -63,12 +60,10 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type >> valueType
-        1 * value.nullness >> Nullability.NON_NULL
+        1 * value.use >> TypeUse.nonNull(valueType)
         1 * strategy.expand({ demand ->
             verifyAll(demand) {
-                targetType() == valueType
-                targetNullness() == Nullability.NON_NULL
+                target() == TypeUse.nonNull(valueType)
                 it.source().get().is(source)
                 !directive().present
                 declaredChildren().empty
@@ -77,7 +72,7 @@ class TargetProducerSpec extends Specification {
         }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.of(source)
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
-        1 * grounding.ground(spec0, [source.type]) { it.empty } >> Stream.of(spec0, spec1)
+        1 * grounding.ground(spec0, [source]) { it.empty } >> Stream.of(spec0, spec1)
         0 * _
 
         expect:
@@ -90,8 +85,8 @@ class TargetProducerSpec extends Specification {
         Value value = Mock()
         Subject subject = Mock()
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
-                resolveCtx, resolver, new SpecDeduplicator(), targetNames)
-        def spec0 = OperationSpec.of('a', codegen, 1, [], valueType, Nullability.NON_NULL)
+                resolveCtx, new SpecDeduplicator(), targetNames)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(valueType))
 
         when:
         producer.produce(value, pinned)
@@ -100,9 +95,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type >> valueType
-        1 * value.nullness >> Nullability.NON_NULL
-        1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec0))
+        1 * value.use >> TypeUse.nonNull(valueType)
+        1 * strategy.expand({ it.target().type == valueType }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
         1 * grounding.ground(spec0, []) { it.empty } >> { args ->
@@ -119,7 +113,7 @@ class TargetProducerSpec extends Specification {
         Value value = Mock()
         def goalSpecs = [(scope): new GoalSpecFactory().from(
                 [bind('address', 'home.street'), bind('address.city', null)], [:], [:], [])]
-        def producer = new TargetProducer([strategy], goalSpecs, sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+        def producer = new TargetProducer([strategy], goalSpecs, sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
 
         when:
         producer.produce(value, pinned)
@@ -128,8 +122,7 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type >> valueType
-        1 * value.nullness >> Nullability.NON_NULL
+        1 * value.use >> TypeUse.nonNull(valueType)
         1 * strategy.expand({ demand ->
             verifyAll(demand) {
                 directive().present
@@ -147,10 +140,10 @@ class TargetProducerSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Value value = Mock()
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
-                resolveCtx, resolver, new SpecDeduplicator(), targetNames)
-        def port = new Port('x', valueType, Nullability.NON_NULL)
-        def spec = OperationSpec.of('dup', codegen, 1, [port], valueType, Nullability.NON_NULL)
-        def sameSignature = OperationSpec.of('dup', codegen, 1, [port], valueType, Nullability.NON_NULL)
+                resolveCtx, new SpecDeduplicator(), targetNames)
+        def port = new Port('x', TypeUse.nonNull(valueType))
+        def spec = OperationSpec.of('dup', codegen, 1, [port], TypeUse.nonNull(valueType))
+        def sameSignature = OperationSpec.of('dup', codegen, 1, [port], TypeUse.nonNull(valueType))
 
         when:
         def result = producer.produce(value, pinned)
@@ -159,9 +152,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type >> valueType
-        1 * value.nullness >> Nullability.NON_NULL
-        1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec))
+        1 * value.use >> TypeUse.nonNull(valueType)
+        1 * strategy.expand({ it.target().type == valueType }, resolveCtx) >> Stream.of(Offer.of(spec))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
         1 * grounding.ground(spec, []) { it.empty } >> Stream.of(spec, sameSignature)
@@ -180,7 +172,7 @@ class TargetProducerSpec extends Specification {
         Value value = Mock()
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([], [:], ['address': [constraint]], [])],
-                sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+                sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
 
         when:
         def constraints = producer.constraintsFor(value)
@@ -199,7 +191,7 @@ class TargetProducerSpec extends Specification {
         Scope scope = Mock()
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([bind('address', 'home.street')], [:], [:], [])],
-                sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+                sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
 
         when:
         def path = producer.pinnedSourcePath(scope, TargetPath.of('address'))
@@ -216,7 +208,7 @@ class TargetProducerSpec extends Specification {
         Scope scope = Mock()
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([new Bind(['address'], [], Subjects.none())], [:], [:], [])],
-                sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+                sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
 
         when:
         def path = producer.pinnedSourcePath(scope, TargetPath.of('address'))
@@ -232,7 +224,7 @@ class TargetProducerSpec extends Specification {
     def 'pinnedSourcePath is empty when the target has no binding'() {
         Scope scope = Mock()
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
-                resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+                resolveCtx, new SpecDeduplicator(), targetNames)
 
         when:
         def path = producer.pinnedSourcePath(scope, TargetPath.of('ghost'))
@@ -250,9 +242,9 @@ class TargetProducerSpec extends Specification {
     def 'run queries every strategy for one demand and collects every offer'() {
         ExpansionStrategy strategy0 = Mock()
         ExpansionStrategy strategy1 = Mock()
-        def producer = new TargetProducer([strategy0, strategy1], [:], sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+        def producer = new TargetProducer([strategy0, strategy1], [:], sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
         DemandView demand = Mock()
-        def spec0 = OperationSpec.of('a', codegen, 1, [], valueType, Nullability.NON_NULL)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(valueType))
         Subject subject = Mock()
 
         when:
@@ -272,8 +264,8 @@ class TargetProducerSpec extends Specification {
     def 'productionsOf collects productions and records each refusal as inadmissible on value'() {
         Value value = Mock()
         Subject subject = Mock()
-        def spec0 = OperationSpec.of('a', codegen, 1, [], valueType, Nullability.NON_NULL)
-        def spec1 = OperationSpec.of('b', codegen, 1, [], valueType, Nullability.NON_NULL)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(valueType))
+        def spec1 = OperationSpec.of('b', codegen, 1, [], TypeUse.nonNull(valueType))
         def offers = [Offer.of(spec0), Offer.refusal(subject, 'nope'), Offer.of(spec1)]
 
         when:
@@ -289,7 +281,7 @@ class TargetProducerSpec extends Specification {
 
     def 'productionsOf records nothing inadmissible when every offer is a production'() {
         Value value = Mock()
-        def spec0 = OperationSpec.of('a', codegen, 1, [], valueType, Nullability.NON_NULL)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(valueType))
 
         when:
         def result = producer().productionsOf([Offer.of(spec0)], value)
@@ -302,7 +294,7 @@ class TargetProducerSpec extends Specification {
     }
 
     private TargetProducer producer() {
-        new TargetProducer([strategy], [:], sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
+        new TargetProducer([strategy], [:], sourceCandidates, grounding, resolveCtx, new SpecDeduplicator(), targetNames)
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------

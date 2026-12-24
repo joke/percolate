@@ -48,6 +48,13 @@ public interface ResolveCtx {
      */
     Optional<String> option(String key);
 
+    /**
+     * The use of {@code type} with the nullness of each of its parts, read at {@code declaration}: the method whose
+     * result it is, the parameter or field that has it, or the class that contains it. This is the only place where a
+     * strategy gets a nullness that it does not declare itself.
+     */
+    TypeUse typeUse(TypeMirror type, Element declaration);
+
     // ---- type algebra --------------------------------------------------------------------------------------
 
     /** Whether {@code a} and {@code b} denote the same type. */

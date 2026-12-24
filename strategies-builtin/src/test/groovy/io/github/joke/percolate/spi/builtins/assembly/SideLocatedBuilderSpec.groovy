@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
@@ -214,6 +215,7 @@ class SideLocatedBuilderSpec extends Specification {
         2 * nameSetter.parameters >> [nameParam]
         1 * nameSetter.returnType >> builderType
         1 * nameParam.asType() >> nameParamType
+        1 * ctx.typeUse(nameParamType, nameParam) >> TypeUse.nonNull(nameParamType)
         1 * nameParamType.kind >> null
         1 * nameParamType.toString() >> 'String'
         2 * ctx.isPrivate(build) >> false

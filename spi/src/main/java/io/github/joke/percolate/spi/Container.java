@@ -11,9 +11,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.ChildScopeSpec.lifted;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.PortType.variable;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
@@ -69,9 +69,9 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     @OverrideOnly
     protected abstract boolean matches(TypeMirror type, ResolveCtx ctx);
 
-    /** The element type of a {@code type} of this container's kind. */
+    /** The element of a {@code type} of this container's kind, with its nullness. */
     @OverrideOnly
-    protected abstract TypeMirror element(TypeMirror type, ResolveCtx ctx);
+    protected abstract TypeUse element(TypeUse type, ResolveCtx ctx);
 
     /** This kind's declared erasure ({@code List}/{@code Set}/{@code Optional}/{@code Flux}…); empty for arrays. */
     @OverrideOnly
@@ -83,11 +83,11 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
 
     /** Build this container's kind over {@code element}, or empty when not formable (e.g. a primitive element). */
     @OverrideOnly
-    protected Optional<TypeMirror> containerOf(final TypeMirror element, final ResolveCtx ctx) {
-        if (!ctx.isReferenceType(element)) {
+    protected Optional<TypeUse> containerOf(final TypeUse element, final ResolveCtx ctx) {
+        if (!ctx.isReferenceType(element.getType())) {
             return Optional.empty();
         }
-        return kindErasure(ctx).map(erasure -> ctx.declaredType(erasure, element));
+        return kindErasure(ctx).map(erasure -> nonNull(ctx.declaredType(erasure, element.getType()), element));
     }
 
     /** Open an element stream over this container ({@code Cont<E> → Intermediate<E>}); empty when not supported. */
@@ -137,15 +137,15 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
      */
     @Override
     public final Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
+        final var to = demand.target().withNullness(NON_NULL);
         final var specs = Stream.<OperationSpec>builder();
-        if (matches(to, ctx)) {
+        if (matches(to.getType(), ctx)) {
             produceMyKind(to, ctx, specs);
         }
-        if (isIntermediate(to, ctx)) {
+        if (isIntermediate(to.getType(), ctx)) {
             iterateInto(to, ctx, specs);
         }
-        unwrapInto(to, demand, ctx, specs);
+        unwrapInto(demand.target(), ctx, specs);
         return specs.build().map(Offer::of);
     }
 
@@ -156,31 +156,25 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
      * port grounds; the concrete intermediate is then produced by this container's own {@code iterate}.
      */
     @Override
-    public final Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
-        if (iterate().isEmpty() || !matches(source, ctx)) {
+    public final Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
+        if (iterate().isEmpty() || !matches(source.getType(), ctx)) {
             return Stream.empty();
         }
         return intermediateOf(element(source, ctx), ctx).stream();
     }
 
     @VisibleForTesting
-    protected void produceMyKind(final TypeMirror to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
+    protected void produceMyKind(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
         final var elementOut = element(to, ctx);
         collect().ifPresent(close -> intermediateOf(elementOut, ctx)
                 .ifPresent(intermediate -> specs.add(OperationSpec.of(
-                        "collect",
-                        unary(close),
-                        CONTAINER,
-                        List.of(new Port(STREAM_ROLE, intermediate, NON_NULL)),
-                        to,
-                        NON_NULL))));
+                        "collect", unary(close), CONTAINER, List.of(new Port(STREAM_ROLE, intermediate)), to))));
         wrap().ifPresent(lift -> specs.add(OperationSpec.of(
                 "wrap",
                 unary(lift),
                 CONTAINER,
-                List.of(new Port(ELEMENT_ROLE, elementOut, wrapNullness())),
-                to,
-                NON_NULL)));
+                List.of(new Port(ELEMENT_ROLE, elementOut.withNullness(wrapNullness()))),
+                to)));
         mapPresence().ifPresent(map -> kindErasure(ctx)
                 .ifPresent(erasure -> addPresenceMap(map, erasure, elementOut, to, specs)));
     }
@@ -191,50 +185,40 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     protected void addPresenceMap(
             final ScopeCodegen map,
             final TypeElement erasure,
-            final TypeMirror elementOut,
-            final TypeMirror to,
+            final TypeUse elementOut,
+            final TypeUse to,
             final Stream.Builder<OperationSpec> specs) {
         final var template = PortType.app(erasure, List.of(variable(0)));
-        final var port = new Port(SOURCE_ROLE, erasure.asType(), NON_NULL, template);
-        final var child = lifted(variable(0), NON_NULL, elementOut, wrapNullness());
-        specs.add(mapping("map", map, CONTAINER, List.of(port), to, NON_NULL, child));
+        final var port = new Port(SOURCE_ROLE, nonNull(erasure.asType()), template);
+        final var child = lifted(variable(0), NON_NULL, elementOut.withNullness(wrapNullness()));
+        specs.add(mapping("map", map, CONTAINER, List.of(port), to, child));
     }
 
     @VisibleForTesting
-    protected void iterateInto(final TypeMirror to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
-        iterate().ifPresent(open -> containerOf(intermediateElement(to, ctx), ctx)
+    protected void iterateInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
+        iterate().ifPresent(open -> containerOf(intermediateElement(to), ctx)
                 .ifPresent(source -> specs.add(OperationSpec.of(
-                        "iterate",
-                        unary(open),
-                        CONTAINER,
-                        List.of(new Port(SOURCE_ROLE, source, NON_NULL)),
-                        to,
-                        NON_NULL))));
+                        "iterate", unary(open), CONTAINER, List.of(new Port(SOURCE_ROLE, source)), to))));
     }
 
     @VisibleForTesting
-    protected void unwrapInto(
-            final TypeMirror to,
-            final ProduceDemand demand,
-            final ResolveCtx ctx,
-            final Stream.Builder<OperationSpec> specs) {
+    protected void unwrapInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
         // unwrap is a consuming operation whose source (the wrapper) is structurally larger than its output: its port
         // is therefore reuse-only (Port.reuse) — the driver binds an in-scope Cont<to> source or the op does not apply,
         // never minting one. That is what keeps it bounded (you never wrap a value just to unwrap it).
         //
         // Its result can be null, so it is no offer for a NON_NULL demand. It weighs more than a mapping of the
         // wrapper, so a conversion runs only for a value that is present.
-        if (demand.targetNullness() == NON_NULL) {
+        if (!to.isNullable()) {
             return;
         }
-        unwrap().ifPresent(collapse -> containerOf(to, ctx)
+        unwrap().ifPresent(collapse -> containerOf(to.withNullness(NON_NULL), ctx)
                 .ifPresent(source -> specs.add(OperationSpec.of(
                         "unwrap",
                         unary(collapse),
                         CONTAINER + 2 * TIE_BREAK,
-                        List.of(Port.byTypeOrDecline(SOURCE_ROLE, source, NON_NULL)),
-                        to,
-                        NULLABLE))));
+                        List.of(Port.byTypeOrDecline(SOURCE_ROLE, source)),
+                        to))));
     }
 
     // ---- intermediate derivation (from the author-declared intermediateErasure; names no kind) ----------------
@@ -247,16 +231,16 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     }
 
     @VisibleForTesting
-    protected TypeMirror intermediateElement(final TypeMirror intermediate, final ResolveCtx ctx) {
-        return ctx.typeArgument(intermediate, 0);
+    protected TypeUse intermediateElement(final TypeUse intermediate) {
+        return intermediate.argument(0);
     }
 
     @VisibleForTesting
-    protected Optional<TypeMirror> intermediateOf(final TypeMirror element, final ResolveCtx ctx) {
-        if (!ctx.isReferenceType(element)) {
+    protected Optional<TypeUse> intermediateOf(final TypeUse element, final ResolveCtx ctx) {
+        if (!ctx.isReferenceType(element.getType())) {
             return Optional.empty();
         }
-        return Optional.of(ctx.declaredType(intermediateErasure(ctx), element));
+        return Optional.of(nonNull(ctx.declaredType(intermediateErasure(ctx), element.getType()), element));
     }
 
     @VisibleForTesting

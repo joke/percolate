@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -25,7 +25,7 @@ class MethodScopeSpec extends Specification {
     def method = new ResolvedMethod(element, personType, [], [])
 
     def 'two instances for the same method are equal regardless of their declarations'() {
-        def decl = new InputDecl(new SourceLocation(AccessPath.of('customer')), personType, Nullability.NON_NULL,
+        def decl = new InputDecl(new SourceLocation(AccessPath.of('customer')), TypeUse.nonNull(personType),
                 'customer', Visibility.LOCAL)
 
         when:
@@ -52,8 +52,8 @@ class MethodScopeSpec extends Specification {
     }
 
     def 'inputDecls streams exactly the supplied declarations, in order'() {
-        def first = new InputDecl(new SourceLocation(AccessPath.of('a')), personType, Nullability.NON_NULL, 'a', Visibility.LOCAL)
-        def second = new InputDecl(new SourceLocation(AccessPath.of('b')), personType, Nullability.NON_NULL, 'b', Visibility.INHERITED)
+        def first = new InputDecl(new SourceLocation(AccessPath.of('a')), TypeUse.nonNull(personType), 'a', Visibility.LOCAL)
+        def second = new InputDecl(new SourceLocation(AccessPath.of('b')), TypeUse.nonNull(personType), 'b', Visibility.INHERITED)
         MethodScope scope = new MethodScope(method, [first, second])
 
         when:

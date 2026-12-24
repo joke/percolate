@@ -17,6 +17,7 @@ import static io.github.joke.percolate.spi.ChildScopeSpec.lifted;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.PortType.variable;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
@@ -49,22 +50,22 @@ public final class StreamMap implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!ctx.isStream(to)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!ctx.isStream(to.getType())) {
             return Stream.empty();
         }
         final var streamErasure = ctx.typeElementNamed("java.util.stream.Stream");
         if (streamErasure == null) {
             return Stream.empty();
         }
-        final var elementOut = ctx.typeArgument(to, 0);
+        final var elementOut = to.argument(0);
         final var template = PortType.app(streamErasure, List.of(variable(0)));
-        final var ports = List.of(new Port(SOURCE_ROLE, streamErasure.asType(), NON_NULL, template));
-        final var mapChild = lifted(variable(0), NON_NULL, elementOut, demand.elementNullness(elementOut));
-        final var flatMapChild = lifted(variable(0), NON_NULL, to, NON_NULL);
+        final var ports = List.of(new Port(SOURCE_ROLE, nonNull(streamErasure.asType()), template));
+        final var mapChild = lifted(variable(0), NON_NULL, elementOut);
+        final var flatMapChild = lifted(variable(0), NON_NULL, to);
         return Stream.of(
-                        mapping("map", MAP, CONTAINER + TIE_BREAK, ports, to, NON_NULL, mapChild),
-                        mapping("flatMap", FLAT_MAP, CONTAINER + 2 * TIE_BREAK, ports, to, NON_NULL, flatMapChild))
+                        mapping("map", MAP, CONTAINER + TIE_BREAK, ports, to, mapChild),
+                        mapping("flatMap", FLAT_MAP, CONTAINER + 2 * TIE_BREAK, ports, to, flatMapChild))
                 .map(Offer::of);
     }
 }

@@ -7,7 +7,7 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * {@link ChildScopeSpec} is a plain {@code @Value} data carrier for a scope-owning operation's child-scope
- * declaration: the four-argument constructor for a fully-known (concrete) child, and the
+ * declaration: the two-argument constructor for a fully-known (concrete) child, and the
  * {@link ChildScopeSpec#lifted} factory for a functor-lift child whose element-in is a type-variable template
  * grounded later by the engine (the {@code elementIn} field is seeded with the concrete {@code elementOut} as a
  * representative placeholder until then). Unit-tested over opaque {@link TypeMirror} tokens and a real
@@ -22,16 +22,16 @@ class ChildScopeSpecSpec extends Specification {
 
     def 'the concrete constructor carries both element types and nullnesses, with no templates'() {
         when:
-        def spec = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
+        def spec = new ChildScopeSpec(TypeUse.nonNull(elementIn), TypeUse.nullable(elementOut))
 
         then:
         0 * _
 
         expect:
-        spec.elementIn.is(elementIn)
-        spec.elementInNullness == Nullability.NON_NULL
-        spec.elementOut.is(elementOut)
-        spec.elementOutNullness == Nullability.NULLABLE
+        spec.elementIn.type.is(elementIn)
+        spec.elementIn.nullness == Nullability.NON_NULL
+        spec.elementOut.type.is(elementOut)
+        spec.elementOut.nullness == Nullability.NULLABLE
         spec.elementInTemplate == null
         spec.elementOutTemplate == null
         !spec.ownerBinding
@@ -39,16 +39,16 @@ class ChildScopeSpecSpec extends Specification {
 
     def 'lifted seeds elementIn with the concrete elementOut and carries the elementInTemplate'() {
         when:
-        def spec = ChildScopeSpec.lifted(elementInTemplate, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
+        def spec = ChildScopeSpec.lifted(elementInTemplate, Nullability.NON_NULL, TypeUse.nullable(elementOut))
 
         then:
         0 * _
 
         expect:
-        spec.elementIn.is(elementOut)
-        spec.elementInNullness == Nullability.NON_NULL
-        spec.elementOut.is(elementOut)
-        spec.elementOutNullness == Nullability.NULLABLE
+        spec.elementIn.type.is(elementOut)
+        spec.elementIn.nullness == Nullability.NON_NULL
+        spec.elementOut.type.is(elementOut)
+        spec.elementOut.nullness == Nullability.NULLABLE
         spec.elementInTemplate.is(elementInTemplate)
         spec.elementOutTemplate == null
         !spec.ownerBinding
@@ -56,17 +56,17 @@ class ChildScopeSpecSpec extends Specification {
 
     def 'withOwnerBinding maps the present value to a result that can be null, with the binding of the owner'() {
         when:
-        def spec = ChildScopeSpec.withOwnerBinding(elementIn, elementOut)
+        def spec = ChildScopeSpec.withOwnerBinding(TypeUse.nullable(elementIn), TypeUse.nonNull(elementOut))
 
         then:
         0 * _
 
         expect:
         verifyAll(spec) {
-            it.elementIn.is(this.elementIn)
-            elementInNullness == Nullability.NON_NULL
-            it.elementOut.is(this.elementOut)
-            elementOutNullness == Nullability.NULLABLE
+            it.elementIn.type.is(this.elementIn)
+            it.elementIn.nullness == Nullability.NON_NULL
+            it.elementOut.type.is(this.elementOut)
+            it.elementOut.nullness == Nullability.NULLABLE
             it.elementInTemplate == null
             elementOutTemplate == null
             ownerBinding
@@ -75,9 +75,9 @@ class ChildScopeSpecSpec extends Specification {
 
     // A child scope is a value too: the engine compares specs while pruning over-emitted offers.
     def 'a child scope is a value: equal by fields, hashing alike, printing its nullnesses'() {
-        def scope = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
-        def same = new ChildScopeSpec(elementIn, Nullability.NON_NULL, elementOut, Nullability.NULLABLE)
-        def other = new ChildScopeSpec(elementOut, Nullability.NON_NULL, elementIn, Nullability.NULLABLE)
+        def scope = new ChildScopeSpec(TypeUse.nonNull(elementIn), TypeUse.nullable(elementOut))
+        def same = new ChildScopeSpec(TypeUse.nonNull(elementIn), TypeUse.nullable(elementOut))
+        def other = new ChildScopeSpec(TypeUse.nonNull(elementOut), TypeUse.nullable(elementIn))
 
         when:
         def equal = scope == same
@@ -90,6 +90,6 @@ class ChildScopeSpecSpec extends Specification {
         equal
         unequal
         scope.hashCode() == same.hashCode()
-        scope.toString().contains('NULLABLE')
+        scope.toString().contains('?')
     }
 }

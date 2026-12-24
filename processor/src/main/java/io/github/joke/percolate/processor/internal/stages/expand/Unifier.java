@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.PortType;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -27,15 +27,15 @@ final class Unifier {
     @VisibleForTesting
     boolean unify(
             final PortType template,
-            final TypeMirror source,
-            final Map<Integer, TypeMirror> bindings,
+            final TypeUse source,
+            final Map<Integer, TypeUse> bindings,
             final int depth,
             final List<Offer> refusals) {
         if (depth > MAX_DEPTH) {
             return false;
         }
         if (template instanceof PortType.Concrete) {
-            return ctx.isSameType(((PortType.Concrete) template).getType(), source);
+            return ctx.isSameType(((PortType.Concrete) template).getUse().getType(), source.getType());
         }
         if (template instanceof PortType.Var) {
             return bindVariable((PortType.Var) template, source, bindings, refusals);
@@ -49,8 +49,8 @@ final class Unifier {
     @VisibleForTesting
     boolean bindVariable(
             final PortType.Var var,
-            final TypeMirror source,
-            final Map<Integer, TypeMirror> bindings,
+            final TypeUse source,
+            final Map<Integer, TypeUse> bindings,
             final List<Offer> refusals) {
         if (!isGroundable(source) || refusedByBound(var, source, refusals)) {
             return false;
@@ -58,7 +58,7 @@ final class Unifier {
         final var index = var.getIndex();
         final var existing = bindings.get(index);
         if (existing != null) {
-            return ctx.isSameType(existing, source);
+            return ctx.isSameType(existing.getType(), source.getType());
         }
         bindings.put(index, source);
         return true;
@@ -66,7 +66,7 @@ final class Unifier {
 
     // Whether var's own PortType.Bound rejects source, recording why to refusals.
     @VisibleForTesting
-    boolean refusedByBound(final PortType.Var var, final TypeMirror source, final List<Offer> refusals) {
+    boolean refusedByBound(final PortType.Var var, final TypeUse source, final List<Offer> refusals) {
         final var bound = var.getBound();
         if (bound == null) {
             return false;
@@ -80,16 +80,16 @@ final class Unifier {
     @VisibleForTesting
     boolean unifyApp(
             final PortType.App template,
-            final TypeMirror source,
-            final Map<Integer, TypeMirror> bindings,
+            final TypeUse source,
+            final Map<Integer, TypeUse> bindings,
             final int depth,
             final List<Offer> refusals) {
-        if (!matchesErasure(template, source, ctx)) {
+        if (!matchesErasure(template, source)) {
             return false;
         }
         final var templateArgs = template.getArgs();
         for (var i = 0; i < templateArgs.size(); i++) {
-            if (!unify(templateArgs.get(i), ctx.typeArgument(source, i), bindings, depth + 1, refusals)) {
+            if (!unify(templateArgs.get(i), source.argument(i), bindings, depth + 1, refusals)) {
                 return false;
             }
         }
@@ -101,16 +101,17 @@ final class Unifier {
     // an instance helper, which would show up as an extra untracked interaction under strict `0 * _` mocking.
     // Whether source is declared, erases to template's erasure, and has as many type arguments.
     @VisibleForTesting
-    boolean matchesErasure(final PortType.App template, final TypeMirror source, final ResolveCtx ctx) {
-        return ctx.isDeclared(source)
+    boolean matchesErasure(final PortType.App template, final TypeUse source) {
+        return ctx.isDeclared(source.getType())
                 && ctx.isSameType(
-                        ctx.erasure(source), ctx.erasure(template.getErasure().asType()))
-                && ctx.typeArgumentCount(source) == template.getArgs().size();
+                        ctx.erasure(source.getType()),
+                        ctx.erasure(template.getErasure().asType()))
+                && source.getArguments().size() == template.getArgs().size();
     }
 
     // Restrict-v1 policy: a variable matches only an invariant reference argument; never a wildcard/type-variable.
     @VisibleForTesting
-    boolean isGroundable(final TypeMirror source) {
-        return ctx.isDeclared(source) || ctx.isArray(source);
+    boolean isGroundable(final TypeUse source) {
+        return ctx.isDeclared(source.getType()) || ctx.isArray(source.getType());
     }
 }

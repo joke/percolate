@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -30,16 +31,15 @@ class StreamOfSpec extends Specification {
 
         then:
         1 * ctx.isStream(streamType) >> true
-        1 * ctx.typeArgument(streamType, 0) >> elementType
         1 * ctx.isArray(elementType) >> false
         0 * _
 
         expect:
         specs*.label == ['Stream.of', 'Stream.ofNullable']
         specs*.weight == [Weights.CONTAINER, Weights.CONTAINER + Weights.TIE_BREAK]
-        specs*.ports*.get(0)*.nullness == [NON_NULL, NULLABLE]
-        specs*.outputNullness == [NON_NULL, NON_NULL]
-        specs.every { !it.partial && it.outputType.is(streamType) && it.ports[0].type.is(elementType) }
+        specs*.ports*.get(0)*.use*.nullness == [NON_NULL, NULLABLE]
+        specs*.output.nullness == [NON_NULL, NON_NULL]
+        specs.every { !it.partial && it.output.type.is(streamType) && it.ports[0].use.type.is(elementType) }
         specs*.codegen*.render(input()).collect { "$it" as String } ==
                 ['java.util.stream.Stream.of(x)', 'java.util.stream.Stream.ofNullable(x)']
     }
@@ -50,13 +50,12 @@ class StreamOfSpec extends Specification {
 
         then:
         1 * ctx.isStream(streamType) >> true
-        1 * ctx.typeArgument(streamType, 0) >> elementType
         1 * ctx.isArray(elementType) >> false
         0 * _
 
         expect:
         specs*.label == ['Stream.of']
-        specs*.ports*.get(0)*.nullness == [NON_NULL]
+        specs*.ports*.get(0)*.use*.nullness == [NON_NULL]
     }
 
     def 'offers only Stream.ofNullable for a #nullness array, because Stream.of makes a stream of its elements'() {
@@ -65,13 +64,12 @@ class StreamOfSpec extends Specification {
 
         then:
         1 * ctx.isStream(streamType) >> true
-        1 * ctx.typeArgument(streamType, 0) >> elementType
         1 * ctx.isArray(elementType) >> true
         0 * _
 
         expect:
         specs*.label == ['Stream.ofNullable']
-        specs*.ports*.get(0)*.nullness == [accepted]
+        specs*.ports*.get(0)*.use*.nullness == [accepted]
 
         where:
         nullness | accepted
@@ -107,6 +105,6 @@ class StreamOfSpec extends Specification {
     }
 
     private ProduceDemand demand(final Nullability sourceNullness) {
-        Demands.withSource(streamType, NON_NULL, Mock(TypeMirror), sourceNullness)
+        Demands.demanding(TypeUse.nullable(streamType, TypeUse.nonNull(elementType)), new TypeUse(Mock(TypeMirror), sourceNullness, []))
     }
 }

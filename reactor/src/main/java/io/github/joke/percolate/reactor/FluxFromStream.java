@@ -20,7 +20,6 @@ import reactor.core.publisher.Flux;
 import static io.github.joke.percolate.reactor.Reactors.FLUX;
 import static io.github.joke.percolate.reactor.Reactors.declared;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Offer.refusal;
 import static io.github.joke.percolate.spi.Subjects.none;
 
@@ -38,12 +37,12 @@ public final class FluxFromStream implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!ctx.isType(to, FLUX)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!ctx.isType(to.getType(), FLUX)) {
             return Stream.empty();
         }
-        final var element = ctx.typeArgument(to, 0);
-        if (demand.elementNullness(element) == NULLABLE) {
+        final var element = to.argument(0);
+        if (element.isNullable()) {
             return nullableElements(demand).stream();
         }
         return declared(ctx, "java.util.stream.Stream", element)
@@ -51,9 +50,8 @@ public final class FluxFromStream implements ExpansionStrategy {
                         "fromStream",
                         (OperationCodegen) inputs -> CodeBlock.of("$T.fromStream($L)", Flux.class, inputs.single()),
                         Weights.CONTAINER,
-                        List.of(new Port("stream", stream, NON_NULL)),
-                        to,
-                        NON_NULL))
+                        List.of(new Port("stream", stream)),
+                        to))
                 .map(Offer::of)
                 .stream();
     }

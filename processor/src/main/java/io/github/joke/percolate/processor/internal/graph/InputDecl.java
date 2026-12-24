@@ -1,10 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Nullability;
-import javax.lang.model.type.TypeMirror;
+import io.github.joke.percolate.spi.TypeUse;
 import lombok.Value;
 
-// A scope's base-case input declaration: a scope-relative (location, type, nullness) — an AddValue lacking only
+// A scope's base-case input declaration: a scope-relative (location, type use) — an AddValue lacking only
 // its scope — plus a name and a Visibility (design D5 of change decouple-engine-from-strategy-semantics). A
 // Scope declares these lazily (Scope.inputDecls); the driver materialises one into a LEAF source Value on
 // demand (idempotent through the valueFor dedup index) only when a port reuses it.
@@ -16,8 +15,7 @@ import lombok.Value;
 @Value
 public class InputDecl {
     Location location;
-    TypeMirror type;
-    Nullability nullness;
+    TypeUse use;
     String name;
     Visibility visibility;
 }

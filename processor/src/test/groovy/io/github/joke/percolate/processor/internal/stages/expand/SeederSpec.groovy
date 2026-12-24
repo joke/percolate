@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.InputDecl
@@ -13,9 +14,8 @@ import io.github.joke.percolate.processor.internal.graph.Visibility
 import io.github.joke.percolate.processor.model.GoalSpec
 import io.github.joke.percolate.processor.model.GoalSpecFactory
 import io.github.joke.percolate.processor.model.ScopeInputOverride
-import io.github.joke.percolate.processor.nullability.NullabilityResolver
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -25,7 +25,7 @@ import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 
 /**
- * {@link Seeder} unit-tested by mocking {@link MapperGraph}/{@link Applier}/{@link NullabilityResolver} — mints and
+ * {@link Seeder} unit-tested by mocking {@link MapperGraph}/{@link Applier}/{@link ResolveCtx} — mints and
  * marks one method's return-root {@code Value} (decomposed out of {@code ExpandStage.Driver.seedReturnRoot} by
  * change {@code decompose-engine-stages}). A parameter's name/visibility default to its own simple name/
  * {@link Visibility#LOCAL} unless the method's {@code GoalSpec} carries a published {@link ScopeInputOverride}
@@ -36,10 +36,10 @@ class SeederSpec extends Specification {
 
     MapperGraph graph = Mock()
     Applier applier = Mock()
-    NullabilityResolver resolver = Mock()
+    ResolveCtx ctx = Mock()
 
     def 'seed mints and marks the return-root Value, typed and nulled from the method return declaration'() {
-        def seeder = new Seeder(graph, applier, resolver, [:])
+        def seeder = new Seeder(graph, applier, ctx, [:])
         ExecutableElement element = Mock()
         TypeMirror returnType = Mock()
         def method = new ResolvedMethod(element, returnType, [], [])
@@ -50,9 +50,9 @@ class SeederSpec extends Specification {
 
         then:
         1 * element.parameters >> []
-        1 * resolver.resolve(returnType, element) >> Nullability.NON_NULL
+        1 * ctx.typeUse(returnType, element) >> TypeUse.nonNull(returnType)
         1 * applier.apply(graph, new AddValue(new MethodScope(method), new TargetLocation(TargetPath.of('')),
-                returnType, Nullability.NON_NULL)) >> root
+                TypeUse.nonNull(returnType))) >> root
         1 * graph.markReturnRoot(root)
         0 * _
 
@@ -61,7 +61,7 @@ class SeederSpec extends Specification {
     }
 
     def 'declarationsFor builds one resolved InputDecl per parameter, LOCAL by default with its own simple name'() {
-        def seeder = new Seeder(graph, applier, resolver, [:])
+        def seeder = new Seeder(graph, applier, ctx, [:])
         ExecutableElement element = Mock()
         VariableElement plain = Mock()
         TypeMirror plainType = Mock()
@@ -73,12 +73,12 @@ class SeederSpec extends Specification {
         then:
         1 * element.parameters >> [plain]
         2 * plain.simpleName >> nameOf('customer')
-        1 * resolver.resolve(plainType, plain) >> Nullability.NON_NULL
+        1 * ctx.typeUse(plainType, plain) >> TypeUse.nonNull(plainType)
         0 * _
 
         expect:
         declarations == [
-                new InputDecl(new SourceLocation(AccessPath.of('customer')), plainType, Nullability.NON_NULL,
+                new InputDecl(new SourceLocation(AccessPath.of('customer')), TypeUse.nonNull(plainType),
                         'customer', Visibility.LOCAL)
         ]
     }
@@ -90,7 +90,7 @@ class SeederSpec extends Specification {
         def method = new ResolvedMethod(element, Mock(TypeMirror), [ambientType], [])
         def override = new ScopeInputOverride(ambient, 'order', io.github.joke.percolate.spi.Visibility.INHERITED)
         def goalSpecs = [(new MethodScope(method)): new GoalSpecFactory().from([], [:], [:], [override])]
-        def seeder = new Seeder(graph, applier, resolver, goalSpecs)
+        def seeder = new Seeder(graph, applier, ctx, goalSpecs)
 
         when:
         def declarations = seeder.declarationsFor(method)
@@ -98,12 +98,12 @@ class SeederSpec extends Specification {
         then:
         1 * element.parameters >> [ambient]
         1 * ambient.simpleName >> nameOf('order')
-        1 * resolver.resolve(ambientType, ambient) >> Nullability.NULLABLE
+        1 * ctx.typeUse(ambientType, ambient) >> TypeUse.nullable(ambientType)
         0 * _
 
         expect:
         declarations == [
-                new InputDecl(new SourceLocation(AccessPath.of('order')), ambientType, Nullability.NULLABLE,
+                new InputDecl(new SourceLocation(AccessPath.of('order')), TypeUse.nullable(ambientType),
                         'order', Visibility.INHERITED)
         ]
     }

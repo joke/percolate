@@ -46,8 +46,8 @@ class LocalTemporalConversionSpec extends Specification {
         expect:
         specs.size() == 1
         specs[0].ports.size() == 1
-        specs[0].ports[0].type.is(localDateType)
-        specs[0].outputType.is(localDateTimeType)
+        specs[0].ports[0].use.type.is(localDateType)
+        specs[0].output.type.is(localDateTimeType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${localDateType}${Labels.ARROW}${localDateTimeType}"
         rendered == 'd.atStartOfDay()'
@@ -71,8 +71,8 @@ class LocalTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(localDateTimeType)
-        specs[0].outputType.is(localDateType)
+        specs[0].ports[0].use.type.is(localDateTimeType)
+        specs[0].output.type.is(localDateType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${localDateTimeType}${Labels.ARROW}${localDateType}"
         rendered == 'dt.toLocalDate()'

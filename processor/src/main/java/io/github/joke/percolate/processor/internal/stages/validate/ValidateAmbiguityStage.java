@@ -37,7 +37,8 @@ public final class ValidateAmbiguityStage implements Stage {
     @VisibleForTesting
     String message(final Ambiguity ambiguity) {
         final var value = ambiguity.getValue();
-        return "ambiguous conversion to " + value.getType() + " for " + new TargetNames().describe(value) + ": "
+        return "ambiguous conversion to " + value.getUse().getType() + " for " + new TargetNames().describe(value)
+                + ": "
                 + ambiguity.getProducers().stream().map(this::route).sorted().collect(joining(" and "))
                 + " have the same cost. Remove one of them, or add a method that does the whole conversion in one step";
     }

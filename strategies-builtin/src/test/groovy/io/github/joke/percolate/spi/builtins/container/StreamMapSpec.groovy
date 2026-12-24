@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.PortType
@@ -32,7 +33,7 @@ class StreamMapSpec extends Specification {
         def expectedTemplate = PortType.app(streamElement, [PortType.variable(0)])
 
         when:
-        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nullable(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def mapRendered = CodeBlock.of('$L\n', ((ScopeCodegen) specs.find { it.label == 'map' }.codegen)
                 .weave(CodeBlock.of('$N', 's'), 'v', CodeBlock.of('$N', 'b'))).toString()
         def flatMapRendered = CodeBlock.of('$L\n', ((ScopeCodegen) specs.find { it.label == 'flatMap' }.codegen)
@@ -41,7 +42,6 @@ class StreamMapSpec extends Specification {
         then:
         1 * ctx.isStream(streamOfString) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * streamElement.asType() >> streamRawType
         0 * _
 
@@ -49,22 +49,23 @@ class StreamMapSpec extends Specification {
         specs.size() == 2
 
         and: 'map: child A -> String (B from the target) over the type-variable Stream<A> port'
-        def map = specs.find { it.childScope.get().elementOut.is(stringType) }
+        def map = specs.find { it.childScope.get().elementOut.type.is(stringType) }
         map != null
         map.codegen instanceof ScopeCodegen
         map.weight == Weights.CONTAINER + Weights.TIE_BREAK
-        map.outputType.is(streamOfString)
+        specs.every { it.output.nullness == Nullability.NON_NULL }
+        map.output.type.is(streamOfString)
         map.ports[0].name == 'stream'
-        map.ports[0].type.is(streamRawType)
+        map.ports[0].use.type.is(streamRawType)
         map.ports[0].template == expectedTemplate
         map.childScope.get().elementInTemplate == PortType.variable(0)
         mapRendered.contains('.map(')
 
         and: 'flatMap: child A -> Stream<String>'
-        def flatMap = specs.find { it.childScope.get().elementOut.is(streamOfString) }
+        def flatMap = specs.find { it.childScope.get().elementOut.type.is(streamOfString) }
         flatMap != null
         flatMap.weight == Weights.CONTAINER + 2 * Weights.TIE_BREAK
-        flatMap.ports[0].type.is(streamRawType)
+        flatMap.ports[0].use.type.is(streamRawType)
         flatMap.ports[0].template == expectedTemplate
         flatMap.childScope.get().elementInTemplate == PortType.variable(0)
         flatMapRendered.contains('.flatMap(')
@@ -72,12 +73,11 @@ class StreamMapSpec extends Specification {
 
     def 'the source port is a type-variable template, never a pre-resolved concrete type (work-list stays concrete)'() {
         when:
-        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamOfString) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * streamElement.asType() >> streamRawType
         0 * _
 
@@ -112,18 +112,17 @@ class StreamMapSpec extends Specification {
 
     def 'the flatMap child element-out is the demanded target itself (flattening a wrapper element stream)'() {
         when:
-        def specs = new StreamMap().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def flatMap = specs.find { it.label == 'flatMap' }
 
         then:
         1 * ctx.isStream(streamOfString) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * streamElement.asType() >> streamRawType
         0 * _
 
         expect:
-        flatMap.childScope.get().elementOut.is(streamOfString)
+        flatMap.childScope.get().elementOut.type.is(streamOfString)
 
         and: 'map is labeled map, flatMap is labeled flatMap'
         specs*.label as Set == ['map', 'flatMap'] as Set
@@ -131,17 +130,16 @@ class StreamMapSpec extends Specification {
 
     def 'map demands the target element with its nullness, and flatMap always demands a NON_NULL stream'() {
         when:
-        def specs = new StreamMap().expand(Demands.withElementNullness(streamOfString, Nullability.NULLABLE), ctx)*.spec
+        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nullable(stringType))), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamOfString) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * streamElement.asType() >> streamRawType
         0 * _
 
         expect:
-        specs.find { it.label == 'map' }.childScope.get().elementOutNullness == Nullability.NULLABLE
-        specs.find { it.label == 'flatMap' }.childScope.get().elementOutNullness == Nullability.NON_NULL
+        specs.find { it.label == 'map' }.childScope.get().elementOut.nullness == Nullability.NULLABLE
+        specs.find { it.label == 'flatMap' }.childScope.get().elementOut.nullness == Nullability.NON_NULL
     }
 }

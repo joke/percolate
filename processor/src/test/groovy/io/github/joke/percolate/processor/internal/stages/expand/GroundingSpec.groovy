@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.PortType
@@ -25,12 +25,12 @@ class GroundingSpec extends Specification {
     Grounding grounding = new Grounding(widener, enumerator, instantiator)
 
     Codegen codegen = Mock()
-    TypeMirror sourceA = Mock()
+    TypeUse sourceA = TypeUse.nonNull(Mock(TypeMirror))
     TypeMirror concreteType = Mock()
 
     def 'a spec with no type-variable port passes through unchanged, touching no collaborator'() {
         def spec = OperationSpec.of('copy', codegen, 1,
-                [new Port('src', concreteType, Nullability.NON_NULL)], concreteType, Nullability.NON_NULL)
+                [new Port('src', TypeUse.nonNull(concreteType))], TypeUse.nonNull(concreteType))
 
         when:
         def result = grounding.ground(spec, [sourceA], []).toList()
@@ -43,13 +43,13 @@ class GroundingSpec extends Specification {
     }
 
     def 'grounds a template spec by widening, enumerating, then instantiating one spec per binding'() {
-        def port = new Port('src', concreteType, Nullability.NON_NULL, PortType.variable(0))
-        def spec = OperationSpec.of('lift', codegen, 1, [port], concreteType, Nullability.NON_NULL)
+        def port = new Port('src', TypeUse.nonNull(concreteType), PortType.variable(0))
+        def spec = OperationSpec.of('lift', codegen, 1, [port], TypeUse.nonNull(concreteType))
         def widened = [sourceA]
-        def binding0 = [0: concreteType]
+        def binding0 = [0: TypeUse.nonNull(concreteType)]
         def binding1 = [0: sourceA]
-        def grounded0 = OperationSpec.of('lift0', codegen, 1, [], concreteType, Nullability.NON_NULL)
-        def grounded1 = OperationSpec.of('lift1', codegen, 1, [], concreteType, Nullability.NON_NULL)
+        def grounded0 = OperationSpec.of('lift0', codegen, 1, [], TypeUse.nonNull(concreteType))
+        def grounded1 = OperationSpec.of('lift1', codegen, 1, [], TypeUse.nonNull(concreteType))
         def refusals = []
 
         when:
@@ -67,10 +67,9 @@ class GroundingSpec extends Specification {
     }
 
     def 'only the template ports are handed to the enumerator, alongside the widened sources'() {
-        def templatePort = new Port('a', concreteType, Nullability.NON_NULL, PortType.variable(0))
-        def concretePort = new Port('b', concreteType, Nullability.NON_NULL)
-        def spec = OperationSpec.of('merge', codegen, 1, [templatePort, concretePort], concreteType,
-                Nullability.NON_NULL)
+        def templatePort = new Port('a', TypeUse.nonNull(concreteType), PortType.variable(0))
+        def concretePort = new Port('b', TypeUse.nonNull(concreteType))
+        def spec = OperationSpec.of('merge', codegen, 1, [templatePort, concretePort], TypeUse.nonNull(concreteType))
         def refusals = []
 
         when:
@@ -83,8 +82,8 @@ class GroundingSpec extends Specification {
     }
 
     def 'no consistent binding yields no grounded specs, without ever instantiating'() {
-        def port = new Port('src', concreteType, Nullability.NON_NULL, PortType.variable(0))
-        def spec = OperationSpec.of('lift', codegen, 1, [port], concreteType, Nullability.NON_NULL)
+        def port = new Port('src', TypeUse.nonNull(concreteType), PortType.variable(0))
+        def spec = OperationSpec.of('lift', codegen, 1, [port], TypeUse.nonNull(concreteType))
         def refusals = []
 
         when:

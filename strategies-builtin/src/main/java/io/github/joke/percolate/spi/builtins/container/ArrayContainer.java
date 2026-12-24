@@ -5,12 +5,15 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Arrays;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // The array sequence container. Opens via Arrays.stream; closes via toArray(). Arrays have no synchronous
 // single-element wrap, so .wrap() stays empty (inherited default) — kind stays a sequence because .collect() is
@@ -28,8 +31,8 @@ public final class ArrayContainer extends StreamContainer {
 
     @Override
     @VisibleForTesting
-    protected TypeMirror element(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.arrayComponent(type);
+    protected TypeUse element(final TypeUse type, final ResolveCtx ctx) {
+        return type.argument(0);
     }
 
     @Override
@@ -40,8 +43,8 @@ public final class ArrayContainer extends StreamContainer {
 
     @Override
     @VisibleForTesting
-    protected Optional<TypeMirror> containerOf(final TypeMirror element, final ResolveCtx ctx) {
-        return Optional.of(ctx.arrayType(element));
+    protected Optional<TypeUse> containerOf(final TypeUse element, final ResolveCtx ctx) {
+        return Optional.of(nonNull(ctx.arrayType(element.getType()), element));
     }
 
     @Override

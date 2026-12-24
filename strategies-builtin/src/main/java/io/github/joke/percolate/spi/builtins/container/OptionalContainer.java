@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ScopeCodegen;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -29,8 +30,8 @@ public final class OptionalContainer extends StreamContainer {
 
     @Override
     @VisibleForTesting
-    protected TypeMirror element(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.typeArgument(type, 0);
+    protected TypeUse element(final TypeUse type, final ResolveCtx ctx) {
+        return type.argument(0);
     }
 
     @Override

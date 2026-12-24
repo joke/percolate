@@ -37,9 +37,9 @@ class DirectAssignSpec extends Specification {
         spec.codegen instanceof OperationCodegen
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.ports[0].type.is(target)
-        spec.outputType.is(target)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(target)
+        spec.output.type.is(target)
+        spec.output.nullness == Nullability.NON_NULL
     }
 
     def 'its single port is reuse-only: the driver binds an in-scope same-type source or the op does not apply'() {
@@ -63,8 +63,8 @@ class DirectAssignSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].nullness == Nullability.NULLABLE
-        specs[0].outputNullness == Nullability.NULLABLE
+        specs[0].ports[0].use.nullness == Nullability.NULLABLE
+        specs[0].output.nullness == Nullability.NULLABLE
     }
 
     def 'is labeled assign and renders the identity of its single input'() {

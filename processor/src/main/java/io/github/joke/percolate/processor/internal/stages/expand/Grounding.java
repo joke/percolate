@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationSpec;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -29,7 +29,7 @@ final class Grounding {
     // refusal encountered along the way (design D6 of change decouple-engine-from-strategy-semantics) is recorded
     // to refusals.
     @VisibleForTesting
-    Stream<OperationSpec> ground(final OperationSpec spec, final List<TypeMirror> sources, final List<Offer> refusals) {
+    Stream<OperationSpec> ground(final OperationSpec spec, final List<TypeUse> sources, final List<Offer> refusals) {
         final var templatePorts = spec.getPorts().stream()
                 .filter(port -> port.getTemplate() != null)
                 .collect(toUnmodifiableList());

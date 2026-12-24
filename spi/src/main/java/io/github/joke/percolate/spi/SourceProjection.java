@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi;
 
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 
 /**
  * The second SPI author interface, parallel to {@link ExpansionStrategy} and deliberately <b>source-facing</b>
@@ -21,6 +20,6 @@ import javax.lang.model.type.TypeMirror;
  */
 public interface SourceProjection {
 
-    /** The derived types {@code source} may be viewed as (for grounding only), or {@link Stream#empty()}. */
-    Stream<TypeMirror> project(TypeMirror source, ResolveCtx ctx);
+    /** The derived types {@code source} may be viewed as (for grounding only), with the nullness of its element, or {@link Stream#empty()}. */
+    Stream<TypeUse> project(TypeUse source, ResolveCtx ctx);
 }

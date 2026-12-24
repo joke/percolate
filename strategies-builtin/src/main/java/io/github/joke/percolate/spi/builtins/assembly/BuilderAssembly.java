@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
 import java.util.Optional;
@@ -58,8 +59,8 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @Override
     public final Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var targetType = demand.targetType();
-        final var targetElement = ctx.asTypeElement(targetType).orElse(null);
+        final var targetType = demand.target().withNullness(NON_NULL);
+        final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (targetElement == null) {
             return Stream.empty();
         }
@@ -69,7 +70,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
             // satisfy it through a builder that happens to exist.
             return Stream.empty();
         }
-        return offer(targetType, targetElement, declared, demand, ctx).stream();
+        return offer(targetType, targetElement, declared, ctx).stream();
     }
 
     /** The builder type this convention finds for {@code targetElement}, or empty when it does not apply. */
@@ -106,15 +107,14 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // The whole match in one place: the convention's builder, its terminal build(), then the containment gate.
     @VisibleForTesting
     protected Optional<Offer> offer(
-            final TypeMirror targetType,
+            final TypeUse targetType,
             final TypeElement targetElement,
             final List<String> declared,
-            final ProduceDemand demand,
             final ResolveCtx ctx) {
         return builderFor(targetElement, ctx)
-                .filter(builder -> hasBuild(builder, targetType, ctx))
+                .filter(builder -> hasBuild(builder, targetType.getType(), ctx))
                 .flatMap(builder -> setters(builder, declared, ctx)
-                        .map(matched -> buildSpec(targetType, targetElement, builder, declared, matched, demand, ctx)))
+                        .map(matched -> buildSpec(targetType, targetElement, builder, declared, matched, ctx)))
                 .map(Offer::of);
     }
 
@@ -193,14 +193,13 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @VisibleForTesting
     protected OperationSpec buildSpec(
-            final TypeMirror targetType,
+            final TypeUse targetType,
             final TypeElement targetElement,
             final TypeElement builderElement,
             final List<String> declared,
             final List<ExecutableElement> matched,
-            final ProduceDemand demand,
             final ResolveCtx ctx) {
-        final var ports = ports(declared, matched, demand);
+        final var ports = ports(declared, matched, ctx);
         final var setterNames = matched.stream()
                 .map(setter -> setter.getSimpleName().toString())
                 .collect(toUnmodifiableList());
@@ -209,8 +208,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                 buildCodegen(targetElement, builderElement, setterNames, declared),
                 weight(ctx),
                 ports,
-                targetType,
-                NON_NULL);
+                targetType);
     }
 
     // One sub-target port per declared child, named after the CHILD (not the setter) and typed from the setter's
@@ -219,17 +217,16 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // setter naming.
     @VisibleForTesting
     protected List<Port> ports(
-            final List<String> declared, final List<ExecutableElement> matched, final ProduceDemand demand) {
+            final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
-                .mapToObj(i -> port(declared.get(i), matched.get(i), demand))
+                .mapToObj(i -> port(declared.get(i), matched.get(i), ctx))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    protected Port port(final String child, final ExecutableElement setter, final ProduceDemand demand) {
+    protected Port port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
         final var parameter = setter.getParameters().get(0);
-        final var type = parameter.asType();
-        return subTarget(child, type, demand.nullnessOf(type, parameter));
+        return subTarget(child, ctx.typeUse(parameter.asType(), parameter));
     }
 
     // Prices this strategy against the author's declared construction preference, inverse to ConstructorCall. The
@@ -242,8 +239,9 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @VisibleForTesting
     protected String label(final TypeElement targetElement, final TypeElement builderElement, final List<Port> ports) {
-        final var params =
-                ports.stream().map(port -> Labels.simple(port.getType())).collect(joining(", "));
+        final var params = ports.stream()
+                .map(port -> Labels.simple(port.getUse().getType()))
+                .collect(joining(", "));
         return labelHead(targetElement, builderElement) + "(" + params + ").build()";
     }
 

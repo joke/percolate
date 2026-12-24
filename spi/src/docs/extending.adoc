@@ -67,16 +67,27 @@ choosing, and a strategy of yours reads that key back off the `Directive` — se
 
 === Declaring nullness
 
+A type and its nullness are one value, `TypeUse`. It contains the type of the compiler, its nullness, and a `TypeUse` for
+each part: each type argument, the component of an array, or the bound of a wildcard. `List<@Nullable String>` in
+null-marked code is a `NON_NULL` list with one `NULLABLE` argument. Each demand, port and result has a `TypeUse`.
+
+A strategy gets a `TypeUse` in one of three ways:
+
+* **From the demand.** `ProduceDemand.target()` is the demanded type, and `DescendDemand.parent()` is the type to read
+  from. The element of a container is `target().argument(0)`, with its nullness.
+* **From a declaration.** `ResolveCtx.typeUse(type, declaration)` reads a type at the method, parameter or field that
+  declares it. Use it for each type that a strategy finds in a class. It applies the null marks of that class and the
+  compiler option `percolate.nullness.default`.
+* **From its parts.** `TypeUse.nonNull(type, element)` and `TypeUse.nullable(type, element)` describe a type that the
+  strategy builds itself, for example a `Stream` of the demanded element. Always give the parts, because the engine and
+  the other strategies read the nullness of an element from them.
+
+`Nullability` has only the constants `NON_NULL` and `NULLABLE`. A strategy never sees an unspecified nullness, and it
+never reads an annotation.
+
 Each operation declares the nullness of its result, and the engine honours it. A `NULLABLE` result never feeds a
 `NON_NULL` demand directly. The engine asks for the nullable value first, and the built-in crossing then guards it or
 applies the default. Thus a strategy declares what it really returns and never writes a guard itself.
-
-An operation that maps the elements of a container also declares the nullness of the target element. Read it from
-`ProduceDemand.elementNullness(elementType)`: it is `NULLABLE` for `List<@Nullable B>` and `NON_NULL` for a `List<B>`
-in null-marked code. Without null marking, the compiler option `percolate.nullness.default` decides.
-
-`Nullability` has only these two constants. A strategy never sees an unspecified nullness, and it never reads an
-annotation: it asks `nullnessOf` or `elementNullness`.
 
 === Refusing with a reason
 

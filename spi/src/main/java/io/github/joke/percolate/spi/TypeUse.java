@@ -1,0 +1,149 @@
+package io.github.joke.percolate.spi;
+
+import java.util.List;
+import java.util.stream.Stream;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.PrimitiveType;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
+import javax.lang.model.type.WildcardType;
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+import lombok.With;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.util.Locale.ROOT;
+import static java.util.stream.Collectors.joining;
+
+/**
+ * The use of a type: the type of the compiler, its nullness, and the same value for each part of it. It is the only
+ * description of a type in the SPI, so a type and its nullness are never two values. {@code List<@Nullable String>} in
+ * null-marked code is a {@code NON_NULL} list with one {@code NULLABLE} argument.
+ *
+ * <p>The parts are the type arguments of a declared type, the component of an array, or the bound of a wildcard. A raw
+ * type, a primitive type and an unbounded wildcard have no parts.
+ *
+ * <p>Read a type at its declaration with {@link ResolveCtx#typeUse}. A strategy that builds a type uses
+ * {@link #nonNull} or {@link #nullable}, and gives the parts that it already has: {@code nonNull(stream, element)}. Each
+ * question about the type itself goes to {@link ResolveCtx}.
+ *
+ * <p>Two type uses are equal if their types have the same name and the nullness of each part is equal. An annotation and
+ * the mark of a class thus have the same meaning.
+ */
+@Value
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
+public class TypeUse {
+    TypeMirror type;
+
+    @With
+    Nullability nullness;
+
+    List<TypeUse> arguments;
+
+    public TypeUse(final TypeMirror type, final Nullability nullness, final List<TypeUse> arguments) {
+        this.type = type;
+        this.nullness = nullness;
+        this.arguments = List.copyOf(arguments);
+    }
+
+    /** A use of {@code type} that is never {@code null}, with its parts. */
+    public static TypeUse nonNull(final TypeMirror type, final TypeUse... arguments) {
+        return new TypeUse(type, NON_NULL, List.of(arguments));
+    }
+
+    /** A use of {@code type} that can be {@code null}, with its parts. */
+    public static TypeUse nullable(final TypeMirror type, final TypeUse... arguments) {
+        return new TypeUse(type, NULLABLE, List.of(arguments));
+    }
+
+    /** The {@code index}-th type argument, or the component of an array with the index 0. */
+    public TypeUse argument(final int index) {
+        return arguments.get(index);
+    }
+
+    public boolean isNullable() {
+        return nullness == NULLABLE;
+    }
+
+    /** Whether the value can be {@code null}, or is an {@code Optional} that can be empty. */
+    public boolean canBeAbsent(final ResolveCtx ctx) {
+        return isNullable() || ctx.isOptional(type);
+    }
+
+    /**
+     * The name and the nullness of each part, for example {@code java.util.List!<java.lang.String?>}. It contains no
+     * annotation. The engine uses it as a part of the identity of a value, and it is not text for an error.
+     */
+    @Override
+    @EqualsAndHashCode.Include
+    public String toString() {
+        return arguments.isEmpty() ? leafName() + mark() : composedName();
+    }
+
+    /** The name of a type with parts. */
+    @VisibleForTesting
+    String composedName() {
+        if (type instanceof ArrayType) {
+            return argument(0) + "[]" + mark();
+        }
+        return type instanceof WildcardType
+                ? wildcardName((WildcardType) type) + mark()
+                : declaredName()
+                        + mark()
+                        + arguments.stream().map(TypeUse::toString).collect(joining(",", "<", ">"));
+    }
+
+    @VisibleForTesting
+    String wildcardName(final WildcardType wildcard) {
+        return (wildcard.getExtendsBound() == null ? "? super " : "? extends ") + argument(0);
+    }
+
+    @VisibleForTesting
+    String mark() {
+        return isNullable() ? "?" : "!";
+    }
+
+    /**
+     * The name of a type without parts. The text of a compiler type contains its annotations, so it is only used for a
+     * type that has no other name.
+     */
+    @VisibleForTesting
+    String leafName() {
+        if (type instanceof PrimitiveType) {
+            return type.getKind().name().toLowerCase(ROOT);
+        }
+        return type instanceof DeclaredType ? declaredLeafName((DeclaredType) type) : otherName();
+    }
+
+    /** The text of the type keeps the type arguments of a use that was built without its parts. */
+    @VisibleForTesting
+    String declaredLeafName(final DeclaredType declared) {
+        return declared.getTypeArguments().isEmpty() ? declaredName() : declared.toString();
+    }
+
+    @VisibleForTesting
+    String otherName() {
+        return type instanceof TypeVariable && !type.getAnnotationMirrors().isEmpty()
+                ? ((TypeVariable) type).asElement().toString()
+                : type.toString();
+    }
+
+    /** The name of the class, after the enclosing type if that one has type arguments of its own. */
+    @VisibleForTesting
+    String declaredName() {
+        if (!(type instanceof DeclaredType)) {
+            return type.toString();
+        }
+        final var declared = (DeclaredType) type;
+        return Stream.of(declared.getEnclosingType())
+                        .filter(DeclaredType.class::isInstance)
+                        .filter(enclosing ->
+                                !((DeclaredType) enclosing).getTypeArguments().isEmpty())
+                        .map(enclosing -> enclosing + ".")
+                        .collect(joining())
+                + declared.asElement();
+    }
+}

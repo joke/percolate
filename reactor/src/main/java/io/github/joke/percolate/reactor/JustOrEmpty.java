@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -43,12 +44,12 @@ public final class JustOrEmpty implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (ctx.isType(to, MONO)) {
+        final var type = demand.target().getType();
+        if (ctx.isType(type, MONO)) {
             return concat(fromOptional(demand, ctx), fromNullable(demand, "$T.justOrEmpty($L)", ctx))
                     .map(Offer::of);
         }
-        if (ctx.isType(to, FLUX)) {
+        if (ctx.isType(type, FLUX)) {
             return fromNullable(demand, "$T.justOrEmpty($L)$Z.flux()", ctx).map(Offer::of);
         }
         return Stream.empty();
@@ -59,15 +60,14 @@ public final class JustOrEmpty implements ExpansionStrategy {
         if (demand.declaredTarget().isEmpty() || !canBeAbsent(demand, ctx)) {
             return Stream.empty();
         }
-        final var to = demand.targetType();
-        return declared(ctx, "java.util.Optional", ctx.typeArgument(to, 0))
+        final var to = demand.target().withNullness(NON_NULL);
+        return declared(ctx, "java.util.Optional", to.argument(0))
                 .map(optional -> OperationSpec.of(
                         "justOrEmpty",
                         render("$T.justOrEmpty($L)"),
                         CONTAINER,
-                        List.of(new Port("optional", optional, NON_NULL)),
-                        to,
-                        NON_NULL))
+                        List.of(new Port("optional", optional)),
+                        to))
                 .stream();
     }
 
@@ -77,18 +77,17 @@ public final class JustOrEmpty implements ExpansionStrategy {
         if (!isNullable(demand)) {
             return Stream.empty();
         }
-        final var to = demand.targetType();
-        final var element = ctx.typeArgument(to, 0);
-        if (ctx.isOptional(element)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        final var element = to.argument(0);
+        if (ctx.isOptional(element.getType())) {
             return Stream.empty();
         }
         return Stream.of(OperationSpec.of(
                 "justOrEmpty",
                 render(format),
                 CONTAINER + TIE_BREAK,
-                List.of(new Port("value", element, NULLABLE)),
-                to,
-                NON_NULL));
+                List.of(new Port("value", element.withNullness(NULLABLE))),
+                to));
     }
 
     @VisibleForTesting
@@ -103,8 +102,6 @@ public final class JustOrEmpty implements ExpansionStrategy {
 
     @VisibleForTesting
     boolean isNullable(final ProduceDemand demand) {
-        return demand.source()
-                .filter(source -> source.getNullness() == NULLABLE)
-                .isPresent();
+        return demand.source().filter(TypeUse::isNullable).isPresent();
     }
 }

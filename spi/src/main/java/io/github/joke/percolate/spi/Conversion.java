@@ -6,6 +6,9 @@ import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
+
 /**
  * Convenience base for the recurring target-driven <b>unary conversion</b> shape (design D1/D6): a strategy that, for a
  * demanded target, produces it from a single non-null input by an inline expression — boxing/unboxing, primitive
@@ -27,15 +30,14 @@ public abstract class Conversion implements ExpansionStrategy {
 
     @Override
     public final Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
-        return conversions(target, ctx)
+        final var target = demand.target().withNullness(NON_NULL);
+        return conversions(target.getType(), ctx)
                 .map(step -> OperationSpec.of(
                         step.getLabel(),
                         step.getCodegen(),
                         step.getWeight(),
-                        List.of(new Port(VALUE_ROLE, step.getInputType(), Nullability.NON_NULL)),
-                        target,
-                        Nullability.NON_NULL))
+                        List.of(new Port(VALUE_ROLE, nonNull(step.getInputType()))),
+                        target))
                 .map(Offer::of);
     }
 

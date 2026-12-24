@@ -12,10 +12,10 @@ import javax.lang.model.type.TypeMirror
 /**
  * Exercises the {@link Accessor} archetype base through a tiny authored subclass. The base answers the descend
  * question: it reads the concrete parent type and the single segment from a {@link DescendDemand}, declines a
- * non-declared parent, and wires the one-port accessor {@link OperationSpec} (typing the produced nullness through the
- * demand oracle). The author supplies only {@link Accessor#accessor}: the member match and its rendering.
- * Unit-tested mock-only over the {@link ResolveCtx} type-query seam (change {@code type-query-seam}): the sole seam
- * question the base asks — {@code asTypeElement} — is stubbed on a mocked {@code ResolveCtx}, and every
+ * non-declared parent, and wires the one-port accessor {@link OperationSpec} (reading the produced type at
+ * its member). The author supplies only {@link Accessor#accessor}: the member match and its rendering.
+ * Unit-tested mock-only over the {@link ResolveCtx} type-query seam (change {@code type-query-seam}): the seam
+ * questions the base asks — {@code asTypeElement} and {@code typeUse} — are stubbed on a mocked {@code ResolveCtx}, and every
  * {@link TypeMirror}/{@link TypeElement} is an opaque never-interrogated token. No javac.
  */
 @Tag('unit')
@@ -33,6 +33,7 @@ class AccessorSpec extends Specification {
 
         then:
         1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
+        1 * ctx.typeUse(integerType, parentElement) >> TypeUse.nullable(integerType)
         0 * _
 
         expect:
@@ -46,10 +47,10 @@ class AccessorSpec extends Specification {
         spec.ports[0].name == 'value'
         spec.ports[0].selector == Port.Selector.BY_TYPE
         spec.ports[0].onMiss == Port.OnMiss.MINT
-        spec.ports[0].type.is(stringType)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(integerType)
-        spec.outputNullness == Nullability.NULLABLE
+        spec.ports[0].use.type.is(stringType)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(integerType)
+        spec.output.nullness == Nullability.NULLABLE
     }
 
     def 'a non-declared parent yields no accessor'() {
@@ -76,23 +77,23 @@ class AccessorSpec extends Specification {
         specs.empty
     }
 
-    def 'toSpec wires the step into a one-port OperationSpec, typed by demand.parentType and the nullness oracle'() {
+    def 'toSpec wires the step into a one-port OperationSpec, typed by the parent and the type use at the member'() {
         TypeMirror parentType = Mock()
         TypeMirror outputType = Mock()
         Element member = Mock()
         OperationCodegen codegen = Mock()
         def step = new Accessor.Step(outputType, member, 'label()', 4, codegen)
+        def output = TypeUse.nullable(outputType, TypeUse.nonNull(stringType))
         DescendDemand demand = [
-                parentType    : { parentType },
-                parentNullness: { Nullability.NON_NULL },
-                segment       : { 'known' },
-                nullnessOf    : { TypeMirror t, Element m -> (t.is(outputType) && m.is(member)) ? Nullability.NULLABLE : Nullability.NON_NULL },
+                parent : { TypeUse.nonNull(parentType) },
+                segment: { 'known' },
         ] as DescendDemand
 
         when:
         def spec = new TestAccessor(outputType).toSpec(step, demand, ctx)
 
         then:
+        1 * ctx.typeUse(outputType, member) >> output
         0 * _
 
         expect:
@@ -102,10 +103,9 @@ class AccessorSpec extends Specification {
         spec.childScope.empty
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.ports[0].type.is(parentType)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(outputType)
-        spec.outputNullness == Nullability.NULLABLE
+        spec.ports[0].use.type.is(parentType)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.is(output)
     }
 
     def 'a nullable parent gives a null-safe access with a nullable result, and a wrapper for a primitive: #kind'() {
@@ -113,17 +113,18 @@ class AccessorSpec extends Specification {
         TypeMirror outputType = Mock()
         TypeMirror wrapper = Mock()
         def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
-        def step = new Accessor.Step(outputType, Mock(Element), 'known()', 4, codegen)
-        def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> 'p' }] as IncomingValues
+        Element member = Mock()
+        def step = new Accessor.Step(outputType, member, 'known()', 4, codegen)
+        def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> parentType.is(t) ? 'p' : 'other' }] as IncomingValues
         DescendDemand demand = [
-                parentType    : { parentType },
-                parentNullness: { Nullability.NULLABLE },
+                parent : { TypeUse.nullable(parentType) },
         ] as DescendDemand
 
         when:
         def spec = new TestAccessor(outputType).toSpec(step, demand, ctx)
 
         then:
+        1 * ctx.typeUse(outputType, member) >> TypeUse.nonNull(outputType, TypeUse.nonNull(stringType))
         1 * ctx.kind(outputType) >> kind
         boxed * ctx.boxed(outputType) >> wrapper
         0 * _
@@ -133,9 +134,8 @@ class AccessorSpec extends Specification {
             label == 'known()'
             weight == 4
             !partial
-            ports == [new Port('value', parentType, Nullability.NULLABLE)]
-            it.outputType.is(boxed ? wrapper : outputType)
-            outputNullness == Nullability.NULLABLE
+            ports == [new Port('value', TypeUse.nullable(parentType))]
+            it.output == (boxed ? TypeUse.nullable(wrapper) : TypeUse.nullable(outputType, TypeUse.nonNull(stringType)))
         }
         spec.codegen.render(inputs) ==
                 CodeBlock.of('$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)', Optional, 'x', 'p', 'p.known()')
@@ -166,10 +166,8 @@ class AccessorSpec extends Specification {
 
     private static DescendDemand descend(final TypeMirror parent, final String segment) {
         [
-                parentType    : { parent },
-                parentNullness: { Nullability.NON_NULL },
-                segment       : { segment },
-                nullnessOf    : { TypeMirror t, Element s -> Nullability.NULLABLE },
+                parent : { TypeUse.nonNull(parent) },
+                segment: { segment },
         ] as DescendDemand
     }
 

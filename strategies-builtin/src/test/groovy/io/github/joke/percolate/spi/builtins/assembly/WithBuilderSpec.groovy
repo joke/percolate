@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
@@ -163,6 +164,7 @@ class WithBuilderSpec extends Specification {
         1 * builderElement.asType() >> builderType
         1 * ctx.isAssignable(builderType, builderType) >> true
         1 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         2 * targetElement.simpleName >> nameOf('Person')
         1 * targetElement.enclosingElement >> enclosing
         1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')

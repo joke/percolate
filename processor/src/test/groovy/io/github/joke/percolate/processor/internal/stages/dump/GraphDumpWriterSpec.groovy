@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.dump
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ProcessorOptions
@@ -19,7 +20,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -204,13 +204,13 @@ class GraphDumpWriterSpec extends Specification {
         MapperGraph g = new MapperGraph()
         Scope inScope = new HarnessScope('a()')
         Scope otherScope = new HarnessScope('b()')
-        def kept = g.valueFor(inScope, new SourceLocation(AccessPath.of('kept')), STRING, Nullability.NON_NULL)
-        def excluded = g.valueFor(inScope, new SourceLocation(AccessPath.of('excluded')), STRING, Nullability.NON_NULL)
-        def elsewhere = g.valueFor(otherScope, new SourceLocation(AccessPath.of('elsewhere')), STRING, Nullability.NON_NULL)
+        def kept = g.valueFor(inScope, new SourceLocation(AccessPath.of('kept')), TypeUse.nonNull(STRING))
+        def excluded = g.valueFor(inScope, new SourceLocation(AccessPath.of('excluded')), TypeUse.nonNull(STRING))
+        def elsewhere = g.valueFor(otherScope, new SourceLocation(AccessPath.of('elsewhere')), TypeUse.nonNull(STRING))
         def op = g.apply(new AddOperation('build', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
-                        new AddValue(inScope, new SourceLocation(AccessPath.of('kept')), STRING, Nullability.NON_NULL))],
-                new AddValue(inScope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
+                [new PortBinding(new Port('p', TypeUse.nonNull(STRING)),
+                        new AddValue(inScope, new SourceLocation(AccessPath.of('kept')), TypeUse.nonNull(STRING)))],
+                new AddValue(inScope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING)),
                 Optional.empty(), [] as Set, [], Optional.empty()))
         def output = g.outputOf(op).get()
 
@@ -231,10 +231,10 @@ class GraphDumpWriterSpec extends Specification {
         MapperGraph g = new MapperGraph()
         Scope b = new HarnessScope('b()')
         Scope a = new HarnessScope('a()')
-        g.valueFor(a, new SourceLocation(AccessPath.of('x')), STRING, Nullability.NON_NULL)
-        g.valueFor(a, new SourceLocation(AccessPath.of('y')), STRING, Nullability.NON_NULL)
-        g.valueFor(b, new SourceLocation(AccessPath.of('z')), STRING, Nullability.NON_NULL)
-        def excluded = g.valueFor(a, new SourceLocation(AccessPath.of('excl')), STRING, Nullability.NON_NULL)
+        g.valueFor(a, new SourceLocation(AccessPath.of('x')), TypeUse.nonNull(STRING))
+        g.valueFor(a, new SourceLocation(AccessPath.of('y')), TypeUse.nonNull(STRING))
+        g.valueFor(b, new SourceLocation(AccessPath.of('z')), TypeUse.nonNull(STRING))
+        def excluded = g.valueFor(a, new SourceLocation(AccessPath.of('excl')), TypeUse.nonNull(STRING))
 
         when:
         def ordered = dumpWriter.orderedScopes(g) { it != excluded }
@@ -355,12 +355,12 @@ class GraphDumpWriterSpec extends Specification {
 
     /** A one-operation, one-source graph whose target {@code root} is reachable, returning it. */
     private seedOneVertex() {
-        def root = graph.valueFor(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL)
+        def root = graph.valueFor(scope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING))
         graph.markReturnRoot(root)
         graph.apply(new AddOperation('new Thing', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('p', STRING, Nullability.NON_NULL),
-                        new AddValue(scope, new SourceLocation(AccessPath.of('p')), STRING, Nullability.NON_NULL))],
-                new AddValue(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
+                [new PortBinding(new Port('p', TypeUse.nonNull(STRING)),
+                        new AddValue(scope, new SourceLocation(AccessPath.of('p')), TypeUse.nonNull(STRING)))],
+                new AddValue(scope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING)),
                 Optional.empty(), [] as Set, [], Optional.empty()))
         root
     }

@@ -57,9 +57,9 @@ class WidenPrimitiveSpec extends Specification {
         specs.size() == 4
         specs.every { it.weight == Weights.STEP }
         specs.every { it.childScope.empty }
-        specs.every { it.ports.size() == 1 && it.ports[0].name == 'value' && it.ports[0].nullness == Nullability.NON_NULL }
-        specs.every { it.outputType.is(longType) && it.outputNullness == Nullability.NON_NULL }
-        [byteType, shortType, charType, intType].every { input -> specs.count { it.ports[0].type.is(input) } == 1 }
+        specs.every { it.ports.size() == 1 && it.ports[0].name == 'value' && it.ports[0].use.nullness == Nullability.NON_NULL }
+        specs.every { it.output.type.is(longType) && it.output.nullness == Nullability.NON_NULL }
+        [byteType, shortType, charType, intType].every { input -> specs.count { it.ports[0].use.type.is(input) } == 1 }
     }
 
     def 'each widening carries a typed label using the glyph arrow'() {
@@ -131,7 +131,7 @@ class WidenPrimitiveSpec extends Specification {
         0 * _
 
         expect:
-        specs.any { it.ports[0].type.is(longType) }
+        specs.any { it.ports[0].use.type.is(longType) }
     }
 
     def 'does not widen from a wider source (no narrowing)'() {
@@ -160,7 +160,7 @@ class WidenPrimitiveSpec extends Specification {
 
         expect:
         specs.size() == 3
-        [byteType, shortType, charType].every { input -> specs.count { it.ports[0].type.is(input) } == 1 }
+        [byteType, shortType, charType].every { input -> specs.count { it.ports[0].use.type.is(input) } == 1 }
     }
 
     def 'returns empty for a boolean target (no widening)'() {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -30,37 +31,35 @@ class OptionalContainerSpec extends Specification {
 
     def 'an Optional<E> target offers a plain ofNullable wrap from a scalar, no child scope, a NULLABLE element port'() {
         when:
-        def specs = new OptionalContainer().expand(Demands.forTarget(optionalOfString), ctx)*.spec
+        def specs = new OptionalContainer().expand(Demands.demanding(TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = new OptionalContainer().wrap().get().render(CodeBlock.of('$N', 'x')).toString()
 
         then:
         1 * ctx.isOptional(optionalOfString) >> true
-        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * optionalElement.asType() >> optionalRawType
         1 * ctx.isDeclared(optionalOfString) >> false
         0 * _
 
         expect: 'the element port is NULLABLE — ofNullable is null-safe, so a @Nullable source binds directly'
-        def wrap = specs.find { it.childScope.empty && it.ports[0].type.is(stringType) }
+        def wrap = specs.find { it.childScope.empty && it.ports[0].use.type.is(stringType) }
         wrap != null
         wrap.codegen instanceof OperationCodegen
         wrap.weight == Weights.CONTAINER
-        wrap.outputType.is(optionalOfString)
-        wrap.outputNullness == Nullability.NON_NULL
-        wrap.ports[0].nullness == Nullability.NULLABLE
+        wrap.output.type.is(optionalOfString)
+        wrap.output.nullness == Nullability.NON_NULL
+        wrap.ports[0].use.nullness == Nullability.NULLABLE
         rendered.contains('ofNullable')
     }
 
     def 'an Optional<E> target offers a same-kind functor-lift mapPresence over a type-variable Optional<A> port'() {
         when:
-        def specs = new OptionalContainer().expand(Demands.forTarget(optionalOfString), ctx)*.spec
+        def specs = new OptionalContainer().expand(Demands.demanding(TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new OptionalContainer().mapPresence().get()
                 .weave(CodeBlock.of('$N', 'o'), 'v', CodeBlock.of('$N', 'b'))).toString()
 
         then:
         1 * ctx.isOptional(optionalOfString) >> true
-        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * optionalElement.asType() >> optionalRawType
         1 * ctx.isDeclared(optionalOfString) >> false
@@ -73,8 +72,8 @@ class OptionalContainerSpec extends Specification {
         mapping.ports[0].template == PortType.app(optionalElement, [PortType.variable(0)])
         def child = mapping.childScope.get()
         child.elementInTemplate == PortType.variable(0)
-        child.elementOut.is(stringType)
-        mapping.outputType.is(optionalOfString)
+        child.elementOut.type.is(stringType)
+        mapping.output.type.is(optionalOfString)
         !mapping.partial
         rendered == 'o.map(v -> b)\n'
     }
@@ -111,9 +110,9 @@ class OptionalContainerSpec extends Specification {
         unwrap.childScope.empty
         unwrap.codegen instanceof OperationCodegen
         !unwrap.partial
-        unwrap.ports[0].type.is(optionalOfString)
-        unwrap.outputType.is(stringType)
-        unwrap.outputNullness == Nullability.NULLABLE
+        unwrap.ports[0].use.type.is(optionalOfString)
+        unwrap.output.type.is(stringType)
+        unwrap.output.nullness == Nullability.NULLABLE
         rendered == 'o.orElse(null)\n'
     }
 
@@ -143,14 +142,13 @@ class OptionalContainerSpec extends Specification {
 
     def 'element extracts the sole type argument via the seam'() {
         when:
-        def element = new OptionalContainer().element(optionalOfString, ctx)
+        def element = new OptionalContainer().element(TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.typeArgument(optionalOfString, 0) >> stringType
         0 * _
 
         expect:
-        element.is(stringType)
+        element == TypeUse.nonNull(stringType)
     }
 
     def 'kindErasure resolves java.util.Optional through the seam'() {

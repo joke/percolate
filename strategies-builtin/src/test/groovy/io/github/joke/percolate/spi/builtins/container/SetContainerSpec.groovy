@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -30,7 +31,7 @@ class SetContainerSpec extends Specification {
 
     def 'iterates a Set into a Stream via .stream(), a plain operation with no child scope'() {
         when:
-        def specs = new SetContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new SetContainer().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new SetContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString()
 
         then:
@@ -41,7 +42,6 @@ class SetContainerSpec extends Specification {
         1 * streamElement.asType() >> streamRawType
         1 * ctx.erasure(streamRawType) >> streamRawType
         1 * ctx.isSameType(streamOfString, streamRawType) >> true
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.Set') >> setElement
         1 * ctx.declaredType(setElement, stringType) >> setOfString
@@ -52,19 +52,18 @@ class SetContainerSpec extends Specification {
         def iterate = specs[0]
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
-        iterate.ports[0].type.is(setOfString)
-        iterate.outputType.is(streamOfString)
+        iterate.ports[0].use.type.is(setOfString)
+        iterate.output.type.is(streamOfString)
         rendered.contains('.stream()')
     }
 
     def 'collects a Stream into a Set (Collectors.toSet) and offers a plain single-element Set.of wrap'() {
         when:
-        def specs = new SetContainer().expand(Demands.forTarget(setOfString), ctx)*.spec
+        def specs = new SetContainer().expand(Demands.demanding(TypeUse.nonNull(setOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new SetContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isSet(setOfString) >> true
-        1 * ctx.typeArgument(setOfString, 0) >> stringType
         1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
         1 * ctx.declaredType(streamElement, stringType) >> streamOfString
@@ -72,20 +71,20 @@ class SetContainerSpec extends Specification {
         0 * _
 
         expect: 'a plain collect Stream<String> -> Set<String>'
-        def collect = specs.find { it.ports[0].type.is(streamOfString) }
+        def collect = specs.find { it.ports[0].use.type.is(streamOfString) }
         collect != null
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
         collect.weight == Weights.CONTAINER
-        collect.outputType.is(setOfString)
+        collect.output.type.is(setOfString)
         rendered == 's.collect(java.util.stream.Collectors.toSet())\n'
 
         and: 'a plain single-element wrap String -> Set<String>'
-        def wrap = specs.find { it.ports[0].type.is(stringType) }
+        def wrap = specs.find { it.ports[0].use.type.is(stringType) }
         wrap != null
         wrap.childScope.empty
         wrap.codegen instanceof OperationCodegen
-        wrap.outputType.is(setOfString)
+        wrap.output.type.is(setOfString)
     }
 
     def 'declines a target that is neither a Set nor a Stream'() {
@@ -127,14 +126,13 @@ class SetContainerSpec extends Specification {
 
     def 'element extracts the sole type argument via the seam'() {
         when:
-        def element = new SetContainer().element(setOfString, ctx)
+        def element = new SetContainer().element(TypeUse.nonNull(setOfString, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.typeArgument(setOfString, 0) >> stringType
         0 * _
 
         expect:
-        element.is(stringType)
+        element == TypeUse.nonNull(stringType)
     }
 
     def 'factoryType is exactly java.util.Set, the single-element wrap factory and kind'() {

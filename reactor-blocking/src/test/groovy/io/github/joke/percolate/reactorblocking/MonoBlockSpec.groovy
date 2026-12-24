@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -27,7 +28,7 @@ class MonoBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new MonoBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new MonoBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> false
@@ -42,7 +43,7 @@ class MonoBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new MonoBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new MonoBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -58,7 +59,7 @@ class MonoBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new MonoBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new MonoBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -78,7 +79,7 @@ class MonoBlockSpec extends Specification {
         TypeMirror monoOfTo = Mock()
 
         when:
-        def specs = new MonoBlock().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new MonoBlock().expand(Demands.demanding(TypeUse.nullable(to)), ctx)*.spec
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -94,9 +95,9 @@ class MonoBlockSpec extends Specification {
         spec.label == 'block'
         spec.partial
         spec.weight == Blockings.WEIGHT
-        spec.ports == [Port.byTypeOrDecline('mono', monoOfTo, Nullability.NON_NULL)]
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports == [Port.byTypeOrDecline('mono', TypeUse.nonNull(monoOfTo, TypeUse.nonNull(to)))]
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
         CodeBlock.of('$L\n', spec.codegen.render(singleInput(CodeBlock.of('$N', 'src')))).toString() == 'src.block()\n'

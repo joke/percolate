@@ -44,7 +44,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
     def 'demanding Instant offers a toInstant() step from every absolute spoke'() {
         when:
         def specs = absoluteTemporalConversion.expand(Demands.forTarget(instantType), ctx)*.spec
-        def rendered = specs.find { it.ports[0].type.is(dateType) }.codegen.render(singleInput(CodeBlock.of('d')))
+        def rendered = specs.find { it.ports[0].use.type.is(dateType) }.codegen.render(singleInput(CodeBlock.of('d')))
                 .toString()
 
         then:
@@ -68,10 +68,10 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 4
-        specs.every { it.ports.size() == 1 && it.outputType.is(instantType) && it.weight == Weights.STEP }
-        specs*.ports*.get(0)*.type as Set == [dateType, timestampType, offsetDateTimeType, zonedDateTimeType] as Set
+        specs.every { it.ports.size() == 1 && it.output.type.is(instantType) && it.weight == Weights.STEP }
+        specs*.ports*.get(0)*.use*.type as Set == [dateType, timestampType, offsetDateTimeType, zonedDateTimeType] as Set
         rendered == 'd.toInstant()'
-        specs.find { it.ports[0].type.is(dateType) }.label == "${dateType}${Labels.ARROW}${instantType}"
+        specs.find { it.ports[0].use.type.is(dateType) }.label == "${dateType}${Labels.ARROW}${instantType}"
     }
 
     def 'demanding Date offers a Date.from(Instant) step, no zone'() {
@@ -93,8 +93,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
         expect:
         specs.size() == 1
         specs[0].ports.size() == 1
-        specs[0].ports[0].type.is(instantType)
-        specs[0].outputType.is(dateType)
+        specs[0].ports[0].use.type.is(instantType)
+        specs[0].output.type.is(dateType)
         specs[0].weight == Weights.STEP
         specs[0].consumed.empty
         specs[0].label == "${instantType}${Labels.ARROW}${dateType}"
@@ -117,8 +117,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(instantType)
-        specs[0].outputType.is(timestampType)
+        specs[0].ports[0].use.type.is(instantType)
+        specs[0].output.type.is(timestampType)
         specs[0].label == "${instantType}${Labels.ARROW}${timestampType}"
     }
 
@@ -140,8 +140,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(instantType)
-        specs[0].outputType.is(offsetDateTimeType)
+        specs[0].ports[0].use.type.is(instantType)
+        specs[0].output.type.is(offsetDateTimeType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${instantType}${Labels.ARROW}${offsetDateTimeType}"
         rendered == 'i.atOffset(java.time.ZoneOffset.UTC)'
@@ -169,8 +169,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(instantType)
-        specs[0].outputType.is(zonedDateTimeType)
+        specs[0].ports[0].use.type.is(instantType)
+        specs[0].output.type.is(zonedDateTimeType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${instantType}${Labels.ARROW}${zonedDateTimeType}"
         rendered == 'i.atZone(java.time.ZoneOffset.UTC)'

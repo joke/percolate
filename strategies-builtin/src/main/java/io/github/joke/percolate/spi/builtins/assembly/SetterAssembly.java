@@ -13,6 +13,7 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -67,8 +68,8 @@ public final class SetterAssembly implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var targetType = demand.targetType();
-        final var targetElement = ctx.asTypeElement(targetType).orElse(null);
+        final var targetType = demand.target().withNullness(NON_NULL);
+        final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (targetElement == null) {
             return Stream.empty();
         }
@@ -78,22 +79,21 @@ public final class SetterAssembly implements ExpansionStrategy {
             // vacuously satisfy it through a bean that happens to expose one.
             return Stream.empty();
         }
-        return offer(targetType, targetElement, declared, demand, ctx).stream();
+        return offer(targetType, targetElement, declared, ctx).stream();
     }
 
     // The whole match in one place: an instantiable target, its no-argument constructor, then the containment gate.
     @VisibleForTesting
     Optional<Offer> offer(
-            final TypeMirror targetType,
+            final TypeUse targetType,
             final TypeElement targetElement,
             final List<String> declared,
-            final ProduceDemand demand,
             final ResolveCtx ctx) {
         if (!isInstantiable(targetElement) || !hasNoArgConstructor(targetElement, ctx)) {
             return Optional.empty();
         }
         return setters(targetElement, declared, ctx)
-                .map(matched -> buildSpec(targetType, targetElement, declared, matched, demand, ctx))
+                .map(matched -> buildSpec(targetType, targetElement, declared, matched, ctx))
                 .map(Offer::of);
     }
 
@@ -158,38 +158,35 @@ public final class SetterAssembly implements ExpansionStrategy {
 
     @VisibleForTesting
     OperationSpec buildSpec(
-            final TypeMirror targetType,
+            final TypeUse targetType,
             final TypeElement targetElement,
             final List<String> declared,
             final List<ExecutableElement> matched,
-            final ProduceDemand demand,
             final ResolveCtx ctx) {
-        final var ports = ports(declared, matched, demand);
-        final var request = memberRequest(targetType, targetElement, declared, matched);
+        final var ports = ports(declared, matched, ctx);
+        final var request = memberRequest(targetType.getType(), targetElement, declared, matched);
         return OperationSpec.of(
                         label(targetElement, declared, matched),
                         codegen(declared, request.getDedupKey()),
                         weightOf(SETTER, ctx.option(ConstructionPreference.KEY)),
                         ports,
-                        targetType,
-                        NON_NULL)
+                        targetType)
                 .withMemberRequests(List.of(request));
     }
 
     // One sub-target port per declared child, named after the CHILD and typed from its setter's parameter. The
     // sub-target port is what forces the child to be produced: leave it unsatisfied and the plan is partial.
     @VisibleForTesting
-    List<Port> ports(final List<String> declared, final List<ExecutableElement> matched, final ProduceDemand demand) {
+    List<Port> ports(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
-                .mapToObj(i -> port(declared.get(i), matched.get(i), demand))
+                .mapToObj(i -> port(declared.get(i), matched.get(i), ctx))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    Port port(final String child, final ExecutableElement setter, final ProduceDemand demand) {
+    Port port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
         final var parameter = setter.getParameters().get(0);
-        final var type = parameter.asType();
-        return subTarget(child, type, demand.nullnessOf(type, parameter));
+        return subTarget(child, ctx.typeUse(parameter.asType(), parameter));
     }
 
     /**

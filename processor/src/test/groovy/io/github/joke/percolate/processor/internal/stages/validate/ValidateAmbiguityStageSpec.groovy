@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
@@ -143,15 +144,15 @@ class ValidateAmbiguityStageSpec extends Specification {
     }
 
     private Value target(final String path, final Nullability nullness = Nullability.NON_NULL) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), type, nullness)
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), new TypeUse(type, nullness, []))
     }
 
     private Value leaf() {
-        graph.valueFor(scope, new SourceLocation(AccessPath.of('p')), type, Nullability.NON_NULL)
+        graph.valueFor(scope, new SourceLocation(AccessPath.of('p')), TypeUse.nonNull(type))
     }
 
     private AddValue add(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 
     private void seedRoot(final Operation operation) {
@@ -161,7 +162,7 @@ class ValidateAmbiguityStageSpec extends Specification {
 
     private Operation operation(final String label, final Value output, final Value... sources) {
         def ports = sources.toList().withIndex().collect { source, i ->
-            new PortBinding(new Port('p' + i, type, source.nullness), add(source))
+            new PortBinding(new Port('p' + i, source.use), add(source))
         }
         graph.apply(new AddOperation(label, Stub(Codegen), 1, false, ports, add(output),
                 Optional.empty(), [] as Set, [], Optional.empty()))
