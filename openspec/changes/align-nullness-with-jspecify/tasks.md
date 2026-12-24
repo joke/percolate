@@ -7,7 +7,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 1.1 Rename the option to `percolate.nullness.annotations.nullable` and add `percolate.nullness.annotations.nonnull`. Verify with `ProcessorOptionsReaderSpec` and `PercolateProcessorSpec` for an absent, an empty, a single and a multiple value, and verify that the processor does not declare the old name.
 - [x] 1.2 Add the annotations for "non-null" to `NullabilityAnnotations`, with `@NonNull` of JSpecify as the default. Verify with a unit spec for the default and for an additional annotation.
 - [x] 1.3 Let the resolver use the order of design D3, with the annotations of the method, field or parameter itself. Verify with unit specs for each rule, for `@NonNull T` with a `@Nullable` type argument, for contradictory annotations, for contradictory marks, and for a mark on a module.
-- [ ] 1.4 Verify with compile tests that an annotation that is permitted only on methods, fields and parameters works on a getter, a field, a constructor parameter, a setter parameter, and the parameter and the result of a conversion method. Verify that it does not describe the elements of a list.
+- [x] 1.4 Verify with compile tests that an annotation that is permitted only on methods, fields and parameters works on a getter, a field, a constructor parameter, a setter parameter, and the parameter and the result of a conversion method. Verify that it does not describe the elements of a list.
 - [ ] 1.5 Update the section of `compile-time-switches.adoc` for the renamed option, and add the new option with a compiled example of an annotation that is only permitted on methods. Verify that the example spec passes.
 
 ## 2. Two states
