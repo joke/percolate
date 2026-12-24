@@ -41,7 +41,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Full verification
 
-- [ ] 5.1 Correct the Purpose paragraph of the main spec `nullability`, which names `UNKNOWN`, because a delta cannot change it. Verify with a search for `UNKNOWN` and `percolate.nullable.annotations` in `openspec/specs`, `docs` and `*/src/docs`.
+- [x] 5.1 Correct the Purpose paragraph of the main spec `nullability`, which names `UNKNOWN`, because a delta cannot change it. Verify with a search for `UNKNOWN` and `percolate.nullable.annotations` in `openspec/specs`, `docs` and `*/src/docs`.
 - [ ] 5.2 Verify with the scenarios of each delta that a test exists for each of them, and list the tests in the pull request.
 - [ ] 5.3 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
 - [ ] 5.4 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer that names the removed constant, the renamed option and each new compile error.
