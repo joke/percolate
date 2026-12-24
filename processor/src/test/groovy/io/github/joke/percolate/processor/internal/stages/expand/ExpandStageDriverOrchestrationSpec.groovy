@@ -125,9 +125,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         where:
         result               | demanded
         Nullability.NULLABLE | Nullability.NULLABLE
-        Nullability.NULLABLE | Nullability.UNKNOWN
+        Nullability.NON_NULL | Nullability.NULLABLE
         Nullability.NON_NULL | Nullability.NON_NULL
-        Nullability.UNKNOWN  | Nullability.NON_NULL
     }
 
     def 'land declines when PortBinder cannot bind every port, never consulting admissibility'() {

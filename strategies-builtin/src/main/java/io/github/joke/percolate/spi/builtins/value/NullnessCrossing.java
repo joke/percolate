@@ -34,8 +34,7 @@ import static io.github.joke.percolate.spi.Weights.NOOP;
 //   select-by-cost-only), so no route can ignore the default.
 //
 //   a refusal if a declared target that is not NULLABLE has a source that can be absent, and no default. Percolate
-//   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit). A
-//   target of unknown nullness can still get a plan, and the refusal then has no effect.
+//   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
 //
 // A default that is no literal of the target is refused.
 @AutoService(ExpansionStrategy.class)

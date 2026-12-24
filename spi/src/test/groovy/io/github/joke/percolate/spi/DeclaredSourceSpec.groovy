@@ -30,15 +30,13 @@ class DeclaredSourceSpec extends Specification {
         nullness             | optional | calls | expected
         Nullability.NULLABLE | false    | 0     | true
         Nullability.NON_NULL | false    | 1     | false
-        Nullability.UNKNOWN  | false    | 1     | false
         Nullability.NON_NULL | true     | 1     | true
-        Nullability.UNKNOWN  | true     | 1     | true
     }
 
     def 'a declared source is a value: equal by fields, hashing alike, printing its nullness'() {
         def source = new DeclaredSource(type, Nullability.NULLABLE)
         def same = new DeclaredSource(type, Nullability.NULLABLE)
-        def other = new DeclaredSource(type, Nullability.UNKNOWN)
+        def other = new DeclaredSource(type, Nullability.NON_NULL)
 
         when:
         def equal = source == same

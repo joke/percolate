@@ -79,25 +79,22 @@ class NullSafeMappingOfferSpec extends Specification {
         true  | Weights.CONTAINER + 3 * Weights.TIE_BREAK
     }
 
-    def 'a #targetNullness target gets no offer, because null is not the value for an absent source'() {
+    def 'a non-null target gets no offer, because null is not the value for an absent source'() {
         when:
         def offers = mapping.expand(
-                Demands.withSource(target, targetNullness, source, Nullability.NULLABLE), ctx).toList()
+                Demands.withSource(target, Nullability.NON_NULL, source, Nullability.NULLABLE), ctx).toList()
 
         then:
         0 * _
 
         expect:
         offers.empty
-
-        where:
-        targetNullness << [Nullability.NON_NULL, Nullability.UNKNOWN]
     }
 
     def 'a source that is always present gets no offer'() {
         when:
         def offers = mapping.expand(
-                Demands.withSource(target, Nullability.NULLABLE, source, Nullability.UNKNOWN), ctx).toList()
+                Demands.withSource(target, Nullability.NULLABLE, source, Nullability.NON_NULL), ctx).toList()
 
         then:
         1 * ctx.isOptional(source) >> false

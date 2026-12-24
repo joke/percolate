@@ -86,7 +86,7 @@ class AccessorSpec extends Specification {
                 parentType    : { parentType },
                 parentNullness: { Nullability.NON_NULL },
                 segment       : { 'known' },
-                nullnessOf    : { TypeMirror t, Element m -> (t.is(outputType) && m.is(member)) ? Nullability.NULLABLE : Nullability.UNKNOWN },
+                nullnessOf    : { TypeMirror t, Element m -> (t.is(outputType) && m.is(member)) ? Nullability.NULLABLE : Nullability.NON_NULL },
         ] as DescendDemand
 
         when:
