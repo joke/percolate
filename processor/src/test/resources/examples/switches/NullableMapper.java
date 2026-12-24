@@ -10,7 +10,7 @@ import org.jspecify.annotations.NullMarked;
 public interface NullableMapper {
 
     // trackingCode is annotated with a THIRD-PARTY @Nullable (examples.switches.CustomNullable), not jspecify's.
-    // Percolate only recognises it as a nullness marker when it is registered via percolate.nullable.annotations.
+    // Percolate only recognises it when it is registered via percolate.nullness.annotations.nullable.
     @Map(target = "trackingCode", source = "form.trackingCode")
     Shipment map(ShipmentForm form);
 

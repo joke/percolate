@@ -6,8 +6,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 // tag::annotation[]
-// A third-party nullability annotation percolate does not recognise out of the box.
-@Target(ElementType.TYPE_USE)
+// An older nullability annotation. It can be used on methods, fields and parameters, but not on a type.
+@Target({ElementType.METHOD, ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.CLASS)
 public @interface CustomNullable {}
 // end::annotation[]
