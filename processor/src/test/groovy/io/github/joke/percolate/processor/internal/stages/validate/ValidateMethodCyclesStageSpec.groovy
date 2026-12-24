@@ -73,6 +73,31 @@ class ValidateMethodCyclesStageSpec extends Specification {
         }
     }
 
+    def 'two methods that call each other on the elements of #what: #errors errors, also if two operations use one element scope'() {
+        def step = new TargetLocation(TargetPath.of('')).asStep()
+        operation(first, port(), leaf(), part())
+        def inner = mapping(first, source == 'part' ? part() : leaf(), step)
+        def outer = root(mapping(first, step))
+        def element = graph.elementResultOf(outer).get().scope
+        call(element, second, new ElementLocation())
+        root(call(second, first, leaf()))
+
+        when:
+        def diagnostics = run()
+
+        then:
+        0 * _
+
+        expect:
+        graph.elementResultOf(inner).get().scope.is(element)
+        diagnostics.size() == errors
+
+        where:
+        what                 | source  | errors
+        'the whole source'   | 'whole' | 1
+        'a part of a source' | 'part'  | 0
+    }
+
     def 'two separate cycles are two errors'() {
         root(call(first, second, leaf()))
         root(call(second, first, leaf()))
@@ -331,10 +356,10 @@ class ValidateMethodCyclesStageSpec extends Specification {
                 Optional.ofNullable(callTarget)))
     }
 
-    private Operation mapping(final Scope scope, final Location source) {
+    private Operation mapping(final Scope scope, final Location source, final Location output = root()) {
         def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL, false)
         graph.apply(new AddOperation('map', codegen(), 1, false, [new PortBinding(port(), value(scope, source))],
-                value(scope, root()), Optional.of(child), [] as Set, [], Optional.empty()))
+                value(scope, output), Optional.of(child), [] as Set, [], Optional.empty()))
     }
 
     private OperationCodegen codegen() {

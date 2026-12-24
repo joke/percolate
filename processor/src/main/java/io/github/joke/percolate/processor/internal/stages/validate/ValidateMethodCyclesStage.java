@@ -96,8 +96,7 @@ public final class ValidateMethodCyclesStage implements Stage {
                 .anyMatch(source -> isPart(graph, plan, source));
     }
 
-    // Whether value comes from an accessor. An element is as large as the source of the
-    // operations that map it.
+    // Whether value comes from an accessor. An element is as large as the source of the operations that map it.
     @VisibleForTesting
     boolean isPart(final MapperGraph graph, final ExtractedPlan plan, final Value value) {
         if (value.getLoc().role() == ACCESS) {
