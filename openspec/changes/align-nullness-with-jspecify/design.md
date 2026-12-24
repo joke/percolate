@@ -13,6 +13,8 @@ See proposal.md for the motivation. These facts control the design. All of them 
 
 A prototype changed only the result of the resolver for unspecified code. With `nonnull` and with `nullable`, all 544 tests of the strategy modules passed. The tests thus cover code without null marking badly, and the tasks add these tests.
 
+The implementation showed that this statement covers only a part of the tests. Four integration tests (`UnmarkedMapperSpec` three, `NullableResultSpec` one) asserted the old behaviour for code without null marking. D2 makes this behaviour an error, so these tests changed. No test of the default value failed, so the stop condition of task 2.4 did not apply.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -108,11 +110,25 @@ flowchart TD
 ```
 
 - **Lookup**: `Filer.getResource`. For a class of the unnamed module, the location is `CLASS_PATH`. For a named module, it is `MODULE_PATH` with the name `module/package`. Both were tested. In an incremental Gradle build, the lookup works, and the build stays incremental.
+- **An annotation that is not on the class path**: percolate cannot read its targets, so it searches for it. It can be permitted on a type.
 - **No class file found**: no error. Percolate reports only what it can prove. This also applies to the classes of the JDK.
 - **Which annotations**: only annotations for "nullable" that are permitted on a type. An annotation that is permitted only on a method, a field or a parameter is never hidden. A hidden `@NonNull` never lets a `null` through, so it causes no error.
 - **Accuracy**: the error is for a class and not for a member. The search does not show which member has the annotation. The user accepted this.
 
 **Alternative:** *a parser for the class file*. It needs no compiler argument and is exact for each member. Rejected: percolate would then have a second way to read nullness, only for old compilers.
+
+**Verified** with the built jars in a temporary project, with JDK 17.0.20.1 and 21.0.8 (`--release 17`), and with JDK 25.0.2:
+
+| Case | 17.0.20.1 | 21.0.8 | 25.0.2 |
+| --- | --- | --- | --- |
+| Class path, no compiler argument | error | error | no error |
+| Class path, with the argument | `@Nullable` is visible | `@Nullable` is visible | no error |
+| Class path, `ignore` | the annotation is absent | the annotation is absent | no error |
+| Module path, no compiler argument | error | error | no error |
+| Module path, with the argument | `@Nullable` is visible | `@Nullable` is visible | no error |
+| Gradle 9.6.1, incremental build, only the mapper changed | error for the unchanged class | error for the unchanged class | not tested |
+
+The build of the last row stayed incremental.
 
 ### D6: The round decides which classes come from source
 
