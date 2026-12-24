@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the SPI-level `Nullability` enum and the processor-internal `NullabilityResolver` / `NullabilityAnnotations` machinery that derive JSpecify-aware nullability for type mirrors at every producer-commit site in the expansion engine. Establishes the package boundary (resolver is processor-internal, strategies surface only `AnnotatedConstruct`) and the resolution algorithm (type-use → scope walk → package-info → UNKNOWN).
+Defines the SPI-level `Nullability` enum with its two states, and the processor-internal `NullabilityResolver` / `NullabilityAnnotations` machinery that derives them for the types of mapper code. Establishes the package boundary (the resolver is processor-internal, a strategy asks its demand), the order of the rules for one position (primitive → declaration → type argument → nearest mark → `percolate.nullness.default`), and the error for annotations that the compiler hides.
 
 ## Requirements
 
