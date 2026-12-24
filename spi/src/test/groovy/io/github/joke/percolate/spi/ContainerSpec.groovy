@@ -290,7 +290,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestSeq().produceMyKind(use(listOfString), ctx, specs)
+        new TestSeq().produceMyKind(demand(listOfString), use(listOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -317,7 +317,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper().produceMyKind(use(optionalOfString), ctx, specs)
+        new TestWrapper().produceMyKind(demand(optionalOfString), use(optionalOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -342,7 +342,7 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestWrapper(hasKindErasure: false).produceMyKind(use(optionalOfString), ctx, specs)
+        new TestWrapper(hasKindErasure: false).produceMyKind(demand(optionalOfString), use(optionalOfString), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -358,7 +358,7 @@ class ContainerSpec extends Specification {
         def listOfInt = FakeType.declared(listElement, FakeType.marker(TypeKind.INT))
 
         when:
-        new TestSeq().produceMyKind(use(listOfInt), ctx, specs)
+        new TestSeq().produceMyKind(demand(listOfInt), use(listOfInt), ctx, specs)
         def result = specs.build().toList()
 
         then:
@@ -373,13 +373,76 @@ class ContainerSpec extends Specification {
         def specs = Stream.<OperationSpec> builder()
 
         when:
-        new TestBare().produceMyKind(use(listOfString), ctx, specs)
+        new TestBare().produceMyKind(demand(listOfString), use(listOfString), ctx, specs)
 
         then:
         0 * _
 
         expect:
         specs.build().toList().empty
+    }
+
+    def 'a value becomes no element if this hides its own elements'() {
+        ctx.assignable(streamOfString, STRING)
+        ctx.named('java.lang.Iterable', setElement)
+
+        when:
+        def specs = new TestSeq().expand(demand(listOfString, Nullability.NON_NULL, use(streamOfString)), ctx)*.spec
+
+        then:
+        0 * _
+
+        expect:
+        specs*.label == ['collect']
+    }
+
+    def 'a wrap of a subtype weighs one step more'() {
+        def subtype = FakeType.marker(TypeKind.OTHER)
+        ctx.assignable(subtype, STRING)
+        ctx.named('java.lang.Iterable', setElement)
+        ctx.named('java.util.Map', setElement)
+
+        when:
+        def specs = new TestSeq().expand(demand(listOfString, Nullability.NON_NULL, use(subtype)), ctx)*.spec
+
+        then:
+        0 * _
+
+        expect:
+        specs.find { it.label == 'wrap' }.weight == Weights.CONTAINER + Weights.STEP
+    }
+
+    def 'a raw container has no element, so it is neither made nor projected'() {
+        def rawList = FakeType.declared(listElement)
+
+        when:
+        def offers = new TestSeq().expand(demand(rawList), ctx).toList()
+        def projections = new TestSeq().project(use(rawList), ctx).toList()
+
+        then:
+        0 * _
+
+        expect:
+        offers.empty
+        projections.empty
+    }
+
+    def 'a container projects a source of a subtype as its own kind'() {
+        ResolveCtx mockCtx = Mock()
+        def source = use(setOfString)
+        def container = use(listOfString)
+
+        when:
+        def described = new TestSeq().asMyKind(source, mockCtx)
+
+        then:
+        1 * mockCtx.isList(source.type) >> false
+        1 * mockCtx.typeElementNamed('java.util.List') >> listElement
+        1 * mockCtx.asSuper(source, listElement) >> Optional.of(container)
+        0 * _
+
+        expect:
+        described.get().is(container)
     }
 
     // ---- iterateInto (widened test seam) -------------------------------------------------------------------
@@ -663,9 +726,11 @@ class ContainerSpec extends Specification {
         [single: { -> value }] as IncomingValues
     }
 
-    private static ProduceDemand demand(final TypeMirror target, final Nullability nullness = Nullability.NON_NULL) {
+    private static ProduceDemand demand(final TypeMirror target, final Nullability nullness = Nullability.NON_NULL,
+                                        final TypeUse source = null) {
         [
                 target          : { use(target, nullness) },
+                source          : { Optional.ofNullable(source) },
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
                 declaredTarget  : { Optional.empty() },

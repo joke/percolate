@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.Widening;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -20,6 +21,7 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
+import static io.github.joke.percolate.spi.Widening.hidesElements;
 
 // Makes a Stream<E> of one value in one step, as handwritten code does: Stream.of(x), or Stream.ofNullable(x) if the
 // declared source is nullable. A route through a List or a Set of one element needs two steps, so it never wins.
@@ -42,8 +44,13 @@ public final class StreamOf implements ExpansionStrategy {
             return Stream.empty();
         }
         final var element = to.argument(0);
+        return hidesElements(demand, element, ctx) ? Stream.empty() : ofValue(demand, to, element, ctx);
+    }
+
+    @VisibleForTesting
+    Stream<Offer> ofValue(final ProduceDemand demand, final TypeUse to, final TypeUse element, final ResolveCtx ctx) {
         final var sourceNullness = valueNullness(demand);
-        final var weight = weight(element);
+        final var weight = weight(element) + Widening.weight(demand, element, ctx);
         final var ofNullable = singleton("ofNullable", weight + TIE_BREAK, element.withNullness(sourceNullness), to);
         if (ctx.isArray(element.getType())) {
             return Stream.of(Offer.of(ofNullable));

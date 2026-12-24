@@ -80,14 +80,14 @@ class MethodCallBridgeSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
-        2 * method.parameters >> [param]
+        4 * method.parameters >> [param]
         2 * method.simpleName >> nameOf('concat')
         1 * param.simpleName >> nameOf('arg')
-        2 * param.getAnnotation(Ambient) >> null
+        4 * param.getAnnotation(Ambient) >> null
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
+        3 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
@@ -155,16 +155,16 @@ class MethodCallBridgeSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
-        2 * method.parameters >> [taxFactor, order]
+        4 * method.parameters >> [taxFactor, order]
         2 * method.simpleName >> nameOf('mapPrice')
-        2 * taxFactor.getAnnotation(Ambient) >> null
+        4 * taxFactor.getAnnotation(Ambient) >> null
         1 * taxFactor.simpleName >> nameOf('taxFactor')
         3 * order.simpleName >> nameOf('order')
         2 * order.getAnnotation(Ambient) >> ambient()
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(taxFactorType, taxFactor) >> TypeUse.nonNull(taxFactorType)
+        3 * ctx.typeUse(taxFactorType, taxFactor) >> TypeUse.nonNull(taxFactorType)
         1 * ctx.typeUse(orderType, order) >> TypeUse.nonNull(orderType)
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
@@ -196,7 +196,7 @@ class MethodCallBridgeSpec extends Specification {
         specs.empty
     }
 
-    def 'buildSpec weighs by METHOD plus the subtype distance and names the port after the parameter'() {
+    def 'buildSpec has the given weight and names the port after the parameter'() {
         ExecutableElement method = Mock()
         VariableElement param = Mock()
         TypeMirror paramType = Mock()
@@ -204,7 +204,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [paramType], receiver)
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
+        def spec = new MethodCallBridge().buildSpec(candidate, target, 7, ctx)
 
         then:
         1 * method.parameters >> [param]
@@ -212,14 +212,12 @@ class MethodCallBridgeSpec extends Specification {
         1 * param.simpleName >> nameOf('arg')
         1 * param.getAnnotation(Ambient) >> null
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.isAssignable(target, target) >> true
-        1 * ctx.isSameType(target, target) >> true
         1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
-        spec.weight == Weights.METHOD
+        spec.weight == 7
         spec.ports[0].name == 'arg'
         spec.ports[0].use.type.is(paramType)
         spec.output.type.is(target)
@@ -227,36 +225,127 @@ class MethodCallBridgeSpec extends Specification {
         spec.callTarget.get().is(candidate)
     }
 
-    def 'buildSpec adds the return type\'s subtype distance to the METHOD base weight'() {
-        ExecutableElement method = Mock()
-        VariableElement param = Mock()
-        TypeMirror paramType = Mock()
+    def 'the weight is METHOD, the distance of the result, the more specific methods and the hidden elements'() {
+        MethodCallBridge bridge = Spy()
         TypeMirror returnType = Mock()
-        Receiver receiver = Mock()
-        def candidate = candidateOf(method, returnType, [paramType], receiver)
+        TypeMirror general = Mock()
+        TypeMirror sourceType = Mock()
+        def candidate = candidateOf(Mock(ExecutableElement), returnType, [general], Mock(Receiver))
+        def candidates = [candidate, candidate]
+        def demand = Demands.demanding(TypeUse.nonNull(target), TypeUse.nonNull(sourceType))
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
+        def weight = bridge.weight(candidate, candidates, demand, ctx)
 
         then:
-        // returnType is a direct subclass of target: assignable, not the same type, one superclass hop away.
-        1 * method.parameters >> [param]
-        2 * method.simpleName >> nameOf('concat')
-        1 * param.simpleName >> nameOf('arg')
-        1 * param.getAnnotation(Ambient) >> null
-        1 * receiver.asExpression() >> CodeBlock.of('obj')
+        1 * bridge.moreSpecific(candidate, candidates, demand, ctx) >> 2
+        1 * bridge.argument(candidate, ctx) >> TypeUse.nonNull(general)
         1 * ctx.isAssignable(returnType, target) >> true
         1 * ctx.isSameType(returnType, target) >> false
         1 * ctx.isDeclared(returnType) >> true
         1 * ctx.superclassOf(returnType) >> target
         1 * ctx.isDeclared(target) >> true
         1 * ctx.isSameType(target, target) >> true
-        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
-        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
+        1 * ctx.isSameType(sourceType, general) >> false
+        1 * ctx.fits(TypeUse.nonNull(sourceType), TypeUse.nonNull(general)) >> true
+        1 * ctx.isArray(sourceType) >> true
+        1 * bridge._
         0 * _
 
         expect:
-        spec.weight == Weights.METHOD + Weights.STEP
+        weight == Weights.METHOD + Weights.STEP + 2 * Weights.TIE_BREAK + 10 * Weights.EXPENSIVE
+    }
+
+    def 'moreSpecific counts the other parameters that accept the source and are a real subtype: #count'() {
+        MethodCallBridge bridge = Spy()
+        def source = TypeUse.nonNull(Mock(TypeMirror))
+        def general = TypeUse.nonNull(Mock(TypeMirror))
+        def specific = TypeUse.nonNull(Mock(TypeMirror))
+        def candidate = candidateOf(Mock(ExecutableElement), target, [], Mock(Receiver))
+        def other = candidateOf(Mock(ExecutableElement), target, [], Mock(Receiver))
+
+        when:
+        def answer = bridge.moreSpecific(
+                candidate, [candidate, other], Demands.demanding(TypeUse.nonNull(target), source), ctx)
+
+        then:
+        2 * bridge.argument(candidate, ctx) >> general
+        1 * bridge.argument(other, ctx) >> specific
+        1 * bridge.isRealSubtype(general.type, general.type, ctx) >> false
+        1 * bridge.isRealSubtype(specific.type, general.type, ctx) >> subtype
+        asked * ctx.fits(source, specific) >> fits
+        1 * bridge._
+        0 * _
+
+        expect:
+        answer == count
+
+        where:
+        subtype | asked | fits  | count
+        true    | 1     | true  | 1
+        true    | 1     | false | 0
+        false   | 0     | true  | 0
+    }
+
+    def 'no method is more specific for a demand without a source'() {
+        MethodCallBridge bridge = Spy()
+        def candidate = candidateOf(Mock(ExecutableElement), target, [], Mock(Receiver))
+
+        when:
+        def answer = bridge.moreSpecific(candidate, [candidate], Demands.forTarget(target), ctx)
+
+        then:
+        1 * bridge.argument(candidate, ctx) >> TypeUse.nonNull(target)
+        1 * bridge._
+        0 * _
+
+        expect:
+        answer == 0
+    }
+
+    def 'a real subtype is assignable and a different type: #expected'() {
+        TypeMirror type = Mock()
+        TypeMirror general = Mock()
+
+        when:
+        def answer = new MethodCallBridge().isRealSubtype(type, general, ctx)
+
+        then:
+        1 * ctx.isSameType(type, general) >> same
+        asked * ctx.isAssignable(type, general) >> assignable
+        0 * _
+
+        expect:
+        answer == expected
+
+        where:
+        same  | asked | assignable | expected
+        true  | 0     | true       | false
+        false | 1     | true       | true
+        false | 1     | false      | false
+    }
+
+    def 'the argument is the first parameter without @Ambient'() {
+        ExecutableElement method = Mock()
+        VariableElement order = Mock()
+        VariableElement price = Mock()
+        TypeMirror priceType = Mock()
+        def use = TypeUse.nullable(priceType)
+        def candidate = candidateOf(method, target, [Mock(TypeMirror), priceType], Mock(Receiver))
+
+        when:
+        def answer = new MethodCallBridge().argument(candidate, ctx)
+
+        then:
+        1 * method.parameters >> [order, price]
+        1 * order.getAnnotation(Ambient) >> ambient()
+        1 * order.simpleName >> nameOf('order')
+        1 * price.getAnnotation(Ambient) >> null
+        1 * ctx.typeUse(priceType, price) >> use
+        0 * _
+
+        expect:
+        answer.is(use)
     }
 
     def 'portFor types the port with the type use at the parameter'() {
@@ -288,7 +377,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [taxFactorType, orderType], receiver)
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
+        def spec = new MethodCallBridge().buildSpec(candidate, target, 7, ctx)
 
         then:
         1 * method.parameters >> [taxFactor, order]
@@ -298,8 +387,6 @@ class MethodCallBridgeSpec extends Specification {
         2 * order.simpleName >> nameOf('order')
         1 * order.getAnnotation(Ambient) >> ambient()
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.isAssignable(target, target) >> true
-        1 * ctx.isSameType(target, target) >> true
         1 * ctx.typeUse(taxFactorType, taxFactor) >> TypeUse.nonNull(taxFactorType)
         1 * ctx.typeUse(orderType, order) >> TypeUse.nonNull(orderType)
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)

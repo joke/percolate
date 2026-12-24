@@ -10,6 +10,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
@@ -87,7 +88,7 @@ class CompileResolveCtxSpec extends Specification {
         answer.is(use)
     }
 
-    def 'a value fits if its type is the same and its nullness fits: #expected'() {
+    def 'a value fits if its type is a subtype and its nullness fits: #expected'() {
         TypeMirror type = Mock()
         TypeMirror demandedType = Mock()
 
@@ -95,17 +96,43 @@ class CompileResolveCtxSpec extends Specification {
         def answer = ctx.fits(new TypeUse(type, nullness, []), TypeUse.nonNull(demandedType))
 
         then:
-        1 * types.isSameType(type, demandedType) >> same
+        1 * type.kind >> TypeKind.DECLARED
+        1 * demandedType.kind >> TypeKind.DECLARED
+        1 * types.isSubtype(type, demandedType) >> subtype
         0 * _
 
         expect:
         answer == expected
 
         where:
-        nullness             | same  | expected
-        Nullability.NON_NULL | true  | true
-        Nullability.NULLABLE | true  | false
-        Nullability.NON_NULL | false | false
+        nullness             | subtype | expected
+        Nullability.NON_NULL | true    | true
+        Nullability.NULLABLE | true    | false
+        Nullability.NON_NULL | false   | false
+    }
+
+    def 'a primitive type is a subtype only of itself: #kind and #demandedKind'() {
+        TypeMirror type = Mock()
+        TypeMirror demandedType = Mock()
+
+        when:
+        def answer = ctx.isSubtype(type, demandedType)
+
+        then:
+        1 * type.kind >> kind
+        (0..1) * demandedType.kind >> demandedKind
+        1 * types.isSameType(type, demandedType) >> same
+        0 * _
+
+        expect:
+        answer == same
+
+        where:
+        kind              | demandedKind      | same
+        TypeKind.INT      | TypeKind.INT      | true
+        TypeKind.INT      | TypeKind.LONG     | false
+        TypeKind.DECLARED | TypeKind.INT      | false
+        TypeKind.INT      | TypeKind.DECLARED | false
     }
 
     def 'a value is assignable if Java assigns its type and its nullness fits: #expected'() {

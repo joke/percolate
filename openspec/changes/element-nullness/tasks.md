@@ -44,13 +44,13 @@ This group does not change the behaviour. The integration tests and the generate
 
 ## 5. Subtypes
 
-- [ ] 5.1 Add the question for a supertype to `ResolveCtx` (design D4), with the nullness of the type arguments. Verify with unit specs and with a compile test for `ArrayList<@Nullable A>`, for a class with a fixed element type, and for a class with two type parameters in a different order.
-- [ ] 5.2 Let a subtype fit in the relation. Verify with compile tests for a class, an interface, `Object` as the target, a wildcard, and `List<Integer>` for `List<Number>`, which is converted.
-- [ ] 5.3 Keep the assignment of a primitive result and a primitive ambient value. Verify with compile tests for `int` to `Integer`, `Integer` to `int` and `int` to `long`, and that an `int` source for an `Integer` target still generates `Integer.valueOf(…)`.
-- [ ] 5.4 Use the supertype in `Unifier` and in the projection of `Container` (design D9). Verify with compile tests for `ArrayList<A>` to `List<B>` and for a class that implements `List<A>` to a `Set<B>`.
-- [ ] 5.5 Render the type argument of `map` for an element of a subtype. Verify with compile tests for `List<List<Integer>>` to `List<List<Number>>`, and for the same nesting with `Optional`, `Set` and `Flux`. **Stop and ask if `Optional` or `Flux` also need the type argument.**
-- [ ] 5.6 Add the weight for the more specific parameter to `MethodCallBridge` (design D10). Verify with compile tests for each scenario of "The method with the more specific parameter wins", in each order of the declarations and with methods of a used type.
-- [ ] 5.7 Document subtypes in `conversion-methods.adoc`. Verify that the example specs pass.
+- [x] 5.1 Add the question for a supertype to `ResolveCtx` (design D4), with the nullness of the type arguments. Verify with unit specs and with a compile test for `ArrayList<@Nullable A>`, for a class with a fixed element type, and for a class with two type parameters in a different order.
+- [x] 5.2 Let a subtype fit in the relation. Verify with compile tests for a class, an interface, `Object` as the target, a wildcard, and `List<Integer>` for `List<Number>`, which is converted.
+- [x] 5.3 Keep the assignment of a primitive result and a primitive ambient value. Verify with compile tests for `int` to `Integer`, `Integer` to `int` and `int` to `long`, and that an `int` source for an `Integer` target still generates `Integer.valueOf(…)`.
+- [x] 5.4 Use the supertype in `Unifier` and in the projection of `Container` (design D9). Verify with compile tests for `ArrayList<A>` to `List<B>` and for a class that implements `List<A>` to a `Set<B>`.
+- [x] 5.5 Render a cast for the result of a lambda that has a subtype, and for an array of a subtype (design D9). The plan was a type argument of `map` in `StreamMap`. Verify with compile tests for `List<List<Integer>>` to `List<List<Number>>`, and for the same nesting with `Optional`, `Set` and `Flux`. `Optional`, `Mono` and `Flux` also need it, so the engine renders it and not one strategy.
+- [x] 5.6 Add the weight for the more specific parameter to `MethodCallBridge` (design D10). Verify with compile tests for each scenario of "The method with the more specific parameter wins", in each order of the declarations and with methods of a used type.
+- [x] 5.7 Document subtypes in `conversion-methods.adoc`. Verify that the example specs pass.
 
 ## 6. Several accessors for one name
 

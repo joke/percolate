@@ -56,8 +56,9 @@ method decides:
 The method name does not matter. Two equal methods of one type are a
 xref:conversion-methods.adoc#_two_equal_conversions[compile error].
 
-A used method can win over an equal method of your mapper, for example if your method has a `@Nullable` result and
-the target does not accept `null`.
+A used method can win over a method of your mapper, for example if its parameter is
+xref:conversion-methods.adoc#_subtypes[more specific], or if your method has a `@Nullable` result and the target does not
+accept `null`.
 
 Percolate always generates the body of an abstract method of your mapper. It does not replace this body with a call of
 a used method that has the same types.

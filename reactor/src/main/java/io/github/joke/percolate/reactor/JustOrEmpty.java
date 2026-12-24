@@ -23,6 +23,8 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
+import static io.github.joke.percolate.spi.Widening.hidesElements;
+import static io.github.joke.percolate.spi.Widening.weight;
 import static java.util.stream.Stream.concat;
 
 // Downward interop bridge from one value that can be absent into the reactive world via Mono.justOrEmpty (design D5).
@@ -79,13 +81,13 @@ public final class JustOrEmpty implements ExpansionStrategy {
         }
         final var to = demand.target().withNullness(NON_NULL);
         final var element = to.argument(0);
-        if (ctx.isOptional(element.getType())) {
+        if (ctx.isOptional(element.getType()) || hidesElements(demand, element, ctx)) {
             return Stream.empty();
         }
         return Stream.of(OperationSpec.of(
                 "justOrEmpty",
                 render(format),
-                CONTAINER + TIE_BREAK,
+                CONTAINER + TIE_BREAK + weight(demand, element, ctx),
                 List.of(new Port("value", element.withNullness(NULLABLE))),
                 to));
     }

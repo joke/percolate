@@ -15,6 +15,7 @@ import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.SourceLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.spi.OperationCodegen;
+import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.ScopeCodegen;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
+import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -193,13 +195,47 @@ public final class BuildMethodBodies {
             }
             final var hoistedHere = hoistedInScope(root);
             if (hoistedHere.isEmpty()) {
-                return renderInline(root);
+                return renderResult(root);
             }
             final var builder = CodeBlock.builder();
             for (final var value : hoistedHere) {
                 emitLocal(builder, value);
             }
-            return block(builder.addStatement("return $L", renderInline(root)).build());
+            return block(builder.addStatement("return $L", renderResult(root)).build());
+        }
+
+        // The result of a lambda. In a nested mapping, the compiler finds the type of the lambda only from this
+        // expression. For list.stream().map(i -> i) of a List<Integer>, it finds no List<Number>. A cast gives it.
+        @VisibleForTesting
+        CodeBlock renderResult(final Value root) {
+            final var result = renderInline(root);
+            return hasSubtype(root) ? CodeBlock.of("($T) $L", localType(root), result) : result;
+        }
+
+        // Whether the expression for value has a subtype of the type of value. This can be the result of a method, or
+        // a source that is passed on or copied.
+        @VisibleForTesting
+        boolean hasSubtype(final Value value) {
+            final var type = value.getUse().getType();
+            return plan.chosenProducer(value)
+                    .flatMap(producer -> producer.getCallTarget()
+                            .map(target -> target.getMethod().getReturnType())
+                            .or(() -> passedOn(producer, type)))
+                    .filter(actual -> !resolveCtx.isPrimitive(actual) && !resolveCtx.isSameType(actual, type))
+                    .isPresent();
+        }
+
+        // The type of the source of an operation that gives its one input unchanged, or a copy of it. An array has the
+        // type of the port already, see renderArgument.
+        @VisibleForTesting
+        Optional<TypeMirror> passedOn(final Operation producer, final TypeMirror type) {
+            return producer.getPorts().stream()
+                    .filter(port -> producer.getPorts().size() == 1
+                            && !resolveCtx.isArray(type)
+                            && resolveCtx.isSameType(port.getUse().getType(), type))
+                    .flatMap(port -> graph.portSource(producer, port.getName()).stream())
+                    .map(source -> source.getUse().getType())
+                    .findFirst();
         }
 
         // Emit one hoisted local: [final] <Type|var> <name> = <expr>; per the configured LocalStyle.
@@ -241,7 +277,7 @@ public final class BuildMethodBodies {
             final var byName = new LinkedHashMap<String, CodeBlock>();
             for (final var port : operation.getPorts()) {
                 final var operand = graph.portSource(operation, port.getName())
-                        .map(this::renderOperand)
+                        .map(source -> renderArgument(operation, port, source))
                         .orElseThrow(
                                 () -> new IllegalStateException("operation port has no source: " + port.getName()));
                 positional.add(operand);
@@ -254,6 +290,19 @@ public final class BuildMethodBodies {
                             request -> members.put(request.getDedupKey(), memberPlan.reference(request.getDedupKey())));
             return ((OperationCodegen) operation.getCodegen())
                     .render(new IncomingValuesImpl(positional, byName, members, hoist));
+        }
+
+        // The operand for port. An array is a subtype if its component is one, and in Arrays.stream(…) the compiler
+        // then finds the component of the source. A cast gives it the type of the port. A call of a method needs none.
+        @VisibleForTesting
+        CodeBlock renderArgument(final Operation operation, final Port port, final Value source) {
+            final var operand = renderOperand(source);
+            final var type = port.getUse().getType();
+            return operation.getCallTarget().isEmpty()
+                            && resolveCtx.isArray(type)
+                            && !resolveCtx.isSameType(source.getUse().getType(), type)
+                    ? CodeBlock.of("($T) $L", typeNameRenderer.render(type), operand)
+                    : operand;
         }
 
         @VisibleForTesting

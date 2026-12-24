@@ -197,7 +197,21 @@ For a target that is not nullable, `List<@Nullable String> m(@Nullable String s)
 - **Port with a type variable**: `Unifier` describes the source as the type of the template first. `Stream<A>` matches a class that implements `Stream`.
 - **Projection of a container**: `Container` describes the source as its own kind first. `ArrayList<A>` gives `Stream<A>`, and the `iterate` operation then accepts the source by the relation.
 
-An element of a subtype can now be used without a conversion. `StreamMap` generates `.<Number>map(i -> i)` in this case, because the compiler does not find the type in a nested mapping. It compares the generated body with the name of the lambda parameter. All other mappings keep `.map(…)`.
+An element of a subtype can now be used without a conversion. In a nested mapping, the compiler does not find the type of `list.stream().map(i -> i)`. The engine thus generates a cast for the result of a lambda if its type is a subtype: `map(i -> (Number) i)`.
+
+**Changed during the implementation.** The plan was a type argument, `.<Number>map(i -> i)`, in `StreamMap`. The compile tests showed that `Optional`, `Mono`, `Flux`, the result of a method and a copy need the same. One cast in `BuildMethodBodies` covers all of them, and no strategy must know the problem. A second cast is necessary for an array, because `Arrays.stream(integers)` gives a `Stream<Integer>`: `Arrays.stream((Number[]) s)`.
+
+**The weight of a subtype.** `Object` accepts each source, also a container. Without a weight, percolate would select routes that no author wants. `Widening` in the SPI has the rules, and each strategy that uses its source directly asks it:
+
+| Use of a source as its supertype | Weight |
+|---|---|
+| `Integer` as `Number` | one `STEP`, so a method `Number conv(Integer i)` wins |
+| `List<Integer>` as the one element of a `List<List<Number>>` | more than each mapping that keeps the structure |
+| `List<String>` as the one element of a `List<Object>` | no offer: the author means a list with the same elements |
+| `List<String>` as the argument of `f(Object)` | more than each mapping of the elements, so a list target calls `f` for each element |
+| `List<String>` as an `Object` or an `Iterable<String>` target | no offer: the source would become the target (D5), and percolate knows no copy for this target |
+
+`Integer[]` for `Number[]` gets no clone. The clone is an `Integer[]`, and it throws if a `Double` is put into it. The element mapping makes a new `Number[]`.
 
 ### D10: The more specific method wins
 
@@ -265,9 +279,10 @@ The limit of the plan was two times the operations with the option, and nested l
 - [Each class that compares or creates a type changes, and about 90 unit specifications create a port, a value or a demand] → The first task group introduces `TypeUse` without a change in the behaviour. The integration tests prove it.
 - [The step of D5a adds a demand for each stream with nullable elements. With `percolate.nullness.default=nullable`, this is each stream] → A task measures the number of operations with the mappers of `share-element-scopes`, and has a limit.
 - [With `percolate.nullness.default=nullable`, a conversion method without a mark can return `null`. It can thus not feed a `Flux` or a `Mono`, and `List<A>` without a mark cannot feed a `Flux`] → This is the meaning of the option. The author puts `@NonNull` or `@NullMarked` on the declaration. The manual states it.
-- [A method with a general parameter, such as `String text(Object o)`, now accepts each source. It weighs less than one built-in conversion step] → The rule that a method of the author wins is documented. The migration page names this case.
+- [A method with a general parameter, such as `String text(Object o)`, now accepts each source, also an `Optional`. It weighs less than one built-in conversion step] → The rule that a method of the author wins is documented. The migration page names this case. For a container, the weight of D9 prefers its elements.
 - [A parameter such as `Comparator<@Nullable T>` for a `Comparator<T>` is safe, but it is an error] → The user accepted one rule for all types. A method solves it.
-- [The comparison of the body in D9 uses text] → It is in one strategy, and a different result only changes `.map` to `.<T>map`.
+- [The cast of D9 is also generated where the compiler does not need it, for example in a list that is not nested] → It is correct in each position, and one rule is easier to test.
+- [A target such as `Object` or `Iterable<A>` for a list is still a compile error] → It was one before this change. A method solves it, and the manual states it.
 
 ## Migration Plan
 

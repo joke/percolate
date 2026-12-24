@@ -25,4 +25,21 @@ class ConversionMethodDocExampleSpec extends Specification {
         expect:
         mapper.toView(new Address('Oak Street')).street == 'Oak Street'
     }
+
+    def 'a subtype feeds its supertype, and the method with the more specific parameter converts the note'() {
+        def invoice = new Invoice(12.5G, [1, 2], new StringBuilder('Deliver before noon'))
+
+        when:
+        def view = new InvoiceMapperImpl().map(invoice)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(view) {
+            total == 12.5G
+            quantities == [1, 2]
+            note == 'Deliver be'
+        }
+    }
 }

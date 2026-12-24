@@ -32,7 +32,7 @@ class ContainerCopySpec extends Specification {
                 .expand(Demands.demanding(TypeUse.nullable(type, TypeUse.nullable(element))), ctx)*.spec
 
         then:
-        1 * ctx.isArray(type) >> false
+        2 * ctx.isArray(type) >> false
         1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)
         0 * _
@@ -63,11 +63,46 @@ class ContainerCopySpec extends Specification {
         def specs = new ContainerCopy().expand(Demands.forTarget(type), ctx)*.spec
 
         then:
-        1 * ctx.isArray(type) >> true
+        2 * ctx.isArray(type) >> true
         0 * _
 
         expect:
         CodeBlock.of('$L\n', specs[0].codegen.render(single())).toString() == 's.clone()\n'
+    }
+
+    def 'an array of a subtype gets no clone, because the clone would keep the type of the source'() {
+        def demanded = TypeUse.nonNull(type, TypeUse.nonNull(element))
+        def source = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def offers = new ContainerCopy().expand(Demands.demanding(demanded, source), ctx).toList()
+
+        then:
+        1 * ctx.isArray(type) >> true
+        1 * ctx.isSameType(source.type, type) >> false
+        1 * ctx.fits(source, demanded) >> true
+        0 * _
+
+        expect:
+        offers.empty
+    }
+
+    def 'a collection of a subtype gets a copy, because the copy has its own class'() {
+        TypeElement typeElement = Mock()
+        def demanded = TypeUse.nonNull(type, TypeUse.nonNull(element))
+        def source = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nonNull(element))
+
+        when:
+        def offers = new ContainerCopy().expand(Demands.demanding(demanded, source), ctx).toList()
+
+        then:
+        2 * ctx.isArray(type) >> false
+        1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
+        1 * typeElement.qualifiedName >> nameOf('java.util.List')
+        0 * _
+
+        expect:
+        offers.size() == 1
     }
 
     def 'a #name target gets no copy, and the source itself instead'() {
@@ -79,7 +114,7 @@ class ContainerCopySpec extends Specification {
         def assignments = new DirectAssign().expand(demand, ctx).toList()
 
         then:
-        2 * ctx.isArray(type) >> false
+        3 * ctx.isArray(type) >> false
         2 * ctx.asTypeElement(type) >> Optional.of(typeElement)
         2 * typeElement.qualifiedName >> nameOf(name)
         0 * _
@@ -97,7 +132,7 @@ class ContainerCopySpec extends Specification {
         def copies = new ContainerCopy().expand(Demands.forTarget(type), ctx).toList()
 
         then:
-        1 * ctx.isArray(type) >> false
+        2 * ctx.isArray(type) >> false
         1 * ctx.asTypeElement(type) >> Optional.empty()
         0 * _
 

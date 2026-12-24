@@ -32,6 +32,7 @@ class StreamOfSpec extends Specification {
         then:
         1 * ctx.isStream(streamType) >> true
         1 * ctx.isArray(elementType) >> false
+        2 * ctx.isSameType({ it != null }, elementType) >> true
         0 * _
 
         expect:
@@ -51,6 +52,7 @@ class StreamOfSpec extends Specification {
         then:
         1 * ctx.isStream(streamType) >> true
         1 * ctx.isArray(elementType) >> false
+        2 * ctx.isSameType({ it != null }, elementType) >> true
         0 * _
 
         expect:
@@ -66,11 +68,55 @@ class StreamOfSpec extends Specification {
         then:
         1 * ctx.isStream(streamType) >> true
         1 * ctx.isArray(elementType) >> false
+        2 * ctx.isSameType({ it != null }, elementType) >> true
         0 * _
 
         expect:
         specs*.label == ['Stream.of', 'Stream.ofNullable']
         specs*.weight == [Weights.CONTAINER + Weights.TIE_BREAK, Weights.CONTAINER + 2 * Weights.TIE_BREAK]
+    }
+
+    def 'a value of a subtype weighs one step more'() {
+        TypeMirror sourceType = Mock()
+        def element = TypeUse.nonNull(elementType)
+
+        when:
+        def specs = streamOf.expand(
+                Demands.demanding(TypeUse.nonNull(streamType, element), TypeUse.nonNull(sourceType)), ctx)*.spec
+
+        then:
+        1 * ctx.isStream(streamType) >> true
+        1 * ctx.isArray(elementType) >> false
+        2 * ctx.isSameType(sourceType, elementType) >> false
+        2 * ctx.fits(TypeUse.nonNull(sourceType), element) >> true
+        2 * ctx.isArray(sourceType) >> false
+        2 * ctx.isIterable(sourceType) >> false
+        2 * ctx.isOptional(sourceType) >> false
+        2 * ctx.isStream(sourceType) >> false
+        2 * ctx.isAssignableToNamed(sourceType, 'java.util.Map') >> false
+        0 * _
+
+        expect:
+        specs*.weight == [Weights.CONTAINER + Weights.STEP]
+    }
+
+    def 'a container is no single value of a type that hides its elements'() {
+        TypeMirror sourceType = Mock()
+        def element = TypeUse.nonNull(elementType)
+
+        when:
+        def offers = streamOf.expand(
+                Demands.demanding(TypeUse.nonNull(streamType, element), TypeUse.nonNull(sourceType)), ctx).toList()
+
+        then:
+        1 * ctx.isStream(streamType) >> true
+        1 * ctx.isSameType(sourceType, elementType) >> false
+        1 * ctx.fits(TypeUse.nonNull(sourceType), element) >> true
+        1 * ctx.isArray(sourceType) >> true
+        0 * _
+
+        expect:
+        offers.empty
     }
 
     def 'an element that is null never becomes an empty stream'() {
@@ -92,6 +138,7 @@ class StreamOfSpec extends Specification {
         then:
         1 * ctx.isStream(streamType) >> true
         1 * ctx.isArray(elementType) >> true
+        2 * ctx.isSameType({ it != null }, elementType) >> true
         0 * _
 
         expect:

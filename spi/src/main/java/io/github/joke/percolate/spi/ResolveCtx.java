@@ -55,9 +55,9 @@ public interface ResolveCtx {
     TypeUse typeUse(TypeMirror type, Element declaration);
 
     /**
-     * Whether {@code value} can be used where {@code demanded} is needed. Both the types and the nullness must fit. The
-     * nullness of each type argument and of the component of an array must be equal, because the receiver can also add
-     * an element.
+     * Whether {@code value} can be used where {@code demanded} is needed. Both the type and the nullness must fit. A
+     * subtype fits its supertype, and a primitive type fits only itself. The nullness of each type argument and of the
+     * component of an array must be equal, because the receiver can also add an element.
      */
     boolean fits(TypeUse value, TypeUse demanded);
 

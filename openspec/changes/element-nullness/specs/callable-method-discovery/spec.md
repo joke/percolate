@@ -18,6 +18,10 @@ If more than one method accepts the source and gives the target with the same nu
 - **WHEN** `Integer a(CharSequence s)` and `Integer b(Comparable<String> s)` can convert a `String`
 - **THEN** the compilation fails with the error for an ambiguity
 
+#### Scenario: A general method and a container
+- **WHEN** `Integer f(Object o)` exists, and a `List<String>` feeds a `List<Integer>`
+- **THEN** the generated code calls `f` for each element, and not for the list
+
 #### Scenario: A more specific method that does not accept the source
 - **WHEN** `Integer a(Number n)` and `Integer b(Integer i)` exist, and the source is a `Long`
 - **THEN** the generated code calls `a`

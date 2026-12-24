@@ -151,6 +151,7 @@ class JustOrEmptySpec extends Specification {
 
         then:
         1 * ctx.isOptional(elementType) >> false
+        2 * ctx.isSameType(elementType, elementType) >> true
         0 * _
 
         expect:
@@ -163,6 +164,33 @@ class JustOrEmptySpec extends Specification {
             output == TypeUse.nonNull(to, TypeUse.nonNull(elementType))
         }
         rendered(specs[0]) == 'reactor.core.publisher.Mono.justOrEmpty(source).flux()\n'
+    }
+
+    def 'a value of a subtype weighs one step more: #weights'() {
+        TypeMirror sourceType = Mock()
+
+        when:
+        def specs = new JustOrEmpty().fromNullable(
+                Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(elementType)), TypeUse.nullable(sourceType)), 'x', ctx).toList()
+
+        then:
+        1 * ctx.isOptional(elementType) >> false
+        questions * ctx.isSameType(sourceType, elementType) >> false
+        questions * ctx.fits(TypeUse.nonNull(sourceType), TypeUse.nonNull(elementType)) >> true
+        questions * ctx.isArray(sourceType) >> array
+        (0..2) * ctx.isIterable(sourceType) >> false
+        (0..2) * ctx.isOptional(sourceType) >> false
+        (0..2) * ctx.isStream(sourceType) >> false
+        (0..2) * ctx.isAssignableToNamed(sourceType, 'java.util.Map') >> false
+        0 * _
+
+        expect:
+        specs*.weight == weights
+
+        where:
+        array | questions | weights
+        false | 2         | [Weights.CONTAINER + Weights.TIE_BREAK + Weights.STEP]
+        true  | 1         | []
     }
 
     def 'a source that is not nullable is no offer for the form with a value'() {

@@ -33,10 +33,44 @@ include::example$conversion/CustomerMapperImpl.java[tag=toView,indent=0]
   same, and declaring a conversion method is enough to make nested mappings reuse it.
 * At equal cost, a method of the mapper itself wins, and then the order of `uses` decides
   (see xref:used-mappers.adoc#_which_method_wins[Which method wins]).
+* If more than one method accepts the source, the method with the more specific parameter wins
+  (see <<_subtypes>>).
 * The method name and the order of the declarations have no effect.
 
 This is the mechanism behind element conversions in xref:collections.adoc[Collections]: the per-element
 `map(...)` step calls the same kind of method.
+
+[#_subtypes]
+== Subtypes
+
+A value of a subtype feeds its supertype, as in Java. This applies to a source, to the argument of a method and to the
+result of a method:
+
+[source,java]
+----
+include::example$conversion/InvoiceMapper.java[tag=mapper]
+
+include::example$conversion/InvoiceMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$conversion/InvoiceMapperImpl.java[tag=map,indent=0]
+----
+
+* `total` is a `BigDecimal`, and it feeds the `Number` without a conversion. A method of your mapper from `BigDecimal`
+  to `Number` wins over this direct use.
+* A `List<Integer>` is no `List<Number>`. Type arguments are invariant, so percolate maps each element.
+* Two methods accept the `StringBuilder`. `CharSequence` is a subtype of `Object`, so `shorten` wins. If no parameter
+  is a subtype of the other one, for example `CharSequence` and `Comparable<String>`, the mapper does not compile (see
+  <<_two_equal_conversions>>).
+
+A container is different, because percolate always copies it (see xref:collections.adoc[Collections]). An
+`ArrayList<A>` feeds a `List<A>` as a copy. A target such as `Object` or `Iterable<A>` accepts a list, but percolate
+does not know how to copy a list for it. The mapper does not compile, and a method solves it.
+
+A method with a general parameter, such as `describe(Object)`, accepts each source, also a complete list. If the target
+is a list, percolate calls this method for each element.
 
 == Two equal conversions
 

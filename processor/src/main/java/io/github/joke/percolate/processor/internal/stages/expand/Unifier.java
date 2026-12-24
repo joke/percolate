@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -84,29 +85,29 @@ final class Unifier {
             final Map<Integer, TypeUse> bindings,
             final int depth,
             final List<Offer> refusals) {
-        if (!matchesErasure(template, source)) {
+        final var described = asTemplate(template, source);
+        if (described.isEmpty()) {
             return false;
         }
+        final var arguments = described.get().getArguments();
         final var templateArgs = template.getArgs();
         for (var i = 0; i < templateArgs.size(); i++) {
-            if (!unify(templateArgs.get(i), source.argument(i), bindings, depth + 1, refusals)) {
+            if (!unify(templateArgs.get(i), arguments.get(i), bindings, depth + 1, refusals)) {
                 return false;
             }
         }
         return true;
     }
 
-    // static (not an instance method): unifyApp is exercised through a Spy in UnifierSpec to isolate the
-    // self-recursive unify() call, and a static call bypasses the spy's interaction recording entirely — unlike
-    // an instance helper, which would show up as an extra untracked interaction under strict `0 * _` mocking.
-    // Whether source is declared, erases to template's erasure, and has as many type arguments.
+    // The source as the type that template names: a class that implements List<A> is a List<A>. Empty if it is no
+    // subtype, or if it has other type arguments, as a raw type has.
     @VisibleForTesting
-    boolean matchesErasure(final PortType.App template, final TypeUse source) {
-        return ctx.isDeclared(source.getType())
-                && ctx.isSameType(
-                        ctx.erasure(source.getType()),
-                        ctx.erasure(template.getErasure().asType()))
-                && source.getArguments().size() == template.getArgs().size();
+    Optional<TypeUse> asTemplate(final PortType.App template, final TypeUse source) {
+        if (!ctx.isDeclared(source.getType())) {
+            return Optional.empty();
+        }
+        return ctx.asSuper(source, template.getErasure())
+                .filter(use -> use.getArguments().size() == template.getArgs().size());
     }
 
     // Restrict-v1 policy: a variable matches only an invariant reference argument; never a wildcard/type-variable.

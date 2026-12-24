@@ -50,6 +50,10 @@ If a source and a target have the same content, and the target is a `List`, `Set
 - **WHEN** a mapper declares `List<List<String>> m(List<List<String>> s)`
 - **THEN** the outer list is new, and the inner lists are passed on
 
+#### Scenario: A target that hides the container
+- **WHEN** a mapper declares `Object m(List<String> s)`
+- **THEN** the compilation fails, because percolate does not assign the source and knows no copy for the target
+
 ### Requirement: Values that cannot change are passed on
 
 Percolate SHALL NOT copy an `Optional`, a `Stream`, a `Mono`, a `Flux` or a type that it does not know as a container. It SHALL NOT copy the argument or the result of a method that the author wrote.
@@ -112,11 +116,23 @@ If the inner container of a source can be `null`, percolate SHALL NOT flatten it
 
 ### Requirement: An element of a subtype is used directly
 
-If the element of a source is a subtype of the target element, the mapping SHALL use it without a conversion. The generated code SHALL compile also for nested containers.
+If the element of a source is a subtype of the target element, the mapping SHALL use it without a conversion. The generated code SHALL compile also for nested containers. A container SHALL NOT become one element of a type that hides its elements, such as `Object`. A mapping that keeps the nesting SHALL win over a mapping that puts an inner container of a subtype into a new container.
 
 #### Scenario: Nested lists
 - **WHEN** a `List<List<Integer>>` feeds a `List<List<Number>>`
 - **THEN** the generated code compiles, and the result contains the same numbers
+
+#### Scenario: A list of objects
+- **WHEN** a `List<String>` feeds a `List<Object>`
+- **THEN** the result contains the same strings, and not one list
+
+#### Scenario: Inner lists of a subtype
+- **WHEN** a `List<List<ArrayList<String>>>` feeds a `List<List<List<String>>>`
+- **THEN** the result has the same nesting, and each inner list is a copy
+
+#### Scenario: An array of a subtype
+- **WHEN** an `Integer[]` feeds a `Number[]`
+- **THEN** the result is a new `Number[]`, and not a clone of the source
 
 ## MODIFIED Requirements
 

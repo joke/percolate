@@ -12,6 +12,7 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -24,6 +25,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.OperationSpec.callOf;
 import static io.github.joke.percolate.spi.Weights.METHOD;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
+import static io.github.joke.percolate.spi.Widening.hidingWeight;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
@@ -55,10 +58,62 @@ public final class MethodCallBridge implements ExpansionStrategy {
             return Stream.empty();
         }
         final var targetType = demand.target().getType();
-        return callableMethods.producing(targetType).collect(toUnmodifiableList()).stream()
+        final var candidates = callableMethods
+                .producing(targetType)
                 .filter(candidate -> isBridgeable(candidate, targetType, ctx))
-                .map(candidate -> buildSpec(candidate, targetType, ctx))
+                .collect(toUnmodifiableList());
+        return candidates.stream()
+                .map(candidate -> buildSpec(candidate, targetType, weight(candidate, candidates, demand, ctx), ctx))
                 .map(Offer::of);
+    }
+
+    // A call costs less than one built-in step. A method with a parameter such as Object also accepts a complete
+    // container. This use costs more than each mapping of its elements, so the method converts the elements instead.
+    @VisibleForTesting
+    int weight(
+            final MethodCandidate candidate,
+            final List<MethodCandidate> candidates,
+            final ProduceDemand demand,
+            final ResolveCtx ctx) {
+        final var returnType = candidate.getMethod().getReturnType();
+        return METHOD
+                + subtypeDistance.between(returnType, demand.target().getType(), ctx) * STEP
+                + moreSpecific(candidate, candidates, demand, ctx) * TIE_BREAK
+                + hidingWeight(demand, argument(candidate, ctx), ctx);
+    }
+
+    // How many other candidates accept the source and have a parameter that is a real subtype of the parameter of
+    // candidate (design D10 of change element-nullness). Two unrelated parameters stay equal, which is an ambiguity.
+    @VisibleForTesting
+    int moreSpecific(
+            final MethodCandidate candidate,
+            final List<MethodCandidate> candidates,
+            final ProduceDemand demand,
+            final ResolveCtx ctx) {
+        final var general = argument(candidate, ctx).getType();
+        return demand.source()
+                .map(source -> (int) candidates.stream()
+                        .map(other -> argument(other, ctx))
+                        .filter(other -> isRealSubtype(other.getType(), general, ctx) && ctx.fits(source, other))
+                        .count())
+                .orElse(0);
+    }
+
+    @VisibleForTesting
+    boolean isRealSubtype(final TypeMirror type, final TypeMirror general, final ResolveCtx ctx) {
+        return !ctx.isSameType(type, general) && ctx.isAssignable(type, general);
+    }
+
+    // The type of the one parameter without @Ambient.
+    @VisibleForTesting
+    TypeUse argument(final MethodCandidate candidate, final ResolveCtx ctx) {
+        final var method = candidate.getMethod();
+        final var params = method.getMethod().getParameters();
+        final var index = range(0, params.size())
+                .filter(position -> ambientKey(params.get(position)).isEmpty())
+                .findFirst()
+                .orElseThrow();
+        return ctx.typeUse(method.getParameterTypes().get(index), params.get(index));
     }
 
     // A candidate bridges when exactly one of its parameters is non-ambient and its return type feeds the target.
@@ -87,12 +142,11 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    OperationSpec buildSpec(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
+    OperationSpec buildSpec(
+            final MethodCandidate candidate, final TypeMirror targetType, final int weight, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
         final var element = method.getMethod();
         final var returnType = method.getReturnType();
-        final var returnDistance = subtypeDistance.between(returnType, targetType, ctx);
-        final var weight = METHOD + returnDistance * STEP;
         final var params = element.getParameters();
         final var ports = range(0, params.size())
                 .mapToObj(index ->
