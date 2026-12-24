@@ -57,16 +57,16 @@ by expansion, so there is no pre-expansion snapshot to dump.
 A single mapper with multiple scopes SHALL therefore produce one file per scope per view; the scopes
 do not share a file.
 
-A **child (element) scope** owned by a scope-owning container Operation has no method of its own; its
+A **child (element) scope** has no method of its own; its
 file SHALL be named under its enclosing method with an `-elem` infix
-(`<MapperFQN>.<enclosingMethod>-elem.<view>.dot`), rather than encoding the owning Operation's id into
+(`<MapperFQN>.<enclosingMethod>-elem.<view>.dot`), rather than encoding the text of the scope into
 the file name (which would compound for deep container nesting). Multiple element scopes under one
 method SHALL be disambiguated by the same `-<n>` indexing as overloads.
 
 #### Scenario: Child scope file uses the -elem infix under its enclosing method
 
-- **WHEN** the `full` view is written for a mapper whose method `mapPeople` owns a container element
-  scope
+- **WHEN** the `full` view is written for a mapper whose method `mapPeople` maps the elements of a
+  container
 - **THEN** the element scope's file is named `<MapperFQN>.mapPeople-elem.full.dot` (or `mapPeople-elem-<n>`
   when several element scopes share the method)
 
@@ -99,7 +99,7 @@ All dump stages SHALL run **after** the expansion stage (there is no pre-expansi
 `Filer`/`IOException` failure SHALL be recorded as a warning `Diagnostic`, SHALL NOT be an error, and SHALL
 NOT abort the compile.
 
-When partitioning a view's edges by scope, an edge SHALL be assigned to the scope of its `from` node, so that no edge is dropped even though, by construction, edges do not span scopes.
+The file of a scope SHALL contain the edges with both ends in that scope. An element edge connects two scopes and SHALL be in no file.
 
 #### Scenario: Option off writes no file for any view
 - **WHEN** a dump stage runs with `ProcessorOptions.isDebugGraphs() == false`
@@ -119,9 +119,9 @@ When partitioning a view's edges by scope, an edge SHALL be assigned to the scop
 - **AND** no error is recorded
 - **AND** the stage returns normally so the compile is not aborted
 
-#### Scenario: Edge is partitioned to its from-node scope
-- **WHEN** a view's edges are partitioned by scope for file output
-- **THEN** each edge is rendered in the file of its `from` node's scope
+#### Scenario: An element edge is in no file
+- **WHEN** the files for a method scope and for its element scope are written
+- **THEN** each port edge and each output edge is in the file of its scope, and the element edge is in neither file
 
 #### Scenario: An errored mapper writes no file
 - **WHEN** a dump stage runs for a mapper whose context already carries an error

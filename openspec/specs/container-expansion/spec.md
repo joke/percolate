@@ -144,14 +144,14 @@ reactive code from being silently given a blocking conversion.
 
 ### Requirement: Scope-ownership invariant for containers
 
-No dependency edge SHALL cross a container child-scope boundary; the owning Operation is the only
-coupling (see `graph-model` "Scope tree and child-scope ownership"). This replaces the former
+Only an element edge SHALL cross a container child-scope boundary, from the result for each element to the
+container Operation (see `graph-model` "Scope tree and child-scope ownership"). This replaces the former
 strictly-linear REALISED-chain invariant.
 
 #### Scenario: Element values stay inside the child scope
 - **WHEN** the child plan for an element mapping is extracted
 - **THEN** every vertex it contains belongs to the child scope, and the parent plan references it
-  only through the owning Operation
+  only through the element edge
 
 ### Requirement: A sequence container uses the intermediate that its author declares
 

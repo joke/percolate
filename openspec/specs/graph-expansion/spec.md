@@ -168,11 +168,11 @@ named self-call) and remains so — see "A method never calls itself on its own 
 #### Scenario: One declaration backs both access paths, at the requesting scope
 
 - **WHEN** a parameter declared `INHERITED` is reached once by a declared source path in its own scope and once by a `BY_NAME` port from a child scope
-- **THEN** both materialise a `Value` at that declaration's location; a same-scope match dedups to the identical `Value`, while the child scope's match is its own `Value` at that location — a `Dep` edge never crosses a scope boundary, so the same declaration cannot back a single `Value` shared across scopes
+- **THEN** both materialise a `Value` at that declaration's location; a same-scope match dedups to the identical `Value`, while the child scope's match is its own `Value` at that location — a port is fed only from its own scope, so the same declaration cannot back a single `Value` shared across scopes
 
 ### Requirement: A method never calls itself on its own whole parameter
 
-The engine SHALL refuse to land a self-call operation whose argument port binds to the calling method's **own parameter-root `Value`** — the whole, unchanged parameter (`this.m(src)`), which is always degenerate (runtime infinite recursion). It SHALL also refuse a self-call whose argument port binds to an **intermediate** value of a demand that draws on the whole parameter — a demand with no source path, or with a path that is only the parameter name — because such an argument rebuilds the parameter (`this.m(List.of(a))`) and does not shrink. An element scope SHALL inherit the supply of the demand that owns it. A self-call on a **strict sub-part** of the parameter (an accessor result such as `src.getNext()`, or a container element) SHALL remain available, because structural recursion over a shrinking input terminates. The decision SHALL be made **per binding** at land time, not per scope or per site: at one target site the engine over-emits both bindings and the degenerate one is *strictly cheaper* (the parameter-root costs nothing, an accessor costs `ACCESS`), so over-emit + cost-prune alone cannot choose correctly — the binding must be refused outright.
+The engine SHALL refuse to land a self-call operation whose argument port binds to the calling method's **own parameter-root `Value`** — the whole, unchanged parameter (`this.m(src)`), which is always degenerate (runtime infinite recursion). It SHALL also refuse a self-call whose argument port binds to an **intermediate** value of a demand that draws on the whole parameter — a demand with no source path, or with a path that is only the parameter name — because such an argument rebuilds the parameter (`this.m(List.of(a))`) and does not shrink. An element scope SHALL inherit the supply of the target that it belongs to. A self-call on a **strict sub-part** of the parameter (an accessor result such as `src.getNext()`, or a container element) SHALL remain available, because structural recursion over a shrinking input terminates. The decision SHALL be made **per binding** at land time, not per scope or per site: at one target site the engine over-emits both bindings and the degenerate one is *strictly cheaper* (the parameter-root costs nothing, an accessor costs `ACCESS`), so over-emit + cost-prune alone cannot choose correctly — the binding must be refused outright.
 
 The refusal SHALL be expressed through the engine's single admissibility mechanism (see `demand-constraints`), not through a bespoke guard collaborator, so that the engine has exactly one way to refuse a candidate.
 
@@ -741,3 +741,19 @@ If an operation with such a child scope lands at a target, no other operation th
 #### Scenario: A method that reads the source still competes
 - **WHEN** a null-safe mapping lands at a target, and a method accepts the `NULLABLE` source
 - **THEN** the call of the method lands at the target
+
+### Requirement: Operations on the same element share its scope
+
+If more than one operation needs a result for the same element of a source at the same target, they SHALL use the same element scope. Each operation SHALL demand its own result in that scope, and equal demands SHALL be expanded one time. Two targets that read the same source SHALL have separate scopes.
+
+#### Scenario: The growth does not multiply with the nesting
+- **WHEN** a mapper converts three nested lists of `String` to three nested lists of `Integer`
+- **THEN** the number of operations is less than three times the number for two nested lists
+
+#### Scenario: Two targets keep their names
+- **WHEN** the targets `xs` and `ys` read lists with the same element type, and a conversion of the elements has a nullable result
+- **THEN** each error names its own target
+
+#### Scenario: Two targets keep their sources
+- **WHEN** one target reads the whole parameter and a second target reads a part of it, both with the same element type
+- **THEN** the rule for self-calls refuses the call for the first target only
