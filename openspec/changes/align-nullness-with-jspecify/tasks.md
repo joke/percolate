@@ -27,12 +27,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 3.1 Add the probe to the `annotations` module (design D4), and a component that asks it one time for each compilation. Verify with a unit spec for a visible and for a missing annotation.
 - [x] 3.2 Add the search in a class file (design D5). Verify with unit specs for a class with the annotation, a class without it, a nested class, a class in a named module, a missing class file, a class of the JDK, and an annotation that is not permitted on types. **Stop and ask if the lookup needs a different rule than design D5.**
 - [x] 3.3 Let `ExpandStage` record the classes that the resolver reads, and put their names into the `MapperContext` (design D6). Verify with a unit spec that the graph and the strategies do not get a new type or method.
-- [ ] 3.4 Let `MapperStep` check the recorded classes at the end of a round, and pass the root types of the round to it from `PercolateProcessor`. Verify with unit specs for a class from source, a class from a previous round, a nested class from source, a compiled class, and a deferred mapper.
+- [x] 3.4 Let `MapperStep` check the recorded classes at the end of a round, and pass the root types of the round to it from `PercolateProcessor`. Verify with unit specs for a class from source, a class from a previous round, a nested class from source, a compiled class, and a deferred mapper.
 
 ## 4. Report hidden annotations
 
-- [ ] 4.1 Add `percolate.nullness.unreadable` with the values `error` and `ignore`. Verify with unit specs for upper and lower case, for an unknown value and for an absent option.
-- [ ] 4.2 Report the error of design D7 for each class and mapper. Verify with a unit spec for the text with a compiler of version 11, 17, 21 and 25.
+- [x] 4.1 Add `percolate.nullness.unreadable` with the values `error` and `ignore`. Verify with unit specs for upper and lower case, for an unknown value and for an absent option.
+- [x] 4.2 Report the error of design D7 for each class and mapper. Verify with a unit spec for the text with a compiler of version 11, 17, 21 and 25.
 - [ ] 4.3 Add compile tests with compiled classes. Put a probe without its annotation first on the class path, because the build uses a JDK that hides nothing. Test each scenario of "Hidden annotations are an error" in `nullability` that does not need a second JDK.
 - [ ] 4.4 Verify on JDK 17 and JDK 21 with the built jars in a temporary project outside the repository: an error without the compiler argument, no error with it, an error for an unchanged class in an incremental Gradle build, and an error for a class on the module path. Record the versions and the results in design.md.
 - [ ] 4.5 Verify with a simulated compiler of version 11 that the error does not name the compiler argument.

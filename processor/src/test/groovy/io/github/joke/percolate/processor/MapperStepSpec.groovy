@@ -31,8 +31,9 @@ class MapperStepSpec extends Specification {
     Pipeline pipeline = Mock()
     DiagnosticEmitter diagnosticEmitter = Mock()
     Elements elements = Mock()
+    HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
     @Subject
-    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements)
+    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -261,6 +262,83 @@ class MapperStepSpec extends Specification {
         step.flushDeferredDiagnostics()
 
         then:
+        0 * _
+    }
+
+    def 'the end of a round checks the classes that a consumed mapper read, and reports them at the mapper'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+        ctx.readClass('com.acme.Person')
+        def error = Diagnostic.error(Subjects.none(), 'hidden')
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+        step.endRound([] as Set)
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        1 * diagnosticEmitter.flush(mapper, [])
+        1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> [error]
+        1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * diagnosticEmitter.flush(mapper, [error])
+        0 * _
+    }
+
+    def 'each mapper is checked one time'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+        step.endRound([] as Set)
+        step.endRound([] as Set)
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        1 * diagnosticEmitter.flush(mapper, [])
+        1 * hiddenAnnotationCheck.errors([] as Set, [] as Set) >> []
+        0 * _
+    }
+
+    def 'the root types of this and of previous rounds come from source'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+        def earlier = FakeElements.simpleElement('com.acme.Earlier')
+
+        when:
+        step.endRound([earlier] as Set)
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+        step.endRound([mapper] as Set)
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        1 * diagnosticEmitter.flush(mapper, [])
+        1 * hiddenAnnotationCheck.errors([] as Set, ['com.acme.Earlier', PERSON_MAPPER_FQN] as Set) >> []
+        0 * _
+    }
+
+    def 'a deferred mapper is checked only after processing ends'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+        ctx.readClass('com.acme.Person')
+        ctx.report(Diagnostic.error(Subjects.none(), 'no plan for tgt[]'))
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+        step.endRound([] as Set)
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        0 * _
+
+        when:
+        step.flushDeferredDiagnostics()
+        step.endRound([] as Set)
+
+        then:
+        1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * diagnosticEmitter.flush(mapper, { it*.message == ['no plan for tgt[]'] })
+        1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> []
         0 * _
     }
 

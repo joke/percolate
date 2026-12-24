@@ -4,6 +4,9 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import javax.lang.model.element.TypeElement
+import javax.lang.model.element.PackageElement
+import javax.lang.model.element.ElementKind
 import javax.annotation.processing.RoundEnvironment
 
 /**
@@ -51,6 +54,7 @@ class PercolateProcessorSpec extends Specification {
                 'percolate.nullness.annotations.nullable',
                 'percolate.nullness.annotations.nonnull',
                 'percolate.nullness.default',
+                'percolate.nullness.unreadable',
                 'percolate.locals.final',
                 'percolate.locals.var',
                 'percolate.parameters.final',
@@ -66,7 +70,7 @@ class PercolateProcessorSpec extends Specification {
         ] as Set
     }
 
-    def 'postRound on the final round flushes the deferred diagnostics'() {
+    def 'postRound on the final round flushes the deferred diagnostics, then ends the round'() {
         ProcessorComponent component = Mock()
         MapperStep step = Mock()
         RoundEnvironment round = Mock()
@@ -76,33 +80,46 @@ class PercolateProcessorSpec extends Specification {
         processor.postRound(round)
 
         then:
-        1 * round.processingOver() >> true
         1 * component.mapperStep() >> step
+        1 * round.processingOver() >> true
+
+        then:
         1 * step.flushDeferredDiagnostics()
+
+        then:
+        1 * round.rootElements >> ([] as Set)
+        1 * step.endRound([] as Set)
         0 * _
     }
 
-    def 'postRound before the final round does nothing'() {
+    def 'postRound before the final round passes the root types to the step'() {
         ProcessorComponent component = Mock()
+        MapperStep step = Mock()
         RoundEnvironment round = Mock()
+        TypeElement type = Mock()
+        PackageElement pkg = Mock()
         setField(PercolateProcessor, 'component', component)
 
         when:
         processor.postRound(round)
 
         then:
+        1 * component.mapperStep() >> step
         1 * round.processingOver() >> false
+        1 * round.rootElements >> ([type, pkg] as Set)
+        _ * type.kind >> ElementKind.CLASS
+        _ * pkg.kind >> ElementKind.PACKAGE
+        1 * step.endRound([type] as Set)
         0 * _
     }
 
-    def 'postRound on the final round with no built component does nothing'() {
+    def 'postRound with no built component does nothing'() {
         RoundEnvironment round = Mock()
 
         when:
         processor.postRound(round)
 
         then:
-        1 * round.processingOver() >> true
         0 * _
     }
 

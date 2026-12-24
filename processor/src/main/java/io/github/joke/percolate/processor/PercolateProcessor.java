@@ -26,10 +26,12 @@ import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.NONNULL_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
+import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
 import static java.util.Objects.requireNonNull;
+import static javax.lang.model.util.ElementFilter.typesIn;
 import static javax.lang.model.SourceVersion.latestSupported;
 
 @AutoService(Processor.class)
@@ -60,6 +62,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 NULLABLE_ANNOTATIONS,
                 NONNULL_ANNOTATIONS,
                 NULLNESS_DEFAULT,
+                NULLNESS_UNREADABLE,
                 LOCALS_FINAL,
                 LOCALS_VAR,
                 PARAMETERS_FINAL,
@@ -83,15 +86,21 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
         return List.of(requireNonNull(component).mapperStep());
     }
 
-    // On the final round, flush the recorded no plan diagnostics for any mapper still deferred.
-    // BasicAnnotationProcessor does not invoke a Step at processingOver, so a genuinely un-realisable mapper (no
-    // later round ever completed its types) is diagnosed here. This is the only round-state the processor touches;
-    // the pipeline stages stay round-agnostic.
+    // Ends the round for the mapper step, which checks the classes that the mappers of this round read against the
+    // types that come from source. On the final round it also flushes the recorded no plan diagnostics for any mapper
+    // still deferred: BasicAnnotationProcessor does not invoke a Step at processingOver, so a genuinely un-realisable
+    // mapper (no later round ever completed its types) is diagnosed here. This is the only round-state the processor
+    // touches; the pipeline stages stay round-agnostic.
     @Override
     @VisibleForTesting
     protected void postRound(final RoundEnvironment roundEnv) {
-        if (roundEnv.processingOver() && component != null) {
-            component.mapperStep().flushDeferredDiagnostics();
+        if (component == null) {
+            return;
         }
+        final var mapperStep = component.mapperStep();
+        if (roundEnv.processingOver()) {
+            mapperStep.flushDeferredDiagnostics();
+        }
+        mapperStep.endRound(typesIn(roundEnv.getRootElements()));
     }
 }

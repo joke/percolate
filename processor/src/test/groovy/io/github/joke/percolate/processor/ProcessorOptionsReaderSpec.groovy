@@ -344,6 +344,22 @@ class ProcessorOptionsReaderSpec extends Specification {
         'unknown'  | ['percolate.nullness.default': 'perhaps']  || Nullability.NON_NULL
     }
 
+    def 'percolate.nullness.unreadable switches the error off only for the value ignore: #value'() {
+        expect:
+        reader.from(values).ignoreUnreadable == expected
+
+        where:
+        value     | values                                      || expected
+        'absent'  | [:]                                         || false
+        'error'   | ['percolate.nullness.unreadable': 'error']  || false
+        'ERROR'   | ['percolate.nullness.unreadable': 'ERROR']  || false
+        'ignore'  | ['percolate.nullness.unreadable': 'ignore'] || true
+        'IGNORE'  | ['percolate.nullness.unreadable': 'IGNORE'] || true
+        'unknown' | ['percolate.nullness.unreadable': 'warn']   || false
+        'empty'   | ['percolate.nullness.unreadable': '']       || false
+        'null'    | ['percolate.nullness.unreadable': null]     || false
+    }
+
     def 'the additional non-null annotations are read from their own option'() {
         when:
         def options = reader.from([

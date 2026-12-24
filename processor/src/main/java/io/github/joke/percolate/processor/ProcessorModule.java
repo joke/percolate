@@ -83,6 +83,14 @@ public final class ProcessorModule {
         return processingEnvironment.getMessager();
     }
 
+    // The version of the compiler that runs this processor.
+    @VisibleForTesting
+    @Provides
+    @Named("compilerVersion")
+    int compilerVersion() {
+        return Runtime.version().feature();
+    }
+
     @VisibleForTesting
     @Provides
     Filer filer() {
