@@ -53,6 +53,17 @@ The null-safe mapping from `make-nullness-explicit` needs a source at the target
 
 `named(String)` is an abstract method, like `producing`. Alternative: filter the result of `producing`. Rejected: it does not find a method whose result needs a conversion, and it cannot separate an unknown name from an incorrect type.
 
+## Differences after element-nullness
+
+This plan is older than `make-nullness-explicit` and `element-nullness`. The items come from a comparison of the plan with the code, not from a prototype. Update the tasks before the implementation starts.
+
+- **The child for the argument exists.** `Port.ARGUMENT` and `Port.argument(TypeUse)` are a part of the SPI, and `NullnessCrossing` uses them for a `defaultValue`. D1 and D2 use this child and add no second one.
+- **A list argument would be copied.** Percolate now copies each container for a target, and the argument of `using` is a demand like a target. `fullNames(p)` would become `fullNames(new ArrayList<>(p))`. This breaks "It SHALL NOT copy the argument or the result of a method" (`container-expansion`). A strategy cannot see that a demand is the argument of a method, because the argument of a `defaultValue` must still be copied. **This is an open decision**, and task 1.5 must test it.
+- **Two overloads can be equal.** `MethodCallBridge` prefers the more specific parameter by looking at `ProduceDemand.source()`. The target of a `using` has no source, so this rule does not apply. A subtype costs one step for each supertype, so `text(Number)` and `text(Object)` are ambiguous for an `Integer`. The scenario "Overloads" must state the expected result.
+- **An argument of a general type.** `using = "text"` with `text(Object)` and a list gets the list only with the high weight of `Widening`. The named method still wins, because no other route exists.
+- **The second offer of D4** has a `TypeUse` for the argument. Only its outer nullness becomes `NULLABLE`; the type arguments stay equal. An element with a different nullness is mapped before the call.
+- **One path can have several source values.** The engine asks for each of them at the argument, so `using` needs no change.
+
 ## Risks / Trade-offs
 
 - [A list method that is written for one binding is also selected automatically for other bindings with the same list types] → The manual states this. If two list methods exist, the ambiguity error shows it.

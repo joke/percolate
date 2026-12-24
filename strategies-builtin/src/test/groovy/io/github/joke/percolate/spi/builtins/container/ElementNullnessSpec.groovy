@@ -68,6 +68,7 @@ class ElementNullnessSpec extends Specification {
         'java.util.Map<String, @Nullable A>' | 'java.util.Map<String, A>' | []
         'List<List<@Nullable String>>'       | 'List<List<String>>'  | []
         '@Nullable String[]'                 | 'String[]'            | []
+        'List<@Nullable String>'             | 'List<List<String>>'  | []
     }
 
     def 'a source #source for a target #target generates #code'() {
@@ -93,6 +94,7 @@ class ElementNullnessSpec extends Specification {
         'List<List<String>>'                 | 'List<List<@Nullable String>>' | []       | 's.stream().map(list -> list.stream().collect(Collectors.toList())).collect(Collectors.toList())'
         'Integer'                            | 'List<@Nullable String>'       | [NAMES]  | 'this.names(s).stream().collect(Collectors.toList())'
         'List<@Nullable String>'             | 'List<@Nullable String>'       | []       | 'new ArrayList<>(s)'
+        'List<String>'                       | 'List<? extends @Nullable String>' | []   | 'new ArrayList<>(s)'
         'java.util.Map<String, @Nullable A>' | 'java.util.Map<String, A>'     | ['default java.util.Map<String, A> present(java.util.Map<String, @Nullable A> m) { return new java.util.HashMap<>(); }'] | 'this.present(s)'
         'List<List<@Nullable String>>'       | 'List<List<@Nullable Integer>>' | [CONV]  | 's.stream().map(list -> list.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())).collect(Collectors.toList())'
         'Optional<@Nullable String>'         | 'Optional<Integer>'            | [SAFE]   | 's.map(string -> this.conv(string))'

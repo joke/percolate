@@ -54,24 +54,24 @@ This group does not change the behaviour. The integration tests and the generate
 
 ## 6. Several accessors for one name
 
-- [ ] 6.1 Let `SourcePathDescender` give each value of a segment, and continue from each of them (design D11). Verify with unit specs for two types, for equal types and for a path with three segments.
-- [ ] 6.2 Ask the strategies one time for each source value, and exclude the rivals of an operation that takes over the binding for all of them. Verify with unit specs, and with a compile test for a nullable getter with a non-null field.
-- [ ] 6.3 Verify with compile tests for each scenario of "Each accessor of a path is a source of the binding", and that a mapper with one accessor generates the same code as before.
-- [ ] 6.4 Update `nested-paths.adoc` with a compiled example. Verify that the example spec passes.
+- [x] 6.1 Let `SourcePathDescender` give each value of a segment, and continue from each of them (design D11). Verify with unit specs for two types, for equal types and for a path with three segments.
+- [x] 6.2 Ask the strategies one time for each source value, and exclude the rivals of an operation that takes over the binding for all of them. Verify with unit specs, and with a compile test for a nullable getter with a non-null field.
+- [x] 6.3 Verify with compile tests for each scenario of "Each accessor of a path is a source of the binding", and that a mapper with one accessor generates the same code as before.
+- [x] 6.4 Update `nested-paths.adoc` with a compiled example. Verify that the example spec passes.
 
 ## 7. Parsing with a format
 
-- [ ] 7.1 Offer the parse of `TemporalFormat` and `LegacyTemporalFormat` as a normal conversion (design D12). Verify with compile tests for each scenario of `temporal-conversion`, and that only `reactor-blocking` uses `ofPartial`.
-- [ ] 7.2 Update `temporal-mapping.adoc` if it names the rule for a partial operation. Verify that the example specs pass.
+- [x] 7.1 Offer the parse of `TemporalFormat` and `LegacyTemporalFormat` as a normal conversion (design D12). Verify with compile tests for each scenario of `temporal-conversion`, and that only `reactor-blocking` uses `ofPartial`.
+- [x] 7.2 Update `temporal-mapping.adoc` if it names the rule for a partial operation. Verify that the example specs pass.
 
 ## 8. Full verification
 
-- [ ] 8.1 Complete the migration page: each new compile error with its replacement, the containers that are copied and the class of each copy, a method with a general parameter such as `Object`, and the SPI for authors of strategies. Verify that each replacement is a compiled example.
-- [ ] 8.2 Correct the Purpose paragraph of the main spec `nullability`, which says that a strategy asks its demand, because a delta cannot change it. Verify with a search for `nullnessOf`, `elementNullness` and `DeclaredSource` in `openspec/specs`, `docs`, `*/src/docs` and `*/src/main`.
-- [ ] 8.3 Verify that a test exists for each scenario of each delta, and list the tests in the commit message.
-- [ ] 8.4 Check the plan of `add-using-method` against the new SPI, and record the differences in its design.md.
-- [ ] 8.5 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 8.6 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer that names the removed parts of the SPI, the copy of each container and each new compile error.
+- [x] 8.1 Complete the migration page: each new compile error with its replacement, the containers that are copied and the class of each copy, a method with a general parameter such as `Object`, and the SPI for authors of strategies. Verify that each replacement is a compiled example.
+- [x] 8.2 Correct the Purpose paragraph of the main spec `nullability`, which says that a strategy asks its demand, because a delta cannot change it. Verify with a search for `nullnessOf`, `elementNullness` and `DeclaredSource` in `openspec/specs`, `docs`, `*/src/docs` and `*/src/main`.
+- [x] 8.3 Verify that a test exists for each scenario of each delta, and list the tests in the commit message.
+- [x] 8.4 Check the plan of `add-using-method` against the new SPI, and record the differences in its design.md.
+- [x] 8.5 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 8.6 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer that names the removed parts of the SPI, the copy of each container and each new compile error.
 
 ## Workflow follow-up
 

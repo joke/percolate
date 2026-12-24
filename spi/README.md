@@ -21,14 +21,20 @@ order in which strategies are asked has no effect, and two equal routes are a co
 
 ## Nullness
 
-`Nullability` has two values: `NON_NULL` and `NULLABLE`. The processor decides what code without null marking means
-(`percolate.nullness.default`), so a strategy never sees a third state. A strategy declares it for each port and for its
-result. The engine connects a value to a port, and a result to a demand, only if `Nullability.fits` accepts it: only
-`NULLABLE` for `NON_NULL` does not fit.
+A `TypeUse` is a type with its nullness, and with a `TypeUse` for each type argument or array component. `Nullability`
+has two values: `NON_NULL` and `NULLABLE`. The processor decides what code without null marking means
+(`percolate.nullness.default`), so a strategy never sees a third state. A strategy declares a `TypeUse` for each port and
+for its result. The engine connects a value to a port only if `ResolveCtx.fits` accepts it, and a result to a demand only
+if `ResolveCtx.isAssignable` accepts it. `NULLABLE` does not fit `NON_NULL`, and type arguments must have the same
+nullness.
 
+- Read a type at the element that declares it, with `ResolveCtx.typeUse(type, declaration)`.
+- The source can be a subtype of the type that you need. `ResolveCtx.asSuper` reads it as its supertype, and `Widening`
+  gives the additional weight.
+- If the content of your container is never null, declare its type with a service `NonNullContent`.
 - Declare a result that can be null as `NULLABLE`. Do not generate a check that throws.
-- `ProduceDemand.source()` gives the type and the nullness of the one source of the demand. Use it to decide what to
-  offer. The engine still connects each port.
+- `ProduceDemand.source()` gives the `TypeUse` of the one source of the demand. Use it to decide what to offer. The
+  engine still connects each port.
 - An `Accessor` needs no code for a nullable parent. The base reads the member only if the parent is present.
 - To convert a value only if it is present, offer an operation with `ChildScopeSpec.withOwnerBinding`. Its content has the
   bindings of the target, and its element is the value that is present.

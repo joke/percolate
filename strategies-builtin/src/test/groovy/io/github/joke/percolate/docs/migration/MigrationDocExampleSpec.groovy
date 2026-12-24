@@ -5,8 +5,8 @@ import spock.lang.Tag
 
 /**
  * Backs the migration page: each method of {@code AccountMapper} restores a behaviour from before 2.0.0, and
- * {@code ProfileMapper} shows the solutions for code without null marking. Both are real source compiled by the ordinary
- * {@code compileTestJava} task through the real starter — no compile-testing.
+ * {@code ProfileMapper} shows the solutions for code without null marking, and {@code OrderMapper} those for containers.
+ * All are real source compiled by the ordinary {@code compileTestJava} task through the real starter.
  */
 @Tag('integration')
 class MigrationDocExampleSpec extends Specification {
@@ -49,6 +49,27 @@ class MigrationDocExampleSpec extends Specification {
             it.title.text == ''
             it.website == null
             it.aliases == ['ada', null]
+        }
+    }
+
+    def 'each method for a container replaces the rule of percolate'() {
+        def codes = [new Code()]
+        OrderMapper orders = new OrderMapperImpl()
+
+        when:
+        def order = orders.map(
+                new OrderForm(['a', null], [[1], null, [2]], [apple: 1, pear: null], codes, Optional.of('ada')))
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(order) {
+            notes == ['a']
+            quantities == [1, 2]
+            prices == [apple: 1]
+            it.codes.is(codes)
+            customer == 'ada'
         }
     }
 
