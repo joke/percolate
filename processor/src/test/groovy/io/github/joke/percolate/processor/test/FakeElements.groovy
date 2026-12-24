@@ -157,8 +157,9 @@ class FakeElements {
         }
 
         @Override
+        // A fake element is in no class.
         Element getEnclosingElement() {
-            throw new UnsupportedOperationException()
+            null
         }
 
         @Override
