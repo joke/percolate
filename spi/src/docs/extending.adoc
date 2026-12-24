@@ -72,8 +72,11 @@ Each operation declares the nullness of its result, and the engine honours it. A
 applies the default. Thus a strategy declares what it really returns and never writes a guard itself.
 
 An operation that maps the elements of a container also declares the nullness of the target element. Read it from
-`ProduceDemand.elementNullness(elementType)`: it is `NULLABLE` for `List<@Nullable B>`, `NON_NULL` for a `List<B>` in
-null-marked code, and `UNKNOWN` without a marking.
+`ProduceDemand.elementNullness(elementType)`: it is `NULLABLE` for `List<@Nullable B>` and `NON_NULL` for a `List<B>`
+in null-marked code. Without null marking, the compiler option `percolate.nullness.default` decides.
+
+`Nullability` has only these two constants. A strategy never sees an unspecified nullness, and it never reads an
+annotation: it asks `nullnessOf` or `elementNullness`.
 
 === Refusing with a reason
 
