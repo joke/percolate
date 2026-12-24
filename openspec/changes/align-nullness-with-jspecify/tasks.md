@@ -24,8 +24,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. Find hidden annotations
 
-- [ ] 3.1 Add the probe to the `annotations` module (design D4), and a component that asks it one time for each compilation. Verify with a unit spec for a visible and for a missing annotation.
-- [ ] 3.2 Add the search in a class file (design D5). Verify with unit specs for a class with the annotation, a class without it, a nested class, a class in a named module, a missing class file, a class of the JDK, and an annotation that is not permitted on types. **Stop and ask if the lookup needs a different rule than design D5.**
+- [x] 3.1 Add the probe to the `annotations` module (design D4), and a component that asks it one time for each compilation. Verify with a unit spec for a visible and for a missing annotation.
+- [x] 3.2 Add the search in a class file (design D5). Verify with unit specs for a class with the annotation, a class without it, a nested class, a class in a named module, a missing class file, a class of the JDK, and an annotation that is not permitted on types. **Stop and ask if the lookup needs a different rule than design D5.**
 - [ ] 3.3 Let `ExpandStage` record the classes that the resolver reads, and put their names into the `MapperContext` (design D6). Verify with a unit spec that the graph and the strategies do not get a new type or method.
 - [ ] 3.4 Let `MapperStep` check the recorded classes at the end of a round, and pass the root types of the round to it from `PercolateProcessor`. Verify with unit specs for a class from source, a class from a previous round, a nested class from source, a compiled class, and a deferred mapper.
 
