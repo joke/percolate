@@ -135,6 +135,20 @@ Time of all stages in ms, new JVM, median of three runs:
 
 The columns come from different runs of the measurement, so small differences have no meaning.
 
+### Final implementation
+
+The same mappers with the finished change, against `main`. JDK 21, new JVM, median of three runs. The time is the time in `process` of the annotation processor, so it also contains the few steps around the stages. The operations are the boxes in the `full` debug output.
+
+| Mapper | Operations, `main` | Operations, this change | ms, `main` | ms, this change |
+|---|---|---|---|---|
+| one list, same nesting in the target | 85 | 79 | 305 | 202 |
+| two nested lists, same nesting in the target | 493 | 218 | 663 | 243 |
+| three nested lists, same nesting in the target | 3256 | 433 | 2116 | 302 |
+| four nested lists to `Set<String>` | 6780 | 322 | 3952 | 250 |
+| `TeamMapper` | 699 | 458 | 885 | 359 |
+
+The generated code of these five mappers is the same, byte for byte.
+
 ## Risks / Trade-offs
 
 - [The order of the identifiers changes, because a scope has a new text. The order has an effect on names in the generated code] → The examined mappers had the same code. The integration tests compare the code of more mappers.
