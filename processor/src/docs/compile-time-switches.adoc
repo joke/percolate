@@ -35,9 +35,18 @@ and `percolate.component.model` decides how a DI framework sees the mapper. This
 | Declares the generated `<Mapper>Impl` class `final`. **Changed default**: previously the generated class
   was unconditionally `final`; it is now `final` only when this option is set.
 
-| `percolate.nullable.annotations`
+| `percolate.nullness.annotations.nullable`
 | _(none)_
-| A comma-separated list of additional `@Nullable` annotation FQNs to recognise, alongside JSpecify's own.
+| A comma-separated list of additional annotations for "nullable", alongside JSpecify's `@Nullable`.
+
+| `percolate.nullness.annotations.nonnull`
+| _(none)_
+| A comma-separated list of additional annotations for "non-null", alongside JSpecify's `@NonNull`.
+
+| `percolate.nullness.default`
+| `nonnull`
+| `nonnull` or `nullable`: the nullness of a type that has no annotation and no mark. See
+  xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking].
 
 | `percolate.debug.graphs`
 | `false`
@@ -169,7 +178,7 @@ With the option on, the generated class is declared `final`, matching the old un
 include::example$switches/classes-final-on/ProductMapperImpl.java[]
 ----
 
-== `percolate.nullable.annotations`
+== `percolate.nullness.annotations.nullable`
 
 [source,java]
 ----
@@ -190,7 +199,7 @@ so `toTrackingCode` can get `null`:
 include::example$switches/nullable-unregistered/NullableMapperImpl.java[tag=map,indent=0]
 ----
 
-Passed as `-Apercolate.nullable.annotations=examples.switches.CustomNullable`, percolate treats it exactly
+Passed as `-Apercolate.nullness.annotations.nullable=examples.switches.CustomNullable`, percolate treats it exactly
 like a JSpecify `@Nullable` (see xref:defaults-and-nullness.adoc[Defaults & nullness]) and calls the method only
 for a value that is present:
 
@@ -199,7 +208,57 @@ for a value that is present:
 include::example$switches/nullable-registered/NullableMapperImpl.java[tag=map,indent=0]
 ----
 
-Registering an annotation is additive — JSpecify's own `@Nullable` keeps working alongside it.
+Registering an annotation is additive: JSpecify's own `@Nullable` keeps working alongside it.
+
+An additional annotation can be permitted on a type, on a method, on a field and on a parameter. An annotation on a
+method, a field or a parameter describes the value itself and not its elements. Thus an older `@Nullable List<String>`
+is a list that can be `null`, with elements that follow the other rules.
+
+Annotations that mark a whole package or class as non-null are not supported. Use `@NullMarked`.
+
+== `percolate.nullness.annotations.nonnull`
+
+This option is for an annotation that says "non-null". It has an effect where the nullness would be nullable without
+it, for example in xref:defaults-and-nullness.adoc#_code_without_null_marking[code without null marking] with
+`percolate.nullness.default=nullable`.
+
+[source,java]
+----
+include::example$switches/LegacyNonNull.java[tag=annotation]
+----
+
+[source,java]
+----
+include::example$switches/LegacyMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$switches/LegacyMapper.java[tag=model]
+----
+
+Both mappers are compiled with `-Apercolate.nullness.default=nullable`. Left unregistered, the annotation has no
+effect, and `map` accepts `null`:
+
+[source,java]
+----
+include::example$switches/nonnull-unregistered/LegacyMapperImpl.java[tag=map,indent=0]
+----
+
+Passed as `-Apercolate.nullness.annotations.nonnull=examples.switches.LegacyNonNull`, the parameter, the result and
+the property are non-null:
+
+[source,java]
+----
+include::example$switches/nonnull-registered/LegacyMapperImpl.java[tag=map,indent=0]
+----
+
+== `percolate.nullness.default`
+
+A type without an annotation and without `@NullMarked` is non-null (`nonnull`, the default) or nullable
+(`nullable`). Upper and lower case are equal, and an unknown value is equal to `nonnull`. See
+xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking] for the generated code of both
+values.
 
 == `percolate.debug.graphs`
 
@@ -336,7 +395,7 @@ Two conditions are compile errors, and no mapper source is written:
 
 * xref:dependency-injection.adoc[Dependency injection] — the models `percolate.component.model` selects.
 
-* xref:defaults-and-nullness.adoc[Defaults & nullness] — the crossing `percolate.nullable.annotations` extends.
+* xref:defaults-and-nullness.adoc[Defaults & nullness] — the rules that the `percolate.nullness.*` options change.
 * xref:temporal-mapping.adoc[Temporal mapping] — the zone bridge `percolate.time.zone` configures.
 * xref:enum-mapping.adoc[Enum mapping] — the switch form `percolate.switch.style` configures.
 * xref:builder-assembly.adoc[Builder assembly] — one of the forms `percolate.construction.preference` ranks.

@@ -25,6 +25,8 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
     private static final JavaFileObject PRODUCT_MAPPER = forResource('examples/switches/ProductMapper.java')
     private static final JavaFileObject NULLABLE_MAPPER = forResource('examples/switches/NullableMapper.java')
     private static final JavaFileObject CUSTOM_NULLABLE = forResource('examples/switches/CustomNullable.java')
+    private static final JavaFileObject LEGACY_MAPPER = forResource('examples/switches/LegacyMapper.java')
+    private static final JavaFileObject LEGACY_NON_NULL = forResource('examples/switches/LegacyNonNull.java')
     private static final JavaFileObject ZONED_MAPPER = forResource('examples/switches/ZonedMapper.java')
     private static final JavaFileObject ENUM_SWITCH_MAPPER = forResource('examples/switches/EnumSwitchMapper.java')
 
@@ -163,12 +165,14 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         materialise('parameters-final-on/ProductMapperImpl.java', onContent)
     }
 
-    def 'percolate.nullable.annotations registers a third-party @Nullable as a nullness marker'() {
+    def 'percolate.nullness.annotations.nullable registers an older @Nullable that is permitted only on members'() {
         when:
         Compilation unregistered = PercolateCompiler.compileWith(
                 ['-Apercolate.docTags=true'], NULLABLE_MAPPER, CUSTOM_NULLABLE)
         Compilation registered = PercolateCompiler.compileWith(
-                ['-Apercolate.docTags=true', '-Apercolate.nullable.annotations=examples.switches.CustomNullable'],
+                [
+                        '-Apercolate.docTags=true',
+                        '-Apercolate.nullness.annotations.nullable=examples.switches.CustomNullable'],
                 NULLABLE_MAPPER, CUSTOM_NULLABLE)
 
         def unregisteredContent = sourceOf(unregistered, 'examples.switches.NullableMapperImpl')
@@ -186,6 +190,32 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         and:
         materialise('nullable-unregistered/NullableMapperImpl.java', unregisteredContent)
         materialise('nullable-registered/NullableMapperImpl.java', registeredContent)
+    }
+
+    def 'percolate.nullness.annotations.nonnull registers an older non-null annotation'() {
+        def options = ['-Apercolate.docTags=true', '-Apercolate.nullness.default=nullable']
+
+        when:
+        Compilation unregistered = PercolateCompiler.compileWith(options, LEGACY_MAPPER, LEGACY_NON_NULL)
+        Compilation registered = PercolateCompiler.compileWith(
+                options + '-Apercolate.nullness.annotations.nonnull=examples.switches.LegacyNonNull',
+                LEGACY_MAPPER, LEGACY_NON_NULL)
+
+        def unregisteredContent = sourceOf(unregistered, 'examples.switches.LegacyMapperImpl')
+        def registeredContent = sourceOf(registered, 'examples.switches.LegacyMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        unregistered.errors().empty
+        registered.errors().empty
+        unregisteredContent.contains('Optional.ofNullable(order)')
+        !registeredContent.contains('Optional')
+
+        and:
+        materialise('nonnull-unregistered/LegacyMapperImpl.java', unregisteredContent)
+        materialise('nonnull-registered/LegacyMapperImpl.java', registeredContent)
     }
 
     def 'percolate.debug.graphs writes one GraphViz .dot file per method scope'() {
