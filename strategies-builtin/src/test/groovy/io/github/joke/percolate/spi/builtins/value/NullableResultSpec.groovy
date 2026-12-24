@@ -211,7 +211,7 @@ class NullableResultSpec extends Specification {
         generated(compilation).contains('.map(')
     }
 
-    def 'a list in code without null marking is mapped without a filter'() {
+    def 'a list in code without null marking is mapped without a filter, if unspecified means nullable'() {
         def unmarked = PercolateCompiler.source(
                 'examples.Plain',
                 'package examples;',
@@ -232,14 +232,15 @@ class NullableResultSpec extends Specification {
                 '}')
 
         when:
-        Compilation compilation = PercolateCompiler.compile(TYPES, unmarked, plain)
+        Compilation compilation = PercolateCompiler.compileWith(
+                ['-Apercolate.nullness.default=nullable'], TYPES, unmarked, plain)
 
         then:
         0 * _
 
         expect:
         compilation.errors().empty
-        !generated(compilation).contains('ofNullable')
+        !generated(compilation).contains('filter')
     }
 
     def 'an Optional source with a default renders only orElse'() {
