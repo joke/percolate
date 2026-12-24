@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
@@ -8,6 +9,7 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.Element
+import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
@@ -83,5 +85,67 @@ class CompileResolveCtxSpec extends Specification {
 
         expect:
         answer.is(use)
+    }
+
+    def 'a value fits if its type is the same and its nullness fits: #expected'() {
+        TypeMirror type = Mock()
+        TypeMirror demandedType = Mock()
+
+        when:
+        def answer = ctx.fits(new TypeUse(type, nullness, []), TypeUse.nonNull(demandedType))
+
+        then:
+        1 * types.isSameType(type, demandedType) >> same
+        0 * _
+
+        expect:
+        answer == expected
+
+        where:
+        nullness             | same  | expected
+        Nullability.NON_NULL | true  | true
+        Nullability.NULLABLE | true  | false
+        Nullability.NON_NULL | false | false
+    }
+
+    def 'a value is assignable if Java assigns its type and its nullness fits: #expected'() {
+        TypeMirror type = Mock()
+        TypeMirror demandedType = Mock()
+
+        when:
+        def answer = ctx.isAssignable(new TypeUse(type, nullness, []), TypeUse.nonNull(demandedType))
+
+        then:
+        1 * types.isAssignable(type, demandedType) >> assignable
+        0 * _
+
+        expect:
+        answer == expected
+
+        where:
+        nullness             | assignable | expected
+        Nullability.NON_NULL | true       | true
+        Nullability.NULLABLE | true       | false
+        Nullability.NON_NULL | false      | false
+    }
+
+    def 'asSuper gives the use itself for its own class'() {
+        TypeMirror type = Mock()
+        TypeMirror erased = Mock()
+        TypeElement element = Mock()
+        def use = TypeUse.nullable(type)
+
+        when:
+        def answer = ctx.asSuper(use, element)
+
+        then:
+        1 * element.asType() >> type
+        2 * types.erasure(type) >> erased
+        1 * types.isSubtype(erased, erased) >> true
+        1 * types.asElement(type) >> element
+        0 * _
+
+        expect:
+        answer.get().is(use)
     }
 }

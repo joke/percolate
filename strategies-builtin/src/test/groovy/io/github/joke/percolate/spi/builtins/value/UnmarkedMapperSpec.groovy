@@ -119,7 +119,8 @@ class UnmarkedMapperSpec extends Specification {
             }'''
         'a list of Optionals'    | ['List<String> map(List<Optional<String>> source);']      | '''\
             public List<String> map(List<Optional<String>> source) {
-              return Optional.ofNullable(source).map(list -> list.stream().map(optional -> optional
+              return Optional.ofNullable(source).map(list -> list.stream()
+                  .map(optional -> Optional.ofNullable(optional).map(optional_ -> optional_.orElse(null))
                   .orElse(null)).collect(Collectors.toList())).orElse(null);
             }'''
         'a nullable conversion'  |

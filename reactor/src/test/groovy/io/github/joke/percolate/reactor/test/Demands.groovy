@@ -16,7 +16,8 @@ final class Demands {
     }
 
     /** A bare demand asking for {@code target}, no directive, no declared children, with an optional source and words. */
-    static ProduceDemand demanding(final TypeUse demanded, final TypeUse source = null, final String words = null) {
+    static ProduceDemand demanding(final TypeUse demanded, final TypeUse source = null, final String words = null,
+                                    final boolean element = false) {
         new ProduceDemand() {
             TypeUse target() { demanded }
 
@@ -27,6 +28,8 @@ final class Demands {
             Set<String> declaredChildren() { [] as Set }
 
             Optional<String> declaredTarget() { Optional.ofNullable(words) }
+
+            boolean isElement() { element }
         }
     }
 }

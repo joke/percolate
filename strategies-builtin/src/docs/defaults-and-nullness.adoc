@@ -62,7 +62,56 @@ include::example$nullness/ShipmentMapperImpl.java[tag=map,indent=0]
 
 If a method with a non-null result can also do the conversion, percolate calls that method.
 
-=== Elements
+[#_elements]
+== Elements
+
+The rules for one value also apply to each element of a container. `answers` is a `List<@Nullable Answer>` and `scores`
+is a `List<@Nullable Score>`. For `comments` and `rooms`, only the source permits `null`:
+
+[source,java]
+----
+include::example$nullness/SurveyMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$nullness/SurveyMapperImpl.java[tag=map,indent=0]
+----
+
+* A `null` answer passes `toScore` and stays in the list as `null`.
+* Without `written` and `known`, the mapper does not compile, because percolate never leaves out an element:
+
+[source,text]
+----
+the source of the target 'comments' in map(…) has the type java.util.List<@Nullable java.lang.String>, but the target has
+the type java.util.List<java.lang.String>. Declare the same nullness, or add a method that converts it
+----
+
+[cols="2,2,3"]
+|===
+| Source | Target | Result
+
+| `List<@Nullable A>`
+| `List<@Nullable B>`
+| `null` stays `null`
+
+| `List<@Nullable A>`
+| `List<B>`
+| a **compile error**, or a call of a method that accepts a `@Nullable A`
+
+| `List<A>`
+| `List<@Nullable A>`
+| a copy of the list
+
+| `List<@Nullable List<A>>`
+| `List<A>`
+| a **compile error**, because the elements of a `null` list would disappear
+|===
+
+The nullness of each type argument must be equal at each depth, also for a type that is not a container. A
+`Comparator<@Nullable A>` is thus no source for a `Comparator<A>`. Write a method for such a type.
+
+=== The result of an element conversion
 
 For an element of a container, the element type decides what happens to a `null` result:
 
@@ -142,7 +191,8 @@ An element of a container without an annotation is then nullable too. This has t
 
 * The result of a conversion method without a mark can be `null`. The method thus cannot feed the content of a `Flux` or
   a `Mono`, which is never `null`. Put `@NonNull` on the result, or `@NullMarked` on the class of the method.
-* A conversion of a `T` to a `List<T>` or a `Set<T>` is ambiguous. Add a method that does the conversion.
+* A list of lists cannot become one list, because an inner list can be `null`. Put `@NonNull` on the inner list, or add
+  a method that does the conversion.
 
 == Compiled classes with hidden annotations
 

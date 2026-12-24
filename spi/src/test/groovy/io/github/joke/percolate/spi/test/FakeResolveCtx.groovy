@@ -72,6 +72,21 @@ class FakeResolveCtx implements ResolveCtx {
         throw new UnsupportedOperationException('FakeResolveCtx reads no declaration')
     }
 
+    @Override
+    boolean fits(final TypeUse value, final TypeUse demanded) {
+        value == demanded
+    }
+
+    @Override
+    boolean isAssignable(final TypeUse value, final TypeUse demanded) {
+        value == demanded
+    }
+
+    @Override
+    Optional<TypeUse> asSuper(final TypeUse use, final TypeElement supertype) {
+        Optional.empty()
+    }
+
     /** Registers the raw processor-option value the fake reports from {@link #option(String)}. */
     void option(final String key, final String value) {
         optionFacts[key] = value
@@ -165,14 +180,6 @@ class FakeResolveCtx implements ResolveCtx {
             throw new IllegalArgumentException("Not a declared type: ${type}")
         }
         ((FakeType) type).typeArgs().size()
-    }
-
-    @Override
-    TypeMirror arrayComponent(final TypeMirror type) {
-        if (!isArray(type)) {
-            throw new IllegalArgumentException("Not an array type: ${type}")
-        }
-        ((FakeType) type).componentType()
     }
 
     @Override

@@ -193,29 +193,6 @@ class ResolveCtxSpec extends Specification {
         error.message == "Index 5 out of bounds for type arguments of ${listOfString}"
     }
 
-    def 'arrayComponent reads the element type of an array'() {
-        when:
-        def component = ctx.arrayComponent(stringArray)
-
-        then:
-        0 * _
-
-        expect:
-        ctx.isSameType(component, STRING)
-    }
-
-    def 'arrayComponent throws on a non-array type, naming the offending type'() {
-        when:
-        ctx.arrayComponent(STRING)
-
-        then:
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not an array type: ${STRING}"
-    }
-
     def 'declaredType/arrayType construct a concrete type over an element/component'() {
         when:
         def declared = ctx.declaredType(listElement, STRING)

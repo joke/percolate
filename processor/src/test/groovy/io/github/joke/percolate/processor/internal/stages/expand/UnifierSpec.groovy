@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.PortType
@@ -50,7 +51,7 @@ class UnifierSpec extends Specification {
         def result = unifier.unify(PortType.concrete(TypeUse.nonNull(concreteType)), source, [:], 32, [])
 
         then:
-        1 * ctx.isSameType(concreteType, sourceType) >> true
+        1 * ctx.fits(source, TypeUse.nonNull(concreteType)) >> true
         0 * _
 
         expect:
@@ -99,16 +100,16 @@ class UnifierSpec extends Specification {
         verdict << [true, false]
     }
 
-    // ---- unify: Concrete template matches by isSameType, ignoring bindings ---------------------------------
+    // ---- unify: Concrete template matches a source that fits, ignoring bindings ---------------------------------
 
-    def 'unify a Concrete template checks isSameType against the source'() {
+    def 'unify a Concrete template asks if the source fits'() {
         Unifier unifier = new Unifier(ctx)
 
         when:
         def result = unifier.unify(PortType.concrete(TypeUse.nonNull(concreteType)), source, [:], 0, [])
 
         then:
-        1 * ctx.isSameType(concreteType, sourceType) >> same
+        1 * ctx.fits(source, TypeUse.nonNull(concreteType)) >> same
         0 * _
 
         expect:
@@ -151,23 +152,25 @@ class UnifierSpec extends Specification {
         bindings[3].is(source)
     }
 
-    def 'bindVariable re-checks an existing binding by isSameType'() {
+    def 'bindVariable accepts a second source only with the same type and nullness: #what'() {
         Unifier unifier = new Unifier(ctx)
-        def bindings = [1: TypeUse.nonNull(concreteType)]
+        def person = FakeType.declared('Person')
 
         when:
-        def result = unifier.bindVariable(PortType.variable(1), source, bindings, [])
+        def result = unifier.bindVariable(PortType.variable(1), TypeUse.nonNull(person), [1: existing], [])
 
         then:
-        1 * ctx.isDeclared(sourceType) >> true
-        1 * ctx.isSameType(concreteType, sourceType) >> consistent
+        1 * ctx.isDeclared(person) >> true
         0 * _
 
         expect:
         result == consistent
 
         where:
-        consistent << [true, false]
+        what              | existing                                       | consistent
+        'equal'           | TypeUse.nonNull(FakeType.declared('Person'))   | true
+        'other nullness'  | TypeUse.nullable(FakeType.declared('Person'))  | false
+        'other type'      | TypeUse.nonNull(FakeType.declared('Employee')) | false
     }
 
     // ---- bindVariable: an unbound Var carries no Bound, so binding proceeds untouched -----------------------

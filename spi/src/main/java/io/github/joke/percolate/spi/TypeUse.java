@@ -83,6 +83,43 @@ public class TypeUse {
         return arguments.isEmpty() ? leafName() + mark() : composedName();
     }
 
+    /**
+     * The type as an author writes it in null-marked code, for the text of an error:
+     * {@code java.util.List<@Nullable java.lang.String>}.
+     */
+    public String text() {
+        if (type instanceof ArrayType) {
+            return arrayText();
+        }
+        return type instanceof WildcardType ? wildcardText((WildcardType) type) : annotation() + plainText();
+    }
+
+    @VisibleForTesting
+    String arrayText() {
+        return argument(0).text() + (isNullable() ? " @Nullable []" : "[]");
+    }
+
+    @VisibleForTesting
+    String annotation() {
+        return isNullable() ? "@Nullable " : "";
+    }
+
+    /** The text of a type that is no array and no wildcard, without its own nullness. */
+    @VisibleForTesting
+    String plainText() {
+        return arguments.isEmpty()
+                ? leafName()
+                : declaredName() + arguments.stream().map(TypeUse::text).collect(joining(", ", "<", ">"));
+    }
+
+    /** A wildcard has only the nullness of its bound. */
+    @VisibleForTesting
+    String wildcardText(final WildcardType wildcard) {
+        return arguments.isEmpty()
+                ? "?"
+                : wildcardPrefix(wildcard) + argument(0).text();
+    }
+
     /** The name of a type with parts. */
     @VisibleForTesting
     String composedName() {
@@ -90,15 +127,15 @@ public class TypeUse {
             return argument(0) + "[]" + mark();
         }
         return type instanceof WildcardType
-                ? wildcardName((WildcardType) type) + mark()
+                ? wildcardPrefix((WildcardType) type) + argument(0) + mark()
                 : declaredName()
                         + mark()
                         + arguments.stream().map(TypeUse::toString).collect(joining(",", "<", ">"));
     }
 
     @VisibleForTesting
-    String wildcardName(final WildcardType wildcard) {
-        return (wildcard.getExtendsBound() == null ? "? super " : "? extends ") + argument(0);
+    String wildcardPrefix(final WildcardType wildcard) {
+        return wildcard.getExtendsBound() == null ? "? super " : "? extends ";
     }
 
     @VisibleForTesting

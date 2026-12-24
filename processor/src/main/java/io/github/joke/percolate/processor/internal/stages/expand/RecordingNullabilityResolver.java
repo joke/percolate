@@ -2,8 +2,10 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Objects;
+import java.util.Optional;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -29,5 +31,10 @@ final class RecordingNullabilityResolver implements NullabilityResolver {
                 .ifPresent(declaring ->
                         context.readClass(declaring.getQualifiedName().toString()));
         return resolver.resolve(type, scope);
+    }
+
+    @Override
+    public Optional<Nullability> annotatedNullness(final TypeMirror type) {
+        return resolver.annotatedNullness(type);
     }
 }

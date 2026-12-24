@@ -5,7 +5,6 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
@@ -54,6 +53,25 @@ public interface ResolveCtx {
      * strategy gets a nullness that it does not declare itself.
      */
     TypeUse typeUse(TypeMirror type, Element declaration);
+
+    /**
+     * Whether {@code value} can be used where {@code demanded} is needed. Both the types and the nullness must fit. The
+     * nullness of each type argument and of the component of an array must be equal, because the receiver can also add
+     * an element.
+     */
+    boolean fits(TypeUse value, TypeUse demanded);
+
+    /**
+     * Like {@link #fits}, but for the result or the argument of a call: it also accepts what Java converts there, such
+     * as an {@code int} for an {@code Integer}.
+     */
+    boolean isAssignable(TypeUse value, TypeUse demanded);
+
+    /**
+     * {@code use} as the use of its supertype {@code supertype}, with the nullness of each type argument:
+     * {@code ArrayList<@Nullable A>} is a {@code List<@Nullable A>}. Empty if it is no subtype.
+     */
+    Optional<TypeUse> asSuper(TypeUse use, TypeElement supertype);
 
     // ---- type algebra --------------------------------------------------------------------------------------
 
@@ -115,14 +133,6 @@ public interface ResolveCtx {
             throw new IllegalArgumentException("Not a declared type: " + type);
         }
         return ((DeclaredType) type).getTypeArguments().size();
-    }
-
-    /** The component type of the array type {@code type}. */
-    default TypeMirror arrayComponent(final TypeMirror type) {
-        if (!isArray(type)) {
-            throw new IllegalArgumentException("Not an array type: " + type);
-        }
-        return ((ArrayType) type).getComponentType();
     }
 
     /** The declared type {@code element<args…>}. */

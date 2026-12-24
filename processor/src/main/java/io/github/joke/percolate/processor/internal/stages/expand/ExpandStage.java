@@ -270,7 +270,7 @@ public final class ExpandStage implements Stage {
         // Whether the result of spec fits the demand. If not, the reason is recorded on output.
         @VisibleForTesting
         boolean honoursNullness(final Value output, final OperationSpec spec, final List<PortBinding> ports) {
-            final var fits = spec.getOutput().getNullness().fits(output.getUse().getNullness());
+            final var fits = resolveCtx.isAssignable(spec.getOutput(), output.getUse());
             if (!fits) {
                 output.addInadmissible(nullableResult.refusalFor(output, spec, ports));
             }

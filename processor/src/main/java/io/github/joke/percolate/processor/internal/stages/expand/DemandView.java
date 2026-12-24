@@ -21,6 +21,7 @@ final class DemandView implements ProduceDemand {
     private final Optional<Directive> directive;
     private final Set<String> declaredChildren;
     private final Optional<String> declaredTarget;
+    private final boolean element;
 
     @Override
     public TypeUse target() {
@@ -45,5 +46,10 @@ final class DemandView implements ProduceDemand {
     @Override
     public Optional<String> declaredTarget() {
         return declaredTarget;
+    }
+
+    @Override
+    public boolean isElement() {
+        return element;
     }
 }

@@ -51,6 +51,11 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
                 arguments(type, writtenType(scope), Optional.empty(), scope));
     }
 
+    @Override
+    public Optional<Nullability> annotatedNullness(final TypeMirror type) {
+        return annotatedNullness(List.of(type));
+    }
+
     // content is the nullness that the type around this one declares for its content.
     @VisibleForTesting
     Nullability nullness(

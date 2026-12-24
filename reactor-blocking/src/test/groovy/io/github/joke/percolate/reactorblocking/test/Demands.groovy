@@ -27,6 +27,8 @@ final class Demands {
             Set<String> declaredChildren() { [] as Set }
 
             Optional<String> declaredTarget() { Optional.empty() }
+
+            boolean isElement() { false }
         }
     }
 }

@@ -144,7 +144,7 @@ A prototype with these rules ran all integration tests of `strategies-builtin` a
 
 `List<String>` to `List<@Nullable String>` needs a step from `Stream<String>` to `Stream<@Nullable String>`. For Java these are the same type, and a stream is used only one time, so no code is necessary.
 
-`StreamMap` offers this step for a stream with nullable elements. It has the weight `TIE_BREAK` and renders its input:
+`StreamMap` offers this step for a stream with nullable elements. It has the weight `2 * TIE_BREAK`, because with one `TIE_BREAK` it has the same cost as the `Stream.of` of D8. It renders its input:
 
 ```mermaid
 flowchart LR
@@ -177,13 +177,13 @@ Two texts change:
 - The error for an element does not name `defaultValue`, because a default applies only to a binding. It names a `@Nullable` element and a method that accepts `null`.
 - If a source and a target differ only in the nullness of a type argument, `NullnessCrossing` records a refusal that names both types and proposes a method. Without it, the error for a `Map` is the generic one.
 
-### D7: `flatMap` refuses a nullable element
+### D7: An element never becomes an empty stream
 
-The type variable of `flatMap` gets a bound that refuses a nullable match. The bound is an existing part of the SPI. It receives a `TypeUse` now.
+`StreamOf` and `JustOrEmpty` make no empty stream and no empty `Mono` for an element of a container. `ProduceDemand.isElement()` tells them that the demand is for an element. The engine already knows it, because the text of an error needs it (D6).
 
-Without the bound, `Stream.ofNullable` leaves out a `null` element, because it is offered for each nullable source. The user confirmed the error. With `percolate.nullness.default=nullable`, a list of lists without null marking thus does not flatten.
+Without this rule, `Stream.ofNullable` leaves out a `null` element, because it is offered for each nullable source. The user confirmed the error. With `percolate.nullness.default=nullable`, a list of lists without null marking thus does not flatten. A method of the author that accepts a `null` list and gives a stream still works.
 
-**Alternative:** *`Stream.ofNullable` is not offered in an element scope*. Then a method that accepts a `null` list still works. Rejected: a strategy does not know in which scope its demand is.
+**Changed during the implementation.** The plan was a bound for the type variable of `flatMap` that refuses a nullable match. A test showed that this is not sufficient: `List<List<@Nullable String>>` to `List<List<String>>` compiled, and each element became its own inner list, because the map of the outer list used `Stream.ofNullable` for an inner element. The rule of `isElement()` prevents both cases, so the bound is not necessary.
 
 ### D8: `null` gives `null` for one value and a list
 
@@ -230,6 +230,32 @@ An operation that takes over the binding (`graph-expansion`) must exclude the ot
 
 `TemporalFormat` and `LegacyTemporalFormat` offer the parse with `OperationSpec.of`. Only the blocking reads of `reactor-blocking` stay partial. A prototype of 2026-12-23 passed the integration tests of the built-in strategies.
 
+## Measurements
+
+The mappers of `share-element-scopes`, against the commit before this change (`173a0f55`). JDK 21, new JVM, median of three runs. The operations are the boxes in the `full` debug output. The source of the first three mappers is not in the old change, so they were written again: a list of a class with one property.
+
+Without the option:
+
+| Mapper | Operations, before | Operations, this change | ms, before | ms, this change |
+|---|---|---|---|---|
+| one list, same nesting in the target | 55 | 55 | 214 | 224 |
+| two nested lists, same nesting in the target | 180 | 180 | 246 | 276 |
+| three nested lists, same nesting in the target | 381 | 381 | 304 | 305 |
+| four nested lists to `Set<String>` | 322 | 322 | 277 | 273 |
+| `TeamMapper` | 458 | 458 | 340 | 367 |
+
+With `percolate.nullness.default=nullable`:
+
+| Mapper | Operations, before | Operations, this change | ms, before | ms, this change |
+|---|---|---|---|---|
+| one list, same nesting in the target | 118 | 238 | 228 | 280 |
+| two nested lists, same nesting in the target | 396 | 1134 | 302 | 445 |
+| three nested lists, same nesting in the target | 842 | 3616 | 377 | 740 |
+| four nested lists to `Set<String>` | 709 | a compile error (D7) | 348 | 692 |
+| `TeamMapper` | an ambiguity (D8) | a compile error (D7) | 373 | 568 |
+
+The limit of the plan was two times the operations with the option, and nested lists have more. The cause is the rule itself: each level has the nullable element, the scope of the null-safe mapping, and both kinds of stream. The limit was not a reason to stop, because the time stays below one second for three nested lists, and a mapper without the option does not pay for it. A later change can make the graph smaller.
+
 ## Risks / Trade-offs
 
 - [The copy costs time and memory for a large container] → The user accepted it. The later option removes the cost for one binding.
@@ -242,7 +268,6 @@ An operation that takes over the binding (`graph-expansion`) must exclude the ot
 - [A method with a general parameter, such as `String text(Object o)`, now accepts each source. It weighs less than one built-in conversion step] → The rule that a method of the author wins is documented. The migration page names this case.
 - [A parameter such as `Comparator<@Nullable T>` for a `Comparator<T>` is safe, but it is an error] → The user accepted one rule for all types. A method solves it.
 - [The comparison of the body in D9 uses text] → It is in one strategy, and a different result only changes `.map` to `.<T>map`.
-- [The bound of D7 also refuses a method that accepts a `null` list] → The author writes a method for the complete list.
 
 ## Migration Plan
 

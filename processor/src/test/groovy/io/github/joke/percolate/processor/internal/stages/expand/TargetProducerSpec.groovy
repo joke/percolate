@@ -68,10 +68,12 @@ class TargetProducerSpec extends Specification {
                 !directive().present
                 declaredChildren().empty
                 declaredTarget().get() == "the target 'address'"
+                element
             }
         }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.of(source)
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
+        1 * targetNames.isElement(value) >> true
         1 * grounding.ground(spec0, [source]) { it.empty } >> Stream.of(spec0, spec1)
         0 * _
 
@@ -99,6 +101,7 @@ class TargetProducerSpec extends Specification {
         1 * strategy.expand({ it.target().type == valueType }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
+        1 * targetNames.isElement(value) >> true
         1 * grounding.ground(spec0, []) { it.empty } >> { args ->
             args[2].add(Offer.refusal(subject, 'nope'))
             Stream.empty()
@@ -132,6 +135,7 @@ class TargetProducerSpec extends Specification {
         }, resolveCtx) >> Stream.empty()
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
+        1 * targetNames.isElement(value) >> true
         0 * _
     }
 
@@ -156,6 +160,7 @@ class TargetProducerSpec extends Specification {
         1 * strategy.expand({ it.target().type == valueType }, resolveCtx) >> Stream.of(Offer.of(spec))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
+        1 * targetNames.isElement(value) >> true
         1 * grounding.ground(spec, []) { it.empty } >> Stream.of(spec, sameSignature)
         0 * _
 

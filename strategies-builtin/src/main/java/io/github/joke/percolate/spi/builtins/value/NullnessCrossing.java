@@ -61,23 +61,61 @@ public final class NullnessCrossing implements ExpansionStrategy {
         return coalesce(target, coerced.get(), input, ctx).map(Offer::of);
     }
 
-    // Why a source that can be absent does not feed the declared target. An Optional and a Stream can be empty, so they
-    // accept each source.
+    // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness.
     @VisibleForTesting
     Optional<Offer> contradiction(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var type = demand.target().getType();
-        if (demand.target().isNullable() || ctx.isOptional(type) || ctx.isStream(type)) {
-            return Optional.empty();
-        }
-        return demand.source().filter(source -> source.canBeAbsent(ctx)).flatMap(source -> demand.declaredTarget()
-                .map(target -> refusal(none(), message(target, source.isNullable()))));
+        return demand.source().flatMap(source -> demand.declaredTarget()
+                .flatMap(target -> absence(demand, source, target, ctx)
+                        .or(() -> differentParts(source, demand.target(), target, ctx)))
+                .map(message -> refusal(none(), message)));
     }
 
     @VisibleForTesting
-    String message(final String target, final boolean isNullable) {
-        return "the source of " + target + " can be " + (isNullable ? "null" : "empty")
-                + ", but the target is not @Nullable. Make the target @Nullable, declare a defaultValue in @Map, or add a"
-                + " method " + (isNullable ? "that accepts null" : "with an Optional parameter");
+    Optional<String> absence(
+            final ProduceDemand demand, final TypeUse source, final String target, final ResolveCtx ctx) {
+        if (acceptsAbsence(demand.target(), ctx) || !source.canBeAbsent(ctx)) {
+            return Optional.empty();
+        }
+        return Optional.of(message(target, source.isNullable(), demand.isElement()));
+    }
+
+    // An Optional and a Stream can be empty, so they accept each source.
+    @VisibleForTesting
+    boolean acceptsAbsence(final TypeUse target, final ResolveCtx ctx) {
+        return target.isNullable() || ctx.isOptional(target.getType()) || ctx.isStream(target.getType());
+    }
+
+    // The types are equal for Java, and only the nullness of a type argument is different. It is reported if no
+    // element mapping and no method solves the difference.
+    @VisibleForTesting
+    Optional<String> differentParts(
+            final TypeUse source, final TypeUse demanded, final String target, final ResolveCtx ctx) {
+        if (demanded.getArguments().isEmpty()
+                || !ctx.isAssignable(source.getType(), demanded.getType())
+                || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                "the source of " + target + " has the type " + source.text() + ", but the target has the type "
+                        + demanded.text() + ". Declare the same nullness, or add a method that converts it");
+    }
+
+    @VisibleForTesting
+    String message(final String target, final boolean isNullable, final boolean isElement) {
+        return "the source of " + target + " can be " + (isNullable ? "null" : "empty") + ", but the target is not"
+                + " @Nullable. Make the target @Nullable, " + defaultSolution(isElement) + "or add a method "
+                + methodSolution(isNullable);
+    }
+
+    // A default belongs to a binding, so an element has none.
+    @VisibleForTesting
+    String defaultSolution(final boolean isElement) {
+        return isElement ? "" : "declare a defaultValue in @Map, ";
+    }
+
+    @VisibleForTesting
+    String methodSolution(final boolean isNullable) {
+        return isNullable ? "that accepts null" : "with an Optional parameter";
     }
 
     // Both forms that can produce target: from a nullable value and from an Optional<T>.

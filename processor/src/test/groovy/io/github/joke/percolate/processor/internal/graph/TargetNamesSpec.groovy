@@ -125,6 +125,30 @@ class TargetNamesSpec extends Specification {
         declared.get() == "an element of the target 'names' in ${scope.encode()}"
     }
 
+    def 'an element of a container is an element, also as the value of a null-safe mapping in it'() {
+        def element = mapping(target('names'), false)
+
+        when:
+        def elements = [element, mapping(element, true)].collect { names.isElement(it) }
+
+        then:
+        0 * _
+
+        expect:
+        elements == [true, true]
+    }
+
+    def 'a target is no element, also as the value of a null-safe mapping'() {
+        when:
+        def elements = [target('names'), mapping(target('names'), true)].collect { names.isElement(it) }
+
+        then:
+        0 * _
+
+        expect:
+        elements == [false, false]
+    }
+
     private Value target(final String path) {
         graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), TypeUse.nonNull(type))
     }

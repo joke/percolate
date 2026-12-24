@@ -126,6 +126,23 @@ class TypeUseSpec extends Specification {
         'an application of another kind' | nonNull(FakeType.marker(TypeKind.NONE), nonNull(STRING))                        | 'NONE!<java.lang.String!>'
     }
 
+    def 'an error shows #kind as #text'() {
+        expect:
+        use.text() == text
+
+        where:
+        kind                            | use                                                                        | text
+        'a declared type'               | nonNull(STRING)                                                            | 'java.lang.String'
+        'a nullable type'               | nullable(ANNOTATED_STRING)                                                 | '@Nullable java.lang.String'
+        'two type arguments'            | nonNull(mapOf(STRING, STRING), nonNull(STRING), nullable(STRING))          | 'java.util.Map<java.lang.String, @Nullable java.lang.String>'
+        'a nullable type with parts'    | nullable(listOf(listOf(STRING)), nonNull(listOf(STRING), nullable(STRING))) | '@Nullable java.util.List<java.util.List<@Nullable java.lang.String>>'
+        'an array'                      | nonNull(FakeType.array(ANNOTATED_STRING), nullable(ANNOTATED_STRING))      | '@Nullable java.lang.String[]'
+        'a nullable array'              | nullable(FakeType.array(ANNOTATED_STRING), nonNull(ANNOTATED_STRING))      | 'java.lang.String @Nullable []'
+        'a wildcard with a bound'       | nullable(wildcard(ANNOTATED_STRING, null), nullable(ANNOTATED_STRING))     | '? extends @Nullable java.lang.String'
+        'a wildcard with a lower bound' | nullable(wildcard(null, ANNOTATED_STRING), nonNull(ANNOTATED_STRING))      | '? super java.lang.String'
+        'a wildcard without a bound'    | nullable(wildcard(null, null))                                             | '?'
+    }
+
     def 'a class in a generic class keeps the type arguments of the enclosing type'() {
         def inner = standIn(DeclaredType, [
                 asElement       : { -> named('examples.Outer.Inner') },

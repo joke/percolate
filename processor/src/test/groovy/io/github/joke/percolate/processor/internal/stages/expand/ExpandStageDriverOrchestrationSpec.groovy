@@ -15,7 +15,6 @@ import io.github.joke.percolate.spi.BoundPort
 import io.github.joke.percolate.spi.ChildScopeSpec
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Constraint
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
@@ -59,6 +58,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         Codegen codegen = Mock()
         TypeMirror type = Mock()
         def spec = OperationSpec.of('new', codegen, 1, [], TypeUse.nonNull(type))
+        def demanded = TypeUse.nonNull(Mock(TypeMirror))
         def ports = []
         AddValue outputAddValue = Mock()
         Operation landed = Mock()
@@ -68,7 +68,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.use >> TypeUse.nonNull(Mock(TypeMirror))
+        1 * output.use >> demanded
+        1 * resolveCtx.isAssignable(spec.output, demanded) >> true
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
@@ -87,6 +88,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         Value output = Mock()
         Scope scope = Mock()
         def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], TypeUse.nullable(Mock(TypeMirror)))
+        def demanded = TypeUse.nonNull(Mock(TypeMirror))
         def refusal = new Refusal(Subjects.none(), 'can be null')
 
         when:
@@ -99,7 +101,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('addr')) >> []
         1 * targetProducer.constraintsFor(output) >> []
-        1 * output.use >> TypeUse.nonNull(Mock(TypeMirror))
+        1 * output.use >> demanded
+        1 * resolveCtx.isAssignable(spec.output, demanded) >> false
         1 * nullableResult.refusalFor(output, spec, []) >> refusal
         1 * output.addInadmissible(refusal)
         0 * _
@@ -108,26 +111,22 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         result.empty
     }
 
-    def 'a #result result honours a #demanded demand'() {
+    def 'a result that is assignable to the demand honours its nullness'() {
         def driver = driver()
         Value output = Mock()
-        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], new TypeUse(Mock(TypeMirror), result, []))
+        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], TypeUse.nonNull(Mock(TypeMirror)))
+        def demanded = TypeUse.nullable(Mock(TypeMirror))
 
         when:
         def actual = driver.honoursNullness(output, spec, [])
 
         then:
-        1 * output.use >> new TypeUse(Mock(TypeMirror), demanded, [])
+        1 * output.use >> demanded
+        1 * resolveCtx.isAssignable(spec.output, demanded) >> true
         0 * _
 
         expect:
         actual
-
-        where:
-        result               | demanded
-        Nullability.NULLABLE | Nullability.NULLABLE
-        Nullability.NON_NULL | Nullability.NULLABLE
-        Nullability.NON_NULL | Nullability.NON_NULL
     }
 
     def 'land declines when PortBinder cannot bind every port, never consulting admissibility'() {
@@ -352,7 +351,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value, pinned) >> [spec]
-        1 * value.use >> TypeUse.nonNull(type)
+        1 * value.use >> spec.output
+        1 * resolveCtx.isAssignable(spec.output, spec.output) >> true
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -389,7 +389,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value, null) >> [spec]
-        1 * value.use >> TypeUse.nonNull(type)
+        1 * value.use >> spec.output
+        1 * resolveCtx.isAssignable(spec.output, spec.output) >> true
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -493,6 +494,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.produce(value, source) >> specs
         2 * targetProducer.constraintsFor(value) >> []
         2 * operationLander.outputOf(value) >> output
+        1 * resolveCtx.isAssignable(takeover.output, TypeUse.nullable(type)) >> true
+        1 * resolveCtx.isAssignable(method.output, TypeUse.nullable(type)) >> true
         1 * portBinder.bind(value, '', takeover, source) >> Optional.of([])
         1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
         1 * portBinder.bind(value, '', method, source) >> Optional.of([])
@@ -540,6 +543,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> output
         1 * operationLander.landOperation(noPort, [], output) >> landed
+        1 * resolveCtx.isAssignable(noPort.output, TypeUse.nullable(type)) >> true
         1 * graph.inputsOf(landed) >> Stream.empty()
         0 * _
 
