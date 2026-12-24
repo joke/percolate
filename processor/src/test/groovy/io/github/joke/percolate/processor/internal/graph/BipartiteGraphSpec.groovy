@@ -371,11 +371,13 @@ class BipartiteGraphSpec extends Specification {
         final var decl = new ChildScopeDecl(
                 INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, true)
         final var source = new AddValue(scope, new SourceLocation(new AccessPath(path)), INTEGER, Nullability.NULLABLE)
+        // the result is declared, also if the operation makes a step
+        final var step = new TargetLocation(TargetPath.of('out')).asStep()
 
         when:
         final var op = graph.apply(new AddOperation('nullSafe', Stub(Codegen), 1, false,
                 [new PortBinding(new Port('source', INTEGER, Nullability.NULLABLE), source)],
-                target('out', STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
+                new AddValue(scope, step, STRING, Nullability.NON_NULL), Optional.of(decl), [] as Set, [], Optional.empty()))
         final var child = op.childScope.get()
 
         then:

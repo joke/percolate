@@ -52,6 +52,7 @@ class PortSourceResolverSpec extends Specification {
 
         expect:
         result == new AddValue(scope, Location.child('root', 'addr'), portType, Nullability.NON_NULL)
+        !result.location.step
     }
 
     def 'a BY_TYPE/MINT port with a matching in-scope source reuses it'() {
@@ -85,7 +86,7 @@ class PortSourceResolverSpec extends Specification {
         result == null
     }
 
-    def 'a BY_TYPE/MINT port with no in-scope source mints a fresh intermediate at the output location'() {
+    def 'a BY_TYPE/MINT port with no in-scope source mints a step at the place of the output'() {
         def port = new Port('src', portType, Nullability.NON_NULL)
         def outputLoc = new TargetLocation(TargetPath.of(''))
 
@@ -99,7 +100,7 @@ class PortSourceResolverSpec extends Specification {
         0 * _
 
         expect:
-        result == new AddValue(scope, outputLoc, portType, Nullability.NON_NULL)
+        result == new AddValue(scope, outputLoc.asStep(), portType, Nullability.NON_NULL)
     }
 
     def 'a BY_NAME/REQUIRE port with a resolved binding reuses it, touching no BY_TYPE path'() {

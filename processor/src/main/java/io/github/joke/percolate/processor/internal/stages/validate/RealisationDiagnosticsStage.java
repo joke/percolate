@@ -70,13 +70,14 @@ public final class RealisationDiagnosticsStage implements Stage {
                 label(root), label(miss), typeName(miss));
     }
 
-    // The refusals of the first of the values that has one. A fallback is the second choice, and only at the location
-    // of the miss.
+    // The refusals of the first of the values that has one. A fallback is the second choice, and only at the place of
+    // the miss.
     @VisibleForTesting
     List<Refusal> nearestRefusals(final List<Value> values, final Value miss) {
         return firstRefusals(values.stream(), not(Refusal::isFallback))
                 .or(() -> firstRefusals(
-                        values.stream().filter(value -> value.getLoc().equals(miss.getLoc())), Refusal::isFallback))
+                        values.stream().filter(value -> value.getLoc().isSamePlace(miss.getLoc())),
+                        Refusal::isFallback))
                 .orElseGet(List::of);
     }
 

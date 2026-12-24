@@ -125,18 +125,23 @@ public final class MapperGraph {
     // Initialises a freshly-landed scope-owning Operation's ChildScope: mints the return-root Value eagerly (the
     // child plan's demand) and records the element InputDecl. The element's LEAF Value is not minted here — it is
     // materialised lazily only if the child plan sources from it. A child with the binding of its owner demands its
-    // return root at the location of the owner's output, so that the declared bindings of that target apply to it.
+    // return root at the target path of the owner's output, so that the declared bindings of that target apply to it.
     @VisibleForTesting
     void initChildScope(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
         final var child = operation.getChildScope().orElseThrow();
         final var ownerSource = decl.isOwnerBinding() ? delta.getPorts().get(0).getSource() : null;
         final var rootLocation =
-                decl.isOwnerBinding() ? delta.getOutput().getLocation() : new TargetLocation(TargetPath.of(""));
+                new TargetLocation(decl.isOwnerBinding() ? targetPath(delta.getOutput()) : TargetPath.of(""));
         final var element = elementLocation(ownerSource);
         final var returnRoot = valueFor(child, rootLocation, decl.getElementOut(), decl.getElementOutNullness());
         final var elementInput =
                 new InputDecl(element, decl.getElementIn(), decl.getElementInNullness(), element.slotName(), LOCAL);
         child.initialise(returnRoot, elementInput, ownerSource);
+    }
+
+    @VisibleForTesting
+    TargetPath targetPath(final AddValue target) {
+        return ((TargetLocation) target.getLocation()).getPath();
     }
 
     @VisibleForTesting

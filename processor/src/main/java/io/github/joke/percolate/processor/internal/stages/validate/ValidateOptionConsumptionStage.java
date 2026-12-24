@@ -175,7 +175,7 @@ public final class ValidateOptionConsumptionStage implements Stage {
     // Whether input is an intermediate value of the same declared target, also inside a child with its binding.
     @VisibleForTesting
     boolean isSameTarget(final Value target, final Value input) {
-        return input.getLoc().equals(target.getLoc())
+        return input.getLoc().isSamePlace(target.getLoc())
                 && input.getScope().bindingScope().equals(target.getScope().bindingScope());
     }
 

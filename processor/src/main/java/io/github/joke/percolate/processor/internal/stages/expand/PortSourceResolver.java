@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.AddValue;
 import io.github.joke.percolate.processor.internal.graph.Refusal;
+import io.github.joke.percolate.processor.internal.graph.TargetLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
@@ -21,7 +22,7 @@ import static io.github.joke.percolate.spi.Port.Selector.BY_NAME;
 // semantics, decomposed out of ExpandStage.Driver by decompose-engine-stages): a sub-target port mints a deeper
 // child-target demand; otherwise the port is sourced by its Port.Selector (BY_TYPE matches the declared
 // supply of the demand; BY_NAME resolves the scope's named input) and a miss is handled by its Port.OnMiss
-// rule — DECLINE returns null, MINT mints a fresh intermediate at the output location, and REQUIRE records a
+// rule — DECLINE returns null, MINT mints a step at the place of the output, and REQUIRE records a
 // refusal on output and returns null. The engine stays diagnostics-free for a DECLINE/MINT miss; a REQUIRE miss
 // is the one case the engine itself reports, in port vocabulary, because an unsourceable required port is the
 // engine failing its own declared contract.
@@ -61,7 +62,8 @@ final class PortSourceResolver {
     @Nullable
     AddValue onMiss(final Value output, final Port port, final OperationSpec spec) {
         if (port.getOnMiss() == MINT) {
-            return new AddValue(output.getScope(), output.getLoc(), port.getType(), port.getNullness());
+            final var step = ((TargetLocation) output.getLoc()).asStep();
+            return new AddValue(output.getScope(), step, port.getType(), port.getNullness());
         }
         recordRequireRefusal(output, port, spec);
         return null;
