@@ -48,8 +48,13 @@ final class TargetProducer {
         final var children = goalSpec.declaredChildren(path);
         final var directive = goalSpec.bindingFor(path);
         final var source = sourceCandidates.declaredSource(value, pinnedSource);
-        final var demand =
-                new DemandView(value.getUse(), source, directive, children, targetNames.declaredTarget(value));
+        final var demand = new DemandView(
+                value.getUse(),
+                source,
+                directive,
+                children,
+                targetNames.declaredTarget(value),
+                targetNames.isElement(value));
         final var sources = source.stream().collect(toUnmodifiableList());
         final var refusals = new ArrayList<Offer>();
         final var grounded = productionsOf(run(demand, resolveCtx), value).stream()

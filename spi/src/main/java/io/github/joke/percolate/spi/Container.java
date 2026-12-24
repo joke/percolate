@@ -193,7 +193,7 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
             final Stream.Builder<OperationSpec> specs) {
         final var template = PortType.app(erasure, List.of(variable(0)));
         final var port = new Port(SOURCE_ROLE, nonNull(erasure.asType()), template);
-        final var child = lifted(variable(0), NON_NULL, elementOut.withNullness(wrapNullness()));
+        final var child = lifted(variable(0), elementOut.withNullness(wrapNullness()));
         specs.add(mapping("map", map, CONTAINER, List.of(port), to, child));
     }
 

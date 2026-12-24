@@ -22,6 +22,7 @@ class NullContradictionSpec extends Specification {
     private static final String NUMBER = 'class T { public T(int value) {} }'
     private static final String VIEW = 'class View { public View(String name) {} }'
     private static final String SOLUTIONS = 'Make the target @Nullable, declare a defaultValue in @Map, or'
+    private static final String FOR_ELEMENT = 'Make the target @Nullable, or'
     private static final String ID = '@Map(target = "value", source = "s.id") T t(S s);'
 
     def 'a source that can be null: #what'() {
@@ -54,15 +55,15 @@ class NullContradictionSpec extends Specification {
         0 * _
 
         expect:
-        messages == ["the source of ${target} can be empty, but the target is not @Nullable. ${SOLUTIONS} add a" +
+        messages == ["the source of ${target} can be empty, but the target is not @Nullable. ${solutions} add a" +
                              ' method with an Optional parameter']
 
         where:
-        what                   | target                                      | members
-        'a slot'               | "the target 'value' in t(S)"                | [CONV, '@Map(target = "value", source = "s.other") T t(S s);', TEXT]
-        'a return value'       | 'the return value in t(Optional)'           | ['String t(Optional<String> s);']
-        'a list of one value'  | 'the return value in t(Optional)'           | ['List<String> t(Optional<String> s);']
-        'an element of a list' | 'an element of the return value in t(List)' | ['List<String> t(List<Optional<String>> s);']
+        what                   | target                                      | solutions   | members
+        'a slot'               | "the target 'value' in t(S)"                | SOLUTIONS   | [CONV, '@Map(target = "value", source = "s.other") T t(S s);', TEXT]
+        'a return value'       | 'the return value in t(Optional)'           | SOLUTIONS   | ['String t(Optional<String> s);']
+        'a list of one value'  | 'the return value in t(Optional)'           | SOLUTIONS   | ['List<String> t(Optional<String> s);']
+        'an element of a list' | 'an element of the return value in t(List)' | FOR_ELEMENT | ['List<String> t(List<Optional<String>> s);']
     }
 
     def 'a conversion result that can be null: #what'() {
@@ -74,14 +75,14 @@ class NullContradictionSpec extends Specification {
 
         expect:
         messages == ["'conv(…)' cannot produce ${target}, because its result can be null and the target is not" +
-                             " @Nullable. ${SOLUTIONS} use a method whose result is not @Nullable"]
+                             " @Nullable. ${solutions} use a method whose result is not @Nullable"]
 
         where:
-        what                       | target                                                    | members
-        'a slot'                   | "the target 'value' in t(S)"                              | [MAYBE, '@Map(target = "value", source = "s.sure") T t(S s);', TEXT]
-        'a return value'           | 'the return value in t(UUID)'                             | [MAYBE, 'String t(UUID s);']
-        'an element of a list'     | 'an element of the return value in t(List)'               | [MAYBE, 'List<String> t(List<UUID> s);']
-        'an element of an element' | 'an element of an element of the return value in t(List)' | [MAYBE, 'List<List<String>> t(List<List<UUID>> s);']
+        what                       | target                                                    | solutions   | members
+        'a slot'                   | "the target 'value' in t(S)"                              | SOLUTIONS   | [MAYBE, '@Map(target = "value", source = "s.sure") T t(S s);', TEXT]
+        'a return value'           | 'the return value in t(UUID)'                             | SOLUTIONS   | [MAYBE, 'String t(UUID s);']
+        'an element of a list'     | 'an element of the return value in t(List)'               | FOR_ELEMENT | [MAYBE, 'List<String> t(List<UUID> s);']
+        'an element of an element' | 'an element of an element of the return value in t(List)' | FOR_ELEMENT | [MAYBE, 'List<List<String>> t(List<List<UUID>> s);']
     }
 
     def 'a conversion before a method that does not accept null names the conversion and not the type between them'() {

@@ -83,8 +83,12 @@ The processor SHALL define an interface `io.github.joke.percolate.processor.null
 ```java
 public interface NullabilityResolver {
     TypeUse resolve(TypeMirror type, Element scope);
+
+    Optional<Nullability> annotatedNullness(TypeMirror type);
 }
 ```
+
+`annotatedNullness` gives the answer of an annotation of the type itself, or nothing. The description of a type as its supertype needs it, because an annotation of a type variable wins over the type argument.
 
 `NullabilityResolver` SHALL NOT reside in `percolate-spi`. Strategy authors SHALL NOT call the resolver — instead, strategies hand the type and the element that declares it to the type-query seam, which invokes the resolver opaquely. This boundary is structural: `percolate-spi` declares no compile dependency on the processor module.
 

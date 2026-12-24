@@ -20,7 +20,7 @@ class DemandViewSpec extends Specification {
 
     @Subject
     DemandView view = new DemandView(demanded, Optional.of(source), Optional.of(directive),
-            ['street'] as Set, Optional.of("the target 'street'"))
+            ['street'] as Set, Optional.of("the target 'street'"), true)
 
     def 'accessors return the demand fields it was built with'() {
         when:
@@ -29,6 +29,7 @@ class DemandViewSpec extends Specification {
         def demandDirective = view.directive()
         def children = view.declaredChildren()
         def declared = view.declaredTarget()
+        def element = view.element
 
         then:
         0 * _
@@ -39,5 +40,6 @@ class DemandViewSpec extends Specification {
         demandDirective.get().is(directive)
         children == ['street'] as Set
         declared.get() == "the target 'street'"
+        element
     }
 }

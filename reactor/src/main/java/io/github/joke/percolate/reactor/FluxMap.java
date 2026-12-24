@@ -56,8 +56,8 @@ public final class FluxMap implements ExpansionStrategy {
         final var elementOut = to.argument(0);
         final var template = PortType.app(fluxErasure, List.of(variable(0)));
         final var ports = List.of(new Port(SOURCE_ROLE, nonNull(fluxErasure.asType()), template));
-        final var mapChild = lifted(variable(0), NON_NULL, elementOut.withNullness(NON_NULL));
-        final var flatMapChild = lifted(variable(0), NON_NULL, to);
+        final var mapChild = lifted(variable(0), elementOut.withNullness(NON_NULL));
+        final var flatMapChild = lifted(variable(0), to);
         return Stream.of(
                         mapping("map", MAP, CONTAINER + TIE_BREAK, ports, to, mapChild),
                         mapping("flatMap", FLAT_MAP, CONTAINER + 2 * TIE_BREAK, ports, to, flatMapChild))

@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.ThisReceiver;
+import io.github.joke.percolate.spi.TypeUse;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -95,14 +96,19 @@ final class PortSourceResolver {
                 .orElse("");
     }
 
+    @VisibleForTesting
+    String absence(final TypeUse declared, final TypeUse demanded) {
+        return declared.getNullness().fits(demanded.getNullness()) ? "" : ", because the value can be null";
+    }
+
     // Names the port, the binding name, and — for a resolvable-but-mismatched name — both types.
     @VisibleForTesting
     String requireMissMessage(final Value output, final Port port) {
         return sourceCandidates
                 .byNameDeclaredType(output.getScope(), port)
-                .map(declaredType -> "port '" + port.getName() + "' names scope input '" + port.getBindingName()
-                        + "' of type " + declaredType + ", not assignable to declared type "
-                        + port.getUse().getType())
+                .map(declared -> "port '" + port.getName() + "' names scope input '" + port.getBindingName()
+                        + "' of type " + declared.text() + ", not assignable to declared type "
+                        + port.getUse().text() + absence(declared, port.getUse()))
                 .orElseGet(() -> "port '" + port.getName() + "' names scope input '" + port.getBindingName()
                         + "', which no enclosing scope publishes");
     }

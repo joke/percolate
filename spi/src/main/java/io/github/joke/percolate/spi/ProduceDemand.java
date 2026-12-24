@@ -41,4 +41,10 @@ public interface ProduceDemand extends Demand {
      * because the author did not declare its type and its nullness.
      */
     Optional<String> declaredTarget();
+
+    /**
+     * Whether this demand is in the element mapping of a container. A binding describes the container and not its
+     * elements, so an error for an element does not propose a {@code defaultValue}.
+     */
+    boolean isElement();
 }

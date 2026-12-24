@@ -36,7 +36,8 @@ class DeclaredTargetSpec extends Specification {
     static final TypeMirror MONO = FakeType.declared('Mono')
     static final TypeMirror FLUX = FakeType.declared('Flux')
 
-    NullabilityResolver resolver = { TypeMirror type, def scope -> TypeUse.nonNull(type) } as NullabilityResolver
+    NullabilityResolver resolver = [resolve: { TypeMirror type, def scope -> TypeUse.nonNull(type) }] as NullabilityResolver
+    Types types = [isAssignable: { TypeMirror from, TypeMirror to -> from.is(to) }] as Types
     List<String> demands = []
 
     def 'a step is not the declared target, if the strategies are asked in the order #order'() {
@@ -48,7 +49,7 @@ class DeclaredTargetSpec extends Specification {
                    see : recorder()]
 
         when:
-        new ExpandStage(order.collect { all[it] }, [], Stub(Types), Stub(Elements), resolver, options()).run(ctx)
+        new ExpandStage(order.collect { all[it] }, [], types, Stub(Elements), resolver, options()).run(ctx)
 
         then:
         0 * _

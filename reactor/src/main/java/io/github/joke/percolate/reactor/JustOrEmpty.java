@@ -100,8 +100,10 @@ public final class JustOrEmpty implements ExpansionStrategy {
         return demand.source().filter(source -> source.canBeAbsent(ctx)).isPresent();
     }
 
+    // An element that is null is no empty Mono, because flatMap would leave it out without an error.
     @VisibleForTesting
     boolean isNullable(final ProduceDemand demand) {
-        return demand.source().filter(TypeUse::isNullable).isPresent();
+        return !demand.isElement()
+                && demand.source().filter(TypeUse::isNullable).isPresent();
     }
 }

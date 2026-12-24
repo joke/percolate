@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.Location
@@ -146,7 +148,7 @@ class PortSourceResolverSpec extends Specification {
 
     def 'a BY_NAME/REQUIRE port with a mismatched binding type records a refusal naming both types'() {
         def port = Port.byName('order', TypeUse.nonNull(portType), 'order')
-        TypeMirror declaredType = Mock()
+        def declared = new TypeUse(FakeType.declared('Person'), nullness, [])
 
         when:
         def result = resolver.sourceForPort(output, 'root', port, null, spec)
@@ -154,18 +156,23 @@ class PortSourceResolverSpec extends Specification {
         then:
         2 * output.getScope() >> scope
         1 * sourceCandidates.byNameSource(scope, port) >> null
-        1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.of(declaredType)
+        1 * sourceCandidates.byNameDeclaredType(scope, port) >> Optional.of(declared)
         1 * output.addInadmissible { refusal ->
             verifyAll(refusal) {
                 subject.is(Subjects.none())
-                message.contains(declaredType.toString())
-                message.contains(portType.toString())
+                message == "port 'order' names scope input 'order' of type ${text}, not assignable to declared type" +
+                        " ${TypeUse.nonNull(portType).text()}${reason}"
             }
         }
         0 * _
 
         expect:
         result == null
+
+        where:
+        nullness             | text               | reason
+        Nullability.NON_NULL | 'Person'           | ''
+        Nullability.NULLABLE | '@Nullable Person' | ', because the value can be null'
     }
 
     def 'a pinned source is passed through to SourceCandidates'() {

@@ -239,37 +239,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         error.message == "Not a declared type: ${primitive}"
     }
 
-    def 'arrayComponent reads the component type of an array'() {
-        TypeMirror component = Mock()
-        ArrayType array = Mock()
-
-        when:
-        def result = ctx.arrayComponent(array)
-
-        then:
-        1 * array.kind >> TypeKind.ARRAY
-        1 * array.componentType >> component
-        0 * _
-
-        expect:
-        result.is(component)
-    }
-
-    def 'arrayComponent throws on a non-array type, naming the offending type'() {
-        TypeMirror declared = Mock()
-
-        when:
-        ctx.arrayComponent(declared)
-
-        then:
-        1 * declared.kind >> TypeKind.DECLARED
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not an array type: ${declared}"
-    }
-
     def 'declaredType delegates to Types.getDeclaredType'() {
         TypeElement element = Mock()
         DeclaredType result = Mock()
@@ -712,6 +681,21 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         @Override
         TypeUse typeUse(final TypeMirror type, final Element declaration) {
             null
+        }
+
+        @Override
+        boolean fits(final TypeUse value, final TypeUse demanded) {
+            false
+        }
+
+        @Override
+        boolean isAssignable(final TypeUse value, final TypeUse demanded) {
+            false
+        }
+
+        @Override
+        Optional<TypeUse> asSuper(final TypeUse use, final TypeElement supertype) {
+            Optional.empty()
         }
 
         @Override

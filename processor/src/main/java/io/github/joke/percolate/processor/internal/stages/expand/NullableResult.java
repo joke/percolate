@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.TargetNames;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.spi.OperationSpec;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -19,6 +20,9 @@ import static io.github.joke.percolate.spi.Subjects.none;
 //
 // If no port reads the source itself, a conversion of the source can also be missing. The refusal is then only a
 // fallback.
+//
+// A result whose type argument has a different nullness is refused in the same way (design D4 of change
+// element-nullness).
 @RequiredArgsConstructor
 final class NullableResult {
 
@@ -26,15 +30,34 @@ final class NullableResult {
 
     @VisibleForTesting
     Refusal refusalFor(final Value demand, final OperationSpec spec, final List<PortBinding> ports) {
-        final var reason = targetNames
+        return new Refusal(none(), "'" + spec.getLabel() + reason(demand, spec.getOutput()), !readsSource(ports));
+    }
+
+    @VisibleForTesting
+    String reason(final Value demand, final TypeUse result) {
+        return result.getNullness().fits(demand.getUse().getNullness())
+                ? differentType(demand, result)
+                : nullableResult(demand);
+    }
+
+    @VisibleForTesting
+    String differentType(final Value demand, final TypeUse result) {
+        return "' cannot produce " + targetNames.describe(demand) + ", because its result has the type " + result.text()
+                + " and " + demand.getUse().text() + " is necessary. Declare the same nullness, or add a method that"
+                + " converts it";
+    }
+
+    @VisibleForTesting
+    String nullableResult(final Value demand) {
+        return targetNames
                 .declaredTarget(demand)
                 .map(target -> "' cannot produce " + target
                         + ", because its result can be null and the target is not @Nullable. Make the target @Nullable,"
-                        + " declare a defaultValue in @Map, or use a method whose result is not @Nullable")
+                        + (targetNames.isElement(demand) ? "" : " declare a defaultValue in @Map,")
+                        + " or use a method whose result is not @Nullable")
                 .orElseGet(() -> "' is not used for " + targetNames.describe(demand)
                         + ", because its result can be null and the next conversion does not accept null. Use a method"
                         + " whose result is not @Nullable");
-        return new Refusal(none(), "'" + spec.getLabel() + reason, !readsSource(ports));
     }
 
     @VisibleForTesting

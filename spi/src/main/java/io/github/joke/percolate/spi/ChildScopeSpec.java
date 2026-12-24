@@ -46,13 +46,11 @@ public class ChildScopeSpec {
     /**
      * A functor-lift child {@code A → B}: {@code elementInTemplate} is the variable {@code A} (grounded by the
      * owning port's match), {@code elementOut} is the concrete {@code B}. The {@code elementIn} field is seeded with
-     * {@code elementOut} as a representative placeholder with the nullness {@code elementInNullness}; grounding
-     * overwrites its type with the matched element type.
+     * {@code elementOut} as a representative placeholder; grounding replaces it with the matched element and its
+     * nullness.
      */
-    public static ChildScopeSpec lifted(
-            final PortType elementInTemplate, final Nullability elementInNullness, final TypeUse elementOut) {
-        return new ChildScopeSpec(
-                elementOut.withNullness(elementInNullness), elementOut, elementInTemplate, null, false);
+    public static ChildScopeSpec lifted(final PortType elementInTemplate, final TypeUse elementOut) {
+        return new ChildScopeSpec(elementOut, elementOut, elementInTemplate, null, false);
     }
 
     /**

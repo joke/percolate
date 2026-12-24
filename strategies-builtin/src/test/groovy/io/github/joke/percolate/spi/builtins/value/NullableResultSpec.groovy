@@ -165,7 +165,7 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        messages(compilation) == [refused("an element of the target 'value' in map(examples.Types.ListSource)")]
+        messages(compilation) == [refused("an element of the target 'value' in map(examples.Types.ListSource)", '')]
     }
 
     def 'a null result for a mapper method from list to list is an error of the conversion'() {
@@ -178,7 +178,7 @@ class NullableResultSpec extends Specification {
         0 * _
 
         expect:
-        messages(compilation) == [refused('an element of the return value in map(java.util.List<examples.Types.A>)')]
+        messages(compilation) == [refused('an element of the return value in map(java.util.List<examples.Types.A>)', '')]
     }
 
     def 'a list that permits null elements keeps a null result'() {
@@ -272,9 +272,9 @@ class NullableResultSpec extends Specification {
         PercolateCompiler.source('examples.M', lines as String[])
     }
 
-    private static String refused(final String target) {
+    private static String refused(final String target, final String byDefault = ' declare a defaultValue in @Map,') {
         "'conv(…)' cannot produce ${target}, because its result can be null and the target is not @Nullable. Make the" +
-                ' target @Nullable, declare a defaultValue in @Map, or use a method whose result is not @Nullable'
+                " target @Nullable,${byDefault} or use a method whose result is not @Nullable"
     }
 
     // Without the error of auto-common for a mapper that waits for a later round.

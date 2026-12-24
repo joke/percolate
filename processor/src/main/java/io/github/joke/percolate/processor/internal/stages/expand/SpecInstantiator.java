@@ -79,10 +79,10 @@ final class SpecInstantiator {
         return new ChildScopeSpec(elementIn, elementOut, null, null, child.isOwnerBinding());
     }
 
-    // concrete when template is null, else template substituted by bindings.
+    // concrete when template is null, else template substituted by bindings. An element has the nullness of the match.
     @VisibleForTesting
     TypeUse groundOr(final @Nullable PortType template, final TypeUse concrete, final Map<Integer, TypeUse> bindings) {
-        return template == null ? concrete : ground(template, bindings).withNullness(concrete.getNullness());
+        return template == null ? concrete : ground(template, bindings);
     }
 
     // The concrete TypeUse template denotes once every variable is substituted by bindings.

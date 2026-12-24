@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
@@ -50,5 +51,19 @@ class RecordingNullabilityResolverSpec extends Specification {
         expect:
         answer == TypeUse.nonNull(type)
         context.readClasses.empty
+    }
+
+    def 'the nullness of an annotation is the answer of the resolver, and records nothing'() {
+        TypeMirror type = Mock()
+
+        when:
+        def nullness = new RecordingNullabilityResolver(resolver, context).annotatedNullness(type)
+
+        then:
+        1 * resolver.annotatedNullness(type) >> Optional.of(Nullability.NULLABLE)
+        0 * _
+
+        expect:
+        nullness.get() == Nullability.NULLABLE
     }
 }

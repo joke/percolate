@@ -42,55 +42,22 @@ class SourceCandidatesSpec extends Specification {
     TypeMirror personType = FakeType.declared('Person')
     TypeMirror intType = FakeType.declared('int')
 
-    // ---- matchesPort: same type, non-null source satisfies any nullness --------------------------------------
+    // ---- matchesPort: the answer of the one relation -----------------------------------------------------------
 
-    def 'matchesPort is true for an equal type and compatible nullness'() {
-        def scope = scopeOf('s')
-
+    def 'matchesPort asks if the use of the value fits the use of the port: #fits'() {
         when:
-        def actual = candidates.matchesPort(value(scope, personType, source), port(personType, demanded))
+        def actual = candidates.matchesPort(
+                value(scopeOf('s'), intType, Nullability.NULLABLE), port(personType, Nullability.NON_NULL))
 
         then:
-        1 * resolveCtx.isSameType(personType, personType) >> true
+        1 * resolveCtx.fits(TypeUse.nullable(intType), TypeUse.nonNull(personType)) >> fits
         0 * _
 
         expect:
-        actual
+        actual == fits
 
         where:
-        source               | demanded
-        Nullability.NON_NULL | Nullability.NON_NULL
-        Nullability.NON_NULL | Nullability.NULLABLE
-        Nullability.NULLABLE | Nullability.NULLABLE
-    }
-
-    def 'matchesPort is false when a NULLABLE source would feed a NON_NULL port'() {
-        def scope = scopeOf('s')
-
-        when:
-        def actual = candidates.matchesPort(value(scope, personType, Nullability.NULLABLE),
-                port(personType, Nullability.NON_NULL))
-
-        then:
-        0 * _
-
-        expect:
-        !actual
-    }
-
-    def 'matchesPort is false for a different type regardless of nullness'() {
-        def scope = scopeOf('s')
-
-        when:
-        def actual = candidates.matchesPort(value(scope, intType, Nullability.NON_NULL),
-                port(personType, Nullability.NON_NULL))
-
-        then:
-        1 * resolveCtx.isSameType(intType, personType) >> false
-        0 * _
-
-        expect:
-        !actual
+        fits << [true, false]
     }
 
     // ---- matchingSource: only the declared supply of the demand -----------------------------------------------
@@ -103,7 +70,7 @@ class SourceCandidatesSpec extends Specification {
         def actual = candidates.matchingSource(demand(scope, 'a'), port(personType, Nullability.NON_NULL), pinned)
 
         then:
-        1 * resolveCtx.isSameType(personType, personType) >> true
+        1 * resolveCtx.fits(TypeUse.nonNull(personType), TypeUse.nonNull(personType)) >> true
         0 * _
 
         expect:
@@ -118,7 +85,7 @@ class SourceCandidatesSpec extends Specification {
         def chosen = candidates.matchingSource(demand(scope, path), port(personType, Nullability.NON_NULL), pinned)
 
         then:
-        1 * resolveCtx.isSameType(intType, personType) >> false
+        1 * resolveCtx.fits(TypeUse.nonNull(intType), TypeUse.nonNull(personType)) >> false
         0 * _
 
         expect:
@@ -137,7 +104,7 @@ class SourceCandidatesSpec extends Specification {
 
         then:
         1 * implicitSource.of(scope) >> Optional.of(decl)
-        1 * resolveCtx.isSameType(personType, personType) >> true
+        1 * resolveCtx.fits(TypeUse.nonNull(personType), TypeUse.nonNull(personType)) >> true
         0 * _
 
         expect:
@@ -156,7 +123,7 @@ class SourceCandidatesSpec extends Specification {
 
         then:
         1 * implicitSource.of(scope) >> Optional.of(decl)
-        1 * resolveCtx.isSameType(intType, personType) >> false
+        1 * resolveCtx.fits(TypeUse.nonNull(intType), TypeUse.nonNull(personType)) >> false
         0 * _
 
         expect:
@@ -274,7 +241,7 @@ class SourceCandidatesSpec extends Specification {
         def bound = candidates.byNameSource(scope, byNamePort('order', personType))
 
         then:
-        1 * resolveCtx.isAssignable(personType, personType) >> true
+        1 * resolveCtx.isAssignable(TypeUse.nonNull(personType), TypeUse.nonNull(personType)) >> true
         0 * _
 
         expect:
@@ -302,7 +269,7 @@ class SourceCandidatesSpec extends Specification {
         def result = candidates.byNameSource(scope, byNamePort('order', personType))
 
         then:
-        1 * resolveCtx.isAssignable(intType, personType) >> false
+        1 * resolveCtx.isAssignable(TypeUse.nonNull(intType), TypeUse.nonNull(personType)) >> false
         0 * _
 
         expect:
@@ -318,7 +285,7 @@ class SourceCandidatesSpec extends Specification {
         def bound = candidates.byNameSource(scope, byNamePort('order', personType))
 
         then:
-        1 * resolveCtx.isAssignable(personType, personType) >> true
+        1 * resolveCtx.isAssignable(TypeUse.nonNull(personType), TypeUse.nonNull(personType)) >> true
         0 * _
 
         expect:
@@ -334,7 +301,7 @@ class SourceCandidatesSpec extends Specification {
         def bound = candidates.byNameSource(childScope, byNamePort('order', personType))
 
         then:
-        1 * resolveCtx.isAssignable(personType, personType) >> true
+        1 * resolveCtx.isAssignable(TypeUse.nonNull(personType), TypeUse.nonNull(personType)) >> true
         0 * _
 
         expect:
@@ -369,7 +336,7 @@ class SourceCandidatesSpec extends Specification {
         0 * _
 
         expect:
-        declared.get().is(intType)
+        declared.get() == TypeUse.nonNull(intType)
     }
 
     def 'byNameDeclaredType is empty when no binding matches the name'() {

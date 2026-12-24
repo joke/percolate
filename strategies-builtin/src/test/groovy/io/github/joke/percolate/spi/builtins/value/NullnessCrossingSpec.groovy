@@ -53,7 +53,7 @@ class NullnessCrossingSpec extends Specification {
         offers.size() == 1
         refusal instanceof Offer.Refusal
         refusal.subject.is(Subjects.none())
-        refusal.message == crossing.message("the target 'slot'", true)
+        refusal.message == crossing.message("the target 'slot'", true, false)
     }
 
     def 'a #targetNullness target has a contradiction with a source that can be absent: #present'() {
@@ -93,7 +93,7 @@ class NullnessCrossingSpec extends Specification {
         0 * _
 
         expect:
-        refusal.get().message == crossing.message("the target 'slot'", false)
+        refusal.get().message == crossing.message("the target 'slot'", false, false)
     }
 
     def 'a source that is always present is no contradiction'() {
@@ -143,8 +143,6 @@ class NullnessCrossingSpec extends Specification {
         def refusal = crossing.contradiction(Demands.crossing(type, "the target 'name'"), ctx)
 
         then:
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
         0 * _
 
         expect:
@@ -152,17 +150,13 @@ class NullnessCrossingSpec extends Specification {
     }
 
     def 'an intermediate value has no contradiction, because the author did not declare it'() {
-        TypeMirror type = Mock()
         ProduceDemand demand = Mock()
 
         when:
         def refusal = crossing.contradiction(demand, ctx)
 
         then:
-        2 * demand.target() >> TypeUse.nonNull(type)
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
-        1 * demand.source() >> Optional.of(TypeUse.nullable(type))
+        1 * demand.source() >> Optional.of(TypeUse.nullable(Mock(TypeMirror)))
         1 * demand.declaredTarget() >> Optional.empty()
         0 * _
 
@@ -170,21 +164,63 @@ class NullnessCrossingSpec extends Specification {
         refusal.empty
     }
 
-    def 'the message for a source that can be #absent names the target and three solutions'() {
+    def 'an element gets no defaultValue as a solution'() {
+        TypeMirror type = Mock()
+
         when:
-        def message = crossing.message("the target 'name' in map(X)", isNullable)
+        def refusal = crossing.contradiction(Demands.element(TypeUse.nonNull(type), TypeUse.nullable(type)), ctx)
+
+        then:
+        1 * ctx.isOptional(type) >> false
+        1 * ctx.isStream(type) >> false
+        0 * _
+
+        expect:
+        refusal.get().message == crossing.message('an element', true, true)
+    }
+
+    def 'a source that differs only in a type argument is a contradiction that names both types: #present'() {
+        TypeMirror string = Mock()
+        TypeMirror list = Mock()
+        TypeMirror otherList = Mock()
+        def source = TypeUse.nonNull(otherList, TypeUse.nullable(string))
+        def target = TypeUse.nullable(list, TypeUse.nonNull(string))
+
+        when:
+        def refusal = crossing.contradiction(Demands.demanding(target, source), ctx)
+
+        then:
+        1 * ctx.isAssignable(otherList, list) >> assignable
+        calls * ctx.fits(source.withNullness(Nullability.NULLABLE), target) >> fits
+        0 * _
+
+        expect:
+        refusal*.message == (present ? ["the source of the target 'slot' has the type ${source.text()}, but the target has" +
+                " the type ${target.text()}. Declare the same nullness, or add a method that converts it"] : [])
+
+        where:
+        assignable | fits  | calls | present
+        true       | false | 1     | true
+        true       | true  | 1     | false
+        false      | false | 0     | false
+    }
+
+    def 'the message for a source that can be #absent names the target and the solutions'() {
+        when:
+        def message = crossing.message("the target 'name' in map(X)", isNullable, isElement)
 
         then:
         0 * _
 
         expect:
         message == "the source of the target 'name' in map(X) can be ${absent}, but the target is not @Nullable. Make" +
-                " the target @Nullable, declare a defaultValue in @Map, or add a method ${method}"
+                " the target @Nullable, ${byDefault}or add a method ${method}"
 
         where:
-        isNullable | absent  | method
-        true       | 'null'  | 'that accepts null'
-        false      | 'empty' | 'with an Optional parameter'
+        isNullable | isElement | absent  | byDefault                         | method
+        true       | false     | 'null'  | 'declare a defaultValue in @Map, ' | 'that accepts null'
+        false      | false     | 'empty' | 'declare a defaultValue in @Map, ' | 'with an Optional parameter'
+        true       | true      | 'null'  | ''                                | 'that accepts null'
     }
 
     def 'a default over-emits a total scalar coalesce and the Optional coalesce'() {

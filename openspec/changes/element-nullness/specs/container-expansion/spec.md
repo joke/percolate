@@ -142,7 +142,7 @@ bridges").
 
 ### Requirement: One value becomes a stream in one step
 
-A strategy SHALL offer `Stream.of(x)` for a value that fits a `NON_NULL` element, if the demand is a `Stream` of the type of the value. It SHALL offer `Stream.ofNullable(x)` for a value that can be `null` only if the declared source of the demand is `NULLABLE`. For an array it SHALL offer `Stream.ofNullable(x)` instead of `Stream.of(x)`, which makes a stream of the elements. A different value SHALL NOT disappear from a stream. If the element of the demand is `NULLABLE`, `Stream.of(x)` SHALL weigh more than for a `NON_NULL` element, so that a `null` value gives a `null` container if the target permits it. It SHALL weigh less than each route through a `List`, a `Set` or an `Optional`.
+A strategy SHALL offer `Stream.of(x)` for a value that fits a `NON_NULL` element, if the demand is a `Stream` of the type of the value. It SHALL offer `Stream.ofNullable(x)` for a value that can be `null` only if the declared source of the demand is `NULLABLE` and the demand is not for an element of a container. For an array it SHALL offer `Stream.ofNullable(x)` instead of `Stream.of(x)`, which makes a stream of the elements. A different value SHALL NOT disappear from a stream. If the element of the demand is `NULLABLE`, `Stream.of(x)` SHALL weigh more than for a `NON_NULL` element, so that a `null` value gives a `null` container if the target permits it. It SHALL weigh less than each route through a `List`, a `Set` or an `Optional`.
 
 #### Scenario: A value that is never null
 - **WHEN** a `NON_NULL` `String` source feeds a `Stream<String>` slot
@@ -155,6 +155,10 @@ A strategy SHALL offer `Stream.of(x)` for a value that fits a `NON_NULL` element
 #### Scenario: A conversion with a nullable result
 - **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `List<B>`, and the source is a `List<A>`
 - **THEN** the compilation fails, and no `Stream.ofNullable` leaves out an element
+
+#### Scenario: A nullable element
+- **WHEN** a `List<@Nullable String>` feeds a `List<List<String>>`
+- **THEN** the compilation fails, and a `null` element does not become an empty list
 
 #### Scenario: A null value for a nullable list
 - **WHEN** a mapper declares `@Nullable List<@Nullable String> m(@Nullable String s)`

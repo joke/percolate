@@ -39,14 +39,14 @@ class ChildScopeSpecSpec extends Specification {
 
     def 'lifted seeds elementIn with the concrete elementOut and carries the elementInTemplate'() {
         when:
-        def spec = ChildScopeSpec.lifted(elementInTemplate, Nullability.NON_NULL, TypeUse.nullable(elementOut))
+        def spec = ChildScopeSpec.lifted(elementInTemplate, TypeUse.nullable(elementOut))
 
         then:
         0 * _
 
         expect:
         spec.elementIn.type.is(elementOut)
-        spec.elementIn.nullness == Nullability.NON_NULL
+        spec.elementIn.nullness == Nullability.NULLABLE
         spec.elementOut.type.is(elementOut)
         spec.elementOut.nullness == Nullability.NULLABLE
         spec.elementInTemplate.is(elementInTemplate)

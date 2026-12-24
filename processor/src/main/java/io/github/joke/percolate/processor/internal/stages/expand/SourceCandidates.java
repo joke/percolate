@@ -10,7 +10,6 @@ import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -59,7 +58,7 @@ final class SourceCandidates {
         return output.getLoc().isReturnRoot() ? materialiseImplicitSource(output.getScope(), port) : null;
     }
 
-    // Whether value can feed port: same type and a nullness that fits.
+    // Whether value can feed port.
     @VisibleForTesting
     boolean matchesPort(final Value value, final Port port) {
         return matches(value.getUse(), port);
@@ -88,17 +87,15 @@ final class SourceCandidates {
     @Nullable
     Value byNameSource(final Scope scope, final Port port) {
         return byNameDecl(scope, port.getBindingName())
-                .filter(decl -> resolveCtx.isAssignable(
-                        decl.getUse().getType(), port.getUse().getType()))
+                .filter(decl -> resolveCtx.isAssignable(decl.getUse(), port.getUse()))
                 .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())))
                 .orElse(null);
     }
 
     // The declared type of the binding named port.getBindingName(), for a REQUIRE-miss mismatch message.
     @VisibleForTesting
-    Optional<TypeMirror> byNameDeclaredType(final Scope scope, final Port port) {
-        return byNameDecl(scope, port.getBindingName())
-                .map(decl -> decl.getUse().getType());
+    Optional<TypeUse> byNameDeclaredType(final Scope scope, final Port port) {
+        return byNameDecl(scope, port.getBindingName()).map(InputDecl::getUse);
     }
 
     // scope's own declaration named name, else the nearest ancestor's INHERITED one.
@@ -127,11 +124,8 @@ final class SourceCandidates {
                 .findFirst();
     }
 
-    // Whether a source of (type, nullness) can feed port: same type and a nullness that fits.
     @VisibleForTesting
     boolean matches(final TypeUse source, final Port port) {
-        final var demanded = port.getUse();
-        return source.getNullness().fits(demanded.getNullness())
-                && resolveCtx.isSameType(source.getType(), demanded.getType());
+        return resolveCtx.fits(source, port.getUse());
     }
 }

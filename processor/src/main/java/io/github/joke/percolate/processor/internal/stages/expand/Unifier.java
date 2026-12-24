@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 // Matches one PortType template against one concrete TypeMirror source, recording each variable it binds
-// (design D4 of change decompose-engine-stages). A PortType.Concrete leaf matches by isSameType; a PortType.Var
+// (design D4 of change decompose-engine-stages). A PortType.Concrete leaf matches a source that fits it; a PortType.Var
 // binds (or re-checks an existing binding), first consulting its PortType.Bound if it carries one (design D6 of
 // change decouple-engine-from-strategy-semantics) — a refused grounding is recorded to refusals rather than
 // instantiated; a PortType.App recurses structurally over its erasure and argument shapes — the sole genuine
@@ -35,7 +35,7 @@ final class Unifier {
             return false;
         }
         if (template instanceof PortType.Concrete) {
-            return ctx.isSameType(((PortType.Concrete) template).getUse().getType(), source.getType());
+            return ctx.fits(source, ((PortType.Concrete) template).getUse());
         }
         if (template instanceof PortType.Var) {
             return bindVariable((PortType.Var) template, source, bindings, refusals);
@@ -58,7 +58,7 @@ final class Unifier {
         final var index = var.getIndex();
         final var existing = bindings.get(index);
         if (existing != null) {
-            return ctx.isSameType(existing.getType(), source.getType());
+            return existing.equals(source);
         }
         bindings.put(index, source);
         return true;

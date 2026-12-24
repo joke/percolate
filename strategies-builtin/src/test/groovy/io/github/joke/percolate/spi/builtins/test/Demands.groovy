@@ -43,6 +43,11 @@ final class Demands {
         demand(target, null, [] as Set, source == null ? '' : "the target 'slot'", source)
     }
 
+    /** The demand for an element of a container: {@code target} from {@code source}. */
+    static ProduceDemand element(final TypeUse target, final TypeUse source) {
+        demand(target, null, [] as Set, 'an element', source, true)
+    }
+
     /** An assembly demand asking for {@code target} whose declared-children goal spec is {@code declaredChildren}. */
     static ProduceDemand assembling(final TypeMirror target, final Set<String> declaredChildren,
                                     final Nullability targetNullness = Nullability.NON_NULL) {
@@ -93,7 +98,7 @@ final class Demands {
 
     private static ProduceDemand demand(final TypeUse demanded, final Directive directive,
                                         final Set<String> declaredChildren, final String targetWords,
-                                        final TypeUse source = null) {
+                                        final TypeUse source = null, final boolean element = false) {
         new ProduceDemand() {
             TypeUse target() { demanded }
 
@@ -104,6 +109,8 @@ final class Demands {
             Set<String> declaredChildren() { declaredChildren }
 
             Optional<String> declaredTarget() { Optional.of(targetWords).filter { !it.empty } }
+
+            boolean isElement() { element }
         }
     }
 

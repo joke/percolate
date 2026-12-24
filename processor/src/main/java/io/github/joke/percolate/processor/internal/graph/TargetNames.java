@@ -20,6 +20,11 @@ public final class TargetNames {
         return isDeclared(value) ? Optional.of(describe(value)) : Optional.empty();
     }
 
+    // Whether value is an element of a container, or a part of it, so that no binding describes it.
+    public boolean isElement(final Value value) {
+        return value.getScope().bindingScope() instanceof ChildScope;
+    }
+
     @VisibleForTesting
     boolean isDeclared(final Value value) {
         return value.getLoc() instanceof TargetLocation && !((TargetLocation) value.getLoc()).isStep();

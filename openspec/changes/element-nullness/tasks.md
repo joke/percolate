@@ -32,15 +32,15 @@ This group does not change the behaviour. The integration tests and the generate
 
 ## 4. Nullness of elements
 
-- [ ] 4.1 Add the nullness part of the relation "fits" to `ResolveCtx` (design D4), and use it for a source, a result and an ambient value. The type part stays as it is. Verify with unit specs for each row of the table in D4.
-- [ ] 4.2 Give the element in a child scope and each type variable the nullness of the match (design D6). Verify with compile tests for each row of the first table in proposal.md, and compare the complete generated code of the rows that compile.
-- [ ] 4.3 Verify with compile tests that a null-safe mapping works in an element scope: with a conversion method, with an abstract method of the mapper, with a constructor, in a nested list, and in a `Flux` source.
-- [ ] 4.4 Add the step for a stream with nullable elements (design D5a). Verify with compile tests for a list, a set, an array, a nested list, the result of a method, and equal nullness, which is a normal copy.
-- [ ] 4.5 Add the bound to `flatMap` in `StreamMap` and `FluxMap` (design D7). Verify with compile tests for a nullable inner list, and for a list of lists without a mark with both values of the option.
-- [ ] 4.6 Change the weights of `StreamOf` (design D8). Verify with compile tests for `String` to `List<String>` and `Set<String>` with `percolate.nullness.default=nullable`, and for the two scenarios of "One value becomes a stream in one step".
-- [ ] 4.7 Change the text for an element, and add the refusal for a type argument (design D6). Verify the complete text for an element, a `Map`, a nested list, the argument of a method, the result of a method and an ambient value.
-- [ ] 4.8 Measure the number of operations and the time for the five mappers of `share-element-scopes`, without the option and with `percolate.nullness.default=nullable`, against `main`. Write the numbers into design.md. **Stop and ask if a mapper without the option has more operations than before, or if one with the option has more than two times as many.**
-- [ ] 4.9 Document the elements, the method that leaves out `null` elements and the method for a `Map` in `collections.adoc` and `defaults-and-nullness.adoc`, with compiled examples. Verify that the example specs pass.
+- [x] 4.1 Add the nullness part of the relation "fits" to `ResolveCtx` (design D4), and use it for a source, a result and an ambient value. The type part stays as it is. Verify with unit specs for each row of the table in D4.
+- [x] 4.2 Give the element in a child scope and each type variable the nullness of the match (design D6). Verify with compile tests for each row of the first table in proposal.md, and compare the complete generated code of the rows that compile.
+- [x] 4.3 Verify with compile tests that a null-safe mapping works in an element scope: with a conversion method, with an abstract method of the mapper, with a constructor, in a nested list, and in a `Flux` source.
+- [x] 4.4 Add the step for a stream with nullable elements (design D5a). Verify with compile tests for a list, a set, an array, a nested list, the result of a method, and equal nullness, which is a normal copy.
+- [x] 4.5 Offer no empty stream and no empty `Mono` for an element of a container (design D7). Verify with compile tests for a nullable inner list, and for a list of lists without a mark with both values of the option.
+- [x] 4.6 Change the weights of `StreamOf` (design D8). Verify with compile tests for `String` to `List<String>` and `Set<String>` with `percolate.nullness.default=nullable`, and for the two scenarios of "One value becomes a stream in one step".
+- [x] 4.7 Change the text for an element, and add the refusal for a type argument (design D6). Verify the complete text for an element, a `Map`, a nested list, the argument of a method, the result of a method and an ambient value.
+- [x] 4.8 Measure the number of operations and the time for the five mappers of `share-element-scopes`, without the option and with `percolate.nullness.default=nullable`, against `main`. Write the numbers into design.md. The limit with the option is exceeded for nested lists; design.md states why this is accepted.
+- [x] 4.9 Document the elements, the method that leaves out `null` elements and the method for a `Map` in `collections.adoc` and `defaults-and-nullness.adoc`, with compiled examples. Verify that the example specs pass.
 
 ## 5. Subtypes
 

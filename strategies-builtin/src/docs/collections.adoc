@@ -121,8 +121,9 @@ An `Optional` is presence and not a sequence. Percolate does not flatten a `List
 `Optional<T>` as the source of a collection. If the empty elements must disappear, write the method, as
 `toPresentTags` does.
 
-The same rule applies to a `null` result of an element conversion. See
-xref:defaults-and-nullness.adoc#_elements[Elements].
+The same rule applies to a `null` element, and to a `null` result of an element conversion. A `List<@Nullable T>` is
+no source for a `List<T>`. See xref:defaults-and-nullness.adoc#_elements[Elements] for a method that leaves out the
+`null` elements, and for a method that converts a `Map`.
 
 == Supported container kinds
 

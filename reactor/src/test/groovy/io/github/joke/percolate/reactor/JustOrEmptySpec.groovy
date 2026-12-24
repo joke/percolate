@@ -178,6 +178,19 @@ class JustOrEmptySpec extends Specification {
         specs.empty
     }
 
+    def 'a nullable element is no offer for the form with a value, because it would disappear'() {
+        when:
+        def specs = new JustOrEmpty()
+                .fromNullable(Demands.demanding(TypeUse.nonNull(to), TypeUse.nullable(elementType), 'x', true), 'x', ctx)
+                .toList()
+
+        then:
+        0 * _
+
+        expect:
+        specs.empty
+    }
+
     def 'an Optional element is no offer for the form with a value, because Java selects the other overload'() {
         when:
         def specs = new JustOrEmpty().fromNullable(

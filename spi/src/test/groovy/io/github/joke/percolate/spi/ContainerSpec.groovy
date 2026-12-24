@@ -669,6 +669,7 @@ class ContainerSpec extends Specification {
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
                 declaredTarget  : { Optional.empty() },
+                isElement       : { false },
         ] as ProduceDemand
     }
 

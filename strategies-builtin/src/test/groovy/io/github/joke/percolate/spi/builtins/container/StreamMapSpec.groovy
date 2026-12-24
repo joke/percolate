@@ -1,8 +1,10 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.PortType
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.ScopeCodegen
@@ -128,9 +130,9 @@ class StreamMapSpec extends Specification {
         specs*.label as Set == ['map', 'flatMap'] as Set
     }
 
-    def 'map demands the target element with its nullness, and flatMap always demands a NON_NULL stream'() {
+    def 'a stream of nullable elements can be a stream of elements that are never null, with no code'() {
         when:
-        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nullable(stringType))), ctx)*.spec
+        def specs = new StreamMap().expand(Demands.demanding(TypeUse.nullable(streamOfString, TypeUse.nullable(stringType))), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamOfString) >> true
@@ -139,7 +141,14 @@ class StreamMapSpec extends Specification {
         0 * _
 
         expect:
-        specs.find { it.label == 'map' }.childScope.get().elementOut.nullness == Nullability.NULLABLE
-        specs.find { it.label == 'flatMap' }.childScope.get().elementOut.nullness == Nullability.NON_NULL
+        specs*.label == ['map', 'flatMap', 'nullable elements']
+        specs[0].childScope.get().elementOut == TypeUse.nullable(stringType)
+        specs[1].childScope.get().elementOut == TypeUse.nonNull(streamOfString, TypeUse.nullable(stringType))
+        verifyAll(specs[2]) {
+            weight == 2 * Weights.TIE_BREAK
+            ports == [new Port('stream', TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType)))]
+            output == TypeUse.nonNull(streamOfString, TypeUse.nullable(stringType))
+        }
+        specs[2].codegen.render([single: { -> CodeBlock.of('s') }] as IncomingValues).toString() == 's'
     }
 }

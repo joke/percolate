@@ -90,7 +90,7 @@ class SpecInstantiatorSpec extends Specification {
         SpecInstantiator instantiator = Spy(constructorArgs: [ctx])
         def port = new Port('a', TypeUse.nonNull(Mock(TypeMirror)), PortType.variable(0))
         def groundedPort = new Port('a', TypeUse.nonNull(concreteType))
-        def child = ChildScopeSpec.lifted(PortType.variable(0), Nullability.NON_NULL, TypeUse.nonNull(outputType))
+        def child = ChildScopeSpec.lifted(PortType.variable(0), TypeUse.nonNull(outputType))
         def groundedChild = new ChildScopeSpec(TypeUse.nonNull(concreteType), TypeUse.nonNull(outputType))
         def spec = OperationSpec.mapping('map', codegen, 5, [port], TypeUse.nonNull(outputType), child)
         def bindings = [:]
@@ -212,7 +212,7 @@ class SpecInstantiatorSpec extends Specification {
         0 * _
 
         expect:
-        grounded == TypeUse.nullable(outputType)
+        grounded == TypeUse.nonNull(outputType)
     }
 
     // ---- ground: Concrete leaf, Var lookup (bound / ungrounded), App recursion (self-recursion, isolated by Spy) --

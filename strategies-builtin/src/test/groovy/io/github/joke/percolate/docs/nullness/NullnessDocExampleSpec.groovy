@@ -7,7 +7,7 @@ import spock.lang.Tag
  * Backs the manual's Defaults & nullness chapter. {@code OrderMapper} is real source compiled by the ordinary
  * {@code compileTestJava} task through the real starter — no compile-testing. It has one binding for each solution of a
  * source that can be null: a nullable target, a default, and a method that accepts null. {@code ShipmentMapper} has the
- * same rule for the result of a conversion method.
+ * same rule for the result of a conversion method, and {@code SurveyMapper} for the elements of a container.
  */
 @Tag('integration')
 class NullnessDocExampleSpec extends Specification {
@@ -73,6 +73,24 @@ class NullnessDocExampleSpec extends Specification {
             nextCarrier.get().name == 'DHL'
             status == 'SENT'
             carriers*.name == ['DHL', null]
+        }
+    }
+
+    def 'a null element stays null, and a method of the author removes or replaces it'() {
+        def survey = new Survey([new Answer(1), null], ['good', null], [Ada: '101', Bob: null])
+        SurveyMapper surveys = new SurveyMapperImpl()
+
+        when:
+        def result = surveys.map(survey)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(result) {
+            scores*.value == [10, null]
+            comments == ['good']
+            rooms == [Ada: '101', Bob: 'unknown']
         }
     }
 

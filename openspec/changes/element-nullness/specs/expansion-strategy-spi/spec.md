@@ -93,8 +93,8 @@ The demand context SHALL come in two shapes, matching the two strategy questions
 `Demand` exposing the `Directive` in effect:
 
 - a **produce demand** (`ProduceDemand`, handed to `expand`) additionally exposing: the demanded Value's type
-  use; the declared bindings at the current target level (for assembly); its one declared source; and the
-  declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
+  use; the declared bindings at the current target level (for assembly); its one declared source; if it is an
+  element of a container; and the declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
   conversion, because the author did not declare its type and its nullness.
 - a **descend demand** (`DescendDemand`, handed to `descend`) additionally exposing: the concrete **parent
   type** (and nullness) being descended and the single source-path **segment** to resolve. It SHALL NOT pun the
@@ -125,6 +125,10 @@ traverse it.
 #### Scenario: A refusal names the declared target
 - **WHEN** a strategy refuses a demand for the slot `name` of the method `map(User)`
 - **THEN** the demand gives the words `the target 'name' in map(…)`, and the strategy reads no location and no method
+
+#### Scenario: An element of a container
+- **WHEN** a strategy inspects the demand for an element in the mapping of a list
+- **THEN** the demand says that it is an element, and a demand for a property of the return value does not
 
 #### Scenario: An intermediate value has no declared target
 - **WHEN** a strategy inspects the demand for the `Stream<B>` of a `List<B>` slot
@@ -207,7 +211,7 @@ The percolate-spi module SHALL define `io.github.joke.percolate.spi.ResolveCtx` 
 mockable **type-query seam**: beyond `callableMethods()` and the generic `option(String)` lookup, it exposes the
 purpose-built type and member-reflection questions the engine and strategies actually ask — realised as ~35
 methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAssignable`/`erasure`/`isPrimitive`/
-`isArray`/`isDeclared`/`typeArgument`/`typeArgumentCount`/`arrayComponent`/`declaredType`/`arrayType`/`boxed`/
+`isArray`/`isDeclared`/`typeArgument`/`typeArgumentCount`/`declaredType`/`arrayType`/`boxed`/
 `unboxed`/`simpleName`/`qualifiedName`/…), higher-level container/type predicates (`isList`/`isSet`/
 `isOptional`/`isStream`/`isCollection`/`isIterable`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
 and member reflection (`membersOf`/`isField`/`isMethod`/`isConstructor`/`isPrivate`/`isStatic`/

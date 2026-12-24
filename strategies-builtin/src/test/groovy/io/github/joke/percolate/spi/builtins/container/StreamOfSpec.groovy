@@ -58,6 +58,33 @@ class StreamOfSpec extends Specification {
         specs*.ports*.get(0)*.use*.nullness == [NON_NULL]
     }
 
+    def 'both weigh more for nullable elements, so that null gives null instead of a container with a null element'() {
+        when:
+        def specs = streamOf.expand(Demands.demanding(TypeUse.nonNull(streamType, TypeUse.nullable(elementType)),
+                TypeUse.nullable(elementType)), ctx)*.spec
+
+        then:
+        1 * ctx.isStream(streamType) >> true
+        1 * ctx.isArray(elementType) >> false
+        0 * _
+
+        expect:
+        specs*.label == ['Stream.of', 'Stream.ofNullable']
+        specs*.weight == [Weights.CONTAINER + Weights.TIE_BREAK, Weights.CONTAINER + 2 * Weights.TIE_BREAK]
+    }
+
+    def 'an element that is null never becomes an empty stream'() {
+        when:
+        def nullness = streamOf.valueNullness(
+                Demands.element(TypeUse.nonNull(streamType), TypeUse.nullable(elementType)))
+
+        then:
+        0 * _
+
+        expect:
+        nullness == NON_NULL
+    }
+
     def 'offers only Stream.ofNullable for a #nullness array, because Stream.of makes a stream of its elements'() {
         when:
         def specs = streamOf.expand(demand(nullness), ctx)*.spec
