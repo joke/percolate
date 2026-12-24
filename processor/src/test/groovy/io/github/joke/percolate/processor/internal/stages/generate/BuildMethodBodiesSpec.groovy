@@ -217,6 +217,7 @@ class BuildMethodBodiesSpec extends Specification {
                 .debugGraphs(false)
                 .customNullableAnnotations([] as Set)
                 .customNonNullAnnotations([] as Set)
+                .nullnessDefault(Nullability.NON_NULL)
                 .localsFinal(false)
                 .localsVar(localsVar)
                 .parametersFinal(false)

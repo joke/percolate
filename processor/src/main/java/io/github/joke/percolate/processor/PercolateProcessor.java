@@ -25,6 +25,7 @@ import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_VAR;
 import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.NONNULL_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
+import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
@@ -58,6 +59,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 DEBUG_GRAPHS,
                 NULLABLE_ANNOTATIONS,
                 NONNULL_ANNOTATIONS,
+                NULLNESS_DEFAULT,
                 LOCALS_FINAL,
                 LOCALS_VAR,
                 PARAMETERS_FINAL,

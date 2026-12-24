@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor;
 
+import io.github.joke.percolate.spi.Nullability;
 import java.util.Map;
 import java.util.Set;
 import lombok.Builder;
@@ -14,6 +15,7 @@ public class ProcessorOptions {
     public static final String DEBUG_GRAPHS = "percolate.debug.graphs";
     public static final String NULLABLE_ANNOTATIONS = "percolate.nullness.annotations.nullable";
     public static final String NONNULL_ANNOTATIONS = "percolate.nullness.annotations.nonnull";
+    public static final String NULLNESS_DEFAULT = "percolate.nullness.default";
     public static final String LOCALS_FINAL = "percolate.locals.final";
     public static final String LOCALS_VAR = "percolate.locals.var";
     public static final String PARAMETERS_FINAL = "percolate.parameters.final";
@@ -30,6 +32,9 @@ public class ProcessorOptions {
     boolean debugGraphs;
     Set<String> customNullableAnnotations;
     Set<String> customNonNullAnnotations;
+
+    // The nullness of a position that has no annotation and no mark.
+    Nullability nullnessDefault;
     boolean localsFinal;
     boolean localsVar;
     boolean parametersFinal;
@@ -48,6 +53,7 @@ public class ProcessorOptions {
             final boolean debugGraphs,
             final Set<String> customNullableAnnotations,
             final Set<String> customNonNullAnnotations,
+            final Nullability nullnessDefault,
             final boolean localsFinal,
             final boolean localsVar,
             final boolean parametersFinal,
@@ -58,6 +64,7 @@ public class ProcessorOptions {
         this.debugGraphs = debugGraphs;
         this.customNullableAnnotations = Set.copyOf(customNullableAnnotations);
         this.customNonNullAnnotations = Set.copyOf(customNonNullAnnotations);
+        this.nullnessDefault = nullnessDefault;
         this.localsFinal = localsFinal;
         this.localsVar = localsVar;
         this.parametersFinal = parametersFinal;

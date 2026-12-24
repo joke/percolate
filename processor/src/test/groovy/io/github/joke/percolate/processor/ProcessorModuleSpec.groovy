@@ -22,13 +22,16 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateMetho
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
-import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.SourceProjection
+import javax.lang.model.element.Element
+import javax.lang.model.type.TypeKind
+import io.github.joke.percolate.spi.Nullability
+import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -161,17 +164,27 @@ class ProcessorModuleSpec extends Specification {
         }
     }
 
-    def 'nullabilityResolver returns the injected jspecify resolver'() {
-        JspecifyNullabilityResolver resolver = Mock()
+    def 'nullabilityResolver reads with the #nullness default of the options'() {
+        TypeMirror type = Mock()
+        Element scope = Mock()
+        def options = defaultOptions([] as Set, [] as Set, nullness)
 
         when:
-        def result = module.nullabilityResolver(resolver)
+        def resolved = module.nullabilityResolver(jspecifyDefaults(), options).resolve(type, scope)
 
         then:
+        1 * type.kind >> TypeKind.DECLARED
+        2 * type.annotationMirrors >> []
+        1 * scope.annotationMirrors >> []
+        1 * scope.annotationMirrors >> []
+        1 * scope.enclosingElement >> null
         0 * _
 
         expect:
-        result.is(resolver)
+        resolved == nullness
+
+        where:
+        nullness << [Nullability.NON_NULL, Nullability.NULLABLE]
     }
 
     def 'expandStage assembles an ExpandStage from the injected collaborators'() {
@@ -364,11 +377,14 @@ class ProcessorModuleSpec extends Specification {
     }
 
     private static ProcessorOptions defaultOptions(
-            customNullableAnnotations = [] as Set, customNonNullAnnotations = [] as Set) {
+            customNullableAnnotations = [] as Set,
+            customNonNullAnnotations = [] as Set,
+            nullnessDefault = Nullability.NON_NULL) {
         ProcessorOptions.builder()
                 .debugGraphs(false)
                 .customNullableAnnotations(customNullableAnnotations)
                 .customNonNullAnnotations(customNonNullAnnotations)
+                .nullnessDefault(nullnessDefault)
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

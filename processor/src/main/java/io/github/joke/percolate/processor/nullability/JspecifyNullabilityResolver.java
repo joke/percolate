@@ -1,7 +1,6 @@
 package io.github.joke.percolate.processor.nullability;
 
 import io.github.joke.percolate.spi.Nullability;
-import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,16 +20,17 @@ import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static io.github.joke.percolate.spi.Nullability.UNKNOWN;
 
 // The one reader of nullness. The first rule with an answer decides (design D3 of change
 // align-nullness-with-jspecify): a primitive type, the annotations of the declaration, the annotations of the type
-// argument that replaces a type variable, and then the nearest mark. Contradictory annotations at one place give no
-// answer at this place.
-@RequiredArgsConstructor(onConstructor_ = @Inject)
+// argument that replaces a type variable, the nearest mark, and then the default for unspecified nullness.
+// Contradictory annotations at one place give no answer at this place. JSpecify makes no difference between
+// @NullUnmarked and a missing mark, so both give the default.
+@RequiredArgsConstructor
 public final class JspecifyNullabilityResolver implements NullabilityResolver {
 
     private final NullabilityAnnotations annotations;
+    private final Nullability unspecified;
 
     @Override
     public Nullability resolve(final TypeMirror type, final Element scope) {
@@ -42,7 +42,7 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
         return Stream.concat(annotated, marked)
                 .flatMap(Optional::stream)
                 .findFirst()
-                .orElse(UNKNOWN);
+                .orElse(unspecified);
     }
 
     @VisibleForTesting
@@ -99,7 +99,7 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
         if (marked == unmarked) {
             return Optional.empty();
         }
-        return Optional.of(marked ? NON_NULL : UNKNOWN);
+        return Optional.of(marked ? NON_NULL : unspecified);
     }
 
     @VisibleForTesting
