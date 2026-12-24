@@ -48,6 +48,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults;
+import static java.lang.Runtime.version;
 import static java.util.Comparator.comparing;
 import static java.util.ServiceLoader.load;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -88,7 +89,7 @@ public final class ProcessorModule {
     @Provides
     @Named("compilerVersion")
     int compilerVersion() {
-        return Runtime.version().feature();
+        return version().feature();
     }
 
     @VisibleForTesting
@@ -147,8 +148,8 @@ public final class ProcessorModule {
     NullabilityAnnotations nullabilityAnnotations(final ProcessorOptions processorOptions) {
         final var defaults = jspecifyDefaults();
         return new NullabilityAnnotations(
-                union(defaults.getNullableFqns(), processorOptions.getCustomNullableAnnotations()),
-                union(defaults.getNonNullFqns(), processorOptions.getCustomNonNullAnnotations()),
+                union(defaults.getNullableFqns(), processorOptions.getNullness().getCustomNullableAnnotations()),
+                union(defaults.getNonNullFqns(), processorOptions.getNullness().getCustomNonNullAnnotations()),
                 defaults.getMarkedFqns(),
                 defaults.getUnmarkedFqns());
     }
@@ -163,7 +164,8 @@ public final class ProcessorModule {
     @Singleton
     NullabilityResolver nullabilityResolver(
             final NullabilityAnnotations annotations, final ProcessorOptions processorOptions) {
-        return new JspecifyNullabilityResolver(annotations, processorOptions.getNullnessDefault());
+        return new JspecifyNullabilityResolver(
+                annotations, processorOptions.getNullness().getNullnessDefault());
     }
 
     @VisibleForTesting

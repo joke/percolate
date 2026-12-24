@@ -217,7 +217,7 @@ The processor SHALL ship a default instance pre-seeded with the JSpecify FQNs:
 - **AND** `unmarkedFqns` contains `"org.jspecify.annotations.NullUnmarked"`
 
 #### Scenario: Custom annotation FQNs from ProcessorOptions are merged
-- **WHEN** `ProcessorOptions.customNullableAnnotations` contains `"com.example.Nullable"`
+- **WHEN** `ProcessorOptions.nullness.customNullableAnnotations` contains `"com.example.Nullable"`
 - **THEN** the resolver-bound `NullabilityAnnotations` includes both `"com.example.Nullable"` and the JSpecify default in `nullableFqns`
 - **AND** an additional "non-null" annotation is in `nonNullFqns` in the same way
 

@@ -11,7 +11,6 @@ import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.Collections.unmodifiableSet;
 import static lombok.AccessLevel.NONE;
 
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -62,7 +62,7 @@ public final class MapperContext {
     }
 
     public Set<String> getReadClasses() {
-        return Collections.unmodifiableSet(readClasses);
+        return unmodifiableSet(readClasses);
     }
 
     // Records diagnostic, collected rather than emitted.

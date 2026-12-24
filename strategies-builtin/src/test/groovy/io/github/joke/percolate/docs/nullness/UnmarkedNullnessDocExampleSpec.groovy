@@ -36,9 +36,9 @@ class UnmarkedNullnessDocExampleSpec extends Specification {
         content.contains('Optional.ofNullable(order)') == defensive
 
         where:
-        value      || defensive
-        'nonnull'  || false
-        'nullable' || true
+        value      | defensive
+        'nonnull'  | false
+        'nullable' | true
     }
 
     private void materialise(final String relativePath, final String content) {

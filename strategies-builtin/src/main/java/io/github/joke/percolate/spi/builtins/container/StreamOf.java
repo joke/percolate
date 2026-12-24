@@ -53,10 +53,7 @@ public final class StreamOf implements ExpansionStrategy {
     // The value can be null only if the declared source can.
     @VisibleForTesting
     Nullability valueNullness(final ProduceDemand demand) {
-        return demand.source()
-                .map(DeclaredSource::getNullness)
-                .filter(NULLABLE::equals)
-                .orElse(NON_NULL);
+        return demand.source().map(DeclaredSource::getNullness).orElse(NON_NULL);
     }
 
     @VisibleForTesting

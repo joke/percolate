@@ -70,14 +70,14 @@ class ClassFileNullnessSpec extends Specification {
         ask(['-classpath', classpath()], type) == expected
 
         where:
-        type                   || expected
-        'lib.Jspecify'         || true
-        'lib.Custom'           || true
-        'lib.NestedAnnotation' || true
-        'lib.Member'           || false
-        'lib.Plain'            || false
-        'lib.Plain.Inner'      || true
-        'java.lang.String'     || false
+        type                   | expected
+        'lib.Jspecify'         | true
+        'lib.Custom'           | true
+        'lib.NestedAnnotation' | true
+        'lib.Member'           | false
+        'lib.Plain'            | false
+        'lib.Plain.Inner'      | true
+        'java.lang.String'     | false
     }
 
     def 'a class without a class file names nothing'() {

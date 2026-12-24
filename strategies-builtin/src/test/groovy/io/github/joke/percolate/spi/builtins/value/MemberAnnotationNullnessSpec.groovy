@@ -63,7 +63,7 @@ class MemberAnnotationNullnessSpec extends Specification {
 
         expect:
         compilation.errors()*.getMessage(null).any {
-            it.contains("can be null, but the target is not @Nullable")
+            it.contains('can be null, but the target is not @Nullable')
         }
 
         where:
@@ -149,7 +149,7 @@ class MemberAnnotationNullnessSpec extends Specification {
 
         expect:
         compilation.errors()*.getMessage(null).any {
-            it.contains("can be null, but the target is not @Nullable")
+            it.contains('can be null, but the target is not @Nullable')
         }
     }
 

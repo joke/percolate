@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.NullnessOptions
 import io.github.joke.percolate.processor.ProcessorOptions
 import io.github.joke.percolate.processor.model.MapperShape
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
@@ -63,9 +64,7 @@ class ExpandStageSpec extends Specification {
         new ExpandStage([], [], Stub(Types), Stub(Elements), resolver,
                 ProcessorOptions.builder()
                         .debugGraphs(false)
-                        .customNullableAnnotations([] as Set)
-                        .customNonNullAnnotations([] as Set)
-                        .nullnessDefault(Nullability.NON_NULL)
+                        .nullness(new NullnessOptions([] as Set, [] as Set, Nullability.NON_NULL, false))
                         .localsFinal(false)
                         .localsVar(false)
                         .parametersFinal(false)

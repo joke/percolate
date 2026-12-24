@@ -1,8 +1,6 @@
 package io.github.joke.percolate.processor;
 
-import io.github.joke.percolate.spi.Nullability;
 import java.util.Map;
-import java.util.Set;
 import lombok.Builder;
 import lombok.Value;
 
@@ -31,14 +29,7 @@ public class ProcessorOptions {
     public static final String COMPONENT_MODEL = "percolate.component.model";
 
     boolean debugGraphs;
-    Set<String> customNullableAnnotations;
-    Set<String> customNonNullAnnotations;
-
-    // The nullness of a position that has no annotation and no mark.
-    Nullability nullnessDefault;
-
-    // Whether the error for hidden annotations of compiled classes is switched off.
-    boolean ignoreUnreadable;
+    NullnessOptions nullness;
     boolean localsFinal;
     boolean localsVar;
     boolean parametersFinal;
@@ -55,10 +46,7 @@ public class ProcessorOptions {
     @Builder
     public ProcessorOptions(
             final boolean debugGraphs,
-            final Set<String> customNullableAnnotations,
-            final Set<String> customNonNullAnnotations,
-            final Nullability nullnessDefault,
-            final boolean ignoreUnreadable,
+            final NullnessOptions nullness,
             final boolean localsFinal,
             final boolean localsVar,
             final boolean parametersFinal,
@@ -67,10 +55,7 @@ public class ProcessorOptions {
             final boolean docTags,
             final Map<String, String> raw) {
         this.debugGraphs = debugGraphs;
-        this.customNullableAnnotations = Set.copyOf(customNullableAnnotations);
-        this.customNonNullAnnotations = Set.copyOf(customNonNullAnnotations);
-        this.nullnessDefault = nullnessDefault;
-        this.ignoreUnreadable = ignoreUnreadable;
+        this.nullness = nullness;
         this.localsFinal = localsFinal;
         this.localsVar = localsVar;
         this.parametersFinal = parametersFinal;

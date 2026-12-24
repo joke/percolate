@@ -29,8 +29,7 @@ public class HiddenTypeAnnotations {
         final var probe = elements.getTypeElement(TypeAnnotationProbe.class.getCanonicalName());
         return probe != null
                 && methodsIn(probe.getEnclosedElements()).stream()
-                        .anyMatch(method -> method.getReturnType()
-                                .getAnnotationMirrors()
-                                .isEmpty());
+                        .anyMatch(method ->
+                                method.getReturnType().getAnnotationMirrors().isEmpty());
     }
 }

@@ -164,10 +164,10 @@ class JspecifyNullabilityResolverSpec extends Specification {
         } == expected
 
         where:
-        declaration                                                 || expected
-        '@OldNullable java.util.List<String> get() { return null; }' || Nullability.NON_NULL
-        'java.util.List<@Nullable String> get() { return null; }'    || Nullability.NULLABLE
-        '@NullMarked java.util.List<String> get() { return null; }'  || Nullability.NON_NULL
+        declaration                                                 | expected
+        '@OldNullable java.util.List<String> get() { return null; }' | Nullability.NON_NULL
+        'java.util.List<@Nullable String> get() { return null; }'    | Nullability.NULLABLE
+        '@NullMarked java.util.List<String> get() { return null; }'  | Nullability.NON_NULL
     }
 
     def '#declared with the type argument #argument is #expected'() {

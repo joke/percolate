@@ -337,7 +337,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
-        1 * diagnosticEmitter.flush(mapper, { it*.message == ['no plan for tgt[]'] })
+        1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan for tgt[]'] }
         1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> []
         0 * _
     }

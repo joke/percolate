@@ -54,14 +54,26 @@ class FakeElements {
      * that need a real simple-vs-qualified distinction should pass whichever form their assertion actually reads.
      */
     static TypeElement simpleElement(final String elementName) {
-        new SimpleElement(name(elementName))
+        new SimpleElement(name(elementName), null)
+    }
+
+    static TypeElement nestedElement(final String elementName, final Element enclosing) {
+        new SimpleElement(name(elementName), enclosing)
     }
 
     private static final class SimpleElement extends UnsupportedElement implements TypeElement {
         private final Name elementName
 
-        SimpleElement(final Name elementName) {
+        private final Element enclosing
+
+        SimpleElement(final Name elementName, final Element enclosing) {
+            this.enclosing = enclosing
             this.elementName = elementName
+        }
+
+        @Override
+        Element getEnclosingElement() {
+            enclosing
         }
 
         @Override
@@ -156,11 +168,8 @@ class FakeElements {
             throw new UnsupportedOperationException()
         }
 
-        @Override
-        // A fake element is in no class.
-        Element getEnclosingElement() {
-            null
-        }
+        // A fake element is in no class, unless its factory says otherwise.
+        final Element enclosingElement = null
 
         @Override
         List<? extends Element> getEnclosedElements() {
