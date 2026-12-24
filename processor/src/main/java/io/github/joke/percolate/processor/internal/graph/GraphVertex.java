@@ -6,7 +6,7 @@ package io.github.joke.percolate.processor.internal.graph;
 // Both use instance identity for equals/hashCode.
 public interface GraphVertex {
 
-    // The scope this vertex lives in. No Dep edge ever connects vertices of different scopes.
+    // The scope this vertex lives in. Only an element edge connects vertices of different scopes.
     Scope getScope();
 
     // A deterministic identifier used for stable ordering and rendering, never for equality.

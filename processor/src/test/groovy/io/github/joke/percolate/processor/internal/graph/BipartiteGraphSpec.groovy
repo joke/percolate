@@ -180,8 +180,9 @@ class BipartiteGraphSpec extends Specification {
                 target('range', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
-        final var inbound = graph.bipartiteView().incomingEdgesOf(op)
-        final var sources = inbound.collect { graph.getDepSource(it) }.toSet()
+        final var view = graph.bipartiteView()
+        final var inbound = view.incomingEdgesOf(op)
+        final var sources = inbound.collect { view.getEdgeSource(it) }.toSet()
 
         then:
         0 * _
@@ -278,7 +279,7 @@ class BipartiteGraphSpec extends Specification {
         final var elementType = child.elementInput.type
         final var elementNullness = child.elementInput.nullness
         final var elementAtLocation = child.elementInput.location instanceof ElementLocation
-        final var noElementRoot = graph.valuesIn(child).noneMatch { it.loc instanceof ElementLocation }
+        final var noElementRoot = graph.scopeView(child).vertexSet() == [result] as Set
 
         then:
         0 * _
@@ -295,22 +296,40 @@ class BipartiteGraphSpec extends Specification {
         noElementRoot
     }
 
-    def 'scopeView masks out every vertex that lives in another scope'() {
-        final var other = new HarnessScope('other()')
-        final var inScope = graph.valueFor(scope, new SourceLocation(AccessPath.of('a')), STRING,
-                Nullability.NON_NULL)
-        final var elsewhere = graph.valueFor(other, new SourceLocation(AccessPath.of('b')), STRING,
-                Nullability.NON_NULL)
+    def 'the view of a scope is live and contains no other scope and no element edge'() {
+        final var decl = new ChildScopeDecl(INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        final var parentView = graph.scopeView(scope)
 
         when:
-        final var view = graph.scopeView(scope)
+        final var before = parentView.vertexSet().size()
+        final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
+                [port('src', LIST_OF_INT)],
+                target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
+        final var result = graph.elementResultOf(op).get()
+        final var childView = graph.scopeView(result.scope)
 
         then:
         0 * _
 
         expect:
-        view.vertexSet().contains(inScope)
-        !view.vertexSet().contains(elsewhere)
+        before == 0
+        parentView.vertexSet() == [graph.portSourcesOf(op).findFirst().get(), op, graph.outputOf(op).get()] as Set
+        parentView.edgeSet().size() == 2
+        !parentView.edgeSet().any { it.elementEdge }
+        childView.vertexSet() == [result] as Set
+        childView.edgeSet().empty
+        graph.bipartiteView().edgeSet().count { it.elementEdge } == 1
+    }
+
+    def 'the view of a scope is read-only'() {
+        final var value = graph.valueFor(scope, new SourceLocation(AccessPath.of('a')), STRING, Nullability.NON_NULL)
+
+        when:
+        graph.scopeView(scope).removeVertex(value)
+
+        then:
+        thrown(UnsupportedOperationException)
+        0 * _
     }
 
     // ---- Return-root lookup (relocated from BuildMethodBodies.returnRoot, decompose-engine-stages) --------------

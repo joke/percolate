@@ -34,8 +34,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. The view of a scope
 
-- [ ] 5.1 Use `scopeView` in `GraphDumpWriter` in place of the copy of vertices and edges, and remove `valuesIn` (design D3). Verify with unit specs that the view is live, that it contains no element edge, and that the text of a dump does not depend on the insertion order.
-- [ ] 5.2 Correct the Purpose paragraphs of the main specs `graph-model` and `container-expansion` where they name the rule that no edge crosses a scope, because a delta cannot change them. Correct the comments in the code that name this rule or an owner of a scope. Verify with a search in `openspec/specs` and `processor/src/main`.
+- [x] 5.1 Use `scopeView` in `GraphDumpWriter` in place of the copy of vertices and edges, and remove `valuesIn` (design D3). Verify with unit specs that the view is live, that it contains no element edge, and that the text of a dump does not depend on the insertion order.
+- [x] 5.2 Correct the Purpose paragraphs of the main specs `graph-model` and `container-expansion` where they name the rule that no edge crosses a scope, because a delta cannot change them. Correct the comments in the code that name this rule or an owner of a scope. Verify with a search in `openspec/specs` and `processor/src/main`.
 
 ## 6. Full verification
 

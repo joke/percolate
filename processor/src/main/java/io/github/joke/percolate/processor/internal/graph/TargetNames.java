@@ -15,8 +15,7 @@ public final class TargetNames {
     }
 
     // The description of a target that the author declared. Empty for a step: it is at the place of a target, but its
-    // type
-    // and nullness come from a conversion.
+    // type and nullness come from a conversion.
     public Optional<String> declaredTarget(final Value value) {
         return isDeclared(value) ? Optional.of(describe(value)) : Optional.empty();
     }

@@ -2,7 +2,9 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.Nullability;
 import jakarta.inject.Inject;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import javax.lang.model.type.DeclaredType;
@@ -13,7 +15,9 @@ import org.jgrapht.Graph;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.lang.model.type.TypeKind.DECLARED;
 
 // Renders a scope slice of the bipartite graph to DOT (Petri-style): Operations are boxes labelled with their
@@ -26,7 +30,7 @@ import static javax.lang.model.type.TypeKind.DECLARED;
 // shaped node per refusal, in the order they were recorded, carrying the refusal's message as opaque text. A
 // refusal is never an Operation — it has no weight and no port edges — so a candidate that was considered and
 // rejected is visible without being mistaken for one that survived. DOT is debug-only output (gated behind
-// -Apercolate.debugGraphs), so this class writes the small statement/quoting subset of the format itself rather
+// -Apercolate.debug.graphs), so this class writes the small statement/quoting subset of the format itself rather
 // than pulling in a DOT-export library for it.
 @NoArgsConstructor(onConstructor_ = @Inject)
 public final class DotRenderer {
@@ -56,16 +60,36 @@ public final class DotRenderer {
         final var dot = new StringBuilder("digraph G {\n");
         final var labelLine = "  label=" + quote(caption) + ";\n";
         dot.append(labelLine);
-        scopeGraph
-                .vertexSet()
-                .forEach(vertex ->
-                        appendStatement(dot, quote(vertex.id()), vertexAttributes(vertex, dimmed.test(vertex))));
-        scopeGraph.edgeSet().forEach(dep -> appendEdge(dot, scopeGraph, dep));
+        final var vertices = vertices(scopeGraph);
+        vertices.forEach(
+                vertex -> appendStatement(dot, quote(vertex.id()), vertexAttributes(vertex, dimmed.test(vertex))));
+        edges(scopeGraph).forEach(dep -> appendEdge(dot, scopeGraph, dep));
         if (withRefusals) {
-            scopeGraph.vertexSet().forEach(vertex -> appendRefusals(dot, vertex));
+            vertices.forEach(vertex -> appendRefusals(dot, vertex));
         }
         dot.append('}');
         return dot.toString();
+    }
+
+    // The vertices in the order of their ids, so the text does not depend on the order of the expansion.
+    @VisibleForTesting
+    List<GraphVertex> vertices(final Graph<GraphVertex, Dep> scopeGraph) {
+        return scopeGraph.vertexSet().stream()
+                .sorted(comparing(GraphVertex::id))
+                .collect(toUnmodifiableList());
+    }
+
+    // The edges in the order of their source, their target and their port.
+    // Comparator.comparing needs an explicit type witness here, which a static import cannot carry.
+    @SuppressWarnings("PMD.UseStaticImports")
+    @VisibleForTesting
+    List<Dep> edges(final Graph<GraphVertex, Dep> scopeGraph) {
+        return scopeGraph.edgeSet().stream()
+                .sorted(Comparator.<Dep, String>comparing(
+                                dep -> scopeGraph.getEdgeSource(dep).id())
+                        .thenComparing(dep -> scopeGraph.getEdgeTarget(dep).id())
+                        .thenComparing(dep -> dep.getPortId().orElse("")))
+                .collect(toUnmodifiableList());
     }
 
     // Draws one dependency edge as source -> target, both ends quoted.

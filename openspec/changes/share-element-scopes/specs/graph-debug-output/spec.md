@@ -43,3 +43,44 @@ The file of a scope SHALL contain the edges with both ends in that scope. An ele
 #### Scenario: An errored mapper writes no file
 - **WHEN** a dump stage runs for a mapper whose context already carries an error
 - **THEN** no resource is created via `Filer`, so a refusal that failed the compile is explained by the diagnostic rather than by a dump
+
+### Requirement: File naming
+
+The processor SHALL write one DOT file per `(scope, view)` pair. Each file SHALL be named
+`<MapperFQN>.<methodSimpleName>.<view>.dot`, where `<view>` is one of `full`, `transforms`, `plan`,
+and `<methodSimpleName>` is the simple name of the scope's method. When two scopes of the same mapper
+share a method simple name (overloads), the colliding files SHALL be disambiguated as
+`<MapperFQN>.<methodSimpleName>-<n>.<view>.dot`, where `<n>` is a deterministic index assigned in a
+stable order over the colliding scopes. There is no `seed` view: the graph starts empty and is grown
+by expansion, so there is no pre-expansion snapshot to dump.
+
+A single mapper with multiple scopes SHALL therefore produce one file per scope per view; the scopes
+do not share a file.
+
+A **child (element) scope** has no method of its own; its
+file SHALL be named under its enclosing method with an `-elem` infix
+(`<MapperFQN>.<enclosingMethod>-elem.<view>.dot`), rather than encoding the text of the scope into
+the file name (which would compound for deep container nesting). Multiple element scopes under one
+method SHALL be disambiguated by the same `-<n>` indexing as overloads.
+
+#### Scenario: Child scope file uses the -elem infix under its enclosing method
+
+- **WHEN** the `full` view is written for a mapper whose method `mapPeople` maps the elements of a
+  container
+- **THEN** the element scope's file is named `<MapperFQN>.mapPeople-elem.full.dot` (or `mapPeople-elem-<n>`
+  when several element scopes share the method)
+
+#### Scenario: File name encodes mapper, method, and view
+
+- **WHEN** the `full` view is written for `com.example.PersonMapper`, scope `mapHuman(...)`
+- **THEN** the file name passed to `Filer.createResource(...)` is `com.example.PersonMapper.mapHuman.full.dot`
+
+#### Scenario: Each scope of a mapper gets its own file
+
+- **WHEN** the `full` view is written for `com.example.PersonMapper` which has scopes `mapHuman(...)` and `mapAddress(...)`
+- **THEN** two files are written: `com.example.PersonMapper.mapHuman.full.dot` and `com.example.PersonMapper.mapAddress.full.dot`
+
+#### Scenario: Overloaded methods are disambiguated by index
+
+- **WHEN** a mapper has two scopes whose method simple name is both `map`
+- **THEN** the two `full` files are named with distinct `map-<n>` infixes (e.g. `...map-0.full.dot` and `...map-1.full.dot`), assigned in a stable order

@@ -40,9 +40,10 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // referenced by name, while single-port chains and the return-root render inline, so fluent container pipelines
 // stay one threaded chain. A chosen producer is rendered by invoking its codegen with
 // io.github.joke.percolate.spi.IncomingValues keyed by port name; a leaf (a supply root) renders the parameter
-// or the element lambda variable. A scope-owning Operation (container element mapping) weaves its container
-// codegen around the child scope rendered as a lambda — an expression lambda when the child hoists nothing, a
-// block lambda when it does. Producer identity is structural — no group, label, or shared-codegen inference —
+// or the element lambda variable. An Operation that maps an element weaves its container
+// codegen around its result in the child scope, rendered as a lambda — an expression lambda when the child
+// hoists nothing, a block lambda when it does. Producer identity is structural — no group, label, or shared-codegen
+// inference —
 // and no nullability is read (crossings are ordinary plan Operations).
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class BuildMethodBodies {

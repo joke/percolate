@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.graph;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-// A node of the scope tree: the mapper scope at the root, method scopes beneath it, and ChildScopes owned by
-// scope-owning Operations (container element mappings) beneath those. No Dep edge ever crosses a scope
-// boundary; the only parent↔child coupling is the owning Operation.
+// A node of the scope tree: the mapper scope at the root, method scopes beneath it, and the ChildScope of each element
+// beneath the scope that the element is mapped in. A Dep edge stays in one scope, with one exception: an element edge
+// goes from the result in a child scope to each operation of the parent scope that needs it.
 public interface Scope {
     String encode();
 
@@ -14,7 +14,7 @@ public interface Scope {
         return Optional.empty();
     }
 
-    // The scope whose declared bindings apply here: this one, unless it has the binding of its owner.
+    // The scope whose declared bindings apply here: this one, unless it is the scope of a null-safe mapping.
     default Scope bindingScope() {
         return this;
     }

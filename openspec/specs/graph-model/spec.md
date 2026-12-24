@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the bipartite graph model: two `GraphVertex` kinds — `Value` (a typed, nullness-keyed variable; OR over its producers) and `Operation` (an n-ary production; AND over its ports) — joined by `Dep` dependency edges (an edge into an Operation carries the port id it feeds). It covers Value identity and dedup (location + type + nullness), the `Scope` tree with the no-`Dep`-crosses-scope invariant, the `AddValue` / `AddOperation` deltas, and the `MapperGraph` wrapper over the JGraphT `DirectedMultigraph` used by the expansion, plan-extraction, and debug-output stages (`Location`, `AccessPath`, `TargetPath` retained).
+This spec defines the bipartite graph model: two `GraphVertex` kinds — `Value` (a typed, nullness-keyed variable; OR over its producers) and `Operation` (an n-ary production; AND over its ports) — joined by `Dep` dependency edges (an edge into an Operation carries the port id it feeds). It covers Value identity and dedup (location + type + nullness), the `Scope` tree with one scope for each element at one target, connected to its parent only through element edges, the `AddValue` / `AddOperation` deltas, and the `MapperGraph` wrapper over the JGraphT `DirectedMultigraph` used by the expansion, plan-extraction, and debug-output stages (`Location`, `AccessPath`, `TargetPath` retained).
 
 ## Requirements
 

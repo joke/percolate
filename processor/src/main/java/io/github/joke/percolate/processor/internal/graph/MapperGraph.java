@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Port;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,8 +29,8 @@ import static java.util.stream.Stream.concat;
 // The bipartite resolution graph: a single JGraphT DirectedMultigraph of GraphVertex (Value / Operation)
 // connected by pure Dep dependency edges. It is append-only after construction — vertices and edges are never
 // removed; plan selection is a read-only view, not a mutation. It owns the (scope, location, type, nullness)
-// Value dedup index (.valueFor), applies the AddValue/AddOperation deltas (Applier-only during expansion),
-// holds the memoized SAT predicate, and exposes scope-confined MaskSubgraph views.
+// Value dedup index (.valueFor) and the one object of each child scope, applies the AddValue/AddOperation deltas
+// (Applier-only during expansion), and shows one scope through .scopeView.
 @NoArgsConstructor
 public final class MapperGraph {
 
@@ -126,8 +125,7 @@ public final class MapperGraph {
     }
 
     // The result that operation needs for each element: the demand of the child plan, minted with the operation. The
-    // LEAF
-    // Value of the element is not minted here, but materialised if the child plan sources from it. The result of a
+    // LEAF Value of the element is not minted here, but materialised if the child plan sources from it. The result of a
     // null-safe mapping is at the target of the operation, so that the declared bindings of that target apply to it.
     @VisibleForTesting
     Value elementResult(final ChildScopeDecl decl, final AddOperation delta) {
@@ -152,16 +150,14 @@ public final class MapperGraph {
     }
 
     // The element that stands for the source of a null-safe mapping. A parameter keeps its name, so that a source path
-    // still
-    // starts at it; a deeper source gets a name that no path can use.
+    // still starts at it; a deeper source gets a name that no path can use.
     @VisibleForTesting
     ElementLocation nullSafeElement(final Location source) {
         return source.role() == LEAF ? new ElementLocation(source.slotName()) : new ElementLocation("<element>");
     }
 
     // The single dependency-edge mutation site. An edge stays in one scope, except the element edge, which goes from
-    // the
-    // result in a scope to an operation in its direct parent.
+    // the result in a scope to an operation in its direct parent.
     @VisibleForTesting
     void addDep(final GraphVertex from, final GraphVertex to, final Dep dep) {
         if (!(dep.isElementEdge() ? isElementOf(from, to) : from.getScope().equals(to.getScope()))) {
@@ -240,21 +236,13 @@ public final class MapperGraph {
                 .distinct();
     }
 
-    // All Values living directly in scope, deterministically ordered.
-    public Stream<Value> valuesIn(final Scope scope) {
-        return bipartite.vertexSet().stream()
-                .filter(Value.class::isInstance)
-                .map(Value.class::cast)
-                .filter(value -> value.getScope().equals(scope))
-                .sorted(comparing(GraphVertex::id));
-    }
-
     // A read-only view of the whole bipartite graph.
     public Graph<GraphVertex, Dep> bipartiteView() {
         return new AsUnmodifiableGraph<>(bipartite);
     }
 
-    // A read-only view confined to scope: candidate search never sees another scope's vertices.
+    // The part of the graph in scope, and the only way to select one. It is live and read-only. It does not contain an
+    // element edge, because one end of that edge is in a different scope.
     public Graph<GraphVertex, Dep> scopeView(final Scope scope) {
         return new MaskSubgraph<>(bipartite, vertex -> !vertex.getScope().equals(scope), dep -> false);
     }
@@ -285,25 +273,6 @@ public final class MapperGraph {
     // All Operations in deterministic order.
     public Stream<Operation> operations() {
         return vertices().filter(Operation.class::isInstance).map(Operation.class::cast);
-    }
-
-    // All dependency edges in deterministic (source id, target id, port) order.
-    // Comparator.comparing needs an explicit type witness here, which a static import cannot carry.
-    @SuppressWarnings("PMD.UseStaticImports")
-    public Stream<Dep> deps() {
-        return bipartite.edgeSet().stream()
-                .sorted(Comparator.<Dep, String>comparing(
-                                dep -> bipartite.getEdgeSource(dep).id())
-                        .thenComparing(dep -> bipartite.getEdgeTarget(dep).id())
-                        .thenComparing(dep -> dep.getPortId().orElse("")));
-    }
-
-    public GraphVertex getDepSource(final Dep dep) {
-        return bipartite.getEdgeSource(dep);
-    }
-
-    public GraphVertex getDepTarget(final Dep dep) {
-        return bipartite.getEdgeTarget(dep);
     }
 
     public int vertexCount() {

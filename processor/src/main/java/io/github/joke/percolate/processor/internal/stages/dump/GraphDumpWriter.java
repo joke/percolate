@@ -21,7 +21,7 @@ import javax.lang.model.element.TypeElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jgrapht.Graph;
-import org.jgrapht.graph.DirectedMultigraph;
+import org.jgrapht.graph.MaskSubgraph;
 
 import static io.github.joke.percolate.processor.Diagnostic.warning;
 import static io.github.joke.percolate.spi.Subjects.none;
@@ -123,24 +123,11 @@ public final class GraphDumpWriter {
         }
     }
 
-    // Copies dep into slice only when both of its ends survived the vertex filter.
-    @VisibleForTesting
-    void copyEdgeIfInSlice(final MapperGraph graph, final Graph<GraphVertex, Dep> slice, final Dep dep) {
-        final var from = graph.getDepSource(dep);
-        final var to = graph.getDepTarget(dep);
-        if (slice.containsVertex(from) && slice.containsVertex(to)) {
-            slice.addEdge(from, to, dep);
-        }
-    }
-
+    // The part of the graph that one file shows: the vertices of scope that include accepts, and the
+    // edges between them.
     @VisibleForTesting
     Graph<GraphVertex, Dep> slice(final MapperGraph graph, final Scope scope, final Predicate<GraphVertex> include) {
-        final var slice = new DirectedMultigraph<GraphVertex, Dep>(Dep.class);
-        graph.vertices()
-                .filter(vertex -> vertex.getScope().equals(scope) && include.test(vertex))
-                .forEach(slice::addVertex);
-        graph.deps().forEach(dep -> copyEdgeIfInSlice(graph, slice, dep));
-        return slice;
+        return new MaskSubgraph<>(graph.scopeView(scope), not(include), dep -> false);
     }
 
     @VisibleForTesting
@@ -176,8 +163,8 @@ public final class GraphDumpWriter {
         if (scope instanceof MethodScope) {
             return ((MethodScope) scope).getMethod().getMethod().getSimpleName().toString();
         }
-        // A child (element) scope's encode() nests its owning operation's id, which compounds to an
-        // unwritable file name for deep container nesting. Group child scopes under their enclosing method;
+        // The encode() of a child (element) scope contains the text of its parent scope, which is too long for a file
+        // name if containers are nested deeply. Group child scopes under their enclosing method;
         // infix disambiguation appends -0, -1, … so each scope still gets a distinct, short file name.
         return enclosingMethodInfix(scope) + "-elem";
     }
