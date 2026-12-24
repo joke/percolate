@@ -55,6 +55,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // Value landed for the previous segment, advancing to the leaves — over-emitting every matching accessor per
 // segment, with no typing pre-walk, no second strategy-invocation site, and no backward parent re-demand.
 //
+// The element of an operation is demanded only after the source of the operation is reachable (FollowUpDemands).
+//
 // After the work-list drains the graph is fully over-emitted; satisfaction is not computed here — a vertex is
 // reachable iff its extraction cost is finite (ExtractedPlan), so there is no separate SAT pass.
 @RequiredArgsConstructor
@@ -90,7 +92,6 @@ public final class ExpandStage implements Stage {
     // asserting on the resulting MapperGraph. Production code reaches it only through .run(MapperContext).
     static final class Driver {
 
-        private final MapperGraph graph;
         private final TargetProducer targetProducer;
         private final MissingSource missingSource;
         private final NullableResult nullableResult;
@@ -98,6 +99,7 @@ public final class ExpandStage implements Stage {
         private final PortBinder portBinder;
         private final ResolveCtx resolveCtx;
         private final OperationLander operationLander;
+        private final FollowUpDemands followUps;
         private final ExpansionLoop expansionLoop;
 
         Driver(
@@ -106,7 +108,6 @@ public final class ExpandStage implements Stage {
                 final MapperGraph graph,
                 final Map<Scope, GoalSpec> goalSpecs,
                 final ResolveCtx resolveCtx) {
-            this.graph = graph;
             this.resolveCtx = resolveCtx;
             final var applier = new Applier();
             final var deduplicator = new SpecDeduplicator();
@@ -130,7 +131,8 @@ public final class ExpandStage implements Stage {
             this.questions =
                     new SourceQuestions(new PinnedSources(targetProducer, descender), targetProducer, resolveCtx);
             final var seeder = new Seeder(graph, applier, resolveCtx, goalSpecs);
-            this.expansionLoop = new ExpansionLoop(seeder, this::expandValue);
+            this.followUps = new FollowUpDemands(graph);
+            this.expansionLoop = new ExpansionLoop(seeder, this::expandValue, followUps);
         }
 
         // Test-only seam (package-visible): assembles a Driver from already-constructed collaborators, so the unit
@@ -138,7 +140,6 @@ public final class ExpandStage implements Stage {
         // in isolation, per engine-test-quality's orchestrator scenario. resolveCtx backs only the built-in self-call
         // Constraint.
         Driver(
-                final MapperGraph graph,
                 final TargetProducer targetProducer,
                 final MissingSource missingSource,
                 final NullableResult nullableResult,
@@ -146,8 +147,8 @@ public final class ExpandStage implements Stage {
                 final PortBinder portBinder,
                 final ResolveCtx resolveCtx,
                 final OperationLander operationLander,
+                final FollowUpDemands followUps,
                 final ExpansionLoop expansionLoop) {
-            this.graph = graph;
             this.targetProducer = targetProducer;
             this.missingSource = missingSource;
             this.nullableResult = nullableResult;
@@ -155,6 +156,7 @@ public final class ExpandStage implements Stage {
             this.portBinder = portBinder;
             this.resolveCtx = resolveCtx;
             this.operationLander = operationLander;
+            this.followUps = followUps;
             this.expansionLoop = expansionLoop;
         }
 
@@ -166,10 +168,10 @@ public final class ExpandStage implements Stage {
 
         // One step of expansion (the ExpansionLoop.Expander this driver installs): a FREE target demand asks
         // SourceQuestions what the strategies admit for each of its declared sources, then lands each admitted spec,
-        // enqueueing every follow-up demand a landed operation's ports and child scope raise. ACCESS
-        // (source-path Values produced by forward descent), LEAF (parameter/element roots), and CONSTANT are base
-        // cases: nothing to expand. A return value without a declared source is still expanded, because a producer may
-        // need no source; the recorded refusal explains the miss if none does.
+        // enqueueing the follow-up demands of each landed operation (FollowUpDemands). ACCESS (source-path Values
+        // produced by forward descent), LEAF (parameter/element roots), and CONSTANT are base cases: nothing to expand.
+        // A return value without a declared source is still expanded, because a producer may need no source; the
+        // recorded refusal explains the miss if none does.
         @VisibleForTesting
         void expandValue(final Value value, final Consumer<Value> enqueue) {
             if (value.getLoc().role() != Location.Role.FREE) {
@@ -181,7 +183,9 @@ public final class ExpandStage implements Stage {
             final var others = landAll(
                     value, answers, spec -> !takesOverBinding(spec) && (takeovers.isEmpty() || readsSource(spec)));
             Stream.concat(takeovers.stream(), others.stream())
-                    .forEach(operation -> enqueueFollowUps(operation, enqueue));
+                    .map(followUps::of)
+                    .flatMap(List::stream)
+                    .forEach(enqueue);
         }
 
         // The operations that land for the specs that selected accepts.
@@ -207,12 +211,6 @@ public final class ExpandStage implements Stage {
         @VisibleForTesting
         boolean readsSource(final OperationSpec spec) {
             return spec.getPorts().stream().anyMatch(port -> !port.isSubTarget());
-        }
-
-        // Every demand a landed operation raises: one per port source, plus its result for each element.
-        @VisibleForTesting
-        void enqueueFollowUps(final Operation operation, final Consumer<Value> enqueue) {
-            graph.inputsOf(operation).forEach(enqueue);
         }
 
         // Turns spec into a landed Operation bound by pinnedSource-ranked sources, or empty when a port can't be

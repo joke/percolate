@@ -246,6 +246,27 @@ An answer can contain an operation that only a different source feeds, for examp
 
 `TemporalFormat` and `LegacyTemporalFormat` offer the parse with `OperationSpec.of`. Only the blocking reads of `reactor-blocking` stay partial. A prototype of 2026-12-23 passed the integration tests of the built-in strategies.
 
+### D13: The elements of a container wait until it can be opened
+
+An operation that maps an element demands the element only after its source is reachable. The engine first expands all other demands. Then it demands the elements of each operation with a reachable source, and repeats this until there are none.
+
+Without this rule, a nullable container gets its elements two times: directly, and in its null-safe mapping. The direct mapping needs an operation that opens a container that can be `null`. Only a method of the author can do this, so usually no plan can use it. With `percolate.nullness.default=nullable`, this occurs at each level, and the operations double with each nested list.
+
+```mermaid
+flowchart TD
+  L["List⟨A⟩? of the source"] --> N["null-safe mapping: list is not null"]
+  N --> E1["elements"]
+  L -.->|"only if a method accepts null"| O["open the list directly"]
+  O -.-> E2["elements"]
+```
+
+An operation without a reachable source is in no plan. The rule thus changes no generated code. It also needs no costs: the engine only knows if a value can be made, and not which route is the best.
+
+**Alternatives:**
+
+- *`Container.project` gives nothing for a nullable source.* This is one condition, but it is wrong: `List<B> m(@Nullable List<A> s)` with `List<A> orEmpty(@Nullable List<A> s)` then does not compile.
+- *The lazy search of `expand-lazily`.* It expands only the cheapest plan. If there is no plan, it must expand everything to explain the error, and the operations double again. With the option, such an error is frequent. It also brings costs into the expansion. The two ideas do not exclude each other.
+
 ## Measurements
 
 The mappers of `share-element-scopes`, against the commit before this change (`173a0f55`). JDK 21, new JVM, median of three runs. The operations are the boxes in the `full` debug output. The source of the first three mappers is not in the old change, so they were written again: a list of a class with one property.
@@ -264,13 +285,17 @@ With `percolate.nullness.default=nullable`:
 
 | Mapper | Operations, before | Operations, this change | ms, before | ms, this change |
 |---|---|---|---|---|
-| one list, same nesting in the target | 118 | 238 | 228 | 280 |
-| two nested lists, same nesting in the target | 396 | 1134 | 302 | 445 |
-| three nested lists, same nesting in the target | 842 | 3616 | 377 | 740 |
-| four nested lists to `Set<String>` | 709 | a compile error (D7) | 348 | 692 |
-| `TeamMapper` | an ambiguity (D8) | a compile error (D7) | 373 | 568 |
+| one list, same nesting in the target | 118 | 174 | 259 | 261 |
+| two nested lists, same nesting in the target | 396 | 498 | 293 | 351 |
+| three nested lists, same nesting in the target | 842 | 964 | 402 | 452 |
+| four nested lists, same nesting in the target | 1456 | 1572 | 488 | 585 |
+| five nested lists, same nesting in the target | 2238 | 2322 | 564 | 746 |
+| four nested lists to `Set<String>` | 709 | a compile error (D7) | 348 | 339 |
+| `TeamMapper` | an ambiguity (D8) | a compile error (D7) | 373 | 527 |
 
-The limit of the plan was two times the operations with the option, and nested lists have more. The cause is the rule itself: each level has the nullable element, the scope of the null-safe mapping, and both kinds of stream. The limit was not a reason to stop, because the time stays below one second for three nested lists, and a mapper without the option does not pay for it. A later change can make the graph smaller.
+The numbers of the change contain D13. The times before the change for one to five nested lists are from one run.
+
+Without D13, the same five mappers had 238, 1134, 3616, 9790 and 24388 operations, and five nested lists took 4.6 seconds. The first measurement stopped at three levels, so it did not show that the operations double. The limit of the plan, two times the operations with the option, is now met. Without the option, D13 does not change the number of operations.
 
 ## Risks / Trade-offs
 

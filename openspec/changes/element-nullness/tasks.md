@@ -39,7 +39,7 @@ This group does not change the behaviour. The integration tests and the generate
 - [x] 4.5 Offer no empty stream and no empty `Mono` for an element of a container (design D7). Verify with compile tests for a nullable inner list, and for a list of lists without a mark with both values of the option.
 - [x] 4.6 Change the weights of `StreamOf` (design D8). Verify with compile tests for `String` to `List<String>` and `Set<String>` with `percolate.nullness.default=nullable`, and for the two scenarios of "One value becomes a stream in one step".
 - [x] 4.7 Change the text for an element, and add the refusal for a type argument (design D6). Verify the complete text for an element, a `Map`, a nested list, the argument of a method, the result of a method and an ambient value.
-- [x] 4.8 Measure the number of operations and the time for the five mappers of `share-element-scopes`, without the option and with `percolate.nullness.default=nullable`, against `main`. Write the numbers into design.md. The limit with the option is exceeded for nested lists; design.md states why this is accepted.
+- [x] 4.8 Measure the number of operations and the time for the five mappers of `share-element-scopes`, without the option and with `percolate.nullness.default=nullable`, against `main`. Write the numbers into design.md. The limit with the option was exceeded for nested lists; group 9 corrects this.
 - [x] 4.9 Document the elements, the method that leaves out `null` elements and the method for a `Map` in `collections.adoc` and `defaults-and-nullness.adoc`, with compiled examples. Verify that the example specs pass.
 
 ## 5. Subtypes
@@ -72,6 +72,13 @@ This group does not change the behaviour. The integration tests and the generate
 - [x] 8.4 Check the plan of `add-using-method` against the new SPI, and record the differences in its design.md.
 - [x] 8.5 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
 - [x] 8.6 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer that names the removed parts of the SPI, the copy of each container and each new compile error.
+
+## 9. The elements of a container that nothing can open
+
+- [x] 9.1 Let an operation that maps an element wait until its source is reachable (design D13). Verify with unit specs for `FollowUpDemands` and `ExpansionLoop`, and with a compile test that limits the operations of two, three and four nested lists with `percolate.nullness.default=nullable`.
+- [x] 9.2 Verify with compile tests that a method that accepts `null` still opens a nullable list: as the source, as an element, and with a list or a stream as its result.
+- [x] 9.3 Compare the generated code and the errors with the state before this group for the mappers of the measurements, with and without the option. Correct the measurements in design.md, and record the measurements of the lazy search in `expand-lazily`.
+- [x] 9.4 Run `./gradlew check --no-configuration-cache` and verify that it passes.
 
 ## Workflow follow-up
 
