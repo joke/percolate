@@ -50,9 +50,9 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // (assignment- compatible) nullness from the demand's declared supply — its own directive-pinned source, never a
 // same-typed sibling — or, when none exists, a fresh intermediate at the output location that is itself re-demanded (a
 // multi-hop conversion) and left unreachable if nothing produces it. A directive's source path is materialised
-// by forward, target-bound descent when its FREE target is resolved (pinnedSource): the scope-input root LEAF
+// by forward, target-bound descent when its FREE target is resolved (PinnedSources): the scope-input root LEAF
 // is created, then each further segment's accessor (a descend strategy match) is landed against the type of the
-// Value landed for the previous segment, advancing to the leaf — over-emitting every matching accessor per
+// Value landed for the previous segment, advancing to the leaves — over-emitting every matching accessor per
 // segment, with no typing pre-walk, no second strategy-invocation site, and no backward parent re-demand.
 //
 // After the work-list drains the graph is fully over-emitted; satisfaction is not computed here — a vertex is
@@ -84,17 +84,17 @@ public final class ExpandStage implements Stage {
 
     // One expansion run over a single graph (design D5, decomposed by change decompose-engine-stages into single-
     // method collaborators): an orchestrator composing TargetProducer (what a FREE demand admits),
-    // SourcePathDescender (a directive's pinned source), PortBinder/PortSourceResolver (port sourcing),
-    // SelfCallGuard, and OperationLander (landing), driven to fixpoint by ExpansionLoop. Package-visible and static
-    // so the unit suite drives it directly with constructed strategies and an injected ResolveCtx, asserting on the
-    // resulting MapperGraph. Production code reaches it only through .run(MapperContext).
+    // SourceQuestions (one question for each declared source of a binding), PortBinder/PortSourceResolver (port
+    // sourcing), SelfCallConstraint, and OperationLander (landing), driven to fixpoint by ExpansionLoop. Package-
+    // visible and static so the unit suite drives it directly with constructed strategies and an injected ResolveCtx,
+    // asserting on the resulting MapperGraph. Production code reaches it only through .run(MapperContext).
     static final class Driver {
 
         private final MapperGraph graph;
         private final TargetProducer targetProducer;
         private final MissingSource missingSource;
         private final NullableResult nullableResult;
-        private final SourcePathDescender sourcePathDescender;
+        private final SourceQuestions questions;
         private final PortBinder portBinder;
         private final ResolveCtx resolveCtx;
         private final OperationLander operationLander;
@@ -125,14 +125,16 @@ public final class ExpandStage implements Stage {
             this.operationLander = new OperationLander(graph, applier);
             final var portSourceResolver = new PortSourceResolver(sourceCandidates, operationLander);
             this.portBinder = new PortBinder(portSourceResolver);
-            this.sourcePathDescender =
+            final var descender =
                     new SourcePathDescender(strategies, resolveCtx, graph, applier, operationLander, deduplicator);
+            this.questions =
+                    new SourceQuestions(new PinnedSources(targetProducer, descender), targetProducer, resolveCtx);
             final var seeder = new Seeder(graph, applier, resolveCtx, goalSpecs);
             this.expansionLoop = new ExpansionLoop(seeder, this::expandValue);
         }
 
         // Test-only seam (package-visible): assembles a Driver from already-constructed collaborators, so the unit
-        // suite can mock TargetProducer/SourcePathDescender/PortBinder/OperationLander and exercise .land/.expandValue
+        // suite can mock TargetProducer/SourceQuestions/PortBinder/OperationLander and exercise .land/.expandValue
         // in isolation, per engine-test-quality's orchestrator scenario. resolveCtx backs only the built-in self-call
         // Constraint.
         Driver(
@@ -140,7 +142,7 @@ public final class ExpandStage implements Stage {
                 final TargetProducer targetProducer,
                 final MissingSource missingSource,
                 final NullableResult nullableResult,
-                final SourcePathDescender sourcePathDescender,
+                final SourceQuestions questions,
                 final PortBinder portBinder,
                 final ResolveCtx resolveCtx,
                 final OperationLander operationLander,
@@ -149,7 +151,7 @@ public final class ExpandStage implements Stage {
             this.targetProducer = targetProducer;
             this.missingSource = missingSource;
             this.nullableResult = nullableResult;
-            this.sourcePathDescender = sourcePathDescender;
+            this.questions = questions;
             this.portBinder = portBinder;
             this.resolveCtx = resolveCtx;
             this.operationLander = operationLander;
@@ -163,8 +165,8 @@ public final class ExpandStage implements Stage {
         }
 
         // One step of expansion (the ExpansionLoop.Expander this driver installs): a FREE target demand asks
-        // TargetProducer what it admits and SourcePathDescender for its directive-pinned source, then lands each
-        // admitted spec, enqueueing every follow-up demand a landed operation's ports and child scope raise. ACCESS
+        // SourceQuestions what the strategies admit for each of its declared sources, then lands each admitted spec,
+        // enqueueing every follow-up demand a landed operation's ports and child scope raise. ACCESS
         // (source-path Values produced by forward descent), LEAF (parameter/element roots), and CONSTANT are base
         // cases: nothing to expand. A return value without a declared source is still expanded, because a producer may
         // need no source; the recorded refusal explains the miss if none does.
@@ -174,14 +176,10 @@ public final class ExpandStage implements Stage {
                 return;
             }
             missingSource.refusalFor(value).ifPresent(value::addInadmissible);
-            final var pinnedSource = pinnedSource(value);
-            final var specs = targetProducer.produce(value, pinnedSource);
-            final var takeovers = landAll(value, specs, this::takesOverBinding, pinnedSource);
+            final var answers = questions.answersFor(value);
+            final var takeovers = landAll(value, answers, this::takesOverBinding);
             final var others = landAll(
-                    value,
-                    specs,
-                    spec -> !takesOverBinding(spec) && (takeovers.isEmpty() || readsSource(spec)),
-                    pinnedSource);
+                    value, answers, spec -> !takesOverBinding(spec) && (takeovers.isEmpty() || readsSource(spec)));
             Stream.concat(takeovers.stream(), others.stream())
                     .forEach(operation -> enqueueFollowUps(operation, enqueue));
         }
@@ -189,13 +187,11 @@ public final class ExpandStage implements Stage {
         // The operations that land for the specs that selected accepts.
         @VisibleForTesting
         List<Operation> landAll(
-                final Value value,
-                final List<OperationSpec> specs,
-                final Predicate<OperationSpec> selected,
-                final @Nullable Value pinnedSource) {
-            return specs.stream()
-                    .filter(selected)
-                    .map(spec -> land(value, spec, pinnedSource))
+                final Value value, final List<SourcedSpecs> answers, final Predicate<OperationSpec> selected) {
+            return answers.stream()
+                    .flatMap(answer -> answer.getSpecs().stream()
+                            .filter(selected)
+                            .map(spec -> land(value, spec, answer.getSource())))
                     .flatMap(Optional::stream)
                     .collect(toUnmodifiableList());
         }
@@ -211,29 +207,6 @@ public final class ExpandStage implements Stage {
         @VisibleForTesting
         boolean readsSource(final OperationSpec spec) {
             return spec.getPorts().stream().anyMatch(port -> !port.isSubTarget());
-        }
-
-        // The source that value declares. The target of a null-safe mapping stands on the element instead of the source
-        // path of its binding.
-        @VisibleForTesting
-        @Nullable
-        Value pinnedSource(final Value value) {
-            final var scope = value.getScope();
-            final var path = targetProducer.pinnedSourcePath(scope, ((TargetLocation) value.getLoc()).getPath());
-            if (!path.isEmpty() && isNullSafeTarget(value)) {
-                return sourcePathDescender.element((ChildScope) scope);
-            }
-            return sourcePathDescender.pinnedSource(scope, path, targetProducer.pinnedDirective(value));
-        }
-
-        @VisibleForTesting
-        boolean isNullSafeTarget(final Value value) {
-            if (!(value.getScope() instanceof ChildScope)) {
-                return false;
-            }
-            final var child = (ChildScope) value.getScope();
-            return child.getNullSafeSource().isPresent()
-                    && child.getTarget().equals(((TargetLocation) value.getLoc()).getPath());
         }
 
         // Every demand a landed operation raises: one per port source, plus its result for each element.

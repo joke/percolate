@@ -69,9 +69,30 @@ include::example$pathaccess/ContactMapper.java[tag=mapper]
 include::example$pathaccess/ContactMapperImpl.java[tag=map,indent=0]
 ----
 
-When more than one form matches the same segment name, percolate prefers a getter over a record/fluent
-accessor, and either over a public field — but a mapper's fields and methods rarely collide like that in
-practice, so this ordering is mostly invisible day to day.
+=== More than one form for one segment
+
+A class can have more than one member for the same segment. If their types and their nullness are equal, percolate
+prefers a getter to a record or fluent accessor, and either to a public field.
+
+If they are different, each member is a possible source. Percolate follows the path from each of them and uses the
+cheapest route that reaches the target:
+
+[source,java]
+----
+include::example$pathaccess/MeasurementMapper.java[tag=mapper]
+
+include::example$pathaccess/MeasurementMapper.java[tag=model]
+----
+
+The getter gives a `String`, and no conversion to `int` exists. The generated code reads the field:
+
+[source,java]
+----
+include::example$pathaccess/MeasurementMapperImpl.java[tag=map,indent=0]
+----
+
+The same rule applies to `null`. If the getter is `@Nullable` and the field is not, a target that does not accept `null`
+gets the field.
 
 == Target paths nest construction
 

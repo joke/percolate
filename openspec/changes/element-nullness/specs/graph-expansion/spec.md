@@ -66,6 +66,10 @@ If the accessors of a source path have different types or a different nullness, 
 - **WHEN** a source has `@Nullable String getX()` and a non-null `public String x`, and the target is non-null
 - **THEN** the generated code reads the field, and no error is reported
 
+#### Scenario: A method accepts one of the sources
+- **WHEN** a source has `String getX()` and `public int x`, the target is `Long x`, and the mapper has only the method `Long conv(String s)`
+- **THEN** the generated code calls `conv` with the getter, and no ambiguity is reported
+
 #### Scenario: No accessor gives a plan
 - **WHEN** no accessor of the path has a conversion to the target
 - **THEN** the compilation fails with one error for the target

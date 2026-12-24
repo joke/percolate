@@ -32,7 +32,7 @@ import java.util.stream.Stream
  * and {@link TargetProducer#constraintsFor}, exercising the demand-scoped admissibility mechanism (design D8 of
  * change {@code decouple-engine-from-strategy-semantics}) — the driver's own built-in self-call constraint is a
  * structural no-op here because {@code scope} is a bare {@link Scope} mock, never a {@code MethodScope}; {@code
- * expandValue} mocks {@link TargetProducer}/{@link SourcePathDescender} and asserts the composition, rather than
+ * expandValue} mocks {@link TargetProducer}/{@link SourceQuestions} and asserts the composition, rather than
  * driving a full seed-and-expand pass (that full-pipeline behaviour is pinned by the compile-based feature-e2e
  * layer, per design {@code decompose-engine-stages} D7).
  */
@@ -43,7 +43,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     TargetProducer targetProducer = Mock()
     MissingSource missingSource = Mock()
     NullableResult nullableResult = Mock()
-    SourcePathDescender sourcePathDescender = Mock()
+    SourceQuestions questions = Mock()
     PortBinder portBinder = Mock()
     ResolveCtx resolveCtx = Mock()
     OperationLander operationLander = Mock()
@@ -255,57 +255,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     // ---- expandValue: FREE dispatch, produce + pinnedSource, land each spec, enqueue follow-ups --------------------
 
-    // ---- pinnedSource: a null-safe mapping stands on the element -------------------------------
-
-    def 'pinnedSource is the element for the #what of a null-safe mapping'() {
-        def driver = driver()
-        Value value = Mock()
-        Value element = Mock()
-        ChildScope child = Mock()
-        def loc = new TargetLocation(TargetPath.of(path))
-
-        when:
-        def result = driver.pinnedSource(value)
-
-        then:
-        1 * targetProducer.pinnedSourcePath(child, loc.path) >> ['u', 'a']
-        value.scope >> child
-        value.loc >> loc
-        1 * child.nullSafeSource >> Optional.of(Mock(AddValue))
-        1 * child.target >> TargetPath.of(path)
-        1 * sourcePathDescender.element(child) >> element
-        0 * _
-
-        expect:
-        result.is(element)
-
-        where:
-        what           | path
-        'binding'      | 'name'
-        'return value' | ''
-    }
-
-    def 'pinnedSource descends the source path of each other target'() {
-        def driver = driver()
-        Value value = Mock()
-        Value landed = Mock()
-        Scope scope = Mock()
-
-        when:
-        def result = driver.pinnedSource(value)
-
-        then:
-        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('name')) >> ['u', 'a']
-        value.scope >> scope
-        value.loc >> new TargetLocation(TargetPath.of('name'))
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, ['u', 'a'], Optional.empty()) >> landed
-        0 * _
-
-        expect:
-        result.is(landed)
-    }
-
     def 'expandValue is a no-op for a non-FREE Value, touching no collaborator'() {
         def driver = driver()
         Value value = Mock()
@@ -346,11 +295,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         scope.bindingScope() >> scope
-        2 * targetProducer.pinnedSourcePath(scope, loc.path) >> ['person']
+        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> ['person']
         1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
-        1 * targetProducer.produce(value, pinned) >> [spec]
+        1 * questions.answersFor(value) >> [new SourcedSpecs(pinned, [spec])]
         1 * value.use >> spec.output
         1 * resolveCtx.isAssignable(spec.output, spec.output) >> true
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
@@ -384,11 +331,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         scope.bindingScope() >> scope
-        2 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
+        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value, null) >> [spec]
+        1 * questions.answersFor(value) >> [new SourcedSpecs(null, [spec])]
         1 * value.use >> spec.output
         1 * resolveCtx.isAssignable(spec.output, spec.output) >> true
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
@@ -405,7 +350,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     def 'expandValue enqueues nothing for a spec that does not land'() {
         def driver = driver()
         Value value = Mock()
-        Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
@@ -417,12 +361,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         value.loc >> loc
-        value.scope >> scope
-        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value, null) >> [spec]
+        1 * questions.answersFor(value) >> [new SourcedSpecs(null, [spec])]
         1 * portBinder.bind(value, '', spec, null) >> Optional.empty()
         0 * _
 
@@ -433,7 +373,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     def 'expandValue records a missing source and still asks for producers, because one can need no source'() {
         def driver = driver()
         Value value = Mock()
-        Scope scope = Mock()
         def loc = new TargetLocation(TargetPath.of(''))
         def refusal = new Refusal(Subjects.none(), 'no source')
         List<Value> enqueued = []
@@ -443,13 +382,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         value.loc >> loc
-        1 * value.scope >> scope
         1 * missingSource.refusalFor(value) >> Optional.of(refusal)
         1 * value.addInadmissible(refusal)
-        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value, null) >> []
+        1 * questions.answersFor(value) >> [new SourcedSpecs(null, [])]
         0 * _
 
         expect:
@@ -489,9 +424,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(scope, loc.path) >> ['u']
         1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, ['u'], Optional.empty()) >> source
-        1 * targetProducer.produce(value, source) >> specs
+        1 * questions.answersFor(value) >> [new SourcedSpecs(source, specs)]
         2 * targetProducer.constraintsFor(value) >> []
         2 * operationLander.outputOf(value) >> output
         1 * resolveCtx.isAssignable(takeover.output, TypeUse.nullable(type)) >> true
@@ -509,6 +442,50 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         where:
         position << [0, 3]
+    }
+
+    def 'a takeover for one source excludes the operations that ignore the source for each other source'() {
+        def driver = driver()
+        Value value = Mock()
+        Scope scope = Mock()
+        Value nullable = Mock()
+        Value present = Mock()
+        def loc = new TargetLocation(TargetPath.of(''))
+        Codegen codegen = Mock()
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        def reads = new Port('source', use)
+        def noPort = OperationSpec.of('constant', codegen, 1, [], use)
+        def assign = OperationSpec.of('assign', codegen, 1, [reads], use)
+        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [reads], use, ChildScopeSpec.withOwnerBinding(use, use))
+        Operation landedTakeover = Mock()
+        Operation landedAssign = Mock()
+        AddValue output = Mock()
+        List<Value> enqueued = []
+
+        when:
+        driver.expandValue(value, enqueued.&add)
+
+        then:
+        value.loc >> loc
+        value.scope >> scope
+        value.use >> use
+        scope.bindingScope() >> scope
+        targetProducer.pinnedSourcePath(scope, loc.path) >> ['u']
+        1 * missingSource.refusalFor(value) >> Optional.empty()
+        1 * questions.answersFor(value) >> [new SourcedSpecs(present, [noPort, assign]), new SourcedSpecs(nullable, [noPort, takeover])]
+        2 * targetProducer.constraintsFor(value) >> []
+        2 * operationLander.outputOf(value) >> output
+        2 * resolveCtx.isAssignable(use, use) >> true
+        1 * portBinder.bind(value, '', takeover, nullable) >> Optional.of([])
+        1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
+        1 * portBinder.bind(value, '', assign, present) >> Optional.of([])
+        1 * operationLander.landOperation(assign, [], output) >> landedAssign
+        1 * graph.inputsOf(landedTakeover) >> Stream.of(nullable)
+        1 * graph.inputsOf(landedAssign) >> Stream.of(present)
+        0 * _
+
+        expect:
+        enqueued == [nullable, present]
     }
 
     def 'a takeover that finds no source does not keep other operations out'() {
@@ -535,9 +512,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * targetProducer.pinnedDirective(value) >> Optional.empty()
-        1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
-        1 * targetProducer.produce(value, null) >> [noPort, takeover]
+        1 * questions.answersFor(value) >> [new SourcedSpecs(null, [noPort, takeover])]
         1 * portBinder.bind(value, '', takeover, null) >> Optional.empty()
         1 * portBinder.bind(value, '', noPort, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
@@ -555,7 +530,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     private ExpandStage.Driver driver() {
         new ExpandStage.Driver(
-                graph, targetProducer, missingSource, nullableResult, sourcePathDescender, portBinder, resolveCtx,
+                graph, targetProducer, missingSource, nullableResult, questions, portBinder, resolveCtx,
                 operationLander, null)
     }
 }

@@ -240,6 +240,8 @@ The descent continues from each value of the previous segment. The engine asks t
 
 An operation that takes over the binding (`graph-expansion`) must exclude the others for all sources of the binding. The engine thus collects these operations for all source values first.
 
+An answer can contain an operation that only a different source feeds, for example `conv(String)` in the question for the `int` field. Its port would get an intermediate value that reads the getter at the same cost, and the two equal routes would be an ambiguity. The engine thus drops an operation from an answer if a different source of the binding feeds one of its ports, and the source of the question does not. The question for the different source gives the operation again.
+
 ### D12: A parse with a `format` is total
 
 `TemporalFormat` and `LegacyTemporalFormat` offer the parse with `OperationSpec.of`. Only the blocking reads of `reactor-blocking` stay partial. A prototype of 2026-12-23 passed the integration tests of the built-in strategies.
