@@ -89,7 +89,7 @@ class LegacyTemporalFormatSpec extends Specification {
         expect:
         specs.size() == 1
         def spec = specs[0]
-        spec.partial
+        !spec.partial
         spec.memberRequests.empty
         spec.consumed*.key == ['format']
         spec.ports[0].use.type.is(stringType)
@@ -119,7 +119,7 @@ class LegacyTemporalFormatSpec extends Specification {
         specs.size() == 1
         specs[0].output.type.is(timestampType)
         specs[0].ports[0].use.type.is(stringType)
-        specs[0].partial
+        !specs[0].partial
         rendered == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
     }
 
