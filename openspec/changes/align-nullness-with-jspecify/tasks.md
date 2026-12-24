@@ -36,7 +36,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 4.3 Add compile tests with compiled classes. Put a probe without its annotation first on the class path, because the build uses a JDK that hides nothing. Test each scenario of "Hidden annotations are an error" in `nullability` that does not need a second JDK.
 - [x] 4.4 Verify on JDK 17 and JDK 21 with the built jars in a temporary project outside the repository: an error without the compiler argument, no error with it, an error for an unchanged class in an incremental Gradle build, and an error for a class on the module path. Record the versions and the results in design.md.
 - [x] 4.5 Verify with a simulated compiler of version 11 that the error does not name the compiler argument.
-- [ ] 4.6 Record how many compiled classes the documentation mappers read, and how many of them are not in the selected plan. Write the numbers into design.md. **Stop and ask if a class that the plan does not use can cause an error in a documentation mapper.**
+- [x] 4.6 Record how many compiled classes the documentation mappers read, and how many of them are not in the selected plan. Write the numbers into design.md. **Stop and ask if a class that the plan does not use can cause an error in a documentation mapper.**
 - [ ] 4.7 Document hidden annotations and the option in the manual, with the compiler argument for Gradle and for Maven, and add them to the migration page. Verify that the Antora build passes.
 
 ## 5. Full verification

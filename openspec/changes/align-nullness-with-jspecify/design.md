@@ -161,6 +161,8 @@ For a compiler below version 17, the second and the third sentence are: "Use a r
 
 `percolate.nullness.default` and `percolate.nullness.unreadable` use their default for an unknown value, as each other option with fixed values, except `percolate.component.model`. Upper and lower case are equal. For both options, the default is the strict value, so a spelling mistake never hides a `null`.
 
+**Measured (task 4.6)**: the mappers of the documentation examples (`compileTestJava` of the modules and each `*DocExampleSpec`, 59 mappers) read the nullness of no compiled class. Each class that was read comes from source. Thus no unused class can cause an error there, and the measurement says nothing about mappers that map classes of a library. For these, the risk below stays: a strategy asks about each candidate, also about one that the plan does not use.
+
 ## Risks / Trade-offs
 
 - [Mappers without null marking stop compiling] → The error names the three solutions. The migration page has a section for this case.
