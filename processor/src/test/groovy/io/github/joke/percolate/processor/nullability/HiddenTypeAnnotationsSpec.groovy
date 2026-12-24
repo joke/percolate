@@ -36,9 +36,9 @@ class HiddenTypeAnnotationsSpec extends Specification {
         hidden == expected
 
         where:
-        annotations              || expected
-        []                       || true
-        [Mock(AnnotationMirror)] || false
+        annotations              | expected
+        []                       | true
+        [Mock(AnnotationMirror)] | false
     }
 
     def 'nothing is hidden if the probe is not on the classpath'() {

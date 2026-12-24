@@ -382,9 +382,7 @@ class ProcessorModuleSpec extends Specification {
             nullnessDefault = Nullability.NON_NULL) {
         ProcessorOptions.builder()
                 .debugGraphs(false)
-                .customNullableAnnotations(customNullableAnnotations)
-                .customNonNullAnnotations(customNonNullAnnotations)
-                .nullnessDefault(nullnessDefault)
+                .nullness(new NullnessOptions(customNullableAnnotations, customNonNullAnnotations, nullnessDefault, false))
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

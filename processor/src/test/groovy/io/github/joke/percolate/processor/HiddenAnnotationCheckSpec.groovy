@@ -2,12 +2,11 @@ package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.processor.nullability.ClassFileNullness
 import io.github.joke.percolate.processor.nullability.HiddenTypeAnnotations
+import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.Name
-import javax.lang.model.element.PackageElement
-import javax.lang.model.element.TypeElement
 import javax.lang.model.util.Elements
 
 @Tag('unit')
@@ -29,18 +28,18 @@ class HiddenAnnotationCheckSpec extends Specification {
         check(false, version).message('com.acme.Person') == ERROR + solution + IGNORE
 
         where:
-        version || solution
-        11      || UPDATE
-        16      || UPDATE
-        17      || ARGUMENT
-        21      || ARGUMENT
-        25      || ARGUMENT
+        version | solution
+        11      | UPDATE
+        16      | UPDATE
+        17      | ARGUMENT
+        21      | ARGUMENT
+        25      | ARGUMENT
     }
 
     def 'reports one error for each compiled class that names an annotation'() {
-        def person = type('com.acme.Person')
-        def address = type('com.acme.Address')
-        def plain = type('com.acme.Plain')
+        def person = FakeElements.simpleElement('com.acme.Person')
+        def address = FakeElements.simpleElement('com.acme.Address')
+        def plain = FakeElements.simpleElement('com.acme.Plain')
 
         when:
         def errors = check(false, 11).errors(
@@ -64,8 +63,8 @@ class HiddenAnnotationCheckSpec extends Specification {
     }
 
     def 'a class from source is not read, also if it is nested'() {
-        def outer = type('com.acme.Outer')
-        def inner = type('com.acme.Outer.Inner', outer)
+        def outer = FakeElements.simpleElement('com.acme.Outer')
+        def inner = FakeElements.nestedElement('com.acme.Outer.Inner', outer)
 
         when:
         def errors = check(false, 21).errors(
@@ -106,19 +105,9 @@ class HiddenAnnotationCheckSpec extends Specification {
 
     private HiddenAnnotationCheck check(final boolean ignore, final int version) {
         def options = ProcessorOptions.builder()
-                .customNullableAnnotations([] as Set)
-                .customNonNullAnnotations([] as Set)
-                .ignoreUnreadable(ignore)
+                .nullness(new NullnessOptions([] as Set, [] as Set, Nullability.NON_NULL, ignore))
                 .raw([:])
                 .build()
         new HiddenAnnotationCheck(options, hidden, classFiles, elements, version)
-    }
-
-    private TypeElement type(final String qualifiedName, final TypeElement enclosing = null) {
-        Name name = Stub() { toString() >> qualifiedName }
-        Stub(TypeElement) {
-            getQualifiedName() >> name
-            getEnclosingElement() >> (enclosing ?: Stub(PackageElement))
-        }
     }
 }

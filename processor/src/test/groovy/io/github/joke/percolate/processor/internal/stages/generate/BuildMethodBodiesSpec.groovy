@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.HelperStyle
 import io.github.joke.percolate.processor.MemberVisibility
+import io.github.joke.percolate.processor.NullnessOptions
 import io.github.joke.percolate.processor.ProcessorOptions
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
@@ -215,9 +216,7 @@ class BuildMethodBodiesSpec extends Specification {
     private static BuildMethodBodies engine(final boolean localsVar = false) {
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
-                .customNullableAnnotations([] as Set)
-                .customNonNullAnnotations([] as Set)
-                .nullnessDefault(Nullability.NON_NULL)
+                .nullness(new NullnessOptions([] as Set, [] as Set, Nullability.NON_NULL, false))
                 .localsFinal(false)
                 .localsVar(localsVar)
                 .parametersFinal(false)

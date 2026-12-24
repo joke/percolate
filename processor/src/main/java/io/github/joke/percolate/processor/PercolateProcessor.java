@@ -31,8 +31,8 @@ import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FIN
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
 import static java.util.Objects.requireNonNull;
-import static javax.lang.model.util.ElementFilter.typesIn;
 import static javax.lang.model.SourceVersion.latestSupported;
+import static javax.lang.model.util.ElementFilter.typesIn;
 
 @AutoService(Processor.class)
 public final class PercolateProcessor extends BasicAnnotationProcessor {

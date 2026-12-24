@@ -12,7 +12,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
@@ -20,6 +19,7 @@ import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
@@ -101,6 +101,7 @@ final class MapperStep implements Step {
 
     // Checks, for each mapper that is not deferred, the classes that it read. The types that come from source are known
     // only when a round ends (design D6 of change align-nullness-with-jspecify).
+    @VisibleForTesting
     void endRound(final Set<TypeElement> rootTypes) {
         rootTypes.forEach(type -> sourceTypes.add(type.getQualifiedName().toString()));
         final var finished = unchecked.keySet().stream()
@@ -112,7 +113,7 @@ final class MapperStep implements Step {
     // Emits one error for each class of the mapper fqn whose annotations the compiler hides.
     @VisibleForTesting
     void checkReadClasses(final String fqn) {
-        final var errors = hiddenAnnotationCheck.errors(Objects.requireNonNull(unchecked.remove(fqn)), sourceTypes);
+        final var errors = hiddenAnnotationCheck.errors(requireNonNull(unchecked.remove(fqn)), sourceTypes);
         final var location = errors.isEmpty() ? null : elements.getTypeElement(fqn);
         if (location != null) {
             diagnosticEmitter.flush(location, errors);

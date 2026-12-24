@@ -12,7 +12,6 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -20,6 +19,10 @@ import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.util.stream.Stream.concat;
+import static java.util.stream.Stream.iterate;
+import static javax.lang.model.type.TypeKind.TYPEVAR;
+import static javax.lang.model.type.TypeKind.VOID;
 
 // The one reader of nullness. The first rule with an answer decides (design D3 of change
 // align-nullness-with-jspecify): a primitive type, the annotations of the declaration, the annotations of the type
@@ -39,16 +42,13 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
         }
         final var annotated = annotatedPlaces(type, scope).stream().map(this::annotatedNullness);
         final var marked = enclosing(scope).map(this::markedNullness);
-        return Stream.concat(annotated, marked)
-                .flatMap(Optional::stream)
-                .findFirst()
-                .orElse(unspecified);
+        return concat(annotated, marked).flatMap(Optional::stream).findFirst().orElse(unspecified);
     }
 
     @VisibleForTesting
     boolean isNeverNull(final TypeMirror type) {
         final var kind = type.getKind();
-        return kind.isPrimitive() || kind == TypeKind.VOID;
+        return kind.isPrimitive() || kind == VOID;
     }
 
     // The places where an annotation can describe the value, in order. The annotations of one place count together. A
@@ -61,7 +61,7 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
             return List.of(List.of(type));
         }
         final var declared = written.orElseThrow();
-        if (declared.getKind() == TypeKind.TYPEVAR) {
+        if (declared.getKind() == TYPEVAR) {
             return List.of(List.of(declared, scope), List.of(type));
         }
         return List.of(List.of(declared, scope, type));
@@ -79,7 +79,7 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
     // scope and each element around it, out to the module.
     @VisibleForTesting
     Stream<Element> enclosing(final Element scope) {
-        return Stream.iterate(scope, Objects::nonNull, Element::getEnclosingElement);
+        return iterate(scope, Objects::nonNull, Element::getEnclosingElement);
     }
 
     @VisibleForTesting

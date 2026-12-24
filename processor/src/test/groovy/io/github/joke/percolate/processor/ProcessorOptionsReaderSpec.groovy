@@ -19,7 +19,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == [] as Set
+        options.nullness.customNullableAnnotations == [] as Set
     }
 
     def 'single FQN parses to singleton set'() {
@@ -32,7 +32,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == ['com.example.Nullable'] as Set
+        options.nullness.customNullableAnnotations == ['com.example.Nullable'] as Set
     }
 
     def 'comma-separated FQNs yield each entry'() {
@@ -45,7 +45,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == ['com.example.Nullable', 'org.foo.Optional'] as Set
+        options.nullness.customNullableAnnotations == ['com.example.Nullable', 'org.foo.Optional'] as Set
     }
 
     def 'empty value yields empty set'() {
@@ -56,7 +56,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == [] as Set
+        options.nullness.customNullableAnnotations == [] as Set
     }
 
     def 'blank entries between and after commas are dropped'() {
@@ -67,16 +67,14 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == ['a', 'b'] as Set
+        options.nullness.customNullableAnnotations == ['a', 'b'] as Set
     }
 
     def 'the custom nullable set is an immutable copy decoupled from the caller-supplied set'() {
         def input = ['com.example.Nullable'] as Set
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
-                .customNullableAnnotations(input)
-                .customNonNullAnnotations([] as Set)
-                .nullnessDefault(io.github.joke.percolate.spi.Nullability.NON_NULL)
+                .nullness(new NullnessOptions(input, [] as Set, io.github.joke.percolate.spi.Nullability.NON_NULL, false))
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)
@@ -93,10 +91,10 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNullableAnnotations == ['com.example.Nullable'] as Set
+        options.nullness.customNullableAnnotations == ['com.example.Nullable'] as Set
 
         when:
-        options.customNullableAnnotations << 'x'
+        options.nullness.customNullableAnnotations << 'x'
 
         then:
         def error = thrown(UnsupportedOperationException)
@@ -319,18 +317,18 @@ class ProcessorOptionsReaderSpec extends Specification {
         reader.annotations(values, 'key') == expected as Set
 
         where:
-        values                            || expected
-        [:]                               || []
-        ['key': '']                       || []
-        ['key': null]                     || []
-        ['key': 'com.example.A']          || ['com.example.A']
-        ['key': 'com.example.A,org.B']    || ['com.example.A', 'org.B']
-        ['key': 'a,,b,']                  || ['a', 'b']
+        values                            | expected
+        [:]                               | []
+        ['key': '']                       | []
+        ['key': null]                     | []
+        ['key': 'com.example.A']          | ['com.example.A']
+        ['key': 'com.example.A,org.B']    | ['com.example.A', 'org.B']
+        ['key': 'a,,b,']                  | ['a', 'b']
     }
 
     def 'percolate.nullness.default=#value gives #expected'() {
         expect:
-        reader.from(values).nullnessDefault == expected
+        reader.from(values).nullness.nullnessDefault == expected
 
         where:
         value      | values                                     || expected
@@ -346,18 +344,18 @@ class ProcessorOptionsReaderSpec extends Specification {
 
     def 'percolate.nullness.unreadable switches the error off only for the value ignore: #value'() {
         expect:
-        reader.from(values).ignoreUnreadable == expected
+        reader.from(values).nullness.ignoreUnreadable == expected
 
         where:
-        value     | values                                      || expected
-        'absent'  | [:]                                         || false
-        'error'   | ['percolate.nullness.unreadable': 'error']  || false
-        'ERROR'   | ['percolate.nullness.unreadable': 'ERROR']  || false
-        'ignore'  | ['percolate.nullness.unreadable': 'ignore'] || true
-        'IGNORE'  | ['percolate.nullness.unreadable': 'IGNORE'] || true
-        'unknown' | ['percolate.nullness.unreadable': 'warn']   || false
-        'empty'   | ['percolate.nullness.unreadable': '']       || false
-        'null'    | ['percolate.nullness.unreadable': null]     || false
+        value     | values                                      | expected
+        'absent'  | [:]                                         | false
+        'error'   | ['percolate.nullness.unreadable': 'error']  | false
+        'ERROR'   | ['percolate.nullness.unreadable': 'ERROR']  | false
+        'ignore'  | ['percolate.nullness.unreadable': 'ignore'] | true
+        'IGNORE'  | ['percolate.nullness.unreadable': 'IGNORE'] | true
+        'unknown' | ['percolate.nullness.unreadable': 'warn']   | false
+        'empty'   | ['percolate.nullness.unreadable': '']       | false
+        'null'    | ['percolate.nullness.unreadable': null]     | false
     }
 
     def 'the additional non-null annotations are read from their own option'() {
@@ -370,8 +368,8 @@ class ProcessorOptionsReaderSpec extends Specification {
         0 * _
 
         expect:
-        options.customNonNullAnnotations == ['com.example.NonNull', 'org.foo.NotNull'] as Set
-        options.customNullableAnnotations == [] as Set
+        options.nullness.customNonNullAnnotations == ['com.example.NonNull', 'org.foo.NotNull'] as Set
+        options.nullness.customNullableAnnotations == [] as Set
     }
 
     def 'flag is true only for the literal true, case-insensitively'() {

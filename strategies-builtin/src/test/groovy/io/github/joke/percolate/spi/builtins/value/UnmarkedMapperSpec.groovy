@@ -86,12 +86,12 @@ class UnmarkedMapperSpec extends Specification {
         errorFor(compilation, error)
 
         where:
-        source                  | members                                                 || error
-        'a nullable source'     | [NAME, 'Types.Target map(Types.MaybeNamed source);']    || 'can be null, but'
-        'an empty Optional'     | ['String map(Optional<String> source);']                || 'can be empty, but'
-        'a list of Optionals'   | ['List<String> map(List<Optional<String>> source);']    || 'can be empty, but'
+        source                  | members                                                 | error
+        'a nullable source'     | [NAME, 'Types.Target map(Types.MaybeNamed source);']    | 'can be null, but'
+        'an empty Optional'     | ['String map(Optional<String> source);']                | 'can be empty, but'
+        'a list of Optionals'   | ['List<String> map(List<Optional<String>> source);']    | 'can be empty, but'
         'a nullable conversion' |
-                ['default Types.@Nullable B conv(Types.A a) { return null; }', 'List<Types.B> map(List<Types.A> source);'] ||
+                ['default Types.@Nullable B conv(Types.A a) { return null; }', 'List<Types.B> map(List<Types.A> source);'] |
                 'its result can be null and the target is not @Nullable'
     }
 
@@ -107,23 +107,23 @@ class UnmarkedMapperSpec extends Specification {
         mapMethod(compilation) == expected.stripIndent()
 
         where:
-        source                   | members                                                   || expected
-        'a nullable source'      | [NAME, 'Types.Target map(Types.MaybeNamed source);']      || '''\
+        source                   | members                                                   | expected
+        'a nullable source'      | [NAME, 'Types.Target map(Types.MaybeNamed source);']      | '''\
             public Types.Target map(Types.MaybeNamed source) {
               return Optional.ofNullable(source).map(maybeNamed -> new Types.Target(maybeNamed.getName()))
                   .orElse(null);
             }'''
-        'an empty Optional'      | ['String map(Optional<String> source);']                  || '''\
+        'an empty Optional'      | ['String map(Optional<String> source);']                  | '''\
             public String map(Optional<String> source) {
               return Optional.ofNullable(source).map(optional -> optional.orElse(null)).orElse(null);
             }'''
-        'a list of Optionals'    | ['List<String> map(List<Optional<String>> source);']      || '''\
+        'a list of Optionals'    | ['List<String> map(List<Optional<String>> source);']      | '''\
             public List<String> map(List<Optional<String>> source) {
               return Optional.ofNullable(source).map(list -> list.stream().map(optional -> optional
                   .orElse(null)).collect(Collectors.toList())).orElse(null);
             }'''
         'a nullable conversion'  |
-                ['default Types.@Nullable B conv(Types.A a) { return null; }', 'List<Types.B> map(List<Types.A> source);'] || '''\
+                ['default Types.@Nullable B conv(Types.A a) { return null; }', 'List<Types.B> map(List<Types.A> source);'] | '''\
             public List<Types.B> map(List<Types.A> source) {
               return Optional.ofNullable(source).map(list -> list.stream().map(a -> this.conv(a))
                   .collect(Collectors.toList())).orElse(null);
@@ -142,12 +142,12 @@ class UnmarkedMapperSpec extends Specification {
         mapMethod(compilation) == expected.stripIndent()
 
         where:
-        code        | options   || expected
-        'direct'    | []        || '''\
+        code        | options   | expected
+        'direct'    | []        | '''\
             public List<Types.B> map(List<Types.A> source) {
               return source.stream().map(a -> this.conv(a)).collect(Collectors.toList());
             }'''
-        'defensive' | DEFENSIVE || '''\
+        'defensive' | DEFENSIVE | '''\
             public List<Types.B> map(List<Types.A> source) {
               return Optional.ofNullable(source).map(list -> list.stream().map(a -> this.conv(a))
                   .collect(Collectors.toList())).orElse(null);
@@ -220,9 +220,9 @@ class UnmarkedMapperSpec extends Specification {
         compilation.errors().empty == compiles
 
         where:
-        options   || compiles
-        []        || false
-        DEFENSIVE || true
+        options   | compiles
+        []        | false
+        DEFENSIVE | true
     }
 
     def 'a mapper without annotations generates the code of the release before the option'() {

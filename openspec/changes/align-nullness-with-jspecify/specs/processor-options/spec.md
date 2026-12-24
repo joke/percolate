@@ -50,7 +50,7 @@
 
 ### Requirement: ProcessorOptions exposes customNullableAnnotations
 
-`ProcessorOptions` SHALL grow a field `Set<String> customNullableAnnotations` carrying any additional `@Nullable` annotation FQNs configured by the user. The set SHALL be parsed from the compiler option `-Apercolate.nullness.annotations.nullable=foo.Bar,baz.Qux` (comma-separated FQNs, no whitespace tolerated within an FQN). Absent option yields an empty set.
+`ProcessorOptions` SHALL carry the settings of the `percolate.nullness.*` options in one value `nullness`, with a field `Set<String> customNullableAnnotations` that carries any additional `@Nullable` annotation FQNs configured by the user. The set SHALL be parsed from the compiler option `-Apercolate.nullness.annotations.nullable=foo.Bar,baz.Qux` (comma-separated FQNs, no whitespace tolerated within an FQN). Absent option yields an empty set.
 
 The parsed set SHALL be wrapped via `Set.copyOf(...)` before storage so the field is immutable.
 
@@ -58,18 +58,18 @@ The `customNullableAnnotations` value SHALL be consumed by the `nullability` cap
 
 #### Scenario: Option absent yields empty customNullableAnnotations
 - **WHEN** `processingEnv.getOptions()` does not contain `"percolate.nullness.annotations.nullable"`
-- **THEN** the produced `ProcessorOptions.customNullableAnnotations` is an empty `Set`
+- **THEN** the produced `ProcessorOptions.nullness.customNullableAnnotations` is an empty `Set`
 
 #### Scenario: Option with one FQN yields a singleton set
 - **WHEN** `processingEnv.getOptions()` contains `"percolate.nullness.annotations.nullable" -> "com.example.Nullable"`
-- **THEN** the produced `ProcessorOptions.customNullableAnnotations` equals `Set.of("com.example.Nullable")`
+- **THEN** the produced `ProcessorOptions.nullness.customNullableAnnotations` equals `Set.of("com.example.Nullable")`
 
 #### Scenario: Option with multiple comma-separated FQNs yields each entry
 - **WHEN** `processingEnv.getOptions()` contains `"percolate.nullness.annotations.nullable" -> "com.example.Nullable,org.foo.Optional"`
-- **THEN** the produced `ProcessorOptions.customNullableAnnotations` contains both `"com.example.Nullable"` and `"org.foo.Optional"`
+- **THEN** the produced `ProcessorOptions.nullness.customNullableAnnotations` contains both `"com.example.Nullable"` and `"org.foo.Optional"`
 
 #### Scenario: customNullableAnnotations is immutable
-- **WHEN** any caller attempts to mutate `ProcessorOptions.getCustomNullableAnnotations()`
+- **WHEN** any caller attempts to mutate `ProcessorOptions.getNullness().getCustomNullableAnnotations()`
 - **THEN** the mutation either throws `UnsupportedOperationException` or has no effect on the stored set
 - **AND** later reads return the original parsed contents
 

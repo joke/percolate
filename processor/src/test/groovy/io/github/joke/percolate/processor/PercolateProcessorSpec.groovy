@@ -74,6 +74,7 @@ class PercolateProcessorSpec extends Specification {
         ProcessorComponent component = Mock()
         MapperStep step = Mock()
         RoundEnvironment round = Mock()
+        def calls = []
         setField(PercolateProcessor, 'component', component)
 
         when:
@@ -82,14 +83,13 @@ class PercolateProcessorSpec extends Specification {
         then:
         1 * component.mapperStep() >> step
         1 * round.processingOver() >> true
-
-        then:
-        1 * step.flushDeferredDiagnostics()
-
-        then:
+        1 * step.flushDeferredDiagnostics() >> { calls << 'flush' }
         1 * round.rootElements >> ([] as Set)
-        1 * step.endRound([] as Set)
+        1 * step.endRound([] as Set) >> { calls << 'end' }
         0 * _
+
+        expect:
+        calls == ['flush', 'end']
     }
 
     def 'postRound before the final round passes the root types to the step'() {

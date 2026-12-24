@@ -241,31 +241,6 @@ class HiddenAnnotationSpec extends Specification {
         compilation.errors().empty
     }
 
-    private File write(final String name, final List<JavaFileObject> sources) {
-        def output = directory.resolve(name)
-        def compilation = Compiler.javac().compile(sources)
-        assert compilation.errors().empty
-        compilation.generatedFiles().each {
-            def file = output.resolve(it.toUri().path.replaceFirst('^/CLASS_OUTPUT/', ''))
-            Files.createDirectories(file.parent)
-            Files.write(file, it.openInputStream().readAllBytes())
-        }
-        output.toFile()
-    }
-
-    // The in-memory files of compile-testing cannot hold a module declaration.
-    private File module(final Map<String, String> sources) {
-        def output = directory.resolve('modules')
-        def files = sources.collect { name, code ->
-            def file = directory.resolve('module-sources').resolve(name)
-            Files.createDirectories(file.parent)
-            Files.writeString(file, code).toString()
-        }
-        def arguments = ['-d', output.toString()] + files
-        assert ToolProvider.systemJavaCompiler.run(null, null, null, arguments as String[]) == 0
-        output.toFile()
-    }
-
     private static Compilation compile(
             final List<File> first, final List<String> options, final JavaFileObject... sources) {
         def classpath = System.getProperty('java.class.path').split(File.pathSeparator).collect { new File(it) }
@@ -298,5 +273,30 @@ class HiddenAnnotationSpec extends Specification {
 
     private static String generated(final Compilation compilation) {
         compilation.generatedSourceFile('examples.PersonMapperImpl').get().getCharContent(true).toString()
+    }
+
+    private File write(final String name, final List<JavaFileObject> sources) {
+        def output = directory.resolve(name)
+        def compilation = Compiler.javac().compile(sources)
+        assert compilation.errors().empty
+        compilation.generatedFiles().each {
+            def file = output.resolve(it.toUri().path.replaceFirst('^/CLASS_OUTPUT/', ''))
+            Files.createDirectories(file.parent)
+            Files.write(file, it.openInputStream().readAllBytes())
+        }
+        output.toFile()
+    }
+
+    // The in-memory files of compile-testing cannot hold a module declaration.
+    private File module(final Map<String, String> sources) {
+        def output = directory.resolve('modules')
+        def files = sources.collect { name, code ->
+            def file = directory.resolve('module-sources').resolve(name)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, code).toString()
+        }
+        def arguments = ['-d', output.toString()] + files
+        assert ToolProvider.systemJavaCompiler.run(null, null, null, arguments as String[]) == 0
+        output.toFile()
     }
 }

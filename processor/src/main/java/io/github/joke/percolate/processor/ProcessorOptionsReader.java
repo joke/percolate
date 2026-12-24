@@ -18,9 +18,9 @@ import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_VAR;
 import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.NONNULL_ANNOTATIONS;
+import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
-import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
@@ -44,10 +44,7 @@ public class ProcessorOptionsReader {
     public ProcessorOptions from(final Map<String, String> options) {
         return ProcessorOptions.builder()
                 .debugGraphs(flag(options, DEBUG_GRAPHS))
-                .customNullableAnnotations(annotations(options, NULLABLE_ANNOTATIONS))
-                .customNonNullAnnotations(annotations(options, NONNULL_ANNOTATIONS))
-                .nullnessDefault(nullnessDefault(options))
-                .ignoreUnreadable(ignoreUnreadable(options))
+                .nullness(nullness(options))
                 .localsFinal(flag(options, LOCALS_FINAL))
                 .localsVar(flag(options, LOCALS_VAR))
                 .parametersFinal(flag(options, PARAMETERS_FINAL))
@@ -76,7 +73,17 @@ public class ProcessorOptionsReader {
         return stream(raw.split(",")).filter(segment -> !segment.isEmpty()).collect(toUnmodifiableSet());
     }
 
-    // The meaning of unspecified nullness. Only the value nullable selects it, so a spelling mistake never hides a null.
+    @VisibleForTesting
+    NullnessOptions nullness(final Map<String, String> options) {
+        return new NullnessOptions(
+                annotations(options, NULLABLE_ANNOTATIONS),
+                annotations(options, NONNULL_ANNOTATIONS),
+                nullnessDefault(options),
+                ignoreUnreadable(options));
+    }
+
+    // The meaning of unspecified nullness. Only the value nullable selects it, so a spelling mistake never hides a
+    // null.
     @VisibleForTesting
     Nullability nullnessDefault(final Map<String, String> options) {
         return "nullable".equalsIgnoreCase(options.get(NULLNESS_DEFAULT)) ? NULLABLE : NON_NULL;

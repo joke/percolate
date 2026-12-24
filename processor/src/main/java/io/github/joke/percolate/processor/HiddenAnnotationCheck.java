@@ -8,13 +8,14 @@ import jakarta.inject.Named;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.iterate;
 
 // The error for compiled classes whose @Nullable annotations the compiler hides (designs D5 and D7 of change
 // align-nullness-with-jspecify). Such a class would otherwise be read as if it had none, and the generated code would
@@ -46,8 +47,9 @@ class HiddenAnnotationCheck {
     }
 
     // One error for each of the classes that is compiled, hides annotations and has one for nullable.
+    @VisibleForTesting
     List<Diagnostic> errors(final Set<String> classes, final Set<String> sourceTypes) {
-        if (options.isIgnoreUnreadable() || !hiddenTypeAnnotations.isHidden()) {
+        if (options.getNullness().isIgnoreUnreadable() || !hiddenTypeAnnotations.isHidden()) {
             return List.of();
         }
         return classes.stream()
@@ -63,7 +65,7 @@ class HiddenAnnotationCheck {
     // A nested class comes from source if its outermost class does.
     @VisibleForTesting
     String outermostClass(final TypeElement type) {
-        return Stream.<Element>iterate(type, TypeElement.class::isInstance, Element::getEnclosingElement)
+        return iterate((Element) type, TypeElement.class::isInstance, Element::getEnclosingElement)
                 .map(TypeElement.class::cast)
                 .reduce(type, (inner, outer) -> outer)
                 .getQualifiedName()
@@ -77,6 +79,6 @@ class HiddenAnnotationCheck {
                 : "Add the compiler argument -XDaddTypeAnnotationsToSymbol=true. If it is already set, update the JDK. ";
         return "cannot read the @Nullable annotations of the compiled class " + className
                 + ", because this compiler hides them. " + solution + "To accept the risk, set -A"
-                + ProcessorOptions.NULLNESS_UNREADABLE + "=ignore";
+                + NULLNESS_UNREADABLE + "=ignore";
     }
 }
