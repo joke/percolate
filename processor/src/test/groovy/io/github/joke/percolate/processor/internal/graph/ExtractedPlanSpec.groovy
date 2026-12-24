@@ -439,6 +439,29 @@ class ExtractedPlanSpec extends Specification {
         plan.chosenProducer(unused).empty
     }
 
+    def 'a result in a shared element scope is in the plan only if a chosen operation needs it'() {
+        final var param = source('p', STRING)
+        final var map = scopeOwner(root, 1, param)
+        final var flatMap = scopeOwner(root, 2, param, FakeType.declared('Stream'))
+        final var needed = graph.elementResultOf(map).get()
+        final var notNeeded = graph.elementResultOf(flatMap).get()
+        final var element = graph.valueFor(needed.scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+        [needed, notNeeded].each { produce(it, 1, [element]) }
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        notNeeded.scope.is(needed.scope)
+        plan.chosenProducer(root).get().is(map)
+        plan.contains(needed)
+        plan.reachable(notNeeded)
+        !plan.contains(notNeeded)
+    }
+
     def 'an operation with an element edge is unreachable if the result for each element has no producer'() {
         // a scope-owning producer of root whose outer port is reachable but whose child return-root is never produced
         final var param = source('p', STRING)
@@ -469,11 +492,12 @@ class ExtractedPlanSpec extends Specification {
         graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)
     }
 
-    private Operation scopeOwner(final Value out, final int weight, final Value source) {
+    private Operation scopeOwner(
+            final Value out, final int weight, final Value source, final TypeMirror elementOut = STRING) {
         graph.apply(new AddOperation('map', Stub(Codegen), weight, false,
                 [new PortBinding(new Port('p0', source.type, source.nullness), av(source))],
                 av(out),
-                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)),
+                Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, elementOut, Nullability.NON_NULL, false)),
                 [] as Set, [], Optional.empty()))
     }
 
