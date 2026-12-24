@@ -26,7 +26,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. A scope is one element at one position
 
-- [ ] 4.1 Give `ChildScope` the identity of design D1, and remove its operation and its result. Let the graph create exactly one object for each identity. Verify with unit specs for the same position, a different target, a different element type, a different nullness, a nested scope, and a null-safe mapping. **Stop and ask if design D1 does not hold.**
+- [x] 4.1 Give `ChildScope` the identity of design D1, and remove its operation and its result. Let the graph create exactly one object for each identity. Verify with unit specs for the same position, a different target, a different element type, a different nullness, a nested scope, and a null-safe mapping. **Stop and ask if design D1 does not hold.**
 - [ ] 4.2 Let `TargetNames`, the self-call rule and `ValidateMethodCyclesStage` use the parent and the target of the scope. Verify with their unit specs, and with a unit spec for a method cycle in which two operations use one scope.
 - [ ] 4.3 Verify with a unit spec that two chosen operations that use one scope render two correct lambdas, each with its own variable.
 - [ ] 4.4 Verify with compile tests that two targets with the same element type keep their own names in errors, and their own answer of the self-call rule (scenarios of "Operations on the same element share its scope" in `graph-expansion`).

@@ -19,6 +19,8 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class MapperGraphSpec extends Specification {
 
+    static final TypeMirror INTEGER = FakeType.declared('java.lang.Integer')
+
     TypeMirror STRING = FakeType.declared('java.lang.String')
     MethodScope scope = new MethodScope(FakeElements.resolved(FakeElements.method('map', STRING)))
 
@@ -158,11 +160,96 @@ class MapperGraphSpec extends Specification {
         result.empty
     }
 
+    def 'two operations on the same element at the same target use one scope'() {
+        def map = land(label: 'map', childScope: elements())
+        def flatMap = land(label: 'flatMap', childScope: elements(out: INTEGER))
+        // the operation of a step is at the same target
+        def step = land(label: 'step', step: true, childScope: elements())
+
+        when:
+        def results = [map, flatMap, step].collect { graph.elementResultOf(it).get() }
+
+        then:
+        0 * _
+
+        expect:
+        results[1].scope.is(results[0].scope)
+        results[2].is(results[0])
+        !results[1].is(results[0])
+        graph.consumersOf(results[0]).toSet() == [map, step] as Set
+        graph.consumersOf(results[1]).toList() == [flatMap]
+    }
+
+    def 'an element with a different #difference has its own scope'() {
+        def first = graph.elementResultOf(land(childScope: elements())).get().scope
+
+        when:
+        def other = graph.elementResultOf(land([label: 'other'] + change)).get().scope
+
+        then:
+        0 * _
+
+        expect:
+        !other.is(first)
+        other.encode() != first.encode()
+        other.parent() == first.parent()
+
+        where:
+        difference | change
+        'target'   | [target: 'other', childScope: elements()]
+        'type'     | [childScope: elements(in: INTEGER)]
+        'nullness' | [childScope: elements(inNullness: Nullability.NULLABLE)]
+        'binding'  | [childScope: elements(ownerBinding: true)]
+    }
+
+    def 'the scope of an element in an element is nested'() {
+        def outer = graph.elementResultOf(land(childScope: elements())).get()
+
+        when:
+        def inner = graph.elementResultOf(land(scope: outer.scope, target: '', childScope: elements())).get().scope
+        def same = graph.elementResultOf(land(label: 'other', scope: outer.scope, target: '', childScope: elements())).get().scope
+
+        then:
+        0 * _
+
+        expect:
+        same.is(inner)
+        inner.parent().get().is(outer.scope)
+        !inner.is(outer.scope)
+        inner.encode().startsWith(outer.scope.encode())
+    }
+
+    def 'null-safe mappings of #what at one target use #count scopes'() {
+        def first = land(childScope: elements(ownerBinding: true))
+        def second = land([label: 'second', childScope: elements(ownerBinding: true)] + change)
+
+        when:
+        def scopes = [first, second].collect { graph.elementResultOf(it).get().scope }.toSet()
+
+        then:
+        0 * _
+
+        expect:
+        scopes.size() == count
+
+        where:
+        what              | change            | count
+        'one source'      | [:]               | 1
+        'different paths' | [source: 'other'] | 2
+    }
+
+    private static Optional<ChildScopeDecl> elements(final Map<String, Object> change = [:]) {
+        def string = FakeType.declared('java.lang.String')
+        def decl = [in: string, inNullness: Nullability.NON_NULL, out: string, ownerBinding: false] + change
+        Optional.of(new ChildScopeDecl(decl.in, decl.inNullness, decl.out, Nullability.NON_NULL, decl.ownerBinding))
+    }
+
     private Operation land(final Map<String, Object> change = [:]) {
         def delta = [label: 'build', weight: 1, port: 'a', source: 'in', target: 'out', callTarget: Optional.empty(),
-                     childScope: Optional.empty()] + change
-        def source = new AddValue(scope, new SourceLocation(AccessPath.of(delta.source)), STRING, Nullability.NON_NULL)
-        def target = new AddValue(scope, new TargetLocation(TargetPath.of(delta.target)), STRING, Nullability.NON_NULL)
+                     childScope: Optional.empty(), scope: scope, step: false] + change
+        def location = new TargetLocation(TargetPath.of(delta.target), delta.step)
+        def source = new AddValue(delta.scope, new SourceLocation(AccessPath.of(delta.source)), STRING, Nullability.NON_NULL)
+        def target = new AddValue(delta.scope, location, STRING, Nullability.NON_NULL)
         def ports = (delta.ports ?: [delta.port]).collect {
             new PortBinding(new Port(it, STRING, Nullability.NON_NULL), source)
         }

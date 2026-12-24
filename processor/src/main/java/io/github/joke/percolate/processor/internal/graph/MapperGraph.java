@@ -41,6 +41,10 @@ public final class MapperGraph {
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
     private final Map<String, Value> valueIndex = new HashMap<>();
 
+    // The one object of each child scope: its encoding contains its whole identity.
+    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
+    private final Map<String, ChildScope> childScopes = new HashMap<>();
+
     // The method return-root Values seeded by the driver, in seeding (method) order. This is the authority for
     // return-root identity — distinct from the same-location conversion way-points over-emission later mints at the
     // empty-path target location (a Stream<E> minted while producing a List<E> root). Value equality is identity,
@@ -117,7 +121,7 @@ public final class MapperGraph {
         range(0, ports.size())
                 .forEach(
                         i -> addDep(sources.get(i), operation, port(ports.get(i).getName())));
-        delta.getChildScope().ifPresent(decl -> addDep(elementResult(operation, decl, delta), operation, element()));
+        delta.getChildScope().ifPresent(decl -> addDep(elementResult(decl, delta), operation, element()));
         return operation;
     }
 
@@ -126,14 +130,15 @@ public final class MapperGraph {
     // Value of the element is not minted here, but materialised if the child plan sources from it. The result of a
     // null-safe mapping is at the target of the operation, so that the declared bindings of that target apply to it.
     @VisibleForTesting
-    Value elementResult(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
-        final var child = childScope(operation, decl, delta);
+    Value elementResult(final ChildScopeDecl decl, final AddOperation delta) {
+        final var child = childScope(decl, delta);
         final var location = new TargetLocation(decl.isOwnerBinding() ? child.getTarget() : TargetPath.of(""));
         return valueFor(child, location, decl.getElementOut(), decl.getElementOutNullness());
     }
 
+    // The canonical scope of one element at one target — get-or-create, like a Value.
     @VisibleForTesting
-    ChildScope childScope(final Operation operation, final ChildScopeDecl decl, final AddOperation delta) {
+    ChildScope childScope(final ChildScopeDecl decl, final AddOperation delta) {
         final var source = Optional.of(delta.getPorts())
                 .filter(ports -> decl.isOwnerBinding())
                 .map(ports -> ports.get(0).getSource());
@@ -142,7 +147,8 @@ public final class MapperGraph {
         final var element =
                 new InputDecl(location, decl.getElementIn(), decl.getElementInNullness(), location.slotName(), LOCAL);
         final var target = ((TargetLocation) delta.getOutput().getLocation()).getPath();
-        return new ChildScope(operation.getScope(), target, element, source, operation.id() + "::elem");
+        final var child = new ChildScope(delta.getOutput().getScope(), target, element, source);
+        return childScopes.computeIfAbsent(child.encode(), key -> child);
     }
 
     // The element that stands for the source of a null-safe mapping. A parameter keeps its name, so that a source path
