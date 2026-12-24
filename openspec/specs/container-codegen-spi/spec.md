@@ -10,7 +10,7 @@ The container-codegen SPI is the strategy-supplied seam through which a develope
 
 The percolate-spi module SHALL define a `Codegen` marker and a **single** container codegen handle
 exposing the kind-local operations a container can supply, each optional: `iterate`
-(`Cont<E> → Stream<E>`), `collect` (`Stream<E> → Cont<E>`), `wrap` (`E → Cont<E>`), `unwrap`
+(`Cont<E> → Stream<E>`), `collect` (`Stream<E> → Cont<E>`, which gets the type of the target), `wrap` (`E → Cont<E>`), `unwrap`
 (`Cont<E> → E`, total, with a `NULLABLE` result), and the same-kind scope-owning `mapPresence` (`Cont<A> → Cont<B>`, for a
 presence wrapper). There SHALL be no separate sequence/presence handle split (`ContainerCodegen` and
 `WrapperCodegen` are unified into one). The paradigm-generic element `map`/`flatMap` is **not** a
@@ -48,6 +48,10 @@ prepends rather than appends) is unaffected.
 - **WHEN** a first-party handle's `iterate`, `collect`, or `mapPresence` snippet is inspected
 - **THEN** its format string carries a `$Z` immediately before the chained call's leading `.`, so the
   rendered text is unaffected below JavaPoet's column limit and wraps at that `.` above it
+
+#### Scenario: An array needs the type of the target
+- **WHEN** the array container closes a stream for a `String[]` target
+- **THEN** its snippet gets the type of the target and makes a `String[]`
 
 ### Requirement: A single Container base; kind is emergent
 

@@ -8,7 +8,7 @@ This spec defines the built-in lossless primitive conversion strategies — boxi
 
 ### Requirement: PrimitiveWrapperConversion built-in (boxing and unboxing)
 
-The `percolate-strategies-builtin` module SHALL ship a public final class `PrimitiveWrapperConversion` registered via `@AutoService(ExpansionStrategy.class)`. It SHALL be authored **target-to-source**: it decides solely from `demand.targetType()` (it does not depend on the candidate `from` type) and emits a single unary `OperationSpec` (`OperationSpec.of(...)`, label `<from>→<to>` via the glyph arrow) whose one `Port` (named `"value"`) names the type the driver must reuse-or-synthesize.
+The `percolate-strategies-builtin` module SHALL ship a public final class `PrimitiveWrapperConversion` registered via `@AutoService(ExpansionStrategy.class)`. It SHALL be authored **target-to-source**: it decides solely from the type of `demand.target()` (it does not depend on the candidate `from` type) and emits a single unary `OperationSpec` (`OperationSpec.of(...)`, label `<from>→<to>` via the glyph arrow) whose one `Port` (named `"value"`) names the type the driver must reuse-or-synthesize.
 
 - When the target type is a primitive wrapper `W` (`Integer`, `Long`, `Short`, `Byte`, `Character`, `Boolean`, `Double`, `Float`), it SHALL emit a spec with port type `ctx.types().unboxedType(W)`, output `W`, weight `Weights.STEP`, and codegen rendering `W.valueOf(<input>)` (**boxing**, JLS 5.1.7).
 - When the target type is a primitive `p` that has a wrapper, it SHALL emit a spec with port type `ctx.types().boxedClass(p).asType()`, output `p`, weight `Weights.STEP`, and codegen rendering `<input>.<p>Value()` (e.g. `intValue()`, `charValue()`) (**unboxing**, JLS 5.1.8).
@@ -33,7 +33,7 @@ The `percolate-strategies-builtin` module SHALL ship a public final class `Primi
 
 ### Requirement: WidenPrimitive built-in (JLS 5.1.2 widening primitive)
 
-The `percolate-strategies-builtin` module SHALL ship a public final class `WidenPrimitive` registered via `@AutoService(ExpansionStrategy.class)`, authored **target-to-source**. When `demand.targetType()` is a primitive `p`, it SHALL emit one unary `OperationSpec` (label `<q>→<p>` via the glyph arrow) per strictly-narrower primitive `q` that widens to `p` under JLS 5.1.2, each with a single `Port` (named `"value"`) of type `q`, output `p`, weight `Weights.STEP`, and codegen rendering `(p) <input>`. The widening relation SHALL be exactly:
+The `percolate-strategies-builtin` module SHALL ship a public final class `WidenPrimitive` registered via `@AutoService(ExpansionStrategy.class)`, authored **target-to-source**. When the type of `demand.target()` is a primitive `p`, it SHALL emit one unary `OperationSpec` (label `<q>→<p>` via the glyph arrow) per strictly-narrower primitive `q` that widens to `p` under JLS 5.1.2, each with a single `Port` (named `"value"`) of type `q`, output `p`, weight `Weights.STEP`, and codegen rendering `(p) <input>`. The widening relation SHALL be exactly:
 
 | target `p` | narrower sources `q` |
 |---|---|

@@ -170,8 +170,8 @@ underlying graph is a single JGraphT `DirectedMultigraph<GraphVertex, Dep>`.
 
 ### Requirement: Value vertex type
 
-`Value` represents a typed variable: it SHALL carry a `Location`, a `Scope`, a
-`TypeMirror` type, a `Nullability` nullness, and the ordered list of **refusals** recorded against it
+`Value` represents a typed variable: it SHALL carry a `Location`, a `Scope`, one
+value for its type and its nullness, including the nullness of each type argument, and the ordered list of **refusals** recorded against it
 (productions considered and found inadmissible, each carrying an opaque position handle and a message). Type and
 nullness are set when the `Value` is created and do not change. `Value` SHALL
 NOT carry group labels, directives, codegen, or weight. A `Value` is an OR over its inbound producer
@@ -203,7 +203,7 @@ operation, constant), carrying a **human-readable `label`** (the strategy-suppli
 production description, e.g. `int→long` or `new Address(int, String)`), its codegen, its weight, an
 ordered **port signature** (per port: name, declared type, declared nullness — the former consumer
 `Slot` contract), a **totality** flag (`total`/`partial`, where partial means the production may throw
-on a structurally-valid input, e.g. the parsing of a text). It SHALL NOT carry a producing-strategy FQN and SHALL NOT carry a
+on a structurally-valid input, and percolate selected this risk, e.g. a blocking read). It SHALL NOT carry a producing-strategy FQN and SHALL NOT carry a
 child `Scope`: an element edge connects it to the result that it needs from one. An
 `Operation` is an AND over its inputs: it is usable only when every port is fed and the result of its
 element edge, if it has one, is available.
@@ -219,7 +219,7 @@ element edge, if it has one, is available.
 - **AND** the Operation exposes no `strategyFqn`
 
 #### Scenario: Partial production is flagged
-- **WHEN** an Operation that parses a text is added
+- **WHEN** an Operation that waits for one value of a reactive type is added
 - **THEN** it is flagged `partial`; a total production (e.g. `flatMap`, `[coalesce]`, a constructor)
   is flagged `total` (consumed by `plan-extraction` totality dominance)
 
@@ -249,7 +249,7 @@ codegen, weight, element scope, or consumer slot. Parallel `Dep`s between one `V
 ### Requirement: Value identity and dedup
 
 `MapperGraph.valueFor(scope, location, type, nullness)` SHALL get-or-create a `Value` keyed by all
-four components. Nullness is part of identity (under JSpecify, `String!` and `String?` are different
+four components. The nullness SHALL include the nullness of each type argument, at each depth. Nullness is part of identity (under JSpecify, `String!` and `String?` are different
 types): every `Value` has one definite nullness, never resolved per chosen producer. Type-identical
 demands dedup to a shared `Value`; type- or nullness-divergent demands are distinct `Value`s.
 Expansion-minted conversion intermediates route through the same rule (no per-producer leaf
@@ -268,6 +268,10 @@ the result in a child scope are declared; an input of a conversion that has no s
 #### Scenario: A step is not the declared target
 - **WHEN** one constructor declares a `Mono<T>`, a second one declares a `Flux<T>` for the same name, and the `Flux<T>` is made from a `Mono<T>`
 - **THEN** the declared `Mono<T>` and the step `Mono<T>` are two `Value`s, and the order of the expansion has no effect on which one is declared
+
+#### Scenario: Element nullness gives distinct Values
+- **WHEN** two ports with the same name and place declare `List<String>` and `List<@Nullable String>`
+- **THEN** two distinct `Value`s exist
 
 ### Requirement: Scope tree and child-scope ownership
 

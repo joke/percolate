@@ -10,14 +10,14 @@ This spec defines source-path-segment resolution: the `ExpansionStrategy` implem
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.GetterPathResolver` implementing `ExpansionStrategy` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`GetterPathResolver.expand(demand, ctx)` SHALL read the single segment to resolve from `demand.directive()`'s source path (see "Path resolvers emit accessor Operations per segment") and, for the directive-pinned parent type (`demand.targetType()`, the parent the accessor surface pins), SHALL:
+`GetterPathResolver.descend(demand, ctx)` SHALL read the single segment to resolve from `demand.segment()` (see "Path resolvers emit accessor Operations per segment") and, for the type of `demand.parent()`, SHALL:
 
 1. Produce no spec when the parent type's `getKind() != TypeKind.DECLARED` or its element is not a `TypeElement`.
 2. Probe for a JavaBean accessor method on the parent type, in this order:
    - `get<Segment>()` where `<Segment>` is the segment with its first character upper-cased (zero parameters, non-Object-class).
    - `is<Segment>()` where `<Segment>` is as above (zero parameters, return type is `boolean` / `java.lang.Boolean`, non-Object-class).
 3. If neither matches, produce no spec.
-4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `<methodName>()`, one `Port` named `"value"` typed to the parent type (non-null), weight `Weights.STEP_GETTER`, output type the accessor's return type with nullness from the demand oracle (`demand.nullnessOf`), and codegen rendering `<parent>.<methodName>()`.
+4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `<methodName>()`, one `Port` named `"value"` with the type use of `demand.parent()`, weight `Weights.STEP_GETTER`, output type the accessor's return type with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<methodName>()`.
 
 `GetterPathResolver` SHALL ignore methods declared on `java.lang.Object`.
 
@@ -52,12 +52,12 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.MethodPathResolver` implementing `ExpansionStrategy` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`MethodPathResolver.expand(demand, ctx)` SHALL read the single segment to resolve from `demand.directive()`'s source path and, for the directive-pinned parent type (`demand.targetType()`, the parent the accessor surface pins), SHALL:
+`MethodPathResolver.descend(demand, ctx)` SHALL read the single segment to resolve from `demand.segment()` and, for the type of `demand.parent()`, SHALL:
 
 1. Produce no spec when the parent type's `getKind() != TypeKind.DECLARED` or its element is not a `TypeElement`.
 2. Probe for a zero-arg method named exactly the segment on the parent type, ignoring methods declared on `java.lang.Object`.
 3. If not matched, produce no spec.
-4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `<segment>()`, one `Port` named `"value"` typed to the parent type (non-null), weight `Weights.STEP_METHOD`, output type the method's return type with nullness from the demand oracle, and codegen rendering `<parent>.<segment>()`.
+4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `<segment>()`, one `Port` named `"value"` with the type use of `demand.parent()`, weight `Weights.STEP_METHOD`, output type the method's return type with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<segment>()`.
 
 `MethodPathResolver` SHALL apply uniformly to any `DECLARED` parent type — records, plain classes, interfaces, abstract classes. It SHALL NOT gate on `ElementKind.RECORD`. Records continue to work because their canonical accessors fit the `no-arg method whose simple name equals segment` predicate.
 
@@ -91,12 +91,12 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.FieldPathResolver` implementing `ExpansionStrategy` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`FieldPathResolver.expand(demand, ctx)` SHALL read the single segment to resolve from `demand.directive()`'s source path and, for the directive-pinned parent type (`demand.targetType()`, the parent the accessor surface pins), SHALL:
+`FieldPathResolver.descend(demand, ctx)` SHALL read the single segment to resolve from `demand.segment()` and, for the type of `demand.parent()`, SHALL:
 
 1. Produce no spec when the parent type's `getKind() != TypeKind.DECLARED` or its element is not a `TypeElement`.
 2. Probe for a `VariableElement` on the parent type whose `simpleName` equals the segment, whose `ElementKind` is `FIELD`, and whose modifiers contain neither `PRIVATE` nor `STATIC`.
 3. If not matched, produce no spec.
-4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `.<segment>` (a leading-dot field-read label, e.g. `.value`), one `Port` named `"value"` typed to the parent type (non-null), weight `Weights.STEP_FIELD`, output type the field's type (`field.asType()`) with nullness from the demand oracle, and codegen rendering `<parent>.<segment>` (a field read with no parentheses).
+4. On match, emit a single one-port `OperationSpec` (`OperationSpec.of(...)`): label `.<segment>` (a leading-dot field-read label, e.g. `.value`), one `Port` named `"value"` with the type use of `demand.parent()`, weight `Weights.STEP_FIELD`, output type the field's type (`field.asType()`) with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<segment>` (a field read with no parentheses).
 
 #### Scenario: FieldPathResolver matches a public field
 - **WHEN** `FieldPathResolver` resolves the segment `value` against a `Box` candidate that has `public String value`
@@ -149,7 +149,9 @@ landed **before** its child segment's, and the child's accessor SHALL be dispatc
 parent re-demand, no eager whole-path materialisation, no descent-private strategy dispatch or typing memo, and
 **no forward typing helper**: a segment's type falls out of landing its accessor. Resolver matching rules,
 accessibility checks, and weights carry over unchanged. When several resolvers match one segment, the driver
-SHALL over-emit them all and plan extraction SHALL prune by weight — never `findFirst`/registration order.
+SHALL over-emit them all and plan extraction SHALL prune by the cost of the complete plan — never
+`findFirst`/registration order. Resolvers with different types SHALL give different `Value`s, and the walk SHALL
+continue from each of them.
 
 #### Scenario: Two-segment path yields two accessor Operations, landed parent-first
 - **WHEN** the binding's source path is `address.street` from parameter `p`
@@ -160,9 +162,13 @@ SHALL over-emit them all and plan extraction SHALL prune by weight — never `fi
   memo
 
 #### Scenario: An ambiguous segment prefers the getter by cost
-- **WHEN** a segment `name` matches both `getName()` and a public field `name`
+- **WHEN** a segment `name` matches both `getName()` and a public field `name` with the same type and nullness
 - **THEN** both accessor Operations are over-emitted and plan extraction selects `getName()` by its lower
   `STEP_GETTER` weight, independent of `ServiceLoader` order
+
+#### Scenario: Accessors with different types
+- **WHEN** a segment `x` matches `String getX()` and a public field `int x`
+- **THEN** both values are possible sources of the target, and a target `int` uses the field
 
 ### Requirement: Input-root base case resolves against the Value's own scope
 

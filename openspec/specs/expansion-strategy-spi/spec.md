@@ -225,7 +225,7 @@ The `percolate-spi` module SHALL provide the abstract `Container` base for decla
 
 Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the container strategies, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Container` / `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
 
-`DirectAssign` SHALL be target-driven: for any demand it emits a single same-type identity `OperationSpec` (label `assign`, weight `Weights.NOOP`) whose lone port is **reuse-only** and nullness-transparent to the demand — the driver binds an in-scope source of the demanded type and nullness, or the operation does not apply (it is never minted). It reads no candidate. The zero-cost identity Operation flows the bound source value through; a round-trip that reuses a downstream Value closes a cycle the cost-extraction fold never chooses.
+`DirectAssign` SHALL be target-driven: for any demand, except one for a container that percolate copies (see `container-expansion`), it emits a single identity `OperationSpec` (label `assign`, weight `Weights.NOOP`) whose lone port is **reuse-only** and nullness-transparent to the demand — the driver binds an in-scope source that fits the demand, or the operation does not apply (it is never minted). It reads no candidate. The zero-cost identity Operation flows the bound source value through; a round-trip that reuses a downstream Value closes a cycle the cost-extraction fold never chooses.
 
 #### Scenario: built-ins register under the unified service type
 - **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
@@ -237,9 +237,13 @@ Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, 
 - **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
 
 #### Scenario: DirectAssign emits a zero-cost reuse-only identity for the demand
-- **WHEN** `DirectAssign.expand` processes a demand
+- **WHEN** `DirectAssign.expand` processes a demand for a type that percolate does not copy
 - **THEN** it emits one `OperationSpec` of weight `Weights.NOOP` with a single reuse-only port carrying the demanded type and nullness
-- **AND** the driver binds an in-scope same-type source to that port, or the operation does not apply
+- **AND** the driver binds an in-scope source that fits to that port, or the operation does not apply
+
+#### Scenario: DirectAssign makes no offer for a copied container
+- **WHEN** `DirectAssign.expand` processes a demand for a `List`, `Set`, `Collection`, `Map` or an array
+- **THEN** it makes no offer, and the strategy for the copy makes one with a non-null port
 
 ### Requirement: ResolveCtx is the narrow type-query seam
 
@@ -247,12 +251,12 @@ The percolate-spi module SHALL define `io.github.joke.percolate.spi.ResolveCtx` 
 mockable **type-query seam**: beyond `callableMethods()` and the generic `option(String)` lookup, it exposes the
 purpose-built type and member-reflection questions the engine and strategies actually ask — realised as ~35
 methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAssignable`/`erasure`/`isPrimitive`/
-`isArray`/`isDeclared`/`typeArgument`/`typeArgumentCount`/`arrayComponent`/`declaredType`/`arrayType`/`boxed`/
+`isArray`/`isDeclared`/`typeArgument`/`typeArgumentCount`/`declaredType`/`arrayType`/`boxed`/
 `unboxed`/`simpleName`/`qualifiedName`/…), higher-level container/type predicates (`isList`/`isSet`/
 `isOptional`/`isStream`/`isCollection`/`isIterable`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
 and member reflection (`membersOf`/`isField`/`isMethod`/`isConstructor`/`isPrivate`/`isStatic`/
 `superclassOf`) are all counted. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
-nor any owned type-value model, nor any reference to `MapperGraph`, `Edge`, `Node`, `EdgeKind`,
+nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to `MapperGraph`, `Edge`, `Node`, `EdgeKind`,
 `MapperStep`, or any other type from `processor.graph` or `processor.stages.*`. It SHALL NOT expose a
 feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.
 
@@ -398,8 +402,8 @@ The spec SHALL be tagged `@spock.lang.Tag('unit')` and SHALL NOT invoke `Expansi
 ### Requirement: OperationSpec result type
 
 A strategy match SHALL produce an `OperationSpec`: a **required, human-readable `label`** describing
-the production, the operation's codegen, its weight, its ordered port signature (per port: name,
-declared `TypeMirror`, declared `Nullability`), the produced output type and nullness, optionally
+the production, the operation's codegen, its weight, its ordered port signature (per port: name
+and declared type use), the type use of the produced output, optionally
 a child-scope declaration (container element mapping: element-in and element-out types), and
 **optionally a neutral call-target identity** — the `MethodCandidate` (method and receiver) that a
 method-call production invokes. The `label` SHALL be a fully-typed description the strategy composes from its match (e.g.
@@ -452,11 +456,11 @@ be no `VarNames` parameter threaded through the render contract. The `Codegen` m
 ### Requirement: Demand decision context
 
 The demand context SHALL come in two shapes, matching the two strategy questions. Both SHALL extend a common
-`Demand` exposing the `Directive` in effect and a nullness oracle:
+`Demand` exposing the `Directive` in effect:
 
 - a **produce demand** (`ProduceDemand`, handed to `expand`) additionally exposing: the demanded Value's type
-  and nullness; the declared bindings at the current target level (for assembly); its one declared source; and the
-  declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
+  use; the declared bindings at the current target level (for assembly); its one declared source; if it is an
+  element of a container; and the declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
   conversion, because the author did not declare its type and its nullness.
 - a **descend demand** (`DescendDemand`, handed to `descend`) additionally exposing: the concrete **parent
   type** (and nullness) being descended and the single source-path **segment** to resolve. It SHALL NOT pun the
@@ -488,6 +492,10 @@ traverse it.
 - **WHEN** a strategy refuses a demand for the slot `name` of the method `map(User)`
 - **THEN** the demand gives the words `the target 'name' in map(…)`, and the strategy reads no location and no method
 
+#### Scenario: An element of a container
+- **WHEN** a strategy inspects the demand for an element in the mapping of a list
+- **THEN** the demand says that it is an element, and a demand for a property of the return value does not
+
 #### Scenario: An intermediate value has no declared target
 - **WHEN** a strategy inspects the demand for the `Stream<B>` of a `List<B>` slot
 - **THEN** the demand gives no words for the target
@@ -510,7 +518,7 @@ The default for an absent value, the null-safe mapping and the source accessors 
 
 ### Requirement: The produce demand shows its one declared source
 
-`ProduceDemand` SHALL give the type and the nullness of the one source that the demand can use, or nothing if it has no source. It SHALL NOT give a list, a `Value` or access to the graph. A strategy MAY use it to decide what it offers. The engine SHALL still connect each port.
+`ProduceDemand` SHALL give the type use of the one source that the demand can use, or nothing if it has no source. If a path has several source values, the strategy SHALL be asked one time for each of them. It SHALL NOT give a list, a `Value` or access to the graph. A strategy MAY use it to decide what it offers. The engine SHALL still connect each port.
 
 #### Scenario: A declared path
 - **WHEN** a binding has the source `s.u.a`
@@ -523,6 +531,10 @@ The default for an absent value, the null-safe mapping and the source accessors 
 #### Scenario: No source
 - **WHEN** a target has a `constant`, a `defaultValue`, or only nested targets below the return value
 - **THEN** the demand gives no source
+
+#### Scenario: A path with two accessors
+- **WHEN** the path of a binding has a getter and a field with different types
+- **THEN** a strategy is asked two times, and each demand gives one source
 
 ### Requirement: TypeProbe and Containers forward to the ResolveCtx seam
 
@@ -594,7 +606,7 @@ Each `Port` of an `OperationSpec` SHALL declare how the engine binds its feeding
 orthogonal axes**, so the driver dispatches on declared facts and never reconstructs a port's intent from a
 name-match or a boolean, and so no axis names a user-facing feature:
 
-- a **selector**, one of `BY_TYPE` (the feeding `Value` is matched by type and assignment-compatible nullness)
+- a **selector**, one of `BY_TYPE` (the feeding `Value` must fit the type use of the port)
   or `BY_NAME` (the feeding `Value` is the scope input published under the port's binding name);
 - an **on-miss** rule, one of `DECLINE` (the operation does not apply), `MINT` (a fresh `FREE` intermediate of
   the port's type and nullness is minted at the output location and re-demanded) or `REQUIRE` (the port could
@@ -729,18 +741,46 @@ A strategy or codegen that needs an option value SHALL read it through this look
 - **WHEN** a feature that reads a processor option is added
 - **THEN** it reads through `option(String)` and adds no method to `ResolveCtx`
 
-### Requirement: The produce demand gives the nullness of an element type
+### Requirement: A type and its nullness are one value
 
-`ProduceDemand` SHALL give the nullness of an element type of the demanded container. The answer SHALL come from the single nullness rule of the processor, applied at the type that declares the mapper method. A strategy SHALL NOT read an annotation to find this nullness.
+The SPI SHALL have one immutable value for the use of a type. It SHALL contain the type of the compiler, its nullness, and the same value for each type argument, array component and bound of a wildcard. Ports, operation specs, child scopes, port templates and demands SHALL use this value. No part of the SPI SHALL give a type and its nullness as two values.
 
-#### Scenario: An explicit annotation is found
-- **WHEN** a strategy asks for the nullness of the element of `List<@Nullable B>`
-- **THEN** the answer is `NULLABLE`
+#### Scenario: The parts of a type
+- **WHEN** a strategy examines the target `List<@Nullable String>` of a null-marked class
+- **THEN** the value gives `NON_NULL` for the list and `NULLABLE` for its argument
 
-#### Scenario: A null-marked mapper
-- **WHEN** a strategy asks for the nullness of the element of `List<B>` and the mapper is null-marked
-- **THEN** the answer is `NON_NULL`
+#### Scenario: Two equal types
+- **WHEN** two values have the same type and the same nullness in each part, but one has an annotation and the other one only the mark of its class
+- **THEN** the two values are equal
 
-#### Scenario: A mapper without null marking
-- **WHEN** a strategy asks for the nullness of the element of `List<B>` and nothing marks the mapper
-- **THEN** the answer is the nullness that `percolate.nullness.default` selects
+### Requirement: A strategy reads a type at its declaration
+
+The type-query seam SHALL read the nullness of each part of a type, from the type and the element that declares it. A demand SHALL NOT answer questions about nullness, and a strategy SHALL NOT read an annotation to find it.
+
+#### Scenario: A constructor parameter
+- **WHEN** a strategy reads the type of a constructor parameter `List<@Nullable B>` of a null-marked class
+- **THEN** the element of the result is `NULLABLE`
+
+#### Scenario: A type that a strategy builds
+- **WHEN** a strategy makes a `Stream` of the element of the demanded type
+- **THEN** the element of the `Stream` has the nullness of the demanded element
+
+### Requirement: The seam answers if a value fits
+
+The type-query seam SHALL answer if one type use fits another one, and SHALL describe a type use as one of its supertypes, with the nullness of each type argument. A strategy SHALL be able to ask both questions without a compiler type.
+
+#### Scenario: A subtype with a nullable element
+- **WHEN** a strategy asks for `ArrayList<@Nullable A>` as a `List`
+- **THEN** the answer is `List<@Nullable A>`
+
+#### Scenario: A type that is no subtype
+- **WHEN** a strategy asks for `Set<A>` as a `List`
+- **THEN** there is no answer
+
+### Requirement: A module can declare types whose content is never null
+
+The SPI SHALL have a service that gives the names of types whose type arguments are never `null` (see `nullability`). The processor SHALL find it through the `ServiceLoader`, and SHALL contain no name of such a type.
+
+#### Scenario: The reactor module
+- **WHEN** the `reactor` module is on the annotation processor path
+- **THEN** the content of a `Flux` and of a `Mono` is non-null, and no class of the processor names these types
