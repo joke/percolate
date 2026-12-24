@@ -142,6 +142,69 @@ The value `nullable` has two limits, because an element of a container without a
 * A `Flux` without null marking does not compile, because a `Flux` cannot contain `null`.
 * A conversion of a `T` to a `List<T>` or a `Set<T>` is ambiguous. Add a method that does the conversion.
 
+== Compiled classes with hidden annotations
+
+The JDK 17 and JDK 21 compilers do not show an annotation processor the annotations on the types of a compiled class,
+such as JSpecify's `@Nullable`. Percolate would read such a class as if it had no `@Nullable`. A newer compiler, such
+as that of JDK 25, shows them.
+
+This concerns each class that the compiler reads from a class file: a class of a library or of another module, and
+also an unchanged class of the same module in an incremental Gradle build.
+
+[source,java]
+----
+include::example$nullness/hidden/Person.java[tag=library]
+----
+
+[source,java]
+----
+include::example$nullness/hidden/PersonMapper.java[tag=mapper]
+----
+
+Percolate does not guess. It reports an error for each such class:
+
+[source,text]
+----
+include::example$nullness/hidden/error.txt[]
+----
+
+The compiler argument `-XDaddTypeAnnotationsToSymbol=true` makes JDK 17 and 21 show the annotations. For Gradle:
+
+[source,groovy]
+----
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-XDaddTypeAnnotationsToSymbol=true'
+}
+----
+
+For Maven:
+
+[source,xml]
+----
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-compiler-plugin</artifactId>
+  <configuration>
+    <compilerArgs>
+      <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+    </compilerArgs>
+  </configuration>
+</plugin>
+----
+
+Some early updates of JDK 17, such as 17.0.6, accept the argument and ignore it. Update the JDK then. With a compiler
+below version 17, compile with a recent version of JDK 17 or later; `--release` still selects the version of Java that
+your classes need.
+
+The error is for a class and not for a member: the class file names an annotation for "nullable", but percolate cannot
+tell which member has it. Thus it can concern a member that your mapper does not use. An annotation that is permitted
+only on methods, fields and parameters is never hidden, and causes no error.
+
+=== Accept the risk
+
+`-Apercolate.nullness.unreadable=ignore` switches the error off. A hidden `@Nullable` then has no effect: the generated
+code passes a `null` from the class on to a target that does not permit it, and no diagnostic says so.
+
 == Where to next
 
 * xref:map-annotation.adoc[The `@Map` annotation] — the `defaultValue` of a binding.
