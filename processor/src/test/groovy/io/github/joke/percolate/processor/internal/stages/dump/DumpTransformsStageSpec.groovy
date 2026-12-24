@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
-import io.github.joke.percolate.processor.internal.graph.GraphVertex
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.PortBinding
 import io.github.joke.percolate.processor.internal.graph.Scope
@@ -35,12 +35,11 @@ class DumpTransformsStageSpec extends Specification {
 
     def ctx = new MapperContext(Stub(TypeElement))
 
-    def 'a mapper with no graph yet dumps an empty (always-false) transforms view'() {
+    def 'a mapper with no plan is skipped entirely'() {
         when:
         stage.run(ctx)
 
         then:
-        1 * writer.dump(ctx, 'transforms') { !it.test(Stub(GraphVertex)) }
         0 * _
     }
 
@@ -54,7 +53,7 @@ class DumpTransformsStageSpec extends Specification {
                 new AddValue(scope, new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
                 Optional.empty(), [] as Set, [], Optional.empty()))
         def orphan = graph.valueFor(scope, new TargetLocation(TargetPath.of('orphan')), STRING, Nullability.NON_NULL)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
 
         when:
         stage.run(ctx)
@@ -67,6 +66,17 @@ class DumpTransformsStageSpec extends Specification {
                 !test(orphan)
             }
         }
+        0 * _
+    }
+
+    def 'the stage itself asks the plan nothing, so a mapper without debug output pays nothing'() {
+        ctx.plan = Mock(ExtractedPlan)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * writer.dump(ctx, 'transforms') { it }
         0 * _
     }
 }

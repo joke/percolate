@@ -405,6 +405,24 @@ class ExtractedPlanSpec extends Specification {
         plan.reachable(constant)
     }
 
+    def 'the plan contains each value that it produces and the chosen operation, but no leaf and nothing rejected'() {
+        final var param = source('p', STRING)
+        final var chosen = produce(root, 1, [param])
+        final var rejected = produce(root, 2, [param])
+
+        when:
+        final var plan = extract()
+
+        then:
+        0 * _
+
+        expect:
+        plan.contains(root)
+        plan.contains(chosen)
+        !plan.contains(param)
+        !plan.contains(rejected)
+    }
+
     def 'a producer outside the plan is not chosen'() {
         final var param = source('p', STRING)
         produce(root, 1, [param])
@@ -453,7 +471,7 @@ class ExtractedPlanSpec extends Specification {
 
     private Operation scopeOwner(final Value out, final int weight, final Value source) {
         graph.apply(new AddOperation('map', Stub(Codegen), weight, false,
-                [new PortBinding(new Port('p0', source.type.get(), source.nullness.get()), av(source))],
+                [new PortBinding(new Port('p0', source.type, source.nullness), av(source))],
                 av(out),
                 Optional.of(new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)),
                 [] as Set, [], Optional.empty()))
@@ -467,7 +485,7 @@ class ExtractedPlanSpec extends Specification {
     }
 
     private AddValue av(final Value value) {
-        new AddValue(value.scope, value.loc, value.type.get(), value.nullness.get())
+        new AddValue(value.scope, value.loc, value.type, value.nullness)
     }
 
     /** A total producer of {@code out} with {@code weight}, fed by the given existing port-source Values. */
@@ -482,7 +500,7 @@ class ExtractedPlanSpec extends Specification {
 
     private Operation operation(final Value out, final int weight, final boolean partial, final List<Value> portSources) {
         final var ports = (0..<portSources.size()).collect { i ->
-            new PortBinding(new Port('p' + i, portSources[i].type.get(), portSources[i].nullness.get()), av(portSources[i]))
+            new PortBinding(new Port('p' + i, portSources[i].type, portSources[i].nullness), av(portSources[i]))
         }
         graph.apply(new AddOperation('op' + operations++, Stub(Codegen), weight, partial, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }

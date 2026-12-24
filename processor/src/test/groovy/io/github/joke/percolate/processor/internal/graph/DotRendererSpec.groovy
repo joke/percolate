@@ -148,7 +148,7 @@ class DotRendererSpec extends Specification {
     }
 
     def 'valueLabel: combines the location segment with the formatted type'() {
-        def value = new Value(new SourceLocation(AccessPath.of('addr')), scope, Optional.of(STRING), Optional.of(Nullability.NON_NULL))
+        def value = new Value(new SourceLocation(AccessPath.of('addr')), scope, STRING, Nullability.NON_NULL)
 
         when:
         def label = renderer.valueLabel(value)
@@ -158,19 +158,6 @@ class DotRendererSpec extends Specification {
 
         expect:
         label == new SourceLocation(AccessPath.of('addr')).segment() + '\\nString!'
-    }
-
-    def 'valueLabel: an untyped value falls back to the unknown-type marker'() {
-        def value = new Value(new SourceLocation(AccessPath.of('addr')), scope, Optional.empty(), Optional.empty())
-
-        when:
-        def label = renderer.valueLabel(value)
-
-        then:
-        0 * _
-
-        expect:
-        label == new SourceLocation(AccessPath.of('addr')).segment() + '\\n?'
     }
 
     def 'formatType: a non-declared kind (e.g. a primitive) renders unmarked regardless of nullness'() {
@@ -193,17 +180,6 @@ class DotRendererSpec extends Specification {
 
         expect:
         formatted == 'String?'
-    }
-
-    def 'formatType: unset (null) nullness carries no mark at all'() {
-        when:
-        def formatted = renderer.formatType(STRING, null)
-
-        then:
-        0 * _
-
-        expect:
-        formatted == 'String'
     }
 
     def 'body: a non-declared type falls back to its raw toString'() {
@@ -230,16 +206,15 @@ class DotRendererSpec extends Specification {
         body == 'Map<String, Integer>'
     }
 
-    def 'topMark: NULLABLE renders ?, NON_NULL renders !, unset renders nothing'() {
+    def 'topMark: NULLABLE renders ?, NON_NULL renders !'() {
         when:
-        def marks = [renderer.topMark(Nullability.NULLABLE), renderer.topMark(Nullability.NON_NULL),
-                     renderer.topMark(null)]
+        def marks = [renderer.topMark(Nullability.NULLABLE), renderer.topMark(Nullability.NON_NULL)]
 
         then:
         0 * _
 
         expect:
-        marks == ['?', '!', '']
+        marks == ['?', '!']
     }
 
     def 'fillColor: each location kind renders its own fill, with a fallback for anything else'() {
@@ -408,7 +383,7 @@ class DotRendererSpec extends Specification {
     }
 
     private Value valueAt(final Location loc) {
-        new Value(loc, scope, Optional.of(STRING), Optional.of(Nullability.NON_NULL))
+        new Value(loc, scope, STRING, Nullability.NON_NULL)
     }
 
     private AddValue leaf(final String slot, final TypeMirror type) {

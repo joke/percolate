@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.Codegen
@@ -73,63 +74,24 @@ class BipartiteGraphSpec extends Specification {
         !first.is(second)
     }
 
-    // ---- Write-once typing ----------------------------------------------------------------------
-
-    def 'an untyped Value accepts typing exactly once'() {
-        final var value = new Value(new SourceLocation(AccessPath.of('x')), scope, Optional.empty(), Optional.empty())
-
+    def 'a Value has the type and the nullness of its creation'() {
         when:
-        value.setTyping(STRING, Nullability.NON_NULL)
+        final var value = graph.valueFor(
+                scope, new SourceLocation(AccessPath.of('x')), STRING, Nullability.NULLABLE)
 
         then:
         0 * _
 
         expect:
-        value.type.get() == STRING
-        value.nullness.get() == Nullability.NON_NULL
+        value.type.is(STRING)
+        value.nullness == Nullability.NULLABLE
     }
 
-    def 'typing an already-typed Value is rejected'() {
-        final var value = new Value(new SourceLocation(AccessPath.of('x')), scope, Optional.empty(), Optional.empty())
-        value.setTyping(STRING, Nullability.NON_NULL)
+    // ---- Ids ------------------------------------------------------------------------------------
 
-        when:
-        value.setTyping(INTEGER, Nullability.NULLABLE)
-
-        then:
-        thrown(IllegalStateException)
-        0 * _
-    }
-
-    def 'a Value typed at construction rejects setTyping'() {
+    def 'id() encodes a Value with its scope, location, type and nullness'() {
         final var value = new Value(
-                new SourceLocation(AccessPath.of('x')), scope,
-                Optional.of(STRING), Optional.of(Nullability.NON_NULL))
-
-        when:
-        value.setTyping(STRING, Nullability.NON_NULL)
-
-        then:
-        thrown(IllegalStateException)
-        0 * _
-    }
-
-    def 'id() encodes an untyped, unnulled Value with UNKNOWN markers'() {
-        final var value = new Value(new SourceLocation(AccessPath.of('x')), scope, Optional.empty(), Optional.empty())
-
-        when:
-        final var id = value.id()
-
-        then:
-        0 * _
-
-        expect:
-        id == scope.encode() + '::src[x]::?::?'
-    }
-
-    def 'id() encodes a typed, nulled Value with its type and nullness'() {
-        final var value = new Value(
-                new SourceLocation(AccessPath.of('x')), scope, Optional.of(STRING), Optional.of(Nullability.NON_NULL))
+                new SourceLocation(AccessPath.of('x')), scope, STRING, Nullability.NON_NULL)
 
         when:
         final var id = value.id()
@@ -139,6 +101,25 @@ class BipartiteGraphSpec extends Specification {
 
         expect:
         id == scope.encode() + '::src[x]::java.lang.String::NON_NULL'
+    }
+
+    def 'the id of a value, an operation, a child scope and a method scope is built one time'() {
+        final var method = new MethodScope(FakeElements.resolved(FakeElements.method('map', STRING)))
+        final var decl = new ChildScopeDecl(INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port('src', LIST_OF_INT)],
+                target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
+        final var value = graph.outputOf(op).get()
+        final var child = op.childScope.get()
+
+        when:
+        final var first = [value.id(), op.id(), child.encode(), method.encode()]
+        final var second = [value.id(), op.id(), child.encode(), method.encode()]
+
+        then:
+        0 * _
+
+        expect:
+        [first, second].transpose().every { a, b -> a.is(b) }
     }
 
     // ---- Atomic AddOperation (design D1, D3) ----------------------------------------------------
@@ -265,7 +246,7 @@ class BipartiteGraphSpec extends Specification {
 
         when:
         final var present = op.childScope.present
-        final var rootType = child.returnRoot.type.get()
+        final var rootType = child.returnRoot.type
         final var rootInChild = child.returnRoot.scope.is(child)
         final var elementType = child.elementInput.type
         final var elementNullness = child.elementInput.nullness

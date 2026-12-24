@@ -48,8 +48,8 @@ class BodyRenderContextImplSpec extends Specification {
         1 * operation.ports >> [port0, port1]
         1 * graph.portSource(operation, 'a') >> Optional.of(source0)
         1 * graph.portSource(operation, 'b') >> Optional.of(source1)
-        1 * source0.type >> Optional.of(type0)
-        1 * source1.type >> Optional.of(type1)
+        1 * source0.type >> type0
+        1 * source1.type >> type1
         1 * operation.memberRequests >> []
         0 * _
 
@@ -91,26 +91,6 @@ class BodyRenderContextImplSpec extends Specification {
         then:
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'a') >> Optional.empty()
-        def error = thrown(IllegalStateException)
-        0 * _
-
-        expect:
-        error.message.contains('a')
-    }
-
-    def 'buildFor fails fast when a port source has no type'() {
-        Operation operation = Mock()
-        def port = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
-        Value source = Mock()
-
-        when:
-        bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist, resolveCtx,
-                sourceVersion)
-
-        then:
-        1 * operation.ports >> [port]
-        1 * graph.portSource(operation, 'a') >> Optional.of(source)
-        1 * source.type >> Optional.empty()
         def error = thrown(IllegalStateException)
         0 * _
 
@@ -171,7 +151,7 @@ class BodyRenderContextImplSpec extends Specification {
         then:
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'value') >> Optional.of(source)
-        1 * source.type >> Optional.of(type)
+        1 * source.type >> type
         1 * operation.memberRequests >> []
         0 * _
 

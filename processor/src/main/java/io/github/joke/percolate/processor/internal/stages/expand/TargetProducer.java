@@ -51,8 +51,8 @@ final class TargetProducer {
         final var directive = goalSpec.bindingFor(path);
         final var source = sourceCandidates.declaredSource(value, pinnedSource);
         final var demand = new DemandView(
-                value.type(),
-                value.nullness(),
+                value.getType(),
+                value.getNullness(),
                 source,
                 directive,
                 children,

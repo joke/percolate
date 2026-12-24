@@ -22,6 +22,7 @@ public final class ChildScope implements Scope {
 
     private final Operation owner;
     private final Scope parentScope;
+    private final String encoded;
     private @Nullable Value returnRoot;
     private @Nullable InputDecl elementInput;
     private @Nullable AddValue ownerSource;
@@ -29,6 +30,7 @@ public final class ChildScope implements Scope {
     ChildScope(final Operation owner, final Scope parentScope) {
         this.owner = owner;
         this.parentScope = parentScope;
+        this.encoded = owner.id() + "::elem";
     }
 
     public Operation getOwner() {
@@ -80,7 +82,7 @@ public final class ChildScope implements Scope {
 
     @Override
     public String encode() {
-        return owner.id() + "::elem";
+        return encoded;
     }
 
     @Override

@@ -95,6 +95,22 @@ class MapperGraphSpec extends Specification {
                 ThisReceiver.INSTANCE))]
     }
 
+    def 'inputsOf are the port sources, and the result of the element mapping'() {
+        def plain = land(ports: ['a', 'b'])
+        def mapping = land(target: 'other', childScope: Optional.of(
+                new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)))
+        def fed = graph.portSourcesOf(plain).findFirst().get()
+
+        when:
+        def inputs = [plain, mapping].collect { graph.inputsOf(it).toList() }
+
+        then:
+        0 * _
+
+        expect:
+        inputs == [[fed, fed], [fed, mapping.childScope.get().returnRoot]]
+    }
+
     def 'consumersOf are the operations that a value feeds, each one time'() {
         def twice = land(ports: ['a', 'b'])
         def once = land(target: 'other')

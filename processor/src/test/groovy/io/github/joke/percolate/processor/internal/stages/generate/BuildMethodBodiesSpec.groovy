@@ -55,7 +55,7 @@ class BuildMethodBodiesSpec extends Specification {
 
     def 'build returns no bodies when the shape is absent'() {
         def ctx = new MapperContext(Mock(TypeElement))
-        ctx.graph = Mock(MapperGraph)
+        ctx.plan = Mock(ExtractedPlan)
 
         when:
         def result = engine().build(ctx)
@@ -67,9 +67,10 @@ class BuildMethodBodiesSpec extends Specification {
         result.bodies.empty
     }
 
-    def 'build returns no bodies when the graph is absent'() {
+    def 'build returns no bodies when the plan is absent'() {
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
+        ctx.resolveCtx = resolveCtx
 
         when:
         def result = engine().build(ctx)
@@ -84,7 +85,7 @@ class BuildMethodBodiesSpec extends Specification {
     def 'build returns no bodies when the resolveCtx is absent'() {
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
-        ctx.graph = Mock(MapperGraph)
+        ctx.plan = Mock(ExtractedPlan)
 
         when:
         def result = engine().build(ctx)
@@ -106,7 +107,7 @@ class BuildMethodBodiesSpec extends Specification {
                 Optional.empty(), [] as Set, [], Optional.empty()))
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx.resolveCtx = resolveCtx
 
         when:
@@ -249,29 +250,12 @@ class WalkSpec extends Specification {
         def result = walk.localType(value)
 
         then:
-        1 * value.type >> Optional.of(type)
+        1 * value.type >> type
         1 * typeNameRenderer.render(type) >> rendered
         0 * _
 
         expect:
         result.is(rendered)
-    }
-
-    def 'localType fails fast for an untyped hoisted Value'() {
-        def walk = walk()
-        Value value = Mock()
-
-        when:
-        walk.localType(value)
-
-        then:
-        1 * value.type >> Optional.empty()
-        1 * value.id() >> 'v1'
-        def error = thrown(IllegalStateException)
-        0 * _
-
-        expect:
-        error.message.contains('v1')
     }
 
     // ---- typeToken: var when configured, otherwise the rendered type ---------------------------------------------
@@ -299,7 +283,7 @@ class WalkSpec extends Specification {
         def result = walk.typeToken(value)
 
         then:
-        1 * value.type >> Optional.of(type)
+        1 * value.type >> type
         1 * typeNameRenderer.render(type) >> ClassName.get('java.lang', 'String')
         0 * _
 
@@ -626,7 +610,7 @@ class WalkSpec extends Specification {
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'value') >> Optional.of(source)
         1 * walk.renderOperand(source) >> CodeBlock.of('x')
-        1 * source.type >> Optional.of(sourceType)
+        1 * source.type >> sourceType
         1 * operation.memberRequests >> []
         1 * codegen.render { BodyRenderContext context ->
             verifyAll(context) {

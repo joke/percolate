@@ -37,7 +37,7 @@ public final class MapperGraph {
 
     private final DirectedMultigraph<GraphVertex, Dep> bipartite = new DirectedMultigraph<>(Dep.class);
 
-    // The (scope, location, type, nullness) dedup index behind .valueFor.
+    // The dedup index behind .valueFor: the id of a Value encodes (scope, location, type, nullness).
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper graph
     private final Map<String, Value> valueIndex = new HashMap<>();
 
@@ -56,14 +56,12 @@ public final class MapperGraph {
     // or nullness-divergent demands stay distinct.
     public Value valueFor(
             final Scope scope, final Location location, final TypeMirror type, final Nullability nullness) {
-        final var key = valueKey(scope, location, type, nullness);
-        final var existing = valueIndex.get(key);
+        final var value = new Value(location, scope, type, nullness);
+        final var existing = valueIndex.putIfAbsent(value.id(), value);
         if (existing != null) {
             return existing;
         }
-        final var value = new Value(location, scope, Optional.of(type), Optional.of(nullness));
         bipartite.addVertex(value);
-        valueIndex.put(key, value);
         return value;
     }
 
@@ -180,6 +178,11 @@ public final class MapperGraph {
                 .map(port -> portSource(operation, port.getName()))
                 .filter(Optional::isPresent)
                 .map(Optional::get);
+    }
+
+    // The Values that operation needs: its port sources, and the result of its child scope.
+    public Stream<Value> inputsOf(final Operation operation) {
+        return concat(portSourcesOf(operation), operation.getChildScope().map(ChildScope::getReturnRoot).stream());
     }
 
     // The Value feeding operation's named port, or empty when no such port edge exists.
@@ -300,10 +303,5 @@ public final class MapperGraph {
                 .map(Port::getName)
                 .collect(toUnmodifiableList());
         return List.of(delta.getLabel(), delta.getCallTarget(), delta.getWeight(), names, output, sources);
-    }
-
-    @VisibleForTesting
-    String valueKey(final Scope scope, final Location location, final TypeMirror type, final Nullability nullness) {
-        return scope.encode() + "::" + location.segment() + "::" + type + "::" + nullness.name();
     }
 }

@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -332,7 +333,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     private MapperContext context(final MapperGraph graph) {
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx
     }
 }

@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.DotRenderer
 import io.github.joke.percolate.processor.internal.graph.GraphVertex
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.PortBinding
@@ -72,22 +73,34 @@ class GraphDumpWriterSpec extends Specification {
         0 * _
     }
 
-    def 'when debug graphs are off, nothing is dumped'() {
+    def 'when debug graphs are off, a dump with dimming = #dimUnreachable does not read the plan'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
-        seedOneVertex()
-        ctx.graph = graph
+        ctx.plan = Mock(ExtractedPlan)
+
+        when:
+        writer.dump(ctx, 'full', { throw new AssertionError('not asked') }, dimUnreachable, dimUnreachable)
+
+        then:
+        1 * options.debugGraphs >> false
+        0 * _
+
+        where:
+        dimUnreachable << [false, true]
+    }
+
+    def 'a mapper without a plan is skipped'() {
+        GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
 
         when:
         writer.dump(ctx, 'full', { true }, false, false)
 
         then:
-        1 * options.debugGraphs >> false
         0 * _
     }
 
     def 'an empty graph is skipped'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
 
         when:
         writer.dump(ctx, 'full', { true }, false, false)
@@ -100,7 +113,7 @@ class GraphDumpWriterSpec extends Specification {
     def 'a mapper already carrying an error is skipped'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
         seedOneVertex()
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan for tgt[]'))
 
         when:
@@ -114,7 +127,7 @@ class GraphDumpWriterSpec extends Specification {
     def 'a satisfiable, non-empty graph is rendered and written through the Filer'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
         def root = seedOneVertex()
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         FileObject resource = Mock()
         Name mapperName = Mock()
         def bytes = new ByteArrayOutputStream()
@@ -139,7 +152,7 @@ class GraphDumpWriterSpec extends Specification {
     def 'a Filer failure is reported as a transient warning, not propagated'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
         def root = seedOneVertex()
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         Name mapperName = Mock()
 
         when:
@@ -166,7 +179,7 @@ class GraphDumpWriterSpec extends Specification {
     def 'dimUnreachable greys out vertices ExtractedPlan marks unreachable'() {
         GraphDumpWriter writer = new GraphDumpWriter(filer, options, dotRenderer)
         def root = seedOneVertex()
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         FileObject resource = Mock()
         Name mapperName = Mock()
         List<Boolean> dimmedRoots = []

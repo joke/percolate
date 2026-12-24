@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor;
 
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.model.GoalSpec;
@@ -29,6 +30,9 @@ public final class MapperContext {
     private @Nullable MapperShape shape;
     private @Nullable List<MethodDirectives> methodDirectives;
     private @Nullable MapperGraph graph;
+
+    // The one plan of the graph, present exactly if the graph is.
+    private @Nullable ExtractedPlan plan;
     private @Nullable CallableMethods callableMethods;
 
     // The usable types of the uses declaration, in declaration order.

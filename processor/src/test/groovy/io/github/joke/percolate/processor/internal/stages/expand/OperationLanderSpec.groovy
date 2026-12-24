@@ -165,8 +165,8 @@ class OperationLanderSpec extends Specification {
         then:
         1 * value.scope >> scope
         1 * value.loc >> loc
-        1 * value.type() >> type
-        1 * value.nullness() >> Nullability.NULLABLE
+        1 * value.type >> type
+        1 * value.nullness >> Nullability.NULLABLE
         0 * _
 
         expect:
@@ -185,8 +185,8 @@ class OperationLanderSpec extends Specification {
         then:
         1 * value.scope >> scope
         1 * value.loc >> loc
-        1 * value.type() >> type
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.type >> type
+        1 * value.nullness >> Nullability.NON_NULL
         0 * _
 
         expect:

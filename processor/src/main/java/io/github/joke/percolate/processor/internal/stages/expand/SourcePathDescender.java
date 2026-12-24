@@ -83,7 +83,7 @@ final class SourcePathDescender {
     Value descendSegment(
             final Scope scope, final Value parent, final List<String> path, final Optional<Directive> directive) {
         final var demand =
-                new DescendView(parent.type(), parent.nullness(), path.get(path.size() - 1), directive, resolver);
+                new DescendView(parent.getType(), parent.getNullness(), path.get(path.size() - 1), directive, resolver);
         final var childLoc = new SourceLocation(new AccessPath(List.copyOf(path)));
         Value child = null;
         for (final var spec : cheapestFirst(deduplicator.dedup(descend(demand, resolveCtx)))) {
