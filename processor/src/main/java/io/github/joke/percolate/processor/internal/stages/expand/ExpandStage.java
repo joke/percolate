@@ -77,7 +77,8 @@ public final class ExpandStage implements Stage {
         ctx.setGraph(graph);
         final var resolveCtx = new CompileResolveCtx(elements, types, ctx.getCallableMethods(), options.getRaw());
         ctx.setResolveCtx(resolveCtx);
-        new Driver(strategies, projections, resolver, graph, ctx.getGoalSpecs(), resolveCtx).seedAndExpand(shape);
+        final var recording = new RecordingNullabilityResolver(resolver, ctx);
+        new Driver(strategies, projections, recording, graph, ctx.getGoalSpecs(), resolveCtx).seedAndExpand(shape);
     }
 
     // One expansion run over a single graph (design D5, decomposed by change decompose-engine-stages into single-

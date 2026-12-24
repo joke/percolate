@@ -11,9 +11,12 @@ import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +52,18 @@ public final class MapperContext {
     // eagerly.
     @Getter(NONE)
     private final List<Diagnostic> diagnostics = new ArrayList<>();
+
+    // The classes whose nullness was read for this mapper, by qualified name, in the order of the first read.
+    @Getter(NONE)
+    private final Set<String> readClasses = new LinkedHashSet<>();
+
+    public void readClass(final String qualifiedName) {
+        readClasses.add(qualifiedName);
+    }
+
+    public Set<String> getReadClasses() {
+        return Collections.unmodifiableSet(readClasses);
+    }
 
     // Records diagnostic, collected rather than emitted.
     public void report(final Diagnostic diagnostic) {
