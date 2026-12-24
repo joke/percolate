@@ -10,9 +10,8 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 
 /**
  * The child-scope declaration of a scope-owning {@link OperationSpec} (a container element mapping): the element
- * types and nullness of the child plan's param-root (element in) and return-root (element out). The driver mints
- * these two roots inside the freshly created child scope when the operation lands; no dependency edge crosses the
- * scope boundary — the owning operation is the only coupling.
+ * types and nullness of the child plan's param-root (element in) and return-root (element out). Operations that
+ * map the same element at the same target share one child scope, and each of them demands its own result there.
  *
  * <p>A child scope may <b>reference the same type variable</b> as its owning operation's type-variable port (design
  * D2/D3). When {@link #elementInTemplate}/{@link #elementOutTemplate} is present, that element type is grounded from

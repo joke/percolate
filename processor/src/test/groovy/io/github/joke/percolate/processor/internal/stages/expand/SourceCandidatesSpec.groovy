@@ -161,7 +161,7 @@ class SourceCandidatesSpec extends Specification {
 
         expect:
         chosen == null
-        graph.valuesIn(scope).toList() == [output]
+        graph.scopeView(scope).vertexSet() == [output] as Set
     }
 
     def 'matchingSource never offers an input or a discovered source to a return root without an implicit source'() {

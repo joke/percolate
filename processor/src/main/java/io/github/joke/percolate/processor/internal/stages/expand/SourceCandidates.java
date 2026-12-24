@@ -82,8 +82,8 @@ final class SourceCandidates {
 
     // The named Value feeding a BY_NAME port: the declaration named port.getBindingName() in the scope's own
     // declarations, or failing that in the nearest ancestor scope declaring it Visibility.INHERITED (design D5) —
-    // materialised at that declaration's own location, but in the requesting scope: a Dep edge never crosses a
-    // scope boundary, so a descendant scope consuming an inherited binding gets its own Value at the same location,
+    // materialised at that declaration's own location, but in the requesting scope: a port is fed only from
+    // its own scope, so a descendant scope consuming an inherited binding gets its own Value at the same location,
     // not the declaring scope's. null when the name is unbound anywhere in the chain, or when it is bound but the
     // binding's type is not assignable to the port's declared type (design Decision 2: verified, not encoded into
     // the name). Either failure is reported by PortSourceResolver's REQUIRE handling — the engine's own concern,

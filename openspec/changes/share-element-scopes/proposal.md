@@ -81,7 +81,8 @@ None.
 - `directive-options`: the check reads the plan.
 - `container-expansion`: an edge crosses the boundary of an element scope.
 - `expansion-test-harness`: the same rule in the checks of the tests.
-- `graph-debug-output`: the edge between two scopes is in no file.
+- `graph-debug-output`: the edge between two scopes is in no file, and a file name does not refer to an owner of a scope.
+- `ambient-parameters`: the rule that no edge crosses a scope is limited to edges that feed a port.
 
 ## Impact
 

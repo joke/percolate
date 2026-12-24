@@ -263,8 +263,7 @@ public final class ExpandStage implements Stage {
         }
 
         // The self-call rule for the target at path in scope, judged by the source path of its binding. An element
-        // scope
-        // has no binding, so it draws on the supply of the target that it is an element of.
+        // scope has no binding, so it draws on the supply of the target that it is an element of.
         @VisibleForTesting
         SelfCallConstraint selfCallConstraint(final Scope scope, final TargetPath path) {
             if (scope.bindingScope() instanceof ChildScope) {

@@ -7,8 +7,7 @@ import static io.github.joke.percolate.processor.internal.graph.Location.Role.FR
 
 // A place in the target. It is either a target that the author declared (the return value, a member, an argument or an
 // element), or a step of the conversion to it, whose type comes from a strategy. Both are at the same place, but they
-// are
-// never the same value, so what a demand is does not depend on the operations that use it.
+// are never the same value, so what a demand is does not depend on the operations that use it.
 @Value
 @AllArgsConstructor
 public class TargetLocation implements Location {

@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
+import org.jgrapht.graph.DirectedMultigraph
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -86,6 +87,74 @@ class DotRendererSpec extends Specification {
         dot.contains('style="filled,dashed"')
         dot.contains('fillcolor="#DDDDDD"')
         dot.contains('#D7F0D0')
+    }
+
+    def 'the text does not depend on the insertion order of the vertices and the edges'() {
+        def operation = graph.apply(new AddOperation('new Range', Stub(Codegen), 1, false,
+                [port('low', INT), port('high', INT)], target('range', STRING), Optional.empty(), [] as Set, [],
+                Optional.empty()))
+        def shared = [port('b', INT), port('a', INT)].collect { new PortBinding(it.port, port('low', INT).source) }
+        graph.apply(new AddOperation('pair', Stub(Codegen), 1, false, shared, target('range', STRING),
+                Optional.empty(), [] as Set, [], Optional.empty()))
+        graph.outputOf(operation).get().addInadmissible(new Refusal(Subjects.none(), 'reason'))
+        graph.portSourcesOf(operation).findFirst().get().addInadmissible(new Refusal(Subjects.none(), 'other'))
+        def view = graph.bipartiteView()
+        def reversed = new DirectedMultigraph<GraphVertex, Dep>(Dep)
+        view.vertexSet().toList().reverse().each { reversed.addVertex(it) }
+        view.edgeSet().toList().reverse().each { reversed.addEdge(view.getEdgeSource(it), view.getEdgeTarget(it), it) }
+
+        when:
+        def texts = [view, reversed].collect { renderer.render(it, scope.encode(), { false }, true) }
+
+        then:
+        0 * _
+
+        expect:
+        view.vertexSet().toList() != reversed.vertexSet().toList()
+        texts[0] == texts[1]
+    }
+
+    def 'the vertices are in the order of their ids'() {
+        def values = ['c', 'a', 'b'].collect { name ->
+            graph.valueFor(scope, new SourceLocation(AccessPath.of(name)), STRING, Nullability.NON_NULL)
+        }
+
+        when:
+        def vertices = renderer.vertices(graph.bipartiteView())
+
+        then:
+        0 * _
+
+        expect:
+        vertices == [values[1], values[2], values[0]]
+    }
+
+    def 'the edges are in the order of their source, their target and their port'() {
+        def source = port('s', INT).source
+        def ports = ['b', 'a'].collect { new PortBinding(new Port(it, INT, Nullability.NON_NULL), source) }
+        def operations = ['first', 'second'].collect {
+            graph.apply(new AddOperation(it, Stub(Codegen), 1, false, ports, target('t', STRING),
+                    Optional.empty(), [] as Set, [], Optional.empty()))
+        }
+        def input = graph.portSourcesOf(operations[0]).findFirst().get().id()
+        def output = graph.outputOf(operations[0]).get().id()
+        def view = graph.bipartiteView()
+
+        when:
+        def edges = renderer.edges(view)
+
+        then:
+        0 * _
+
+        expect:
+        edges.collect { [view.getEdgeSource(it).id(), view.getEdgeTarget(it).id(), it.portId.orElse('')] } == [
+                [operations[0].id(), output, ''],
+                [operations[1].id(), output, ''],
+                [input, operations[0].id(), 'a'],
+                [input, operations[0].id(), 'b'],
+                [input, operations[1].id(), 'a'],
+                [input, operations[1].id(), 'b'],
+        ]
     }
 
     def 'appendStatement: renders a bracketed attribute list when attrs are non-empty'() {
