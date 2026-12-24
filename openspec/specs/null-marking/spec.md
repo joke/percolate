@@ -71,7 +71,7 @@ Which packages retain a checked-in file is stated by rule in this specification,
 
 - **WHEN** the `io.github.joke.percolate.docs.mapannotation` package is compiled
 - **THEN** its checked-in `@NullUnmarked` `package-info.java` is unchanged and in effect
-- **AND** nullness in that package resolves as `UNKNOWN`
+- **AND** a type without an annotation in that package resolves as `percolate.nullness.default` says
 
 #### Scenario: Retained files are exactly the rule's source sets
 
@@ -96,7 +96,7 @@ to
 return new Order(form.getTrackingCode());
 ```
 
-The generated `package-info.java` was present in the output directory; percolate still resolved `UNKNOWN` and dropped the guard. The failure is silent — the build stays green while a null flows into a non-null target field.
+The generated `package-info.java` was present in the output directory; percolate did not see the mark and dropped the guard. This measurement is older than `percolate.nullness.default`. With its default value, a missing mark has the same result as `@NullMarked`; with the value `nullable`, the difference still exists.
 
 The retained source sets are exactly the ones declaring `project(':percolate')` on an annotation processor configuration:
 
@@ -114,7 +114,7 @@ Every other source set SHALL be converted, because no processor in it reads pack
 #### Scenario: A generated mark is not observed within the same compilation
 
 - **WHEN** a package's `@NullMarked` is generated rather than checked in, and percolate's processor compiles that package
-- **THEN** percolate resolves nullness as `UNKNOWN`, not `NON_NULL`
+- **THEN** percolate resolves nullness as `percolate.nullness.default` says, and not from the mark
 
 #### Scenario: Conversion does not change generated mapper output
 

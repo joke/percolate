@@ -743,4 +743,4 @@ A strategy or codegen that needs an option value SHALL read it through this look
 
 #### Scenario: A mapper without null marking
 - **WHEN** a strategy asks for the nullness of the element of `List<B>` and nothing marks the mapper
-- **THEN** the answer is `UNKNOWN`
+- **THEN** the answer is the nullness that `percolate.nullness.default` selects

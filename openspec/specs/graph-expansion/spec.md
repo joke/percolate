@@ -690,22 +690,6 @@ A `BY_TYPE` port SHALL match only the supply of its demand. A target with a decl
 - **WHEN** a binding declares the target `b.v`, and a sibling source has the type of `b`
 - **THEN** `b` is assembled from its declared children
 
-### Requirement: A nullable result does not satisfy a non-null demand
-
-The engine SHALL NOT use an operation with a declared result nullness of `NULLABLE` as a direct producer of a `NON_NULL` value. All other combinations SHALL be accepted, including `UNKNOWN` in either position. The rule SHALL use only the declared nullness, and it SHALL apply to each strategy. The engine SHALL record the refusal on the demanded value.
-
-#### Scenario: A nullable result is not a direct producer
-- **WHEN** a strategy offers a `NULLABLE` result for a `NON_NULL` demand
-- **THEN** the operation is not a producer of the demanded value, and the refusal is recorded on that value
-
-#### Scenario: A nullable demand accepts each result
-- **WHEN** a strategy offers a `NULLABLE` or a `NON_NULL` result for a `NULLABLE` demand
-- **THEN** the operation is a producer of the demanded value
-
-#### Scenario: Unknown nullness stays lenient
-- **WHEN** a result or a demand has the nullness `UNKNOWN`
-- **THEN** the operation is a producer of the demanded value
-
 ### Requirement: An abstract method does not delegate to its equal in a used type
 
 The engine SHALL refuse a call of a used method as the producer of the return value of an abstract mapper method if both have the same parameter types and return type and the argument is the whole parameter. The refusal SHALL use the one admissibility mechanism (see `demand-constraints`).
@@ -757,3 +741,15 @@ If more than one operation needs a result for the same element of a source at th
 #### Scenario: Two targets keep their sources
 - **WHEN** one target reads the whole parameter and a second target reads a part of it, both with the same element type
 - **THEN** the rule for self-calls refuses the call for the first target only
+
+### Requirement: An operation with a nullable result does not produce a non-null value
+
+The engine SHALL NOT use an operation with a declared result nullness of `NULLABLE` as a direct producer of a `NON_NULL` value. All other combinations SHALL be accepted. The rule SHALL use only the declared nullness, and it SHALL apply to each strategy. The engine SHALL record the refusal on the demanded value.
+
+#### Scenario: A nullable result is not a direct producer
+- **WHEN** a strategy offers a `NULLABLE` result for a `NON_NULL` demand
+- **THEN** the operation is not a producer of the demanded value, and the refusal is recorded on that value
+
+#### Scenario: A nullable demand accepts each result
+- **WHEN** a strategy offers a `NULLABLE` or a `NON_NULL` result for a `NULLABLE` demand
+- **THEN** the operation is a producer of the demanded value

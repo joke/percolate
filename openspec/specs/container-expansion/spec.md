@@ -178,11 +178,11 @@ Wrapping and unwrapping SHALL be plain, unary, total Operations without a child 
 - **THEN** the emitted Operation declares no child scope and is total
 
 #### Scenario: Unwrap to a nullable or unmarked target
-- **WHEN** an `Optional<T>` feeds a `@Nullable T`, or a `T` with no declared nullness
-- **THEN** the generated code is `opt.orElse(null)`
+- **WHEN** an `Optional<T>` feeds a `@Nullable T`, or a `T` without null marking and `percolate.nullness.default` is `nullable`
+- **THEN** an empty `Optional` gives `null`
 
 #### Scenario: Unwrap to a non-null target
-- **WHEN** an `Optional<T>` feeds a non-null `T` and the binding has no default
+- **WHEN** an `Optional<T>` feeds a non-null `T`, or a `T` without null marking and `percolate.nullness.default` is not set, and the binding has no default
 - **THEN** the compilation fails
 
 ### Requirement: Cross-kind and flatten conversions emerge from single-kind Operations
@@ -199,7 +199,8 @@ Percolate SHALL produce cross-kind conversions (`List` to `Set`) and flatten con
 
 #### Scenario: A list of Optional values without null marking
 - **WHEN** a `List<Optional<A>>` feeds a `List<A>` and nothing marks the mapper
-- **THEN** the list contains `null` for each empty element
+- **THEN** the compilation fails if `percolate.nullness.default` is not set
+- **AND** the list contains `null` for each empty element if the option is `nullable`
 
 #### Scenario: An Optional feeds an empty reactive value
 - **WHEN** an `Optional<A>` feeds a `Mono<B>` and a conversion from `A` to `B` exists
@@ -227,7 +228,8 @@ An element mapping into a collection SHALL demand the target element with its de
 
 #### Scenario: The mapper has no null marking
 - **WHEN** a `@Nullable` conversion result feeds the elements of `List<B>` and nothing marks the mapper
-- **THEN** the generated code maps the elements without a guard and without a filter
+- **THEN** the compilation fails if `percolate.nullness.default` is not set
+- **AND** the list contains `null` for each `null` result if the option is `nullable`
 
 ### Requirement: Presence mapping accepts a null result where the wrapper does
 
