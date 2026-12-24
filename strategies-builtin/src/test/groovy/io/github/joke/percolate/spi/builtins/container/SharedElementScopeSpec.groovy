@@ -14,6 +14,8 @@ import javax.tools.JavaFileObject
 @Tag('integration')
 class SharedElementScopeSpec extends Specification {
 
+    private static final String NULL_MARKED = '@org.jspecify.annotations.NullMarked'
+
     private static final JavaFileObject TYPES = PercolateCompiler.source(
             'examples.Types',
             'package examples;',
@@ -92,23 +94,45 @@ class SharedElementScopeSpec extends Specification {
         three < 3 * two
     }
 
+    // Each list can be null here, so its elements are mapped in the null-safe mapping, and not also directly.
+    def 'with percolate.nullness.default=nullable, each nested list adds a part and does not double the operations'() {
+        when:
+        def counts = [
+                'List<List<Integer>> map(List<List<String>> source);',
+                'List<List<List<Integer>>> map(List<List<List<String>>> source);',
+                'List<List<List<List<Integer>>>> map(List<List<List<List<String>>>> source);',
+        ].collect { operations(it, ['-Apercolate.nullness.default=nullable'], '') }
+
+        then:
+        0 * _
+
+        expect:
+        counts[0] > 0
+        counts[2] - counts[1] < 2 * (counts[1] - counts[0])
+    }
+
     // The number of operations in the complete graph. The debug output draws each one as a box, in the file of its scope.
-    private static int operations(final String method) {
-        graphs('default Integer conv(String text) { return 1; }', method)*.count('shape="box"').sum() as int
+    private static int operations(final String method, final List<String> options = [], final String mark = NULL_MARKED) {
+        graphs(options, mapper(mark, 'default Integer conv(String text) { return 1; }', method))
+                *.count('shape="box"').sum() as int
     }
 
     private static List<String> elementGraphs(final String... members) {
-        graphs(members).findAll { it.contains('::elem[') }
+        graphs([], mapper(members)).findAll { it.contains('::elem[') }
     }
 
     // The debug output of the complete graph, one text for each scope.
-    private static List<String> graphs(final String... members) {
-        PercolateCompiler.compileWith(['-Apercolate.debug.graphs=true'], TYPES, mapper(members)).generatedFiles()
+    private static List<String> graphs(final List<String> options, final JavaFileObject mapper) {
+        PercolateCompiler.compileWith(['-Apercolate.debug.graphs=true', *options], TYPES, mapper).generatedFiles()
                 .findAll { it.name.endsWith('.full.dot') }
                 *.getCharContent(true)*.toString()
     }
 
     private static JavaFileObject mapper(final String... members) {
+        mapper(NULL_MARKED, members)
+    }
+
+    private static JavaFileObject mapper(final String mark, final String... members) {
         def lines = [
                 'package examples;',
                 'import examples.Types.*;',
@@ -116,7 +140,7 @@ class SharedElementScopeSpec extends Specification {
                 'import io.github.joke.percolate.Map;',
                 'import java.util.List;',
                 'import org.jspecify.annotations.Nullable;',
-                '@org.jspecify.annotations.NullMarked',
+                mark,
                 '@io.github.joke.percolate.Mapper',
                 'public interface M {',
                 *members,

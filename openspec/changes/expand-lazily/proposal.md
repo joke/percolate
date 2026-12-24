@@ -19,6 +19,17 @@ Time of all stages in ms, for one mapper in a new JVM (JDK 21, median of three r
 
 The differences between the last two columns are near the accuracy of the measurement. The prototype of the lazy search was not optimised.
 
+**Measured again on 2026-12-24, after `element-nullness`.** With `percolate.nullness.default=nullable`, nested lists had an exponential number of operations. The rule "the elements of a container wait until it can be opened" removes this. The lazy search alone does not. Operations for each variant:
+
+| Mapper | Neither | Elements wait | Lazy search | Both |
+|---|---|---|---|---|
+| five nested lists, with the option | 24388 | 2322 | 3440 | 3440 |
+| five nested lists, with the option, no plan exists | 24133 | 2294 | 24133 | 3742 |
+| five nested lists, without the option | 1011 | 1011 | 566 | 566 |
+| `TeamMapper`, without the option | 458 | 458 | 168 | 168 |
+
+The prototype of the lazy search calculated all costs again in each step, so its times say little: it was faster by at most 40 ms for small mappers, and up to three times slower for nested lists. The generated code was the same for all variants. The rule about the elements needs no costs, and it stays useful with a lazy search.
+
 ## What Changes
 
 - The expansion and the extraction become one search. It assumes that an open demand costs nothing, finds the cheapest plan, expands only the open demands of that plan, and repeats. It stops when the cheapest plan has no open demand.

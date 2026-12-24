@@ -74,7 +74,36 @@ If the accessors of a source path have different types or a different nullness, 
 - **WHEN** no accessor of the path has a conversion to the target
 - **THEN** the compilation fails with one error for the target
 
+### Requirement: The elements of a container wait until it can be opened
+
+An operation that maps an element SHALL demand the result for each element only if each of its port sources is reachable: a base case, or the result of an operation whose inputs are all reachable. The engine SHALL first expand all other demands. It SHALL then demand the elements of each waiting operation with a reachable source, and SHALL repeat this until no waiting operation has one. The rule SHALL use no cost, and SHALL change neither the selected plan nor an error.
+
+#### Scenario: A nullable list and no method that opens it
+- **WHEN** a `@Nullable List<A>` feeds a `@Nullable List<B>`, and no method accepts the list
+- **THEN** the graph contains the elements in the null-safe mapping, and it does not expand them for a direct mapping of the list
+
+#### Scenario: A method that accepts null opens the list
+- **WHEN** a mapper declares `List<B> m(@Nullable List<A> s)`, a conversion from `A` to `B`, and `List<A> orEmpty(@Nullable List<A> s)`
+- **THEN** the generated code opens the result of `orEmpty` and converts each element
+
+#### Scenario: Nested lists with a nullable default
+- **WHEN** a mapper with nested lists is compiled with `percolate.nullness.default=nullable`
+- **THEN** a further level of the nesting does not double the number of operations
+
 ## MODIFIED Requirements
+
+### Requirement: Each demanded Value is expanded at most once
+
+The work-list SHALL be a FIFO queue of `Value` demands drained one at a time; each delta SHALL be
+applied immediately through the `Applier` and each Value SHALL be expanded at most once, guarded by a
+visited set keyed on Value identity. There is no per-pass batched snapshot. When the queue is empty, the demands
+of the waiting elements whose source became reachable SHALL join it (see "The elements of a container wait until
+it can be opened"). Expansion ends when the queue is empty and no such element is left.
+
+#### Scenario: A re-demanded Value is not expanded twice
+- **WHEN** two Operations both demand a Value of the same `(scope, location, type, nullness)` identity
+- **THEN** that Value is dequeued and expanded exactly once; the second reference reuses the existing
+  Value without re-running strategies
 
 ### Requirement: Forward target-bound descent walks a directive path
 

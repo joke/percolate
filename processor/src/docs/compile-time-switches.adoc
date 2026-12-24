@@ -283,7 +283,7 @@ Upper and lower case are equal, and an unknown value is equal to `error`.
 
 With the option on, percolate writes a GraphViz `.dot` file per method scope — the full over-emitted
 candidate graph, cost-pruned vertices dimmed — next to the generated sources, viewable with any GraphViz
-tool. An excerpt of a real one:
+tool. The elements of a container appear only if something can open the container. An excerpt of a real one:
 
 [source]
 ----

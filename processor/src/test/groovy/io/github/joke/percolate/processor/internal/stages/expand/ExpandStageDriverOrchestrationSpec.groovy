@@ -4,7 +4,6 @@ import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScope
 import io.github.joke.percolate.processor.internal.graph.Location
-import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.Operation
 import io.github.joke.percolate.processor.internal.graph.Refusal
 import io.github.joke.percolate.processor.internal.graph.Scope
@@ -24,7 +23,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.type.TypeMirror
-import java.util.stream.Stream
 
 /**
  * {@code ExpandStage.Driver}'s own orchestrating methods, unit-tested by mocking their direct collaborators — the
@@ -39,7 +37,6 @@ import java.util.stream.Stream
 @Tag('unit')
 class ExpandStageDriverOrchestrationSpec extends Specification {
 
-    MapperGraph graph = Mock()
     TargetProducer targetProducer = Mock()
     MissingSource missingSource = Mock()
     NullableResult nullableResult = Mock()
@@ -47,6 +44,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     PortBinder portBinder = Mock()
     ResolveCtx resolveCtx = Mock()
     OperationLander operationLander = Mock()
+    FollowUpDemands followUps = Mock()
 
     // ---- land: bind -> admissibility -> operationLander, a pure function of its inputs -------------------------
 
@@ -273,7 +271,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         enqueued.empty
     }
 
-    def 'expandValue lands each produced spec and enqueues the landed operation\'s port sources'() {
+    def 'expandValue lands each produced spec and enqueues the follow-up demands of the landed operation'() {
         def driver = driver()
         Value value = Mock()
         Scope scope = Mock()
@@ -304,47 +302,11 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
         1 * operationLander.landOperation(spec, [], outputAddValue) >> operation
-        1 * graph.inputsOf(operation) >> Stream.of(source0, source1)
+        1 * followUps.of(operation) >> [source0, source1]
         0 * _
 
         expect:
         enqueued == [source0, source1]
-    }
-
-    def 'expandValue enqueues a scope-owning operation\'s child return-root, alongside its port sources'() {
-        def driver = driver()
-        Value value = Mock()
-        Scope scope = Mock()
-        def loc = new TargetLocation(TargetPath.of(''))
-        Codegen codegen = Mock()
-        TypeMirror type = Mock()
-        def spec = OperationSpec.of('map', codegen, 1, [], TypeUse.nonNull(type))
-        Operation operation = Mock()
-        Value childRoot = Mock()
-        AddValue outputAddValue = Mock()
-        List<Value> enqueued = []
-
-        when:
-        driver.expandValue(value, enqueued.&add)
-
-        then:
-        value.loc >> loc
-        value.scope >> scope
-        scope.bindingScope() >> scope
-        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
-        1 * missingSource.refusalFor(value) >> Optional.empty()
-        1 * questions.answersFor(value) >> [new SourcedSpecs(null, [spec])]
-        1 * value.use >> spec.output
-        1 * resolveCtx.isAssignable(spec.output, spec.output) >> true
-        1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
-        1 * targetProducer.constraintsFor(value) >> []
-        1 * operationLander.outputOf(value) >> outputAddValue
-        1 * operationLander.landOperation(spec, [], outputAddValue) >> operation
-        1 * graph.inputsOf(operation) >> Stream.of(childRoot)
-        0 * _
-
-        expect:
-        enqueued == [childRoot]
     }
 
     def 'expandValue enqueues nothing for a spec that does not land'() {
@@ -433,8 +395,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
         1 * portBinder.bind(value, '', method, source) >> Optional.of([])
         1 * operationLander.landOperation(method, [], output) >> landedMethod
-        1 * graph.inputsOf(landedTakeover) >> Stream.empty()
-        1 * graph.inputsOf(landedMethod) >> Stream.of(source)
+        1 * followUps.of(landedTakeover) >> []
+        1 * followUps.of(landedMethod) >> [source]
         0 * _
 
         expect:
@@ -480,8 +442,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
         1 * portBinder.bind(value, '', assign, present) >> Optional.of([])
         1 * operationLander.landOperation(assign, [], output) >> landedAssign
-        1 * graph.inputsOf(landedTakeover) >> Stream.of(nullable)
-        1 * graph.inputsOf(landedAssign) >> Stream.of(present)
+        1 * followUps.of(landedTakeover) >> [nullable]
+        1 * followUps.of(landedAssign) >> [present]
         0 * _
 
         expect:
@@ -519,7 +481,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * operationLander.outputOf(value) >> output
         1 * operationLander.landOperation(noPort, [], output) >> landed
         1 * resolveCtx.isAssignable(noPort.output, TypeUse.nullable(type)) >> true
-        1 * graph.inputsOf(landed) >> Stream.empty()
+        1 * followUps.of(landed) >> []
         0 * _
 
         expect:
@@ -530,7 +492,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     private ExpandStage.Driver driver() {
         new ExpandStage.Driver(
-                graph, targetProducer, missingSource, nullableResult, questions, portBinder, resolveCtx,
-                operationLander, null)
+                targetProducer, missingSource, nullableResult, questions, portBinder, resolveCtx,
+                operationLander, followUps, null)
     }
 }

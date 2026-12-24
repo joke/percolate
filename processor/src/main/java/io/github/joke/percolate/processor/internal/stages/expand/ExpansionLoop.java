@@ -13,13 +13,15 @@ import org.jetbrains.annotations.VisibleForTesting;
 // Drives the demand work-list to fixpoint (design D6 of change target-driven-engine, decomposed out of
 // ExpandStage.Driver by decompose-engine-stages): self-seeds one return-root demand per abstract method, then
 // repeatedly pops a demand and, the first time it is visited, hands it to the injected Expander — which may
-// enqueue further demands through the callback it is given. Graph-agnostic: it holds no expansion-specific
-// logic itself, only the fixpoint mechanics.
+// enqueue further demands through the callback it is given. When no demand is left, it continues with the
+// elements whose source became reachable (FollowUpDemands), and it ends when there are none. Graph-agnostic: it
+// holds no expansion-specific logic itself, only the fixpoint mechanics.
 @RequiredArgsConstructor
 final class ExpansionLoop {
 
     private final Seeder seeder;
     private final Expander expander;
+    private final FollowUpDemands followUps;
     private final Deque<Value> workList = new ArrayDeque<>();
     private final Set<Value> visited = new HashSet<>();
 
@@ -27,6 +29,15 @@ final class ExpansionLoop {
     @VisibleForTesting
     void seedAndExpand(final MapperShape shape) {
         shape.getAbstractMethods().forEach(method -> enqueue(seeder.seed(method)));
+        while (!workList.isEmpty()) {
+            drain();
+            followUps.release().forEach(this::enqueue);
+        }
+    }
+
+    // Expands each demand on the work-list, and those that this adds, one time.
+    @VisibleForTesting
+    void drain() {
         while (!workList.isEmpty()) {
             final var value = workList.poll();
             if (visited.add(value)) {
