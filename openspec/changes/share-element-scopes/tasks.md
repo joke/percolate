@@ -41,8 +41,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 6.1 Verify that no integration test is changed, with `git diff --stat` against the start of this change. New tests are permitted.
 - [x] 6.2 Repeat the measurement of design.md and record the numbers there. Stop and ask if three nested lists need more than 500 operations.
-- [ ] 6.3 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 6.4 Commit with `/commit-commands:commit`, signed off, as `refactor`.
+- [x] 6.3 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.4 Commit with `/commit-commands:commit`, signed off, as `refactor`.
 
 ## Workflow follow-up
 
