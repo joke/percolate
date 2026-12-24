@@ -48,6 +48,10 @@ and `percolate.component.model` decides how a DI framework sees the mapper. This
 | `nonnull` or `nullable`: the nullness of a type that has no annotation and no mark. See
   xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking].
 
+| `percolate.nullness.unreadable`
+| `error`
+| `error` or `ignore`: what happens if the compiler hides the annotations of a compiled class that a mapper reads.
+
 | `percolate.debug.graphs`
 | `false`
 | Writes one GraphViz `.dot` file per generated method (and per container-element scope) to the
@@ -259,6 +263,21 @@ A type without an annotation and without `@NullMarked` is non-null (`nonnull`, t
 (`nullable`). Upper and lower case are equal, and an unknown value is equal to `nonnull`. See
 xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking] for the generated code of both
 values.
+
+== `percolate.nullness.unreadable`
+
+JDK 17 and 21 hide the annotations on the types of compiled classes. If a mapper reads such a class, and its class file
+names an annotation for "nullable", the value `error` (the default) stops the compilation:
+
+[source,text]
+----
+include::example$nullness/hidden/error.txt[]
+----
+
+The value `ignore` switches the error off. A hidden `@Nullable` then has no effect, so a `null` can reach a target
+that does not permit it. Prefer the compiler argument that shows the annotations. See
+xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations].
+Upper and lower case are equal, and an unknown value is equal to `error`.
 
 == `percolate.debug.graphs`
 

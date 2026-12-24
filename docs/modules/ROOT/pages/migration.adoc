@@ -118,6 +118,15 @@ The option `-Apercolate.nullness.default=nullable` also permits `null` for a tar
 the generated code of each mapper without null marking too, so it does not restore the old behaviour exactly. See
 xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking].
 
+=== Classes with hidden annotations
+
+JDK 17 and 21 hide the annotations on the types of compiled classes. Before 2.0.0, percolate read such a class as if it
+had no `@Nullable`, and said nothing. It is a compile error now, if the class file names an annotation for "nullable".
+Add the compiler argument `-XDaddTypeAnnotationsToSymbol=true`. The mappings of such a class can then change,
+because `@Nullable` has its effect. See
+xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations]
+for Gradle, for Maven and for the option that accepts the risk.
+
 === Renamed option
 
 `-Apercolate.nullable.annotations` is now `-Apercolate.nullness.annotations.nullable`. The old name has no effect, and
