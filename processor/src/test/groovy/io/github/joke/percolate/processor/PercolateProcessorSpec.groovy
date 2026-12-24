@@ -50,6 +50,7 @@ class PercolateProcessorSpec extends Specification {
                 'percolate.debug.graphs',
                 'percolate.nullness.annotations.nullable',
                 'percolate.nullness.annotations.nonnull',
+                'percolate.nullness.default',
                 'percolate.locals.final',
                 'percolate.locals.var',
                 'percolate.parameters.final',

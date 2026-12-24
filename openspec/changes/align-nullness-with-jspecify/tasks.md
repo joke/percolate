@@ -12,8 +12,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. Two states
 
-- [ ] 2.1 Add `percolate.nullness.default` with the values `nonnull` and `nullable`. Verify with unit specs for upper and lower case, for an unknown value and for an absent option.
-- [ ] 2.2 Let the resolver use this option for a position without an answer and for `@NullUnmarked` (design D1). A primitive type and `void` stay non-null. Verify with unit specs for both values.
+- [x] 2.1 Add `percolate.nullness.default` with the values `nonnull` and `nullable`. Verify with unit specs for upper and lower case, for an unknown value and for an absent option.
+- [x] 2.2 Let the resolver use this option for a position without an answer and for `@NullUnmarked` (design D1). A primitive type and `void` stay non-null. Verify with unit specs for both values.
 - [ ] 2.3 Remove `UNKNOWN` and `join` from `Nullability`. Correct the unit specs that use `UNKNOWN` in `spi`, `processor`, `strategies-builtin` and `reactor`. Verify with a search for `UNKNOWN` in the Java and Groovy files. The enum constant of the shipment example is a different one.
 - [ ] 2.4 Remove the special cases for an unknown nullness in the strategies and their comments. Verify that their unit specs and the integration tests pass. **Stop and ask if an integration test of the default value fails.**
 - [ ] 2.5 Add compile tests for the cases of design D2 without null marking, for both values of the option. Compare the complete generated code. Add these cases: a conversion of a list, a list of `Optional` values, a `@Nullable` conversion result for a list element, and a `@NullUnmarked` class in a `@NullMarked` package.

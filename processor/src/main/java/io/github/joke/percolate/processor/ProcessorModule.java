@@ -153,8 +153,9 @@ public final class ProcessorModule {
     @VisibleForTesting
     @Provides
     @Singleton
-    NullabilityResolver nullabilityResolver(final JspecifyNullabilityResolver resolver) {
-        return resolver;
+    NullabilityResolver nullabilityResolver(
+            final NullabilityAnnotations annotations, final ProcessorOptions processorOptions) {
+        return new JspecifyNullabilityResolver(annotations, processorOptions.getNullnessDefault());
     }
 
     @VisibleForTesting

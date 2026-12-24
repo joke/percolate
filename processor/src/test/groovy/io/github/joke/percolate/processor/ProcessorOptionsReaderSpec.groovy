@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -75,6 +76,7 @@ class ProcessorOptionsReaderSpec extends Specification {
                 .debugGraphs(false)
                 .customNullableAnnotations(input)
                 .customNonNullAnnotations([] as Set)
+                .nullnessDefault(io.github.joke.percolate.spi.Nullability.NON_NULL)
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)
@@ -324,6 +326,22 @@ class ProcessorOptionsReaderSpec extends Specification {
         ['key': 'com.example.A']          || ['com.example.A']
         ['key': 'com.example.A,org.B']    || ['com.example.A', 'org.B']
         ['key': 'a,,b,']                  || ['a', 'b']
+    }
+
+    def 'percolate.nullness.default=#value gives #expected'() {
+        expect:
+        reader.from(values).nullnessDefault == expected
+
+        where:
+        value      | values                                     || expected
+        'absent'   | [:]                                        || Nullability.NON_NULL
+        'empty'    | ['percolate.nullness.default': '']         || Nullability.NON_NULL
+        'null'     | ['percolate.nullness.default': null]       || Nullability.NON_NULL
+        'nonnull'  | ['percolate.nullness.default': 'nonnull']  || Nullability.NON_NULL
+        'NONNULL'  | ['percolate.nullness.default': 'NONNULL']  || Nullability.NON_NULL
+        'nullable' | ['percolate.nullness.default': 'nullable'] || Nullability.NULLABLE
+        'NULLABLE' | ['percolate.nullness.default': 'NULLABLE'] || Nullability.NULLABLE
+        'unknown'  | ['percolate.nullness.default': 'perhaps']  || Nullability.NON_NULL
     }
 
     def 'the additional non-null annotations are read from their own option'() {

@@ -46,6 +46,7 @@ class ProcessorOptionsSpec extends Specification {
                 .debugGraphs(false)
                 .customNullableAnnotations([] as Set)
                 .customNonNullAnnotations([] as Set)
+                .nullnessDefault(io.github.joke.percolate.spi.Nullability.NON_NULL)
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

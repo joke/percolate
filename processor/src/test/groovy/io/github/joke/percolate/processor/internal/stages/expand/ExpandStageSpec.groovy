@@ -65,6 +65,7 @@ class ExpandStageSpec extends Specification {
                         .debugGraphs(false)
                         .customNullableAnnotations([] as Set)
                         .customNonNullAnnotations([] as Set)
+                        .nullnessDefault(Nullability.NON_NULL)
                         .localsFinal(false)
                         .localsVar(false)
                         .parametersFinal(false)
