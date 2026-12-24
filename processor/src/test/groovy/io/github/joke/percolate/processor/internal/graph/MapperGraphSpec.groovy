@@ -39,6 +39,23 @@ class MapperGraphSpec extends Specification {
         operations.empty
     }
 
+    def 'two uses of a list with a different nullness of the element are two Values, and equal uses are one'() {
+        def list = FakeType.declared('java.util.List', STRING)
+        def location = new TargetLocation(TargetPath.of('xs'))
+
+        when:
+        def present = graph.valueFor(scope, location, TypeUse.nonNull(list, TypeUse.nonNull(STRING)))
+        def again = graph.valueFor(scope, location, TypeUse.nonNull(list, TypeUse.nonNull(STRING)))
+        def nullable = graph.valueFor(scope, location, TypeUse.nonNull(list, TypeUse.nullable(STRING)))
+
+        then:
+        0 * _
+
+        expect:
+        present.is(again)
+        !present.is(nullable)
+    }
+
     def 'operations streams exactly the Operation vertices that were landed'() {
         def source = new AddValue(scope, new SourceLocation(AccessPath.of('in')), TypeUse.nonNull(STRING))
         def target = new AddValue(scope, new TargetLocation(TargetPath.of('out')), TypeUse.nonNull(STRING))

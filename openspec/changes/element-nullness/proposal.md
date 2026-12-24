@@ -99,6 +99,7 @@ None.
 - `expansion-strategy-spi`: `TypeUse`, and how a strategy reads a type.
 - `reactor-containers`: the content of a `Flux` and a `Mono`.
 - `temporal-conversion`: a parse with a `format` is a normal conversion.
+- `type-conversion`: two texts name `ProduceDemand.target()` instead of the removed `targetType()`.
 - `plan-extraction`: the examples of a partial operation do not name the parsing of a text any more.
 - `user-manual`: the rules for elements and subtypes, and the migration.
 

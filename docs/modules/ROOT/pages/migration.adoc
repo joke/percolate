@@ -118,6 +118,86 @@ The option `-Apercolate.nullness.default=nullable` also permits `null` for a tar
 the generated code of each mapper without null marking too, so it does not restore the old behaviour exactly. See
 xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking].
 
+=== The compiler reports an element that can be null
+
+The nullness of an element, and of each other type argument, is now a part of the type. Before 2.0.0, percolate ignored
+it, and the target could contain a `null` that it does not permit. These mappings are a compile error now:
+
+[cols="2,2,1"]
+|===
+| Source and target | Before 2.0.0 | Replacement
+
+| A `List<@Nullable T>` for a `List<T>`, for another collection, an array or a `Flux` of `T`
+| the target contained `null`, or a `Flux` threw
+| `withoutNull`
+
+| A `List<@Nullable T>` for a method with the parameter `List<T>`
+| the method got a list with `null`
+| `withoutNull`, or a parameter `List<@Nullable T>`
+
+| A `List<@Nullable List<T>>` for a `List<T>`
+| a `null` list threw an exception
+| `flat`
+
+| A `Map<K, V>` with a different nullness of the keys or values, also from non-null to `@Nullable`
+| the target got the map of the source
+| `known`
+|===
+
+`List<T>` for a `List<@Nullable T>` is not an error: percolate maps each element. For a conversion of the elements, a
+`null` element stays `null` if the target permits it, and percolate does not call the conversion. Before 2.0.0, the
+conversion got the `null`.
+
+A method of the mapper replaces each of these rules:
+
+[source,java]
+----
+include::example$migration/OrderMapper.java[tag=mapper]
+----
+
+With `-Apercolate.nullness.default=nullable`, each element, parameter and result without null marking can be `null`. A
+conversion method without null marking can then not feed a `Flux`, a `Mono` or a non-null element. Mark the method with
+`@NonNull` or `@NullMarked`.
+
+=== Percolate copies each container
+
+A container of the source is no longer a container of the target. Before 2.0.0, both had the same object if the types were
+equal, and a later change of one of them also changed the other one. The elements are not copied.
+
+[cols="1,2"]
+|===
+| Target | Class of the copy
+
+| `List`, `Collection`
+| `ArrayList`
+
+| `Set`
+| `LinkedHashSet`
+
+| `Map`
+| `LinkedHashMap`
+
+| an array
+| a clone, or a new array if the source is an array of a subtype
+|===
+
+A target of a different class, such as `ArrayList` or `SortedSet`, and an `Optional`, a `Stream`, a `Mono` and a `Flux`
+still get the object of the source. A result of a conversion method is not copied.
+
+[WARNING]
+====
+An unmodifiable list, a sorted set or a set without a defined order of the source becomes one of the classes in the
+table, so the target can now be changed. To keep the object of the source, add a method such as `same` in `OrderMapper`.
+====
+
+=== A method with a general parameter
+
+A value of a subtype is now accepted where its supertype is necessary. A method with a parameter such as `Object` or
+`CharSequence` can thus convert more sources than before 2.0.0, for example an `Optional`. If two methods accept the
+source, percolate calls the method with the more specific parameter, as Java does. Add such a method for a source that the
+general method must not convert. `present` in `OrderMapper` is an example. See
+xref:conversion-methods.adoc#_subtypes[Subtypes].
+
 === Classes with hidden annotations
 
 JDK 17 and 21 hide the annotations on the types of compiled classes. Before 2.0.0, percolate read such a class as if it
@@ -145,6 +225,10 @@ the compiler warns that no processor recognises it.
   only a date no longer parses an `Instant` and fails at run time. Some pattern letters have a different meaning, for
   example `u`.
 * A `defaultValue` for a source that is never absent is not an error.
+* If a class has more than one member for a segment of a path, with different types or a different nullness, each of them
+  is a possible source. Before 2.0.0, percolate examined only the getter. See
+  xref:nested-paths.adoc#_more_than_one_form_for_one_segment[More than one form for one segment].
+* A `format` that parses a text wins over a route through an unrelated conversion method.
 
 === Changes for strategy authors
 
@@ -154,12 +238,21 @@ the compiler warns that no processor recognises it.
 * A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Port`, `OperationSpec`,
   `ChildScopeSpec`, `PortType`, `Container` and `SourceProjection` use it. `ProduceDemand.target()` replaces
   `targetType()` and `targetNullness()`, and `DescendDemand.parent()` replaces `parentType()` and `parentNullness()`.
-* `ResolveCtx.typeUse(type, declaration)` replaces `nullnessOf`. The nullness of an element is
-  `target().argument(0).getNullness()`.
-* `ProduceDemand.source()` gives the type use of the one source of the demand.
+* `ResolveCtx.typeUse(type, declaration)` replaces `nullnessOf`. `target().argument(0).getNullness()` replaces
+  `elementNullness`.
+* `ProduceDemand.source()` gives the type use of the one source of the demand. It replaces `DeclaredSource`.
 * `ProduceDemand.bindingName()` is now `declaredTarget()`. It gives the words for the target in the text of a refusal.
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
+* `ResolveCtx.fits(source, needed)` answers if a source can feed a port, and `isAssignable(result, needed)` answers it for
+  a result. Both compare the type arguments with their nullness. `ResolveCtx.asSuper` reads a subtype as its supertype.
+  The utility class `Widening` gives the additional weight for a source of a subtype.
+* `ResolveCtx.arrayComponent` no longer exists. Use `target().argument(0)`, also for an array.
+* `ProduceDemand.isElement()` answers if the demand is for an element of a container.
+* `Container.collect(target, ctx)` gets the demanded container. `Container.produceMyKind` gets the demand as its first
+  parameter.
+* `ChildScopeSpec.lifted(template, elementOut)` takes the nullness of the source element from the match.
+* If the content of your container is never `null`, declare its type with a service `NonNullContent`.
 * `Container.unwrap()` gives a `UnarySnippet`. It must give `null` for an empty container and must not throw.
   `UnwrapSnippet` no longer exists.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.

@@ -49,6 +49,24 @@ class SubtypeSpec extends Specification {
         'Integer'                     | 'List<Number>'           | 'List.of(s)'
     }
 
+    def 'the elements of a class that implements a container are converted: #source for #target'() {
+        when:
+        def compilation = compile('default Integer conv(String s) { return 1; }', "${target} map(${source} s);")
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        generated(compilation).contains("return s.stream().map(string -> this.conv(string)).collect(${collector});")
+
+        where:
+        source              | target          | collector
+        'List<String>'      | 'List<Integer>' | 'Collectors.toList()'
+        'ArrayList<String>' | 'List<Integer>' | 'Collectors.toList()'
+        'Names'             | 'Set<Integer>'  | 'Collectors.toSet()'
+    }
+
     def 'the lambda of a nested mapping has the type of the target: #source for #target'() {
         when:
         def compilation = compile("${target} map(${source} s);")
