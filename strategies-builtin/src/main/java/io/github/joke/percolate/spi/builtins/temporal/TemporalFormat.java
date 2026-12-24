@@ -38,8 +38,11 @@ import static java.util.stream.Stream.concat;
 // always parses to the demanded java.time target).
 //
 // An Instant has no wall-clock reading, so its formatter gets a zone (MappingZone). This direct step wins over each
-// route
-// through a different type and loses nothing: an offset in the pattern is written, and an offset in the text is used.
+// route through a different type and loses nothing: an offset in the pattern is written, and an offset in the text is
+// used.
+//
+// The author declares the format and thus accepts that a wrong text throws. A parse is a normal conversion and not a
+// partial operation, so an unrelated method never wins because of that (design D12 of change element-nullness).
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class TemporalFormat implements ExpansionStrategy {
@@ -128,7 +131,7 @@ public final class TemporalFormat implements ExpansionStrategy {
                 "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
         final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
+                OperationSpec.of(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput))
                         .withMemberRequests(List.of(memberRequest)));
     }
@@ -180,7 +183,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var target = demand.target().withNullness(NON_NULL);
         final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
+                OperationSpec.of(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(consumed(formatInput, zoneInput))
                         .withMemberRequests(List.of(memberRequest)));
     }

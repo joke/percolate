@@ -102,7 +102,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         final var codegen = isTimestamp.get() ? timestampParseCodegen(pattern) : dateParseCodegen(pattern);
         final var port = new Port(VALUE_ROLE, nonNull(stringType));
         return Optional.of(
-                OperationSpec.ofPartial(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
+                OperationSpec.of(conversion(stringType, target.getType()), codegen, STEP, List.of(port), target)
                         .withConsumed(Set.of(formatInput)));
     }
 

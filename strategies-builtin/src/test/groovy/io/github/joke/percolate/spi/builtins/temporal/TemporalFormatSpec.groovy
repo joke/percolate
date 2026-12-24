@@ -46,7 +46,7 @@ class TemporalFormatSpec extends Specification {
         [single: { -> single }, member: { String key -> key == dedupKey ? memberRef : null }] as IncomingValues
     }
 
-    def 'parsing String into LocalDate requests a hoisted formatter, stamps format consumed, and is partial'() {
+    def 'parsing String into LocalDate requests a hoisted formatter, stamps format consumed, and is not partial'() {
         when:
         def specs = temporalFormat.expand(Demands.withFormat(localDateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx)*.spec
         def spec = specs[0]
@@ -67,7 +67,7 @@ class TemporalFormatSpec extends Specification {
 
         expect:
         specs.size() == 1
-        spec.partial
+        !spec.partial
         spec.ports.size() == 1
         spec.ports[0].use.type.is(stringType)
         spec.output == TypeUse.nonNull(localDateType)
@@ -285,7 +285,7 @@ class TemporalFormatSpec extends Specification {
         'Z'      | 'of("Z")'         | ['format', 'zone'] as Set | 0
     }
 
-    def 'a String is parsed into an Instant with the zone, and the step is partial'() {
+    def 'a String is parsed into an Instant with the zone, and the step is not partial'() {
         when:
         def specs = temporalFormat.expand(Demands.withFormat(instantType, 'p', 'Z', Nullability.NULLABLE), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', specs[0].codegen
@@ -304,7 +304,7 @@ class TemporalFormatSpec extends Specification {
         specs.size() == 1
         rendered == 'FMT.withZone(java.time.ZoneId.of("Z")).parse(s, java.time.Instant::from)'
         verifyAll(specs[0]) {
-            partial
+            !partial
             weight == Weights.STEP
             ports[0].use.type.is(stringType)
             output == TypeUse.nonNull(instantType)

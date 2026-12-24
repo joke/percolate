@@ -119,6 +119,10 @@ at run time. Map such a text to a `LocalDate` instead.
 For `java.util.Date`/`java.sql.*` targets, `@Map(format = …)` instead constructs a fresh
 `new SimpleDateFormat(pattern)` per call site — `SimpleDateFormat` is not thread-safe, so it is never shared.
 
+A parse with a `format` is a normal conversion, so its cost decides. If the mapper has a method for the complete
+conversion, for example `LocalDate parse(String text)`, percolate calls the method. The compiler then reports that the
+`format` has no effect. A text that does not match the pattern throws an exception at run time.
+
 == Automatic roster
 
 [cols="1,3"]
