@@ -1,5 +1,79 @@
 # Changelog
 
+## [2.0.0](https://github.com/joke/percolate/compare/v1.3.2...v2.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* percolate copies each List, Set, Collection, Map and array instead of passing on the container of the source. These mappings are new compile errors: an element that can be null for an element that is not nullable, type arguments with a different nullness for a type that percolate cannot convert, and the flattening of inner containers that can be null. A conversion method with a general parameter accepts each subtype. For authors of strategies: TypeUse replaces each pair of a type and a nullness, ResolveCtx.typeUse replaces nullnessOf and elementNullness, ProduceDemand.source() gives a TypeUse instead of a DeclaredSource, ResolveCtx.arrayComponent is removed, and Container.collect gets the demanded type.
+* a conversion method with a general parameter such as Object now accepts each source, also an Optional. Add a method with a more specific parameter to keep the old route.
+* apply the rules for null to each element
+* **strategies:** copy each container instead of assigning the source
+* **spi:** declare types whose content is never null
+* **spi:** ProduceDemand, DescendDemand, Port, OperationSpec, ChildScopeSpec, PortType, Container and SourceProjection use TypeUse. DeclaredSource, nullnessOf and elementNullness no longer exist.
+* Nullability.UNKNOWN and Nullability.join are removed from the SPI. nullnessOf and elementNullness give NULLABLE or NON_NULL. The option percolate.nullable.annotations is renamed to percolate.nullness.annotations.nullable. These mappings are a compile error now:
+    - a @Nullable value, or a path with a @Nullable step, for a target without
+      null marking
+    - an Optional<T> for a T without null marking, also as the argument of a
+      conversion method, and a List<Optional<T>> for a List<T>
+    - a conversion method with a @Nullable result for a target or an element
+      without null marking
+    - a value with an additional "nullable" annotation that is permitted only
+      on methods, fields and parameters, for a non-null target
+    - a compiled class with hidden annotations on JDK 17 or 21; add
+      -XDaddTypeAnnotationsToSymbol=true
+* **spi:** remove the unknown nullness
+* **processor:** let percolate.nullness.default decide unspecified nullness
+* **processor:** read non-null annotations and member annotations
+* **processor:** rename the nullable annotations option and add a non-null one
+* a @Nullable value, a path with a @Nullable step, or a conversion with a @Nullable result is a compile error for a target that is not @Nullable. Declare a defaultValue, make the target @Nullable, or add a method that accepts null. an Optional<T> is a compile error for a non-null T, for a collection of T and for a Flux of T. Add a method with an Optional parameter. a collection or a Flux of Optional<T> is a compile error for a collection or a Flux of non-null T. Add a method that leaves out the empty elements. a conversion with a @Nullable result is a compile error for non-null elements. Before, the null results were left out. a conversion with a @Nullable result, or a Stream, is a compile error for a Flux with @Nullable elements. in code without null marking, an empty Optional gives null for a value and for an element of a collection. ProduceDemand.bindingName() is replaced by declaredTarget(), Container.unwrap() gives a UnarySnippet, and UnwrapSnippet is removed.
+* two conversions with the same cost are a compile error. Before, the method that was declared first won. Remove one of them, or add a method that does the whole conversion in one step. ExpansionStrategy.priority() is removed. State a preference with the weight of the OperationSpec. the constants in Weights have new values. One step weighs 1000, and TIE_BREAK separates routes with the same steps. a format for an Instant uses a DateTimeFormatter. A pattern without a time no longer parses an Instant.
+* a method with two or more parameters without @Ambient must name the source of its return value with @Map(source = "…"). Before, the first parameter with a matching type was used.
+* a mapper throws a NullPointerException when a @Nullable conversion result is null and the target is non-null without a default. A list, set or Flux of non-null elements leaves out null results and can be shorter than its source. ProduceDemand has the new method elementNullness, and the engine refuses a NULLABLE result of a strategy for a NON_NULL demand.
+* **processor:** a mapper whose only plan is an endless recursion no longer compiles.
+* **processor:** a mapper whose declared source cannot be converted to the target type no longer compiles. Before, it could use a different source of the same type.
+* MethodCandidate carries a ResolvedMethod instead of an ExecutableElement, and the call target of an OperationSpec is the MethodCandidate. In a strategy, use candidate.getMethod().getMethod() for the element, or the resolved types, and pass the candidate to OperationSpec.callOf.
+
+### Features
+
+* align nullness with JSpecify ([03d45cd](https://github.com/joke/percolate/commit/03d45cd06c4dedb71986357b92d22b421eb6867d))
+* apply the rules for null to each element ([af8b863](https://github.com/joke/percolate/commit/af8b863869b99d1ac4454cbd67b1bb018d0b4f5b))
+* associate the source of a return value by name ([0c0d7f0](https://github.com/joke/percolate/commit/0c0d7f0d3bba39debbfc778c36ab9ff0751a3ff3))
+* complete the rules for null, copies and subtypes for 2.0.0 ([fc5a6eb](https://github.com/joke/percolate/commit/fc5a6eb80ab42996479082af554cad5a3800977a))
+* let a mapper use other mappers and helper classes ([e3eeeec](https://github.com/joke/percolate/commit/e3eeeec6cab1fcd90768f3d248cb0fa57d16c0d5))
+* let only the cost select a conversion ([f415901](https://github.com/joke/percolate/commit/f415901abb99a6b929acb4b4cc8ba17a4313048c))
+* **processor:** add component models for dependency injection ([d1d11a4](https://github.com/joke/percolate/commit/d1d11a435a611d9a0f44e15e0d4d6f2b6a688398))
+* **processor:** find the type annotations that the compiler hides ([182bd81](https://github.com/joke/percolate/commit/182bd81c92240cbe67277824e5a3b46de82d22ab))
+* **processor:** let percolate.nullness.default decide unspecified nullness ([1bac824](https://github.com/joke/percolate/commit/1bac824f35d1ade5791123736160492d43c1f61e))
+* **processor:** read non-null annotations and member annotations ([12abef5](https://github.com/joke/percolate/commit/12abef56f411daacb76625f0ad17e6be35cadc92))
+* **processor:** record the classes whose nullness the expansion reads ([2d93f1b](https://github.com/joke/percolate/commit/2d93f1bc1d69c2235288be025418513306312114))
+* **processor:** rename the nullable annotations option and add a non-null one ([f86c63c](https://github.com/joke/percolate/commit/f86c63c0e35a3a45471b9e9037607517261b8679))
+* **processor:** report compiled classes whose annotations are hidden ([1f01068](https://github.com/joke/percolate/commit/1f010687c765ffc2d24990ccc6ba1666060f3f68))
+* report a null contradiction instead of a check that throws ([f1db530](https://github.com/joke/percolate/commit/f1db53005f17f19a24d5af741cb155bf5a04ad9b))
+* resolve the signatures of methods from generic base types ([fc6d9a8](https://github.com/joke/percolate/commit/fc6d9a8953d778339962127a4d568ab9a7fa608e))
+* **spi,processor,strategies-builtin:** assemble JavaBean targets through their setters ([a502938](https://github.com/joke/percolate/commit/a50293819713ccd487986fdf18612d81730d9cfc))
+* **spi:** declare types whose content is never null ([53d7c81](https://github.com/joke/percolate/commit/53d7c818eebb88685f6b3353c06b1c5f5caef9bc))
+* **spi:** remove the unknown nullness ([267d69b](https://github.com/joke/percolate/commit/267d69bee2bac7c7047f9b5c7162fd35abce1b1c))
+* **strategies:** copy each container instead of assigning the source ([07677c7](https://github.com/joke/percolate/commit/07677c730a97b14beec588f52e3a742d6f3f5ba2))
+* use a subtype where its supertype is needed ([d872029](https://github.com/joke/percolate/commit/d872029054151b9c637b5d0c120362cb97abf1b4))
+* use each accessor of a source path as a possible source ([0c93658](https://github.com/joke/percolate/commit/0c93658c6251e5a027f629b833e22802b342e0d6))
+
+
+### Bug Fixes
+
+* guard nullable results of conversion methods ([034fd57](https://github.com/joke/percolate/commit/034fd57866d7778eb16c9afb6a280d5cc5d727af))
+* **processor:** bind a target only to its declared source ([188f777](https://github.com/joke/percolate/commit/188f777601263330a42975eb5016dc02637d92d8))
+* **processor:** expand the elements of a container only if it can be opened ([7cb0d25](https://github.com/joke/percolate/commit/7cb0d25c0e2fe93eac1c6a54a56644150f38bca4))
+* **processor:** name the mapper as the originating element of its implementation ([eaca7b8](https://github.com/joke/percolate/commit/eaca7b8579f2b56da4015c3c8dd86d40364d133f))
+* **processor:** refuse self-calls that never end ([b6abadf](https://github.com/joke/percolate/commit/b6abadfb27492081ac139674e2634589f4db593d))
+* **processor:** treat an empty helpers.visibility value as private ([f1c7886](https://github.com/joke/percolate/commit/f1c78869dd61cb84c7afe11b1674eaf708dddcb0))
+* **strategies:** treat a parse with a format as a normal conversion ([25ce113](https://github.com/joke/percolate/commit/25ce1139b770dc5bfa69772b006ed0d8780f8509))
+
+
+### Code Refactoring
+
+* **spi:** describe a type and its nullness with TypeUse ([dc3e28b](https://github.com/joke/percolate/commit/dc3e28b24e5d69b3d344c42fe23c1f997fd7c2a4))
+
 ## [1.3.2](https://github.com/joke/percolate/compare/v1.3.1...v1.3.2) (2026-08-18)
 
 
