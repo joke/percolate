@@ -2,7 +2,9 @@
 :navtitle: Defaults & nullness
 
 A source can be absent in two ways: a `@Nullable` value can be `null`, and an `Optional` can be empty. Percolate
-reads the JSpecify annotations and handles both in the same way:
+reads the JSpecify annotations, and additional annotations that you declare with a
+xref:compile-time-switches.adoc#_percolate_nullness_annotations_nullable[compiler option]. It handles both kinds of
+absence in the same way:
 
 * **It never generates a null check that throws.** If an absent value cannot reach the target, the mapper does not
   compile.
@@ -78,14 +80,67 @@ For an element of a container, the element type decides what happens to a `null`
 | gives an empty `Optional`.
 |===
 
+== The order of the rules
+
+A value is nullable or it is non-null. For one position (a parameter, a result, a property or an element), the first
+of these rules with an answer decides:
+
+. A primitive type and `void` are non-null.
+. An annotation of the declaration: on its written type, or on the method, field or parameter itself.
+. An annotation of the type argument that replaces a type variable.
+. The nearest mark: `@NullMarked` or `@NullUnmarked` on the method, the class, an enclosing class, the package or the
+module.
+. The compiler option `percolate.nullness.default`.
+
+Thus `@NonNull T` is non-null, also if the type argument is `@Nullable`. If one place has an annotation for "nullable"
+and one for "non-null", or both marks, this place gives no answer, and the next one decides.
+
 == Code without null marking
 
-In a type that is not `@NullMarked`, the nullness of a type without an annotation is unknown. Such a target accepts
-each value: a `null` source and an empty `Optional` give `null`, without a check. Such a parameter of a conversion
-method accepts each value too, so the method can get `null`.
+JSpecify calls the nullness of a type without a mark and without an annotation "unspecified", and it does not say how
+a tool must use it. Generated code must decide, so you select the meaning with
+`-Apercolate.nullness.default`. A `@NullUnmarked` scope and a scope without a mark are equal.
 
-A built-in conversion, for example of a list or with a `format`, never accepts `null`. If its source is `@Nullable`, the
-target needs one of the three solutions, as in marked code.
+This mapper has no annotation at all:
+
+[source,java]
+----
+include::example$nullness/UnmarkedMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$nullness/UnmarkedMapper.java[tag=model]
+----
+
+=== `nonnull`: the default
+
+Unspecified means non-null, as in `@NullMarked` code. The generated code handles no `null`:
+
+[source,java]
+----
+include::example$nullness/unmarked-nonnull/UnmarkedMapperImpl.java[tag=map,indent=0]
+----
+
+A `@Nullable` value or an `Optional<T>` for a target without null marking is a compile error. Use one of the three
+solutions of this page.
+
+=== `nullable`: defensive code
+
+Unspecified means nullable. A `null` parameter, property or list gives `null`, and no code throws:
+
+[source,java]
+----
+include::example$nullness/unmarked-nullable/UnmarkedMapperImpl.java[tag=map,indent=0]
+----
+
+With this value, `null` also gets to a target without null marking. A target in `@NullMarked` code is still non-null,
+so an unmarked source cannot feed it, and an `Integer` without an annotation cannot feed an `int`.
+
+The value `nullable` has two limits, because an element of a container without an annotation is then nullable too:
+
+* A `Flux` without null marking does not compile, because a `Flux` cannot contain `null`.
+* A conversion of a `T` to a `List<T>` or a `Set<T>` is ambiguous. Add a method that does the conversion.
 
 == Where to next
 

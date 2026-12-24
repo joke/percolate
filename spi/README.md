@@ -21,7 +21,8 @@ order in which strategies are asked has no effect, and two equal routes are a co
 
 ## Nullness
 
-`Nullability` has three values: `NON_NULL`, `NULLABLE` and `UNKNOWN`. A strategy declares it for each port and for its
+`Nullability` has two values: `NON_NULL` and `NULLABLE`. The processor decides what code without null marking means
+(`percolate.nullness.default`), so a strategy never sees a third state. A strategy declares it for each port and for its
 result. The engine connects a value to a port, and a result to a demand, only if `Nullability.fits` accepts it: only
 `NULLABLE` for `NON_NULL` does not fit.
 
