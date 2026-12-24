@@ -41,7 +41,8 @@ on the operations of the **winning** (chosen-producer) plan for a binding, and S
 set** as every input attached to that binding. Every input in `declared − consumed` SHALL be reported as a
 compile **error** at that input's own `Subject`, stating that it was declared and had no effect. An input
 consumed by a non-winning candidate SHALL NOT count as consumed — the diagnostic reflects what the generated
-code actually does.
+code actually does. The target of a binding SHALL be found through the chosen producers only. A target that is not in the
+plan has an empty consumed set.
 
 The comparison SHALL be a set difference over opaque inputs. The stage performing it SHALL NOT name, enumerate,
 or interpret any key, and SHALL contain no key constants.
@@ -67,3 +68,7 @@ or interpret any key, and SHALL contain no key constants.
 #### Scenario: The consumption stage names no key
 - **WHEN** the stage computing `declared − consumed` is inspected
 - **THEN** it declares no key constant and branches on no key name
+
+#### Scenario: A rival operation for the same target has no effect
+- **WHEN** two constructors declare the same name with different types, and only the plan of the rejected one uses the option
+- **THEN** the option is reported as an option without an effect

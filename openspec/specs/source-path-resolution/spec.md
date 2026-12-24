@@ -170,10 +170,10 @@ A single-segment `SourceLocation` (and, in a child scope, the element root) SHAL
 materialised **lazily** on first reference, typed from the **input declaration of the demand's own scope** —
 never a global current-method, and **without branching on the scope kind**. For a method scope the declaration
 comes from a parameter (typed from the signature); for a child scope it is the element input (typed by
-grounding-at-land when the owning Operation lands). A forward descent SHALL root at this scope input and read the
-root type from the scope's input declaration. Because a child scope is created only when its owning Operation
-lands — after grounding — the root type is always concrete by the time any descent in that scope runs. There
-SHALL be no scope-kind branch in descent-root typing, source-binding, or grounding, and **no surviving
+grounding-at-land when the first Operation that uses the scope lands). A forward descent SHALL root at this
+scope input and read the root type from the scope's input declaration. Because a child scope is created only
+when the first Operation that uses it lands — after grounding — and the type of the element is a part of its
+identity, the root type is always concrete by the time any descent in that scope runs. There SHALL be no scope-kind branch in descent-root typing, source-binding, or grounding, and **no surviving
 `AccessorResolver` component**. An input SHALL NOT be pre-seeded before expansion; when nothing references it, no
 `Value` for it exists.
 
@@ -190,7 +190,7 @@ SHALL be no scope-kind branch in descent-root typing, source-binding, or groundi
 #### Scenario: A child-scope descent root is concrete at scope birth
 - **WHEN** a container element transform whose element type was bound by grounding-by-match descends a path from
   the element root
-- **THEN** the element root's type is already concrete (fixed when the owning Operation landed), so the descent
+- **THEN** the element root's type is already concrete (fixed when the scope was created), so the descent
   reads it directly with no wait for grounding
 
 ### Requirement: A nullable step makes the path nullable
