@@ -57,8 +57,8 @@ class ContainerSpec extends Specification {
 
     def 'a container supplying collect is a sequence; one omitting it is a presence wrapper'() {
         when:
-        def seqCollects = new TestSeq().collect().present
-        def wrapperLacksCollect = !new TestWrapper().collect().present
+        def seqCollects = new TestSeq().collect(use(listOfString), ctx).present
+        def wrapperLacksCollect = !new TestWrapper().collect(use(optionalOfString), ctx).present
         def wrapperMapsPresence = new TestWrapper().mapPresence().present
         def seqLacksMapPresence = !new TestSeq().mapPresence().present
 
@@ -684,7 +684,7 @@ class ContainerSpec extends Specification {
         }
 
         @Override
-        Optional<UnarySnippet> collect() {
+        Optional<UnarySnippet> collect(final TypeUse target, final ResolveCtx c) {
             Optional.of({ stream -> CodeBlock.of('$L.toList()', stream) } as UnarySnippet)
         }
 

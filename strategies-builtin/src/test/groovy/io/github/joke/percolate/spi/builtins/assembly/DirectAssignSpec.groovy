@@ -27,6 +27,8 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
         then:
+        1 * ctx.isArray(target) >> false
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         0 * _
 
         expect:
@@ -47,6 +49,8 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
         then:
+        1 * ctx.isArray(target) >> false
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         0 * _
 
         expect: 'never minted — a same-type value already feeds the target directly (no self-copy manufacturing)'
@@ -59,6 +63,8 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(demand, ctx)*.spec
 
         then:
+        1 * ctx.isArray(target) >> false
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         0 * _
 
         expect:
@@ -72,6 +78,8 @@ class DirectAssignSpec extends Specification {
         def specs = new DirectAssign().expand(Demands.forTarget(target), ctx)*.spec
 
         then:
+        1 * ctx.isArray(target) >> false
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         0 * _
 
         expect:

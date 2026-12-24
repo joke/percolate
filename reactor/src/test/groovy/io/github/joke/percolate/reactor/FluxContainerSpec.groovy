@@ -126,7 +126,7 @@ class FluxContainerSpec extends Specification {
 
     def 'collect is not supported — Flux is already its own intermediate'() {
         expect:
-        new FluxContainer().collect().empty
+        new FluxContainer().collect(TypeUse.nonNull(fluxOfString), ctx).empty
     }
 
     def 'unwrap is not supported — Flux is a sequence, not a wrapper'() {

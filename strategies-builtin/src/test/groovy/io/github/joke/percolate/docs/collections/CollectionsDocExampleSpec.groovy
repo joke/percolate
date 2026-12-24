@@ -47,4 +47,43 @@ class CollectionsDocExampleSpec extends Specification {
         expect:
         mapper.toRoster(squads).get()*.name.toSorted() == ['Ada', 'Grace']
     }
+
+    def 'a container with the same content is a copy that keeps the order, and a later change has no effect on it'() {
+        def titles = ['Dune', 'Emma']
+        def stock = [Dune: 1, Emma: 2]
+        def codes = [2, 1] as int[]
+        def shelf = new Shelf(titles, ['zen', 'art', 'new'] as LinkedHashSet, stock, codes)
+        ShelfMapper shelfMapper = new ShelfMapperImpl()
+
+        when:
+        def view = shelfMapper.map(shelf)
+        titles << 'Ulysses'
+        stock.Emma = 0
+        codes[0] = 0
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(view) {
+            it.titles == ['Dune', 'Emma']
+            genres.toList() == ['zen', 'art', 'new']
+            it.stock == [Dune: 1, Emma: 2]
+            it.codes == [2, 1] as int[]
+        }
+    }
+
+    def 'a method of the author shares the list with the source'() {
+        def titles = ['Dune']
+        SharingShelfMapper shelfMapper = new SharingShelfMapperImpl()
+
+        when:
+        def view = shelfMapper.map(new Shelf(titles, [] as Set, [:]))
+
+        then:
+        0 * _
+
+        expect:
+        view.titles.is(titles)
+    }
 }

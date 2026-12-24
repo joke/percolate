@@ -60,7 +60,7 @@ class SetContainerSpec extends Specification {
     def 'collects a Stream into a Set (Collectors.toSet) and offers a plain single-element Set.of wrap'() {
         when:
         def specs = new SetContainer().expand(Demands.demanding(TypeUse.nonNull(setOfString, TypeUse.nonNull(stringType))), ctx)*.spec
-        def rendered = CodeBlock.of('$L\n', new SetContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
+        def rendered = CodeBlock.of('$L\n', new SetContainer().collect(TypeUse.nonNull(Mock(TypeMirror)), ctx).get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isSet(setOfString) >> true

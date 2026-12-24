@@ -15,7 +15,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
-// The array sequence container. Opens via Arrays.stream; closes via toArray(). Arrays have no synchronous
+// The array sequence container. Opens via Arrays.stream; closes via toArray(…) with the constructor of the target.
+// Arrays have no synchronous
 // single-element wrap, so .wrap() stays empty (inherited default) — kind stays a sequence because .collect() is
 // supplied. An array has no declared erasure (.kindErasure is empty); its kind is formed by .containerOf as a
 // reflective array type.
@@ -53,7 +54,9 @@ public final class ArrayContainer extends StreamContainer {
     }
 
     @Override
-    public Optional<UnarySnippet> collect() {
-        return Optional.of(stream -> CodeBlock.of("$L$Z.toArray()", stream));
+    public Optional<UnarySnippet> collect(final TypeUse target, final ResolveCtx ctx) {
+        // Java makes no array of a type with type arguments, so the constructor uses the erasure.
+        final var component = ctx.erasure(element(target, ctx).getType());
+        return Optional.of(stream -> CodeBlock.of("$L$Z.toArray($T[]::new)", stream, component));
     }
 }

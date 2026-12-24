@@ -182,7 +182,7 @@ class OptionalContainerSpec extends Specification {
 
     def 'has no collect — supplying no collect is what makes the kind a presence wrapper'() {
         when:
-        def collect = new OptionalContainer().collect()
+        def collect = new OptionalContainer().collect(TypeUse.nonNull(optionalOfString), ctx)
 
         then:
         0 * _

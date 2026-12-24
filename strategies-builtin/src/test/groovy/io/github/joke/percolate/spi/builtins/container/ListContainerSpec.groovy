@@ -88,7 +88,7 @@ class ListContainerSpec extends Specification {
     def 'collects a Stream into a List and offers a plain single-element List.of wrap'() {
         when:
         def specs = new ListContainer().expand(Demands.demanding(TypeUse.nonNull(listOfString, TypeUse.nonNull(stringType))), ctx)*.spec
-        def rendered = CodeBlock.of('$L\n', new ListContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
+        def rendered = CodeBlock.of('$L\n', new ListContainer().collect(TypeUse.nonNull(Mock(TypeMirror)), ctx).get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isList(listOfString) >> true
