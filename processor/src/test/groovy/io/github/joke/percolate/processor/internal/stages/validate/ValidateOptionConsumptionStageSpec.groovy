@@ -311,7 +311,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
                 false, [new PortBinding(new Port('source', STRING, Nullability.NULLABLE), leaf)],
                 new AddValue(scope, root(), STRING, Nullability.NULLABLE), Optional.of(child), [] as Set, [],
                 Optional.empty()))
-        def inner = owner.childScope.get().returnRoot
+        def inner = graph.elementResultOf(owner).get()
         def member = new AddValue(inner.scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
         graph.apply(new AddOperation('format', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP, false, [],
                 member, Optional.empty(), [zone] as Set, [], Optional.empty()))

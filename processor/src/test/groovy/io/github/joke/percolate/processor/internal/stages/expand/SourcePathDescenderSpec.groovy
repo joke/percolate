@@ -44,7 +44,7 @@ class SourcePathDescenderSpec extends Specification {
     Applier applier = Mock()
     OperationLander operationLander = Mock()
 
-    // ---- element: the source of a child with the binding of its owner -------------------------------------------
+    // ---- element: the source of a null-safe mapping -------------------------------------------
 
     def 'element materialises the element input of the child'() {
         def descender = new SourcePathDescender(

@@ -233,7 +233,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
                 false, [], new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL),
                 Optional.of(childScope), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
-        operation.childScope.get().returnRoot.addInadmissible(new Refusal(Subjects.none(), 'element'))
+        graph.elementResultOf(operation).get().addInadmissible(new Refusal(Subjects.none(), 'element'))
         def ctx = context(graph)
 
         when:

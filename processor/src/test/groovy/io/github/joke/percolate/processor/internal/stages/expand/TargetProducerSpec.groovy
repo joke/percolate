@@ -197,19 +197,15 @@ class TargetProducerSpec extends Specification {
 
     def 'pinnedSourcePath returns the split source segments of the binding at the target path'() {
         Scope scope = Mock()
-        def loc = new TargetLocation(TargetPath.of('address'))
-        Value value = Mock()
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([bind('address', 'home.street')], [:], [:], [])],
                 sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
 
         when:
-        def path = producer.pinnedSourcePath(value)
+        def path = producer.pinnedSourcePath(scope, TargetPath.of('address'))
 
         then:
-        1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
-        1 * value.loc >> loc
         0 * _
 
         expect:
@@ -218,39 +214,31 @@ class TargetProducerSpec extends Specification {
 
     def 'pinnedSourcePath is empty when the binding has no source'() {
         Scope scope = Mock()
-        def loc = new TargetLocation(TargetPath.of('address'))
-        Value value = Mock()
         def producer = new TargetProducer([strategy],
                 [(scope): new GoalSpecFactory().from([new Bind(['address'], [], Subjects.none())], [:], [:], [])],
                 sourceCandidates, grounding, resolveCtx, resolver, new SpecDeduplicator(), targetNames)
 
         when:
-        def path = producer.pinnedSourcePath(value)
+        def path = producer.pinnedSourcePath(scope, TargetPath.of('address'))
 
         then:
-        1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
-        1 * value.loc >> loc
         0 * _
 
         expect:
         path.empty
     }
 
-    def 'pinnedSourcePath is empty when the value has no binding'() {
+    def 'pinnedSourcePath is empty when the target has no binding'() {
         Scope scope = Mock()
-        def loc = new TargetLocation(TargetPath.of('ghost'))
-        Value value = Mock()
         def producer = new TargetProducer([strategy], [(scope): GoalSpec.empty()], sourceCandidates, grounding,
                 resolveCtx, resolver, new SpecDeduplicator(), targetNames)
 
         when:
-        def path = producer.pinnedSourcePath(value)
+        def path = producer.pinnedSourcePath(scope, TargetPath.of('ghost'))
 
         then:
-        1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
-        1 * value.loc >> loc
         0 * _
 
         expect:

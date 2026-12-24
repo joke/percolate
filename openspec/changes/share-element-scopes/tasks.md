@@ -20,9 +20,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. The element edge
 
-- [ ] 3.1 Add the element edge to `Dep`, and accept it only from a scope to its direct parent (design D2). Verify with unit specs for a valid edge, a port edge that crosses a boundary, an edge in the wrong direction, and an edge that skips a level.
-- [ ] 3.2 Connect the result in a child scope to its operation with this edge, and add the query for this result. Remove the child scope from `Operation`. Verify with unit specs that the result is not a port source.
-- [ ] 3.3 Let the calculation of the cost, the plan, the diagnostics, the hoisting, the code generation and the check for options use the query. Verify with their unit specs, and with a unit spec for the cost of an operation with an element edge.
+- [x] 3.1 Add the element edge to `Dep`, and accept it only from a scope to its direct parent (design D2). Verify with unit specs for a valid edge, a port edge that crosses a boundary, an edge in the wrong direction, and an edge that skips a level.
+- [x] 3.2 Connect the result in a child scope to its operation with this edge, and add the query for this result. Remove the child scope from `Operation`. Verify with unit specs that the result is not a port source.
+- [x] 3.3 Let the calculation of the cost, the plan, the diagnostics, the hoisting, the code generation and the check for options use the query. Verify with their unit specs, and with a unit spec for the cost of an operation with an element edge.
 
 ## 4. A scope is one element at one position
 

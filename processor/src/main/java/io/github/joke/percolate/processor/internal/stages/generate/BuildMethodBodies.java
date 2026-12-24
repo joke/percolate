@@ -229,10 +229,9 @@ public final class BuildMethodBodies {
                 return renderLeaf(value);
             }
             final var operation = producer.get();
-            if (operation.getChildScope().isPresent()) {
-                return renderContainerMapping(operation);
-            }
-            return renderPlain(operation);
+            return graph.elementResultOf(operation)
+                    .map(result -> renderContainerMapping(operation, result))
+                    .orElseGet(() -> renderPlain(operation));
         }
 
         @VisibleForTesting
@@ -257,15 +256,15 @@ public final class BuildMethodBodies {
         }
 
         @VisibleForTesting
-        CodeBlock renderContainerMapping(final Operation operation) {
+        CodeBlock renderContainerMapping(final Operation operation, final Value result) {
             final var sourcePort = operation.getPorts().get(0);
             final var sourceExpr = graph.portSource(operation, sourcePort.getName())
                     .map(this::renderOperand)
                     .orElseThrow(() -> new IllegalStateException("container mapping has no source port"));
-            final var child = operation.getChildScope().orElseThrow();
+            final var child = (ChildScope) result.getScope();
             final var var = hoist.lambdaName(child.getElementInput().getType());
             lambdaVars.put(child, CodeBlock.of("$N", var));
-            final var childBody = renderScopeBody(child.getReturnRoot());
+            final var childBody = renderScopeBody(result);
             return ((ScopeCodegen) operation.getCodegen()).weave(sourceExpr, var, childBody);
         }
 

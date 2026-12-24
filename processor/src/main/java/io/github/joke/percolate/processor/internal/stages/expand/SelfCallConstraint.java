@@ -82,7 +82,7 @@ final class SelfCallConstraint implements Constraint {
                         none(), message(candidate, sourceType(bound.getPort().getType()))));
     }
 
-    // Where value comes from: the element of a child with the binding of its owner is the source of that owner.
+    // Where value comes from: the element of a null-safe mapping is the source of that mapping.
     @VisibleForTesting
     Location sourceLocation(final AddValue value) {
         if (!(value.getLocation() instanceof ElementLocation) || !(value.getScope() instanceof ChildScope)) {
@@ -90,7 +90,7 @@ final class SelfCallConstraint implements Constraint {
         }
         final var child = (ChildScope) value.getScope();
         if (child.getElementInput().getLocation().equals(value.getLocation())) {
-            return child.getOwnerSource().map(this::sourceLocation).orElseGet(value::getLocation);
+            return child.getNullSafeSource().map(this::sourceLocation).orElseGet(value::getLocation);
         }
         return sourceLocation(
                 new AddValue(child.parent().orElseThrow(), value.getLocation(), value.getType(), value.getNullness()));

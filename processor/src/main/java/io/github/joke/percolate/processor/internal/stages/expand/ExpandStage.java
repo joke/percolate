@@ -11,6 +11,7 @@ import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.TargetLocation;
 import io.github.joke.percolate.processor.internal.graph.TargetNames;
+import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.GoalSpec;
@@ -116,7 +117,7 @@ public final class ExpandStage implements Stage {
                     new SourceWidener(resolveCtx, projections),
                     new BindingEnumerator(unifier),
                     new SpecInstantiator(resolveCtx));
-            final var targetNames = new TargetNames(graph);
+            final var targetNames = new TargetNames();
             this.nullableResult = new NullableResult(targetNames);
             this.targetProducer = new TargetProducer(
                     strategies,
@@ -218,34 +219,33 @@ public final class ExpandStage implements Stage {
             return spec.getPorts().stream().anyMatch(port -> !port.isSubTarget());
         }
 
-        // The source that value declares. A child with the binding of its owner stands on the element instead of the
-        // source path of that binding.
+        // The source that value declares. The target of a null-safe mapping stands on the element instead of the source
+        // path of its binding.
         @VisibleForTesting
         @Nullable
         Value pinnedSource(final Value value) {
-            final var path = targetProducer.pinnedSourcePath(value);
             final var scope = value.getScope();
-            if (!path.isEmpty() && isOwnerTarget(value)) {
+            final var path = targetProducer.pinnedSourcePath(scope, ((TargetLocation) value.getLoc()).getPath());
+            if (!path.isEmpty() && isNullSafeTarget(value)) {
                 return sourcePathDescender.element((ChildScope) scope);
             }
             return sourcePathDescender.pinnedSource(scope, path, targetProducer.pinnedDirective(value));
         }
 
         @VisibleForTesting
-        boolean isOwnerTarget(final Value value) {
+        boolean isNullSafeTarget(final Value value) {
             if (!(value.getScope() instanceof ChildScope)) {
                 return false;
             }
             final var child = (ChildScope) value.getScope();
-            return child.getOwnerSource().isPresent()
-                    && child.getReturnRoot().getLoc().isSamePlace(value.getLoc());
+            return child.getNullSafeSource().isPresent()
+                    && child.getTarget().equals(((TargetLocation) value.getLoc()).getPath());
         }
 
-        // Every demand a landed operation raises: one per port source, plus its child scope's return root.
+        // Every demand a landed operation raises: one per port source, plus its result for each element.
         @VisibleForTesting
         void enqueueFollowUps(final Operation operation, final Consumer<Value> enqueue) {
-            graph.portSourcesOf(operation).forEach(enqueue);
-            operation.getChildScope().ifPresent(child -> enqueue.accept(child.getReturnRoot()));
+            graph.inputsOf(operation).forEach(enqueue);
         }
 
         // Turns spec into a landed Operation bound by pinnedSource-ranked sources, or empty when a port can't be
@@ -262,22 +262,16 @@ public final class ExpandStage implements Stage {
                     .map(ports -> operationLander.landOperation(spec, ports, operationLander.outputOf(output)));
         }
 
-        // The self-call rule for a demand of a method scope, judged by the source path of that demand.
+        // The self-call rule for the target at path in scope, judged by the source path of its binding. An element
+        // scope
+        // has no binding, so it draws on the supply of the target that it is an element of.
         @VisibleForTesting
-        SelfCallConstraint selfCallConstraint(final Value demand) {
-            return new SelfCallConstraint(
-                    resolveCtx, demand.getScope().bindingScope(), targetProducer.pinnedSourcePath(demand));
-        }
-
-        // The demand with the binding that output draws on. An element scope draws on the supply of the demand that
-        // owns it.
-        @VisibleForTesting
-        Value rootDemand(final Value output) {
-            if (!(output.getScope().bindingScope() instanceof ChildScope)) {
-                return output;
+        SelfCallConstraint selfCallConstraint(final Scope scope, final TargetPath path) {
+            if (scope.bindingScope() instanceof ChildScope) {
+                return selfCallConstraint(scope.parent().orElseThrow(), ((ChildScope) scope).getTarget());
             }
-            final var owner = ((ChildScope) output.getScope()).getOwner();
-            return rootDemand(graph.outputOf(owner).orElseThrow());
+            return new SelfCallConstraint(
+                    resolveCtx, scope.bindingScope(), targetProducer.pinnedSourcePath(scope, path));
         }
 
         // Whether the result of spec fits the demand. If not, the reason is recorded on output.
@@ -299,8 +293,11 @@ public final class ExpandStage implements Stage {
             final var boundPorts = ports.stream()
                     .map(binding -> new BoundPort(binding.getPort(), binding.getSource()))
                     .collect(toUnmodifiableList());
-            final var selfCall = selfCallConstraint(rootDemand(output)).check(spec, boundPorts).stream()
-                    .map(refusal -> new Refusal(refusal.getSubject(), refusal.getMessage(), true));
+            final var selfCall =
+                    selfCallConstraint(output.getScope(), ((TargetLocation) output.getLoc()).getPath())
+                            .check(spec, boundPorts)
+                            .stream()
+                            .map(refusal -> new Refusal(refusal.getSubject(), refusal.getMessage(), true));
             final var declared = targetProducer.constraintsFor(output).stream()
                     .map(constraint -> constraint.check(spec, boundPorts))
                     .flatMap(Optional::stream)

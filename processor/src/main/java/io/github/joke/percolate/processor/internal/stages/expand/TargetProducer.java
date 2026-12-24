@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.Refusal;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.TargetLocation;
 import io.github.joke.percolate.processor.internal.graph.TargetNames;
+import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
@@ -112,13 +113,11 @@ final class TargetProducer {
         return productions;
     }
 
-    // The directive-pinned source path of the FREE demand value's binding, or none.
+    // The directive-pinned source path of the binding of the target at path, or none.
     @VisibleForTesting
-    List<String> pinnedSourcePath(final Value value) {
-        final var scope = value.getScope();
-        final var path = ((TargetLocation) value.getLoc()).getPath().toString();
+    List<String> pinnedSourcePath(final Scope scope, final TargetPath path) {
         final var goalSpec = goalSpecs.getOrDefault(scope.bindingScope(), GoalSpec.empty());
-        return goalSpec.bindingFor(path).map(Directive::sourcePath).orElse(List.of());
+        return goalSpec.bindingFor(path.toString()).map(Directive::sourcePath).orElse(List.of());
     }
 
     // Every offer the strategy set makes for demand.

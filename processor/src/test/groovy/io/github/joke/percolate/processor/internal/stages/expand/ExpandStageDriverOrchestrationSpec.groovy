@@ -71,7 +71,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
-        1 * targetProducer.pinnedSourcePath(output) >> []
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('addr')) >> []
         1 * targetProducer.constraintsFor(output) >> []
         1 * operationLander.outputOf(output) >> outputAddValue
         1 * operationLander.landOperation(spec, ports, outputAddValue) >> landed
@@ -92,11 +92,11 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def result = driver.land(output, spec, null)
 
         then:
-        1 * output.loc >> new TargetLocation(TargetPath.of('addr'))
+        output.loc >> new TargetLocation(TargetPath.of('addr'))
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of([])
-        1 * targetProducer.pinnedSourcePath(output) >> []
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('addr')) >> []
         1 * targetProducer.constraintsFor(output) >> []
         1 * output.nullness >> Nullability.NON_NULL
         1 * nullableResult.refusalFor(output, spec, []) >> refusal
@@ -169,7 +169,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
-        1 * targetProducer.pinnedSourcePath(output) >> []
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('')) >> []
         1 * targetProducer.constraintsFor(output) >> [refuses]
         1 * output.addInadmissible(new Refusal(refusal.subject, refusal.message))
         0 * _
@@ -199,7 +199,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, '', spec, null) >> Optional.of([])
-        1 * targetProducer.pinnedSourcePath(output) >> []
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('')) >> []
         1 * targetProducer.constraintsFor(output) >> [refusesFirst, refusesSecond]
         1 * output.addInadmissible(new Refusal(first.subject, first.message))
         1 * output.addInadmissible(new Refusal(second.subject, second.message))
@@ -211,19 +211,17 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
     // ---- the self-call rule: which demand it judges ----------------------------------------------------------
 
-    def 'selfCallConstraint judges the source path of the demand and the scope that declares it'() {
+    def 'selfCallConstraint judges the source path of the target and the scope that declares it'() {
         def driver = driver()
-        Value demand = Mock()
         Scope scope = Mock()
         Scope bindings = Mock()
 
         when:
-        def constraint = driver.selfCallConstraint(demand)
+        def constraint = driver.selfCallConstraint(scope, TargetPath.of('name'))
 
         then:
-        1 * targetProducer.pinnedSourcePath(demand) >> ['node']
-        1 * demand.scope >> scope
-        1 * scope.bindingScope() >> bindings
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('name')) >> ['node']
+        2 * scope.bindingScope() >> bindings
         0 * _
 
         expect:
@@ -231,80 +229,38 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         constraint.scope.is(bindings)
     }
 
-    def 'rootDemand is the output itself in a method scope'() {
+    def 'selfCallConstraint climbs nested element scopes to the target that they belong to'() {
         def driver = driver()
-        Value output = Mock()
-        Scope scope = Mock()
+        ChildScope inner = Mock()
+        ChildScope middle = Mock()
+        Scope method = Mock()
 
         when:
-        def root = driver.rootDemand(output)
+        def constraint = driver.selfCallConstraint(inner, TargetPath.of('ignored'))
 
         then:
-        1 * output.scope >> scope
-        1 * scope.bindingScope() >> scope
+        1 * inner.bindingScope() >> inner
+        1 * inner.parent() >> Optional.of(middle)
+        1 * inner.target >> TargetPath.of('')
+        1 * middle.bindingScope() >> middle
+        1 * middle.parent() >> Optional.of(method)
+        1 * middle.target >> TargetPath.of('names')
+        2 * method.bindingScope() >> method
+        1 * targetProducer.pinnedSourcePath(method, TargetPath.of('names')) >> ['node']
         0 * _
 
         expect:
-        root.is(output)
-    }
-
-    def 'rootDemand is the output itself in a child that has the binding of a method scope'() {
-        def driver = driver()
-        Value output = Mock()
-        ChildScope scope = Mock()
-        Scope methodScope = Mock()
-
-        when:
-        def root = driver.rootDemand(output)
-
-        then:
-        1 * output.scope >> scope
-        1 * scope.bindingScope() >> methodScope
-        0 * _
-
-        expect:
-        root.is(output)
-    }
-
-    def 'rootDemand climbs nested element scopes to the demand that owns them'() {
-        def driver = driver()
-        Value inner = Mock()
-        Value middle = Mock()
-        Value outer = Mock()
-        ChildScope innerScope = Mock()
-        ChildScope middleScope = Mock()
-        Scope methodScope = Mock()
-        Operation innerOwner = Mock()
-        Operation middleOwner = Mock()
-
-        when:
-        def root = driver.rootDemand(inner)
-
-        then:
-        inner.scope >> innerScope
-        middle.scope >> middleScope
-        outer.scope >> methodScope
-        1 * innerScope.bindingScope() >> innerScope
-        1 * middleScope.bindingScope() >> middleScope
-        1 * methodScope.bindingScope() >> methodScope
-        1 * innerScope.owner >> innerOwner
-        1 * graph.outputOf(innerOwner) >> Optional.of(middle)
-        1 * middleScope.owner >> middleOwner
-        1 * graph.outputOf(middleOwner) >> Optional.of(outer)
-        0 * _
-
-        expect:
-        root.is(outer)
+        constraint.sourcePath == ['node']
+        constraint.scope.is(method)
     }
 
     // ---- expandValue: FREE dispatch, produce + pinnedSource, land each spec, enqueue follow-ups --------------------
 
-    // ---- pinnedSource: a child with the binding of its owner stands on the element -------------------------------
+    // ---- pinnedSource: a null-safe mapping stands on the element -------------------------------
 
-    def 'pinnedSource is the element for the #what source of the owner target in a child with its binding'() {
+    def 'pinnedSource is the element for the #what of a null-safe mapping'() {
         def driver = driver()
         Value value = Mock()
-        Value returnRoot = Mock()
         Value element = Mock()
         ChildScope child = Mock()
         def loc = new TargetLocation(TargetPath.of(path))
@@ -313,12 +269,11 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def result = driver.pinnedSource(value)
 
         then:
-        1 * targetProducer.pinnedSourcePath(value) >> ['u', 'a']
+        1 * targetProducer.pinnedSourcePath(child, loc.path) >> ['u', 'a']
         value.scope >> child
         value.loc >> loc
-        1 * child.ownerSource >> Optional.of(Mock(AddValue))
-        1 * child.returnRoot >> returnRoot
-        1 * returnRoot.loc >> loc
+        1 * child.nullSafeSource >> Optional.of(Mock(AddValue))
+        1 * child.target >> TargetPath.of(path)
         1 * sourcePathDescender.element(child) >> element
         0 * _
 
@@ -331,7 +286,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         'return value' | ''
     }
 
-    def 'pinnedSource descends the source path outside the owner target'() {
+    def 'pinnedSource descends the source path of each other target'() {
         def driver = driver()
         Value value = Mock()
         Value landed = Mock()
@@ -341,8 +296,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def result = driver.pinnedSource(value)
 
         then:
-        1 * targetProducer.pinnedSourcePath(value) >> ['u', 'a']
+        1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('name')) >> ['u', 'a']
         value.scope >> scope
+        value.loc >> new TargetLocation(TargetPath.of('name'))
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['u', 'a'], Optional.empty()) >> landed
         0 * _
@@ -391,7 +347,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         scope.bindingScope() >> scope
-        2 * targetProducer.pinnedSourcePath(value) >> ['person']
+        2 * targetProducer.pinnedSourcePath(scope, loc.path) >> ['person']
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
@@ -401,8 +357,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
         1 * operationLander.landOperation(spec, [], outputAddValue) >> operation
-        1 * graph.portSourcesOf(operation) >> Stream.of(source0, source1)
-        1 * operation.childScope >> Optional.empty()
+        1 * graph.inputsOf(operation) >> Stream.of(source0, source1)
         0 * _
 
         expect:
@@ -418,7 +373,6 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         TypeMirror type = Mock()
         def spec = OperationSpec.of('map', codegen, 1, [], type, Nullability.NON_NULL)
         Operation operation = Mock()
-        ChildScope childScope = Mock()
         Value childRoot = Mock()
         AddValue outputAddValue = Mock()
         List<Value> enqueued = []
@@ -430,7 +384,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.loc >> loc
         value.scope >> scope
         scope.bindingScope() >> scope
-        2 * targetProducer.pinnedSourcePath(value) >> []
+        2 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
@@ -440,9 +394,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
         1 * operationLander.landOperation(spec, [], outputAddValue) >> operation
-        1 * graph.portSourcesOf(operation) >> Stream.empty()
-        1 * operation.childScope >> Optional.of(childScope)
-        1 * childScope.returnRoot >> childRoot
+        1 * graph.inputsOf(operation) >> Stream.of(childRoot)
         0 * _
 
         expect:
@@ -465,7 +417,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        1 * targetProducer.pinnedSourcePath(value) >> []
+        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
@@ -489,11 +441,11 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         driver.expandValue(value, enqueued.&add)
 
         then:
-        1 * value.loc >> loc
+        value.loc >> loc
         1 * value.scope >> scope
         1 * missingSource.refusalFor(value) >> Optional.of(refusal)
         1 * value.addInadmissible(refusal)
-        1 * targetProducer.pinnedSourcePath(value) >> []
+        1 * targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value, null) >> []
@@ -535,7 +487,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.scope >> scope
         value.nullness >> Nullability.NULLABLE
         scope.bindingScope() >> scope
-        targetProducer.pinnedSourcePath(value) >> ['u']
+        targetProducer.pinnedSourcePath(scope, loc.path) >> ['u']
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['u'], Optional.empty()) >> source
@@ -546,10 +498,8 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * operationLander.landOperation(takeover, [], output) >> landedTakeover
         1 * portBinder.bind(value, '', method, source) >> Optional.of([])
         1 * operationLander.landOperation(method, [], output) >> landedMethod
-        1 * graph.portSourcesOf(landedTakeover) >> Stream.empty()
-        1 * landedTakeover.childScope >> Optional.empty()
-        1 * graph.portSourcesOf(landedMethod) >> Stream.of(source)
-        1 * landedMethod.childScope >> Optional.empty()
+        1 * graph.inputsOf(landedTakeover) >> Stream.empty()
+        1 * graph.inputsOf(landedMethod) >> Stream.of(source)
         0 * _
 
         expect:
@@ -581,7 +531,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         value.scope >> scope
         value.nullness >> Nullability.NULLABLE
         scope.bindingScope() >> scope
-        targetProducer.pinnedSourcePath(value) >> []
+        targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
@@ -591,8 +541,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> output
         1 * operationLander.landOperation(noPort, [], output) >> landed
-        1 * graph.portSourcesOf(landed) >> Stream.empty()
-        1 * landed.childScope >> Optional.empty()
+        1 * graph.inputsOf(landed) >> Stream.empty()
         0 * _
 
         expect:

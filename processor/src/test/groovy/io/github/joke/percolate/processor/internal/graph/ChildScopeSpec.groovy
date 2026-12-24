@@ -6,25 +6,36 @@ import spock.lang.Tag
 import java.util.stream.Stream
 
 /**
- * {@link ChildScope#inputDecls} unit-tested mock-only: yields its own element input declaration, set once
- * when the owning Operation lands (design D5 of change {@code decouple-engine-from-strategy-semantics}). A container's
- * child re-exports nothing of its parent; a child with the binding of its owner also yields the parent's inputs that
- * its element does not shadow, and takes the bindings of the parent.
+ * {@link ChildScope} unit-tested mock-only. The scope of a container element declares that element, and re-exports
+ * nothing of its parent. The scope of a null-safe mapping also yields the inputs of the parent that its element does not
+ * shadow, and takes the bindings of the parent.
  */
 @Tag('unit')
 class ChildScopeSpec extends Specification {
 
-    Operation owner = Mock()
+    static final TargetPath TARGET = TargetPath.of('names')
+
     Scope parentScope = Mock()
-    ChildScope scope = new ChildScope(owner, parentScope)
+    InputDecl elementInput = Mock()
+    ChildScope element = new ChildScope(parentScope, TARGET, elementInput, Optional.empty(), 'id')
+    ChildScope nullSafe = new ChildScope(parentScope, TARGET, elementInput, Optional.of(Mock(AddValue)), 'id')
 
-    def 'inputDecls yields exactly the element input declaration set at initialise'() {
-        InputDecl elementInput = Mock()
-        Value returnRoot = Mock()
-        scope.initialise(returnRoot, elementInput, null)
-
+    def 'a scope knows its parent, its target and its id'() {
         when:
-        def declarations = scope.inputDecls().toList()
+        def parent = element.parent()
+
+        then:
+        0 * _
+
+        expect:
+        parent.get().is(parentScope)
+        element.target == TARGET
+        element.encode() == 'id'
+    }
+
+    def 'inputDecls yields exactly the declaration of the element'() {
+        when:
+        def declarations = element.inputDecls().toList()
 
         then:
         0 * _
@@ -33,37 +44,12 @@ class ChildScopeSpec extends Specification {
         declarations == [elementInput]
     }
 
-    def 'getOwner returns the operation that owns this scope'() {
-        when:
-        def result = scope.getOwner()
-
-        then:
-        0 * _
-
-        expect:
-        result.is(owner)
-    }
-
-    def 'parent is the scope the owning operation sits in'() {
-        when:
-        def parent = scope.parent()
-
-        then:
-        0 * _
-
-        expect:
-        parent.get().is(parentScope)
-    }
-
-    def 'a child with the binding of its owner yields the element and the inputs of the parent that it does not shadow'() {
-        InputDecl elementInput = Mock()
+    def 'a null-safe mapping yields the element and the inputs of the parent that it does not shadow'() {
         InputDecl shadowed = Mock()
         InputDecl ambient = Mock()
-        AddValue ownerSource = Mock()
-        scope.initialise(Mock(Value), elementInput, ownerSource)
 
         when:
-        def declarations = scope.inputDecls().toList()
+        def declarations = nullSafe.inputDecls().toList()
 
         then:
         2 * elementInput.name >> 'u'
@@ -76,12 +62,31 @@ class ChildScopeSpec extends Specification {
         declarations == [elementInput, ambient]
     }
 
-    def 'a child with the binding of its owner takes the bindings of the parent'() {
-        Scope bindings = Mock()
-        scope.initialise(Mock(Value), Mock(InputDecl), Mock(AddValue))
+    def 'an input of the parent with the name "#name" is visible in a null-safe mapping: #expected'() {
+        InputDecl inherited = Mock()
 
         when:
-        def result = scope.bindingScope()
+        def visible = nullSafe.isVisible(inherited)
+
+        then:
+        1 * inherited.name >> name
+        1 * elementInput.name >> 'u'
+        0 * _
+
+        expect:
+        visible == expected
+
+        where:
+        name   | expected
+        'u'    | false
+        'zone' | true
+    }
+
+    def 'a null-safe mapping takes the bindings of the parent'() {
+        Scope bindings = Mock()
+
+        when:
+        def result = nullSafe.bindingScope()
 
         then:
         1 * parentScope.bindingScope() >> bindings
@@ -91,16 +96,14 @@ class ChildScopeSpec extends Specification {
         result.is(bindings)
     }
 
-    def 'a child without the binding of its owner has its own bindings'() {
-        scope.initialise(Mock(Value), Mock(InputDecl), null)
-
+    def 'an element has its own bindings'() {
         when:
-        def result = scope.bindingScope()
+        def result = element.bindingScope()
 
         then:
         0 * _
 
         expect:
-        result.is(scope)
+        result.is(element)
     }
 }

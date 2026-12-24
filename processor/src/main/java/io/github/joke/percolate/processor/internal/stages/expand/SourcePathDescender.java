@@ -56,7 +56,7 @@ final class SourcePathDescender {
         return parent;
     }
 
-    // The element LEAF of a child scope, which stands for the source of its owner.
+    // The element LEAF of a child scope, which stands for the source of a null-safe mapping.
     @VisibleForTesting
     Value element(final ChildScope child) {
         final var decl = child.getElementInput();

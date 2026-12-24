@@ -15,6 +15,7 @@ class DepSpec extends Specification {
 
         expect:
         dep.portId == Optional.of('a')
+        !dep.elementEdge
     }
 
     def 'an output dependency carries no port id'() {
@@ -26,6 +27,19 @@ class DepSpec extends Specification {
 
         expect:
         dep.portId.empty
+        !dep.elementEdge
+    }
+
+    def 'an element edge carries no port id, and says what it is'() {
+        when:
+        def dep = Dep.element()
+
+        then:
+        0 * _
+
+        expect:
+        dep.portId.empty
+        dep.elementEdge
     }
 
     def 'equality is instance identity, so parallel deps to one port stay distinct'() {

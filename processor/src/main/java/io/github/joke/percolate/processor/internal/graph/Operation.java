@@ -20,9 +20,8 @@ import static lombok.AccessLevel.NONE;
 // operation owns the consumer contract (the former edge-carried Slot), its codegen, its weight, and a partial
 // flag (true when the production may throw on a structurally-valid input — e.g. the parsing of a text or a blocking
 // read — which the plan-extraction totality rule deprioritises). Its label is the strategy-supplied,
-// fully-typed production description (e.g. int→long) — never the codegen handle's runtime class. A container
-// element mapping additionally owns a ChildScope whose param/return roots are the only coupling between the
-// child plan and this operation.
+// fully-typed production description (e.g. int→long) — never the codegen handle's runtime class. An element
+// mapping also needs the result for each element, which an element edge connects to it.
 //
 // Equality is instance identity; the graph-assigned seq keeps .id() deterministic for ordering and rendering.
 @Getter
@@ -35,7 +34,6 @@ public final class Operation implements GraphVertex {
     private final boolean partial;
     private final List<Port> ports;
     private final Scope scope;
-    private final Optional<ChildScope> childScope;
     private final Set<DirectiveInput> consumed;
     private final List<MemberRequest> memberRequests;
     private final Optional<MethodCandidate> callTarget;
@@ -52,7 +50,6 @@ public final class Operation implements GraphVertex {
             final boolean partial,
             final List<Port> ports,
             final Scope scope,
-            final boolean ownsChildScope,
             final Set<DirectiveInput> consumed,
             final List<MemberRequest> memberRequests,
             final Optional<MethodCandidate> callTarget) {
@@ -64,7 +61,6 @@ public final class Operation implements GraphVertex {
         this.ports = List.copyOf(ports);
         this.scope = scope;
         this.identifier = scope.encode() + "::op" + seq + "::" + label;
-        this.childScope = ownsChildScope ? Optional.of(new ChildScope(this, scope)) : Optional.empty();
         this.consumed = Set.copyOf(consumed);
         this.memberRequests = List.copyOf(memberRequests);
         this.callTarget = callTarget;
