@@ -115,8 +115,8 @@ resolves the name.
 
 ### Requirement: Ambient bindings SHALL be keyed by name with the type verified
 
-A named scope input SHALL be resolved by **name**, and the resolved binding's type SHALL be verified as
-assignable to the requesting port's declared type. The name SHALL NOT encode the type, and the type SHALL NOT
+A named scope input SHALL be resolved by **name**, and the resolved binding's type SHALL be verified
+with the relation that decides if a value can be used (see `graph-expansion`), including its nullness. The name SHALL NOT encode the type, and the type SHALL NOT
 participate in selecting which binding is resolved.
 
 Resolution SHALL search the requesting scope's own declarations first, then the nearest ancestor scope
@@ -160,6 +160,14 @@ binding whose type does not verify, SHALL both refuse the candidate with an engi
 - **WHEN** a mapper declares `Diff map(@Ambient Person simon, @Ambient Person alice)`
 - **THEN** both bindings are published, under keys `"simon"` and `"alice"` respectively, and neither shadows
   the other
+
+#### Scenario: A nullable ambient value for a non-null parameter
+- **WHEN** `map(Customer c, @Ambient @Nullable Person simon)` reaches a method declaring a non-null `@Ambient Person simon`
+- **THEN** the candidate is refused with a message that states that the value can be `null`
+
+#### Scenario: A nullable element of an ambient list
+- **WHEN** an `@Ambient List<@Nullable String> names` reaches a method declaring `@Ambient List<String> names`
+- **THEN** the candidate is refused with a message naming both types
 
 ### Requirement: Duplicate ambient keys SHALL be rejected
 
