@@ -90,14 +90,38 @@ include::example$migration/AccountMapper.java[tag=mapper]
 
 For a conversion method with a `@Nullable` result, you can also throw in the method itself and remove `@Nullable`.
 
-[WARNING]
-====
-In code that is not `@NullMarked`, there is no compile error, but the behaviour changes:
+=== Code without null marking is non-null
 
-* a `List<Optional<T>>` for a `List<T>` gives `null` for an empty element. Before 2.0.0, the element was left out;
-* an empty `Optional<T>` for a `T` gives `null`, also as the argument of a conversion method. Before 2.0.0,
-  `orElseThrow()` threw an exception.
-====
+A type without an annotation and without `@NullMarked` is now non-null. Before 2.0.0, its nullness was unknown, and
+such a target accepted each value. These mappings without null marking compiled before and are a compile error now:
+
+* a `@Nullable` value, or a path with a `@Nullable` step, for a target without null marking. Before 2.0.0, the target
+  got `null`;
+* an `Optional<T>` for a `T`, also as the argument of a conversion method, and a `List<Optional<T>>` for a `List<T>`;
+* a conversion method with a `@Nullable` result for a target or an element without null marking;
+* a value with an additional "nullable" annotation that is permitted only on methods, fields and parameters. Before
+  2.0.0, percolate did not see it.
+
+The error names the solutions. To keep the behaviour from before 2.0.0, say in the target that it accepts `null`:
+
+[source,java]
+----
+include::example$migration/ProfileMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$migration/ProfileMapper.java[tag=model]
+----
+
+The option `-Apercolate.nullness.default=nullable` also permits `null` for a target without null marking. It changes
+the generated code of each mapper without null marking too, so it does not restore the old behaviour exactly. See
+xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking].
+
+=== Renamed option
+
+`-Apercolate.nullable.annotations` is now `-Apercolate.nullness.annotations.nullable`. The old name has no effect, and
+the compiler warns that no processor recognises it.
 
 === Generated code that changes
 
@@ -120,6 +144,8 @@ In code that is not `@NullMarked`, there is no compile error, but the behaviour 
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number.
 * `ProduceDemand.source()` gives the type and the nullness of the one source of the demand.
 * `ProduceDemand.bindingName()` is now `declaredTarget()`. It gives the words for the target in the text of a refusal.
+* `Nullability.UNKNOWN` and `Nullability.join` no longer exist. `nullnessOf` and `elementNullness` give `NULLABLE` or
+  `NON_NULL`. A strategy that returned `UNKNOWN` returns the answer of `nullnessOf` instead.
 * `Container.unwrap()` gives a `UnarySnippet`. It must give `null` for an empty container and must not throw.
   `UnwrapSnippet` no longer exists.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
