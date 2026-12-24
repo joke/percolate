@@ -4,12 +4,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. One plan and fixed identifiers
 
-- [ ] 1.1 Add a stage after `ExpandStage` that extracts the plan and stores it in the `MapperContext` (design D5). Verify with a unit spec for a context with a graph and for a context without one.
-- [ ] 1.2 Let all validation stages, the code generation and the dump stages read the stored plan. Verify with their unit specs, and verify with a search that only the new stage calls `ExtractedPlan.extract`.
-- [ ] 1.3 Verify with unit specs that the dump stages calculate nothing if the debug output is off.
-- [ ] 1.4 Find the target of a binding through the chosen producers in `ValidateOptionConsumptionStage`. Verify with unit specs for a target in the plan, a target in a null-safe mapping, and a target that is not in the plan. Verify with a compile test the scenario "A rival operation for the same target has no effect" of `directive-options`.
-- [ ] 1.5 Give each value its type and nullness when it is created, and remove `setTyping` and the `Optional` fields (design D6). Verify with the unit specs of the graph.
-- [ ] 1.6 Build the identifiers of values, operations and scopes one time. Verify with a unit spec that `id()` returns the same object for each call.
+- [x] 1.1 Add a stage after `ExpandStage` that extracts the plan and stores it in the `MapperContext` (design D5). Verify with a unit spec for a context with a graph and for a context without one.
+- [x] 1.2 Let all validation stages, the code generation and the dump stages read the stored plan. Verify with their unit specs, and verify with a search that only the new stage calls `ExtractedPlan.extract`.
+- [x] 1.3 Verify with unit specs that the dump stages calculate nothing if the debug output is off.
+- [x] 1.4 Find the target of a binding through the chosen producers in `ValidateOptionConsumptionStage`. Verify with unit specs for a target in the plan, a target in a null-safe mapping, and a target that is not in the plan. Verify with a compile test the scenario "A rival operation for the same target has no effect" of `directive-options`.
+- [x] 1.5 Give each value its type and nullness when it is created, and remove `setTyping` and the `Optional` fields (design D6). Verify with the unit specs of the graph.
+- [x] 1.6 Build the identifiers of values, operations and scopes one time. Verify with a unit spec that `id()` returns the same object for each call.
 
 ## 2. Declared targets and steps
 

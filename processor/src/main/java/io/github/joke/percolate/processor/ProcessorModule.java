@@ -11,6 +11,7 @@ import io.github.joke.percolate.processor.internal.stages.dump.DumpFullGraphStag
 import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage;
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage;
+import io.github.joke.percolate.processor.internal.stages.expand.ExtractPlanStage;
 import io.github.joke.percolate.processor.internal.stages.generate.GenerateStage;
 import io.github.joke.percolate.processor.internal.stages.generate.component.CdiComponentModel;
 import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
@@ -183,6 +184,7 @@ public final class ProcessorModule {
             final ValidateNoDuplicateTargetsStage validateNoDuplicateTargets,
             final ValidateSourceParametersStage validateSourceParameters,
             final ExpandStage expandStage,
+            final ExtractPlanStage extractPlan,
             final DumpFullGraphStage dumpFullGraph,
             final DumpTransformsStage dumpTransforms,
             final DumpPlanStage dumpPlan,
@@ -197,6 +199,7 @@ public final class ProcessorModule {
                                 validateNoDuplicateTargets,
                                 validateSourceParameters,
                                 expandStage,
+                                extractPlan,
                                 // Realisation outcome is computed before the Filer-writing stages (dumps,
                                 // generate) so they can skip a deferred round and write each artifact once.
                                 validateOptionConsumption,

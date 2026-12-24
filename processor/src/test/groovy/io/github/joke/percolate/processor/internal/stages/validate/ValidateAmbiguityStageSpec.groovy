@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.Operation
@@ -111,7 +112,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         ctx.diagnostics == [earlier]
     }
 
-    def 'nothing is checked without a graph'() {
+    def 'nothing is checked without a plan'() {
         def empty = new MapperContext(mapperType)
 
         when:
@@ -150,17 +151,17 @@ class ValidateAmbiguityStageSpec extends Specification {
     }
 
     private AddValue add(final Value value) {
-        new AddValue(value.scope, value.loc, value.type(), value.nullness())
+        new AddValue(value.scope, value.loc, value.type, value.nullness)
     }
 
     private void seedRoot(final Operation operation) {
         graph.markReturnRoot(graph.outputOf(operation).get())
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
     }
 
     private Operation operation(final String label, final Value output, final Value... sources) {
         def ports = sources.toList().withIndex().collect { source, i ->
-            new PortBinding(new Port('p' + i, type, source.nullness()), add(source))
+            new PortBinding(new Port('p' + i, type, source.nullness), add(source))
         }
         graph.apply(new AddOperation(label, Stub(Codegen), 1, false, ports, add(output),
                 Optional.empty(), [] as Set, [], Optional.empty()))

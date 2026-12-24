@@ -225,8 +225,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type() >> expectedParentType
-        1 * parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type >> expectedParentType
+        1 * parent.nullness >> Nullability.NON_NULL
         1 * descender.descend({ demand ->
             verifyAll(demand) {
                 parentType() == expectedParentType
@@ -267,8 +267,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type() >> parentType
-        1 * parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type >> parentType
+        1 * parent.nullness >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [field, getter]
         1 * descender.cheapestFirst([field, getter])
         2 * operationLander.reuse(parent) >> reused
@@ -303,8 +303,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type() >> parentType
-        1 * parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type >> parentType
+        1 * parent.nullness >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [spec, duplicateSpec]
         1 * descender.cheapestFirst([spec])
         1 * operationLander.reuse(parent) >> reused
@@ -345,8 +345,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type() >> parentType
-        1 * parent.nullness() >> Nullability.NON_NULL
+        1 * parent.type >> parentType
+        1 * parent.nullness >> Nullability.NON_NULL
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> []
         1 * descender.cheapestFirst([])
         1 * descender._

@@ -39,7 +39,7 @@ final class SourceCandidates {
     @VisibleForTesting
     Optional<DeclaredSource> declaredSource(final Value output, final @Nullable Value pinnedSource) {
         if (pinnedSource != null) {
-            return Optional.of(new DeclaredSource(pinnedSource.type(), pinnedSource.nullness()));
+            return Optional.of(new DeclaredSource(pinnedSource.getType(), pinnedSource.getNullness()));
         }
         return output.getLoc().isReturnRoot()
                 ? implicitSource
@@ -65,7 +65,7 @@ final class SourceCandidates {
     // Whether value can feed port: same type and a nullness that fits.
     @VisibleForTesting
     boolean matchesPort(final Value value, final Port port) {
-        return matches(value.type(), value.nullness(), port);
+        return matches(value.getType(), value.getNullness(), port);
     }
 
     // The implicit source of scope if it fits port. It enters the graph only then, so an unused parameter never does.

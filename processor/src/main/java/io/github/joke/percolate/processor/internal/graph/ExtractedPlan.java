@@ -5,9 +5,12 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.Collections.newSetFromMap;
 import static java.util.Collections.unmodifiableList;
 import static lombok.AccessLevel.PRIVATE;
 
@@ -22,9 +25,14 @@ import static lombok.AccessLevel.PRIVATE;
 @SuppressWarnings({"PMD.UseConcurrentHashMap", "IdentityHashMapUsage"})
 public final class ExtractedPlan {
 
+    @Getter
+    private final MapperGraph graph;
+
     private final CostSettler costs;
 
     private final Map<Value, Operation> chosen = new IdentityHashMap<>();
+
+    private final Set<Operation> producers = newSetFromMap(new IdentityHashMap<>());
 
     private final List<Ambiguity> ties = new ArrayList<>();
 
@@ -35,7 +43,7 @@ public final class ExtractedPlan {
     public static ExtractedPlan extract(final MapperGraph graph) {
         final var costs = new CostSettler(graph);
         costs.settle();
-        final var plan = new ExtractedPlan(costs);
+        final var plan = new ExtractedPlan(graph, costs);
         graph.returnRoots().forEach(plan::walk);
         return plan;
     }
@@ -43,6 +51,11 @@ public final class ExtractedPlan {
     // The chosen producer of value in the plan, or empty when it is a leaf (a supply root).
     public Optional<Operation> chosenProducer(final Value value) {
         return Optional.ofNullable(chosen.get(value));
+    }
+
+    // Whether vertex is a Value that the plan produces, or the Operation that it chose for one. A leaf is neither.
+    public boolean contains(final GraphVertex vertex) {
+        return vertex instanceof Value ? chosen.containsKey(vertex) : producers.contains(vertex);
     }
 
     // The Values of the plan that the cost does not decide, each one time, in the order of the plan.
@@ -68,9 +81,10 @@ public final class ExtractedPlan {
         if (producer.isEmpty() || chosen.putIfAbsent(value, producer.get()) != null) {
             return;
         }
+        producers.add(producer.get());
         Optional.of(costs.cheapestProducersOf(value))
                 .filter(cheapest -> cheapest.size() > 1)
                 .ifPresent(cheapest -> ties.add(new Ambiguity(value, cheapest)));
-        costs.inputsOf(producer.get()).forEach(this::walk);
+        graph.inputsOf(producer.get()).forEach(this::walk);
     }
 }

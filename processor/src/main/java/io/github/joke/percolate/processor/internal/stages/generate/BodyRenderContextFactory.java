@@ -67,11 +67,7 @@ final class BodyRenderContextFactory {
             final var operand = operandRenderer.apply(source);
             positional.add(operand);
             byName.put(port.getName(), operand);
-            portTypes.put(
-                    port.getName(),
-                    source.getType()
-                            .orElseThrow(
-                                    () -> new IllegalStateException("port source has no type: " + port.getName())));
+            portTypes.put(port.getName(), source.getType());
         }
         final var members = new LinkedHashMap<String, CodeBlock>();
         operation

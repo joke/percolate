@@ -74,12 +74,12 @@ final class OperationLander {
     // Names value as an operation's output, by its existing identity key.
     @VisibleForTesting
     AddValue outputOf(final Value value) {
-        return new AddValue(value.getScope(), value.getLoc(), value.type(), value.nullness());
+        return new AddValue(value.getScope(), value.getLoc(), value.getType(), value.getNullness());
     }
 
     // Names value as a port's feeding source, by its existing identity key.
     @VisibleForTesting
     AddValue reuse(final Value value) {
-        return new AddValue(value.getScope(), value.getLoc(), value.type(), value.nullness());
+        return new AddValue(value.getScope(), value.getLoc(), value.getType(), value.getNullness());
     }
 }

@@ -1,7 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.ChildScope;
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Operation;
@@ -18,17 +17,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.format;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Stream.concat;
 
 // Explains each return root without a plan (design D9 of change make-nullness-explicit). It searches all unreachable
 // routes of the root, also in child scopes, and reports the refusals of the nearest value that has one, each at its own
@@ -45,11 +41,11 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        final var graph = ctx.getGraph();
-        if (graph == null || ctx.hasErrors()) {
+        final var plan = ctx.getPlan();
+        if (plan == null || ctx.hasErrors()) {
             return;
         }
-        final var plan = extract(graph);
+        final var graph = plan.getGraph();
         graph.returnRoots().filter(root -> !plan.reachable(root)).forEach(root -> report(ctx, graph, plan, root));
     }
 
@@ -99,19 +95,12 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var pending = new ArrayDeque<Value>(found);
         while (!pending.isEmpty()) {
             graph.producersOf(pending.remove())
-                    .flatMap(producer -> inputsOf(graph, producer))
+                    .flatMap(graph::inputsOf)
                     .filter(value -> !plan.reachable(value))
                     .filter(found::add)
                     .forEach(pending::add);
         }
         return List.copyOf(found);
-    }
-
-    // What operation needs: the value of each port, and the return root of its child scope.
-    @VisibleForTesting
-    Stream<Value> inputsOf(final MapperGraph graph, final Operation operation) {
-        return concat(
-                graph.portSourcesOf(operation), operation.getChildScope().map(ChildScope::getReturnRoot).stream());
     }
 
     // Descends the first unreachable port chain from value to the demand with no reachable producer. A cycle ends at
@@ -153,6 +142,6 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @VisibleForTesting
     String typeName(final Value value) {
-        return value.getType().map(TypeMirror::toString).orElse("?");
+        return value.getType().toString();
     }
 }

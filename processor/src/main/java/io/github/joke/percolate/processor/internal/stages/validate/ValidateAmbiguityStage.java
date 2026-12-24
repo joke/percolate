@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.stream.Collectors.joining;
 
@@ -26,12 +25,12 @@ public final class ValidateAmbiguityStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        final var graph = ctx.getGraph();
-        if (graph == null || ctx.hasErrors()) {
+        final var plan = ctx.getPlan();
+        if (plan == null || ctx.hasErrors()) {
             return;
         }
-        extract(graph).ambiguities().stream()
-                .map(ambiguity -> message(graph, ambiguity))
+        plan.ambiguities().stream()
+                .map(ambiguity -> message(plan.getGraph(), ambiguity))
                 .distinct()
                 .forEach(message -> ctx.report(error(none(), message)));
     }
@@ -39,7 +38,7 @@ public final class ValidateAmbiguityStage implements Stage {
     @VisibleForTesting
     String message(final MapperGraph graph, final Ambiguity ambiguity) {
         final var value = ambiguity.getValue();
-        return "ambiguous conversion to " + value.type() + " for " + new TargetNames(graph).describe(value) + ": "
+        return "ambiguous conversion to " + value.getType() + " for " + new TargetNames(graph).describe(value) + ": "
                 + ambiguity.getProducers().stream().map(this::route).sorted().collect(joining(" and "))
                 + " have the same cost. Remove one of them, or add a method that does the whole conversion in one step";
     }

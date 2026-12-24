@@ -135,7 +135,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
         ctx.diagnostics == [earlier]
     }
 
-    def 'nothing is reported without a graph'() {
+    def 'nothing is reported without a plan'() {
         def ctx = new MapperContext(mapperType)
 
         when:
@@ -306,7 +306,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
 
     private MapperContext context() {
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx
     }
 

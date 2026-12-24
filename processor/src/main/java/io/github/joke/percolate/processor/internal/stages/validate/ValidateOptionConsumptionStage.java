@@ -11,18 +11,16 @@ import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.Port;
 import jakarta.inject.Inject;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
-import org.jspecify.annotations.Nullable;
 
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static java.util.Collections.newSetFromMap;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -40,21 +38,19 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 // RealisationDiagnosticsStage's once-erred guard, in place of — the strategy's own, more specific refusal
 // message. A method without a plan is skipped: its missing plan is the error, and no option can have an effect without
 // one.
-// This is a read-only pass over the plan already extracted for
-// io.github.joke.percolate.processor.internal.stages.generate.GenerateStage; it mutates neither the graph nor
-// the plan (no engine-core change), and names no annotation.
+// This is a read-only pass over the plan that code generation renders; it mutates neither the graph nor the plan, and
+// names no annotation.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class ValidateOptionConsumptionStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
         final var methodDirectives = ctx.getMethodDirectives();
-        final var graph = ctx.getGraph();
-        if (methodDirectives == null || graph == null) {
+        final var plan = ctx.getPlan();
+        if (methodDirectives == null || plan == null) {
             return;
         }
-        final var plan = extract(graph);
-        methodDirectives.forEach(directives -> checkMethod(directives, graph, plan, ctx));
+        methodDirectives.forEach(directives -> checkMethod(directives, plan.getGraph(), plan, ctx));
     }
 
     @VisibleForTesting
@@ -89,8 +85,9 @@ public final class ValidateOptionConsumptionStage implements Stage {
         if (declared.isEmpty()) {
             return;
         }
-        final var target = targetValue(graph, scope, path);
-        final var consumed = target == null ? Set.<DirectiveInput>of() : consumedInputs(graph, plan, target);
+        final var consumed = targetValue(graph, plan, scope, path)
+                .map(target -> consumedInputs(graph, plan, target))
+                .orElseGet(Set::of);
         declared.stream()
                 .filter(input -> !consumed.contains(input))
                 .forEach(input -> ctx.report(Diagnostic.error(
@@ -133,8 +130,7 @@ public final class ValidateOptionConsumptionStage implements Stage {
             final Set<Operation> ops,
             final Set<Value> seen) {
         ops.add(producer);
-        graph.portSourcesOf(producer).forEach(source -> collectWinningOps(graph, plan, source, ops, seen));
-        producer.getChildScope().ifPresent(child -> collectWinningOps(graph, plan, child.getReturnRoot(), ops, seen));
+        graph.inputsOf(producer).forEach(input -> collectWinningOps(graph, plan, input, ops, seen));
     }
 
     @VisibleForTesting
@@ -143,41 +139,44 @@ public final class ValidateOptionConsumptionStage implements Stage {
         return newSetFromMap(new IdentityHashMap<>());
     }
 
-    // The target Value at the end of target's dotted path, walked from the method's assembly root. The base case is
-    // the graph-recorded MapperGraph.returnRootIn(Scope) — never a location-only lookup — because the engine may
-    // over-emit a same-located conversion intermediate at the empty root TargetLocation (e.g. a String intermediate
-    // en route to a format-configured target), and a location-only match could resolve to that intermediate instead
-    // of the declared return type.
+    // The Value that the plan produces for the target at path, walked from the method's return value. Empty if the plan
+    // assembles no such target, so that no operation of a rejected route counts.
     @VisibleForTesting
-    @Nullable
-    Value targetValue(final MapperGraph graph, final MethodScope scope, final String target) {
-        var current = graph.returnRootIn(scope);
-        for (final var segment : splitPath(target)) {
-            final var declared = current;
-            final var next = assemblers(graph, declared)
-                    .map(op -> graph.portSource(op, segment))
-                    .flatMap(Optional::stream)
-                    .filter(value -> value.getType().isPresent())
-                    .findFirst()
-                    .orElse(null);
-            if (next == null) {
-                return null;
-            }
-            current = next;
+    Optional<Value> targetValue(
+            final MapperGraph graph, final ExtractedPlan plan, final MethodScope scope, final String path) {
+        var target = Optional.of(graph.returnRootIn(scope));
+        for (final var name : splitPath(path)) {
+            target = target.flatMap(parent -> memberOf(graph, plan, parent, name));
         }
-        return current;
+        return target;
     }
 
-    // The producers of value, plus those of the same target inside a child with the binding of its owner.
+    // The member of target that the plan uses under name. The assembly makes target itself, or a value that the plan
+    // converts to it, for example the value of an Optional.
     @VisibleForTesting
-    Stream<Operation> assemblers(final MapperGraph graph, final Value value) {
-        return graph.producersOf(value)
-                .flatMap(producer -> Stream.concat(
-                        Stream.of(producer),
-                        producer.getChildScope()
-                                .filter(child -> child.getOwnerSource().isPresent())
-                                .map(child -> assemblers(graph, child.getReturnRoot()))
-                                .orElseGet(Stream::empty)));
+    Optional<Value> memberOf(final MapperGraph graph, final ExtractedPlan plan, final Value target, final String name) {
+        return plan.chosenProducer(target)
+                .flatMap(producer -> subTargetOf(graph, producer, name).or(() -> graph.inputsOf(producer)
+                        .filter(input -> isSameTarget(target, input))
+                        .flatMap(input -> memberOf(graph, plan, input, name).stream())
+                        .findFirst()));
+    }
+
+    @VisibleForTesting
+    Optional<Value> subTargetOf(final MapperGraph graph, final Operation assembly, final String name) {
+        return assembly.getPorts().stream()
+                .filter(Port::isSubTarget)
+                .map(Port::getName)
+                .filter(name::equals)
+                .findFirst()
+                .flatMap(port -> graph.portSource(assembly, port));
+    }
+
+    // Whether input is an intermediate value of the same declared target, also inside a child with its binding.
+    @VisibleForTesting
+    boolean isSameTarget(final Value target, final Value input) {
+        return input.getLoc().equals(target.getLoc())
+                && input.getScope().bindingScope().equals(target.getScope().bindingScope());
     }
 
     @VisibleForTesting

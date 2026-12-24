@@ -67,7 +67,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.nullness() >> Nullability.NON_NULL
+        1 * output.nullness >> Nullability.NON_NULL
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
@@ -98,7 +98,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(output) >> []
         1 * targetProducer.constraintsFor(output) >> []
-        1 * output.nullness() >> Nullability.NON_NULL
+        1 * output.nullness >> Nullability.NON_NULL
         1 * nullableResult.refusalFor(output, spec, []) >> refusal
         1 * output.addInadmissible(refusal)
         0 * _
@@ -116,7 +116,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def actual = driver.honoursNullness(output, spec, [])
 
         then:
-        1 * output.nullness() >> demanded
+        1 * output.nullness >> demanded
         0 * _
 
         expect:
@@ -396,7 +396,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value, pinned) >> [spec]
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.nullness >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -435,7 +435,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value, null) >> [spec]
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.nullness >> Nullability.NON_NULL
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -533,7 +533,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        value.nullness() >> Nullability.NULLABLE
+        value.nullness >> Nullability.NULLABLE
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(value) >> ['u']
         1 * missingSource.refusalFor(value) >> Optional.empty()
@@ -579,7 +579,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        value.nullness() >> Nullability.NULLABLE
+        value.nullness >> Nullability.NULLABLE
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(value) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()

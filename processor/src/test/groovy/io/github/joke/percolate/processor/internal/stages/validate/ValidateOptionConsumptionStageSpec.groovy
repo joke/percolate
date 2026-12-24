@@ -10,6 +10,7 @@ import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
+import io.github.joke.percolate.processor.internal.graph.Operation
 import io.github.joke.percolate.processor.internal.graph.PortBinding
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
@@ -18,6 +19,7 @@ import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.processor.test.HarnessScope
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -41,6 +43,7 @@ import javax.lang.model.type.TypeMirror
 class ValidateOptionConsumptionStageSpec extends Specification {
 
     TypeMirror STRING = FakeType.declared('java.lang.String')
+    TypeMirror INTEGER = FakeType.declared('java.lang.Integer')
     TypeElement mapperType = Mock()
 
     @Subject
@@ -125,7 +128,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx.methodDirectives = [new MethodDirectives(method, [], [:], [], [:])]
 
         when:
@@ -143,7 +146,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         ctx.methodDirectives = [new MethodDirectives(method, [], ['': [zoneInput()]], [], [:])]
 
         when:
@@ -231,7 +234,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         graph.apply(new AddOperation('child', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP,
                 false, [], child, Optional.empty(), [zone] as Set, [], Optional.empty()))
         def rootOp = graph.apply(new AddOperation('build', { CodeBlock.of('build') } as OperationCodegen, Weights.STEP,
-                false, [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), child)],
+                false, [new PortBinding(Port.subTarget('x', STRING, Nullability.NON_NULL), child)],
                 new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(rootOp).get())
         def ctx = context(graph, 'x', zone)
@@ -253,7 +256,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         graph.apply(new AddOperation('child', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP,
                 false, [], child, Optional.empty(), [] as Set, [], Optional.empty()))
         def op = graph.apply(new AddOperation('build', { CodeBlock.of('build') } as OperationCodegen, Weights.STEP,
-                false, [new PortBinding(new Port('y', STRING, Nullability.NON_NULL), child)],
+                false, [new PortBinding(Port.subTarget('y', STRING, Nullability.NON_NULL), child)],
                 new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(op).get())
         def ctx = context(graph, 'x', zoneInput())
@@ -313,7 +316,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         graph.apply(new AddOperation('format', { CodeBlock.of('c') } as OperationCodegen, Weights.STEP, false, [],
                 member, Optional.empty(), [zone] as Set, [], Optional.empty()))
         graph.apply(new AddOperation('build', { CodeBlock.of('b') } as OperationCodegen, Weights.STEP, false,
-                [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), member)],
+                [new PortBinding(Port.subTarget('x', STRING, Nullability.NON_NULL), member)],
                 new AddValue(inner.scope, inner.loc, STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [],
                 Optional.empty()))
         graph.markReturnRoot(graph.outputOf(owner).get())
@@ -333,7 +336,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def graph = new MapperGraph()
         landOp(graph, 'assign', Weights.STEP, [] as Set)
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
 
         when:
         stage.run(ctx)
@@ -345,7 +348,72 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         ctx.diagnostics.empty
     }
 
-    def 'nothing is checked when the context has no graph'() {
+    def 'an option that only a rejected assembly uses for the same target is diagnosed'() {
+        def graph = new MapperGraph()
+        def zone = zoneInput()
+        def out = new AddValue(scope, root(), STRING, Nullability.NON_NULL)
+        // the rejected assembly lands first, so a search that ignores the plan would find it
+        land(graph, 'rejected', 5, [subTarget('x', INTEGER)], out)
+        def chosen = land(graph, 'chosen', 1, [subTarget('x', STRING)], out)
+        land(graph, 'uses the zone', 1, [], member('x', INTEGER), [zone])
+        land(graph, 'ignores the zone', 1, [], member('x', STRING))
+        graph.markReturnRoot(graph.outputOf(chosen).get())
+        def ctx = context(graph, 'x', zone)
+
+        when:
+        stage.run(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ["'zone' has no effect on 'x': no production in the winning plan consumed it"]
+    }
+
+    def 'targetValue is the value that the plan uses for the member "#path"'() {
+        def graph = new MapperGraph()
+        def out = new AddValue(scope, root(), STRING, Nullability.NON_NULL)
+        // the plan converts the assembled value to the return value, and the port of the conversion is no member
+        def converted = new AddValue(scope, root(), INTEGER, Nullability.NON_NULL)
+        def convert = land(graph, 'convert', 1, [new PortBinding(new Port('in', INTEGER, Nullability.NON_NULL), converted)], out)
+        land(graph, 'build', 1, [subTarget('x', STRING)], converted)
+        land(graph, 'x', 1, [], member('x', STRING))
+        graph.markReturnRoot(graph.outputOf(convert).get())
+
+        when:
+        def target = stage.targetValue(graph, ExtractedPlan.extract(graph), scope, path)
+
+        then:
+        0 * _
+
+        expect:
+        target.map { it.loc.segment() + it.type } == Optional.ofNullable(expected)
+
+        where:
+        path   | expected
+        ''     | 'tgt[]java.lang.String'
+        'x'    | 'tgt[x]java.lang.String'
+        'in'   | null
+        'x.in' | null
+    }
+
+    def 'an input at a different target is not the same target'() {
+        def graph = new MapperGraph()
+        def target = graph.apply(member('x', STRING))
+        def others = [member('y', STRING), new AddValue(new HarnessScope('other'), target.loc, STRING, Nullability.NON_NULL)]
+
+        when:
+        def same = others.collect { stage.isSameTarget(target, graph.apply(it)) }
+
+        then:
+        0 * _
+
+        expect:
+        same == [false, false]
+        stage.isSameTarget(target, graph.apply(member('x', INTEGER)))
+    }
+
+    def 'nothing is checked when the context has no plan'() {
         def ctx = new MapperContext(mapperType)
         ctx.methodDirectives = [new MethodDirectives(method, [], ['': [zoneInput()]], [], [:])]
 
@@ -363,6 +431,20 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         def op = graph.apply(new AddOperation(label, { CodeBlock.of('x') } as OperationCodegen, weight, false, [],
                 new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), consumed, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(op).get())
+    }
+
+    private Operation land(final MapperGraph graph, final String label, final int weight, final List<PortBinding> ports,
+            final AddValue output, final List<DirectiveInput> consumed = []) {
+        graph.apply(new AddOperation(label, { CodeBlock.of('x') } as OperationCodegen, weight, false, ports, output,
+                Optional.empty(), consumed as Set, [], Optional.empty()))
+    }
+
+    private AddValue member(final String name, final TypeMirror type) {
+        new AddValue(scope, new TargetLocation(new TargetPath([name])), type, Nullability.NON_NULL)
+    }
+
+    private PortBinding subTarget(final String name, final TypeMirror type) {
+        new PortBinding(Port.subTarget(name, type, Nullability.NON_NULL), member(name, type))
     }
 
     private DirectiveInput zoneInput(final String zone = 'Europe/Berlin') {
@@ -383,7 +465,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
 
     private MapperContext context(final MapperGraph graph, final String targetPath, final DirectiveInput input) {
         def ctx = new MapperContext(mapperType)
-        ctx.graph = graph
+        ctx.plan = ExtractedPlan.extract(graph)
         def bind = new Bind(targetPath.empty ? [] : targetPath.split('\\.').toList(), [], Subjects.none())
         ctx.methodDirectives = [new MethodDirectives(method, [bind], [(targetPath): [input]], [], [:])]
         ctx

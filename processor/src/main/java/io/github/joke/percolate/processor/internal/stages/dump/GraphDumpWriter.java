@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.graph.Dep;
 import io.github.joke.percolate.processor.internal.graph.DotRenderer;
+import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
 import io.github.joke.percolate.processor.internal.graph.GraphVertex;
 import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.MethodScope;
@@ -23,10 +24,10 @@ import org.jgrapht.Graph;
 import org.jgrapht.graph.DirectedMultigraph;
 
 import static io.github.joke.percolate.processor.Diagnostic.warning;
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Comparator.comparing;
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -65,15 +66,16 @@ public final class GraphDumpWriter {
             final Predicate<GraphVertex> include,
             final boolean dimUnreachable,
             final boolean withRefusals) {
-        final var graph = ctx.getGraph();
-        if (graph == null || skipDump(graph, ctx)) {
+        final var plan = ctx.getPlan();
+        if (plan == null || skipDump(plan, ctx)) {
             return;
         }
         // var cannot infer a conditional whose branches are a method call and a lambda.
         @SuppressWarnings("PMD.UseVarForLocalVariables")
-        final Predicate<GraphVertex> dimmed = dimUnreachable ? dimmedByCost(graph) : vertex -> false;
+        final Predicate<GraphVertex> dimmed = dimUnreachable ? not(plan::reachable) : vertex -> false;
         final var mapperType = ctx.getMapperType();
         final var fqn = mapperType.getQualifiedName().toString();
+        final var graph = plan.getGraph();
         final var infixes = infixes(orderedScopes(graph, include));
         infixes.forEach((scope, infix) -> writeScope(
                 renderScope(graph, include, dimmed, scope, withRefusals),
@@ -87,14 +89,8 @@ public final class GraphDumpWriter {
     // re-runs every deferral round, so dump only on the round the mapper realises (empty outcome) — otherwise
     // a deferred-then-realised mapper would write each .dot twice.
     @VisibleForTesting
-    boolean skipDump(final MapperGraph graph, final MapperContext ctx) {
-        return !processorOptions.isDebugGraphs() || graph.vertexCount() == 0 || ctx.hasErrors();
-    }
-
-    @VisibleForTesting
-    Predicate<GraphVertex> dimmedByCost(final MapperGraph graph) {
-        final var plan = extract(graph);
-        return vertex -> !plan.reachable(vertex);
+    boolean skipDump(final ExtractedPlan plan, final MapperContext ctx) {
+        return !processorOptions.isDebugGraphs() || plan.getGraph().vertexCount() == 0 || ctx.hasErrors();
     }
 
     // The scope's slice, rendered to DOT — refusals drawn as negative space when withRefusals is set.

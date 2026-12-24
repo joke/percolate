@@ -63,8 +63,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type() >> valueType
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.type >> valueType
+        1 * value.nullness >> Nullability.NON_NULL
         1 * strategy.expand({ demand ->
             verifyAll(demand) {
                 targetType() == valueType
@@ -100,8 +100,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type() >> valueType
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.type >> valueType
+        1 * value.nullness >> Nullability.NON_NULL
         1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec0))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")
@@ -128,8 +128,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type() >> valueType
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.type >> valueType
+        1 * value.nullness >> Nullability.NON_NULL
         1 * strategy.expand({ demand ->
             verifyAll(demand) {
                 directive().present
@@ -159,8 +159,8 @@ class TargetProducerSpec extends Specification {
         1 * value.scope >> scope
         1 * scope.bindingScope() >> scope
         1 * value.loc >> loc
-        1 * value.type() >> valueType
-        1 * value.nullness() >> Nullability.NON_NULL
+        1 * value.type >> valueType
+        1 * value.nullness >> Nullability.NON_NULL
         1 * strategy.expand({ it.targetType() == valueType }, resolveCtx) >> Stream.of(Offer.of(spec))
         1 * sourceCandidates.declaredSource(value, pinned) >> Optional.empty()
         1 * targetNames.declaredTarget(value) >> Optional.of("the target 'address'")

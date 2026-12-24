@@ -31,7 +31,6 @@ import javax.lang.model.SourceVersion;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -57,12 +56,12 @@ public final class BuildMethodBodies {
     @VisibleForTesting
     MethodBodies build(final MapperContext ctx) {
         final var shape = ctx.getShape();
-        final var graph = ctx.getGraph();
+        final var plan = ctx.getPlan();
         final var resolveCtx = ctx.getResolveCtx();
-        if (shape == null || graph == null || resolveCtx == null) {
+        if (shape == null || plan == null || resolveCtx == null) {
             return new MethodBodies(List.of(), List.of(), List.of());
         }
-        final var plan = extract(graph);
+        final var graph = plan.getGraph();
         final var memberPlan = memberPlanFactory.forMapper(graph, plan, ctx);
         final var bodies = shape.getAbstractMethods().stream()
                 .map(method -> renderMethod(graph, plan, memberPlan, method, resolveCtx))
@@ -302,8 +301,7 @@ public final class BuildMethodBodies {
         // The declared type of a hoisted local, rendered through the injected TypeNameRenderer.
         @VisibleForTesting
         TypeName localType(final Value value) {
-            return typeNameRenderer.render(value.getType()
-                    .orElseThrow(() -> new IllegalStateException("hoisted Value has no type: " + value.id())));
+            return typeNameRenderer.render(value.getType());
         }
 
         // The hoisted Values of root's scope in dependency (post-order) order, so each local precedes its first

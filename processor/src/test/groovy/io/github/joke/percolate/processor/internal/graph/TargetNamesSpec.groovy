@@ -121,7 +121,7 @@ class TargetNamesSpec extends Specification {
     }
 
     private AddValue add(final Value value) {
-        new AddValue(value.scope, value.loc, value.type(), value.nullness())
+        new AddValue(value.scope, value.loc, value.type, value.nullness)
     }
 
     private void consume(final Value output, final Port port, final Value source) {

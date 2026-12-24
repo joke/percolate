@@ -22,7 +22,6 @@ import org.jgrapht.graph.DefaultDirectedGraph;
 import org.jgrapht.graph.DefaultEdge;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.processor.internal.graph.ExtractedPlan.extract;
 import static io.github.joke.percolate.processor.internal.graph.Location.Role.ACCESS;
 import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static io.github.joke.percolate.spi.Port.Selector.BY_NAME;
@@ -40,11 +39,11 @@ public final class ValidateMethodCyclesStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        final var graph = ctx.getGraph();
-        if (graph == null || ctx.hasErrors()) {
+        final var plan = ctx.getPlan();
+        if (plan == null || ctx.hasErrors()) {
             return;
         }
-        new KosarajuStrongConnectivityInspector<>(endlessCalls(graph, extract(graph)))
+        new KosarajuStrongConnectivityInspector<>(endlessCalls(plan.getGraph(), plan))
                 .stronglyConnectedSets().stream()
                         .filter(methods -> methods.size() > 1)
                         .forEach(methods -> ctx.report(error(none(), message(methods))));
@@ -63,20 +62,12 @@ public final class ValidateMethodCyclesStage implements Stage {
         final var calls = new DefaultDirectedGraph<Scope, DefaultEdge>(DefaultEdge.class);
         graph.returnRoots().map(Value::getScope).forEach(calls::addVertex);
         graph.operations()
-                .filter(operation -> isChosen(graph, plan, operation))
+                .filter(plan::contains)
                 .filter(operation -> !readsPart(graph, plan, operation))
                 .forEach(operation -> calledMethod(operation)
                         .filter(calls::containsVertex)
                         .ifPresent(callee -> calls.addEdge(methodScope(operation.getScope()), callee)));
         return calls;
-    }
-
-    @VisibleForTesting
-    boolean isChosen(final MapperGraph graph, final ExtractedPlan plan, final Operation operation) {
-        return graph.outputOf(operation)
-                .flatMap(plan::chosenProducer)
-                .filter(operation::equals)
-                .isPresent();
     }
 
     // The scope of the mapper method that operation calls. Only a generated method has one in the graph.

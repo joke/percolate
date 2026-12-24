@@ -119,7 +119,6 @@ final class HoistPlanFactory {
             final Set<Operation> ops,
             final Set<Value> seen) {
         ops.add(producer);
-        graph.portSourcesOf(producer).forEach(source -> collectOps(graph, plan, source, ops, seen));
-        producer.getChildScope().ifPresent(child -> collectOps(graph, plan, child.getReturnRoot(), ops, seen));
+        graph.inputsOf(producer).forEach(input -> collectOps(graph, plan, input, ops, seen));
     }
 }

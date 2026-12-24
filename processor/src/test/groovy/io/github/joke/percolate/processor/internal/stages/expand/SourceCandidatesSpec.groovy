@@ -143,7 +143,7 @@ class SourceCandidatesSpec extends Specification {
         expect:
         chosen.loc instanceof SourceLocation
         chosen.loc.role() == Location.Role.LEAF
-        chosen.type.get().is(personType)
+        chosen.type.is(personType)
     }
 
     def 'matchingSource returns null for an implicit source of a different type, and adds no value for it'() {
@@ -279,7 +279,7 @@ class SourceCandidatesSpec extends Specification {
 
         expect:
         bound.loc == leaf('order')
-        bound.type.get().is(personType)
+        bound.type.is(personType)
     }
 
     def 'byNameSource returns null when no declaration matches the name anywhere in the ancestor chain'() {

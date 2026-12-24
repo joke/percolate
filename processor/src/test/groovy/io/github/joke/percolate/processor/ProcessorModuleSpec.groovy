@@ -9,6 +9,7 @@ import io.github.joke.percolate.processor.internal.stages.dump.DumpFullGraphStag
 import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage
 import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage
+import io.github.joke.percolate.processor.internal.stages.expand.ExtractPlanStage
 import io.github.joke.percolate.processor.internal.stages.generate.GenerateStage
 import io.github.joke.percolate.processor.internal.stages.generate.component.CdiComponentModel
 import io.github.joke.percolate.processor.internal.stages.generate.component.DefaultComponentModel
@@ -193,12 +194,13 @@ class ProcessorModuleSpec extends Specification {
         stages == [abstractMethods, mappings, usedTypes, callableMethods]
     }
 
-    def 'stages threads the discover stages, then validation, expansion, realisation, dumps and generation in order'() {
+    def 'stages threads the discover stages, then validation, expansion, the plan, realisation, dumps and generation in order'() {
         Stage discoverA = Mock()
         Stage discoverB = Mock()
         ValidateNoDuplicateTargetsStage noDuplicateTargets = Mock()
         ValidateSourceParametersStage sourceParameters = Mock()
         ExpandStage expand = Mock()
+        ExtractPlanStage extractPlan = Mock()
         DumpFullGraphStage dumpFullGraph = Mock()
         DumpTransformsStage dumpTransforms = Mock()
         DumpPlanStage dumpPlan = Mock()
@@ -210,7 +212,7 @@ class ProcessorModuleSpec extends Specification {
 
         when:
         def stages = ProcessorModule.stages(
-                [discoverA, discoverB], noDuplicateTargets, sourceParameters, expand,
+                [discoverA, discoverB], noDuplicateTargets, sourceParameters, expand, extractPlan,
                 dumpFullGraph, dumpTransforms, dumpPlan, optionConsumption,
                 realisation, ambiguity, methodCycles, generate)
 
@@ -221,7 +223,7 @@ class ProcessorModuleSpec extends Specification {
         stages == [
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
-                expand,
+                expand, extractPlan,
                 optionConsumption, realisation, ambiguity, methodCycles,
                 dumpFullGraph, dumpTransforms, dumpPlan,
                 generate

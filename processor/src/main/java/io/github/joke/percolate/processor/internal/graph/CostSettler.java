@@ -9,7 +9,6 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.Set;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -19,7 +18,6 @@ import static io.github.joke.percolate.processor.internal.graph.Cost.finite;
 import static io.github.joke.percolate.processor.internal.graph.Location.Role.LEAF;
 import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Stream.concat;
 
 // Finds the cheapest cost and the cheapest producer of each Value (design D7 of change select-by-cost-only), with
 // the algorithm of Dijkstra for operations with more than one input (Knuth, 1977). It starts at the leaves and at the
@@ -65,23 +63,17 @@ final class CostSettler {
     // Whether operation has no cost yet, but each of its inputs has.
     @VisibleForTesting
     boolean isReady(final Operation operation) {
-        return !operationCost.containsKey(operation) && inputsOf(operation).allMatch(valueCost::containsKey);
+        return !operationCost.containsKey(operation)
+                && graph.inputsOf(operation).allMatch(valueCost::containsKey);
     }
 
     // An operation that uses one value two times pays for it two times.
     @VisibleForTesting
     void offer(final Operation operation) {
         final var own = finite(operation.isPartial() ? 1 : 0, operation.getWeight(), operation.origin());
-        final var cost = inputsOf(operation).map(this::costOf).reduce(own, Cost::plus);
+        final var cost = graph.inputsOf(operation).map(this::costOf).reduce(own, Cost::plus);
         operationCost.put(operation, cost);
         graph.outputOf(operation).ifPresent(output -> open.add(new Route(output, cost, Optional.of(operation))));
-    }
-
-    // The values that operation needs: its port sources, and the result of its child scope.
-    @VisibleForTesting
-    Stream<Value> inputsOf(final Operation operation) {
-        return concat(
-                graph.portSourcesOf(operation), operation.getChildScope().map(ChildScope::getReturnRoot).stream());
     }
 
     @VisibleForTesting
@@ -113,11 +105,11 @@ final class CostSettler {
     Set<Value> valuesBehind(final Operation operation) {
         final var behind = new HashSet<Value>();
         final var next = new ArrayDeque<Value>();
-        inputsOf(operation).forEach(next::add);
+        graph.inputsOf(operation).forEach(next::add);
         while (!next.isEmpty()) {
             final var value = next.remove();
             if (behind.add(value)) {
-                producerOf(value).ifPresent(producer -> inputsOf(producer).forEach(next::add));
+                producerOf(value).ifPresent(producer -> graph.inputsOf(producer).forEach(next::add));
             }
         }
         return behind;

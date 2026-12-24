@@ -13,6 +13,7 @@ import lombok.Getter;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.System.identityHashCode;
+import static lombok.AccessLevel.NONE;
 
 // A single production (constructor call, accessor, conversion, container operation, constant): the AND-kind
 // vertex of the bipartite graph — it is usable only when every port of its ordered Port signature is fed. The
@@ -39,6 +40,9 @@ public final class Operation implements GraphVertex {
     private final List<MemberRequest> memberRequests;
     private final Optional<MethodCandidate> callTarget;
 
+    @Getter(NONE)
+    private final String identifier;
+
     @SuppressWarnings("PMD.ExcessiveParameterList")
     Operation(
             final int seq,
@@ -59,6 +63,7 @@ public final class Operation implements GraphVertex {
         this.partial = partial;
         this.ports = List.copyOf(ports);
         this.scope = scope;
+        this.identifier = scope.encode() + "::op" + seq + "::" + label;
         this.childScope = ownsChildScope ? Optional.of(new ChildScope(this, scope)) : Optional.empty();
         this.consumed = Set.copyOf(consumed);
         this.memberRequests = List.copyOf(memberRequests);
@@ -78,7 +83,7 @@ public final class Operation implements GraphVertex {
 
     @Override
     public String id() {
-        return scope.encode() + "::op" + seq + "::" + label;
+        return identifier;
     }
 
     @Override

@@ -5,10 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.ToString;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.joining;
+import static lombok.AccessLevel.PRIVATE;
 
 // A method scope's identity is its .method alone (design D5 of change decouple-engine-from-strategy-semantics)
 // — two instances for the same method are the same scope regardless of which InputDecls they were built with,
@@ -24,6 +27,11 @@ public class MethodScope implements Scope {
     @ToString.Exclude
     List<InputDecl> declarations;
 
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(value = PRIVATE, lazy = true)
+    String encoded = signature();
+
     // A map-key-only scope carrying no input declarations; never call .inputDecls() on this instance.
     public MethodScope(final ResolvedMethod method) {
         this(method, List.of());
@@ -37,6 +45,11 @@ public class MethodScope implements Scope {
 
     @Override
     public String encode() {
+        return getEncoded();
+    }
+
+    @VisibleForTesting
+    String signature() {
         final var name = method.getMethod().getSimpleName().toString();
         final var paramTypes =
                 method.getParameterTypes().stream().map(Object::toString).collect(joining(","));

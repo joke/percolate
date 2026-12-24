@@ -10,7 +10,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jgrapht.Graph;
-import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
@@ -35,7 +34,6 @@ public final class DotRenderer {
     private static final String LABEL = "label";
     private static final String STYLE = "style";
     private static final String FILL = "fillcolor";
-    private static final String UNKNOWN_TYPE = "?";
     private static final String SOURCE_FILL = "#CFE8FF";
     private static final String TARGET_FILL = "#D7F0D0";
     private static final String ELEMENT_FILL = "#FFE0B3";
@@ -154,10 +152,7 @@ public final class DotRenderer {
 
     @VisibleForTesting
     String valueLabel(final Value value) {
-        final var typeSegment = value.getType()
-                .map(type -> formatType(type, value.getNullness().orElse(null)))
-                .orElse(UNKNOWN_TYPE);
-        return value.getLoc().segment() + "\\n" + typeSegment;
+        return value.getLoc().segment() + "\\n" + formatType(value.getType(), value.getNullness());
     }
 
     // The type rendered with simple names and a JSpecify ?/! mark at the top (reference) level, read from the
@@ -166,7 +161,7 @@ public final class DotRenderer {
     // nullness for them and this renderer re-derives none of its own. Non-declared kinds (primitives, arrays,
     // wildcards) fall back to their text form, unmarked.
     @VisibleForTesting
-    String formatType(final TypeMirror type, final @Nullable Nullability topNullness) {
+    String formatType(final TypeMirror type, final Nullability topNullness) {
         if (type.getKind() != DECLARED) {
             return body(type);
         }
@@ -189,7 +184,7 @@ public final class DotRenderer {
     }
 
     @VisibleForTesting
-    String topMark(final @Nullable Nullability nullness) {
+    String topMark(final Nullability nullness) {
         if (nullness == NULLABLE) {
             return "?";
         }

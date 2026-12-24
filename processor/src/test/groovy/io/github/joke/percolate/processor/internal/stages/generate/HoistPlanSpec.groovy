@@ -180,12 +180,12 @@ class HoistPlanSpec extends Specification {
 
     private void operation(final Value out, final List<Value> portSources) {
         def ports = (0..<portSources.size()).collect { i ->
-            new PortBinding(new Port('p' + i, portSources[i].type.get(), portSources[i].nullness.get()), av(portSources[i]))
+            new PortBinding(new Port('p' + i, portSources[i].type, portSources[i].nullness), av(portSources[i]))
         }
         graph.apply(new AddOperation('op', OP, 1, false, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     private AddValue av(final Value value) {
-        new AddValue(value.scope, value.loc, value.type.get(), value.nullness.get())
+        new AddValue(value.scope, value.loc, value.type, value.nullness)
     }
 }
