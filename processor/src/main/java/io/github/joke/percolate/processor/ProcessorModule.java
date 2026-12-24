@@ -35,6 +35,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.annotation.processing.Filer;
 import javax.annotation.processing.Messager;
@@ -137,13 +138,16 @@ public final class ProcessorModule {
     @Singleton
     NullabilityAnnotations nullabilityAnnotations(final ProcessorOptions processorOptions) {
         final var defaults = jspecifyDefaults();
-        final var custom = processorOptions.getCustomNullableAnnotations();
-        if (custom.isEmpty()) {
-            return defaults;
-        }
-        final var merged =
-                concat(defaults.getNullableFqns().stream(), custom.stream()).collect(toUnmodifiableSet());
-        return new NullabilityAnnotations(merged, defaults.getMarkedFqns(), defaults.getUnmarkedFqns());
+        return new NullabilityAnnotations(
+                union(defaults.getNullableFqns(), processorOptions.getCustomNullableAnnotations()),
+                union(defaults.getNonNullFqns(), processorOptions.getCustomNonNullAnnotations()),
+                defaults.getMarkedFqns(),
+                defaults.getUnmarkedFqns());
+    }
+
+    @VisibleForTesting
+    Set<String> union(final Set<String> defaults, final Set<String> additional) {
+        return concat(defaults.stream(), additional.stream()).collect(toUnmodifiableSet());
     }
 
     @VisibleForTesting

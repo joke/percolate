@@ -81,6 +81,6 @@ class DeclaredTargetSpec extends Specification {
     }
 
     private ProcessorOptions options() {
-        ProcessorOptions.builder().customNullableAnnotations([] as Set).raw([:]).build()
+        ProcessorOptions.builder().customNullableAnnotations([] as Set).customNonNullAnnotations([] as Set).raw([:]).build()
     }
 }

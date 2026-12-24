@@ -135,11 +135,16 @@ class ProcessorModuleSpec extends Specification {
         0 * _
 
         expect:
-        annotations.nullableFqns == ['org.jspecify.annotations.Nullable'] as Set
+        verifyAll(annotations) {
+            nullableFqns == ['org.jspecify.annotations.Nullable'] as Set
+            nonNullFqns == ['org.jspecify.annotations.NonNull'] as Set
+            markedFqns == ['org.jspecify.annotations.NullMarked'] as Set
+            unmarkedFqns == ['org.jspecify.annotations.NullUnmarked'] as Set
+        }
     }
 
-    def 'nullabilityAnnotations merges the custom nullable FQNs onto the defaults, keeping the marked/unmarked sets'() {
-        def options = defaultOptions(['com.example.Nullable'] as Set)
+    def 'nullabilityAnnotations merges the additional annotations onto the defaults, keeping the marks'() {
+        def options = defaultOptions(['com.example.Nullable'] as Set, ['com.example.NonNull'] as Set)
 
         when:
         def annotations = module.nullabilityAnnotations(options)
@@ -148,9 +153,12 @@ class ProcessorModuleSpec extends Specification {
         0 * _
 
         expect:
-        annotations.nullableFqns == ['org.jspecify.annotations.Nullable', 'com.example.Nullable'] as Set
-        annotations.markedFqns == ['org.jspecify.annotations.NullMarked'] as Set
-        annotations.unmarkedFqns == ['org.jspecify.annotations.NullUnmarked'] as Set
+        verifyAll(annotations) {
+            nullableFqns == ['org.jspecify.annotations.Nullable', 'com.example.Nullable'] as Set
+            nonNullFqns == ['org.jspecify.annotations.NonNull', 'com.example.NonNull'] as Set
+            markedFqns == ['org.jspecify.annotations.NullMarked'] as Set
+            unmarkedFqns == ['org.jspecify.annotations.NullUnmarked'] as Set
+        }
     }
 
     def 'nullabilityResolver returns the injected jspecify resolver'() {
@@ -355,10 +363,12 @@ class ProcessorModuleSpec extends Specification {
         }
     }
 
-    private static ProcessorOptions defaultOptions(customNullableAnnotations = [] as Set) {
+    private static ProcessorOptions defaultOptions(
+            customNullableAnnotations = [] as Set, customNonNullAnnotations = [] as Set) {
         ProcessorOptions.builder()
                 .debugGraphs(false)
                 .customNullableAnnotations(customNullableAnnotations)
+                .customNonNullAnnotations(customNonNullAnnotations)
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

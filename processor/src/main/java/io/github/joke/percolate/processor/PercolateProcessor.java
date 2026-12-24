@@ -23,6 +23,7 @@ import static io.github.joke.percolate.processor.ProcessorOptions.HELPERS_VISIBI
 import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.LOCALS_VAR;
 import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.NONNULL_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOTATIONS;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
@@ -56,6 +57,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
         return Set.of(
                 DEBUG_GRAPHS,
                 NULLABLE_ANNOTATIONS,
+                NONNULL_ANNOTATIONS,
                 LOCALS_FINAL,
                 LOCALS_VAR,
                 PARAMETERS_FINAL,

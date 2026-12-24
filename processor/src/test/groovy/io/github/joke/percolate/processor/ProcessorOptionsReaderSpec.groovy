@@ -10,7 +10,7 @@ class ProcessorOptionsReaderSpec extends Specification {
 
     ProcessorOptionsReader reader = new ProcessorOptionsReader()
 
-    def 'absent percolate.nullable.annotations yields empty set'() {
+    def 'absent percolate.nullness.annotations.nullable yields empty set'() {
         when:
         def options = reader.from([:])
 
@@ -24,7 +24,7 @@ class ProcessorOptionsReaderSpec extends Specification {
     def 'single FQN parses to singleton set'() {
         when:
         def options = reader.from([
-                'percolate.nullable.annotations': 'com.example.Nullable'
+                'percolate.nullness.annotations.nullable': 'com.example.Nullable'
         ])
 
         then:
@@ -37,7 +37,7 @@ class ProcessorOptionsReaderSpec extends Specification {
     def 'comma-separated FQNs yield each entry'() {
         when:
         def options = reader.from([
-                'percolate.nullable.annotations': 'com.example.Nullable,org.foo.Optional'
+                'percolate.nullness.annotations.nullable': 'com.example.Nullable,org.foo.Optional'
         ])
 
         then:
@@ -49,7 +49,7 @@ class ProcessorOptionsReaderSpec extends Specification {
 
     def 'empty value yields empty set'() {
         when:
-        def options = reader.from(['percolate.nullable.annotations': ''])
+        def options = reader.from(['percolate.nullness.annotations.nullable': ''])
 
         then:
         0 * _
@@ -60,7 +60,7 @@ class ProcessorOptionsReaderSpec extends Specification {
 
     def 'blank entries between and after commas are dropped'() {
         when:
-        def options = reader.from(['percolate.nullable.annotations': 'a,,b,'])
+        def options = reader.from(['percolate.nullness.annotations.nullable': 'a,,b,'])
 
         then:
         0 * _
@@ -74,6 +74,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
                 .customNullableAnnotations(input)
+                .customNonNullAnnotations([] as Set)
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)
@@ -311,28 +312,32 @@ class ProcessorOptionsReaderSpec extends Specification {
         supported == SourceVersion.latestSupported()
     }
 
-    def 'nullableAnnotations drops empty segments so a trailing comma is harmless'() {
-        when:
-        def annotations = reader.nullableAnnotations(['percolate.nullable.annotations': 'a,,b,'])
-
-        then:
-        0 * _
-
+    def 'annotations of #values is #expected'() {
         expect:
-        annotations == ['a', 'b'] as Set
+        reader.annotations(values, 'key') == expected as Set
+
+        where:
+        values                            || expected
+        [:]                               || []
+        ['key': '']                       || []
+        ['key': null]                     || []
+        ['key': 'com.example.A']          || ['com.example.A']
+        ['key': 'com.example.A,org.B']    || ['com.example.A', 'org.B']
+        ['key': 'a,,b,']                  || ['a', 'b']
     }
 
-    def 'nullableAnnotations is empty when the option is absent or blank'() {
+    def 'the additional non-null annotations are read from their own option'() {
         when:
-        def absent = reader.nullableAnnotations([:])
-        def blank = reader.nullableAnnotations(['percolate.nullable.annotations': ''])
+        def options = reader.from([
+                'percolate.nullness.annotations.nonnull': 'com.example.NonNull,org.foo.NotNull'
+        ])
 
         then:
         0 * _
 
         expect:
-        absent.empty
-        blank.empty
+        options.customNonNullAnnotations == ['com.example.NonNull', 'org.foo.NotNull'] as Set
+        options.customNullableAnnotations == [] as Set
     }
 
     def 'flag is true only for the literal true, case-insensitively'() {
