@@ -11,6 +11,7 @@ import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddOperation
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScope
+import io.github.joke.percolate.processor.internal.graph.ChildScopeDecl
 import io.github.joke.percolate.processor.internal.graph.ElementLocation
 import io.github.joke.percolate.processor.internal.graph.ExtractedPlan
 import io.github.joke.percolate.processor.internal.graph.InputDecl
@@ -18,12 +19,15 @@ import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.MethodScope
 import io.github.joke.percolate.processor.internal.graph.Operation
+import io.github.joke.percolate.processor.internal.graph.PortBinding
+import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.TargetLocation
 import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.model.MapperShape
 import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
 import io.github.joke.percolate.spi.IncomingValues
@@ -123,14 +127,97 @@ class BuildMethodBodiesSpec extends Specification {
         result.members.empty
     }
 
+    // Two operations of one plan that map the same element share its scope, but each one renders its own lambda. Both
+    // lambdas read the same local of that scope, thus each one must declare it with a name of its own.
+    def 'two chosen operations that use one element scope render two lambdas, each with its own variables'() {
+        def graph = new MapperGraph()
+        def element = FakeType.declared('Person')
+        def scope = new MethodScope(method)
+        def list = value(scope, new SourceLocation(AccessPath.of('in')), FakeType.declared('List'))
+        def names = value(scope, step(), FakeType.declared('Names'))
+        def views = value(scope, step(), FakeType.declared('Views'))
+        def pair = value(scope, new TargetLocation(TargetPath.of('')), FakeType.declared('Pair'))
+        def operations = [
+                mapping(graph, 'names', list, names, element, FakeType.declared('Name')),
+                mapping(graph, 'views', list, views, element, FakeType.declared('View'))]
+        def results = operations.collect { graph.elementResultOf(it).get() }
+        def person = value(results[0].scope, new ElementLocation(), element)
+        def id = value(results[0].scope, new SourceLocation(new AccessPath(['person', 'id'])), FakeType.declared('Id'))
+        operation(graph, 'id', [person], id) { "${it[0]}.id()" }
+        operation(graph, 'name', [id, id], asDelta(results[0])) { "new Name(${it.join(', ')})" }
+        operation(graph, 'view', [id, id], asDelta(results[1])) { "new View(${it.join(', ')})" }
+        operation(graph, 'pair', [names, views], pair) { "new Pair(${it.join(', ')})" }
+        graph.markReturnRoot(graph.apply(pair))
+        def ctx = new MapperContext(Mock(TypeElement))
+        ctx.shape = new MapperShape(Mock(TypeElement), [method])
+        ctx.plan = ExtractedPlan.extract(graph)
+        ctx.resolveCtx = resolveCtx
+
+        when:
+        def result = engine(true).build(ctx)
+
+        then:
+        0 * _
+
+        expect:
+        results[0].scope.is(results[1].scope)
+        result.bodies[0].body.toString() == '''\
+            var value = in.names(person -> {
+              var id = person.id();
+              return new Name(id, id);
+            });
+            var value_ = in.views(person_ -> {
+              var id_ = person_.id();
+              return new View(id_, id_);
+            });
+            return new Pair(value, value_);
+            '''.stripIndent()
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------
 
-    private BuildMethodBodies engine() {
+    private static TargetLocation step() {
+        new TargetLocation(TargetPath.of('')).asStep()
+    }
+
+    private static AddValue value(final Scope scope, final Location location, final TypeMirror type) {
+        new AddValue(scope, location, type, Nullability.NON_NULL)
+    }
+
+    private static AddValue asDelta(final Value value) {
+        new AddValue(value.scope, value.loc, value.type, value.nullness)
+    }
+
+    private static Operation mapping(
+            final MapperGraph graph, final String name, final AddValue source, final AddValue output,
+            final TypeMirror element, final TypeMirror result) {
+        def codegen = { operand, var, body -> CodeBlock.of('$L.$L($N -> $L)', operand, name, var, body) } as ScopeCodegen
+        def child = new ChildScopeDecl(element, Nullability.NON_NULL, result, Nullability.NON_NULL, false)
+        graph.apply(new AddOperation(name, codegen, 1, false, [port('source', source)], output,
+                Optional.of(child), [] as Set, [], Optional.empty()))
+    }
+
+    private static Operation operation(
+            final MapperGraph graph, final String name, final List<AddValue> sources, final AddValue output,
+            final Closure<String> render) {
+        def ports = sources.withIndex().collect { source, index -> port("p$index", source) }
+        def codegen = { IncomingValues inputs ->
+            CodeBlock.of('$L', render(sources.indices.collect { inputs.byGroupPosition(it).toString() }))
+        } as OperationCodegen
+        graph.apply(new AddOperation(name, codegen, 1, false, ports, output, Optional.empty(), [] as Set, [],
+                Optional.empty()))
+    }
+
+    private static PortBinding port(final String name, final AddValue source) {
+        new PortBinding(new Port(name, source.type, Nullability.NON_NULL), source)
+    }
+
+    private static BuildMethodBodies engine(final boolean localsVar = false) {
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
                 .customNullableAnnotations([] as Set)
                 .localsFinal(false)
-                .localsVar(false)
+                .localsVar(localsVar)
                 .parametersFinal(false)
                 .methodsFinal(false)
                 .classesFinal(false)
