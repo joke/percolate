@@ -2,16 +2,19 @@ package io.github.joke.percolate.processor.nullability;
 
 import io.github.joke.percolate.spi.Nullability;
 import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import javax.lang.model.AnnotatedConstruct;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
-import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -20,72 +23,83 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Nullability.UNKNOWN;
 
+// The one reader of nullness. The first rule with an answer decides (design D3 of change
+// align-nullness-with-jspecify): a primitive type, the annotations of the declaration, the annotations of the type
+// argument that replaces a type variable, and then the nearest mark. Contradictory annotations at one place give no
+// answer at this place.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class JspecifyNullabilityResolver implements NullabilityResolver {
 
     private final NullabilityAnnotations annotations;
-    private final Elements elements;
 
     @Override
     public Nullability resolve(final TypeMirror type, final Element scope) {
-        // Neither type is enough for a member of a generic base type (design D4 of change resolve-generic-signatures):
-        // `@Nullable T` annotates only the declared type, a `@Nullable` type argument only the resolved one.
-        if (isNullablePosition(type, scope)) {
-            return NULLABLE;
+        if (isNeverNull(type)) {
+            return NON_NULL;
         }
-        final var fromEnclosing = markedNullabilityOfEnclosing(scope);
-        if (fromEnclosing != null) {
-            return fromEnclosing;
-        }
-        final var fromPackage = markedNullabilityOfPackage(scope);
-        return fromPackage != null ? fromPackage : UNKNOWN;
+        final var annotated = annotatedPlaces(type, scope).stream().map(this::annotatedNullness);
+        final var marked = enclosing(scope).map(this::markedNullness);
+        return Stream.concat(annotated, marked)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(UNKNOWN);
     }
 
     @VisibleForTesting
-    boolean isNullablePosition(final TypeMirror type, final Element scope) {
-        return isNullable(type) || declaredType(scope).filter(this::isNullable).isPresent();
+    boolean isNeverNull(final TypeMirror type) {
+        final var kind = type.getKind();
+        return kind.isPrimitive() || kind == TypeKind.VOID;
     }
 
+    // The places where an annotation can describe the value, in order. The annotations of one place count together. A
+    // member annotation is equal to the same annotation on the member's type. Only a type variable separates the
+    // declaration from the type argument, so `@NonNull T` wins over a `@Nullable` type argument.
     @VisibleForTesting
-    boolean isNullable(final TypeMirror type) {
-        return hasAny(type, annotations.getNullableFqns());
+    List<List<AnnotatedConstruct>> annotatedPlaces(final TypeMirror type, final Element scope) {
+        final var written = writtenType(scope);
+        if (written.isEmpty()) {
+            return List.of(List.of(type));
+        }
+        final var declared = written.orElseThrow();
+        if (declared.getKind() == TypeKind.TYPEVAR) {
+            return List.of(List.of(declared, scope), List.of(type));
+        }
+        return List.of(List.of(declared, scope, type));
     }
 
     // The type as written at scope: a method's return type, or a parameter's or field's own type.
     @VisibleForTesting
-    Optional<TypeMirror> declaredType(final Element scope) {
+    Optional<TypeMirror> writtenType(final Element scope) {
         if (scope instanceof ExecutableElement) {
             return Optional.of(((ExecutableElement) scope).getReturnType());
         }
         return scope instanceof VariableElement ? Optional.of(scope.asType()) : Optional.empty();
     }
 
+    // scope and each element around it, out to the module.
     @VisibleForTesting
-    @Nullable
-    Nullability markedNullabilityOfEnclosing(final Element scope) {
-        for (var current = scope; current != null; current = current.getEnclosingElement()) {
-            final var marked = markedNullability(current);
-            if (marked != null) {
-                return marked;
-            }
-        }
-        return null;
+    Stream<Element> enclosing(final Element scope) {
+        return Stream.iterate(scope, Objects::nonNull, Element::getEnclosingElement);
     }
 
     @VisibleForTesting
-    @Nullable
-    Nullability markedNullabilityOfPackage(final Element scope) {
-        final var pkg = elements.getPackageOf(scope);
-        return pkg == null ? null : markedNullability(pkg);
+    Optional<Nullability> annotatedNullness(final List<AnnotatedConstruct> place) {
+        final var nullable = place.stream().anyMatch(construct -> hasAny(construct, annotations.getNullableFqns()));
+        final var nonNull = place.stream().anyMatch(construct -> hasAny(construct, annotations.getNonNullFqns()));
+        if (nullable == nonNull) {
+            return Optional.empty();
+        }
+        return Optional.of(nullable ? NULLABLE : NON_NULL);
     }
 
     @VisibleForTesting
-    @Nullable
-    Nullability markedNullability(final AnnotatedConstruct construct) {
-        if (hasAny(construct, annotations.getUnmarkedFqns())) {
-            return UNKNOWN;
+    Optional<Nullability> markedNullness(final Element element) {
+        final var marked = hasAny(element, annotations.getMarkedFqns());
+        final var unmarked = hasAny(element, annotations.getUnmarkedFqns());
+        if (marked == unmarked) {
+            return Optional.empty();
         }
-        return hasAny(construct, annotations.getMarkedFqns()) ? NON_NULL : null;
+        return Optional.of(marked ? NON_NULL : UNKNOWN);
     }
 
     @VisibleForTesting
