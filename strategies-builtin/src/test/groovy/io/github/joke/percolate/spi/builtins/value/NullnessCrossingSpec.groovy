@@ -75,7 +75,6 @@ class NullnessCrossingSpec extends Specification {
         where:
         targetNullness       | present
         Nullability.NON_NULL | true
-        Nullability.UNKNOWN  | true
         Nullability.NULLABLE | false
     }
 

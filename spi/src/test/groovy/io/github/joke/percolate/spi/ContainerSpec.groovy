@@ -476,7 +476,6 @@ class ContainerSpec extends Specification {
         where:
         nullness             | size
         Nullability.NON_NULL | 0
-        Nullability.UNKNOWN  | 1
         Nullability.NULLABLE | 1
     }
 

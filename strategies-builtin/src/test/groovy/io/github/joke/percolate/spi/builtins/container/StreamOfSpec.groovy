@@ -14,7 +14,6 @@ import javax.lang.model.type.TypeMirror
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL
 import static io.github.joke.percolate.spi.Nullability.NULLABLE
-import static io.github.joke.percolate.spi.Nullability.UNKNOWN
 
 /** {@link StreamOf}: one value becomes a Stream in one step. */
 @Tag('unit')
@@ -45,9 +44,9 @@ class StreamOfSpec extends Specification {
                 ['java.util.stream.Stream.of(x)', 'java.util.stream.Stream.ofNullable(x)']
     }
 
-    def 'offers only Stream.of for a #nullness source, so a nullable conversion result never makes an empty stream'() {
+    def 'offers only Stream.of for a non-null source, so a nullable conversion result never makes an empty stream'() {
         when:
-        def specs = streamOf.expand(demand(nullness), ctx)*.spec
+        def specs = streamOf.expand(demand(NON_NULL), ctx)*.spec
 
         then:
         1 * ctx.isStream(streamType) >> true
@@ -58,9 +57,6 @@ class StreamOfSpec extends Specification {
         expect:
         specs*.label == ['Stream.of']
         specs*.ports*.get(0)*.nullness == [NON_NULL]
-
-        where:
-        nullness << [NON_NULL, UNKNOWN]
     }
 
     def 'offers only Stream.ofNullable for a #nullness array, because Stream.of makes a stream of its elements'() {
@@ -80,7 +76,7 @@ class StreamOfSpec extends Specification {
         where:
         nullness | accepted
         NULLABLE | NULLABLE
-        UNKNOWN  | NON_NULL
+        NON_NULL | NON_NULL
     }
 
     def 'valueNullness is NON_NULL for a demand without a source'() {
@@ -92,23 +88,6 @@ class StreamOfSpec extends Specification {
 
         expect:
         nullness == NON_NULL
-    }
-
-    def 'elementNullness is #expected for a stream whose elements are #declared'() {
-        when:
-        def nullness = streamOf.elementNullness(elementType, Demands.withElementNullness(streamType, declared))
-
-        then:
-        0 * _
-
-        expect:
-        nullness == expected
-
-        where:
-        declared | expected
-        NULLABLE | NULLABLE
-        NON_NULL | NON_NULL
-        UNKNOWN  | NON_NULL
     }
 
     def 'offers nothing for a target that is not a Stream'() {

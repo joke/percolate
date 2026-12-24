@@ -46,7 +46,7 @@ public final class StreamOf implements ExpansionStrategy {
         if (ctx.isArray(element)) {
             return Stream.of(Offer.of(ofNullable));
         }
-        final var of = singleton("of", CONTAINER, element, elementNullness(element, demand), to);
+        final var of = singleton("of", CONTAINER, element, demand.elementNullness(element), to);
         return (sourceNullness == NULLABLE ? Stream.of(of, ofNullable) : Stream.of(of)).map(Offer::of);
     }
 
@@ -57,12 +57,6 @@ public final class StreamOf implements ExpansionStrategy {
                 .map(DeclaredSource::getNullness)
                 .filter(NULLABLE::equals)
                 .orElse(NON_NULL);
-    }
-
-    // A stream that permits null elements keeps a null value; each other stream must not get one.
-    @VisibleForTesting
-    Nullability elementNullness(final TypeMirror element, final ProduceDemand demand) {
-        return demand.elementNullness(element) == NULLABLE ? NULLABLE : NON_NULL;
     }
 
     @VisibleForTesting

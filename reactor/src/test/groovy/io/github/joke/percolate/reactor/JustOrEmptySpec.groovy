@@ -170,18 +170,17 @@ class JustOrEmptySpec extends Specification {
         rendered(specs[0]) == 'reactor.core.publisher.Mono.justOrEmpty(source).flux()\n'
     }
 
-    def 'a source that is not nullable is no offer for the form with a value: #nullness'() {
+    def 'a source that is not nullable is no offer for the form with a value'() {
         when:
-        def specs = new JustOrEmpty().fromNullable(Demands.withSource(to, elementType, nullness), 'x', ctx).toList()
+        def specs = new JustOrEmpty()
+                .fromNullable(Demands.withSource(to, elementType, Nullability.NON_NULL), 'x', ctx)
+                .toList()
 
         then:
         0 * _
 
         expect:
         specs.empty
-
-        where:
-        nullness << [Nullability.NON_NULL, Nullability.UNKNOWN]
     }
 
     def 'an Optional element is no offer for the form with a value, because Java selects the other overload'() {

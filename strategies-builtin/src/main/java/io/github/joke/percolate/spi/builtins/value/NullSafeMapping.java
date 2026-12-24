@@ -29,8 +29,7 @@ import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 // Optional.map
 // is for an Optional: the content converts the value that is present, and an absent value gives null.
 //
-// The source of the content is never null, so the content starts no second mapping of the same source. A target of
-// unknown nullness gets no offer: it would accept null where an empty container is possible.
+// The source of the content is never null, so the content starts no second mapping of the same source.
 //
 // The mapping of an Optional weighs slightly more than Optional.map alone, so a default is applied with orElse, and
 // slightly less than orElse(null) followed by a conversion, so the conversion runs only for a value that is present. If
