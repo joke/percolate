@@ -1,11 +1,14 @@
 package io.github.joke.percolate.reactorblocking;
 
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // Shared reactor FQNs, a concrete-type builder, and the deliberately high upward-crossing weight for the
 // blocking (async-to-sync) bridge strategies. Every blocking edge is weighted strictly above any non-blocking
@@ -25,9 +28,9 @@ class Blockings {
 
     // fqn<arg> as a concrete declared type, or empty when fqn is not on the compile classpath.
     @VisibleForTesting
-    static Optional<TypeMirror> declared(final ResolveCtx ctx, final String fqn, final TypeMirror arg) {
+    static Optional<TypeUse> declared(final ResolveCtx ctx, final String fqn, final TypeUse arg) {
         final var element = ctx.typeElementNamed(fqn);
-        return element == null ? Optional.empty() : Optional.of(ctx.declaredType(element, arg));
+        return element == null ? Optional.empty() : Optional.of(nonNull(ctx.declaredType(element, arg.getType()), arg));
     }
 
     // source viewed as targetFqn<X> when it is exactly kindFqn<X> with a reference X, else empty — a blocking
@@ -36,13 +39,16 @@ class Blockings {
     // produced target-driven by the weighted reuse-only blocking bridge, so no eager block is invented. Returns
     // empty for any unrecognised source and names no kind beyond the two requested.
     @VisibleForTesting
-    static Stream<TypeMirror> view(
-            final TypeMirror source, final String kindFqn, final String targetFqn, final ResolveCtx ctx) {
-        if (!isSingleReferenceArgKind(source, kindFqn, ctx)) {
+    static Stream<TypeUse> view(
+            final TypeUse source, final String kindFqn, final String targetFqn, final ResolveCtx ctx) {
+        if (!isSingleReferenceArgKind(source.getType(), kindFqn, ctx)) {
             return Stream.empty();
         }
         final var target = ctx.typeElementNamed(targetFqn);
-        return target == null ? Stream.empty() : Stream.of(ctx.declaredType(target, ctx.typeArgument(source, 0)));
+        final var element = source.argument(0);
+        return target == null
+                ? Stream.empty()
+                : Stream.of(nonNull(ctx.declaredType(target, element.getType()), element));
     }
 
     // source is a declared kindFqn<X> with exactly one reference type argument X.

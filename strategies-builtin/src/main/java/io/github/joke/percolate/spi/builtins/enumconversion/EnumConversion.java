@@ -72,16 +72,17 @@ public final class EnumConversion implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
+        final var to = demand.target().withNullness(NON_NULL);
+        final var target = to.getType();
         if (!ctx.isEnum(target)) {
             return Stream.empty();
         }
         final var overrides = demand.directive().map(d -> d.inputs(ENUM_KEY)).orElseGet(List::of);
-        final var port = new Port(VALUE_ROLE, target, NON_NULL, variable(0, sourceBound(target, overrides)));
+        final var port = new Port(VALUE_ROLE, to, variable(0, sourceBound(target, overrides)));
         final BodyCodegen codegen = context -> render(context, target, overrides);
-        return Stream.of(Offer.of(OperationSpec.of(
-                        "enum" + Labels.ARROW + simple(target), codegen, EXPENSIVE, List.of(port), target, NON_NULL)
-                .withConsumed(effectiveOverrides(target, overrides, ctx))));
+        return Stream.of(
+                Offer.of(OperationSpec.of("enum" + Labels.ARROW + simple(target), codegen, EXPENSIVE, List.of(port), to)
+                        .withConsumed(effectiveOverrides(target, overrides, ctx))));
     }
 
     // The overrides that name a real target constant — the rail (design D3 of change decouple-engine-from-strategy-
@@ -105,7 +106,7 @@ public final class EnumConversion implements ExpansionStrategy {
     // ever competes, so .render never sees either failure.
     @VisibleForTesting
     PortType.Bound sourceBound(final TypeMirror target, final List<DirectiveInput> overrides) {
-        return (source, ctx) -> vetoSource(source, ctx, target, overrides);
+        return (source, ctx) -> vetoSource(source.getType(), ctx, target, overrides);
     }
 
     @VisibleForTesting

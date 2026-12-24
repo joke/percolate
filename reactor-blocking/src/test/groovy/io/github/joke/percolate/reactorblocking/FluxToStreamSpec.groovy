@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -28,7 +29,7 @@ class FluxToStreamSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new FluxToStream().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxToStream().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isStream(to) >> false
@@ -44,11 +45,10 @@ class FluxToStreamSpec extends Specification {
         TypeMirror element = Mock()
 
         when:
-        def specs = new FluxToStream().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxToStream().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(element))), ctx).toList()
 
         then:
         1 * ctx.isStream(to) >> true
-        1 * ctx.typeArgument(to, 0) >> element
         1 * ctx.typeElementNamed(Blockings.FLUX) >> null
         0 * _
 
@@ -64,11 +64,10 @@ class FluxToStreamSpec extends Specification {
         TypeMirror fluxOfElement = Mock()
 
         when:
-        def specs = new FluxToStream().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new FluxToStream().expand(Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(element))), ctx)*.spec
 
         then:
         1 * ctx.isStream(to) >> true
-        1 * ctx.typeArgument(to, 0) >> element
         1 * ctx.typeElementNamed(Blockings.FLUX) >> fluxElement
         1 * ctx.declaredType(fluxElement, element) >> fluxOfElement
         0 * _
@@ -79,9 +78,9 @@ class FluxToStreamSpec extends Specification {
         spec.label == 'toStream'
         !spec.partial
         spec.weight == Blockings.WEIGHT
-        spec.ports == [Port.byTypeOrDecline('flux', fluxOfElement, Nullability.NON_NULL)]
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports == [Port.byTypeOrDecline('flux', TypeUse.nonNull(fluxOfElement, TypeUse.nonNull(element)))]
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
         CodeBlock.of('$L\n', spec.codegen.render(singleInput(CodeBlock.of('$N', 'src')))).toString() == 'src.toStream()\n'
@@ -92,7 +91,7 @@ class FluxToStreamSpec extends Specification {
         TypeMirror source = Mock()
 
         when:
-        def result = new FluxToStream().project(source, ctx)
+        def result = new FluxToStream().project(TypeUse.nonNull(source), ctx)
 
         then:
         1 * ctx.isDeclared(source) >> false
@@ -110,19 +109,19 @@ class FluxToStreamSpec extends Specification {
         TypeMirror streamOfArg = Mock()
 
         when:
-        def result = new FluxToStream().project(source, ctx)
+        def result = new FluxToStream().project(TypeUse.nonNull(source, TypeUse.nonNull(arg)), ctx)
 
         then:
         1 * ctx.isDeclared(source) >> true
         1 * ctx.isType(source, Blockings.FLUX) >> true
         1 * ctx.typeArgumentCount(source) >> 1
-        2 * ctx.typeArgument(source, 0) >> arg
+        1 * ctx.typeArgument(source, 0) >> arg
         1 * ctx.isReferenceType(arg) >> true
         1 * ctx.typeElementNamed(Blockings.STREAM) >> streamElement
         1 * ctx.declaredType(streamElement, arg) >> streamOfArg
         0 * _
 
         expect:
-        result.toList() == [streamOfArg]
+        result.toList() == [TypeUse.nonNull(streamOfArg, TypeUse.nonNull(arg))]
     }
 }

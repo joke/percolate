@@ -143,6 +143,6 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @VisibleForTesting
     String typeName(final Value value) {
-        return value.getType().toString();
+        return value.getUse().getType().toString();
     }
 }

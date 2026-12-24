@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.value
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
@@ -27,7 +28,7 @@ class NullSafeMappingOfferSpec extends Specification {
     def 'a nullable source is mapped only if it is present'() {
         when:
         def specs = mapping.expand(
-                Demands.withSource(target, Nullability.NULLABLE, source, Nullability.NULLABLE), ctx)*.spec
+                Demands.demanding(TypeUse.nullable(target), TypeUse.nullable(source)), ctx)*.spec
 
         then:
         0 * _
@@ -38,12 +39,11 @@ class NullSafeMappingOfferSpec extends Specification {
             label == 'nullSafe'
             weight == Weights.CONTAINER
             !partial
-            outputType.is(this.target)
-            outputNullness == Nullability.NULLABLE
-            ports == [Port.byTypeOrDecline('source', this.source, Nullability.NULLABLE)]
+            output == TypeUse.nullable(this.target)
+            ports == [Port.byTypeOrDecline('source', TypeUse.nullable(this.source))]
             childScope.get().ownerBinding
-            childScope.get().elementIn.is(this.source)
-            childScope.get().elementOut.is(this.target)
+            childScope.get().elementIn.type.is(this.source)
+            childScope.get().elementOut.type.is(this.target)
         }
         render(specs[0]) == 'java.util.Optional.ofNullable(s).map(x -> f(x)).orElse(null)'
     }
@@ -53,11 +53,10 @@ class NullSafeMappingOfferSpec extends Specification {
 
         when:
         def specs = mapping.expand(
-                Demands.withSource(target, Nullability.NULLABLE, source, Nullability.NON_NULL), ctx)*.spec
+                Demands.demanding(TypeUse.nullable(target), TypeUse.nonNull(source, TypeUse.nonNull(element))), ctx)*.spec
 
         then:
         1 * ctx.isOptional(source) >> true
-        1 * ctx.typeArgument(source, 0) >> element
         1 * ctx.isSameType(element, target) >> same
         0 * _
 
@@ -66,10 +65,10 @@ class NullSafeMappingOfferSpec extends Specification {
         verifyAll(specs[0]) {
             weight == expected
             !partial
-            outputNullness == Nullability.NULLABLE
-            ports == [Port.byTypeOrDecline('source', this.source, Nullability.NON_NULL)]
+            output.nullness == Nullability.NULLABLE
+            ports == [Port.byTypeOrDecline('source', TypeUse.nonNull(this.source, TypeUse.nonNull(element)))]
             childScope.get().ownerBinding
-            childScope.get().elementIn.is(element)
+            childScope.get().elementIn.type.is(element)
         }
         render(specs[0]) == 's.map(x -> f(x)).orElse(null)'
 
@@ -82,7 +81,7 @@ class NullSafeMappingOfferSpec extends Specification {
     def 'a non-null target gets no offer, because null is not the value for an absent source'() {
         when:
         def offers = mapping.expand(
-                Demands.withSource(target, Nullability.NON_NULL, source, Nullability.NULLABLE), ctx).toList()
+                Demands.demanding(TypeUse.nonNull(target), TypeUse.nullable(source)), ctx).toList()
 
         then:
         0 * _
@@ -94,7 +93,7 @@ class NullSafeMappingOfferSpec extends Specification {
     def 'a source that is always present gets no offer'() {
         when:
         def offers = mapping.expand(
-                Demands.withSource(target, Nullability.NULLABLE, source, Nullability.NON_NULL), ctx).toList()
+                Demands.demanding(TypeUse.nullable(target), TypeUse.nonNull(source)), ctx).toList()
 
         then:
         1 * ctx.isOptional(source) >> false

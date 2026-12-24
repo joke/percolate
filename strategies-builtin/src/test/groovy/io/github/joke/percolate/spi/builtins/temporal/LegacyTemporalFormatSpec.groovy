@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
@@ -63,8 +64,8 @@ class LegacyTemporalFormatSpec extends Specification {
 
         and: 'the first candidate renders a fresh SimpleDateFormat().format(...) inline, not a shared field'
         specs.every { it.weight == Weights.STEP }
-        specs.every { it.outputType.is(dateType) && it.outputNullness == Nullability.NON_NULL }
-        specs*.ports*.get(0)*.type == [dateType, timestampType]
+        specs.every { it.output.type.is(dateType) && it.output.nullness == Nullability.NON_NULL }
+        specs*.ports*.get(0)*.use*.type == [dateType, timestampType]
         specs[0].label == "${dateType}${Labels.ARROW}${dateType}"
         specs[1].label == "${timestampType}${Labels.ARROW}${dateType}"
         firstRender == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(d)'
@@ -73,7 +74,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'parsing String into Date wraps the checked ParseException, no member requested'() {
         when:
-        def specs = legacyTemporalFormat.expand(Demands.withFormat(dateType, 'yyyy-MM-dd'), ctx)*.spec
+        def specs = legacyTemporalFormat.expand(Demands.withFormat(dateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx)*.spec
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
@@ -91,10 +92,10 @@ class LegacyTemporalFormatSpec extends Specification {
         spec.partial
         spec.memberRequests.empty
         spec.consumed*.key == ['format']
-        spec.ports[0].type.is(stringType)
-        spec.outputType.is(dateType)
+        spec.ports[0].use.type.is(stringType)
+        spec.output.type.is(dateType)
         spec.weight == Weights.STEP
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.nullness == Nullability.NON_NULL
         spec.label == "${stringType}${Labels.ARROW}${dateType}"
         rendered == parseAsDateExpr('yyyy-MM-dd', 's')
     }
@@ -116,8 +117,8 @@ class LegacyTemporalFormatSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].outputType.is(timestampType)
-        specs[0].ports[0].type.is(stringType)
+        specs[0].output.type.is(timestampType)
+        specs[0].ports[0].use.type.is(stringType)
         specs[0].partial
         rendered == "new java.sql.Timestamp(${parseAsDateExpr('yyyy-MM-dd', 's')}.getTime())"
     }
@@ -153,7 +154,7 @@ class LegacyTemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = legacyTemporalFormat.formatStep('java.util.Date', stringType, 'p', formatInput(), freshCtx)
+        def step = legacyTemporalFormat.formatStep('java.util.Date', TypeUse.nonNull(stringType), 'p', formatInput(), freshCtx)
 
         then:
         1 * freshCtx.typeElementNamed('java.util.Date')
@@ -167,9 +168,9 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror otherType = Mock()
 
         when:
-        def dateKind = legacyTemporalFormat.legacyTargetKind(dateType, ctx)
-        def timestampKind = legacyTemporalFormat.legacyTargetKind(timestampType, ctx)
-        def otherKind = legacyTemporalFormat.legacyTargetKind(otherType, ctx)
+        def dateKind = legacyTemporalFormat.legacyTargetKind(TypeUse.nonNull(dateType), ctx)
+        def timestampKind = legacyTemporalFormat.legacyTargetKind(TypeUse.nonNull(timestampType), ctx)
+        def otherKind = legacyTemporalFormat.legacyTargetKind(TypeUse.nonNull(otherType), ctx)
 
         then:
         1 * ctx.isType(dateType, 'java.util.Date') >> true
@@ -189,7 +190,7 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror otherType = Mock()
 
         when:
-        def step = legacyTemporalFormat.parseStep(otherType, 'p', formatInput(), ctx)
+        def step = legacyTemporalFormat.parseStep(TypeUse.nonNull(otherType), 'p', formatInput(), ctx)
 
         then:
         1 * ctx.isType(otherType, 'java.util.Date') >> false
@@ -204,7 +205,7 @@ class LegacyTemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = legacyTemporalFormat.parseStep(dateType, 'p', formatInput(), freshCtx)
+        def step = legacyTemporalFormat.parseStep(TypeUse.nonNull(dateType), 'p', formatInput(), freshCtx)
 
         then:
         1 * freshCtx.isType(dateType, 'java.util.Date') >> true

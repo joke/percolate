@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SourceProjection;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.lang.model.type.TypeMirror;
@@ -24,8 +25,8 @@ public final class ListContainer extends CollectionContainer {
 
     @Override
     @VisibleForTesting
-    protected TypeMirror element(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.typeArgument(type, 0);
+    protected TypeUse element(final TypeUse type, final ResolveCtx ctx) {
+        return type.argument(0);
     }
 
     @Override

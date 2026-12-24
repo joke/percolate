@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -59,14 +60,13 @@ class MonoContainerSpec extends Specification {
         TypeMirror stringType = Mock()
 
         when:
-        def result = new MonoContainer().element(monoOfString, ctx)
+        def result = new MonoContainer().element(TypeUse.nonNull(monoOfString, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.typeArgument(monoOfString, 0) >> stringType
         0 * _
 
         expect:
-        result.is(stringType)
+        result == TypeUse.nonNull(stringType)
     }
 
     def 'kindErasure resolves the Mono type element when present'() {

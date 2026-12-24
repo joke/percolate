@@ -35,9 +35,13 @@ final class SpecDeduplicator {
     @VisibleForTesting
     List<Object> signature(final OperationSpec spec) {
         final var ports = spec.getPorts().stream()
-                .map(port -> port.getName() + ':' + port.getType() + ':' + port.getNullness())
+                .map(port -> port.getName() + ':' + port.getUse())
                 .collect(joining(","));
         return List.of(
-                spec.getLabel(), spec.getCallTarget(), spec.getOutputType().toString(), spec.getWeight(), ports);
+                spec.getLabel(),
+                spec.getCallTarget(),
+                spec.getOutput().getType().toString(),
+                spec.getWeight(),
+                ports);
     }
 }

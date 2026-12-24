@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.test
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
@@ -64,6 +65,11 @@ class FakeResolveCtx implements ResolveCtx {
     @Override
     Optional<String> option(final String key) {
         Optional.ofNullable(optionFacts[key])
+    }
+
+    @Override
+    TypeUse typeUse(final TypeMirror type, final Element declaration) {
+        throw new UnsupportedOperationException('FakeResolveCtx reads no declaration')
     }
 
     /** Registers the raw processor-option value the fake reports from {@link #option(String)}. */

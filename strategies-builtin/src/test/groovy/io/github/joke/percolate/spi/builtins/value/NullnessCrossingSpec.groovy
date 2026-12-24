@@ -1,7 +1,7 @@
 package io.github.joke.percolate.spi.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.DeclaredSource
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -41,7 +41,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def offers = crossing.expand(
-                Demands.withSource(stringType, Nullability.NON_NULL, sourceType, Nullability.NULLABLE), ctx).toList()
+                Demands.demanding(TypeUse.nonNull(stringType), TypeUse.nullable(sourceType)), ctx).toList()
         def refusal = offers[0]
 
         then:
@@ -59,7 +59,7 @@ class NullnessCrossingSpec extends Specification {
     def 'a #targetNullness target has a contradiction with a source that can be absent: #present'() {
         TypeMirror type = Mock()
         TypeMirror sourceType = Mock()
-        def demand = Demands.withSource(type, targetNullness, sourceType, Nullability.NULLABLE)
+        def demand = Demands.demanding(new TypeUse(type, targetNullness, []), TypeUse.nullable(sourceType))
 
         when:
         def refusal = crossing.contradiction(demand, ctx)
@@ -84,7 +84,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(
-                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NON_NULL), ctx)
+                Demands.demanding(TypeUse.nonNull(type), TypeUse.nonNull(sourceType)), ctx)
 
         then:
         1 * ctx.isOptional(type) >> false
@@ -102,7 +102,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(
-                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NON_NULL), ctx)
+                Demands.demanding(TypeUse.nonNull(type), TypeUse.nonNull(sourceType)), ctx)
 
         then:
         1 * ctx.isOptional(type) >> false
@@ -120,7 +120,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(
-                Demands.withSource(type, Nullability.NON_NULL, sourceType, Nullability.NULLABLE), ctx)
+                Demands.demanding(TypeUse.nonNull(type), TypeUse.nullable(sourceType)), ctx)
 
         then:
         1 * ctx.isOptional(type) >> optional
@@ -159,11 +159,10 @@ class NullnessCrossingSpec extends Specification {
         def refusal = crossing.contradiction(demand, ctx)
 
         then:
-        1 * demand.targetType() >> type
-        1 * demand.targetNullness() >> Nullability.NON_NULL
+        2 * demand.target() >> TypeUse.nonNull(type)
         1 * ctx.isOptional(type) >> false
         1 * ctx.isStream(type) >> false
-        1 * demand.source() >> Optional.of(new DeclaredSource(type, Nullability.NULLABLE))
+        1 * demand.source() >> Optional.of(TypeUse.nullable(type))
         1 * demand.declaredTarget() >> Optional.empty()
         0 * _
 
@@ -196,8 +195,8 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def specs = crossing.expand(Demands.crossing(stringType, 'name', 'unknown'), ctx)*.spec
-        def scalar = specs.find { !it.partial && it.ports[0].type.is(stringType) }
-        def optional = specs.find { !it.partial && it.ports[0].type.is(optionalOfString) }
+        def scalar = specs.find { !it.partial && it.ports[0].use.type.is(stringType) }
+        def optional = specs.find { !it.partial && it.ports[0].use.type.is(optionalOfString) }
         def scalarRendered = scalar.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
         def optionalRendered = CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
 
@@ -215,14 +214,14 @@ class NullnessCrossingSpec extends Specification {
         scalar != null
         scalar.weight == Weights.NOOP
         scalar.childScope.empty
-        scalar.ports[0].nullness == Nullability.NULLABLE
-        scalar.outputType.is(stringType)
-        scalar.outputNullness == Nullability.NON_NULL
+        scalar.ports[0].use.nullness == Nullability.NULLABLE
+        scalar.output.type.is(stringType)
+        scalar.output.nullness == Nullability.NON_NULL
 
         and: 'a total coalesce over a present Optional<String> port'
         optional != null
-        optional.ports[0].nullness == Nullability.NON_NULL
-        optional.outputType.is(stringType)
+        optional.ports[0].use.nullness == Nullability.NON_NULL
+        optional.output.type.is(stringType)
 
         and: 'each coalesce reads the argument, which owns the declared source, and consumes the declared default'
         specs*.label == ['coalesce', 'coalesce']
@@ -258,7 +257,7 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         specs*.label == ['coalesce', 'coalesce']
-        specs.every { !it.partial }
+        specs.every { !it.partial && it.output.nullness == Nullability.NON_NULL }
     }
 
     def 'coerces the default literal to a wrapper target type'() {
@@ -269,7 +268,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def specs = crossing.expand(Demands.crossing(integerType, 'n', '0'), ctx)*.spec
-        def scalar = specs.find { !it.partial && it.ports[0].type.is(integerType) }
+        def scalar = specs.find { !it.partial && it.ports[0].use.type.is(integerType) }
 
         then:
         2 * integerType.kind >> TypeKind.DECLARED
@@ -283,8 +282,8 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         scalar != null
-        scalar.outputType.is(integerType)
-        scalar.ports[0].nullness == Nullability.NULLABLE
+        scalar.output.type.is(integerType)
+        scalar.ports[0].use.nullness == Nullability.NULLABLE
     }
 
     def 'emits nothing for a primitive target (a primitive can never be absent)'() {
@@ -331,7 +330,7 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror optionalOfString = Mock()
 
         when:
-        def specs = crossing.coalesce(stringType, CodeBlock.of('$S', 'fallback'), defaultInput(), ctx).toList()
+        def specs = crossing.coalesce(TypeUse.nonNull(stringType), CodeBlock.of('$S', 'fallback'), defaultInput(), ctx).toList()
         def scalarRendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
         def optionalRendered = CodeBlock.of('$L\n', specs[1].codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
 
@@ -345,8 +344,8 @@ class NullnessCrossingSpec extends Specification {
         expect:
         specs.size() == 2
         specs*.label == ['coalesce', 'coalesce']
-        specs[0].ports[0].type.is(stringType)
-        specs[1].ports[0].type.is(optionalOfString)
+        specs[0].ports[0].use.type.is(stringType)
+        specs[1].ports[0].use.type.is(optionalOfString)
 
         and: 'the scalar form coalesces through Objects, the Optional form through orElse'
         scalarRendered == 'java.util.Objects.requireNonNullElse(src, "fallback")'
@@ -357,7 +356,7 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = crossing.coalesce(intType, CodeBlock.of('$L', 0), defaultInput(), ctx).toList()
+        def specs = crossing.coalesce(TypeUse.nonNull(intType), CodeBlock.of('$L', 0), defaultInput(), ctx).toList()
 
         then:
         1 * ctx.isDeclared(intType) >> false
@@ -370,11 +369,11 @@ class NullnessCrossingSpec extends Specification {
 
     def 'coalesceSpec builds a total NOOP spec over the given port'() {
         DeclaredType stringType = Mock()
-        def port = Port.byTypeOrDecline('value', stringType, Nullability.NULLABLE)
+        def port = Port.byTypeOrDecline('value', TypeUse.nullable(stringType))
         OperationCodegen codegen = { inputs -> CodeBlock.of('x') }
 
         when:
-        def spec = crossing.coalesceSpec(port, stringType, codegen,
+        def spec = crossing.coalesceSpec(port, TypeUse.nonNull(stringType), codegen,
                 DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none()))
 
         then:
@@ -385,7 +384,7 @@ class NullnessCrossingSpec extends Specification {
         spec.label == 'coalesce'
         spec.weight == Weights.NOOP
         spec.ports == [port]
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.nullness == Nullability.NON_NULL
         spec.consumed == [DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())] as Set
     }
 
@@ -393,7 +392,7 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror primitiveType = Mock()
 
         when:
-        def optional = crossing.optionalOf(primitiveType, ctx)
+        def optional = crossing.optionalOf(TypeUse.nonNull(primitiveType), ctx)
 
         then:
         1 * ctx.isReferenceType(primitiveType) >> false
@@ -407,7 +406,7 @@ class NullnessCrossingSpec extends Specification {
         DeclaredType stringType = Mock()
 
         when:
-        def optional = crossing.optionalOf(stringType, ctx)
+        def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
         1 * ctx.isReferenceType(stringType) >> true
@@ -424,7 +423,7 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror optionalOfString = Mock()
 
         when:
-        def optional = crossing.optionalOf(stringType, ctx)
+        def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
         1 * ctx.isReferenceType(stringType) >> true
@@ -433,7 +432,8 @@ class NullnessCrossingSpec extends Specification {
         0 * _
 
         expect:
-        optional.get().is(optionalOfString)
+        optional.get().type.is(optionalOfString)
+        optional.get().argument(0).type.is(stringType)
     }
 
     private static DirectiveInput defaultInput() {

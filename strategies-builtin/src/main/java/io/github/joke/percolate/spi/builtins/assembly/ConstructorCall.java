@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
 import java.util.Set;
@@ -18,7 +19,6 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -33,7 +33,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 // the constructor parameters, named after them. It is gated by the demand's declared-children goal spec — a
 // constructor is a candidate only when its parameter-name set equals ProduceDemand.declaredChildren() — so a
 // zero-parameter constructor is never chosen over the user's declared mapping, and assembly never recurses
-// unboundedly. Each port's nullness is resolved through the demand's nullness oracle. It is a plain
+// unboundedly. Each port has the type use of its parameter. It is a plain
 // ExpansionStrategy in the one unified loader list; "assembly" is an emission-time gating concern, not a
 // separate result type or a driver routing branch.
 @AutoService(ExpansionStrategy.class)
@@ -42,8 +42,8 @@ public final class ConstructorCall implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var targetType = demand.targetType();
-        final var typeElement = ctx.asTypeElement(targetType).orElse(null);
+        final var targetType = demand.target().withNullness(NON_NULL);
+        final var typeElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (typeElement == null) {
             return Stream.empty();
         }
@@ -56,7 +56,7 @@ public final class ConstructorCall implements ExpansionStrategy {
         final var weight = weight(ctx);
         return ctx.membersOf(typeElement)
                 .flatMap(member -> candidateConstructor(member, declared, ctx))
-                .map(ctor -> buildSpec(ctor, typeElement, targetType, demand, weight))
+                .map(ctor -> buildSpec(ctor, typeElement, targetType, weight, ctx))
                 .map(Offer::of);
     }
 
@@ -92,27 +92,22 @@ public final class ConstructorCall implements ExpansionStrategy {
     OperationSpec buildSpec(
             final ExecutableElement ctor,
             final TypeElement typeElement,
-            final TypeMirror targetType,
-            final ProduceDemand demand,
-            final int weight) {
+            final TypeUse targetType,
+            final int weight,
+            final ResolveCtx ctx) {
         final var ports = ctor.getParameters().stream()
-                .map(param -> Port.subTarget(
-                        param.getSimpleName().toString(), param.asType(), demand.nullnessOf(param.asType(), param)))
+                .map(param -> Port.subTarget(param.getSimpleName().toString(), ctx.typeUse(param.asType(), param)))
                 .collect(toUnmodifiableList());
         final var portNames = ports.stream().map(Port::getName).collect(toUnmodifiableList());
         return OperationSpec.of(
-                constructorLabel(typeElement, ports),
-                buildCodegen(typeElement, portNames),
-                weight,
-                ports,
-                targetType,
-                NON_NULL);
+                constructorLabel(typeElement, ports), buildCodegen(typeElement, portNames), weight, ports, targetType);
     }
 
     @VisibleForTesting
     String constructorLabel(final TypeElement typeElement, final List<Port> ports) {
-        final var params =
-                ports.stream().map(port -> Labels.simple(port.getType())).collect(joining(", "));
+        final var params = ports.stream()
+                .map(port -> Labels.simple(port.getUse().getType()))
+                .collect(joining(", "));
         return "new " + typeElement.getSimpleName() + "(" + params + ")";
     }
 

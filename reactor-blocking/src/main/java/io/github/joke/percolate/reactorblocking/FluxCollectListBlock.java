@@ -3,7 +3,6 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
@@ -16,6 +15,7 @@ import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Flux<T> → List<T> via flux.collectList().block(): the buffering blocking
 // reduction, keyed on a target List<T> and sourcing a Flux<T> through a reuse-only port. Weighted strictly
@@ -26,18 +26,17 @@ public final class FluxCollectListBlock implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!ctx.isList(to)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!ctx.isList(to.getType())) {
             return Stream.empty();
         }
-        return declared(ctx, FLUX, ctx.typeArgument(to, 0))
+        return declared(ctx, FLUX, to.argument(0))
                 .map(flux -> OperationSpec.of(
                         "collectList().block",
                         (OperationCodegen) inputs -> CodeBlock.of("$L$Z.collectList()$Z.block()", inputs.single()),
                         Blockings.WEIGHT,
-                        List.of(Port.byTypeOrDecline("flux", flux, Nullability.NON_NULL)),
-                        to,
-                        Nullability.NON_NULL))
+                        List.of(Port.byTypeOrDecline("flux", flux)),
+                        to))
                 .map(Offer::of)
                 .stream();
     }

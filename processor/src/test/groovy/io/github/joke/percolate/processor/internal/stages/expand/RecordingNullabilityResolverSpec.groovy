@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.test.FakeElements
-import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -28,11 +28,11 @@ class RecordingNullabilityResolverSpec extends Specification {
 
         then:
         1 * member.enclosingElement >> declaring
-        1 * resolver.resolve(type, member) >> Nullability.NULLABLE
+        1 * resolver.resolve(type, member) >> TypeUse.nullable(type)
         0 * _
 
         expect:
-        answer == Nullability.NULLABLE
+        answer == TypeUse.nullable(type)
         context.readClasses == ['com.acme.Person'] as Set
     }
 
@@ -44,11 +44,11 @@ class RecordingNullabilityResolverSpec extends Specification {
 
         then:
         1 * pkg.enclosingElement >> null
-        1 * resolver.resolve(type, pkg) >> Nullability.NON_NULL
+        1 * resolver.resolve(type, pkg) >> TypeUse.nonNull(type)
         0 * _
 
         expect:
-        answer == Nullability.NON_NULL
+        answer == TypeUse.nonNull(type)
         context.readClasses.empty
     }
 }

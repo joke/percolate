@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.Location
 import io.github.joke.percolate.processor.internal.graph.PortBinding
 import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import spock.lang.Specification
@@ -30,11 +30,11 @@ class PortBinderSpec extends Specification {
     TypeMirror type = Mock()
 
     def 'binds every port of a spec that all resolve a source'() {
-        def port0 = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
-        def port1 = Port.byTypeOrDecline('b', type, Nullability.NON_NULL)
-        def spec = OperationSpec.of('zip', codegen, 1, [port0, port1], type, Nullability.NON_NULL)
-        def source0 = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
-        def source1 = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
+        def port0 = Port.byTypeOrDecline('a', TypeUse.nonNull(type))
+        def port1 = Port.byTypeOrDecline('b', TypeUse.nonNull(type))
+        def spec = OperationSpec.of('zip', codegen, 1, [port0, port1], TypeUse.nonNull(type))
+        def source0 = new AddValue(Mock(Scope), Mock(Location), TypeUse.nonNull(type))
+        def source1 = new AddValue(Mock(Scope), Mock(Location), TypeUse.nonNull(type))
 
         when:
         def result = binder.bind(output, 'root', spec, null)
@@ -49,9 +49,9 @@ class PortBinderSpec extends Specification {
     }
 
     def 'declines the moment a port resolves no source, never checking the rest'() {
-        def port0 = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
-        def port1 = Port.byTypeOrDecline('b', type, Nullability.NON_NULL)
-        def spec = OperationSpec.of('zip', codegen, 1, [port0, port1], type, Nullability.NON_NULL)
+        def port0 = Port.byTypeOrDecline('a', TypeUse.nonNull(type))
+        def port1 = Port.byTypeOrDecline('b', TypeUse.nonNull(type))
+        def spec = OperationSpec.of('zip', codegen, 1, [port0, port1], TypeUse.nonNull(type))
 
         when:
         def result = binder.bind(output, 'root', spec, null)
@@ -66,9 +66,9 @@ class PortBinderSpec extends Specification {
 
     def 'passes the pinned source and parent path through to every port'() {
         Value pinned = Mock()
-        def port = Port.byTypeOrDecline('a', type, Nullability.NON_NULL)
-        def spec = OperationSpec.of('copy', codegen, 1, [port], type, Nullability.NON_NULL)
-        def source = new AddValue(Mock(Scope), Mock(Location), type, Nullability.NON_NULL)
+        def port = Port.byTypeOrDecline('a', TypeUse.nonNull(type))
+        def spec = OperationSpec.of('copy', codegen, 1, [port], TypeUse.nonNull(type))
+        def source = new AddValue(Mock(Scope), Mock(Location), TypeUse.nonNull(type))
 
         when:
         def result = binder.bind(output, 'parent.path', spec, pinned)
@@ -82,7 +82,7 @@ class PortBinderSpec extends Specification {
     }
 
     def 'a spec with no ports binds trivially, touching no collaborator'() {
-        def spec = OperationSpec.of('const', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('const', codegen, 1, [], TypeUse.nonNull(type))
 
         when:
         def result = binder.bind(output, 'root', spec, null)

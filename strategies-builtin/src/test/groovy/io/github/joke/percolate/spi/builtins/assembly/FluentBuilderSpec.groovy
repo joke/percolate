@@ -1,11 +1,11 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
-import io.github.joke.percolate.spi.ProduceDemand
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Demands
@@ -88,7 +88,7 @@ class FluentBuilderSpec extends Specification {
         TypeMirror ageType = Mock()
 
         when:
-        def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name', 'age'] as Set), ctx)*.spec
+        def specs = fluentBuilder.expand(Demands.assembling(targetType, ['name', 'age'] as Set, Nullability.NULLABLE), ctx)*.spec
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
@@ -123,7 +123,9 @@ class FluentBuilderSpec extends Specification {
         2 * ageSetter.parameters >> [ageParam]
         1 * ageSetter.returnType >> builderType
         1 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * ageParam.asType() >> ageType
+        1 * ctx.typeUse(ageType, ageParam) >> TypeUse.nonNull(ageType)
         1 * nameType.kind
         1 * nameType.toString() >> 'String'
         1 * ageType.kind
@@ -137,8 +139,7 @@ class FluentBuilderSpec extends Specification {
         verifyAll(specs[0]) {
             childScope.empty
             codegen instanceof OperationCodegen
-            outputType.is(targetType)
-            outputNullness == Nullability.NON_NULL
+            output == TypeUse.nonNull(targetType)
             ports.size() == 2
             ports*.name == ['name', 'age']
             ports.every { it.subTarget }
@@ -187,6 +188,7 @@ class FluentBuilderSpec extends Specification {
         1 * builderElement.asType() >> builderType
         1 * ctx.isAssignable(builderType, builderType) >> true
         1 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * nameType.kind
         1 * nameType.toString() >> 'String'
         2 * targetElement.simpleName >> nameOf('Person')
@@ -481,12 +483,11 @@ class FluentBuilderSpec extends Specification {
     }
 
     def 'offer yields nothing when the builder has no build() producing the target, though its setters match'() {
-        ProduceDemand demand = Mock()
         ExecutableElement entry = noArgMethod()
         ExecutableElement build = noArgMethod()
 
         when:
-        def offered = fluentBuilder.offer(targetType, targetElement, ['name'], demand, ctx)
+        def offered = fluentBuilder.offer(TypeUse.nonNull(targetType), targetElement, ['name'], ctx)
 
         then:
         1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
@@ -716,26 +717,24 @@ class FluentBuilderSpec extends Specification {
     def 'port is named after the declared child and typed from the setter parameter'() {
         TypeMirror paramType = Mock()
         VariableElement param = Mock()
-        ProduceDemand demand = Mock()
         ExecutableElement setter = Mock()
 
         when:
-        def port = fluentBuilder.port('name', setter, demand)
+        def port = fluentBuilder.port('name', setter, ctx)
 
         then:
         1 * setter.parameters >> [param]
         1 * param.asType() >> paramType
-        1 * demand.nullnessOf(paramType, param) >> Nullability.NULLABLE
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nullable(paramType)
         0 * _
 
         expect:
-        port.nullness == Nullability.NULLABLE
+        port.use.nullness == Nullability.NULLABLE
         port.name == 'name'
         port.subTarget
     }
 
     def 'ports pairs each declared child with the setter matched for it, by position'() {
-        ProduceDemand demand = Mock()
         ExecutableElement nameSetter = singleArgMethod()
         ExecutableElement ageSetter = singleArgMethod()
         VariableElement nameParam = Mock()
@@ -744,15 +743,15 @@ class FluentBuilderSpec extends Specification {
         TypeMirror ageType = Mock()
 
         when:
-        def ports = fluentBuilder.ports(['name', 'age'], [nameSetter, ageSetter], demand)
+        def ports = fluentBuilder.ports(['name', 'age'], [nameSetter, ageSetter], ctx)
 
         then:
         1 * nameSetter.parameters >> [nameParam]
         1 * ageSetter.parameters >> [ageParam]
         1 * nameParam.asType() >> nameType
         1 * ageParam.asType() >> ageType
-        1 * demand.nullnessOf(nameType, nameParam) >> Nullability.NON_NULL
-        1 * demand.nullnessOf(ageType, ageParam) >> Nullability.NON_NULL
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
+        1 * ctx.typeUse(ageType, ageParam) >> TypeUse.nonNull(ageType)
         0 * _
 
         expect:

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -21,7 +21,7 @@ class ChildScopeSpec extends Specification {
     Scope parentScope = Mock()
     InputDecl elementInput = Mock()
     TypeMirror type = FakeType.declared('T')
-    AddValue source = new AddValue(parentScope, new SourceLocation(AccessPath.of('u')), type, Nullability.NULLABLE)
+    AddValue source = new AddValue(parentScope, new SourceLocation(AccessPath.of('u')), TypeUse.nullable(type))
     ChildScope element = new ChildScope(parentScope, TARGET, elementInput, Optional.empty())
     ChildScope nullSafe = new ChildScope(parentScope, TARGET, elementInput, Optional.of(source))
 
@@ -43,18 +43,17 @@ class ChildScopeSpec extends Specification {
 
         then:
         1 * parentScope.encode() >> 'map(P)'
-        1 * elementInput.type >> type
-        1 * elementInput.nullness >> Nullability.NON_NULL
+        1 * elementInput.use >> TypeUse.nonNull(type)
         0 * _
 
         expect:
-        child.encode() == "map(P)::elem[names]::T::NON_NULL$suffix"
+        child.encode() == "map(P)::elem[names]::T!$suffix"
         child.encode().is(child.encode())
 
         where:
         what                                      | nullSafeSource                     | suffix
         ''                                        | { Optional.empty() }                | ''
-        ', and the source of a null-safe mapping' | { AddValue it -> Optional.of(it) } | '::for src[u]::T::NULLABLE'
+        ', and the source of a null-safe mapping' | { AddValue it -> Optional.of(it) } | '::for src[u]::T?'
     }
 
     def 'the text of a source has its place, its type and its nullness'() {
@@ -65,18 +64,7 @@ class ChildScopeSpec extends Specification {
         0 * _
 
         expect:
-        text == '::for src[u]::T::NULLABLE'
-    }
-
-    def 'the text of a type has its nullness'() {
-        when:
-        def text = element.typeText(type, Nullability.NULLABLE)
-
-        then:
-        0 * _
-
-        expect:
-        text == 'T::NULLABLE'
+        text == '::for src[u]::T?'
     }
 
     def 'inputDecls yields exactly the declaration of the element'() {

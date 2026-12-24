@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
-import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Objects;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
@@ -21,7 +21,7 @@ final class RecordingNullabilityResolver implements NullabilityResolver {
     private final MapperContext context;
 
     @Override
-    public Nullability resolve(final TypeMirror type, final Element scope) {
+    public TypeUse resolve(final TypeMirror type, final Element scope) {
         iterate(scope, Objects::nonNull, Element::getEnclosingElement)
                 .filter(TypeElement.class::isInstance)
                 .map(TypeElement.class::cast)

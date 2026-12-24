@@ -2,24 +2,20 @@ package io.github.joke.percolate.spi.builtins.value;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.DeclaredSource;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ScopeCodegen;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.ChildScopeSpec.withOwnerBinding;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.OperationSpec.mapping;
 import static io.github.joke.percolate.spi.Port.byTypeOrDecline;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
@@ -48,26 +44,25 @@ public final class NullSafeMapping implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (demand.targetNullness() != NULLABLE) {
+        if (!demand.target().isNullable()) {
             return Stream.empty();
         }
         return demand
                 .source()
                 .filter(source -> source.canBeAbsent(ctx))
-                .map(source -> mappingOf(source, demand.targetType(), ctx))
+                .map(source -> mappingOf(source, demand.target(), ctx))
                 .map(Offer::of)
                 .stream();
     }
 
     @VisibleForTesting
-    OperationSpec mappingOf(final DeclaredSource source, final TypeMirror target, final ResolveCtx ctx) {
-        final var type = source.getType();
-        if (source.getNullness() == NULLABLE) {
-            return nullSafe("nullSafe", NULLABLE_VALUE, CONTAINER, type, NULLABLE, type, target);
+    OperationSpec mappingOf(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+        if (source.isNullable()) {
+            return nullSafe("nullSafe", NULLABLE_VALUE, CONTAINER, source, source, target);
         }
-        final var present = ctx.typeArgument(type, 0);
-        final var weight = ctx.isSameType(present, target) ? IDENTITY : CONVERSION;
-        return nullSafe("map(…).orElse(null)", OPTIONAL_VALUE, weight, type, NON_NULL, present, target);
+        final var present = source.argument(0);
+        final var weight = ctx.isSameType(present.getType(), target.getType()) ? IDENTITY : CONVERSION;
+        return nullSafe("map(…).orElse(null)", OPTIONAL_VALUE, weight, source, present, target);
     }
 
     @VisibleForTesting
@@ -75,17 +70,15 @@ public final class NullSafeMapping implements ExpansionStrategy {
             final String label,
             final ScopeCodegen codegen,
             final int weight,
-            final TypeMirror source,
-            final Nullability sourceNullness,
-            final TypeMirror present,
-            final TypeMirror target) {
+            final TypeUse source,
+            final TypeUse present,
+            final TypeUse target) {
         return mapping(
                 label,
                 codegen,
                 weight,
-                List.of(byTypeOrDecline(SOURCE_ROLE, source, sourceNullness)),
+                List.of(byTypeOrDecline(SOURCE_ROLE, source)),
                 target,
-                NULLABLE,
                 withOwnerBinding(present, target));
     }
 }

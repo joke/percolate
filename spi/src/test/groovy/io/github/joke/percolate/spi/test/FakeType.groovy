@@ -1,5 +1,8 @@
 package io.github.joke.percolate.spi.test
 
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.TypeUse
+
 import javax.lang.model.element.AnnotationMirror
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
@@ -39,6 +42,12 @@ abstract class FakeType implements TypeMirror {
 
     static TypeMirror marker(final TypeKind kind) {
         new Marker(kind)
+    }
+
+    /** The use of a fake type with all its parts: each part is non-null, and the outermost one has {@code nullness}. */
+    static TypeUse use(final TypeMirror type, final Nullability nullness = Nullability.NON_NULL) {
+        def parts = type instanceof DeclaredType ? type.typeArguments : type instanceof ArrayType ? [type.componentType] : []
+        new TypeUse(type, nullness, parts.collect { FakeType.use(it) })
     }
 
     @Override

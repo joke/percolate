@@ -80,7 +80,8 @@ final class SelfCallConstraint implements Constraint {
                 .filter(bound -> isWholeParameter(sourceLocation((AddValue) bound.getValueIdentity()), parameterRoots))
                 .findFirst()
                 .map(bound -> new Offer.Refusal(
-                        none(), message(candidate, sourceType(bound.getPort().getType()))));
+                        none(),
+                        message(candidate, sourceType(bound.getPort().getUse().getType()))));
     }
 
     // Where value comes from: the element of a null-safe mapping is the source of that mapping.
@@ -93,8 +94,7 @@ final class SelfCallConstraint implements Constraint {
         if (child.getElementInput().getLocation().equals(value.getLocation())) {
             return child.getNullSafeSource().map(this::sourceLocation).orElseGet(value::getLocation);
         }
-        return sourceLocation(
-                new AddValue(child.parent().orElseThrow(), value.getLocation(), value.getType(), value.getNullness()));
+        return sourceLocation(new AddValue(child.parent().orElseThrow(), value.getLocation(), value.getUse()));
     }
 
     @VisibleForTesting
@@ -109,7 +109,7 @@ final class SelfCallConstraint implements Constraint {
         return sourcePath.stream()
                 .findFirst()
                 .flatMap(this::inputNamed)
-                .map(InputDecl::getType)
+                .map(decl -> decl.getUse().getType())
                 .orElse(argumentType);
     }
 

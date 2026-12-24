@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.NullnessOptions
 import io.github.joke.percolate.processor.ProcessorOptions
@@ -25,7 +26,7 @@ import javax.lang.model.util.Types
 @Tag('unit')
 class ExpandStageSpec extends Specification {
 
-    NullabilityResolver resolver = { TypeMirror type, def scope -> Nullability.NON_NULL } as NullabilityResolver
+    NullabilityResolver resolver = { TypeMirror type, def scope -> TypeUse.nonNull(type) } as NullabilityResolver
 
     def 'run installs a fresh graph on the context and self-seeds the return root'() {
         def method = FakeElements.resolved(mapMethod())

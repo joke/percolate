@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -57,7 +58,7 @@ class ListContainerSpec extends Specification {
 
     def 'iterates a List into a Stream via .stream(), a plain operation with no child scope'() {
         when:
-        def specs = new ListContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new ListContainer().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new ListContainer().iterate().get().render(CodeBlock.of('$N', 'xs'))).toString()
 
         then:
@@ -68,7 +69,6 @@ class ListContainerSpec extends Specification {
         1 * streamElement.asType() >> streamRawType
         1 * ctx.erasure(streamRawType) >> streamRawType
         1 * ctx.isSameType(streamOfString, streamRawType) >> true
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.List') >> listElement
         1 * ctx.declaredType(listElement, stringType) >> listOfString
@@ -80,19 +80,18 @@ class ListContainerSpec extends Specification {
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
         iterate.weight == Weights.CONTAINER
-        iterate.ports[0].type.is(listOfString)
-        iterate.outputType.is(streamOfString)
+        iterate.ports[0].use.type.is(listOfString)
+        iterate.output.type.is(streamOfString)
         rendered.contains('.stream()')
     }
 
     def 'collects a Stream into a List and offers a plain single-element List.of wrap'() {
         when:
-        def specs = new ListContainer().expand(Demands.forTarget(listOfString), ctx)*.spec
+        def specs = new ListContainer().expand(Demands.demanding(TypeUse.nonNull(listOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new ListContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isList(listOfString) >> true
-        1 * ctx.typeArgument(listOfString, 0) >> stringType
         1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
         1 * ctx.declaredType(streamElement, stringType) >> streamOfString
@@ -100,20 +99,20 @@ class ListContainerSpec extends Specification {
         0 * _
 
         expect: 'a plain collect Stream<String> -> List<String>'
-        def collect = specs.find { it.ports[0].type.is(streamOfString) }
+        def collect = specs.find { it.ports[0].use.type.is(streamOfString) }
         collect != null
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
-        collect.outputType.is(listOfString)
+        collect.output.type.is(listOfString)
         rendered == 's.collect(java.util.stream.Collectors.toList())\n'
 
         and: 'a plain single-element wrap String -> List<String>, no child scope'
-        def wrap = specs.find { it.ports[0].type.is(stringType) }
+        def wrap = specs.find { it.ports[0].use.type.is(stringType) }
         wrap != null
         wrap.childScope.empty
         wrap.codegen instanceof OperationCodegen
-        wrap.outputType.is(listOfString)
-        wrap.outputNullness == Nullability.NON_NULL
+        wrap.output.type.is(listOfString)
+        wrap.output.nullness == Nullability.NON_NULL
 
         and: 'no operation carries a child scope (no fused element mapping)'
         specs.every { it.childScope.empty }
@@ -134,14 +133,13 @@ class ListContainerSpec extends Specification {
 
     def 'element extracts the sole type argument via the seam'() {
         when:
-        def element = new ListContainer().element(listOfString, ctx)
+        def element = new ListContainer().element(TypeUse.nonNull(listOfString, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.typeArgument(listOfString, 0) >> stringType
         0 * _
 
         expect:
-        element.is(stringType)
+        element == TypeUse.nonNull(stringType)
     }
 
     def 'factoryType is exactly java.util.List, the single-element wrap factory and kind'() {

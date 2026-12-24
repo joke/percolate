@@ -1,9 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Nullability;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.Getter;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -48,18 +46,13 @@ public final class ChildScope implements Scope {
         this.elementInput = elementInput;
         this.nullSafeSource = nullSafeSource;
         this.encoded = parentScope.encode() + "::elem[" + target + "]::"
-                + typeText(elementInput.getType(), elementInput.getNullness())
+                + elementInput.getUse()
                 + nullSafeSource.map(this::sourceText).orElse("");
     }
 
     @VisibleForTesting
     String sourceText(final AddValue source) {
-        return "::for " + source.getLocation().segment() + "::" + typeText(source.getType(), source.getNullness());
-    }
-
-    @VisibleForTesting
-    String typeText(final TypeMirror type, final Nullability nullness) {
-        return type + "::" + nullness;
+        return "::for " + source.getLocation().segment() + "::" + source.getUse();
     }
 
     // The element; in a null-safe mapping also the inputs of the parent, except the one that the element shadows.

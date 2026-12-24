@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -49,6 +50,7 @@ class MethodPathResolverSpec extends Specification {
         1 * declaring.qualifiedName >> nameOf('io.example.Person')
         1 * method.simpleName >> nameOf('x')
         1 * method.returnType >> returnType
+        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
         0 * _
 
         expect:
@@ -56,11 +58,11 @@ class MethodPathResolverSpec extends Specification {
         def spec = specs[0]
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
-        spec.outputType.is(returnType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(returnType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.STEP_METHOD
         spec.ports.size() == 1
-        spec.ports[0].type.is(parentType)
+        spec.ports[0].use.type.is(parentType)
     }
 
     def 'matches a non-record fluent-style accessor'() {
@@ -80,11 +82,12 @@ class MethodPathResolverSpec extends Specification {
         1 * declaring.qualifiedName >> nameOf('io.example.Person')
         1 * method.simpleName >> nameOf('street')
         1 * method.returnType >> returnType
+        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
         0 * _
 
         expect:
         specs.size() == 1
-        specs[0].outputType.is(returnType)
+        specs[0].output.type.is(returnType)
         specs[0].weight == Weights.STEP_METHOD
     }
 

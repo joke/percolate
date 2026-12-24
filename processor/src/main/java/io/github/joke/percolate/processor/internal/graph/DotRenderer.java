@@ -176,7 +176,8 @@ public final class DotRenderer {
 
     @VisibleForTesting
     String valueLabel(final Value value) {
-        return value.getLoc().segment() + "\\n" + formatType(value.getType(), value.getNullness());
+        return value.getLoc().segment() + "\\n"
+                + formatType(value.getUse().getType(), value.getUse().getNullness());
     }
 
     // The type rendered with simple names and a JSpecify ?/! mark at the top (reference) level, read from the

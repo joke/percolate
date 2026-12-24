@@ -9,14 +9,15 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -39,11 +40,11 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
-        if (ctx.isType(target, LOCAL_DATE_TIME)) {
+        final var target = demand.target().withNullness(NON_NULL);
+        if (ctx.isType(target.getType(), LOCAL_DATE_TIME)) {
             return toLocalDateTimeSpec(demand, target, ctx).map(Offer::of).stream();
         }
-        if (ctx.isType(target, INSTANT)) {
+        if (ctx.isType(target.getType(), INSTANT)) {
             return toInstantSpec(demand, target, ctx).map(Offer::of).stream();
         }
         return Stream.empty();
@@ -52,7 +53,7 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
     // Instant -> LocalDateTime via instant.atZone(zone).toLocalDateTime().
     @VisibleForTesting
     Optional<OperationSpec> toLocalDateTimeSpec(
-            final ProduceDemand demand, final TypeMirror target, final ResolveCtx ctx) {
+            final ProduceDemand demand, final TypeUse target, final ResolveCtx ctx) {
         final var instantElement = ctx.typeElementNamed(INSTANT);
         final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
         if (instantElement == null || localDateTimeElement == null) {
@@ -64,15 +65,15 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", inputs.single(), zoneExpr);
-        final var port = new Port(VALUE_ROLE, instantType, NON_NULL);
-        return Optional.of(OperationSpec.of(
-                        conversion(instantType, localDateTimeType), codegen, STEP, List.of(port), target, NON_NULL)
-                .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
+        final var port = new Port(VALUE_ROLE, nonNull(instantType));
+        return Optional.of(
+                OperationSpec.of(conversion(instantType, localDateTimeType), codegen, STEP, List.of(port), target)
+                        .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
     }
 
     // LocalDateTime -> Instant via localDateTime.atZone(zone).toInstant().
     @VisibleForTesting
-    Optional<OperationSpec> toInstantSpec(final ProduceDemand demand, final TypeMirror target, final ResolveCtx ctx) {
+    Optional<OperationSpec> toInstantSpec(final ProduceDemand demand, final TypeUse target, final ResolveCtx ctx) {
         final var instantElement = ctx.typeElementNamed(INSTANT);
         final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
         if (instantElement == null || localDateTimeElement == null) {
@@ -83,9 +84,9 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final var zoneInput = mappingZone.declared(demand);
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atZone($L).toInstant()", inputs.single(), zoneExpr);
-        final var port = new Port(VALUE_ROLE, localDateTimeType, NON_NULL);
-        return Optional.of(OperationSpec.of(
-                        conversion(localDateTimeType, instantType), codegen, STEP, List.of(port), target, NON_NULL)
-                .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
+        final var port = new Port(VALUE_ROLE, nonNull(localDateTimeType));
+        return Optional.of(
+                OperationSpec.of(conversion(localDateTimeType, instantType), codegen, STEP, List.of(port), target)
+                        .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
     }
 }

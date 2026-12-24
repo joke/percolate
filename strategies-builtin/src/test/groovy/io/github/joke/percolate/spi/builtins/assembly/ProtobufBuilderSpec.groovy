@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
@@ -227,7 +228,9 @@ class ProtobufBuilderSpec extends Specification {
         2 * builderElement.asType() >> builderType
         2 * ctx.isAssignable(builderType, builderType) >> true
         1 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * ageParam.asType() >> ageType
+        1 * ctx.typeUse(ageType, ageParam) >> TypeUse.nonNull(ageType)
         1 * targetElement.simpleName >> nameOf('Person')
         1 * nameType.kind
         1 * nameType.toString() >> 'String'
@@ -285,6 +288,7 @@ class ProtobufBuilderSpec extends Specification {
         1 * builderElement.asType() >> builderType
         1 * ctx.isAssignable(builderType, builderType) >> true
         1 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         2 * targetElement.simpleName >> nameOf('Person')
         1 * targetElement.enclosingElement >> enclosing
         1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')

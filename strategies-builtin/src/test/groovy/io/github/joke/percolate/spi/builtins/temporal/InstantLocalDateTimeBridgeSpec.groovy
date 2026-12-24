@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
@@ -48,8 +50,8 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(instantType)
-        specs[0].outputType.is(localDateTimeType)
+        specs[0].ports[0].use.type.is(instantType)
+        specs[0].output.type.is(localDateTimeType)
         specs[0].consumed*.key == ['zone']
         specs[0].weight == Weights.STEP
         specs[0].label == "${instantType}${Labels.ARROW}${localDateTimeType}"
@@ -58,7 +60,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     def 'absent directive zone falls back to the configured processor option, frozen, not stamped'() {
         when:
-        def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(localDateTimeType), ctx)*.spec
+        def specs = instantLocalDateTimeBridge.expand(Demands.forTarget(localDateTimeType, Nullability.NULLABLE), ctx)*.spec
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -73,6 +75,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         0 * _
 
         expect:
+        specs[0].output.nullness == Nullability.NON_NULL
         specs.size() == 1
         specs[0].consumed.empty
         rendered == 'i.atZone(java.time.ZoneId.of("UTC")).toLocalDateTime()'
@@ -119,8 +122,8 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].ports[0].type.is(localDateTimeType)
-        specs[0].outputType.is(instantType)
+        specs[0].ports[0].use.type.is(localDateTimeType)
+        specs[0].output.type.is(instantType)
         specs[0].weight == Weights.STEP
         specs[0].label == "${localDateTimeType}${Labels.ARROW}${instantType}"
         specs[0].consumed.empty
@@ -169,7 +172,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx)
+        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), TypeUse.nonNull(localDateTimeType), freshCtx)
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant')
@@ -184,7 +187,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), localDateTimeType, freshCtx)
+        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Demands.forTarget(localDateTimeType), TypeUse.nonNull(localDateTimeType), freshCtx)
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
@@ -199,7 +202,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx)
+        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), TypeUse.nonNull(instantType), freshCtx)
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant')
@@ -214,7 +217,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), instantType, freshCtx)
+        def spec = instantLocalDateTimeBridge.toInstantSpec(Demands.forTarget(instantType), TypeUse.nonNull(instantType), freshCtx)
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement

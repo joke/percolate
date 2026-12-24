@@ -54,10 +54,10 @@ class PrimitiveWrapperConversionSpec extends Specification {
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
         spec.ports.size() == 1
-        spec.ports[0].type.is(intType)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(integerType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(intType)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(integerType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.STEP
     }
 
@@ -82,8 +82,8 @@ class PrimitiveWrapperConversionSpec extends Specification {
         specs.size() == 1
         def spec = specs[0]
         spec.ports.size() == 1
-        spec.ports[0].type.is(integerType)
-        spec.outputType.is(intType)
+        spec.ports[0].use.type.is(integerType)
+        spec.output.type.is(intType)
         spec.weight == Weights.STEP
     }
 

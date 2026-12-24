@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -28,7 +29,7 @@ class ArrayContainerSpec extends Specification {
 
     def 'iterates an array into a Stream via Arrays.stream, a plain operation with no child scope'() {
         when:
-        def specs = new ArrayContainer().expand(Demands.forTarget(streamOfString), ctx)*.spec
+        def specs = new ArrayContainer().expand(Demands.demanding(TypeUse.nonNull(streamOfString, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = new ArrayContainer().iterate().get().render(CodeBlock.of('$N', 'a')).toString()
 
         then:
@@ -39,7 +40,6 @@ class ArrayContainerSpec extends Specification {
         1 * streamElement.asType() >> streamRawType
         1 * ctx.erasure(streamRawType) >> streamRawType
         1 * ctx.isSameType(streamOfString, streamRawType) >> true
-        1 * ctx.typeArgument(streamOfString, 0) >> stringType
         1 * ctx.arrayType(stringType) >> stringArray
         0 * _
 
@@ -49,19 +49,18 @@ class ArrayContainerSpec extends Specification {
         iterate.childScope.empty
         iterate.codegen instanceof OperationCodegen
         iterate.weight == Weights.CONTAINER
-        iterate.ports[0].type.is(stringArray)
-        iterate.outputType.is(streamOfString)
+        iterate.ports[0].use.type.is(stringArray)
+        iterate.output.type.is(streamOfString)
         rendered.contains('Arrays.stream')
     }
 
     def 'collects a Stream into an array and offers no single-element wrap (arrays have no factory)'() {
         when:
-        def specs = new ArrayContainer().expand(Demands.forTarget(stringArray), ctx)*.spec
+        def specs = new ArrayContainer().expand(Demands.demanding(TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType))), ctx)*.spec
         def rendered = CodeBlock.of('$L\n', new ArrayContainer().collect().get().render(CodeBlock.of('$N', 's'))).toString()
 
         then:
         1 * ctx.isArray(stringArray) >> true
-        1 * ctx.arrayComponent(stringArray) >> stringType
         1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
         1 * ctx.declaredType(streamElement, stringType) >> streamOfString
@@ -73,8 +72,8 @@ class ArrayContainerSpec extends Specification {
         def collect = specs[0]
         collect.childScope.empty
         collect.codegen instanceof OperationCodegen
-        collect.ports[0].type.is(streamOfString)
-        collect.outputType.is(stringArray)
+        collect.ports[0].use.type.is(streamOfString)
+        collect.output.type.is(stringArray)
         rendered.contains('toArray()')
     }
 
@@ -117,14 +116,13 @@ class ArrayContainerSpec extends Specification {
 
     def 'element reads the array component type via the seam'() {
         when:
-        def component = new ArrayContainer().element(stringArray, ctx)
+        def component = new ArrayContainer().element(TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.arrayComponent(stringArray) >> stringType
         0 * _
 
         expect:
-        component.is(stringType)
+        component == TypeUse.nonNull(stringType)
     }
 
     def 'kindErasure is always empty — an array has no declared erasure'() {
@@ -140,14 +138,14 @@ class ArrayContainerSpec extends Specification {
 
     def 'containerOf reflects an array type of the element via the seam'() {
         when:
-        def container = new ArrayContainer().containerOf(stringType, ctx)
+        def container = new ArrayContainer().containerOf(TypeUse.nonNull(stringType), ctx)
 
         then:
         1 * ctx.arrayType(stringType) >> stringArray
         0 * _
 
         expect:
-        container.get().is(stringArray)
+        container.get() == TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType))
     }
 
     def 'has no wrap (arrays have no synchronous single-element factory)'() {

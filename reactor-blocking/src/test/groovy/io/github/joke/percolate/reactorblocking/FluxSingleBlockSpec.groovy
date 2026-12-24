@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -27,7 +28,7 @@ class FluxSingleBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new FluxSingleBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxSingleBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> false
@@ -42,7 +43,7 @@ class FluxSingleBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new FluxSingleBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxSingleBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -59,7 +60,7 @@ class FluxSingleBlockSpec extends Specification {
         TypeMirror to = Mock()
 
         when:
-        def specs = new FluxSingleBlock().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxSingleBlock().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -79,7 +80,7 @@ class FluxSingleBlockSpec extends Specification {
         TypeMirror fluxOfTo = Mock()
 
         when:
-        def specs = new FluxSingleBlock().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new FluxSingleBlock().expand(Demands.demanding(TypeUse.nullable(to)), ctx)*.spec
 
         then:
         1 * ctx.isDeclared(to) >> true
@@ -95,9 +96,9 @@ class FluxSingleBlockSpec extends Specification {
         spec.label == 'single().block'
         spec.partial
         spec.weight == Blockings.WEIGHT
-        spec.ports == [Port.byTypeOrDecline('flux', fluxOfTo, Nullability.NON_NULL)]
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports == [Port.byTypeOrDecline('flux', TypeUse.nonNull(fluxOfTo, TypeUse.nonNull(to)))]
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
         def rendered = CodeBlock.of('$L\n', spec.codegen.render(singleInput(CodeBlock.of('$N', 'src')))).toString()

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScope
@@ -12,11 +13,9 @@ import io.github.joke.percolate.processor.internal.graph.Scope
 import io.github.joke.percolate.processor.internal.graph.SourceLocation
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.internal.graph.Visibility
-import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Directive
 import io.github.joke.percolate.spi.ExpansionStrategy
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
@@ -39,7 +38,6 @@ class SourcePathDescenderSpec extends Specification {
 
     List<ExpansionStrategy> strategies = []
     ResolveCtx resolveCtx = Mock()
-    NullabilityResolver resolver = Mock()
     MapperGraph graph = Mock()
     Applier applier = Mock()
     OperationLander operationLander = Mock()
@@ -48,7 +46,7 @@ class SourcePathDescenderSpec extends Specification {
 
     def 'element materialises the element input of the child'() {
         def descender = new SourcePathDescender(
-                strategies, resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator())
+                strategies, resolveCtx, graph, applier, operationLander, new SpecDeduplicator())
         ChildScope child = Mock()
         TypeMirror type = Mock()
         Location location = Mock()
@@ -58,8 +56,8 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.element(child)
 
         then:
-        1 * child.elementInput >> new InputDecl(location, type, Nullability.NON_NULL, 'u', Visibility.LOCAL)
-        1 * applier.apply(graph, new AddValue(child, location, type, Nullability.NON_NULL)) >> landed
+        1 * child.elementInput >> new InputDecl(location, TypeUse.nonNull(type), 'u', Visibility.LOCAL)
+        1 * applier.apply(graph, new AddValue(child, location, TypeUse.nonNull(type))) >> landed
         0 * _
 
         expect:
@@ -175,9 +173,8 @@ class SourcePathDescenderSpec extends Specification {
         1 * scope.inputDecls() >> Stream.of(decl)
         2 * decl.location >> loc
         1 * loc.slotName() >> 'person'
-        1 * decl.type >> type
-        1 * decl.nullness >> Nullability.NON_NULL
-        1 * applier.apply(graph, new AddValue(scope, loc, type, Nullability.NON_NULL)) >> root
+        1 * decl.use >> TypeUse.nonNull(type)
+        1 * applier.apply(graph, new AddValue(scope, loc, TypeUse.nonNull(type))) >> root
         0 * _
 
         expect:
@@ -212,11 +209,11 @@ class SourcePathDescenderSpec extends Specification {
         TypeMirror expectedParentType = Mock()
         TypeMirror outputType = Mock()
         Codegen codegen = Mock()
-        def port = new Port('self', expectedParentType, Nullability.NON_NULL)
-        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
+        def port = new Port('self', TypeUse.nonNull(expectedParentType))
+        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
-        def reused = new AddValue(scope, Mock(Location), expectedParentType, Nullability.NON_NULL)
+        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
+        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(expectedParentType))
         Operation operation = Mock()
         Value source = Mock()
         Optional<Directive> directive = Optional.empty()
@@ -225,12 +222,10 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type >> expectedParentType
-        1 * parent.nullness >> Nullability.NON_NULL
+        1 * parent.use >> TypeUse.nonNull(expectedParentType)
         1 * descender.descend({ demand ->
             verifyAll(demand) {
-                parentType() == expectedParentType
-                parentNullness() == Nullability.NON_NULL
+                demand.parent() == TypeUse.nonNull(expectedParentType)
                 segment() == 'firstName'
             }
         }, resolveCtx) >> [spec]
@@ -252,12 +247,12 @@ class SourcePathDescenderSpec extends Specification {
         TypeMirror parentType = Mock()
         TypeMirror outputType = Mock()
         Codegen codegen = Mock()
-        def port = new Port('self', parentType, Nullability.NON_NULL)
-        def getter = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
-        def field = OperationSpec.of('firstNameField', codegen, 3, [port], outputType, Nullability.NON_NULL)
+        def port = new Port('self', TypeUse.nonNull(parentType))
+        def getter = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
+        def field = OperationSpec.of('firstNameField', codegen, 3, [port], TypeUse.nonNull(outputType))
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
-        def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
+        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
+        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(parentType))
         Operation firstOperation = Mock()
         Operation secondOperation = Mock()
         Value firstSource = Mock()
@@ -267,8 +262,7 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type >> parentType
-        1 * parent.nullness >> Nullability.NON_NULL
+        1 * parent.use >> TypeUse.nonNull(parentType)
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [field, getter]
         1 * descender.cheapestFirst([field, getter])
         2 * operationLander.reuse(parent) >> reused
@@ -289,12 +283,12 @@ class SourcePathDescenderSpec extends Specification {
         TypeMirror parentType = Mock()
         TypeMirror outputType = Mock()
         Codegen codegen = Mock()
-        def port = new Port('self', parentType, Nullability.NON_NULL)
-        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
-        def duplicateSpec = OperationSpec.of('getFirstName', codegen, 1, [port], outputType, Nullability.NON_NULL)
+        def port = new Port('self', TypeUse.nonNull(parentType))
+        def spec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
+        def duplicateSpec = OperationSpec.of('getFirstName', codegen, 1, [port], TypeUse.nonNull(outputType))
         def childLoc = new SourceLocation(new AccessPath(['person', 'firstName']))
-        def expectedOutput = new AddValue(scope, childLoc, outputType, Nullability.NON_NULL)
-        def reused = new AddValue(scope, Mock(Location), parentType, Nullability.NON_NULL)
+        def expectedOutput = new AddValue(scope, childLoc, TypeUse.nonNull(outputType))
+        def reused = new AddValue(scope, Mock(Location), TypeUse.nonNull(parentType))
         Operation operation = Mock()
         Value source = Mock()
         Optional<Directive> directive = Optional.empty()
@@ -303,8 +297,7 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type >> parentType
-        1 * parent.nullness >> Nullability.NON_NULL
+        1 * parent.use >> TypeUse.nonNull(parentType)
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> [spec, duplicateSpec]
         1 * descender.cheapestFirst([spec])
         1 * operationLander.reuse(parent) >> reused
@@ -320,7 +313,7 @@ class SourcePathDescenderSpec extends Specification {
     def 'cheapestFirst orders by weight and keeps the order of equal weights'() {
         def descender = spyDescender()
         def specs = [a: 3, b: 1, c: 1].collect { label, weight ->
-            OperationSpec.of(label, Mock(Codegen), weight, [], Mock(TypeMirror), Nullability.NON_NULL)
+            OperationSpec.of(label, Mock(Codegen), weight, [], TypeUse.nonNull(Mock(TypeMirror)))
         }
 
         when:
@@ -345,8 +338,7 @@ class SourcePathDescenderSpec extends Specification {
         def result = descender.descendSegment(scope, parent, ['person', 'firstName'], directive)
 
         then:
-        1 * parent.type >> parentType
-        1 * parent.nullness >> Nullability.NON_NULL
+        1 * parent.use >> TypeUse.nonNull(parentType)
         1 * descender.descend({ it.segment() == 'firstName' }, resolveCtx) >> []
         1 * descender.cheapestFirst([])
         1 * descender._
@@ -361,12 +353,12 @@ class SourcePathDescenderSpec extends Specification {
     def 'descend queries every strategy for one accessor demand and unwraps every production'() {
         ExpansionStrategy strategy0 = Mock()
         ExpansionStrategy strategy1 = Mock()
-        def descender = new SourcePathDescender([strategy0, strategy1], resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator())
+        def descender = new SourcePathDescender([strategy0, strategy1], resolveCtx, graph, applier, operationLander, new SpecDeduplicator())
         DescendView demand = Mock()
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec0 = OperationSpec.of('a', codegen, 1, [], type, Nullability.NON_NULL)
-        def spec1 = OperationSpec.of('b', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(type))
+        def spec1 = OperationSpec.of('b', codegen, 1, [], TypeUse.nonNull(type))
 
         when:
         def result = descender.descend(demand, resolveCtx)
@@ -383,12 +375,12 @@ class SourcePathDescenderSpec extends Specification {
     def 'descend drops a refusal (no accessor refuses today, but a decline stays silence, not a diagnostic)'() {
         ExpansionStrategy strategy0 = Mock()
         ExpansionStrategy strategy1 = Mock()
-        def descender = new SourcePathDescender([strategy0, strategy1], resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator())
+        def descender = new SourcePathDescender([strategy0, strategy1], resolveCtx, graph, applier, operationLander, new SpecDeduplicator())
         DescendView demand = Mock()
         Codegen codegen = Mock()
         TypeMirror type = Mock()
         Subject subject = Mock()
-        def spec0 = OperationSpec.of('a', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec0 = OperationSpec.of('a', codegen, 1, [], TypeUse.nonNull(type))
 
         when:
         def result = descender.descend(demand, resolveCtx)
@@ -405,11 +397,11 @@ class SourcePathDescenderSpec extends Specification {
     // ---- helpers ----------------------------------------------------------------------------------------------
 
     private SourcePathDescender descender() {
-        new SourcePathDescender(strategies, resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator())
+        new SourcePathDescender(strategies, resolveCtx, graph, applier, operationLander, new SpecDeduplicator())
     }
 
     private SourcePathDescender spyDescender() {
         Spy(SourcePathDescender, constructorArgs:
-                [strategies, resolveCtx, resolver, graph, applier, operationLander, new SpecDeduplicator()])
+                [strategies, resolveCtx, graph, applier, operationLander, new SpecDeduplicator()])
     }
 }

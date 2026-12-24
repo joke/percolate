@@ -3,7 +3,6 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
@@ -17,6 +16,7 @@ import lombok.NoArgsConstructor;
 import static io.github.joke.percolate.reactorblocking.Blockings.MONO;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.isBlockableScalar;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Mono<T> → T via mono.block(): a target-driven conversion keyed on a plain
 // scalar T, sourcing a Mono<T> through a reuse-only port (the unwrap pattern) so it never mints a fresh Mono
@@ -31,8 +31,8 @@ public final class MonoBlock implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!isBlockableScalar(to, ctx)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!isBlockableScalar(to.getType(), ctx)) {
             return Stream.empty();
         }
         return declared(ctx, MONO, to)
@@ -40,9 +40,8 @@ public final class MonoBlock implements ExpansionStrategy {
                         "block",
                         (OperationCodegen) inputs -> CodeBlock.of("$L$Z.block()", inputs.single()),
                         Blockings.WEIGHT,
-                        List.of(Port.byTypeOrDecline("mono", mono, Nullability.NON_NULL)),
-                        to,
-                        Nullability.NON_NULL))
+                        List.of(Port.byTypeOrDecline("mono", mono)),
+                        to))
                 .map(Offer::of)
                 .stream();
     }

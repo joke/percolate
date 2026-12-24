@@ -8,7 +8,6 @@ import io.github.joke.percolate.processor.internal.graph.PortBinding;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.SourceLocation;
 import io.github.joke.percolate.processor.internal.graph.Value;
-import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Directive;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Offer;
@@ -33,7 +32,6 @@ final class SourcePathDescender {
 
     private final List<ExpansionStrategy> strategies;
     private final ResolveCtx resolveCtx;
-    private final NullabilityResolver resolver;
     private final MapperGraph graph;
     private final Applier applier;
     private final OperationLander operationLander;
@@ -60,7 +58,7 @@ final class SourcePathDescender {
     @VisibleForTesting
     Value element(final ChildScope child) {
         final var decl = child.getElementInput();
-        return applier.apply(graph, new AddValue(child, decl.getLocation(), decl.getType(), decl.getNullness()));
+        return applier.apply(graph, new AddValue(child, decl.getLocation(), decl.getUse()));
     }
 
     // The scope-input root LEAF for the path's first segment, or null when no input declares it.
@@ -70,8 +68,7 @@ final class SourcePathDescender {
         return scope.inputDecls()
                 .filter(decl -> decl.getLocation().slotName().equals(segment))
                 .findFirst()
-                .map(decl -> applier.apply(
-                        graph, new AddValue(scope, decl.getLocation(), decl.getType(), decl.getNullness())))
+                .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())))
                 .orElse(null);
     }
 
@@ -82,13 +79,12 @@ final class SourcePathDescender {
     @Nullable
     Value descendSegment(
             final Scope scope, final Value parent, final List<String> path, final Optional<Directive> directive) {
-        final var demand =
-                new DescendView(parent.getType(), parent.getNullness(), path.get(path.size() - 1), directive, resolver);
+        final var demand = new DescendView(parent.getUse(), path.get(path.size() - 1), directive);
         final var childLoc = new SourceLocation(new AccessPath(List.copyOf(path)));
         Value child = null;
         for (final var spec : cheapestFirst(deduplicator.dedup(descend(demand, resolveCtx)))) {
             final var ports = List.of(new PortBinding(spec.getPorts().get(0), operationLander.reuse(parent)));
-            final var output = new AddValue(scope, childLoc, spec.getOutputType(), spec.getOutputNullness());
+            final var output = new AddValue(scope, childLoc, spec.getOutput());
             final var operation = operationLander.landOperation(spec, ports, output);
             if (child == null) {
                 child = graph.outputOf(operation).orElse(null);

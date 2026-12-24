@@ -13,7 +13,7 @@ import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.graph.Visibility;
 import io.github.joke.percolate.processor.model.GoalSpec;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +42,7 @@ final class Seeder {
 
     private final MapperGraph graph;
     private final Applier applier;
-    private final NullabilityResolver resolver;
+    private final ResolveCtx resolveCtx;
     private final Map<Scope, GoalSpec> goalSpecs;
 
     // Mints and marks the return-root Value for method.
@@ -50,9 +50,8 @@ final class Seeder {
     Value seed(final ResolvedMethod method) {
         final var scope = new MethodScope(method, declarationsFor(method));
         final var returnType = method.getReturnType();
-        final var nullness = resolver.resolve(returnType, method.getMethod());
-        final var root =
-                applier.apply(graph, new AddValue(scope, new TargetLocation(TargetPath.of("")), returnType, nullness));
+        final var use = resolveCtx.typeUse(returnType, method.getMethod());
+        final var root = applier.apply(graph, new AddValue(scope, new TargetLocation(TargetPath.of("")), use));
         graph.markReturnRoot(root);
         return root;
     }
@@ -75,8 +74,7 @@ final class Seeder {
             final Map<VariableElement, ScopeInputOverride> overrideByParam) {
         return new InputDecl(
                 new SourceLocation(AccessPath.of(param.getSimpleName().toString())),
-                type,
-                resolver.resolve(type, param),
+                resolveCtx.typeUse(type, param),
                 nameOf(param, overrideByParam),
                 visibilityOf(param, overrideByParam));
     }

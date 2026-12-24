@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.methodcall
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.CallableMethods
@@ -86,6 +87,8 @@ class MethodCallBridgeSpec extends Specification {
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
+        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -97,8 +100,7 @@ class MethodCallBridgeSpec extends Specification {
             ports[0].selector == Port.Selector.BY_TYPE
             ports[0].onMiss == Port.OnMiss.MINT
             weight >= Weights.METHOD
-            outputType.is(target)
-            outputNullness == Nullability.NON_NULL
+            output == TypeUse.nonNull(target)
         }
     }
 
@@ -162,6 +164,9 @@ class MethodCallBridgeSpec extends Specification {
         2 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
+        1 * ctx.typeUse(taxFactorType, taxFactor) >> TypeUse.nonNull(taxFactorType)
+        1 * ctx.typeUse(orderType, order) >> TypeUse.nonNull(orderType)
+        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -199,7 +204,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [paramType], receiver)
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
+        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
 
         then:
         1 * method.parameters >> [param]
@@ -209,13 +214,15 @@ class MethodCallBridgeSpec extends Specification {
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
+        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
         spec.weight == Weights.METHOD
         spec.ports[0].name == 'arg'
-        spec.ports[0].type.is(paramType)
-        spec.outputType.is(target)
+        spec.ports[0].use.type.is(paramType)
+        spec.output.type.is(target)
         spec.label == 'concat(…)'
         spec.callTarget.get().is(candidate)
     }
@@ -229,7 +236,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, returnType, [paramType], receiver)
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
+        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
 
         then:
         // returnType is a direct subclass of target: assignable, not the same type, one superclass hop away.
@@ -244,27 +251,30 @@ class MethodCallBridgeSpec extends Specification {
         1 * ctx.superclassOf(returnType) >> target
         1 * ctx.isDeclared(target) >> true
         1 * ctx.isSameType(target, target) >> true
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
+        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
         0 * _
 
         expect:
         spec.weight == Weights.METHOD + Weights.STEP
     }
 
-    def 'portFor types the port with the nullness the demand\'s oracle reports for the parameter'() {
+    def 'portFor types the port with the type use at the parameter'() {
         VariableElement param = Mock()
         TypeMirror paramType = Mock()
 
         when:
-        def port = new MethodCallBridge().portFor(param, paramType, Demands.forTarget(target))
+        def port = new MethodCallBridge().portFor(param, paramType, ctx)
 
         then:
         1 * param.simpleName >> nameOf('arg')
         1 * param.getAnnotation(Ambient) >> null
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
         0 * _
 
         expect:
-        port.nullness == Nullability.NON_NULL
-        port.type.is(paramType)
+        port.use.nullness == Nullability.NON_NULL
+        port.use.type.is(paramType)
         port.name == 'arg'
     }
 
@@ -278,7 +288,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [taxFactorType, orderType], receiver)
 
         when:
-        def spec = new MethodCallBridge().buildSpec(candidate, target, Demands.forTarget(target), ctx)
+        def spec = new MethodCallBridge().buildSpec(candidate, target, ctx)
 
         then:
         1 * method.parameters >> [taxFactor, order]
@@ -290,6 +300,9 @@ class MethodCallBridgeSpec extends Specification {
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.isAssignable(target, target) >> true
         1 * ctx.isSameType(target, target) >> true
+        1 * ctx.typeUse(taxFactorType, taxFactor) >> TypeUse.nonNull(taxFactorType)
+        1 * ctx.typeUse(orderType, order) >> TypeUse.nonNull(orderType)
+        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -308,7 +321,7 @@ class MethodCallBridgeSpec extends Specification {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
         def candidate = candidateOf(method, target, [], receiver)
-        def port = new Port('arg', Mock(TypeMirror), Nullability.NON_NULL)
+        def port = new Port('arg', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         def rendered = CodeBlock.of('$L\n',
@@ -327,8 +340,8 @@ class MethodCallBridgeSpec extends Specification {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
         def candidate = candidateOf(method, target, [], receiver)
-        def taxFactor = new Port('taxFactor', Mock(TypeMirror), Nullability.NON_NULL)
-        def order = Port.byName('order', Mock(TypeMirror), Nullability.NON_NULL, 'order')
+        def taxFactor = new Port('taxFactor', TypeUse.nonNull(Mock(TypeMirror)))
+        def order = Port.byName('order', TypeUse.nonNull(Mock(TypeMirror)), 'order')
 
         when:
         def rendered = CodeBlock.of('$L\n', new MethodCallBridge().renderCodegen(candidate, [taxFactor, order])
@@ -347,8 +360,8 @@ class MethodCallBridgeSpec extends Specification {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
         def candidate = candidateOf(method, target, [], receiver)
-        def order = Port.byName('order', Mock(TypeMirror), Nullability.NON_NULL, 'order')
-        def taxFactor = new Port('taxFactor', Mock(TypeMirror), Nullability.NON_NULL)
+        def order = Port.byName('order', TypeUse.nonNull(Mock(TypeMirror)), 'order')
+        def taxFactor = new Port('taxFactor', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         def rendered = CodeBlock.of('$L\n', new MethodCallBridge().renderCodegen(candidate, [order, taxFactor])

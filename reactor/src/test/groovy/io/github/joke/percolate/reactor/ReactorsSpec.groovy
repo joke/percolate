@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
@@ -23,7 +24,7 @@ class ReactorsSpec extends Specification {
 
     def 'declared builds the concrete parameterised type when the fqn resolves on the compile classpath'() {
         when:
-        def result = Reactors.declared(ctx, Reactors.FLUX, argType)
+        def result = Reactors.declared(ctx, Reactors.FLUX, TypeUse.nullable(argType))
 
         then:
         1 * ctx.typeElementNamed(Reactors.FLUX) >> fluxElement
@@ -31,12 +32,12 @@ class ReactorsSpec extends Specification {
         0 * _
 
         expect:
-        result.get().is(fluxOfArg)
+        result.get() == TypeUse.nonNull(fluxOfArg, TypeUse.nullable(argType))
     }
 
     def 'declared is empty when the fqn is not on the compile classpath'() {
         when:
-        def result = Reactors.declared(ctx, Reactors.FLUX, argType)
+        def result = Reactors.declared(ctx, Reactors.FLUX, TypeUse.nullable(argType))
 
         then:
         1 * ctx.typeElementNamed(Reactors.FLUX) >> null

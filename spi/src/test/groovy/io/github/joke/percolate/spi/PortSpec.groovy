@@ -34,15 +34,15 @@ class PortSpec extends Specification {
 
     def 'a plain concrete port carries its name/type/nullness, no template, defaults to BY_TYPE/MINT, not a sub-target, no binding name'() {
         when:
-        def port = new Port('value', type, Nullability.NON_NULL)
+        def port = new Port('value', TypeUse.nonNull(type))
 
         then:
         0 * _
 
         expect:
         port.name == 'value'
-        port.type.is(type)
-        port.nullness == Nullability.NON_NULL
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NON_NULL
         port.template == null
         !port.subTarget
         port.selector == Port.Selector.BY_TYPE
@@ -54,15 +54,15 @@ class PortSpec extends Specification {
         def template = PortType.variable(0)
 
         when:
-        def port = new Port('value', type, Nullability.NON_NULL, template)
+        def port = new Port('value', TypeUse.nonNull(type), template)
 
         then:
         0 * _
 
         expect:
         port.name == 'value'
-        port.type.is(type)
-        port.nullness == Nullability.NON_NULL
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NON_NULL
         port.template.is(template)
         !port.subTarget
         port.selector == Port.Selector.BY_TYPE
@@ -72,27 +72,27 @@ class PortSpec extends Specification {
 
     def 'Port.argument is the sub-target with the reserved name'() {
         when:
-        def port = Port.argument(type, Nullability.NULLABLE)
+        def port = Port.argument(TypeUse.nullable(type))
 
         then:
         0 * _
 
         expect:
-        port == Port.subTarget(Port.ARGUMENT, type, Nullability.NULLABLE)
+        port == Port.subTarget(Port.ARGUMENT, TypeUse.nullable(type))
         port.name == '<argument>'
     }
 
     def 'Port.byType builds the same BY_TYPE/MINT port as the plain constructor'() {
         when:
-        def port = Port.byType('value', type, Nullability.NULLABLE)
+        def port = Port.byType('value', TypeUse.nullable(type))
 
         then:
         0 * _
 
         expect:
         port.name == 'value'
-        port.type.is(type)
-        port.nullness == Nullability.NULLABLE
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NULLABLE
         port.template == null
         !port.subTarget
         port.selector == Port.Selector.BY_TYPE
@@ -102,15 +102,15 @@ class PortSpec extends Specification {
 
     def 'Port.byTypeOrDecline builds a BY_TYPE/DECLINE port carrying its name/type/nullness, with no template and no binding name'() {
         when:
-        def port = Port.byTypeOrDecline('value', type, Nullability.NULLABLE)
+        def port = Port.byTypeOrDecline('value', TypeUse.nullable(type))
 
         then:
         0 * _
 
         expect:
         port.name == 'value'
-        port.type.is(type)
-        port.nullness == Nullability.NULLABLE
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NULLABLE
         port.template == null
         !port.subTarget
         port.selector == Port.Selector.BY_TYPE
@@ -120,15 +120,15 @@ class PortSpec extends Specification {
 
     def 'Port.subTarget builds a sub-target port carrying its name/type/nullness, with no template, no selector/on-miss and no binding name'() {
         when:
-        def port = Port.subTarget('value', type, Nullability.NULLABLE)
+        def port = Port.subTarget('value', TypeUse.nullable(type))
 
         then:
         0 * _
 
         expect:
         port.name == 'value'
-        port.type.is(type)
-        port.nullness == Nullability.NULLABLE
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NULLABLE
         port.template == null
         port.subTarget
         port.selector == null
@@ -138,15 +138,15 @@ class PortSpec extends Specification {
 
     def 'Port.byName builds a BY_NAME/REQUIRE port carrying its name/type/nullness/binding name, with no template'() {
         when:
-        def port = Port.byName('order', type, Nullability.NON_NULL, 'order')
+        def port = Port.byName('order', TypeUse.nonNull(type), 'order')
 
         then:
         0 * _
 
         expect:
         port.name == 'order'
-        port.type.is(type)
-        port.nullness == Nullability.NON_NULL
+        port.use.type.is(type)
+        port.use.nullness == Nullability.NON_NULL
         port.template == null
         !port.subTarget
         port.selector == Port.Selector.BY_NAME
@@ -156,7 +156,7 @@ class PortSpec extends Specification {
 
     def 'Port.byName rejects an empty binding name'() {
         when:
-        Port.byName('order', type, Nullability.NON_NULL, '')
+        Port.byName('order', TypeUse.nonNull(type), '')
 
         then:
         def error = thrown(IllegalArgumentException)
@@ -170,9 +170,9 @@ class PortSpec extends Specification {
     // compares and logs them, so the generated members are part of the contract.
     def 'a port is a value: equal by fields, hashing alike, printing its name'() {
         TypeMirror type = Mock()
-        def port = Port.byType('source', type, Nullability.NON_NULL)
-        def same = Port.byType('source', type, Nullability.NON_NULL)
-        def other = Port.byType('other', type, Nullability.NON_NULL)
+        def port = Port.byType('source', TypeUse.nonNull(type))
+        def same = Port.byType('source', TypeUse.nonNull(type))
+        def other = Port.byType('other', TypeUse.nonNull(type))
 
         when:
         def equal = port == same

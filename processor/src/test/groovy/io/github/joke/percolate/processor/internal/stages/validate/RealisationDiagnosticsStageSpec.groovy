@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.Diagnostic
@@ -19,7 +20,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Subjects
@@ -54,7 +54,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'an unreachable return root is recorded as a transient no-plan diagnostic naming the missing producer and type'() {
         def graph = new MapperGraph()
-        def root = graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL))
+        def root = graph.apply(new AddValue(scope, root(), TypeUse.nonNull(STRING)))
         graph.markReturnRoot(root)
         def ctx = context(graph)
 
@@ -75,10 +75,10 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'the deepest unreachable demand is descended to and named, not the return root itself'() {
         def graph = new MapperGraph()
-        def child = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
+        def child = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), TypeUse.nonNull(STRING))
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [new PortBinding(new Port('x', STRING, Nullability.NON_NULL), child)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
+                false, [new PortBinding(new Port('x', TypeUse.nonNull(STRING)), child)],
+                new AddValue(scope, root(), TypeUse.nonNull(STRING)), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
         def ctx = context(graph)
 
@@ -96,7 +96,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'nothing is recorded when the mapper already carries an error'() {
         def graph = new MapperGraph()
-        graph.markReturnRoot(graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL)))
+        graph.markReturnRoot(graph.apply(new AddValue(scope, root(), TypeUse.nonNull(STRING))))
         def ctx = context(graph)
         ctx.report(Diagnostic.error(Subjects.none(), 'already scarred').asPermanent())
 
@@ -127,7 +127,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         // a root produced by a nullary (portless) operation — finite cost, so reachable
         def graph = new MapperGraph()
         def operation = graph.apply(new AddOperation('supply', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [], new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
+                false, [], new AddValue(scope, root(), TypeUse.nonNull(STRING)), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
         def ctx = context(graph)
 
@@ -143,7 +143,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'an unreachable root whose producers refused it reports each distinct refusal once'() {
         def graph = new MapperGraph()
-        def returnValue = graph.apply(new AddValue(scope, root(), STRING, Nullability.NON_NULL))
+        def returnValue = graph.apply(new AddValue(scope, root(), TypeUse.nonNull(STRING)))
         returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
         returnValue.addInadmissible(new Refusal(Subjects.none(), 'no accessor for this type'))
         graph.markReturnRoot(returnValue)
@@ -161,7 +161,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'the refusal that is nearest to the return value wins over the refusal of the miss'() {
         def graph = new MapperGraph()
-        def intermediate = new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL)
+        def intermediate = new AddValue(scope, root(), TypeUse.nonNull(LIST_OF_STRING))
         demandOver(graph, intermediate).addInadmissible(new Refusal(Subjects.none(), 'demand'))
         graph.apply(intermediate).addInadmissible(new Refusal(Subjects.none(), 'miss'))
         def ctx = context(graph)
@@ -178,7 +178,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'a refusal wins over a fallback that is nearer to the return value'() {
         def graph = new MapperGraph()
-        def intermediate = new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL)
+        def intermediate = new AddValue(scope, root(), TypeUse.nonNull(LIST_OF_STRING))
         demandOver(graph, intermediate).addInadmissible(new Refusal(Subjects.none(), 'demand', true))
         graph.apply(intermediate).addInadmissible(new Refusal(Subjects.none(), 'miss'))
         def ctx = context(graph)
@@ -195,7 +195,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'a miss without a refusal reports the fallback of the demand that it is an intermediate of'() {
         def graph = new MapperGraph()
-        def returnValue = demandOver(graph, new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL))
+        def returnValue = demandOver(graph, new AddValue(scope, root(), TypeUse.nonNull(LIST_OF_STRING)))
         returnValue.addInadmissible(new Refusal(Subjects.none(), 'no conversion of the element', true))
         def ctx = context(graph)
 
@@ -211,7 +211,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'a fallback of the return value does not explain a member without a producer'() {
         def graph = new MapperGraph()
-        def member = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), STRING, Nullability.NON_NULL)
+        def member = new AddValue(scope, new TargetLocation(new TargetPath(['x'])), TypeUse.nonNull(STRING))
         demandOver(graph, member).addInadmissible(new Refusal(Subjects.none(), 'no conversion', true))
         def ctx = context(graph)
 
@@ -228,9 +228,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'the refusal of an element explains the container without a plan'() {
         def graph = new MapperGraph()
-        def childScope = new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        def childScope = new ChildScopeDecl(TypeUse.nonNull(STRING), TypeUse.nonNull(STRING), false)
         def operation = graph.apply(new AddOperation('map', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [], new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL),
+                false, [], new AddValue(scope, root(), TypeUse.nonNull(LIST_OF_STRING)),
                 Optional.of(childScope), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
         graph.elementResultOf(operation).get().addInadmissible(new Refusal(Subjects.none(), 'element'))
@@ -249,15 +249,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
     def 'the deepest miss on a source-path demand is labelled by its node id, not a target path'() {
         // a producer whose reachable leaf port is skipped for the unreachable multi-segment ACCESS port
         def graph = new MapperGraph()
-        def leaf = new AddValue(scope, new SourceLocation(new AccessPath(['in'])), STRING,
-                Nullability.NON_NULL)
-        def access = new AddValue(scope, new SourceLocation(new AccessPath(['in', 'missing'])), STRING,
-                Nullability.NON_NULL)
+        def leaf = new AddValue(scope, new SourceLocation(new AccessPath(['in'])), TypeUse.nonNull(STRING))
+        def access = new AddValue(scope, new SourceLocation(new AccessPath(['in', 'missing'])), TypeUse.nonNull(STRING))
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
                 false,
-                [new PortBinding(new Port('a', STRING, Nullability.NON_NULL), leaf),
-                 new PortBinding(new Port('b', STRING, Nullability.NON_NULL), access)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
+                [new PortBinding(new Port('a', TypeUse.nonNull(STRING)), leaf),
+                 new PortBinding(new Port('b', TypeUse.nonNull(STRING)), access)],
+                new AddValue(scope, root(), TypeUse.nonNull(STRING)), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
         def ctx = context(graph)
 
@@ -275,10 +273,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
     def 'an operation unreachable only through its child scope blames the root demand itself'() {
         // a scope-owning operation with no unsatisfied port — its child return-root is what is unreachable
         def graph = new MapperGraph()
-        def childScope = new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING,
-                Nullability.NON_NULL, false)
+        def childScope = new ChildScopeDecl(TypeUse.nonNull(STRING), TypeUse.nonNull(STRING), false)
         def operation = graph.apply(new AddOperation('map', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [], new AddValue(scope, root(), LIST_OF_STRING, Nullability.NON_NULL),
+                false, [], new AddValue(scope, root(), TypeUse.nonNull(LIST_OF_STRING)),
                 Optional.of(childScope), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(operation).get())
         def ctx = context(graph)
@@ -296,14 +293,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
     def 'a producer cycle among unreachable demands terminates and reports the revisited demand'() {
         // root <- opA(port p -> child); child <- opB(port q -> root): a 2-cycle, both unreachable
         def graph = new MapperGraph()
-        def rootAdd = new AddValue(scope, root(), STRING, Nullability.NON_NULL)
-        def childAdd = new AddValue(scope, new TargetLocation(new TargetPath(['b'])), STRING,
-                Nullability.NON_NULL)
+        def rootAdd = new AddValue(scope, root(), TypeUse.nonNull(STRING))
+        def childAdd = new AddValue(scope, new TargetLocation(new TargetPath(['b'])), TypeUse.nonNull(STRING))
         def opA = graph.apply(new AddOperation('a', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP, false,
-                [new PortBinding(new Port('p', STRING, Nullability.NON_NULL), childAdd)], rootAdd,
+                [new PortBinding(new Port('p', TypeUse.nonNull(STRING)), childAdd)], rootAdd,
                 Optional.empty(), [] as Set, [], Optional.empty()))
         graph.apply(new AddOperation('b', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP, false,
-                [new PortBinding(new Port('q', STRING, Nullability.NON_NULL), rootAdd)], childAdd,
+                [new PortBinding(new Port('q', TypeUse.nonNull(STRING)), rootAdd)], childAdd,
                 Optional.empty(), [] as Set, [], Optional.empty()))
         graph.markReturnRoot(graph.outputOf(opA).get())
         def ctx = context(graph)
@@ -326,8 +322,8 @@ class RealisationDiagnosticsStageSpec extends Specification {
     // The return root of the graph, produced only from the given source, which has no producer.
     private Value demandOver(final MapperGraph graph, final AddValue source) {
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen, Weights.STEP,
-                false, [new PortBinding(new Port('x', source.type, Nullability.NON_NULL), source)],
-                new AddValue(scope, root(), STRING, Nullability.NON_NULL), Optional.empty(), [] as Set, [], Optional.empty()))
+                false, [new PortBinding(new Port('x', TypeUse.nonNull(source.use.type)), source)],
+                new AddValue(scope, root(), TypeUse.nonNull(STRING)), Optional.empty(), [] as Set, [], Optional.empty()))
         graph.outputOf(operation).get().tap { graph.markReturnRoot(it) }
     }
 

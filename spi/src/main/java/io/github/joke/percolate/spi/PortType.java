@@ -16,7 +16,7 @@ import static java.util.Objects.requireNonNull;
  * {@code target-driven-engine} § Spike Findings 1.2). A concrete port type is a {@link Concrete} leaf; a generic
  * functor-lift input port {@code F<A>} is an {@link App} over a {@link Var}. The engine grounds a variable by
  * <em>matching</em> a {@code PortType} against an in-scope concrete source ({@code unify}), then rebuilds a concrete
- * {@link TypeMirror} ({@code ground}) — never by demanding an abstract type.
+ * {@link TypeUse} ({@code ground}) — never by demanding an abstract type.
  *
  * <p>It is deliberately <b>not</b> a {@link TypeMirror}: {@code javax.lang.model} cannot fabricate a free type
  * variable (it only exposes a {@link TypeElement}'s own bound parameters, and {@code Types.getDeclaredType} demands
@@ -34,8 +34,8 @@ public abstract class PortType {
     PortType() {}
 
     /** A fully-known leaf, e.g. {@code PersonView} — the common, backward-compatible case. */
-    public static PortType concrete(final TypeMirror type) {
-        return new Concrete(type);
+    public static PortType concrete(final TypeUse use) {
+        return new Concrete(use);
     }
 
     /** An unbound variable slot, e.g. {@code A} — grounded by matching against a concrete source. */
@@ -61,7 +61,7 @@ public abstract class PortType {
     @Value
     @EqualsAndHashCode(callSuper = false)
     public static final class Concrete extends PortType {
-        TypeMirror type;
+        TypeUse use;
     }
 
     /** An unbound variable slot identified by an index local to the owning {@link OperationSpec}. */
@@ -92,6 +92,6 @@ public abstract class PortType {
     @FunctionalInterface
     public interface Bound {
         /** This grounding's refusal, naming why {@code source} cannot ground this slot; empty when it may. */
-        Optional<Offer> check(TypeMirror source, ResolveCtx ctx);
+        Optional<Offer> check(TypeUse source, ResolveCtx ctx);
     }
 }

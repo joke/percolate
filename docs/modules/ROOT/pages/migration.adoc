@@ -151,10 +151,15 @@ the compiler warns that no processor recognises it.
 * `ExpansionStrategy.priority()` no longer exists. Remove the method, and state a preference with the weight of the
   `OperationSpec`. The order of the strategies has no effect on the generated code.
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number.
-* `ProduceDemand.source()` gives the type and the nullness of the one source of the demand.
+* A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Port`, `OperationSpec`,
+  `ChildScopeSpec`, `PortType`, `Container` and `SourceProjection` use it. `ProduceDemand.target()` replaces
+  `targetType()` and `targetNullness()`, and `DescendDemand.parent()` replaces `parentType()` and `parentNullness()`.
+* `ResolveCtx.typeUse(type, declaration)` replaces `nullnessOf`. The nullness of an element is
+  `target().argument(0).getNullness()`.
+* `ProduceDemand.source()` gives the type use of the one source of the demand.
 * `ProduceDemand.bindingName()` is now `declaredTarget()`. It gives the words for the target in the text of a refusal.
-* `Nullability.UNKNOWN` and `Nullability.join` no longer exist. `nullnessOf` and `elementNullness` give `NULLABLE` or
-  `NON_NULL`. A strategy that returned `UNKNOWN` returns the answer of `nullnessOf` instead.
+* `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
+  that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
 * `Container.unwrap()` gives a `UnarySnippet`. It must give `null` for an empty container and must not throw.
   `UnwrapSnippet` no longer exists.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.

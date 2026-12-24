@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -17,7 +18,6 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.MemberRequest
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.processor.model.UsedType
@@ -442,7 +442,7 @@ class MemberPlanSpec extends Specification {
     }
 
     private Value target(final String slot) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), STRING, Nullability.NON_NULL)
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(STRING))
     }
 
     private void operation(final Value out, final List<MemberRequest> memberRequests, final String label = 'op', final int weight = 1) {
@@ -452,13 +452,13 @@ class MemberPlanSpec extends Specification {
     private void assemble(final Value out, final List<Value> portSources) {
         def ports = (0..<portSources.size()).collect { i ->
             new io.github.joke.percolate.processor.internal.graph.PortBinding(
-                    new io.github.joke.percolate.spi.Port('p' + i, portSources[i].type, portSources[i].nullness),
+                    new io.github.joke.percolate.spi.Port('p' + i, portSources[i].use),
                     av(portSources[i]))
         }
         graph.apply(new AddOperation('assemble', OP, 1, false, ports, av(out), Optional.empty(), [] as Set, [], Optional.empty()))
     }
 
     private AddValue av(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 }

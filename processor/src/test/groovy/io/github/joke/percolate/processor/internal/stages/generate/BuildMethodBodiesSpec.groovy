@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -105,10 +106,10 @@ class BuildMethodBodiesSpec extends Specification {
     def 'build renders one body per abstract method when shape, graph, and resolveCtx are all present'() {
         def graph = new MapperGraph()
         def scope = new MethodScope(method)
-        def root = graph.apply(new AddValue(scope, new TargetLocation(TargetPath.of('')), Mock(TypeMirror), Nullability.NON_NULL))
+        def root = graph.apply(new AddValue(scope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(Mock(TypeMirror))))
         graph.markReturnRoot(root)
         graph.apply(new AddOperation('supply', { inputs -> CodeBlock.of('x') } as OperationCodegen, 1, false, [],
-                new AddValue(scope, new TargetLocation(TargetPath.of('')), Mock(TypeMirror), Nullability.NON_NULL),
+                new AddValue(scope, new TargetLocation(TargetPath.of('')), TypeUse.nonNull(Mock(TypeMirror))),
                 Optional.empty(), [] as Set, [], Optional.empty()))
         def ctx = new MapperContext(Mock(TypeElement))
         ctx.shape = new MapperShape(Mock(TypeElement), [method])
@@ -182,18 +183,18 @@ class BuildMethodBodiesSpec extends Specification {
     }
 
     private static AddValue value(final Scope scope, final Location location, final TypeMirror type) {
-        new AddValue(scope, location, type, Nullability.NON_NULL)
+        new AddValue(scope, location, TypeUse.nonNull(type))
     }
 
     private static AddValue asDelta(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 
     private static Operation mapping(
             final MapperGraph graph, final String name, final AddValue source, final AddValue output,
             final TypeMirror element, final TypeMirror result) {
         def codegen = { operand, var, body -> CodeBlock.of('$L.$L($N -> $L)', operand, name, var, body) } as ScopeCodegen
-        def child = new ChildScopeDecl(element, Nullability.NON_NULL, result, Nullability.NON_NULL, false)
+        def child = new ChildScopeDecl(TypeUse.nonNull(element), TypeUse.nonNull(result), false)
         graph.apply(new AddOperation(name, codegen, 1, false, [port('source', source)], output,
                 Optional.of(child), [] as Set, [], Optional.empty()))
     }
@@ -210,7 +211,7 @@ class BuildMethodBodiesSpec extends Specification {
     }
 
     private static PortBinding port(final String name, final AddValue source) {
-        new PortBinding(new Port(name, source.type, Nullability.NON_NULL), source)
+        new PortBinding(new Port(name, TypeUse.nonNull(source.use.type)), source)
     }
 
     private static BuildMethodBodies engine(final boolean localsVar = false) {
@@ -338,7 +339,7 @@ class WalkSpec extends Specification {
         def result = walk.localType(value)
 
         then:
-        1 * value.type >> type
+        1 * value.use >> TypeUse.nonNull(type)
         1 * typeNameRenderer.render(type) >> rendered
         0 * _
 
@@ -371,7 +372,7 @@ class WalkSpec extends Specification {
         def result = walk.typeToken(value)
 
         then:
-        1 * value.type >> type
+        1 * value.use >> TypeUse.nonNull(type)
         1 * typeNameRenderer.render(type) >> ClassName.get('java.lang', 'String')
         0 * _
 
@@ -426,8 +427,8 @@ class WalkSpec extends Specification {
     def 'renderPlain renders an operand for each port, positional and by name, in port order'() {
         def walk = spyWalk()
         Operation operation = Mock()
-        def port0 = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
-        def port1 = new Port('b', Mock(TypeMirror), Nullability.NON_NULL)
+        def port0 = new Port('a', TypeUse.nonNull(Mock(TypeMirror)))
+        def port1 = new Port('b', TypeUse.nonNull(Mock(TypeMirror)))
         Value source0 = Mock()
         Value source1 = Mock()
         OperationCodegen codegen = Mock()
@@ -484,7 +485,7 @@ class WalkSpec extends Specification {
     def 'renderPlain fails fast when a port has no source'() {
         def walk = spyWalk()
         Operation operation = Mock()
-        def port = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
+        def port = new Port('a', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         walk.renderPlain(operation)
@@ -505,7 +506,7 @@ class WalkSpec extends Specification {
     def 'renderContainerMapping binds an element leaf of its child to its lambda var, readable as a leaf in the child body'() {
         def walk = walk()
         Operation operation = Mock()
-        def sourcePort = new Port('src', Mock(TypeMirror), Nullability.NON_NULL)
+        def sourcePort = new Port('src', TypeUse.nonNull(Mock(TypeMirror)))
         Value sourceValue = Mock()
         ChildScope child = Mock()
         InputDecl elementInput = Mock()
@@ -523,7 +524,7 @@ class WalkSpec extends Specification {
         1 * hoist.isHoisted(sourceValue) >> true
         1 * hoist.reference(sourceValue) >> CodeBlock.of('in')
         2 * child.elementInput >> elementInput
-        1 * elementInput.type >> elementType
+        1 * elementInput.use >> TypeUse.nonNull(elementType)
         1 * hoist.lambdaName(elementType) >> 'element'
         1 * elementInput.location >> new ElementLocation()
         2 * elementRoot.loc >> new ElementLocation()
@@ -680,7 +681,7 @@ class WalkSpec extends Specification {
         def walk = spyWalk()
         Value root = Mock()
         Operation operation = Mock()
-        Port port = new Port('value', Mock(TypeMirror), Nullability.NON_NULL)
+        Port port = new Port('value', TypeUse.nonNull(Mock(TypeMirror)))
         Value source = Mock()
         TypeMirror sourceType = Mock()
         BodyCodegen codegen = Mock()
@@ -696,7 +697,7 @@ class WalkSpec extends Specification {
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'value') >> Optional.of(source)
         1 * walk.renderOperand(source) >> CodeBlock.of('x')
-        1 * source.type >> sourceType
+        1 * source.use >> TypeUse.nonNull(sourceType)
         1 * operation.memberRequests >> []
         1 * codegen.render { BodyRenderContext context ->
             verifyAll(context) {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
@@ -39,13 +40,13 @@ class MapperGraphSpec extends Specification {
     }
 
     def 'operations streams exactly the Operation vertices that were landed'() {
-        def source = new AddValue(scope, new SourceLocation(AccessPath.of('in')), STRING, Nullability.NON_NULL)
-        def target = new AddValue(scope, new TargetLocation(TargetPath.of('out')), STRING, Nullability.NON_NULL)
+        def source = new AddValue(scope, new SourceLocation(AccessPath.of('in')), TypeUse.nonNull(STRING))
+        def target = new AddValue(scope, new TargetLocation(TargetPath.of('out')), TypeUse.nonNull(STRING))
 
         when:
         def operation = graph.apply(new AddOperation('build', { CodeBlock.of('x') } as OperationCodegen,
                 Weights.STEP, false,
-                [new PortBinding(new Port('a', STRING, Nullability.NON_NULL), source)],
+                [new PortBinding(new Port('a', TypeUse.nonNull(STRING)), source)],
                 target, Optional.empty(), [] as Set, [], Optional.empty()))
         def operations = graph.operations().toList()
 
@@ -100,7 +101,7 @@ class MapperGraphSpec extends Specification {
     def 'inputsOf are the port sources, and the result of the element mapping'() {
         def plain = land(ports: ['a', 'b'])
         def mapping = land(target: 'other', childScope: Optional.of(
-                new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)))
+                new ChildScopeDecl(TypeUse.nonNull(STRING), TypeUse.nonNull(STRING), false)))
         def fed = graph.portSourcesOf(plain).findFirst().get()
 
         when:
@@ -131,9 +132,9 @@ class MapperGraphSpec extends Specification {
 
     def 'the result for each element is consumed by its operation, but it is not a port source'() {
         def mapping = land(childScope: Optional.of(
-                new ChildScopeDecl(STRING, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)))
+                new ChildScopeDecl(TypeUse.nonNull(STRING), TypeUse.nonNull(STRING), false)))
         def result = graph.elementResultOf(mapping).get()
-        def element = graph.valueFor(result.scope, new ElementLocation(), STRING, Nullability.NON_NULL)
+        def element = graph.valueFor(result.scope, new ElementLocation(), TypeUse.nonNull(STRING))
 
         when:
         def consumers = [result, element, graph.outputOf(mapping).get()].collect { graph.consumersOf(it).toList() }
@@ -241,17 +242,17 @@ class MapperGraphSpec extends Specification {
     private static Optional<ChildScopeDecl> elements(final Map<String, Object> change = [:]) {
         def string = FakeType.declared('java.lang.String')
         def decl = [in: string, inNullness: Nullability.NON_NULL, out: string, ownerBinding: false] + change
-        Optional.of(new ChildScopeDecl(decl.in, decl.inNullness, decl.out, Nullability.NON_NULL, decl.ownerBinding))
+        Optional.of(new ChildScopeDecl(new TypeUse(decl.in, decl.inNullness, []), TypeUse.nonNull(decl.out), decl.ownerBinding))
     }
 
     private Operation land(final Map<String, Object> change = [:]) {
         def delta = [label: 'build', weight: 1, port: 'a', source: 'in', target: 'out', callTarget: Optional.empty(),
                      childScope: Optional.empty(), scope: scope, step: false] + change
         def location = new TargetLocation(TargetPath.of(delta.target), delta.step)
-        def source = new AddValue(delta.scope, new SourceLocation(AccessPath.of(delta.source)), STRING, Nullability.NON_NULL)
-        def target = new AddValue(delta.scope, location, STRING, Nullability.NON_NULL)
+        def source = new AddValue(delta.scope, new SourceLocation(AccessPath.of(delta.source)), TypeUse.nonNull(STRING))
+        def target = new AddValue(delta.scope, location, TypeUse.nonNull(STRING))
         def ports = (delta.ports ?: [delta.port]).collect {
-            new PortBinding(new Port(it, STRING, Nullability.NON_NULL), source)
+            new PortBinding(new Port(it, TypeUse.nonNull(STRING)), source)
         }
         graph.apply(new AddOperation(delta.label, { CodeBlock.of('x') } as OperationCodegen, delta.weight, false,
                 ports, target, delta.childScope, [] as Set, [], delta.callTarget))

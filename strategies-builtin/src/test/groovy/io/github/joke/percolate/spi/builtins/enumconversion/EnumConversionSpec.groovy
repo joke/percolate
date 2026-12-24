@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.enumconversion
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.BodyCodegen
@@ -57,7 +58,7 @@ class EnumConversionSpec extends Specification {
 
     def 'expand declares one type-variable port at Weights.EXPENSIVE, so a declared method always wins'() {
         when:
-        def specs = enumConversion.expand(Demands.forTarget(targetType), ctx)*.spec
+        def specs = enumConversion.expand(Demands.forTarget(targetType, Nullability.NULLABLE), ctx)*.spec
 
         then:
         1 * ctx.isEnum(targetType) >> true
@@ -68,13 +69,13 @@ class EnumConversionSpec extends Specification {
         expect:
         specs.size() == 1
         def spec = specs[0]
-        spec.outputType.is(targetType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(targetType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.EXPENSIVE
         spec.weight > Weights.METHOD
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.ports[0].nullness == Nullability.NON_NULL
+        spec.ports[0].use.nullness == Nullability.NON_NULL
         spec.ports[0].template == PortType.variable(0)
         spec.codegen instanceof BodyCodegen
         spec.label == 'enum' + Labels.ARROW + 'Status'
@@ -436,7 +437,7 @@ switch (v) {
         TypeMirror sourceType = Mock()
 
         when:
-        def refusal = enumConversion.sourceBound(targetType, []).check(sourceType, ctx)
+        def refusal = enumConversion.sourceBound(targetType, []).check(TypeUse.nonNull(sourceType), ctx)
 
         then:
         1 * ctx.isEnum(sourceType) >> false
@@ -456,7 +457,7 @@ switch (v) {
         TypeElement targetElement = Mock()
 
         when:
-        def refusal = enumConversion.sourceBound(targetType, []).check(sourceType, ctx)
+        def refusal = enumConversion.sourceBound(targetType, []).check(TypeUse.nonNull(sourceType), ctx)
 
         then:
         1 * ctx.isEnum(sourceType) >> true
@@ -479,7 +480,7 @@ switch (v) {
         TypeElement targetElement = Mock()
 
         when:
-        def refusal = enumConversion.sourceBound(targetType, []).check(sourceType, ctx)
+        def refusal = enumConversion.sourceBound(targetType, []).check(TypeUse.nonNull(sourceType), ctx)
 
         then:
         1 * ctx.isEnum(sourceType) >> true

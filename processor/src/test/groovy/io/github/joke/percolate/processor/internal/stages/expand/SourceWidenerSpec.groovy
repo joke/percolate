@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.SourceProjection
 import spock.lang.Specification
@@ -16,9 +17,9 @@ import java.util.stream.Stream
 class SourceWidenerSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror sourceA = Mock()
-    TypeMirror sourceB = Mock()
-    TypeMirror derived = Mock()
+    TypeUse sourceA = TypeUse.nonNull(Mock(TypeMirror))
+    TypeUse sourceB = TypeUse.nullable(Mock(TypeMirror))
+    TypeUse derived = TypeUse.nonNull(Mock(TypeMirror))
 
     def 'with no projections registered, widen returns the very same sources list, uncopied'() {
         SourceWidener widener = new SourceWidener(ctx, [])

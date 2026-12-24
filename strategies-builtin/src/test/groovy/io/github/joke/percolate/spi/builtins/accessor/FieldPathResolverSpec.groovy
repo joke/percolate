@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -44,6 +45,7 @@ class FieldPathResolverSpec extends Specification {
         1 * ctx.isStatic(field) >> false
         1 * field.simpleName >> nameOf('value')
         1 * field.asType() >> fieldType
+        1 * ctx.typeUse(fieldType, field) >> TypeUse.nonNull(fieldType)
         0 * _
 
         expect:
@@ -54,18 +56,18 @@ class FieldPathResolverSpec extends Specification {
         spec.weight == Weights.STEP_FIELD
         spec.ports.size() == 1
         spec.ports[0].name == 'value'
-        spec.ports[0].type.is(parentType)
-        spec.outputType.is(fieldType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(parentType)
+        spec.output.type.is(fieldType)
+        spec.output.nullness == Nullability.NON_NULL
     }
 
-    def 'types the produced value through the demand nullness oracle'() {
+    def 'reads the produced value at its member'() {
         VariableElement field = Mock()
         TypeMirror fieldType = Mock()
 
         when:
         def specs = fieldPathResolver
-                .descend(Demands.descend(parentType, 'value', Nullability.NULLABLE), ctx)*.spec
+                .descend(Demands.descend(parentType, 'value'), ctx)*.spec
 
         then:
         1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
@@ -75,11 +77,12 @@ class FieldPathResolverSpec extends Specification {
         1 * ctx.isStatic(field) >> false
         1 * field.simpleName >> nameOf('value')
         1 * field.asType() >> fieldType
+        1 * ctx.typeUse(fieldType, field) >> TypeUse.nullable(fieldType)
         0 * _
 
         expect:
         specs.size() == 1
-        specs[0].outputNullness == Nullability.NULLABLE
+        specs[0].output.nullness == Nullability.NULLABLE
     }
 
     def 'rejects private fields'() {

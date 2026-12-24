@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.nullability;
 
 import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,13 +13,18 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.iterate;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
@@ -28,7 +34,7 @@ import static javax.lang.model.type.TypeKind.VOID;
 // align-nullness-with-jspecify): a primitive type, the annotations of the declaration, the annotations of the type
 // argument that replaces a type variable, the nearest mark, and then the default for unspecified nullness.
 // Contradictory annotations at one place give no answer at this place. JSpecify makes no difference between
-// @NullUnmarked and a missing mark, so both give the default.
+// @NullUnmarked and a missing mark, so both give the default. The rules apply to each part of a type.
 @RequiredArgsConstructor
 public final class JspecifyNullabilityResolver implements NullabilityResolver {
 
@@ -36,13 +42,70 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
     private final Nullability unspecified;
 
     @Override
-    public Nullability resolve(final TypeMirror type, final Element scope) {
+    public TypeUse resolve(final TypeMirror type, final Element scope) {
+        return new TypeUse(
+                type, nullness(type, annotatedPlaces(type, scope), scope), arguments(type, writtenType(scope), scope));
+    }
+
+    @VisibleForTesting
+    Nullability nullness(final TypeMirror type, final List<List<AnnotatedConstruct>> places, final Element scope) {
         if (isNeverNull(type)) {
             return NON_NULL;
         }
-        final var annotated = annotatedPlaces(type, scope).stream().map(this::annotatedNullness);
+        final var annotated = places.stream().map(this::annotatedNullness);
         final var marked = enclosing(scope).map(this::markedNullness);
         return concat(annotated, marked).flatMap(Optional::stream).findFirst().orElse(unspecified);
+    }
+
+    // The parts of type, each with the same rules. An annotation on the member itself describes only the outermost
+    // type, so it is no place for a part. written is the same type as the declaration writes it, before a type variable
+    // is replaced; it has no matching parts if the whole type replaces a type variable.
+    @VisibleForTesting
+    List<TypeUse> arguments(final TypeMirror type, final Optional<TypeMirror> written, final Element scope) {
+        final var parts = partsOf(type);
+        final var writtenParts = written.map(this::partsOf)
+                .filter(candidates -> candidates.size() == parts.size())
+                .orElseGet(List::of);
+        return range(0, parts.size())
+                .mapToObj(index -> argument(
+                        parts.get(index), writtenParts.stream().skip(index).findFirst(), scope))
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    TypeUse argument(final TypeMirror part, final Optional<TypeMirror> written, final Element scope) {
+        return new TypeUse(part, nullness(part, partPlaces(part, written), scope), arguments(part, written, scope));
+    }
+
+    // Like annotatedPlaces, but for a part of a type.
+    @VisibleForTesting
+    List<List<AnnotatedConstruct>> partPlaces(final TypeMirror part, final Optional<TypeMirror> written) {
+        if (written.isEmpty()) {
+            return List.of(List.of(part));
+        }
+        final var declared = written.orElseThrow();
+        return declared.getKind() == TYPEVAR
+                ? List.of(List.of(declared), List.of(part))
+                : List.of(List.of(declared, part));
+    }
+
+    // The type arguments, the component of an array, or the bound of a wildcard.
+    @VisibleForTesting
+    List<TypeMirror> partsOf(final TypeMirror type) {
+        if (type instanceof DeclaredType) {
+            return List.copyOf(((DeclaredType) type).getTypeArguments());
+        }
+        if (type instanceof ArrayType) {
+            return List.of(((ArrayType) type).getComponentType());
+        }
+        return type instanceof WildcardType ? boundOf((WildcardType) type) : List.of();
+    }
+
+    @VisibleForTesting
+    List<TypeMirror> boundOf(final WildcardType wildcard) {
+        return Stream.of(Optional.ofNullable(wildcard.getExtendsBound()), Optional.ofNullable(wildcard.getSuperBound()))
+                .flatMap(Optional::stream)
+                .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting

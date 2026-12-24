@@ -3,11 +3,11 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.PortType;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -27,9 +27,9 @@ final class BindingEnumerator {
     // Every consistent binding map assigning each of ports' templates to a unifying source in sources; every bound
     // refusal along the way is recorded to refusals.
     @VisibleForTesting
-    List<Map<Integer, TypeMirror>> enumerate(
-            final List<Port> ports, final List<TypeMirror> sources, final List<Offer> refusals) {
-        final var out = new ArrayList<Map<Integer, TypeMirror>>();
+    List<Map<Integer, TypeUse>> enumerate(
+            final List<Port> ports, final List<TypeUse> sources, final List<Offer> refusals) {
+        final var out = new ArrayList<Map<Integer, TypeUse>>();
         assign(ports, 0, sources, new HashMap<>(), out, refusals);
         return out;
     }
@@ -40,9 +40,9 @@ final class BindingEnumerator {
     void assign(
             final List<Port> ports,
             final int index,
-            final List<TypeMirror> sources,
-            final Map<Integer, TypeMirror> current,
-            final List<Map<Integer, TypeMirror>> out,
+            final List<TypeUse> sources,
+            final Map<Integer, TypeUse> current,
+            final List<Map<Integer, TypeUse>> out,
             final List<Offer> refusals) {
         if (index == ports.size()) {
             out.add(new HashMap<>(current));
@@ -58,11 +58,11 @@ final class BindingEnumerator {
     void tryAssign(
             final List<Port> ports,
             final int index,
-            final List<TypeMirror> sources,
-            final Map<Integer, TypeMirror> current,
-            final List<Map<Integer, TypeMirror>> out,
+            final List<TypeUse> sources,
+            final Map<Integer, TypeUse> current,
+            final List<Map<Integer, TypeUse>> out,
             final PortType template,
-            final TypeMirror source,
+            final TypeUse source,
             final List<Offer> refusals) {
         final var trial = new HashMap<>(current);
         if (unifier.unify(template, source, trial, 0, refusals)) {

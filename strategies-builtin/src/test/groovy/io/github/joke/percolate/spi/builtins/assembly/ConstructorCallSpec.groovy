@@ -1,12 +1,12 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Port
-import io.github.joke.percolate.spi.ProduceDemand
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Demands
@@ -58,7 +58,7 @@ class ConstructorCallSpec extends Specification {
         def declared = ['number', 'street'] as Set
 
         when:
-        def specs = constructorCall.expand(Demands.assembling(targetType, declared), ctx)*.spec
+        def specs = constructorCall.expand(Demands.assembling(targetType, declared, Nullability.NULLABLE), ctx)*.spec
         def rendered = specs[0].codegen.render(byName([number: CodeBlock.of('$N', 'n'), street: CodeBlock.of('$N', 's')]))
                 .toString()
 
@@ -71,8 +71,10 @@ class ConstructorCallSpec extends Specification {
         2 * ctor.parameters >> [numberParam, streetParam]
         2 * numberParam.simpleName >> nameOf('number')
         2 * streetParam.simpleName >> nameOf('street')
-        2 * numberParam.asType() >> numberType
-        2 * streetParam.asType() >> streetType
+        1 * numberParam.asType() >> numberType
+        1 * ctx.typeUse(numberType, numberParam) >> TypeUse.nonNull(numberType)
+        1 * streetParam.asType() >> streetType
+        1 * ctx.typeUse(streetType, streetParam) >> TypeUse.nonNull(streetType)
         1 * numberType.kind
         1 * numberType.toString() >> 'int'
         1 * streetType.kind
@@ -87,15 +89,15 @@ class ConstructorCallSpec extends Specification {
         def spec = specs[0]
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
-        spec.outputType.is(targetType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(targetType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.STEP
         spec.ports.size() == 2
         (spec.ports*.name as Set) == declared
         spec.ports.every { it.subTarget }
-        spec.ports[0].type.is(numberType)
-        spec.ports[1].type.is(streetType)
-        spec.ports.every { it.nullness == Nullability.NON_NULL }
+        spec.ports[0].use.type.is(numberType)
+        spec.ports[1].use.type.is(streetType)
+        spec.ports.every { it.use.nullness == Nullability.NON_NULL }
         spec.label == 'new Address(int, String)'
 
         and: 'the codegen names the target type and feeds each port by name, in parameter order'
@@ -275,7 +277,7 @@ class ConstructorCallSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def label = constructorCall.constructorLabel(typeElement, [Port.subTarget('number', intType, Nullability.NON_NULL)])
+        def label = constructorCall.constructorLabel(typeElement, [Port.subTarget('number', TypeUse.nonNull(intType))])
 
         then:
         1 * intType.kind
@@ -304,29 +306,28 @@ class ConstructorCallSpec extends Specification {
         0 * _
     }
 
-    // buildSpec asks the demand for each parameter's nullness with that parameter's own type and element.
-    def 'buildSpec reads every port nullness from the demand, per parameter'() {
+    // buildSpec reads each parameter at its own declaration.
+    def 'buildSpec reads the type of each port at its parameter'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
         TypeMirror numberType = Mock()
         TypeElement element = Mock()
-        ProduceDemand demand = Mock()
 
         when:
-        def spec = constructorCall.buildSpec(ctor, element, targetType, demand, Weights.STEP)
+        def spec = constructorCall.buildSpec(ctor, element, TypeUse.nonNull(targetType), Weights.STEP, ctx)
 
         then:
         1 * ctor.parameters >> [numberParam]
         1 * numberParam.simpleName >> nameOf('number')
-        2 * numberParam.asType() >> numberType
-        1 * demand.nullnessOf(numberType, numberParam) >> Nullability.NULLABLE
+        1 * numberParam.asType() >> numberType
+        1 * ctx.typeUse(numberType, numberParam) >> TypeUse.nullable(numberType)
         1 * numberType.kind
         1 * numberType.toString() >> 'int'
         1 * element.simpleName >> nameOf('Address')
         0 * _
 
         expect:
-        spec.ports[0].nullness == Nullability.NULLABLE
+        spec.ports[0].use.nullness == Nullability.NULLABLE
     }
 
     // ---- weight: the strategy prices itself from percolate.construction.preference (design D4) --------------

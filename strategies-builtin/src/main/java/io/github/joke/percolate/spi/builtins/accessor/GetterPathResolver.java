@@ -22,7 +22,7 @@ import static javax.lang.model.type.TypeKind.BOOLEAN;
 // Resolves one source-path segment to a JavaBeans getter (getX() / boolean isX()) on the parent type, on the
 // Accessor archetype base: candidate-free, the base pins the parent and the segment and wires the one-port
 // accessor io.github.joke.percolate.spi.OperationSpec; this strategy supplies only the getter match and its
-// parent.getX() rendering. The produced value's nullness is the getter's, resolved through the demand oracle by
+// parent.getX() rendering. The produced value's nullness is the getter's, read at its declaration by
 // the base.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.processor.test.HarnessScope
@@ -36,8 +37,8 @@ class BipartiteGraphSpec extends Specification {
         final var loc = new SourceLocation(AccessPath.of('street'))
 
         when:
-        final var first = graph.valueFor(scope, loc, STRING, Nullability.NON_NULL)
-        final var second = graph.valueFor(scope, loc, STRING, Nullability.NON_NULL)
+        final var first = graph.valueFor(scope, loc, TypeUse.nonNull(STRING))
+        final var second = graph.valueFor(scope, loc, TypeUse.nonNull(STRING))
 
         then:
         0 * _
@@ -50,8 +51,8 @@ class BipartiteGraphSpec extends Specification {
         final var loc = new SourceLocation(AccessPath.of('number'))
 
         when:
-        final var first = graph.valueFor(scope, loc, INT, Nullability.NON_NULL)
-        final var second = graph.valueFor(scope, loc, LONG, Nullability.NON_NULL)
+        final var first = graph.valueFor(scope, loc, TypeUse.nonNull(INT))
+        final var second = graph.valueFor(scope, loc, TypeUse.nonNull(LONG))
 
         then:
         0 * _
@@ -64,8 +65,8 @@ class BipartiteGraphSpec extends Specification {
         final var loc = new SourceLocation(AccessPath.of('name'))
 
         when:
-        final var first = graph.valueFor(scope, loc, STRING, Nullability.NON_NULL)
-        final var second = graph.valueFor(scope, loc, STRING, Nullability.NULLABLE)
+        final var first = graph.valueFor(scope, loc, TypeUse.nonNull(STRING))
+        final var second = graph.valueFor(scope, loc, TypeUse.nullable(STRING))
 
         then:
         0 * _
@@ -77,21 +78,20 @@ class BipartiteGraphSpec extends Specification {
     def 'a Value has the type and the nullness of its creation'() {
         when:
         final var value = graph.valueFor(
-                scope, new SourceLocation(AccessPath.of('x')), STRING, Nullability.NULLABLE)
+                scope, new SourceLocation(AccessPath.of('x')), TypeUse.nullable(STRING))
 
         then:
         0 * _
 
         expect:
-        value.type.is(STRING)
-        value.nullness == Nullability.NULLABLE
+        value.use == TypeUse.nullable(STRING)
     }
 
     // ---- Ids ------------------------------------------------------------------------------------
 
     def 'id() encodes a Value with its scope, location, type and nullness'() {
         final var value = new Value(
-                new SourceLocation(AccessPath.of('x')), scope, STRING, Nullability.NON_NULL)
+                new SourceLocation(AccessPath.of('x')), scope, TypeUse.nonNull(STRING))
 
         when:
         final var id = value.id()
@@ -100,12 +100,12 @@ class BipartiteGraphSpec extends Specification {
         0 * _
 
         expect:
-        id == scope.encode() + '::src[x]::java.lang.String::NON_NULL'
+        id == scope.encode() + '::src[x]::java.lang.String!'
     }
 
     def 'the id of a value, an operation, a child scope and a method scope is built one time'() {
         final var method = new MethodScope(FakeElements.resolved(FakeElements.method('map', STRING)))
-        final var decl = new ChildScopeDecl(INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        final var decl = new ChildScopeDecl(TypeUse.nonNull(INTEGER), TypeUse.nonNull(STRING), false)
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
         final var value = graph.outputOf(op).get()
@@ -175,8 +175,8 @@ class BipartiteGraphSpec extends Specification {
     def 'one Value feeding two ports yields two distinct port-labelled edges'() {
         final var x = leaf('x', INT)
         final var op = graph.apply(new AddOperation('new Range', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('low', INT, Nullability.NON_NULL), x),
-                 new PortBinding(new Port('high', INT, Nullability.NON_NULL), x)],
+                [new PortBinding(new Port('low', TypeUse.nonNull(INT)), x),
+                 new PortBinding(new Port('high', TypeUse.nonNull(INT)), x)],
                 target('range', STRING), Optional.empty(), [] as Set, [], Optional.empty()))
 
         when:
@@ -239,7 +239,7 @@ class BipartiteGraphSpec extends Specification {
     def '#what is rejected, because it crosses a scope boundary'() {
         final var op = graph.apply(constructor('out', []))
         final var nested = graph.apply(new AddOperation('nested', Stub(Codegen), 1, false, [],
-                new AddValue(childOf(scope), new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL),
+                new AddValue(childOf(scope), new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING)),
                 Optional.empty(), [] as Set, [], Optional.empty()))
         final var vertices = [
                 operation: op, output: graph.outputOf(op).get(), nestedOperation: nested,
@@ -268,7 +268,7 @@ class BipartiteGraphSpec extends Specification {
 
     def 'an element mapping mints the result for each element eagerly and declares its element input lazily'() {
         final var decl = new ChildScopeDecl(
-                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+                TypeUse.nonNull(INTEGER), TypeUse.nonNull(STRING), false)
         final var op = graph.apply(new AddOperation('map', Stub(Codegen), 1, false,
                 [port('src', LIST_OF_INT)],
                 target('out', LIST_OF_STRING), Optional.of(decl), [] as Set, [], Optional.empty()))
@@ -276,8 +276,8 @@ class BipartiteGraphSpec extends Specification {
         final var child = result.scope
 
         when:
-        final var elementType = child.elementInput.type
-        final var elementNullness = child.elementInput.nullness
+        final var elementType = child.elementInput.use.type
+        final var elementNullness = child.elementInput.use.nullness
         final var elementAtLocation = child.elementInput.location instanceof ElementLocation
         final var noElementRoot = graph.scopeView(child).vertexSet() == [result] as Set
 
@@ -288,7 +288,7 @@ class BipartiteGraphSpec extends Specification {
         // (type INTEGER at an ElementLocation), not minted as a Value; no element param-root Value exists
         // until a port reuses it
         expect:
-        result.type == STRING
+        result.use.type == STRING
         child.parent().get().is(scope)
         elementType == INTEGER
         elementNullness == Nullability.NON_NULL
@@ -297,7 +297,7 @@ class BipartiteGraphSpec extends Specification {
     }
 
     def 'the view of a scope is live and contains no other scope and no element edge'() {
-        final var decl = new ChildScopeDecl(INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, false)
+        final var decl = new ChildScopeDecl(TypeUse.nonNull(INTEGER), TypeUse.nonNull(STRING), false)
         final var parentView = graph.scopeView(scope)
 
         when:
@@ -322,7 +322,7 @@ class BipartiteGraphSpec extends Specification {
     }
 
     def 'the view of a scope is read-only'() {
-        final var value = graph.valueFor(scope, new SourceLocation(AccessPath.of('a')), STRING, Nullability.NON_NULL)
+        final var value = graph.valueFor(scope, new SourceLocation(AccessPath.of('a')), TypeUse.nonNull(STRING))
 
         when:
         graph.scopeView(scope).removeVertex(value)
@@ -336,7 +336,7 @@ class BipartiteGraphSpec extends Specification {
 
     def 'returnRootIn finds the seeded return-root Value owned by the given scope'() {
         final var loc = new TargetLocation(TargetPath.of(''))
-        final var root = graph.valueFor(scope, loc, STRING, Nullability.NON_NULL)
+        final var root = graph.valueFor(scope, loc, TypeUse.nonNull(STRING))
         graph.markReturnRoot(root)
 
         when:
@@ -395,15 +395,15 @@ class BipartiteGraphSpec extends Specification {
 
     def 'the result of a null-safe mapping is at the declared target, on an element for the #what source'() {
         final var decl = new ChildScopeDecl(
-                INTEGER, Nullability.NON_NULL, STRING, Nullability.NON_NULL, true)
-        final var source = new AddValue(scope, new SourceLocation(new AccessPath(path)), INTEGER, Nullability.NULLABLE)
+                TypeUse.nonNull(INTEGER), TypeUse.nonNull(STRING), true)
+        final var source = new AddValue(scope, new SourceLocation(new AccessPath(path)), TypeUse.nullable(INTEGER))
         // the result is declared, also if the operation makes a step
         final var step = new TargetLocation(TargetPath.of('out')).asStep()
 
         when:
         final var op = graph.apply(new AddOperation('nullSafe', Stub(Codegen), 1, false,
-                [new PortBinding(new Port('source', INTEGER, Nullability.NULLABLE), source)],
-                new AddValue(scope, step, STRING, Nullability.NON_NULL), Optional.of(decl), [] as Set, [], Optional.empty()))
+                [new PortBinding(new Port('source', TypeUse.nullable(INTEGER)), source)],
+                new AddValue(scope, step, TypeUse.nonNull(STRING)), Optional.of(decl), [] as Set, [], Optional.empty()))
         final var result = graph.elementResultOf(op).get()
         final var child = result.scope
 
@@ -433,24 +433,24 @@ class BipartiteGraphSpec extends Specification {
     }
 
     private Value elementOf(final Scope parent) {
-        graph.valueFor(childOf(parent), new TargetLocation(TargetPath.of('')), STRING, Nullability.NON_NULL)
+        graph.valueFor(childOf(parent), new TargetLocation(TargetPath.of('')), TypeUse.nonNull(STRING))
     }
 
     private Scope childOf(final Scope parentScope) {
-        final var element = new InputDecl(new ElementLocation(), STRING, Nullability.NON_NULL, 'element', Visibility.LOCAL)
+        final var element = new InputDecl(new ElementLocation(), TypeUse.nonNull(STRING), 'element', Visibility.LOCAL)
         new ChildScope(parentScope, TargetPath.of(''), element, Optional.empty())
     }
 
     private AddValue leaf(final String slot, final TypeMirror type) {
-        new AddValue(scope, new SourceLocation(AccessPath.of(slot)), type, Nullability.NON_NULL)
+        new AddValue(scope, new SourceLocation(AccessPath.of(slot)), TypeUse.nonNull(type))
     }
 
     private AddValue target(final String slot, final TypeMirror type) {
-        new AddValue(scope, new TargetLocation(TargetPath.of(slot)), type, Nullability.NON_NULL)
+        new AddValue(scope, new TargetLocation(TargetPath.of(slot)), TypeUse.nonNull(type))
     }
 
     private PortBinding port(final String name, final TypeMirror type) {
-        new PortBinding(new Port(name, type, Nullability.NON_NULL), leaf(name, type))
+        new PortBinding(new Port(name, TypeUse.nonNull(type)), leaf(name, type))
     }
 
     private AddOperation constructor(final String outputSlot, final List<PortBinding> ports) {

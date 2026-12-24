@@ -12,7 +12,7 @@ import io.github.joke.percolate.processor.internal.graph.TargetPath
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.processor.internal.graph.Visibility
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.DeclaredSource
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolveCtx
@@ -143,7 +143,7 @@ class SourceCandidatesSpec extends Specification {
         expect:
         chosen.loc instanceof SourceLocation
         chosen.loc.role() == Location.Role.LEAF
-        chosen.type.is(personType)
+        chosen.use.type.is(personType)
     }
 
     def 'matchingSource returns null for an implicit source of a different type, and adds no value for it'() {
@@ -219,7 +219,7 @@ class SourceCandidatesSpec extends Specification {
         0 * _
 
         expect:
-        result.get() == new DeclaredSource(personType, Nullability.NULLABLE)
+        result.get() == TypeUse.nullable(personType)
     }
 
     def 'declaredSource of a return root without a pinned source is the implicit source'() {
@@ -234,7 +234,7 @@ class SourceCandidatesSpec extends Specification {
         0 * _
 
         expect:
-        result.get() == new DeclaredSource(personType, Nullability.NULLABLE)
+        result.get() == TypeUse.nullable(personType)
     }
 
     def 'declaredSource is empty for a return root without an implicit source, although the graph has other sources'() {
@@ -279,7 +279,7 @@ class SourceCandidatesSpec extends Specification {
 
         expect:
         bound.loc == leaf('order')
-        bound.type.is(personType)
+        bound.use.type.is(personType)
     }
 
     def 'byNameSource returns null when no declaration matches the name anywhere in the ancestor chain'() {
@@ -399,20 +399,20 @@ class SourceCandidatesSpec extends Specification {
     }
 
     private Value value(final Scope scope, final TypeMirror type, final Nullability nullness) {
-        graph.apply(new AddValue(scope, access('leaf', 'one'), type, nullness))
+        graph.apply(new AddValue(scope, access('leaf', 'one'), new TypeUse(type, nullness, [])))
     }
 
     private Value source(final Scope scope, final Location location, final TypeMirror type, final Nullability nullness) {
-        graph.apply(new AddValue(scope, location, type, nullness))
+        graph.apply(new AddValue(scope, location, new TypeUse(type, nullness, [])))
     }
 
     private Value demand(final Scope scope, final String path) {
         graph.apply(new AddValue(
-                scope, new TargetLocation(TargetPath.of(path)), personType, Nullability.NON_NULL))
+                scope, new TargetLocation(TargetPath.of(path)), TypeUse.nonNull(personType)))
     }
 
     private Port port(final TypeMirror type, final Nullability nullness) {
-        Port.byTypeOrDecline('p', type, nullness)
+        Port.byTypeOrDecline('p', new TypeUse(type, nullness, []))
     }
 
     private SourceLocation access(final String a, final String b) {
@@ -426,10 +426,10 @@ class SourceCandidatesSpec extends Specification {
     private InputDecl inputDecl(
             final TypeMirror type, final Nullability nullness, final Location location,
             final String name = 'x', final Visibility visibility = Visibility.LOCAL) {
-        new InputDecl(location, type, nullness, name, visibility)
+        new InputDecl(location, new TypeUse(type, nullness, []), name, visibility)
     }
 
     private Port byNamePort(final String bindingName, final TypeMirror type) {
-        Port.byName(bindingName, type, Nullability.NON_NULL, bindingName)
+        Port.byName(bindingName, TypeUse.nonNull(type), bindingName)
     }
 }

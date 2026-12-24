@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
@@ -31,7 +32,7 @@ class FluxFromStreamSpec extends Specification {
 
     def 'declines a target that is not a Flux'() {
         when:
-        def specs = new FluxFromStream().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxFromStream().expand(Demands.demanding(TypeUse.nonNull(to)), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.FLUX) >> false
@@ -43,11 +44,10 @@ class FluxFromStreamSpec extends Specification {
 
     def 'declines when java.util.stream.Stream is not on the compile classpath'() {
         when:
-        def specs = new FluxFromStream().expand(Demands.forTarget(to), ctx).toList()
+        def specs = new FluxFromStream().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nonNull(elementType))), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.FLUX) >> true
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> null
         0 * _
 
@@ -57,11 +57,10 @@ class FluxFromStreamSpec extends Specification {
 
     def 'emits a fromStream operation converting a concrete Stream<T> into Flux<T>'() {
         when:
-        def specs = new FluxFromStream().expand(Demands.forTarget(to), ctx)*.spec
+        def specs = new FluxFromStream().expand(Demands.demanding(TypeUse.nullable(to, TypeUse.nonNull(elementType))), ctx)*.spec
 
         then:
         1 * ctx.isType(to, Reactors.FLUX) >> true
-        1 * ctx.typeArgument(to, 0) >> elementType
         1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
         1 * ctx.declaredType(streamElement, elementType) >> streamOfElement
         0 * _
@@ -75,21 +74,20 @@ class FluxFromStreamSpec extends Specification {
         spec.childScope.empty
         spec.ports.size() == 1
         spec.ports[0].name == 'stream'
-        spec.ports[0].type.is(streamOfElement)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(to)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(streamOfElement)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(to)
+        spec.output.nullness == Nullability.NON_NULL
         ((OperationCodegen) spec.codegen).render(singleInput(CodeBlock.of('$N', 'source'))).toString() ==
                 'reactor.core.publisher.Flux.fromStream(source)'
     }
 
     def 'refuses @Nullable elements for a declared target: #words'() {
         when:
-        def offers = new FluxFromStream().expand(Demands.withNullableElements(to, words), ctx).toList()
+        def offers = new FluxFromStream().expand(Demands.demanding(TypeUse.nonNull(to, TypeUse.nullable(elementType)), null, words), ctx).toList()
 
         then:
         1 * ctx.isType(to, Reactors.FLUX) >> true
-        1 * ctx.typeArgument(to, 0) >> elementType
         0 * _
 
         expect:

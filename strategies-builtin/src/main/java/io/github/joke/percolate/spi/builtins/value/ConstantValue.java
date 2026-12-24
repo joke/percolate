@@ -9,10 +9,10 @@ import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -36,7 +36,7 @@ public final class ConstantValue implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
+        final var target = demand.target().withNullness(NON_NULL);
         return demand.directive()
                 .flatMap(directive -> directive.input(CONSTANT_KEY))
                 .flatMap(input -> input.getValue().map(raw -> offerFor(input, raw, target, ctx)))
@@ -45,17 +45,17 @@ public final class ConstantValue implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Offer offerFor(final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
-        return coerce(raw, target)
+    Offer offerFor(final DirectiveInput input, final String raw, final TypeUse target, final ResolveCtx ctx) {
+        return coerce(raw, target.getType())
                 .<Offer>map(literal -> Offer.of(constantSpec(target, literal, input)))
-                .orElseGet(() ->
-                        Offer.refusal(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target)));
+                .orElseGet(() -> Offer.refusal(
+                        input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target.getType())));
     }
 
     @VisibleForTesting
-    OperationSpec constantSpec(final TypeMirror target, final CodeBlock literal, final DirectiveInput input) {
+    OperationSpec constantSpec(final TypeUse target, final CodeBlock literal, final DirectiveInput input) {
         final OperationCodegen codegen = inputs -> literal;
-        return OperationSpec.of(literal.toString(), codegen, STEP, List.of(), target, NON_NULL)
+        return OperationSpec.of(literal.toString(), codegen, STEP, List.of(), target)
                 .withConsumed(Set.of(input));
     }
 }

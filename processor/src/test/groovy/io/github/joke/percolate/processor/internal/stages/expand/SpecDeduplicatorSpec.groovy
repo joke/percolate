@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Receiver
@@ -28,10 +28,10 @@ class SpecDeduplicatorSpec extends Specification {
     TypeMirror valueType = Mock()
 
     def 'dedup drops duplicate structural signatures, preserving first-seen order'() {
-        def port = new Port('x', valueType, Nullability.NON_NULL)
-        def specA = OperationSpec.of('op', codegen, 1, [port], valueType, Nullability.NON_NULL)
-        def specDup = OperationSpec.of('op', codegen, 1, [port], valueType, Nullability.NON_NULL)
-        def specB = OperationSpec.of('other', codegen, 1, [port], valueType, Nullability.NON_NULL)
+        def port = new Port('x', TypeUse.nonNull(valueType))
+        def specA = OperationSpec.of('op', codegen, 1, [port], TypeUse.nonNull(valueType))
+        def specDup = OperationSpec.of('op', codegen, 1, [port], TypeUse.nonNull(valueType))
+        def specB = OperationSpec.of('other', codegen, 1, [port], TypeUse.nonNull(valueType))
 
         when:
         def deduplicated = deduplicator.dedup([specA, specDup, specB])
@@ -47,8 +47,8 @@ class SpecDeduplicatorSpec extends Specification {
         def method = new ResolvedMethod(Mock(ExecutableElement), valueType, [], [])
         def own = call(method, ThisReceiver.INSTANCE)
         def used = call(method, Mock(Receiver))
-        def light = OperationSpec.of('op', codegen, 1, [], valueType, Nullability.NON_NULL)
-        def heavy = OperationSpec.of('op', codegen, 2, [], valueType, Nullability.NON_NULL)
+        def light = OperationSpec.of('op', codegen, 1, [], TypeUse.nonNull(valueType))
+        def heavy = OperationSpec.of('op', codegen, 2, [], TypeUse.nonNull(valueType))
 
         when:
         def deduplicated = deduplicator.dedup([own, used, call(method, ThisReceiver.INSTANCE), light, heavy])
@@ -72,8 +72,8 @@ class SpecDeduplicatorSpec extends Specification {
     }
 
     def 'signature combines label, call target, output type, weight and port shapes'() {
-        def port = new Port('x', valueType, Nullability.NON_NULL)
-        def spec = OperationSpec.of('op', codegen, 1, [port], valueType, Nullability.NON_NULL)
+        def port = new Port('x', TypeUse.nonNull(valueType))
+        def spec = OperationSpec.of('op', codegen, 1, [port], TypeUse.nonNull(valueType))
 
         when:
         def signature = deduplicator.signature(spec)
@@ -82,11 +82,11 @@ class SpecDeduplicatorSpec extends Specification {
         0 * _
 
         expect:
-        signature == ['op', Optional.empty(), valueType.toString(), 1, "x:${valueType}:NON_NULL".toString()]
+        signature == ['op', Optional.empty(), valueType.toString(), 1, "x:${valueType}!".toString()]
     }
 
     def 'signature of a zero-port spec carries an empty port section'() {
-        def spec = OperationSpec.of('op', codegen, 1, [], valueType, Nullability.NON_NULL)
+        def spec = OperationSpec.of('op', codegen, 1, [], TypeUse.nonNull(valueType))
 
         when:
         def signature = deduplicator.signature(spec)
@@ -100,6 +100,6 @@ class SpecDeduplicatorSpec extends Specification {
 
     private OperationSpec call(final ResolvedMethod method, final Receiver receiver) {
         OperationSpec.callOf(
-                'map(…)', codegen, 1, [], valueType, Nullability.NON_NULL, new MethodCandidate(method, receiver))
+                'map(…)', codegen, 1, [], TypeUse.nonNull(valueType), new MethodCandidate(method, receiver))
     }
 }

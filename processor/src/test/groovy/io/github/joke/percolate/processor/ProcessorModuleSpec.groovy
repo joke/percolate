@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.stages.Stage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverAbstractMethodsStage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverCallableMethodsStage
@@ -181,7 +182,7 @@ class ProcessorModuleSpec extends Specification {
         0 * _
 
         expect:
-        resolved == nullness
+        resolved == new TypeUse(type, nullness, [])
 
         where:
         nullness << [Nullability.NON_NULL, Nullability.NULLABLE]
@@ -364,14 +365,14 @@ class ProcessorModuleSpec extends Specification {
 
     static class FirstProjection implements SourceProjection {
         @Override
-        Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
+        Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
             Stream.empty()
         }
     }
 
     static class SecondProjection implements SourceProjection {
         @Override
-        Stream<TypeMirror> project(final TypeMirror source, final ResolveCtx ctx) {
+        Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
             Stream.empty()
         }
     }

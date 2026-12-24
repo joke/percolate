@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -55,14 +56,13 @@ class FluxContainerSpec extends Specification {
 
     def 'element returns the first type argument'() {
         when:
-        def result = new FluxContainer().element(fluxOfString, ctx)
+        def result = new FluxContainer().element(TypeUse.nonNull(fluxOfString, TypeUse.nonNull(stringType)), ctx)
 
         then:
-        1 * ctx.typeArgument(fluxOfString, 0) >> stringType
         0 * _
 
         expect:
-        result.is(stringType)
+        result == TypeUse.nonNull(stringType)
     }
 
     def 'kindErasure resolves the Flux type element when present'() {

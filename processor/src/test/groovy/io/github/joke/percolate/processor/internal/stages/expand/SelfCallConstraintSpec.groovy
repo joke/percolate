@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AccessPath
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScope
@@ -17,7 +18,6 @@ import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BoundPort
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationSpec
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.Receiver
@@ -84,7 +84,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'the source type of the path #path is #expected'() {
         def types = [named: FakeType.declared('Named'), argument: FakeType.declared('Argument')]
-        def declaration = new InputDecl(parameterRoot('dto'), types.named, Nullability.NON_NULL, 'dto', Visibility.LOCAL)
+        def declaration = new InputDecl(parameterRoot('dto'), TypeUse.nonNull(types.named), 'dto', Visibility.LOCAL)
         def scope = new MethodScope(abstractMethod('dto'), [declaration])
 
         when:
@@ -123,7 +123,7 @@ class SelfCallConstraintSpec extends Specification {
     def 'admits an ambient argument, which is always the parameter itself'() {
         def method = abstractMethod('dto')
         def constraint = new SelfCallConstraint(ctx, new MethodScope(method), [])
-        def ambient = Port.byName('context', paramType, Nullability.NON_NULL, 'dto')
+        def ambient = Port.byName('context', TypeUse.nonNull(paramType), 'dto')
 
         when:
         def refusal = constraint.check(callSpec('map(…)', method), [boundTo(parameterRoot('dto'), ambient)])
@@ -224,7 +224,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'admits a candidate carrying no call target at all'() {
         def constraint = new SelfCallConstraint(ctx, new MethodScope(abstractMethod('dto')), ['dto', 'part'])
-        def candidate = OperationSpec.of('copy', codegen, 1, [], returnType, Nullability.NON_NULL)
+        def candidate = OperationSpec.of('copy', codegen, 1, [], TypeUse.nonNull(returnType))
 
         when:
         def refusal = constraint.check(candidate, [boundTo(parameterRoot('dto'))])
@@ -411,8 +411,8 @@ class SelfCallConstraintSpec extends Specification {
         def candidate = callSpec('map(…)', method)
         ChildScope child = Mock()
         def element = new ElementLocation('dto')
-        def bound = new BoundPort(Port.byTypeOrDecline('value', paramType, Nullability.NON_NULL),
-                new AddValue(child, element, paramType, Nullability.NON_NULL))
+        def bound = new BoundPort(Port.byTypeOrDecline('value', TypeUse.nonNull(paramType)),
+                new AddValue(child, element, TypeUse.nonNull(paramType)))
 
         when:
         def refusal = constraint.check(candidate, [bound])
@@ -420,7 +420,7 @@ class SelfCallConstraintSpec extends Specification {
         then:
         1 * child.elementInput >> input(element)
         1 * child.nullSafeSource >> Optional.of(
-                new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
+                new AddValue(Mock(Scope), parameterRoot('dto'), TypeUse.nullable(paramType)))
         1 * ctx.isSameType(returnType, returnType) >> true
         1 * ctx.isSameType(paramType, paramType) >> true
         0 * _
@@ -434,7 +434,7 @@ class SelfCallConstraintSpec extends Specification {
         def element = new ElementLocation()
 
         when:
-        def location = constraint().sourceLocation(new AddValue(child, element, paramType, Nullability.NON_NULL))
+        def location = constraint().sourceLocation(new AddValue(child, element, TypeUse.nonNull(paramType)))
 
         then:
         1 * child.elementInput >> input(element)
@@ -451,14 +451,14 @@ class SelfCallConstraintSpec extends Specification {
         def element = new ElementLocation('dto')
 
         when:
-        def location = constraint().sourceLocation(new AddValue(inner, element, paramType, Nullability.NON_NULL))
+        def location = constraint().sourceLocation(new AddValue(inner, element, TypeUse.nonNull(paramType)))
 
         then:
         1 * inner.elementInput >> input(new ElementLocation('<element>'))
         1 * inner.parent() >> Optional.of(outer)
         1 * outer.elementInput >> input(element)
         1 * outer.nullSafeSource >> Optional.of(
-                new AddValue(Mock(Scope), parameterRoot('dto'), paramType, Nullability.NULLABLE))
+                new AddValue(Mock(Scope), parameterRoot('dto'), TypeUse.nullable(paramType)))
         0 * _
 
         expect:
@@ -467,7 +467,7 @@ class SelfCallConstraintSpec extends Specification {
 
     def 'each other value has its own location'() {
         when:
-        def location = constraint().sourceLocation(new AddValue(scope, own, paramType, Nullability.NON_NULL))
+        def location = constraint().sourceLocation(new AddValue(scope, own, TypeUse.nonNull(paramType)))
 
         then:
         0 * _
@@ -502,21 +502,21 @@ class SelfCallConstraintSpec extends Specification {
     }
 
     private InputDecl input(final Location location) {
-        new InputDecl(location, paramType, Nullability.NON_NULL, 'x', Visibility.LOCAL)
+        new InputDecl(location, TypeUse.nonNull(paramType), 'x', Visibility.LOCAL)
     }
 
     private OperationSpec callSpec(
             final String label, final ResolvedMethod target, final Receiver receiver = ThisReceiver.INSTANCE) {
         OperationSpec.callOf(
-                label, codegen, 1, [], returnType, Nullability.NON_NULL, new MethodCandidate(target, receiver))
+                label, codegen, 1, [], TypeUse.nonNull(returnType), new MethodCandidate(target, receiver))
     }
 
     private BoundPort boundTo(
             final Location location,
-            final Port port = Port.byTypeOrDecline('value', paramType, Nullability.NON_NULL)) {
+            final Port port = Port.byTypeOrDecline('value', TypeUse.nonNull(paramType))) {
         new BoundPort(
                 port,
-                new AddValue(Mock(Scope), location, paramType, Nullability.NON_NULL))
+                new AddValue(Mock(Scope), location, TypeUse.nonNull(paramType)))
     }
 
     private ResolvedMethod abstractMethod(final String parameterName) {

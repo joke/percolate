@@ -21,7 +21,7 @@ import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethod
 // accessor, e.g. value()) on the parent type, on the Accessor archetype base: candidate-free, the base pins the
 // parent and the segment and wires the one-port accessor io.github.joke.percolate.spi.OperationSpec; this
 // strategy supplies only the method match and its parent.value() rendering. The produced value's nullness is
-// the method's, resolved through the demand oracle.
+// the method's, read at its declaration.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class MethodPathResolver extends Accessor {

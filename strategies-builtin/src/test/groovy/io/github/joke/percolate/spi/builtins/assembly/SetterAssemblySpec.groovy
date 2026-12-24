@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
@@ -72,6 +73,7 @@ class SetterAssemblySpec extends Specification {
         3 * setName.simpleName >> nameOf('setName')
         3 * setName.parameters >> [nameParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
         1 * targetType.toString() >> 'com.example.Person'
@@ -95,7 +97,7 @@ class SetterAssemblySpec extends Specification {
 
         when:
         def declared = ['name', 'age'] as Set
-        def specs = setterAssembly.expand(Demands.assembling(targetType, declared), ctx)*.spec
+        def specs = setterAssembly.expand(Demands.assembling(targetType, declared, Nullability.NULLABLE), ctx)*.spec
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
@@ -115,7 +117,9 @@ class SetterAssemblySpec extends Specification {
         3 * setAge.simpleName >> nameOf('setAge')
         3 * setAge.parameters >> [ageParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         2 * ageParam.asType() >> ageType
+        1 * ctx.typeUse(ageType, ageParam) >> TypeUse.nonNull(ageType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * ageType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
@@ -129,14 +133,13 @@ class SetterAssemblySpec extends Specification {
         with(specs[0]) {
             childScope.empty
             codegen instanceof OperationCodegen
-            outputType.is(targetType)
-            outputNullness == Nullability.NON_NULL
+            output == TypeUse.nonNull(targetType)
             ports.size() == 2
             (ports*.name as Set) == declared
             ports.every { it.subTarget }
-            ports[0].type.is(nameType)
-            ports[1].type.is(ageType)
-            ports.every { it.nullness == Nullability.NON_NULL }
+            ports[0].use.type.is(nameType)
+            ports[1].use.type.is(ageType)
+            ports.every { it.use.nullness == Nullability.NON_NULL }
             label == 'new Person().setName, setAge'
         }
     }
@@ -164,6 +167,7 @@ class SetterAssemblySpec extends Specification {
         3 * setName.simpleName >> nameOf('setName')
         3 * setName.parameters >> [nameParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
         1 * targetType.toString() >> 'com.example.Person'
@@ -317,7 +321,9 @@ class SetterAssemblySpec extends Specification {
         3 * setSalary.simpleName >> nameOf('setSalary')
         3 * setSalary.parameters >> [salaryParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         2 * salaryParam.asType() >> salaryType
+        1 * ctx.typeUse(salaryType, salaryParam) >> TypeUse.nonNull(salaryType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * salaryType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Long')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Employee')
@@ -354,6 +360,7 @@ class SetterAssemblySpec extends Specification {
         3 * setOwner.simpleName >> nameOf('setOwner')
         3 * setOwner.parameters >> [ownerParam]
         2 * ownerParam.asType() >> ownerType
+        1 * ctx.typeUse(ownerType, ownerParam) >> TypeUse.nonNull(ownerType)
         1 * ownerType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Account')
         1 * targetType.toString() >> 'com.example.Account'
@@ -482,6 +489,7 @@ class SetterAssemblySpec extends Specification {
         3 * setName.simpleName >> nameOf('setName')
         3 * setName.parameters >> [nameParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
         1 * targetType.toString() >> 'com.example.Person'
@@ -542,6 +550,7 @@ class SetterAssemblySpec extends Specification {
         3 * setResult.simpleName >> nameOf('setResult')
         3 * setResult.parameters >> [resultParam]
         2 * resultParam.asType() >> resultType
+        1 * ctx.typeUse(resultType, resultParam) >> TypeUse.nonNull(resultType)
         1 * resultType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
         1 * targetType.toString() >> 'com.example.Box'
@@ -591,7 +600,9 @@ class SetterAssemblySpec extends Specification {
         3 * setAge.simpleName >> nameOf('setAge')
         3 * setAge.parameters >> [ageParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         2 * ageParam.asType() >> ageType
+        1 * ctx.typeUse(ageType, ageParam) >> TypeUse.nonNull(ageType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * ageType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'Integer')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
@@ -627,6 +638,7 @@ class SetterAssemblySpec extends Specification {
         3 * setName.simpleName >> nameOf('setName')
         3 * setName.parameters >> [nameParam]
         2 * nameParam.asType() >> nameType
+        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
         1 * nameType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Person')
         1 * targetType.toString() >> 'com.example.Person'

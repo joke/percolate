@@ -10,12 +10,12 @@ import io.github.joke.percolate.spi.OperationSpec;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ProduceDemand;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -25,6 +25,7 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Offer.refusal;
 import static io.github.joke.percolate.spi.Port.argument;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 
 // The default for a value that can be absent. It reads only the demand:
@@ -45,17 +46,17 @@ public final class NullnessCrossing implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.targetType();
+        final var target = demand.target().withNullness(NON_NULL);
         final var defaultInput = demand.directive().flatMap(directive -> directive.input(DEFAULT_VALUE_KEY));
         final var raw = defaultInput.flatMap(DirectiveInput::getValue);
         if (raw.isEmpty()) {
             return contradiction(demand, ctx).stream();
         }
         final var input = defaultInput.orElseThrow();
-        final var coerced = coerce(raw.get(), target);
+        final var coerced = coerce(raw.get(), target.getType());
         if (coerced.isEmpty()) {
-            return Stream.of(
-                    refusal(input.getSubject(), "cannot coerce '" + raw.get() + "' to " + ctx.simpleName(target)));
+            return Stream.of(refusal(
+                    input.getSubject(), "cannot coerce '" + raw.get() + "' to " + ctx.simpleName(target.getType())));
         }
         return coalesce(target, coerced.get(), input, ctx).map(Offer::of);
     }
@@ -64,12 +65,12 @@ public final class NullnessCrossing implements ExpansionStrategy {
     // accept each source.
     @VisibleForTesting
     Optional<Offer> contradiction(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var type = demand.targetType();
-        if (demand.targetNullness() == NULLABLE || ctx.isOptional(type) || ctx.isStream(type)) {
+        final var type = demand.target().getType();
+        if (demand.target().isNullable() || ctx.isOptional(type) || ctx.isStream(type)) {
             return Optional.empty();
         }
         return demand.source().filter(source -> source.canBeAbsent(ctx)).flatMap(source -> demand.declaredTarget()
-                .map(target -> refusal(none(), message(target, source.getNullness() == NULLABLE))));
+                .map(target -> refusal(none(), message(target, source.isNullable()))));
     }
 
     @VisibleForTesting
@@ -82,18 +83,18 @@ public final class NullnessCrossing implements ExpansionStrategy {
     // Both forms that can produce target: from a nullable value and from an Optional<T>.
     @VisibleForTesting
     Stream<OperationSpec> coalesce(
-            final TypeMirror target, final CodeBlock literal, final DirectiveInput defaultInput, final ResolveCtx ctx) {
+            final TypeUse target, final CodeBlock literal, final DirectiveInput defaultInput, final ResolveCtx ctx) {
         final var specs = Stream.<OperationSpec>builder();
-        if (ctx.isDeclared(target)) {
+        if (ctx.isDeclared(target.getType())) {
             specs.add(coalesceSpec(
-                    argument(target, NULLABLE),
+                    argument(target.withNullness(NULLABLE)),
                     target,
                     inputs -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, inputs.single(), literal),
                     defaultInput));
         }
         optionalOf(target, ctx)
                 .ifPresent(optional -> specs.add(coalesceSpec(
-                        argument(optional, NON_NULL),
+                        argument(optional),
                         target,
                         inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal),
                         defaultInput)));
@@ -102,24 +103,21 @@ public final class NullnessCrossing implements ExpansionStrategy {
 
     @VisibleForTesting
     OperationSpec coalesceSpec(
-            final Port port,
-            final TypeMirror target,
-            final OperationCodegen codegen,
-            final DirectiveInput defaultInput) {
-        return OperationSpec.of("coalesce", codegen, NOOP, List.of(port), target, NON_NULL)
+            final Port port, final TypeUse target, final OperationCodegen codegen, final DirectiveInput defaultInput) {
+        return OperationSpec.of("coalesce", codegen, NOOP, List.of(port), target)
                 .withConsumed(Set.of(defaultInput));
     }
 
     // Optional<element> for a reference element, or empty (no Optional of a primitive).
     @VisibleForTesting
-    Optional<TypeMirror> optionalOf(final TypeMirror element, final ResolveCtx ctx) {
-        if (!ctx.isReferenceType(element)) {
+    Optional<TypeUse> optionalOf(final TypeUse element, final ResolveCtx ctx) {
+        if (!ctx.isReferenceType(element.getType())) {
             return Optional.empty();
         }
         final var optionalElement = ctx.typeElementNamed("java.util.Optional");
         if (optionalElement == null) {
             return Optional.empty();
         }
-        return Optional.of(ctx.declaredType(optionalElement, element));
+        return Optional.of(nonNull(ctx.declaredType(optionalElement, element.getType()), element));
     }
 }

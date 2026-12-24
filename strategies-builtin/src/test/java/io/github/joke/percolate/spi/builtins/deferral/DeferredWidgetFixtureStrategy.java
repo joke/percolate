@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -32,7 +33,7 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (!ctx.isType(demand.targetType(), WIDGET)) {
+        if (!ctx.isType(demand.target().getType(), WIDGET)) {
             return Stream.empty();
         }
         if (ctx.typeElementNamed(WIDGET) == null) {
@@ -43,9 +44,9 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
         if (stringElement == null) {
             return Stream.empty();
         }
-        final var port = new Port("value", stringElement.asType(), NON_NULL);
+        final var port = new Port("value", nonNull(stringElement.asType()));
         final OperationCodegen codegen = inputs -> CodeBlock.of("new $T()", WIDGET_TYPE);
-        return Stream.of(Offer.of(
-                OperationSpec.of("new Widget()", codegen, STEP, List.of(port), demand.targetType(), NON_NULL)));
+        return Stream.of(Offer.of(OperationSpec.of(
+                "new Widget()", codegen, STEP, List.of(port), demand.target().withNullness(NON_NULL))));
     }
 }

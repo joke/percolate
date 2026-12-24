@@ -39,11 +39,7 @@ final class OperationLander {
                 output,
                 spec.getChildScope()
                         .map(child -> new ChildScopeDecl(
-                                child.getElementIn(),
-                                child.getElementInNullness(),
-                                child.getElementOut(),
-                                child.getElementOutNullness(),
-                                child.isOwnerBinding())),
+                                child.getElementIn(), child.getElementOut(), child.isOwnerBinding())),
                 spec.getConsumed(),
                 spec.getMemberRequests(),
                 spec.getCallTarget()));
@@ -74,12 +70,12 @@ final class OperationLander {
     // Names value as an operation's output, by its existing identity key.
     @VisibleForTesting
     AddValue outputOf(final Value value) {
-        return new AddValue(value.getScope(), value.getLoc(), value.getType(), value.getNullness());
+        return new AddValue(value.getScope(), value.getLoc(), value.getUse());
     }
 
     // Names value as a port's feeding source, by its existing identity key.
     @VisibleForTesting
     AddValue reuse(final Value value) {
-        return new AddValue(value.getScope(), value.getLoc(), value.getType(), value.getNullness());
+        return new AddValue(value.getScope(), value.getLoc(), value.getUse());
     }
 }

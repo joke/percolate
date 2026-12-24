@@ -1,0 +1,203 @@
+package io.github.joke.percolate.spi
+
+import io.github.joke.percolate.spi.test.FakeType
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.lang.model.element.AnnotationMirror
+import javax.lang.model.element.TypeElement
+import javax.lang.model.element.TypeParameterElement
+import javax.lang.model.type.DeclaredType
+import javax.lang.model.type.PrimitiveType
+import javax.lang.model.type.TypeKind
+import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVariable
+import javax.lang.model.type.WildcardType
+
+import static io.github.joke.percolate.spi.Nullability.NON_NULL
+import static io.github.joke.percolate.spi.Nullability.NULLABLE
+import static io.github.joke.percolate.spi.TypeUse.nonNull
+import static io.github.joke.percolate.spi.TypeUse.nullable
+import static io.github.joke.percolate.spi.test.FakeType.use
+
+/**
+ * {@link TypeUse}: a type, its nullness and the same value for each part, with an identity that contains each nullness
+ * and no annotation. The text of an annotated compiler type contains the annotation, so each stand-in with an
+ * annotation has it in its text too.
+ */
+@Tag('unit')
+class TypeUseSpec extends Specification {
+
+    static final TypeMirror STRING = FakeType.declared(named('java.lang.String'))
+    static final TypeMirror ANNOTATED_STRING = standIn(DeclaredType, [
+            asElement       : { -> named('java.lang.String') },
+            getTypeArguments: { -> [] },
+            getEnclosingType: { -> FakeType.marker(TypeKind.NONE) },
+            toString        : { -> 'java.lang.@org.jspecify.annotations.Nullable String' }])
+    static final TypeElement LIST = named('java.util.List')
+
+    def 'nonNull and nullable hold the type, its nullness and its parts'() {
+        def element = nullable(STRING)
+        TypeMirror list = Mock()
+
+        expect:
+        verifyAll(nonNull(list, element)) {
+            type.is(list)
+            nullness == NON_NULL
+            !nullable
+            arguments == [element]
+            argument(0).is(element)
+        }
+        nullable(list, element).nullness == NULLABLE
+        nullable(list, element).nullable
+    }
+
+    def 'the parts are a copy that cannot be changed'() {
+        def parts = [nonNull(STRING)]
+        def use = new TypeUse(FakeType.declared(LIST, STRING), NON_NULL, parts)
+
+        when:
+        parts.clear()
+        use.arguments.clear()
+
+        then:
+        thrown(UnsupportedOperationException)
+        0 * _
+
+        expect:
+        use.arguments == [nonNull(STRING)]
+    }
+
+    def 'withNullness changes the nullness of the outermost part only'() {
+        def use = nonNull(FakeType.declared(LIST, STRING), nullable(STRING))
+
+        expect:
+        verifyAll(use.withNullness(NULLABLE)) {
+            type.is(use.type)
+            nullness == NULLABLE
+            arguments == [nullable(STRING)]
+        }
+    }
+
+    def 'a #nullness use can be absent: #expected, if it is an Optional: #optional'() {
+        ResolveCtx ctx = Mock()
+        TypeMirror type = Mock()
+
+        when:
+        def absent = new TypeUse(type, nullness, []).canBeAbsent(ctx)
+
+        then:
+        calls * ctx.isOptional(type) >> optional
+        0 * _
+
+        expect:
+        absent == expected
+
+        where:
+        nullness | optional | calls | expected
+        NULLABLE | false    | 0     | true
+        NON_NULL | false    | 1     | false
+        NON_NULL | true     | 1     | true
+    }
+
+    def 'the text of #kind contains the nullness of each part and no annotation'() {
+        expect:
+        use.toString() == text
+
+        where:
+        kind                             | use                                                                             | text
+        'a declared type'                | nonNull(STRING)                                                                 | 'java.lang.String!'
+        'a nullable type'                | nullable(STRING)                                                                | 'java.lang.String?'
+        'an annotated type'              | nullable(ANNOTATED_STRING)                                                      | 'java.lang.String?'
+        'a type argument'                | nonNull(FakeType.declared(LIST, ANNOTATED_STRING), nullable(ANNOTATED_STRING))  | 'java.util.List!<java.lang.String?>'
+        'a nested type argument'         | nonNull(listOf(listOf(STRING)), nullable(listOf(STRING), nonNull(STRING)))      | 'java.util.List!<java.util.List?<java.lang.String!>>'
+        'two type arguments'             | nonNull(mapOf(STRING, STRING), nonNull(STRING), nullable(STRING))               | 'java.util.Map!<java.lang.String!,java.lang.String?>'
+        'a raw type'                     | nonNull(FakeType.declared(LIST))                                                | 'java.util.List!'
+        'an array'                       | nullable(FakeType.array(ANNOTATED_STRING), nonNull(ANNOTATED_STRING))           | 'java.lang.String![]?'
+        'a primitive type'               | nonNull(primitive('@Deprecated int'))                                           | 'int!'
+        'a type variable'                | nullable(variable('T', []))                                                     | 'T?'
+        'a captured type variable'       | nonNull(variable('capture#1 of ?', []))                                         | 'capture#1 of ?!'
+        'an annotated type variable'     | nullable(variable('@Nullable T', [standIn(AnnotationMirror, [:])]))             | 'T?'
+        'a wildcard with a bound'        | nonNull(wildcard(ANNOTATED_STRING, null), nullable(ANNOTATED_STRING))           | '? extends java.lang.String?!'
+        'a wildcard with a lower bound'  | nonNull(wildcard(null, ANNOTATED_STRING), nonNull(ANNOTATED_STRING))            | '? super java.lang.String!!'
+        'a wildcard without a bound'     | nonNull(wildcard(null, null))                                                   | '?!'
+        'a type of another kind'         | nonNull(FakeType.marker(TypeKind.NONE))                                         | 'NONE!'
+        'a use that has not all parts'   | nonNull(FakeType.declared(LIST, STRING))                                        | 'java.util.List<java.lang.String>!'
+        'an application of another kind' | nonNull(FakeType.marker(TypeKind.NONE), nonNull(STRING))                        | 'NONE!<java.lang.String!>'
+    }
+
+    def 'a class in a generic class keeps the type arguments of the enclosing type'() {
+        def inner = standIn(DeclaredType, [
+                asElement       : { -> named('examples.Outer.Inner') },
+                getTypeArguments: { -> [] },
+                getEnclosingType: { -> enclosing }])
+
+        expect:
+        nonNull(inner).toString() == text
+
+        where:
+        enclosing                                          | text
+        FakeType.declared(named('examples.Outer'))         | 'examples.Outer.Inner!'
+        FakeType.declared(named('examples.Outer'), STRING) | 'examples.Outer<java.lang.String>.examples.Outer.Inner!'
+    }
+
+    def 'an annotation in the text of the type does not change the identity'() {
+        def plain = nullable(STRING)
+        def annotated = nullable(ANNOTATED_STRING)
+
+        expect:
+        plain == annotated
+        plain.hashCode() == annotated.hashCode()
+    }
+
+    def 'two uses differ if #difference differs'() {
+        expect:
+        first != second
+
+        where:
+        difference                    | first                              | second
+        'the type'                    | nonNull(STRING)                    | nonNull(FakeType.declared(LIST))
+        'the nullness'                | nonNull(STRING)                    | nullable(STRING)
+        'the nullness of an argument' | nonNull(listOf(STRING), nonNull(STRING)) | nonNull(listOf(STRING), nullable(STRING))
+    }
+
+    def 'the helper of the specs reads all parts of a fake type'() {
+        expect:
+        use(FakeType.array(listOf(STRING)), NULLABLE).toString() == 'java.util.List!<java.lang.String!>[]?'
+    }
+
+    private static TypeMirror listOf(final TypeMirror element) {
+        FakeType.declared(LIST, element)
+    }
+
+    private static TypeMirror mapOf(final TypeMirror key, final TypeMirror value) {
+        FakeType.declared(named('java.util.Map'), key, value)
+    }
+
+    private static TypeMirror primitive(final String text) {
+        standIn(PrimitiveType, [getKind: { -> TypeKind.INT }, toString: { -> text }])
+    }
+
+    private static TypeMirror variable(final String text, final List<AnnotationMirror> annotations) {
+        standIn(TypeVariable, [
+                getAnnotationMirrors: { -> annotations },
+                asElement           : { -> standIn(TypeParameterElement, [toString: { -> 'T' }]) },
+                toString            : { -> text }])
+    }
+
+    private static TypeMirror wildcard(final TypeMirror extendsBound, final TypeMirror superBound) {
+        standIn(WildcardType, [
+                getExtendsBound: { -> extendsBound },
+                getSuperBound  : { -> superBound },
+                toString       : { -> '?' }])
+    }
+
+    private static TypeElement named(final String name) {
+        standIn(TypeElement, [toString: { -> name }])
+    }
+
+    /** A coerced stand-in: only the members listed are answered. */
+    private static <T> T standIn(final Class<T> type, final Map<String, Closure> members) {
+        members.asType(type)
+    }
+}

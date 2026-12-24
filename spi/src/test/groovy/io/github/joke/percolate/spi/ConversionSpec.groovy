@@ -4,7 +4,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.Element
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
@@ -40,10 +39,10 @@ class ConversionSpec extends Specification {
         spec.ports[0].selector == Port.Selector.BY_TYPE
         spec.ports[0].onMiss == Port.OnMiss.MINT
         spec.ports[0].template == null
-        spec.ports[0].type.is(stringType)
-        spec.ports[0].nullness == Nullability.NON_NULL
-        spec.outputType.is(integerType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.ports[0].use.type.is(stringType)
+        spec.ports[0].use.nullness == Nullability.NON_NULL
+        spec.output.type.is(integerType)
+        spec.output.nullness == Nullability.NON_NULL
     }
 
     def 'a target the author offers no conversion for yields no spec'() {
@@ -69,20 +68,18 @@ class ConversionSpec extends Specification {
         expect:
         specs.size() == 2
         specs*.label as Set == ['String→Integer', 'Boolean→Integer'] as Set
-        specs.every { it.outputType.is(integerType) }
-        specs.every { it.outputNullness == Nullability.NON_NULL }
-        specs.find { it.label == 'String→Integer' }.ports[0].type.is(stringType)
-        specs.find { it.label == 'Boolean→Integer' }.ports[0].type.is(booleanType)
+        specs.every { it.output.type.is(integerType) }
+        specs.every { it.output.nullness == Nullability.NON_NULL }
+        specs.find { it.label == 'String→Integer' }.ports[0].use.type.is(stringType)
+        specs.find { it.label == 'Boolean→Integer' }.ports[0].use.type.is(booleanType)
     }
 
     private static ProduceDemand demand(final TypeMirror target) {
         [
-                targetType      : { target },
-                targetNullness  : { Nullability.NON_NULL },
+                target          : { TypeUse.nullable(target) },
                 directive       : { Optional.empty() },
                 declaredChildren: { [] as Set },
                 declaredTarget  : { Optional.empty() },
-                nullnessOf      : { TypeMirror t, Element s -> Nullability.NON_NULL },
         ] as ProduceDemand
     }
 

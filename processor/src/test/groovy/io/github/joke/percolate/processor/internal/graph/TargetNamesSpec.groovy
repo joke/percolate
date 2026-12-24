@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import spock.lang.Specification
 import spock.lang.Subject
@@ -25,7 +25,7 @@ class TargetNamesSpec extends Specification {
     TargetNames names = new TargetNames()
 
     def 'the place of #location is "#expected"'() {
-        def value = graph.valueFor(scope, location, type, Nullability.NON_NULL)
+        def value = graph.valueFor(scope, location, TypeUse.nonNull(type))
 
         when:
         def place = names.place(value)
@@ -97,7 +97,7 @@ class TargetNamesSpec extends Specification {
 
     def '#what is not declared'() {
         when:
-        def declared = names.declaredTarget(graph.valueFor(scope, location, type, Nullability.NON_NULL))
+        def declared = names.declaredTarget(graph.valueFor(scope, location, TypeUse.nonNull(type)))
 
         then:
         0 * _
@@ -126,18 +126,18 @@ class TargetNamesSpec extends Specification {
     }
 
     private Value target(final String path) {
-        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), type, Nullability.NON_NULL)
+        graph.valueFor(scope, new TargetLocation(TargetPath.of(path)), TypeUse.nonNull(type))
     }
 
     private AddValue add(final Value value) {
-        new AddValue(value.scope, value.loc, value.type, value.nullness)
+        new AddValue(value.scope, value.loc, value.use)
     }
 
     // The result for each element of a mapping that makes output.
     private Value mapping(final Value output, final boolean ownerBinding) {
-        def child = new ChildScopeDecl(type, Nullability.NON_NULL, type, Nullability.NON_NULL, ownerBinding)
-        def source = add(graph.valueFor(output.scope, new SourceLocation(AccessPath.of('p')), type, Nullability.NON_NULL))
-        def port = new PortBinding(Port.byType('source', type, Nullability.NON_NULL), source)
+        def child = new ChildScopeDecl(TypeUse.nonNull(type), TypeUse.nonNull(type), ownerBinding)
+        def source = add(graph.valueFor(output.scope, new SourceLocation(AccessPath.of('p')), TypeUse.nonNull(type)))
+        def port = new PortBinding(Port.byType('source', TypeUse.nonNull(type)), source)
         def operation = graph.apply(new AddOperation('map', Stub(Codegen), 1, false, [port], add(output),
                 Optional.of(child), [] as Set, [], Optional.empty()))
         graph.elementResultOf(operation).get()

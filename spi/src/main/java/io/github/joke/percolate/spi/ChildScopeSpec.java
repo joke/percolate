@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi;
 
-import javax.lang.model.type.TypeMirror;
 import lombok.AllArgsConstructor;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
@@ -22,10 +21,8 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 @Value
 @AllArgsConstructor
 public class ChildScopeSpec {
-    TypeMirror elementIn;
-    Nullability elementInNullness;
-    TypeMirror elementOut;
-    Nullability elementOutNullness;
+    TypeUse elementIn;
+    TypeUse elementOut;
 
     /** The variable shape of the element-in type, or {@code null} when it is concrete. */
     @Nullable
@@ -42,33 +39,28 @@ public class ChildScopeSpec {
     boolean ownerBinding;
 
     /** A concrete child scope (both element types fully known). */
-    public ChildScopeSpec(
-            final TypeMirror elementIn,
-            final Nullability elementInNullness,
-            final TypeMirror elementOut,
-            final Nullability elementOutNullness) {
-        this(elementIn, elementInNullness, elementOut, elementOutNullness, null, null, false);
+    public ChildScopeSpec(final TypeUse elementIn, final TypeUse elementOut) {
+        this(elementIn, elementOut, null, null, false);
     }
 
     /**
      * A functor-lift child {@code A → B}: {@code elementInTemplate} is the variable {@code A} (grounded by the
      * owning port's match), {@code elementOut} is the concrete {@code B}. The {@code elementIn} field is seeded with
-     * {@code elementOut} as a representative placeholder; grounding overwrites it with the matched element type.
+     * {@code elementOut} as a representative placeholder with the nullness {@code elementInNullness}; grounding
+     * overwrites its type with the matched element type.
      */
     public static ChildScopeSpec lifted(
-            final PortType elementInTemplate,
-            final Nullability elementInNullness,
-            final TypeMirror elementOut,
-            final Nullability elementOutNullness) {
+            final PortType elementInTemplate, final Nullability elementInNullness, final TypeUse elementOut) {
         return new ChildScopeSpec(
-                elementOut, elementInNullness, elementOut, elementOutNullness, elementInTemplate, null, false);
+                elementOut.withNullness(elementInNullness), elementOut, elementInTemplate, null, false);
     }
 
     /**
      * The child of a null-safe mapping, with the binding of its owner: {@code elementIn} is the value that is present,
      * and the result can be {@code null}.
      */
-    public static ChildScopeSpec withOwnerBinding(final TypeMirror elementIn, final TypeMirror elementOut) {
-        return new ChildScopeSpec(elementIn, NON_NULL, elementOut, NULLABLE, null, null, true);
+    public static ChildScopeSpec withOwnerBinding(final TypeUse elementIn, final TypeUse elementOut) {
+        return new ChildScopeSpec(
+                elementIn.withNullness(NON_NULL), elementOut.withNullness(NULLABLE), null, null, true);
     }
 }

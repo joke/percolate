@@ -6,10 +6,9 @@ import io.github.joke.percolate.processor.internal.graph.MapperGraph;
 import io.github.joke.percolate.processor.internal.graph.Scope;
 import io.github.joke.percolate.processor.internal.graph.Value;
 import io.github.joke.percolate.processor.internal.graph.Visibility;
-import io.github.joke.percolate.spi.DeclaredSource;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Port;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
@@ -37,14 +36,12 @@ final class SourceCandidates {
     // binding, or an ambient value that a call uses, could ground a template that no route can feed, and a new element
     // scope for each of them would never end.
     @VisibleForTesting
-    Optional<DeclaredSource> declaredSource(final Value output, final @Nullable Value pinnedSource) {
+    Optional<TypeUse> declaredSource(final Value output, final @Nullable Value pinnedSource) {
         if (pinnedSource != null) {
-            return Optional.of(new DeclaredSource(pinnedSource.getType(), pinnedSource.getNullness()));
+            return Optional.of(pinnedSource.getUse());
         }
         return output.getLoc().isReturnRoot()
-                ? implicitSource
-                        .of(output.getScope())
-                        .map(decl -> new DeclaredSource(decl.getType(), decl.getNullness()))
+                ? implicitSource.of(output.getScope()).map(InputDecl::getUse)
                 : Optional.empty();
     }
 
@@ -65,7 +62,7 @@ final class SourceCandidates {
     // Whether value can feed port: same type and a nullness that fits.
     @VisibleForTesting
     boolean matchesPort(final Value value, final Port port) {
-        return matches(value.getType(), value.getNullness(), port);
+        return matches(value.getUse(), port);
     }
 
     // The implicit source of scope if it fits port. It enters the graph only then, so an unused parameter never does.
@@ -74,9 +71,8 @@ final class SourceCandidates {
     Value materialiseImplicitSource(final Scope scope, final Port port) {
         return implicitSource
                 .of(scope)
-                .filter(decl -> matches(decl.getType(), decl.getNullness(), port))
-                .map(decl -> applier.apply(
-                        graph, new AddValue(scope, decl.getLocation(), decl.getType(), decl.getNullness())))
+                .filter(decl -> matches(decl.getUse(), port))
+                .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())))
                 .orElse(null);
     }
 
@@ -92,16 +88,17 @@ final class SourceCandidates {
     @Nullable
     Value byNameSource(final Scope scope, final Port port) {
         return byNameDecl(scope, port.getBindingName())
-                .filter(decl -> resolveCtx.isAssignable(decl.getType(), port.getType()))
-                .map(decl -> applier.apply(
-                        graph, new AddValue(scope, decl.getLocation(), decl.getType(), decl.getNullness())))
+                .filter(decl -> resolveCtx.isAssignable(
+                        decl.getUse().getType(), port.getUse().getType()))
+                .map(decl -> applier.apply(graph, new AddValue(scope, decl.getLocation(), decl.getUse())))
                 .orElse(null);
     }
 
     // The declared type of the binding named port.getBindingName(), for a REQUIRE-miss mismatch message.
     @VisibleForTesting
     Optional<TypeMirror> byNameDeclaredType(final Scope scope, final Port port) {
-        return byNameDecl(scope, port.getBindingName()).map(InputDecl::getType);
+        return byNameDecl(scope, port.getBindingName())
+                .map(decl -> decl.getUse().getType());
     }
 
     // scope's own declaration named name, else the nearest ancestor's INHERITED one.
@@ -132,7 +129,9 @@ final class SourceCandidates {
 
     // Whether a source of (type, nullness) can feed port: same type and a nullness that fits.
     @VisibleForTesting
-    boolean matches(final TypeMirror sourceType, final Nullability sourceNullness, final Port port) {
-        return sourceNullness.fits(port.getNullness()) && resolveCtx.isSameType(sourceType, port.getType());
+    boolean matches(final TypeUse source, final Port port) {
+        final var demanded = port.getUse();
+        return source.getNullness().fits(demanded.getNullness())
+                && resolveCtx.isSameType(source.getType(), demanded.getType());
     }
 }

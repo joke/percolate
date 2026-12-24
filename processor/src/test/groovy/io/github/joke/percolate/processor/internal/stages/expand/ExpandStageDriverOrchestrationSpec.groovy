@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.graph.AddValue
 import io.github.joke.percolate.processor.internal.graph.ChildScope
 import io.github.joke.percolate.processor.internal.graph.Location
@@ -57,7 +58,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         Scope scope = Mock()
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('new', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('new', codegen, 1, [], TypeUse.nonNull(type))
         def ports = []
         AddValue outputAddValue = Mock()
         Operation landed = Mock()
@@ -67,7 +68,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
 
         then:
         output.loc >> loc
-        1 * output.nullness >> Nullability.NON_NULL
+        1 * output.use >> TypeUse.nonNull(Mock(TypeMirror))
         output.scope >> scope
         scope.bindingScope() >> scope
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of(ports)
@@ -85,7 +86,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def driver = driver()
         Value output = Mock()
         Scope scope = Mock()
-        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), Nullability.NULLABLE)
+        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], TypeUse.nullable(Mock(TypeMirror)))
         def refusal = new Refusal(Subjects.none(), 'can be null')
 
         when:
@@ -98,7 +99,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * portBinder.bind(output, 'addr', spec, null) >> Optional.of([])
         1 * targetProducer.pinnedSourcePath(scope, TargetPath.of('addr')) >> []
         1 * targetProducer.constraintsFor(output) >> []
-        1 * output.nullness >> Nullability.NON_NULL
+        1 * output.use >> TypeUse.nonNull(Mock(TypeMirror))
         1 * nullableResult.refusalFor(output, spec, []) >> refusal
         1 * output.addInadmissible(refusal)
         0 * _
@@ -110,13 +111,13 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
     def 'a #result result honours a #demanded demand'() {
         def driver = driver()
         Value output = Mock()
-        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], Mock(TypeMirror), result)
+        def spec = OperationSpec.of('conv', Mock(Codegen), 1, [], new TypeUse(Mock(TypeMirror), result, []))
 
         when:
         def actual = driver.honoursNullness(output, spec, [])
 
         then:
-        1 * output.nullness >> demanded
+        1 * output.use >> new TypeUse(Mock(TypeMirror), demanded, [])
         0 * _
 
         expect:
@@ -135,7 +136,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('copy', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('copy', codegen, 1, [], TypeUse.nonNull(type))
 
         when:
         def result = driver.land(output, spec, null)
@@ -156,7 +157,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         Scope scope = Mock()
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('map', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('map', codegen, 1, [], TypeUse.nonNull(type))
         def refusal = new Offer.Refusal(Subjects.none(), 'no')
         Constraint refuses = { OperationSpec candidate, List<BoundPort> boundPorts -> Optional.of(refusal) }
 
@@ -184,7 +185,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         Scope scope = Mock()
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('map', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('map', codegen, 1, [], TypeUse.nonNull(type))
         def first = new Offer.Refusal(Subjects.none(), 'needs a source')
         def second = new Offer.Refusal(Subjects.none(), 'needs a constant')
         Constraint refusesFirst = { OperationSpec candidate, List<BoundPort> boundPorts -> Optional.of(first) }
@@ -331,7 +332,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('new', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('new', codegen, 1, [], TypeUse.nonNull(type))
         Value pinned = Mock()
         Value source0 = Mock()
         Value source1 = Mock()
@@ -351,7 +352,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, ['person'], Optional.empty()) >> pinned
         1 * targetProducer.produce(value, pinned) >> [spec]
-        1 * value.nullness >> Nullability.NON_NULL
+        1 * value.use >> TypeUse.nonNull(type)
         1 * portBinder.bind(value, '', spec, pinned) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -370,7 +371,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('map', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('map', codegen, 1, [], TypeUse.nonNull(type))
         Operation operation = Mock()
         Value childRoot = Mock()
         AddValue outputAddValue = Mock()
@@ -388,7 +389,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         1 * targetProducer.pinnedDirective(value) >> Optional.empty()
         1 * sourcePathDescender.pinnedSource(scope, [], Optional.empty()) >> null
         1 * targetProducer.produce(value, null) >> [spec]
-        1 * value.nullness >> Nullability.NON_NULL
+        1 * value.use >> TypeUse.nonNull(type)
         1 * portBinder.bind(value, '', spec, null) >> Optional.of([])
         1 * targetProducer.constraintsFor(value) >> []
         1 * operationLander.outputOf(value) >> outputAddValue
@@ -407,7 +408,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def spec = OperationSpec.of('copy', codegen, 1, [], type, Nullability.NON_NULL)
+        def spec = OperationSpec.of('copy', codegen, 1, [], TypeUse.nonNull(type))
         List<Value> enqueued = []
 
         when:
@@ -464,13 +465,12 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def reads = new Port('source', type, Nullability.NULLABLE)
-        def assembly = OperationSpec.of('new', codegen, 1, [Port.subTarget('a', type, Nullability.NON_NULL)], type,
-                Nullability.NON_NULL)
-        def noPort = OperationSpec.of('constant', codegen, 1, [], type, Nullability.NON_NULL)
-        def method = OperationSpec.of('conv', codegen, 1, [reads], type, Nullability.NULLABLE)
-        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [reads], type, Nullability.NULLABLE,
-                ChildScopeSpec.withOwnerBinding(type, type))
+        def reads = new Port('source', TypeUse.nullable(type))
+        def assembly = OperationSpec.of('new', codegen, 1, [Port.subTarget('a', TypeUse.nonNull(type))], TypeUse.nonNull(type))
+        def noPort = OperationSpec.of('constant', codegen, 1, [], TypeUse.nonNull(type))
+        def method = OperationSpec.of('conv', codegen, 1, [reads], TypeUse.nullable(type))
+        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [reads], TypeUse.nullable(type),
+                ChildScopeSpec.withOwnerBinding(TypeUse.nonNull(type), TypeUse.nonNull(type)))
         def specs = [assembly, noPort, method]
         specs.add(position, takeover)
         Operation landedTakeover = Mock()
@@ -484,7 +484,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        value.nullness >> Nullability.NULLABLE
+        value.use >> TypeUse.nullable(type)
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(scope, loc.path) >> ['u']
         1 * missingSource.refusalFor(value) >> Optional.empty()
@@ -515,9 +515,9 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         def loc = new TargetLocation(TargetPath.of(''))
         Codegen codegen = Mock()
         TypeMirror type = Mock()
-        def noPort = OperationSpec.of('constant', codegen, 1, [], type, Nullability.NON_NULL)
-        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [], type, Nullability.NULLABLE,
-                ChildScopeSpec.withOwnerBinding(type, type))
+        def noPort = OperationSpec.of('constant', codegen, 1, [], TypeUse.nonNull(type))
+        def takeover = OperationSpec.mapping('nullSafe', codegen, 1, [], TypeUse.nullable(type),
+                ChildScopeSpec.withOwnerBinding(TypeUse.nonNull(type), TypeUse.nonNull(type)))
         Operation landed = Mock()
         AddValue output = Mock()
         List<Value> enqueued = []
@@ -528,7 +528,7 @@ class ExpandStageDriverOrchestrationSpec extends Specification {
         then:
         value.loc >> loc
         value.scope >> scope
-        value.nullness >> Nullability.NULLABLE
+        value.use >> TypeUse.nullable(type)
         scope.bindingScope() >> scope
         targetProducer.pinnedSourcePath(scope, loc.path) >> []
         1 * missingSource.refusalFor(value) >> Optional.empty()

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.value
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Offer
@@ -31,7 +32,7 @@ class ConstantValueSpec extends Specification {
 
     def 'emits a zero-port operation producing a NON_NULL value for a coercible long constant'() {
         when:
-        def offers = constantValue.expand(Demands.withConstant(longType, '42'), ctx).toList()
+        def offers = constantValue.expand(Demands.withConstant(longType, '42', Nullability.NULLABLE), ctx).toList()
 
         then:
         1 * longType.kind >> TypeKind.LONG
@@ -43,8 +44,8 @@ class ConstantValueSpec extends Specification {
         spec.ports.empty
         spec.childScope.empty
         spec.codegen instanceof OperationCodegen
-        spec.outputType.is(longType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(longType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.STEP
     }
 
@@ -59,7 +60,7 @@ class ConstantValueSpec extends Specification {
         expect:
         offers.size() == 1
         offers[0].spec.ports.empty
-        offers[0].spec.outputType.is(intType)
+        offers[0].spec.output.type.is(intType)
     }
 
     def 'the label and rendered codegen are the exact coerced literal text'() {
@@ -81,7 +82,7 @@ class ConstantValueSpec extends Specification {
         def input = DirectiveInput.scalar('constant', '42', Subjects.none())
 
         when:
-        def spec = constantValue.constantSpec(longType, literal, input)
+        def spec = constantValue.constantSpec(TypeUse.nonNull(longType), literal, input)
         def rendered = spec.codegen.render(null).toString()
 
         then:
@@ -90,8 +91,8 @@ class ConstantValueSpec extends Specification {
         expect:
         spec.label == '42L'
         spec.ports.empty
-        spec.outputType.is(longType)
-        spec.outputNullness == Nullability.NON_NULL
+        spec.output.type.is(longType)
+        spec.output.nullness == Nullability.NON_NULL
         spec.weight == Weights.STEP
         rendered == '42L'
 
@@ -102,7 +103,7 @@ class ConstantValueSpec extends Specification {
 
     def 'offerFor carries a coercible literal into a constant spec'() {
         when:
-        def offer = constantValue.offerFor(DirectiveInput.scalar('constant', '7', Subjects.none()), '7', intType, ctx)
+        def offer = constantValue.offerFor(DirectiveInput.scalar('constant', '7', Subjects.none()), '7', TypeUse.nonNull(intType), ctx)
 
         then:
         1 * intType.kind >> TypeKind.INT
@@ -115,7 +116,7 @@ class ConstantValueSpec extends Specification {
     def 'offerFor refuses an uncoercible literal, naming it and the target'() {
         when:
         def offer = constantValue.offerFor(
-                DirectiveInput.scalar('constant', 'abc', Subjects.none()), 'abc', intType, ctx)
+                DirectiveInput.scalar('constant', 'abc', Subjects.none()), 'abc', TypeUse.nonNull(intType), ctx)
 
         then:
         1 * intType.kind >> TypeKind.INT

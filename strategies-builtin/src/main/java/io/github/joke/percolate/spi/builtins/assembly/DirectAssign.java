@@ -27,10 +27,9 @@ public final class DirectAssign implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
+        final var to = demand.target();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L", inputs.single());
-        final var port = byTypeOrDecline("value", to, demand.targetNullness());
-        return Stream.of(
-                Offer.of(OperationSpec.of("assign", codegen, NOOP, List.of(port), to, demand.targetNullness())));
+        final var port = byTypeOrDecline("value", to);
+        return Stream.of(Offer.of(OperationSpec.of("assign", codegen, NOOP, List.of(port), to)));
     }
 }

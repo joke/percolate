@@ -3,7 +3,6 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.OperationSpec;
@@ -17,6 +16,7 @@ import lombok.NoArgsConstructor;
 import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.isBlockableScalar;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Flux<T> → T via flux.single().block(): the canonical single-element blocking
 // reduction, keyed on a plain scalar T and sourcing a Flux<T> through a reuse-only port. It is partial
@@ -30,8 +30,8 @@ public final class FluxSingleBlock implements ExpansionStrategy {
 
     @Override
     public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.targetType();
-        if (!isBlockableScalar(to, ctx)) {
+        final var to = demand.target().withNullness(NON_NULL);
+        if (!isBlockableScalar(to.getType(), ctx)) {
             return Stream.empty();
         }
         return declared(ctx, FLUX, to)
@@ -39,9 +39,8 @@ public final class FluxSingleBlock implements ExpansionStrategy {
                         "single().block",
                         (OperationCodegen) inputs -> CodeBlock.of("$L$Z.single()$Z.block()", inputs.single()),
                         Blockings.WEIGHT,
-                        List.of(Port.byTypeOrDecline("flux", flux, Nullability.NON_NULL)),
-                        to,
-                        Nullability.NON_NULL))
+                        List.of(Port.byTypeOrDecline("flux", flux)),
+                        to))
                 .map(Offer::of)
                 .stream();
     }

@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.MapperGraph
 import io.github.joke.percolate.processor.internal.graph.Operation
 import io.github.joke.percolate.processor.internal.graph.Value
 import io.github.joke.percolate.spi.MemberRequest
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Port
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -32,8 +32,8 @@ class BodyRenderContextImplSpec extends Specification {
 
     def 'buildFor gathers one port operand and grounded type per port, positional and by name'() {
         Operation operation = Mock()
-        def port0 = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
-        def port1 = new Port('b', Mock(TypeMirror), Nullability.NON_NULL)
+        def port0 = new Port('a', TypeUse.nonNull(Mock(TypeMirror)))
+        def port1 = new Port('b', TypeUse.nonNull(Mock(TypeMirror)))
         Value source0 = Mock()
         Value source1 = Mock()
         TypeMirror type0 = Mock()
@@ -48,8 +48,8 @@ class BodyRenderContextImplSpec extends Specification {
         1 * operation.ports >> [port0, port1]
         1 * graph.portSource(operation, 'a') >> Optional.of(source0)
         1 * graph.portSource(operation, 'b') >> Optional.of(source1)
-        1 * source0.type >> type0
-        1 * source1.type >> type1
+        1 * source0.use >> TypeUse.nonNull(type0)
+        1 * source1.use >> TypeUse.nonNull(type1)
         1 * operation.memberRequests >> []
         0 * _
 
@@ -82,7 +82,7 @@ class BodyRenderContextImplSpec extends Specification {
 
     def 'buildFor fails fast when a port has no source'() {
         Operation operation = Mock()
-        def port = new Port('a', Mock(TypeMirror), Nullability.NON_NULL)
+        def port = new Port('a', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist, resolveCtx,
@@ -142,7 +142,7 @@ class BodyRenderContextImplSpec extends Specification {
         Operation operation = Mock()
         Value source = Mock()
         TypeMirror type = Mock()
-        def port = new Port('value', Mock(TypeMirror), Nullability.NON_NULL)
+        def port = new Port('value', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         def context = bodyRenderContextFactory.buildFor(graph, operation, { Value v -> CodeBlock.of('x') }, memberPlan, hoist,
@@ -151,7 +151,7 @@ class BodyRenderContextImplSpec extends Specification {
         then:
         1 * operation.ports >> [port]
         1 * graph.portSource(operation, 'value') >> Optional.of(source)
-        1 * source.type >> type
+        1 * source.use >> TypeUse.nonNull(type)
         1 * operation.memberRequests >> []
         0 * _
 

@@ -684,7 +684,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         assignable << [true, false]
     }
 
-    /** Implements only the four abstract {@link ResolveCtx} members, leaving every other method as the real default. */
+    /** Implements only the abstract {@link ResolveCtx} members, leaving every other method as the real default. */
     private static class LeafDefaultsCtx implements ResolveCtx {
         private final Types typesDelegate
         private final Elements elementsDelegate
@@ -706,6 +706,11 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         @Override
         CallableMethods callableMethods() {
+            null
+        }
+
+        @Override
+        TypeUse typeUse(final TypeMirror type, final Element declaration) {
             null
         }
 
