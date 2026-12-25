@@ -18,10 +18,42 @@ percolate treats it exactly like a built-in.
 
 == The shape of a strategy
 
-A strategy implements an SPI interface (for value-producing strategies, `ExpansionStrategy`) and registers
-itself with Google `@AutoService` so the `ServiceLoader` finds it. Rather than a fictional skeleton, here is
-a real one: `reactor`'s bridge from a synchronous `Optional<T>` to a reactive `Mono<T>`, via
-`Mono.justOrEmpty`:
+A strategy implements an SPI interface and registers itself with Google `@AutoService` so the `ServiceLoader`
+finds it. For values, this interface is `ExpansionStrategy`. It has two questions, and a strategy overrides only
+the one that it can answer:
+
+[cols="1,2"]
+|===
+| Question | Meaning
+
+| `rules(Goal goal, ResolveCtx ctx)`
+| How does the source of the goal become its target? The answer is a `Rule` for each way, or a `Refusal`.
+
+| `reads(TypeUse parent, String segment, ResolveCtx ctx)`
+| How is the member `segment` of a `parent` read? The answer is a `Read` for each accessor.
+|===
+
+A `Goal` has a `target()`, a `source()` if the value has one, the `members()` that the author declared for the
+target, the `options()` of the author's annotations, and `isElement()`.
+
+A `Rule` has a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
+before it can generate its code. The strategy writes concrete types, because it knows the source:
+
+[cols="1,3"]
+|===
+| Premise | The rule needs
+
+| `Premise.from(type)` | the same source as a value of `type`
+| `Premise.source(type)` | the source as it is, and it must already fit `type`
+| `Premise.each(element, target)` | the content of a lambda that turns one element into `target`
+| `Premise.present(content, target)` | the content of a lambda that turns the present value of an absent source into `target`
+| `Premise.named(name, type, key)` | the ambient value `key`
+| `Premise.member(name, type)` | the declared member `name` of the target, with its own source
+|===
+
+`Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, and `Rule.statements` a rule whose
+code is a complete method body. Rather than a fictional skeleton, here is a real strategy: `reactor`'s bridge from a
+synchronous `Optional<T>` to a reactive `Mono<T>`, via `Mono.justOrEmpty`:
 
 [source,java]
 ----
@@ -30,13 +62,13 @@ include::example$reactor/JustOrEmpty.java[]
 
 Two principles keep extensions composable:
 
-* **Strategies are myopic.** A strategy makes a local decision from the demand and the resolve context
-  only. It never inspects or mutates the engine's graph — the engine owns all wiring. Needing graph access
-  is a sign the decision belongs in the engine, not a strategy. This is not just a guideline: the engine's
-  graph and stages live in an internal package the SPI never exposes, and an architecture test fails the
-  build if a strategy implementation depends on it.
-* **Over-emit, then prune.** A strategy returns *candidate* operations; the engine picks the cheapest
-  viable plan by weight. You do not decide whether your candidate "wins".
+* **Strategies are myopic.** A strategy makes a local decision from the goal and the resolve context
+  only. It never sees the engine's graph, and it does not know where in the method a goal stands. Needing that is
+  a sign the decision belongs in the engine. This is not just a guideline: the engine lives in an internal package
+  the SPI never exposes, and an architecture test fails the build if a strategy implementation depends on it.
+* **Offer, then let the cost decide.** A strategy returns each rule that could work; the engine asks for the
+  premises and picks the cheapest complete plan by weight. You do not decide whether your rule "wins". Two rules of
+  the same cost are a compile error, also if they come from two strategies. A weight is never negative.
 
 == Two SPI roles: ExpansionStrategy and DirectiveReader
 
@@ -47,39 +79,39 @@ Producing a value and reading an annotation are two different jobs, so they are 
 | Role | Job
 
 | `ExpansionStrategy`
-| Answers a demand for a value with a candidate operation, or says why it cannot. Never reads an annotation —
-  it only sees the neutral `Directive` a `DirectiveReader` already assembled.
+| Answers a goal with rules, or says why it cannot. Never reads an annotation — it only sees the neutral
+  `DirectiveInput` values that a `DirectiveReader` published.
 
 | `DirectiveReader`
 | Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
   `bind` (a target is produced, optionally from a source path), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `scopeInput` (a mapper-method parameter becomes a
-  named scope input), `constrain` (a demand-scoped admissibility rule) and `reject` (what the author wrote is
+  named scope input) and `reject` (what the author wrote is
   malformed on your annotation's own terms). Percolate's own `@Map`, `@MapEnum` and `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
 |===
 
 Reach for `ExpansionStrategy` to teach percolate how to *produce* a value (a new conversion, a new container,
 a new accessor). Reach for `DirectiveReader` to teach percolate a *new annotation* — your own mapping
-vocabulary, read once per mapper method and turned into the same `bind`/`input`/`scopeInput`/`constrain`/`reject`
+vocabulary, read once per mapper method and turned into the same `bind`/`input`/`scopeInput`/`reject`
 facts the built-in readers produce. The two compose: a reader publishes an `input` under a key of your
-choosing, and a strategy of yours reads that key back off the `Directive` — see below.
+choosing, and a strategy of yours reads that key back with `goal.option(key)` — see below.
 
 === Declaring nullness
 
 A type and its nullness are one value, `TypeUse`. It contains the type of the compiler, its nullness, and a `TypeUse` for
 each part: each type argument, the component of an array, or the bound of a wildcard. `List<@Nullable String>` in
-null-marked code is a `NON_NULL` list with one `NULLABLE` argument. Each demand, port and result has a `TypeUse`.
+null-marked code is a `NON_NULL` list with one `NULLABLE` argument. Each goal, premise and read has a `TypeUse`.
 
 A strategy gets a `TypeUse` in one of three ways:
 
-* **From the demand.** `ProduceDemand.target()` is the demanded type, and `DescendDemand.parent()` is the type to read
-  from. The element of a container is `target().argument(0)`, with its nullness.
+* **From the goal.** `Goal.target()` and `Goal.source()` are the two sides of the question, and `reads` gets the
+  type to read from. The element of a container is `target().argument(0)`, with its nullness.
 * **From a declaration.** `ResolveCtx.typeUse(type, declaration)` reads a type at the method, parameter or field that
   declares it. Use it for each type that a strategy finds in a class. It applies the null marks of that class and the
   compiler option `percolate.nullness.default`.
 * **From its parts.** `TypeUse.nonNull(type, element)` and `TypeUse.nullable(type, element)` describe a type that the
-  strategy builds itself, for example a `Stream` of the demanded element. Always give the parts, because the engine and
+  strategy builds itself, for example a `Stream` of the target's element. Always give the parts, because the engine and
   the other strategies read the nullness of an element from them.
 
 `Nullability` has only the constants `NON_NULL` and `NULLABLE`. A strategy never sees an unspecified nullness, and it
@@ -94,25 +126,28 @@ If the content of a type can never be `null`, declare this with the service `Non
 include::example$reactor/FluxContainer.java[tag=content]
 ----
 
-Each operation declares the nullness of its result, and the engine honours it. A `NULLABLE` result never feeds a
-`NON_NULL` demand directly. The engine asks for the nullable value first, and the built-in crossing then guards it or
-applies the default. Thus a strategy declares what it really returns and never writes a guard itself.
+A rule and a read declare the nullness of what they give, and the engine honours it. A `NULLABLE` value never
+reaches a `NON_NULL` target directly. The built-in crossing then guards it or applies the default. Thus a strategy
+declares what it really returns and never writes a guard itself.
 
 === Refusing with a reason
 
-A strategy that recognises a demand as its own but cannot serve it returns `Offer.refusal(subject, message)`
-instead of `Offer.of(spec)`. `Stream.empty()` still means "not mine" and produces no diagnostic; a refusal is
-for the narrower case — "this demand is mine, and here is exactly why I cannot serve it". The `subject` is an
-opaque positioning handle: a strategy never builds one, it only forwards a `Subject` it received from a
-`DirectiveInput`, so the eventual diagnostic points at the token the author actually wrote.
+A strategy that recognises a goal as its own but cannot serve it returns a `Refusal` instead of a rule. An empty
+stream still means "not mine" and produces no diagnostic; a refusal is for the narrower case — "this goal is mine,
+and here is exactly why I cannot serve it".
 
-=== `reject` for a malformed declaration, `constrain` for an inadmissible candidate
+* `Refusal.of(subject, message)` has a fixed text. The `subject` is an opaque positioning handle: a strategy never
+  builds one, it only forwards a `Subject` it received from a `DirectiveInput`, so the diagnostic points at the token
+  the author actually wrote.
+* `Refusal.at(place -> ...)` makes its text from the `Place` in the method. A goal can have more than one place, so
+  the engine calls the function only for the error that it reports.
+* `asFallback(true)` states that the text is used only if no other reason exists.
 
-A `constrain` refuses *candidates*, so it is only ever heard when some strategy offers one — use it to veto
-*how* a demand may be served. When the declaration itself is wrong ("these two members are mutually
-exclusive"), call `reject(subject, message)` instead: it is reported verbatim as a permanent error whether or
-not anything ever demands the path, which is exactly the case a malformed declaration tends to produce. The
-built-in `@Map` reader enforces its own shape rules this way.
+=== `reject` for a malformed declaration, a `Refusal` for a goal
+
+A refusal is heard only if the engine asks a goal. When the declaration itself is wrong ("these two members are
+mutually exclusive"), call `DirectiveSink.reject(subject, message)` instead: it is reported verbatim as a permanent
+error whether or not anything ever asks for the path. The built-in `@Map` reader enforces its own shape rules this way.
 
 == A third-party strategy, exactly like a built-in
 
@@ -131,7 +166,7 @@ Percolate generates:
 include::example$extending/PreferenceMapperImpl.java[tag=wrap,indent=0]
 ----
 
-`JustOrEmpty` is discovered via `ServiceLoader` and its candidate operation competes and wins on cost like
+`JustOrEmpty` is discovered via `ServiceLoader` and its rule competes and wins on cost like
 any built-in's — nothing here required `reactor` to be known to the engine in advance. Your own
 strategy module joins percolate the same way.
 
@@ -172,6 +207,89 @@ include::example$extending/LiteralMapper.java[tag=mapper]
 [source,java]
 ----
 include::example$extending/LiteralMapperImpl.java[indent=0]
+----
+
+== Migrating from the demand-based SPI
+
+Version 2.0.0 replaces the question "what can produce a value of this type here" with "how does `S` become `T`".
+A strategy written for the old SPI does not compile. The generated code of a mapper stays the same.
+
+[cols="1,1"]
+|===
+| Before | Now
+
+| `expand(ProduceDemand, ResolveCtx)` returns `Offer` | `rules(Goal, ResolveCtx)` returns `Answer`: a `Rule` or a `Refusal`
+| `descend(DescendDemand, ResolveCtx)` returns `Offer` | `reads(TypeUse parent, String segment, ResolveCtx)` returns `Read`
+| `OperationSpec`, `Port`, `PortType` | `Rule`, `Premise`
+| `ChildScopeSpec` | `Premise.each` or `Premise.present` with `Rule.mapping`
+| type variables in a port | concrete types, built from `goal.source()`
+| `Offer.of(spec)` and `Offer.refusal(subject, text)` | the rule itself and `Refusal.of(subject, text)`
+| `Constraint`, `DirectiveSink.constrain` | a `Refusal` from a strategy, or `DirectiveSink.reject`
+| `demand.directive(...)` | `goal.option(key)`, and `Rule.withConsumed` states that the option was used
+| `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`
+| `Widening.weight(demand, ...)` | `Widening.weight(goal, ...)`
+|===
+
+=== A conversion
+
+Before, a conversion named its output and its input ports:
+
+[source,java]
+----
+public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx) {
+    return declared(ctx, "java.util.Optional", demand.target().argument(0)).stream()
+            .map(optional -> OperationSpec.of(
+                    "justOrEmpty", codegen, Weights.CONTAINER,
+                    List.of(new Port("optional", optional)), demand.target()))
+            .map(Offer::of);
+}
+----
+
+Now it names only what it needs. The output is the target of the goal:
+
+[source,java]
+----
+public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
+    return declared(ctx, "java.util.Optional", goal.target().argument(0)).stream()
+            .map(optional -> Rule.of("justOrEmpty", Weights.CONTAINER, codegen, Premise.from(optional)));
+}
+----
+
+`JustOrEmpty` above is the complete compiled form.
+
+=== A container
+
+A subclass of `Container` keeps `matches`, `element`, `kindErasure`, `intermediateErasure` and its snippets. The base
+class builds the rules. Only the hook `opensFor` changes its parameter:
+
+[source,java]
+----
+// before
+protected boolean opensFor(ProduceDemand demand, ResolveCtx ctx)
+
+// now
+protected boolean opensFor(Goal goal, ResolveCtx ctx)
+----
+
+A strategy that wrote its own element mapping replaces the child scope by a premise:
+
+[source,java]
+----
+Rule.mapping("map", Weights.STEP, weave, Premise.from(streamOfSource), Premise.each(sourceElement, targetElement));
+----
+
+=== An accessor
+
+A subclass of `Accessor` does not change: `accessor(parent, segment, ctx)` still returns a `Step`. A strategy that
+implemented the descent itself replaces `descend` by `reads`:
+
+[source,java]
+----
+// before
+public Stream<Offer> descend(DescendDemand demand, ResolveCtx ctx)
+
+// now
+public Stream<Read> reads(TypeUse parent, String segment, ResolveCtx ctx)
 ----
 
 == Depending on the SPI

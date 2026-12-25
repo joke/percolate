@@ -100,3 +100,54 @@ The behaviour matrix and the integration tests cover the complete pipeline.
 - [Two built-in strategies with the same label and cost become an ambiguity because of D6] → We do not know such a pair, and the prototype did not test D6. If a test finds one, stop and ask.
 - [The third fact of the key (D2) has no test today] → Task 1.2 adds it before the replacement.
 - [Authors of strategies must port their code] → The migration page shows one conversion, one container and one accessor before and after.
+
+## Decisions made during the implementation
+
+1. **A rule can state its result type** (`Rule.returning`). The engine refuses a result that does not fit the target, with one text for all strategies. The text is only a fallback if no premise reads the source. The refusal of a self-call replaces it. `MethodCallBridge` needs no check of its own.
+2. **The limit of D4** is a depth ceiling on the goal key. It is excluded from equality. A rule without a method call can demand a type of the depth `ceiling + 1` in a `from`, `each` or `present` premise.
+3. **A negative weight** is a permanent error that names the strategy class. The rule is dropped.
+4. **The strategy class is a part of `RuleNode`** (D6). The text of an ambiguity adds the class only if two routes have the same name.
+5. **The bindings of a method are an immutable tree** (`Binding`), built by `BindingTree`. It is a part of the goal key.
+6. **Equal rules of one strategy are not removed.** No built-in strategy offers one twice.
+7. **A conversion does not drop a source that already has the target type.** If the target has declared members and the source fits it, a rule with a `from` premise is not used, because it would ignore the source and the author's members say that the source is rebuilt. This keeps two rows of the behaviour matrix.
+8. **The debug views.** The full view is rendered before the diagnostics of a missing plan, so that a mapper without a plan has one. `MapperStep` writes it. A mapper with an earlier error gets none. The DOT text is still written by hand.
+9. **`ResolveCtx.isTypeVariable` is removed**, together with the forwarders `Containers` and `TypeProbe`. No production code used them.
+10. **Statements below the root** (an enum conversion for Java 11 as an argument of a constructor) failed before with `code generation failed: null`. It still fails, now with a text that names the rule and the remedy.
+
+### Differences from the plan
+
+- The mapper with a self-referential type bound (`e21` of the review) now compiles. It failed before, because of the wildcard in the element type.
+
+## Results
+
+### The comparison (task 4.1)
+
+10,859 mappers, compiled with the old jars and with the new jars:
+
+| Result | Mappers |
+|---|---|
+| same code | 3,277 |
+| same error | 6,858 |
+| different code | 9 |
+| an error before, code now | 10 (7 errors, 3 endless searches) |
+| code before, an error now | 5 |
+| an error before, a different error now | 694 |
+| a crash of the old processor, an error now | 3 |
+| an endless search before, an error now | 1 |
+| a crash in both | 2 |
+
+All 9 mappers with different code, and all 5 with a new error, contain `@Map` lines between equal types that the old engine ignored. The new errors name a property without a source.
+
+Most of the different texts (449) name the element type one level higher or lower in `no plan`. Some texts about a nullable element are less specific than before (13), because the refusal now names the rule that is not used.
+
+### The size of the graph (task 4.3)
+
+All methods of a mapper, `*.full.dot`. The numbers of the old engine are from the report of the prototype; they were not measured again.
+
+| Mapper | Rules before | Rules now | Values before | Goals now |
+|---|---|---|---|---|
+| `TeamMapper` (3 methods) | 281 | 150 | 136 | 78 |
+| `TeamMapper`, nullable default | 805 | 652 | 410 | 285 |
+| five nested lists | 1,008 | 471 | 353 | 186 |
+| five nested lists, nullable default | 2,316 | 2,530 | 968 | 950 |
+| 60 properties | 697 | 90 | 434 | 80 |
