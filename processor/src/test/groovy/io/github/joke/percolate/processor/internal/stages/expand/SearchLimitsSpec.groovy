@@ -47,8 +47,8 @@ class SearchLimitsSpec extends Specification {
         limits.permitsWeight(SecondStrategy, -2)
 
         then:
-        1 * report.accept({ it.message.contains(FirstStrategy.name) })
-        1 * report.accept({ it.message.contains(SecondStrategy.name) })
+        1 * report.accept { it.message.contains(FirstStrategy.name) }
+        1 * report.accept { it.message.contains(SecondStrategy.name) }
         0 * _
     }
 
@@ -84,8 +84,12 @@ class SearchLimitsSpec extends Specification {
         def permitted = limits.permitsDepth(key(ceiling: 1), FirstStrategy, subject)
 
         then:
-        1 * report.accept({ it.message.startsWith("strategy ${FirstStrategy.name} demands List<List<A>> to make Target")
-                && it.permanent })
+        1 * report.accept {
+            verifyAll(it) {
+                message.startsWith("strategy ${FirstStrategy.name} demands List<List<A>> to make Target")
+                permanent
+            }
+        }
         0 * _
 
         expect:
@@ -111,12 +115,12 @@ class SearchLimitsSpec extends Specification {
         limits.demanded(premise).collect() == demanded
 
         where:
-        premise                                  || demanded
-        Premise.from(type('A'))                  || [type('A')]
-        Premise.each(type('E'), type('T'))       || [type('T'), type('E')]
-        Premise.present(type('C'), type('T'))    || [type('T'), type('C')]
-        Premise.member('m', type('A'))           || []
-        Premise.source(type('A'))                || []
-        Premise.named('n', type('A'), 'k')       || []
+        premise                                  | demanded
+        Premise.from(type('A'))                  | [type('A')]
+        Premise.each(type('E'), type('T'))       | [type('T'), type('E')]
+        Premise.present(type('C'), type('T'))    | [type('T'), type('C')]
+        Premise.member('m', type('A'))           | []
+        Premise.source(type('A'))                | []
+        Premise.named('n', type('A'), 'k')       | []
     }
 }

@@ -16,9 +16,9 @@ class TypeDepthSpec extends Specification {
         new TypeDepth().of(use) == depth
 
         where:
-        use                                         || depth
-        type('A')                                   || 1
-        type('List', type('A'))                     || 2
-        type('Map', type('A'), type('List', type('B'))) || 3
+        use                                         | depth
+        type('A')                                   | 1
+        type('List', type('A'))                     | 2
+        type('Map', type('A'), type('List', type('B'))) | 3
     }
 }

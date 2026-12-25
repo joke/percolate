@@ -90,11 +90,11 @@ class RuleAdmissionSpec extends Specification {
         admission.keepsMembers(goal, rule('r', 1, premises as Premise[])) == keeps
 
         where:
-        kind           | premises                                                          || keeps
-        'the source'   | [Premise.source(type('A'))]                                       || false
-        'each element' | [Premise.each(type('A'), type('B'))]                              || false
-        'the content'  | [Premise.present(type('A'), type('B')), Premise.source(type('A'))] || true
-        'a member'     | [Premise.member('name', type('A'))]                               || true
+        kind           | premises                                                          | keeps
+        'the source'   | [Premise.source(type('A'))]                                       | false
+        'each element' | [Premise.each(type('A'), type('B'))]                              | false
+        'the content'  | [Premise.present(type('A'), type('B')), Premise.source(type('A'))] | true
+        'a member'     | [Premise.member('name', type('A'))]                               | true
         kept = keeps ? 'is kept' : 'is not used'
     }
 
@@ -155,11 +155,11 @@ class RuleAdmissionSpec extends Specification {
         waits == expected
 
         where:
-        target             | source             | premise                          | asked || expected
-        nullable('T')      | nullable('S')      | Premise.member('m', type('A'))   | 0     || true
-        nullable('T')      | type('S')          | Premise.member('m', type('A'))   | 1     || false
-        nullable('T')      | nullable('S')      | Premise.from(type('A'))          | 0     || false
-        type('T')          | nullable('S')      | Premise.member('m', type('A'))   | 0     || false
+        target             | source             | premise                          | asked | expected
+        nullable('T')      | nullable('S')      | Premise.member('m', type('A'))   | 0     | true
+        nullable('T')      | type('S')          | Premise.member('m', type('A'))   | 1     | false
+        nullable('T')      | nullable('S')      | Premise.from(type('A'))          | 0     | false
+        type('T')          | nullable('S')      | Premise.member('m', type('A'))   | 0     | false
     }
 
     def 'a source premise needs a source that passes'() {
@@ -192,10 +192,10 @@ class RuleAdmissionSpec extends Specification {
         useful == expected
 
         where:
-        premiseType | passed || expected
-        type('T')   | false  || false
-        type('T')   | true   || true
-        type('U')   | false  || true
+        premiseType | passed | expected
+        type('T')   | false  | false
+        type('T')   | true   | true
+        type('U')   | false  | true
     }
 
     def 'a member premise needs a declaration, and other premises need none'() {

@@ -9,7 +9,6 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.annotation.processing.Filer
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.tools.FileObject
 import java.util.function.Predicate
@@ -58,7 +57,7 @@ class GraphDumpWriterSpec extends Specification {
 
     def 'nothing is rendered #reason'() {
         when:
-        def files = writer.render(context, 'full', { true })
+        def files = writer.render(context, 'full') { true }
 
         then:
         1 * options.debugGraphs >> debug

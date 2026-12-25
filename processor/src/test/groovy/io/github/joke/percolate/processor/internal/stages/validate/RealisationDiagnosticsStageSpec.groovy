@@ -59,11 +59,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.report(context, subject)
 
         then:
-        1 * context.report({
-            it.message == ('the source of the return value of map(A) is not declared. Name one of its parameters'
-                    + ' (a, b), for example with @Map(source = "a")')
-            it.position != Subjects.none()
-        })
+        1 * context.report {
+            verifyAll(it) {
+                message == ('the source of the return value of map(A) is not declared. Name one of its parameters'
+                        + ' (a, b), for example with @Map(source = "a")')
+                position != Subjects.none()
+            }
+        }
         0 * _
     }
 
@@ -131,7 +133,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         root.refusals.add(Refusal.at { Optional.empty() })
 
         expect:
-        stage.texts(root, Spot.root('m'), { true }) == [:]
-        stage.nearest([Map.entry(root, Spot.root('m'))].stream(), { true }).empty
+        stage.texts(root, Spot.root('m')) { true } == [:]
+        stage.nearest([Map.entry(root, Spot.root('m'))].stream()) { true }.empty
     }
 }

@@ -62,7 +62,7 @@ class CallRulesSpec extends Specification {
         def refusal = rules.refusalOf(goal, refused)
 
         then:
-        same * ctx.isSameType({ it.toString() == 'B' }, { it.toString() == 'C' }) >> false
+        same * ctx.isSameType({ it.toString() == 'B' }) { it.toString() == 'C' } >> false
         0 * _
 
         expect:
@@ -117,7 +117,7 @@ class CallRulesSpec extends Specification {
 
         expect:
         mine == ("no conversion from A to B: 'map(…)' would call the generated method again on its whole source and"
-                + " never end. Add a method that converts A, or a part of it such as its element type")
+                + ' never end. Add a method that converts A, or a part of it such as its element type')
         used.contains("'map(…)' of a used type has the same types, and percolate does not delegate an abstract method")
     }
 
@@ -174,10 +174,10 @@ class CallRulesSpec extends Specification {
         refusal.subject == Subjects.none()
 
         where:
-        published                                       || text
-        []                                              || "port 'p' names scope input 'zone', which no enclosing scope publishes"
-        [input('zone', type('Other'), true)]            || "port 'p' names scope input 'zone' of type Other, not assignable to declared type Zone"
-        [input('zone', nullable('Zone'), true)]         || "port 'p' names scope input 'zone' of type @Nullable Zone, not assignable to declared type Zone, because the value can be null"
+        published                                       | text
+        []                                              | "port 'p' names scope input 'zone', which no enclosing scope publishes"
+        [input('zone', type('Other'), true)]            | "port 'p' names scope input 'zone' of type Other, not assignable to declared type Zone"
+        [input('zone', nullable('Zone'), true)]         | "port 'p' names scope input 'zone' of type @Nullable Zone, not assignable to declared type Zone, because the value can be null"
     }
 
     def 'the refusal points at the called method of the mapper, and names a used one as required by it'() {

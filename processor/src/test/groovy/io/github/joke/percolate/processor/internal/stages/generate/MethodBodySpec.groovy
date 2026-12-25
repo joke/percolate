@@ -30,10 +30,6 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class MethodBodySpec extends Specification {
 
-    MemberPlan members = Mock()
-    TypeNameRenderer typeNames = Mock()
-    ResolveCtx ctx = Mock()
-
     static final TypeUse A = type('A')
     static final TypeUse T = type('T')
 
@@ -45,6 +41,10 @@ class MethodBodySpec extends Specification {
         CodeBlock.of('g($L, $L)', values.byName('left'), values.byName('right'))
     } as OperationCodegen
 
+    MemberPlan members = Mock()
+    TypeNameRenderer typeNames = Mock()
+    ResolveCtx ctx = Mock()
+
     static Expr leaf(final String name, final TypeUse use = A) {
         new Expr(use, name, Optional.empty())
     }
@@ -53,18 +53,18 @@ class MethodBodySpec extends Specification {
         new Expr(T, name, Optional.of(new Expr.Step(rule, operands, Optional.ofNullable(body))))
     }
 
-    MethodBody body(final Expr result, final boolean isFinal = false, final boolean isVar = true) {
-        new MethodBody(
-                new Locals(result, []), members, new LocalStyle(isFinal, isVar), typeNames, ctx,
-                SourceVersion.RELEASE_11)
-    }
-
     static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
         Rule.of('u', 1, codegen, Premise.from(use))
     }
 
     static Rule binary() {
         Rule.of('b', 1, TWO, Premise.from('left', A), Premise.from('right', A))
+    }
+
+    MethodBody body(final Expr result, final boolean isFinal = false, final boolean isVar = true) {
+        new MethodBody(
+                new Locals(result, []), members, new LocalStyle(isFinal, isVar), typeNames, ctx,
+                SourceVersion.RELEASE_11)
     }
 
     def 'a chain stays inline in one return statement'() {
@@ -97,10 +97,10 @@ class MethodBodySpec extends Specification {
         code == "${prefix} name = f(x);\nreturn g(name, name);\n"
 
         where:
-        isFinal | isVar | renders || prefix
-        false   | true  | 0       || 'var'
-        true    | true  | 0       || 'final var'
-        false   | false | 1       || 'p.T'
+        isFinal | isVar | renders | prefix
+        false   | true  | 0       | 'var'
+        true    | true  | 0       | 'final var'
+        false   | false | 1       | 'p.T'
     }
 
     def 'a rule that renders statements is the complete body'() {
@@ -184,9 +184,9 @@ class MethodBodySpec extends Specification {
         code == expected
 
         where:
-        same  | casts || expected
-        false | 1     || '(p.T) f(x)'
-        true  | 0     || 'f(x)'
+        same  | casts | expected
+        false | 1     | '(p.T) f(x)'
+        true  | 0     | 'f(x)'
     }
 
     def 'a step passes its input on only if it has one input of the same type, and no array'() {

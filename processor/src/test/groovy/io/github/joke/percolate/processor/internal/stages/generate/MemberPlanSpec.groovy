@@ -73,10 +73,12 @@ class MemberPlanSpec extends Specification {
 
         then:
         1 * context.usedTypes >> []
-        1 * context.report({
-            it.permanent && it.message
-                    == "conflicting member definitions for 'f': p.Formatter = null; p.Other = null (requested by one, two)"
-        })
+        1 * context.report {
+            verifyAll(it) {
+                permanent
+                message == "conflicting member definitions for 'f': p.Formatter = null; p.Other = null (requested by one, two)"
+            }
+        }
         0 * _
     }
 

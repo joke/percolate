@@ -74,7 +74,7 @@ class ResultCheckSpec extends Specification {
 
         expect:
         reason == ("' cannot produce null, because its result has the type B and Target is necessary. Declare the"
-                + " same nullness, or add a method that converts it")
+                + ' same nullness, or add a method that converts it')
     }
 
     def 'a nullable result of a declared place names what the author can do'() {
@@ -89,12 +89,12 @@ class ResultCheckSpec extends Specification {
 
         expect:
         reason == ("' cannot produce the place, because its result can be null and the target is not @Nullable. Make"
-                + " the target @Nullable," + extra + " or use a method whose result is not @Nullable")
+                + ' the target @Nullable,' + extra + ' or use a method whose result is not @Nullable')
 
         where:
-        element || extra
-        false   || ' declare a defaultValue in @Map,'
-        true    || ''
+        element | extra
+        false   | ' declare a defaultValue in @Map,'
+        true    | ''
     }
 
     def 'a nullable result inside of a conversion is only not used'() {
@@ -108,7 +108,7 @@ class ResultCheckSpec extends Specification {
 
         expect:
         reason == ("' is not used for the place, because its result can be null and the next conversion does not"
-                + " accept null. Use a method whose result is not @Nullable")
+                + ' accept null. Use a method whose result is not @Nullable')
     }
 
     def 'the refusal text starts with the label of the rule'() {

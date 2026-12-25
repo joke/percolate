@@ -32,7 +32,7 @@ class DotRendererSpec extends Specification {
         missing.refusals.add(Refusal.of(Subjects.none(), 'no "C"'))
 
         when:
-        def dot = renderer.render(plan(method('map', null), root), { true })
+        def dot = renderer.render(plan(method('map', null), root)) { true }
 
         then:
         0 * _
@@ -60,7 +60,7 @@ class DotRendererSpec extends Specification {
         land(root, rule('other'))
 
         when:
-        def dot = renderer.render(plan(method('map', null), root), { it.is(chosen) })
+        def dot = renderer.render(plan(method('map', null), root)) { it.is(chosen) }
 
         then:
         0 * _
@@ -76,7 +76,7 @@ class DotRendererSpec extends Specification {
         root.refusals.add(Refusal.at { Optional.empty() })
 
         expect:
-        !renderer.render(plan(method('map', null), root), { true }).contains('note')
+        !renderer.render(plan(method('map', null), root)) { true }.contains('note')
     }
 
     def 'quotes and backslashes are escaped'() {

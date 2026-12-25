@@ -68,10 +68,10 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
-        1 * limits.permitsWeight(_ as Class, 1) >> true
+        1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
-        1 * limits.permitsDepth(root, _ as Class, offered) >> true
+        1 * limits.permitsDepth(root, strategy.getClass(), offered) >> true
         1 * goals.premiseGoal(root, offered, premise) >> Optional.of(needed)
         1 * strategy.rules(needed, ctx) >> Stream.empty()
         0 * _
@@ -92,7 +92,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(refusal, offered)
-        1 * limits.permitsWeight(_ as Class, 1) >> true
+        1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * admission.refusalOf(root, offered) >> Optional.of(refused)
         0 * _
 
@@ -110,8 +110,8 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(heavy, useless)
-        1 * limits.permitsWeight(_ as Class, -1) >> false
-        1 * limits.permitsWeight(_ as Class, 1) >> true
+        1 * limits.permitsWeight(strategy.getClass(), -1) >> false
+        1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * admission.refusalOf(root, useless) >> Optional.empty()
         1 * admission.applies(root, useless) >> false
         0 * _
@@ -128,10 +128,10 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
-        1 * limits.permitsWeight(_ as Class, 1) >> true
+        1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
-        1 * limits.permitsDepth(root, _ as Class, offered) >> false
+        1 * limits.permitsDepth(root, strategy.getClass(), offered) >> false
         0 * _
 
         expect:
@@ -148,7 +148,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
-        1 * limits.permitsWeight(_ as Class, 1) >> true
+        1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * goals.after(reading, read) >> rest
         1 * strategy.rules(rest, ctx) >> Stream.empty()
         0 * _

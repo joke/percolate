@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.Premise
 import spock.lang.Specification
 import spock.lang.Tag
 
