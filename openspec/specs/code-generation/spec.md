@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`GenerateStage` is the final pipeline stage. It walks the **extracted plan** (the read-only cheapest-plan view produced by `plan-extraction`) and emits a `<Mapper>Impl` Java source file via JavaPoet, one per fully-realised `@Mapper`-annotated type. The stage is read-only with respect to `MapperGraph` and skips entire mappers on validation errors or exceptions so the processor never ships broken code. This spec pins the class shape, body composition algorithm, failure policy, and SPI implementations that downstream slices will additively extend.
+`GenerateStage` is the final pipeline stage. It walks the **method plans** (see `plan-extraction`) and emits a `<Mapper>Impl` Java source file via JavaPoet, one per fully-realised `@Mapper`-annotated type. The stage does not change a plan, and it skips entire mappers on validation errors or exceptions so the processor never ships broken code. This spec pins the class shape, body composition algorithm, failure policy, and SPI implementations that downstream slices will additively extend.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines source-path-segment resolution: the `ExpansionStrategy` implementations (the `Getter` / `Method` / `Field` path resolvers) that turn one segment of a `@Map` source path (like `person.address.street`) into a typed accessor, plus the parameter-root base case that grounds a single-segment source against its own scope's parameters. Each resolver reads the segment to resolve from the demand context and emits an accessor `Operation` describing the typed access; the engine reaches the produced source `Value` through the ordinary demand work-list, with no dedicated path-resolution SPI or seed-time bridge round-trip.
+This spec defines source-path-segment resolution: the `ExpansionStrategy` implementations (the `Getter` / `Method` / `Field` path resolvers) that turn one segment of a `@Map` source path (like `person.address.street`) into a typed accessor. Each resolver answers `reads(parent, segment)` with a `Read`; the engine reads the path segment by segment from the parameter.
 
 ## Requirements
 

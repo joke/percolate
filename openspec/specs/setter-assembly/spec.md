@@ -3,18 +3,17 @@
 ## Purpose
 
 This spec defines how percolate assembles a target through its **JavaBean setters** rather than a constructor
-or a builder: the operation shape the setter strategy emits, the gate that decides whether it applies, the
-generated helper method that carries the setter sequence, and the dedup identity that lets two demands share
-one helper.
+or a builder: the rule the setter strategy gives, the gate that decides whether it applies, the generated helper
+method that carries the setter sequence, and the dedup identity that lets two goals share one helper.
 
-The governing constraint is the same one the `constructor` and `builder-assembly` forms obey — the expansion
-engine learns nothing. A bean assembly is several statements rather than one expression, so the statements are
-hoisted into a class member the operation requests, and the operation itself still renders a single call. That
-keeps the assembly one n-ary `OperationSpec` per target, carrying one sub-target port per declared child, which
-is what makes totality enforceable: an unsatisfied port makes the plan partial, and partials dominate weight in
-the cost fold, so a declared mapping can never be silently optimised away. No setter-specific SPI type exists,
-and the ranked, priced preference the `builder-assembly` capability defines is what settles a target that
-admits more than one assembly form.
+The governing constraint is the same one the `constructor` and `builder-assembly` forms obey — the engine learns
+nothing. A bean assembly is several statements rather than one expression, so the statements are hoisted into a
+class member the rule requests, and the rule itself still renders a single call. That keeps the assembly one
+n-ary `Rule` per target, carrying one `member` premise per declared child, which is what makes totality
+enforceable: an unsatisfied premise makes the plan partial, and partials dominate weight in the cost, so a
+declared mapping can never be silently optimised away. No setter-specific SPI type exists, and the ranked,
+priced preference the `builder-assembly` capability defines is what settles a target that admits more than one
+assembly form.
 
 ## Requirements
 

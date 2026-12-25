@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The processor framework defines the entry point and wiring contract for the annotation processor. `PercolateProcessor` extends `BasicAnnotationProcessor`, is registered via `@AutoService`, and obtains its `MapperStep` from a Dagger `ProcessorComponent` wired by `ProcessorModule`. `Pipeline` runs a fixed ordered list of `Stage`s per `@Mapper` type, constructing a fresh `MapperGraph` and per-mapper context for each invocation. This spec pins those framework choices so the behavioural specs further down the pipeline can rely on them.
+The processor framework defines the entry point and wiring contract for the annotation processor. `PercolateProcessor` extends `BasicAnnotationProcessor`, is registered via `@AutoService`, and obtains its `MapperStep` from a Dagger `ProcessorComponent` wired by `ProcessorModule`. `Pipeline` runs a fixed ordered list of `Stage`s per `@Mapper` type, constructing a fresh per-mapper context for each invocation. This spec pins those framework choices so the behavioural specs further down the pipeline can rely on them.
 
 ## Requirements
 

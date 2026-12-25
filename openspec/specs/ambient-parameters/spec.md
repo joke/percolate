@@ -5,11 +5,11 @@
 This spec defines `@Ambient`, the parameter annotation that threads a value through a mapper's plan by name
 rather than by structural descent: a `DirectiveReader` publishes each annotated parameter as a **named scope
 input with inherited visibility**, and a candidate method's annotated parameter is requested through a
-`BY_NAME`/`REQUIRE` port the engine resolves against the requesting scope and then its nearest ancestor. The
-engine knows only that mechanism and names this feature nowhere. It covers the annotation itself, the reader
-that owns its meaning, name-based resolution with type verification, duplicate-name and unresolvable-name
-reporting, how `MethodCallBridge` declares by-name ports, and that an `@Ambient` parameter remains an ordinary
-`@Map` source root.
+`named` premise that the engine answers from the nearest input of that name. The engine knows only that
+mechanism and names this feature nowhere. It covers the annotation itself, the reader that owns its meaning,
+name-based resolution with type verification, duplicate-name and unresolvable-name reporting, how
+`MethodCallBridge` declares `named` premises, and that an `@Ambient` parameter remains an ordinary `@Map` source
+root.
 
 ## Requirements
 

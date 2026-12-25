@@ -1,7 +1,8 @@
 # expansion-test-harness Specification
 
 ## Purpose
-This spec defines the test infrastructure for the expansion engine: the `assembleExpansionPipeline` factory that wires an `ExpandStage`, the `ResolveCtx` type-query seam that `processor` and `spi` unit specs mock or fake instead of standing up a shared javac substrate (change `type-query-seam`, completed by `cutover-strategies-to-mock-seam` which deleted the last `TypeUniverse` consumers), the per-spec `PrivateTypeUniverse` fixture now also deleted (change `dissolve-private-type-universe`, which decomposed the four `processor` compiler-boundary specs into javac-free pure cores plus compile-e2e-covered readers), and the module-location invariant that keeps engine-bound test helpers in the processor module. Engine tests drive the stage directly through the factory (compiling fixtures with `com.google.testing.compile`) and assert over the bipartite `MapperGraph` / extracted plan; there is no standalone `ExpansionHarness`/`ExpansionResult`/`ExpansionAssertions` façade.
+
+This spec defines the test infrastructure for the engine: the `ResolveCtx` type-query seam that `processor` and `spi` unit specs mock instead of a javac substrate, and the location of the helpers that only compile tests need.
 
 ## Requirements
 
