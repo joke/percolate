@@ -124,12 +124,12 @@ Measured on 2026-12-25. Time of `./gradlew :strategies-builtin:integrationTest -
 
 | Spec | Rows | Known differences |
 |---|---|---|
-| `StructureMatrixSpec` | 60 | 18 |
-| `AbsenceMatrixSpec` | 65 | 6 |
+| `StructureMatrixSpec` | 63 | 19 |
+| `AbsenceMatrixSpec` | 71 | 9 |
 | `PlaceMatrixSpec` | 34 | 3 |
-| `GrowthMatrixSpec` | 17 | 7 |
-| `DeclarationMatrixSpec` | 9 | 7 |
-| Total | 185 | 41 |
+| `GrowthMatrixSpec` | 22 | 12 |
+| `DeclarationMatrixSpec` | 13 | 7 |
+| Total | 203 | 50 |
 
 `MapperRunnerSpec` tests the runner and is not a part of the table.
 

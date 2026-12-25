@@ -21,7 +21,8 @@ class DeclarationMatrixSpec extends Specification {
                     'public Point getStart() { return start; } public int getX() { return 9; } public String toString() { return "" + start; } }',
             'public class Item { final String name; public Item(String name) { this.name = name; } ' +
                     'public String getName() { return name; } public String toString() { return name; } }',
-            'public class Basket { public List<Item> getItems() { return List.of(new Item("apple")); } }',
+            'public class Basket { public List<Item> getItems() { return List.of(new Item("apple")); } ' +
+                    'public List<String> getLabels() { return List.of("fruit"); } }',
             'public class Names { final List<String> names; public Names(List<String> names) { this.names = names; } ' +
                     'public String toString() { return "" + names; } }',
             'public enum Kind { ONE }',
@@ -43,6 +44,10 @@ class DeclarationMatrixSpec extends Specification {
         '@MapEnum(source = "NOPE", target = "ONE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED   | 'ONE'
         '@MapEnum(source = "ONE", target = "NOPE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED   | INVALID_CODE
         '@MapEnum(source = "ONE", target = "ONE") @Map(target = "name", source = "a.name") Item map(Item a);' | 'new Item("x")' || REFUSED   | 'x'
+        '@Map(target = "start", source = "a.start") Line map(Line a);'                                       | 'new Line(new Point(1, 2))' || '1,2'   | null
+        '@Map(target = "names", source = "a.labels") Names map(Basket a);'                                   | 'new Basket()'            || '[fruit]' | null
+        '@Map(target = "name", constant = "7") Item map(Point a);'                                          | 'new Point(1, 2)'         || '7'       | null
+        '@MapEnum(source = "ONE", target = "ONE") Other map(Kind a);'                                       | 'Kind.ONE'                || 'ONE'     | null
 
         difference = today ? ", today ${today}" : ''
     }

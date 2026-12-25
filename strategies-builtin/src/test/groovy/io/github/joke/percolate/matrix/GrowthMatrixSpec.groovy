@@ -35,6 +35,8 @@ class GrowthMatrixSpec extends Specification {
 
     private static final List<String> CONVERTED = ['C one(A a);', '@Nullable C maybe(@Nullable A a);']
 
+    private static final String BUILDER = '@Map(target = "name", source = "q.name") P one(Q q);'
+
     private static final String EPOCH = 'Instant.EPOCH'
     private static final String ZONED = 'ZonedDateTime.parse("1970-01-01T00:00Z")'
     private static final String OFFSET = 'OffsetDateTime.parse("1970-01-01T00:00Z")'
@@ -63,6 +65,34 @@ class GrowthMatrixSpec extends Specification {
         CONVERTED  | 'one'      | 'new A(1)'                        || 'C1'                            | null
         CONVERTED  | 'maybe'    | 'new A(1)'                        || 'C1'                            | null
         CONVERTED  | 'maybe'    | 'null'                            || 'null'                          | null
+
+        difference = today ? ", today ${today}" : ''
+    }
+
+    // The list methods need the method that builds the element, so they are compared with a mapper of these two.
+    def '#method with the bean method that it needs gives #expected#difference'() {
+        expect:
+        run([BUILDER, method].unique(), name, argument) == expected
+        run([BUILDER, 'List<P> toList(List<Q> q);', 'Set<P> toSet(List<Q> q);'], name, argument) == (today ?: expected)
+
+        where:
+        method                      | name     | argument               || expected | today
+        BUILDER                     | 'one'    | 'new Q("x")'           || 'x'      | REFUSED
+        'List<P> toList(List<Q> q);' | 'toList' | 'List.of(new Q("x"))'  || '[x]'    | REFUSED
+        'Set<P> toSet(List<Q> q);'   | 'toSet'  | 'List.of(new Q("x"))'  || '[x]'    | REFUSED
+
+        difference = today ? ", today ${today}" : ''
+    }
+
+    // Alone, the nullable method has no way to build a P, so it is not a row of the table above.
+    def 'a nullable method calls its non-null twin for #argument and gives #expected#difference'() {
+        expect:
+        run([TWINS.first(), '@Nullable P optional(@Nullable Q q);'], method, argument) == (today ?: expected)
+
+        where:
+        method     | argument     || expected | today
+        'optional' | 'new Q("x")' || 'x'      | REFUSED
+        'optional' | 'null'       || 'null'   | REFUSED
 
         difference = today ? ", today ${today}" : ''
     }
