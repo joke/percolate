@@ -1,0 +1,49 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A default applies after the conversion
+
+If a binding declares a `defaultValue`, percolate SHALL convert a present value as without the default, and SHALL use the default only if the source is absent or if the result of the conversion is `null`. The conversion SHALL NOT be called for an absent source.
+
+#### Scenario: A present value with a format
+- **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, the binding declares `format = "dd.MM.yy"` and a default, and the source is 1950-06-07
+- **THEN** the target is 1950-06-07
+
+#### Scenario: An absent source with a conversion
+- **WHEN** the source is a `@Nullable UUID`, and `String conv(UUID id)` produces the target
+- **THEN** a `null` source gives the default, and `conv` is not called
+
+#### Scenario: A nullable conversion result
+- **WHEN** the conversion method returns `null` for a present value
+- **THEN** the target gets the default
+
+#### Scenario: A source that is never absent
+- **WHEN** a binding declares a default for a source that cannot be absent
+- **THEN** the compilation succeeds, and the generated code uses the converted source
+
+### Requirement: A default is a value of the target type
+
+The text of a `defaultValue` SHALL be a literal of the target type. If the target type has no literal, percolate SHALL convert the text with a method of the author from `String` to the target type. In all other cases the compilation SHALL fail.
+
+#### Scenario: A number
+- **WHEN** a `@Nullable String` feeds an `int` through a method, and the binding declares `defaultValue = "5"`
+- **THEN** a `null` source gives 5, and the method is not called
+
+#### Scenario: A target without a literal
+- **WHEN** the target is a `Money`, and the mapper has `Money parse(String s)`
+- **THEN** the default is the result of `parse` for the text
+
+## REMOVED Requirements
+
+### Requirement: A declared default is a part of each route
+**Reason**: The default was a part of the competition of routes and could change a present value.
+**Migration**: See "A default applies after the conversion".
+
+### Requirement: A default applies when the source of a conversion is absent
+**Reason**: The default was a part of the competition of routes and could change a present value.
+**Migration**: See "A default applies after the conversion".
+
+### Requirement: A default applies to a nullable conversion result
+**Reason**: The default was a part of the competition of routes and could change a present value.
+**Migration**: See "A default applies after the conversion".
