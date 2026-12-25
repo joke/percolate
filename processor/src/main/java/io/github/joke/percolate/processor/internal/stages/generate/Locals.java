@@ -1,0 +1,82 @@
+package io.github.joke.percolate.processor.internal.stages.generate;
+
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.NameAllocator;
+import io.github.joke.percolate.processor.internal.graph.Expr;
+import java.util.Collection;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeMirror;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.lang.Character.toLowerCase;
+
+// The variables of one method body. A value that a step makes gets a local variable if it is an argument of a step with
+// more arguments than one, or if more steps than one use it.
+@SuppressWarnings("IdentityHashMapUsage") // equality of Expr is identity, and the maps say so
+final class Locals {
+
+    private final Map<Expr, Integer> uses = new IdentityHashMap<>();
+    private final Map<Expr, CodeBlock> variables = new IdentityHashMap<>();
+    private final NameAllocator names = new NameAllocator();
+
+    Locals(final Expr result, final Collection<String> parameters) {
+        parameters.forEach(names::newName);
+        count(result);
+    }
+
+    @VisibleForTesting
+    void count(final Expr value) {
+        value.getStep().ifPresent(this::countStep);
+    }
+
+    @VisibleForTesting
+    void countStep(final Expr.Step step) {
+        final var weight = step.getOperands().size() > 1 ? 2 : 1;
+        step.getOperands().forEach(operand -> countOperand(operand, weight));
+        step.getBody().ifPresent(body -> count(body.getResult()));
+    }
+
+    @VisibleForTesting
+    void countOperand(final Expr operand, final int weight) {
+        final var isFirst = !uses.containsKey(operand);
+        uses.merge(operand, weight, Integer::sum);
+        if (isFirst) {
+            count(operand);
+        }
+    }
+
+    boolean isLocal(final Expr value) {
+        return value.getStep().isPresent() && uses.getOrDefault(value, 0) > 1;
+    }
+
+    String declare(final Expr value) {
+        final var name = names.newName(value.getName().isEmpty() ? "value" : value.getName());
+        variables.put(value, CodeBlock.of("$N", name));
+        return name;
+    }
+
+    // The variable of a lambda, named after its type.
+    String declareElement(final Expr variable) {
+        final var name = lambdaName(variable.getType().getType());
+        variables.put(variable, CodeBlock.of("$N", name));
+        return name;
+    }
+
+    String lambdaName(final TypeMirror type) {
+        final var simple = type instanceof DeclaredType
+                ? ((DeclaredType) type).asElement().getSimpleName().toString()
+                : "";
+        return names.newName(simple.isEmpty() ? "element" : toLowerCase(simple.charAt(0)) + simple.substring(1));
+    }
+
+    boolean isDeclared(final Expr value) {
+        return variables.containsKey(value);
+    }
+
+    // A local variable, the variable of a lambda, or a parameter.
+    CodeBlock reference(final Expr value) {
+        return variables.getOrDefault(value, CodeBlock.of("$N", value.getName()));
+    }
+}

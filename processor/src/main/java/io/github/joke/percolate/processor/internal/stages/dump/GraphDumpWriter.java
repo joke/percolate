@@ -1,184 +1,91 @@
 package io.github.joke.percolate.processor.internal.stages.dump;
 
+import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
-import io.github.joke.percolate.processor.internal.graph.Dep;
-import io.github.joke.percolate.processor.internal.graph.DotRenderer;
-import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
-import io.github.joke.percolate.processor.internal.graph.GraphVertex;
-import io.github.joke.percolate.processor.internal.graph.MapperGraph;
-import io.github.joke.percolate.processor.internal.graph.MethodScope;
-import io.github.joke.percolate.processor.internal.graph.Scope;
+import io.github.joke.percolate.processor.internal.graph.MethodPlan;
+import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.annotation.processing.Filer;
 import javax.lang.model.element.TypeElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
-import org.jgrapht.Graph;
-import org.jgrapht.graph.MaskSubgraph;
 
 import static io.github.joke.percolate.processor.Diagnostic.warning;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Comparator.comparing;
-import static java.util.function.Predicate.not;
-import static java.util.stream.Collectors.groupingBy;
-import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.tools.StandardLocation.SOURCE_OUTPUT;
 
-// Owns the debug-graph IO shared by the Dump* stages: the debugGraphs gate, the empty-graph skip, the per-scope
-// partition, the DotRenderer pass, and the Filer write. Each stage supplies a vertex-inclusion predicate and a
-// <view> infix; one file is written per scope as <MapperFQN>.<method>[-n].<view>.dot.
+// The GraphViz files of a mapper: one for each method and view, if the debug option is on. A mapper that already has an
+// error before the view is rendered gets none.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public final class GraphDumpWriter {
+public class GraphDumpWriter {
 
     private final Filer filer;
-    private final ProcessorOptions processorOptions;
-    private final DotRenderer dotRenderer;
+    private final ProcessorOptions options;
+    private final DotRenderer renderer;
 
-    public void dump(final MapperContext ctx, final String view, final Predicate<GraphVertex> include) {
-        dump(ctx, view, include, false, false);
-    }
-
-    // As #dump(MapperContext, String, Predicate), additionally drawing each Value's recorded refusals as negative
-    // space — why a candidate that never became an operation is absent. When dimUnreachable is set the rendered
-    // vertices that are unreachable (infinite extraction cost) are greyed/dashed rather than dropped — the full
-    // dump's view of the surviving plan against the pruned over-emission.
-    public void dumpWithRefusals(
-            final MapperContext ctx,
-            final String view,
-            final Predicate<GraphVertex> include,
-            final boolean dimUnreachable) {
-        dump(ctx, view, include, dimUnreachable, true);
-    }
-
-    @VisibleForTesting
-    void dump(
-            final MapperContext ctx,
-            final String view,
-            final Predicate<GraphVertex> include,
-            final boolean dimUnreachable,
-            final boolean withRefusals) {
-        final var plan = ctx.getPlan();
-        if (plan == null || skipDump(plan, ctx)) {
-            return;
+    // The text of each file of one view, by the name of the file.
+    Map<String, String> render(final MapperContext ctx, final String view, final Predicate<RuleNode> selected) {
+        final var files = new LinkedHashMap<String, String>();
+        if (!options.isDebugGraphs() || ctx.hasErrors()) {
+            return files;
         }
-        // var cannot infer a conditional whose branches are a method call and a lambda.
-        @SuppressWarnings("PMD.UseVarForLocalVariables")
-        final Predicate<GraphVertex> dimmed = dimUnreachable ? not(plan::reachable) : vertex -> false;
-        final var mapperType = ctx.getMapperType();
-        final var fqn = mapperType.getQualifiedName().toString();
-        final var graph = plan.getGraph();
-        final var infixes = infixes(orderedScopes(graph, include));
-        infixes.forEach((scope, infix) -> writeScope(
-                renderScope(graph, include, dimmed, scope, withRefusals),
-                fqn + "." + infix + "." + view + ".dot",
-                view,
-                mapperType,
-                ctx));
+        final var names = names(ctx.getPlans());
+        final var prefix = ctx.getMapperType().getQualifiedName() + ".";
+        for (var index = 0; index < names.size(); index++) {
+            final var dot = renderer.render(ctx.getPlans().get(index), selected);
+            files.put(prefix + names.get(index) + "." + view + ".dot", dot);
+        }
+        return files;
     }
 
-    // Like GenerateStage, this stage writes through the Filer, which forbids reopening a path. The pipeline
-    // re-runs every deferral round, so dump only on the round the mapper realises (empty outcome) — otherwise
-    // a deferred-then-realised mapper would write each .dot twice.
-    @VisibleForTesting
-    boolean skipDump(final ExtractedPlan plan, final MapperContext ctx) {
-        return !processorOptions.isDebugGraphs() || plan.getGraph().vertexCount() == 0 || ctx.hasErrors();
+    // Writes each file, and returns a warning for each one that cannot be written.
+    public List<Diagnostic> write(final TypeElement mapperType, final Map<String, String> files) {
+        return files.entrySet().stream()
+                .map(file -> writeFile(mapperType, file.getKey(), file.getValue()))
+                .flatMap(Optional::stream)
+                .collect(Collectors.toUnmodifiableList());
     }
 
-    // The scope's slice, rendered to DOT — refusals drawn as negative space when withRefusals is set.
+    // The name of each method. Methods with equal names get a number.
     @VisibleForTesting
-    String renderScope(
-            final MapperGraph graph,
-            final Predicate<GraphVertex> include,
-            final Predicate<GraphVertex> dimmed,
-            final Scope scope,
-            final boolean withRefusals) {
-        return dotRenderer.render(slice(graph, scope, include), scope.encode(), dimmed, withRefusals);
+    List<String> names(final List<MethodPlan> plans) {
+        final var simple = plans.stream()
+                .map(plan -> plan.getMethod().getMethod().getSimpleName().toString())
+                .collect(Collectors.toUnmodifiableList());
+        final var total = simple.stream().collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+        final var next = new HashMap<String, Integer>();
+        return simple.stream()
+                .map(name -> total.getOrDefault(name, 0L) > 1 ? numbered(name, next) : name)
+                .collect(Collectors.toUnmodifiableList());
     }
 
     @VisibleForTesting
-    void writeScope(
-            final String dot,
-            final String fileName,
-            final String view,
-            final TypeElement mapperType,
-            final MapperContext ctx) {
+    String numbered(final String name, final Map<String, Integer> next) {
+        final var count = next.merge(name, 1, Integer::sum);
+        return name + "-" + (count - 1);
+    }
+
+    @VisibleForTesting
+    Optional<Diagnostic> writeFile(final TypeElement mapperType, final String name, final String dot) {
         try {
-            final var resource = filer.createResource(SOURCE_OUTPUT, "", fileName, mapperType);
-            try (var os = resource.openOutputStream();
-                    var writer = new OutputStreamWriter(os, UTF_8)) {
+            final var resource = filer.createResource(SOURCE_OUTPUT, "", name, mapperType);
+            try (var writer = new OutputStreamWriter(resource.openOutputStream(), UTF_8)) {
                 writer.write(dot);
-                writer.flush();
             }
+            return Optional.empty();
         } catch (final IOException e) {
-            ctx.report(warning(none(), "Failed to write " + view + " debug graph: " + e.getMessage()));
+            return Optional.of(warning(none(), "Failed to write debug graph " + name + ": " + e.getMessage()));
         }
-    }
-
-    // The part of the graph that one file shows: the vertices of scope that include accepts, and the
-    // edges between them.
-    @VisibleForTesting
-    Graph<GraphVertex, Dep> slice(final MapperGraph graph, final Scope scope, final Predicate<GraphVertex> include) {
-        return new MaskSubgraph<>(graph.scopeView(scope), not(include), dep -> false);
-    }
-
-    @VisibleForTesting
-    List<Scope> orderedScopes(final MapperGraph graph, final Predicate<GraphVertex> include) {
-        return graph.vertices()
-                .filter(include)
-                .map(GraphVertex::getScope)
-                .distinct()
-                .sorted(comparing(Scope::encode))
-                .collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    Map<Scope, String> infixes(final List<Scope> scopes) {
-        final var byBase = scopes.stream().collect(groupingBy(this::baseInfix, LinkedHashMap::new, toList()));
-        final var result = new LinkedHashMap<Scope, String>();
-        byBase.forEach((base, group) -> result.putAll(infixesWithinGroup(base, group)));
-        return result;
-    }
-
-    @VisibleForTesting
-    Map<Scope, String> infixesWithinGroup(final String base, final List<Scope> group) {
-        final var disambiguate = group.size() > 1;
-        final var result = new LinkedHashMap<Scope, String>();
-        for (var index = 0; index < group.size(); index++) {
-            result.put(group.get(index), disambiguate ? base + "-" + index : base);
-        }
-        return result;
-    }
-
-    @VisibleForTesting
-    String baseInfix(final Scope scope) {
-        if (scope instanceof MethodScope) {
-            return ((MethodScope) scope).getMethod().getMethod().getSimpleName().toString();
-        }
-        // The encode() of a child (element) scope contains the text of its parent scope, which is too long for a file
-        // name if containers are nested deeply. Group child scopes under their enclosing method;
-        // infix disambiguation appends -0, -1, … so each scope still gets a distinct, short file name.
-        return enclosingMethodInfix(scope) + "-elem";
-    }
-
-    @VisibleForTesting
-    String enclosingMethodInfix(final Scope scope) {
-        var current = scope;
-        while (!(current instanceof MethodScope)) {
-            final var parent = current.parent();
-            if (parent.isEmpty()) {
-                return "scope";
-            }
-            current = parent.get();
-        }
-        return ((MethodScope) current).getMethod().getMethod().getSimpleName().toString();
     }
 }

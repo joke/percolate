@@ -5,9 +5,12 @@ import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.processor.nullability.Supertypes;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.TypeUse;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -32,6 +35,7 @@ final class CompileResolveCtx implements ResolveCtx {
 
     private final Map<String, String> elemOptions;
     private final NullabilityResolver elemNullness;
+    private final List<SourceProjection> projections;
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
 
@@ -40,12 +44,14 @@ final class CompileResolveCtx implements ResolveCtx {
             final Types elemTypes,
             final @Nullable CallableMethods elemCallableMethods,
             final Map<String, String> elemOptions,
-            final NullabilityResolver elemNullness) {
+            final NullabilityResolver elemNullness,
+            final List<SourceProjection> projections) {
         this.elemElements = elemElements;
         this.elemTypes = elemTypes;
         this.elemCallableMethods = elemCallableMethods;
         this.elemOptions = elemOptions;
         this.elemNullness = elemNullness;
+        this.projections = projections;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
     }
@@ -97,5 +103,11 @@ final class CompileResolveCtx implements ResolveCtx {
     @Override
     public Optional<TypeUse> asSuper(final TypeUse use, final TypeElement supertype) {
         return supertypes.asSuper(use, supertype);
+    }
+
+    @Override
+    public Stream<TypeUse> viewsOf(final TypeUse source) {
+        return Stream.concat(
+                Stream.of(source), projections.stream().flatMap(projection -> projection.project(source, this)));
     }
 }

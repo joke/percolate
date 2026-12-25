@@ -2,17 +2,18 @@ package io.github.joke.percolate.spi.builtins.enumconversion;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.BodyCodegen;
 import io.github.joke.percolate.spi.BodyRenderContext;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.PortType;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.SwitchStyle;
+import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,8 +28,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Offer.refusal;
-import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -56,7 +55,6 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 @NoArgsConstructor
 public final class EnumConversion implements ExpansionStrategy {
 
-    private static final String VALUE_ROLE = "value";
     static final String ENUM_KEY = "enum";
     private static final String SOURCE_PART = "source";
     private static final String TARGET_PART = "target";
@@ -71,18 +69,25 @@ public final class EnumConversion implements ExpansionStrategy {
     private static final SourceVersion JAVA_14 = SourceVersion.valueOf("RELEASE_14");
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
-        final var target = to.getType();
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+        final var target = goal.target().getType();
         if (!ctx.isEnum(target)) {
             return Stream.empty();
         }
-        final var overrides = demand.directive().map(d -> d.inputs(ENUM_KEY)).orElseGet(List::of);
-        final var port = new Port(VALUE_ROLE, to, variable(0, sourceBound(target, overrides)));
-        final BodyCodegen codegen = context -> render(context, target, overrides);
-        return Stream.of(
-                Offer.of(OperationSpec.of("enum" + Labels.ARROW + simple(target), codegen, EXPENSIVE, List.of(port), to)
-                        .withConsumed(effectiveOverrides(target, overrides, ctx))));
+        final var overrides = goal.options(ENUM_KEY);
+        return goal.source().stream()
+                .map(source -> source.withNullness(NON_NULL))
+                .map(source -> refusalOf(source.getType(), ctx, target, overrides)
+                        .orElseGet(() -> conversion(source, target, overrides, ctx)));
+    }
+
+    Answer conversion(
+            final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
+        final var constants = enumConstantNames(ctx, source.getType());
+        final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
+        final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
+        return Rule.statements("enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
+                .withConsumed(effectiveOverrides(target, overrides, ctx));
     }
 
     // The overrides that name a real target constant — the rail (design D3 of change decouple-engine-from-strategy-
@@ -101,22 +106,14 @@ public final class EnumConversion implements ExpansionStrategy {
                 .collect(toUnmodifiableSet());
     }
 
-    // A PortType.Bound rejecting a non-enum source or one whose constants are not all covered by a same-name match
-    // or @MapEnum (design D6 of change decouple-engine-from-strategy-semantics): the grounding is vetoed before it
-    // ever competes, so .render never sees either failure.
-    @VisibleForTesting
-    PortType.Bound sourceBound(final TypeMirror target, final List<DirectiveInput> overrides) {
-        return (source, ctx) -> vetoSource(source.getType(), ctx, target, overrides);
-    }
-
-    @VisibleForTesting
-    Optional<Offer> vetoSource(
+    // Why source has no conversion to target, or empty if each constant of source has a target.
+    Optional<Answer> refusalOf(
             final TypeMirror source,
             final ResolveCtx ctx,
             final TypeMirror target,
             final List<DirectiveInput> overrides) {
         if (!ctx.isEnum(source)) {
-            return Optional.of(refusal(none(), "enum conversion requires an enum source, found " + source));
+            return Optional.of(Refusal.of(none(), "enum conversion requires an enum source, found " + source));
         }
         final var sourceConstants = enumConstantNames(ctx, source);
         final var mapping = buildMapping(sourceConstants, enumConstantNames(ctx, target), overrides);
@@ -125,19 +122,18 @@ public final class EnumConversion implements ExpansionStrategy {
                 .collect(toUnmodifiableList());
         return uncovered.isEmpty()
                 ? Optional.empty()
-                : Optional.of(refusal(
+                : Optional.of(Refusal.of(
                         none(), "no @MapEnum or same-name match covers source constant(s): " + join(", ", uncovered)));
     }
 
-    // Renders the whole method body: a switch over the grounded source enum, form chosen by the effective style.
-    @VisibleForTesting
-    CodeBlock render(final BodyRenderContext context, final TypeMirror target, final List<DirectiveInput> overrides) {
-        final var resolveCtx = context.resolveCtx();
-        final var source = context.portType(VALUE_ROLE);
-        final var sourceConstants = enumConstantNames(resolveCtx, source);
-        final var mapping = buildMapping(sourceConstants, enumConstantNames(resolveCtx, target), overrides);
-        final var style = resolveStyle(resolveCtx.option(SWITCH_STYLE_OPTION), context.sourceVersion());
-        return style == SwitchStyle.ARROW
+    // Renders the whole method body: a switch over the source enum, form chosen by the effective style.
+    CodeBlock render(
+            final BodyRenderContext context,
+            final TypeMirror target,
+            final List<String> sourceConstants,
+            final Map<String, String> mapping,
+            final ResolveCtx ctx) {
+        return resolveStyle(ctx.option(SWITCH_STYLE_OPTION), context.sourceVersion()) == SwitchStyle.ARROW
                 ? renderArrow(context.single(), target, sourceConstants, mapping)
                 : renderClassic(context.single(), target, sourceConstants, mapping);
     }

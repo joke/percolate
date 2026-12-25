@@ -4,13 +4,12 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
-import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
@@ -31,7 +30,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // Assembles the demanded type by calling one of its constructors: a multi-port OperationSpec whose ports are
 // the constructor parameters, named after them. It is gated by the demand's declared-children goal spec — a
-// constructor is a candidate only when its parameter-name set equals ProduceDemand.declaredChildren() — so a
+// constructor is a candidate only when its parameter-name set equals Goal.members() — so a
 // zero-parameter constructor is never chosen over the user's declared mapping, and assembly never recurses
 // unboundedly. Each port has the type use of its parameter. It is a plain
 // ExpansionStrategy in the one unified loader list; "assembly" is an emission-time gating concern, not a
@@ -41,13 +40,13 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 public final class ConstructorCall implements ExpansionStrategy {
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var targetType = demand.target().withNullness(NON_NULL);
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var targetType = goal.target().withNullness(NON_NULL);
         final var typeElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (typeElement == null) {
             return Stream.empty();
         }
-        final var declared = demand.declaredChildren();
+        final var declared = goal.members();
         if (declared.isEmpty()) {
             // A leaf demand (no declared children) is never assembled: a zero-arg constructor must not vacuously
             // satisfy it (no silent sourcing). Assembly fires only for a target level with declared children.
@@ -56,8 +55,7 @@ public final class ConstructorCall implements ExpansionStrategy {
         final var weight = weight(ctx);
         return ctx.membersOf(typeElement)
                 .flatMap(member -> candidateConstructor(member, declared, ctx))
-                .map(ctor -> buildSpec(ctor, typeElement, targetType, weight, ctx))
-                .map(Offer::of);
+                .map(ctor -> buildSpec(ctor, typeElement, targetType, weight, ctx));
     }
 
     // Prices this strategy against the author's declared construction preference (design D4 of change
@@ -89,24 +87,23 @@ public final class ConstructorCall implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    OperationSpec buildSpec(
+    Rule buildSpec(
             final ExecutableElement ctor,
             final TypeElement typeElement,
             final TypeUse targetType,
             final int weight,
             final ResolveCtx ctx) {
         final var ports = ctor.getParameters().stream()
-                .map(param -> Port.subTarget(param.getSimpleName().toString(), ctx.typeUse(param.asType(), param)))
+                .map(param -> Premise.member(param.getSimpleName().toString(), ctx.typeUse(param.asType(), param)))
                 .collect(toUnmodifiableList());
-        final var portNames = ports.stream().map(Port::getName).collect(toUnmodifiableList());
-        return OperationSpec.of(
-                constructorLabel(typeElement, ports), buildCodegen(typeElement, portNames), weight, ports, targetType);
+        final var portNames = ports.stream().map(Premise::getName).collect(toUnmodifiableList());
+        return Rule.of(constructorLabel(typeElement, ports), weight, buildCodegen(typeElement, portNames), ports);
     }
 
     @VisibleForTesting
-    String constructorLabel(final TypeElement typeElement, final List<Port> ports) {
+    String constructorLabel(final TypeElement typeElement, final List<Premise> ports) {
         final var params = ports.stream()
-                .map(port -> Labels.simple(port.getUse().getType()))
+                .map(port -> Labels.simple(port.getType().getType()))
                 .collect(joining(", "));
         return "new " + typeElement.getSimpleName() + "(" + params + ")";
     }

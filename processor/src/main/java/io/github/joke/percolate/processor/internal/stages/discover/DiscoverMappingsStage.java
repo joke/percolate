@@ -1,9 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.MethodScope;
 import io.github.joke.percolate.processor.internal.stages.Stage;
-import io.github.joke.percolate.processor.model.GoalSpecFactory;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
@@ -27,7 +25,6 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 public final class DiscoverMappingsStage implements Stage {
 
     private final List<DirectiveReader> readers;
-    private final GoalSpecFactory goalSpecFactory;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -39,14 +36,6 @@ public final class DiscoverMappingsStage implements Stage {
                 .map(method -> readMethod(method, ctx))
                 .collect(toUnmodifiableList());
         ctx.setMethodDirectives(methodDirectives);
-        methodDirectives.forEach(directives -> ctx.getGoalSpecs()
-                .put(
-                        new MethodScope(directives.getMethod()),
-                        goalSpecFactory.from(
-                                directives.getBinds(),
-                                directives.getInputsByTarget(),
-                                directives.getConstraintsByTarget(),
-                                directives.getScopeInputOverrides())));
     }
 
     @VisibleForTesting
@@ -54,11 +43,6 @@ public final class DiscoverMappingsStage implements Stage {
         final var sink = new DirectiveSinkImpl();
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
         sink.getRejections().forEach(ctx::report);
-        return new MethodDirectives(
-                method,
-                sink.getBinds(),
-                sink.getInputsByTarget(),
-                sink.getScopeInputOverrides(),
-                sink.getConstraintsByTarget());
+        return new MethodDirectives(method, sink.getBinds(), sink.getInputsByTarget(), sink.getScopeInputOverrides());
     }
 }

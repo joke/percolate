@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor
 
 import com.google.common.collect.ImmutableSetMultimap
+import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -32,8 +33,9 @@ class MapperStepSpec extends Specification {
     DiagnosticEmitter diagnosticEmitter = Mock()
     Elements elements = Mock()
     HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
+    GraphDumpWriter graphDumpWriter = Mock()
     @Subject
-    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck)
+    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -72,6 +74,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, ctx.diagnostics)
         0 * _
 
@@ -88,6 +91,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
         0 * _
 
@@ -105,6 +109,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, ctx.diagnostics)
         0 * _
 
@@ -146,6 +151,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
+        1 * graphDumpWriter.write(relocated, [:]) >> []
         1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
         0 * _
 
@@ -195,6 +201,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
+        1 * graphDumpWriter.write(relocated, [:]) >> []
         1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
         0 * _
 
@@ -226,6 +233,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> realised
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
         0 * _
 
@@ -255,6 +263,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> scarred
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, scarred.diagnostics)
         0 * _
 
@@ -277,6 +286,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
         1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> [error]
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
@@ -295,6 +305,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
         1 * hiddenAnnotationCheck.errors([] as Set, [] as Set) >> []
         0 * _
@@ -312,6 +323,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
         1 * hiddenAnnotationCheck.errors([] as Set, ['com.acme.Earlier', PERSON_MAPPER_FQN] as Set) >> []
         0 * _
@@ -337,8 +349,48 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan for tgt[]'] }
         1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> []
+        0 * _
+    }
+
+    def 'the debug files of a consumed mapper are written with its diagnostics'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+        ctx.keepDebugFiles(['test.PersonMapper.map.full.dot': 'digraph G {}'])
+        def warning = Diagnostic.warning(Subjects.none(), 'not written')
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        1 * graphDumpWriter.write(mapper, ['test.PersonMapper.map.full.dot': 'digraph G {}']) >> [warning]
+        1 * diagnosticEmitter.flush(mapper, [warning])
+        0 * _
+    }
+
+    def 'the debug files of a deferred mapper are written when processing ends'() {
+        def mapper = mapperType()
+        def ctx = new MapperContext(mapper)
+        ctx.keepDebugFiles(['test.PersonMapper.map.full.dot': 'digraph G {}'])
+        ctx.report(Diagnostic.error(Subjects.none(), 'no plan'))
+
+        when:
+        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+
+        then:
+        1 * pipeline.process(mapper) >> ctx
+        0 * _
+
+        when:
+        step.flushDeferredDiagnostics()
+
+        then:
+        1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * graphDumpWriter.write(mapper, ['test.PersonMapper.map.full.dot': 'digraph G {}']) >> []
+        1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan'] }
         0 * _
     }
 

@@ -3,19 +3,15 @@ package io.github.joke.percolate.spi.builtins.container;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Nullability;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.Widening;
-import java.util.List;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
@@ -35,31 +31,26 @@ import static io.github.joke.percolate.spi.Widening.hidesElements;
 @NoArgsConstructor
 public final class StreamOf implements ExpansionStrategy {
 
-    private static final String ELEMENT_ROLE = "element";
-
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
-        if (!ctx.isStream(to.getType())) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target();
+        if (!ctx.isStream(to.getType()) || hidesElements(goal, to.argument(0), ctx)) {
             return Stream.empty();
         }
-        final var element = to.argument(0);
-        return hidesElements(demand, element, ctx) ? Stream.empty() : ofValue(demand, to, element, ctx);
+        return ofValue(goal, to.argument(0), ctx);
     }
 
-    @VisibleForTesting
-    Stream<Offer> ofValue(final ProduceDemand demand, final TypeUse to, final TypeUse element, final ResolveCtx ctx) {
-        final var sourceNullness = valueNullness(demand);
-        final var weight = weight(element) + Widening.weight(demand, element, ctx);
-        final var ofNullable = singleton("ofNullable", weight + TIE_BREAK, element.withNullness(sourceNullness), to);
+    Stream<Rule> ofValue(final Goal goal, final TypeUse element, final ResolveCtx ctx) {
+        final var sourceNullness = valueNullness(goal);
+        final var weight = weight(element) + Widening.weight(goal, element, ctx);
+        final var ofNullable = singleton("ofNullable", weight + TIE_BREAK, element.withNullness(sourceNullness));
         if (ctx.isArray(element.getType())) {
-            return Stream.of(Offer.of(ofNullable));
+            return Stream.of(ofNullable);
         }
-        final var of = singleton("of", weight, element, to);
-        return (sourceNullness == NULLABLE ? Stream.of(of, ofNullable) : Stream.of(of)).map(Offer::of);
+        final var of = singleton("of", weight, element);
+        return sourceNullness == NULLABLE ? Stream.of(of, ofNullable) : Stream.of(of);
     }
 
-    @VisibleForTesting
     int weight(final TypeUse element) {
         return element.isNullable() ? CONTAINER + TIE_BREAK : CONTAINER;
     }
@@ -67,17 +58,18 @@ public final class StreamOf implements ExpansionStrategy {
     // The value can be null only if the declared source can. An element that is null never becomes an empty stream, see
     // design D7 of change element-nullness: flatMap would leave it out, or a list would change its nesting without an
     // error.
-    @VisibleForTesting
-    Nullability valueNullness(final ProduceDemand demand) {
-        return demand.source()
-                .filter(source -> !demand.isElement())
+    Nullability valueNullness(final Goal goal) {
+        return goal.source()
+                .filter(source -> !goal.isElement())
                 .map(TypeUse::getNullness)
                 .orElse(NON_NULL);
     }
 
-    @VisibleForTesting
-    OperationSpec singleton(final String factory, final int weight, final TypeUse element, final TypeUse to) {
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$T.$N($L)", Stream.class, factory, inputs.single());
-        return OperationSpec.of("Stream." + factory, codegen, weight, List.of(new Port(ELEMENT_ROLE, element)), to);
+    Rule singleton(final String factory, final int weight, final TypeUse element) {
+        return Rule.of(
+                "Stream." + factory,
+                weight,
+                inputs -> CodeBlock.of("$T.$N($L)", Stream.class, factory, inputs.single()),
+                Premise.from(element));
     }
 }

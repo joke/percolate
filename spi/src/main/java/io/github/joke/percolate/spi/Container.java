@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
@@ -9,10 +8,7 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.ChildScopeSpec.lifted;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.OperationSpec.mapping;
-import static io.github.joke.percolate.spi.PortType.variable;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
@@ -46,10 +42,6 @@ import static io.github.joke.percolate.spi.Widening.weight;
  * invented.
  */
 public abstract class Container implements ExpansionStrategy, SourceProjection {
-
-    private static final String ELEMENT_ROLE = "element";
-    private static final String SOURCE_ROLE = "source";
-    private static final String STREAM_ROLE = "stream";
 
     /**
      * A unary, inline container snippet ({@code iterate}/{@code collect}/{@code wrap}).
@@ -140,26 +132,26 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
      * {@code iterate} (from its own kind); for any scalar target that accepts null a wrapper offers {@code unwrap}. The driver
      * sources each port and prunes the unreachable ones — no candidate is read.
      */
-    @Override
-    public final Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
-        final var specs = Stream.<OperationSpec>builder();
-        if (isProducible(to, ctx)) {
-            produceMyKind(demand, to, ctx, specs);
-        }
-        if (isIntermediate(to.getType(), ctx)) {
-            iterateInto(to, ctx, specs);
-        }
-        unwrapInto(demand.target(), ctx, specs);
-        return specs.build().map(Offer::of);
+    /** Whether a container of this kind can stand between the source of {@code goal} and its elements. */
+    @OverrideOnly
+    protected boolean opensFor(final Goal goal, final ResolveCtx ctx) {
+        return true;
     }
 
-    /**
-     * Projects an in-scope {@code source} of this container's kind, or of a subtype, to its intermediate ({@code Cont<X> →
-     * Intermediate<X>}) for grounding-by-match only (design D8) — empty for any other source, and empty for a kind that
-     * cannot be opened (no {@link #iterate}). The engine widens its match set with this so a generic intermediate-map
-     * port grounds; the concrete intermediate is then produced by this container's own {@code iterate}.
-     */
+    @Override
+    public final Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target().withNullness(NON_NULL);
+        final var rules = Stream.<Rule>builder();
+        if (isProducible(to, ctx)) {
+            produceMyKind(goal, to, ctx, rules);
+        }
+        if (isIntermediate(to.getType(), ctx) && opensFor(goal, ctx)) {
+            iterateInto(to, ctx, rules);
+        }
+        unwrapInto(goal.target(), ctx, rules);
+        return rules.build();
+    }
+
     @Override
     public final Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
         if (iterate().isEmpty()) {
@@ -192,68 +184,48 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
 
     @VisibleForTesting
     protected void produceMyKind(
-            final ProduceDemand demand,
-            final TypeUse to,
-            final ResolveCtx ctx,
-            final Stream.Builder<OperationSpec> specs) {
+            final Goal goal, final TypeUse to, final ResolveCtx ctx, final Stream.Builder<Rule> rules) {
         final var elementOut = element(to, ctx);
         collect(to, ctx).ifPresent(close -> intermediateOf(elementOut, ctx)
-                .ifPresent(intermediate -> specs.add(OperationSpec.of(
-                        "collect", unary(close), CONTAINER, List.of(new Port(STREAM_ROLE, intermediate)), to))));
-        wrap().filter(lift -> !hidesElements(demand, elementOut, ctx))
-                .ifPresent(lift -> specs.add(OperationSpec.of(
+                .ifPresent(intermediate ->
+                        rules.add(Rule.of("collect", CONTAINER, unary(close), Premise.from(intermediate)))));
+        wrap().filter(lift -> !hidesElements(goal, elementOut, ctx))
+                .ifPresent(lift -> rules.add(Rule.of(
                         "wrap",
+                        CONTAINER + weight(goal, elementOut, ctx),
                         unary(lift),
-                        CONTAINER + weight(demand, elementOut, ctx),
-                        List.of(new Port(ELEMENT_ROLE, elementOut.withNullness(wrapNullness()))),
-                        to)));
-        mapPresence().ifPresent(map -> kindErasure(ctx)
-                .ifPresent(erasure -> addPresenceMap(map, erasure, elementOut, to, specs)));
+                        Premise.from(elementOut.withNullness(wrapNullness())))));
+        mapPresence().ifPresent(map -> goal.source().stream()
+                .flatMap(ctx::viewsOf)
+                .filter(view -> isProducible(view, ctx))
+                .distinct()
+                .map(view -> Rule.mapping(
+                        "map",
+                        CONTAINER,
+                        map,
+                        Premise.from(view.withNullness(NON_NULL)),
+                        Premise.each(element(view, ctx), elementOut.withNullness(wrapNullness()))))
+                .forEach(rules::add));
     }
 
-    // The same-kind presence-preserving map as a functor lift: a type-variable source port over this kind, and a
-    // child scope lifting the element from the port's variable to the demanded element type.
+    /** Open my kind into the demanded intermediate. */
     @VisibleForTesting
-    protected void addPresenceMap(
-            final ScopeCodegen map,
-            final TypeElement erasure,
-            final TypeUse elementOut,
-            final TypeUse to,
-            final Stream.Builder<OperationSpec> specs) {
-        final var template = PortType.app(erasure, List.of(variable(0)));
-        final var port = new Port(SOURCE_ROLE, nonNull(erasure.asType()), template);
-        final var child = lifted(variable(0), elementOut.withNullness(wrapNullness()));
-        specs.add(mapping("map", map, CONTAINER, List.of(port), to, child));
-    }
-
-    @VisibleForTesting
-    protected void iterateInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
+    protected void iterateInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<Rule> rules) {
         iterate().ifPresent(open -> containerOf(intermediateElement(to), ctx)
-                .ifPresent(source -> specs.add(OperationSpec.of(
-                        "iterate", unary(open), CONTAINER, List.of(new Port(SOURCE_ROLE, source)), to))));
+                .ifPresent(
+                        container -> rules.add(Rule.of("iterate", CONTAINER, unary(open), Premise.from(container)))));
     }
 
+    /** The content of a wrapper that can be empty, as a nullable value. */
     @VisibleForTesting
-    protected void unwrapInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<OperationSpec> specs) {
-        // unwrap is a consuming operation whose source (the wrapper) is structurally larger than its output: its port
-        // is therefore reuse-only (Port.reuse) — the driver binds an in-scope Cont<to> source or the op does not apply,
-        // never minting one. That is what keeps it bounded (you never wrap a value just to unwrap it).
-        //
-        // Its result can be null, so it is no offer for a NON_NULL demand. It weighs more than a mapping of the
-        // wrapper, so a conversion runs only for a value that is present.
+    protected void unwrapInto(final TypeUse to, final ResolveCtx ctx, final Stream.Builder<Rule> rules) {
         if (!to.isNullable()) {
             return;
         }
         unwrap().ifPresent(collapse -> containerOf(to.withNullness(NON_NULL), ctx)
-                .ifPresent(source -> specs.add(OperationSpec.of(
-                        "unwrap",
-                        unary(collapse),
-                        CONTAINER + 2 * TIE_BREAK,
-                        List.of(Port.byTypeOrDecline(SOURCE_ROLE, source)),
-                        to))));
+                .ifPresent(container -> rules.add(
+                        Rule.of("unwrap", CONTAINER + 2 * TIE_BREAK, unary(collapse), Premise.source(container)))));
     }
-
-    // ---- intermediate derivation (from the author-declared intermediateErasure; names no kind) ----------------
 
     @VisibleForTesting
     protected boolean isIntermediate(final TypeMirror type, final ResolveCtx ctx) {

@@ -1,0 +1,65 @@
+package io.github.joke.percolate.processor.internal.stages.expand;
+
+import io.github.joke.percolate.processor.internal.graph.GoalKey;
+import io.github.joke.percolate.spi.Place;
+import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TypeUse;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+
+// Why a step whose result does not fit the target is not used, for example a method with a @Nullable result. It states
+// only why this step is not used, because a different reason can also exist. It does not name the type of the goal:
+// that
+// type can belong to an intermediate value that the author did not write.
+//
+// If no premise reads the source itself, a conversion of the source can also be missing. The refusal is then only a
+// fallback.
+@RequiredArgsConstructor
+class ResultCheck {
+
+    private final ResolveCtx ctx;
+
+    Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
+        final var target = goal.target();
+        return rule.getResult()
+                .filter(result -> !ctx.isAssignable(result, target))
+                .map(result -> Refusal.at(place -> Optional.of("'" + rule.getLabel() + reason(place, result, target)))
+                        .asFallback(!readsSource(goal, rule)));
+    }
+
+    boolean readsSource(final GoalKey goal, final Rule rule) {
+        return rule.getPremises().stream()
+                .filter(premise -> premise.getKind() != Premise.Kind.NAMED)
+                .anyMatch(premise -> passes(goal, premise.getType()));
+    }
+
+    boolean passes(final GoalKey goal, final TypeUse type) {
+        return goal.getSource().filter(source -> ctx.fits(source, type)).isPresent();
+    }
+
+    String reason(final Place place, final TypeUse result, final TypeUse target) {
+        return result.getNullness().fits(target.getNullness())
+                ? differentType(place, result, target)
+                : nullableResult(place);
+    }
+
+    String differentType(final Place place, final TypeUse result, final TypeUse target) {
+        return "' cannot produce " + place.description() + ", because its result has the type " + result.text()
+                + " and " + target.text()
+                + " is necessary. Declare the same nullness, or add a method that converts it";
+    }
+
+    String nullableResult(final Place place) {
+        if (!place.isDeclared()) {
+            return "' is not used for " + place.description() + ", because its result can be null and the next"
+                    + " conversion does not accept null. Use a method whose result is not @Nullable";
+        }
+        return "' cannot produce " + place.description() + ", because its result can be null and the target is not"
+                + " @Nullable. Make the target @Nullable,"
+                + (place.isElement() ? "" : " declare a defaultValue in @Map,")
+                + " or use a method whose result is not @Nullable";
+    }
+}

@@ -6,7 +6,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 1.1 Correct the fixture `Customer` in `AmbientDiagnosticsNegativeSpec` (it has no `getAddress()`), and replace the two expectations with `elem[...]` in `SharedElementScopeSpec` by the generated code. Verify that both specs pass with the present engine.
 - [x] 1.2 Add an integration test for a default whose literal needs a method of the author, with an equal route after the conversion. Verify that it passes with the present engine.
-- [ ] 1.3 Copy the jars of the present state to a directory outside the repository, and write the comparison script of design D8 there. Use at least 500 fixed mappers from the review. Verify that the script reports no difference for the present jars against themselves.
+- [x] 1.3 Copy the jars of the present state to a directory outside the repository, and write the comparison script of design D8 there. Use at least 500 fixed mappers from the review. Verify that the script reports no difference for the present jars against themselves.
 
 ## 2. The SPI
 

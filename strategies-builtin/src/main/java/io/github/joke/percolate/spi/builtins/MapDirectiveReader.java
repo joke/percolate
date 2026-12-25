@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.DirectiveInput.scalar;
-import static io.github.joke.percolate.spi.Port.ARGUMENT;
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.entriesOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMembers;
 import static java.util.Objects.requireNonNull;

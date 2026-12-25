@@ -5,7 +5,7 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import jakarta.inject.Inject;
 import lombok.RequiredArgsConstructor;
 
-// Dumps the chosen-plan view (in-plan vertices only), one .plan.dot file per scope.
+// The plan view: only the selected rules.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class DumpPlanStage implements Stage {
 
@@ -13,9 +13,8 @@ public final class DumpPlanStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        final var plan = ctx.getPlan();
-        if (plan != null) {
-            writer.dumpWithRefusals(ctx, "plan", plan::contains, false);
-        }
+        final var files =
+                writer.render(ctx, "plan", rule -> rule.equals(rule.getGoal().getWinner()));
+        writer.write(ctx.getMapperType(), files).forEach(ctx::report);
     }
 }

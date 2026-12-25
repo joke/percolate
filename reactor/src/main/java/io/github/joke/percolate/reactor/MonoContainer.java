@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ScopeCodegen;
@@ -63,6 +64,12 @@ public final class MonoContainer extends Container implements NonNullContent {
     protected TypeElement intermediateErasure(final ResolveCtx ctx) {
         return requireNonNull(
                 ctx.typeElementNamed(FLUX), "reactor-core must be on the compile classpath when reactor is active");
+    }
+
+    // An empty Optional becomes an empty Mono, and in a Flux the element would then disappear without an error.
+    @Override
+    protected boolean opensFor(final Goal goal, final ResolveCtx ctx) {
+        return goal.source().filter(source -> ctx.isOptional(source.getType())).isEmpty();
     }
 
     @Override

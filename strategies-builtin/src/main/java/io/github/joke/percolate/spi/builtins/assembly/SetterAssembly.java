@@ -5,14 +5,13 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.MemberRequest;
-import io.github.joke.percolate.spi.Offer;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
@@ -25,7 +24,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Port.subTarget;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.SETTER;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.lang.Character.toUpperCase;
@@ -40,8 +38,8 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
  * Assembles the demanded type as a plain JavaBean: its no-argument constructor followed by one {@code setX} call
  * per declared child (change {@code add-setter-assembly}).
  *
- * <p>Like every assembly form it emits exactly <b>one</b> n-ary {@link OperationSpec} carrying one
- * {@link Port#subTarget} per declared child. That is load-bearing rather than stylistic: totality is enforced
+ * <p>Like every assembly form it emits exactly <b>one</b> n-ary {@link Rule} carrying one
+ * {@link Premise#member} per declared child. That is load-bearing rather than stylistic: totality is enforced
  * only by sub-target ports on a single operation, since an unsatisfied port makes the plan partial and
  * {@code Cost} is the lexicographic {@code (partials, weight)} vector in which partials dominate absolutely.
  * Per-setter operations would make an omitted setter a <i>cheaper</i> plan rather than a partial one, so the
@@ -67,13 +65,13 @@ public final class SetterAssembly implements ExpansionStrategy {
     private static final String RESULT_BASE = "result";
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var targetType = demand.target().withNullness(NON_NULL);
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var targetType = goal.target().withNullness(NON_NULL);
         final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (targetElement == null) {
             return Stream.empty();
         }
-        final var declared = List.copyOf(demand.declaredChildren());
+        final var declared = List.copyOf(goal.members());
         if (declared.isEmpty()) {
             // A leaf demand (no declared children) is never assembled: a no-argument constructor must not
             // vacuously satisfy it through a bean that happens to expose one.
@@ -84,7 +82,7 @@ public final class SetterAssembly implements ExpansionStrategy {
 
     // The whole match in one place: an instantiable target, its no-argument constructor, then the containment gate.
     @VisibleForTesting
-    Optional<Offer> offer(
+    Optional<Rule> offer(
             final TypeUse targetType,
             final TypeElement targetElement,
             final List<String> declared,
@@ -93,8 +91,7 @@ public final class SetterAssembly implements ExpansionStrategy {
             return Optional.empty();
         }
         return setters(targetElement, declared, ctx)
-                .map(matched -> buildSpec(targetType, targetElement, declared, matched, ctx))
-                .map(Offer::of);
+                .map(matched -> buildSpec(targetType, targetElement, declared, matched, ctx));
     }
 
     // A bean must be a concrete class: an interface has no constructor at all, and an abstract class cannot be
@@ -157,7 +154,7 @@ public final class SetterAssembly implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    OperationSpec buildSpec(
+    Rule buildSpec(
             final TypeUse targetType,
             final TypeElement targetElement,
             final List<String> declared,
@@ -165,28 +162,27 @@ public final class SetterAssembly implements ExpansionStrategy {
             final ResolveCtx ctx) {
         final var ports = ports(declared, matched, ctx);
         final var request = memberRequest(targetType.getType(), targetElement, declared, matched);
-        return OperationSpec.of(
+        return Rule.of(
                         label(targetElement, declared, matched),
-                        codegen(declared, request.getDedupKey()),
                         weightOf(SETTER, ctx.option(ConstructionPreference.KEY)),
-                        ports,
-                        targetType)
+                        codegen(declared, request.getDedupKey()),
+                        ports)
                 .withMemberRequests(List.of(request));
     }
 
     // One sub-target port per declared child, named after the CHILD and typed from its setter's parameter. The
     // sub-target port is what forces the child to be produced: leave it unsatisfied and the plan is partial.
     @VisibleForTesting
-    List<Port> ports(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
+    List<Premise> ports(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
                 .mapToObj(i -> port(declared.get(i), matched.get(i), ctx))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    Port port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
+    Premise port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
         final var parameter = setter.getParameters().get(0);
-        return subTarget(child, ctx.typeUse(parameter.asType(), parameter));
+        return Premise.member(child, ctx.typeUse(parameter.asType(), parameter));
     }
 
     /**

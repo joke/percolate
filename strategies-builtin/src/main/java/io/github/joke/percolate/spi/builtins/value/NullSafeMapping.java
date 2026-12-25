@@ -3,21 +3,17 @@ package io.github.joke.percolate.spi.builtins.value;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.ChildScopeSpec.withOwnerBinding;
-import static io.github.joke.percolate.spi.OperationSpec.mapping;
-import static io.github.joke.percolate.spi.Port.byTypeOrDecline;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
@@ -34,7 +30,6 @@ import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 @NoArgsConstructor
 public final class NullSafeMapping implements ExpansionStrategy {
 
-    private static final String SOURCE_ROLE = "source";
     private static final int CONVERSION = CONTAINER + TIE_BREAK;
     private static final int IDENTITY = CONTAINER + 3 * TIE_BREAK;
     private static final ScopeCodegen NULLABLE_VALUE = (operand, var, body) ->
@@ -43,42 +38,32 @@ public final class NullSafeMapping implements ExpansionStrategy {
             (operand, var, body) -> CodeBlock.of("$L$Z.map($N -> $L)$Z.orElse(null)", operand, var, body);
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (!demand.target().isNullable()) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        if (!goal.target().isNullable()) {
             return Stream.empty();
         }
-        return demand
-                .source()
+        return goal.source().stream()
                 .filter(source -> source.canBeAbsent(ctx))
-                .map(source -> mappingOf(source, demand.target(), ctx))
-                .map(Offer::of)
-                .stream();
+                .map(source -> mappingOf(source, goal.target(), ctx));
     }
 
-    @VisibleForTesting
-    OperationSpec mappingOf(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+    Rule mappingOf(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+        final var result = target.withNullness(NON_NULL);
         if (source.isNullable()) {
-            return nullSafe("nullSafe", NULLABLE_VALUE, CONTAINER, source, source, target);
+            return Rule.mapping(
+                    "nullSafe",
+                    CONTAINER,
+                    NULLABLE_VALUE,
+                    Premise.source(source),
+                    Premise.present(source.withNullness(NON_NULL), target));
         }
-        final var present = source.argument(0);
-        final var weight = ctx.isSameType(present.getType(), target.getType()) ? IDENTITY : CONVERSION;
-        return nullSafe("map(…).orElse(null)", OPTIONAL_VALUE, weight, source, present, target);
-    }
-
-    @VisibleForTesting
-    OperationSpec nullSafe(
-            final String label,
-            final ScopeCodegen codegen,
-            final int weight,
-            final TypeUse source,
-            final TypeUse present,
-            final TypeUse target) {
-        return mapping(
-                label,
-                codegen,
+        final var content = source.argument(0).withNullness(NON_NULL);
+        final var weight = ctx.isSameType(content.getType(), result.getType()) ? IDENTITY : CONVERSION;
+        return Rule.mapping(
+                "map(…).orElse(null)",
                 weight,
-                List.of(byTypeOrDecline(SOURCE_ROLE, source)),
-                target,
-                withOwnerBinding(present, target));
+                OPTIONAL_VALUE,
+                Premise.source(source),
+                Premise.present(content, target));
     }
 }

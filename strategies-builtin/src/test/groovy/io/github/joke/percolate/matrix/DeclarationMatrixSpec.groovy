@@ -35,9 +35,9 @@ class DeclarationMatrixSpec extends Specification {
 
         where:
         method                                                                                              | argument                  || expected  | today
-        '@Map(target = "x", source = "a.y") @Map(target = "y", source = "a.x") Point map(Point a);'          | 'new Point(1, 2)'         || '2,1'     | '1,2'
-        '@Map(target = "x", source = "a.x") @Map(target = "y", constant = "9") Point map(Point a);'          | 'new Point(1, 2)'         || '1,9'     | REFUSED
-        '@Map(target = "start", source = "a.start") @Map(target = "start.x", source = "a.x") Line map(Line a);' | 'new Line(new Point(1, 2))' || REFUSED | '1,2'
+        '@Map(target = "x", source = "a.y") @Map(target = "y", source = "a.x") Point map(Point a);'          | 'new Point(1, 2)'         || '2,1'     | null
+        '@Map(target = "x", source = "a.x") @Map(target = "y", constant = "9") Point map(Point a);'          | 'new Point(1, 2)'         || '1,9'     | null
+        '@Map(target = "start", source = "a.start") @Map(target = "start.x", source = "a.x") Line map(Line a);' | 'new Line(new Point(1, 2))' || REFUSED | null
         '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                              | 'new Basket()'            || REFUSED   | null
         '@Map(target = "name", constant = "7") List<Item> map(List<Item> a);'                               | 'List.of(new Item("x"))'  || REFUSED   | null
         '@Map(target = "name", constant = "7") List<Item> map(List<Point> a);'                              | 'List.of(new Point(1, 2))' || REFUSED  | '[7]'

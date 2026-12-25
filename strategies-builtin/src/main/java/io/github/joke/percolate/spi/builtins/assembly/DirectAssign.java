@@ -3,16 +3,13 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import java.util.List;
+import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 
-import static io.github.joke.percolate.spi.Port.byTypeOrDecline;
 import static io.github.joke.percolate.spi.Widening.hidesContainer;
 import static io.github.joke.percolate.spi.Widening.weight;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
@@ -31,13 +28,12 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.co
 public final class DirectAssign implements ExpansionStrategy {
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target();
-        if (copyCode(to.getType(), ctx).isPresent() || hidesContainer(demand, to, ctx)) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target();
+        if (copyCode(to.getType(), ctx).isPresent() || hidesContainer(goal, to, ctx)) {
             return Stream.empty();
         }
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L", inputs.single());
-        final var port = byTypeOrDecline("value", to);
-        return Stream.of(Offer.of(OperationSpec.of("assign", codegen, weight(demand, to, ctx), List.of(port), to)));
+        return Stream.of(Rule.of(
+                "assign", weight(goal, to, ctx), inputs -> CodeBlock.of("$L", inputs.single()), Premise.source(to)));
     }
 }

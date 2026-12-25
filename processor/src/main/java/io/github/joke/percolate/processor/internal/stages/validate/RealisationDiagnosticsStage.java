@@ -1,148 +1,116 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
-import io.github.joke.percolate.processor.internal.graph.MapperGraph;
-import io.github.joke.percolate.processor.internal.graph.Operation;
-import io.github.joke.percolate.processor.internal.graph.Refusal;
-import io.github.joke.percolate.processor.internal.graph.TargetLocation;
-import io.github.joke.percolate.processor.internal.graph.Value;
+import io.github.joke.percolate.processor.internal.graph.GoalNode;
+import io.github.joke.percolate.processor.internal.graph.MethodPlan;
+import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
-import static java.lang.String.format;
 import static java.util.function.Predicate.not;
-import static java.util.stream.Collectors.toUnmodifiableList;
 
-// Explains each return root without a plan (design D9 of change make-nullness-explicit). It searches all unreachable
-// routes of the root, also in child scopes, and reports the refusals of the nearest value that has one, each at its own
-// Subject. Two equal texts are one error.
-//
-// A fallback refusal counts only if there is no other one, and only at the location of the closest miss: a refused
-// self-call does not explain why a member has no producer. Without a refusal, the generic "no plan" error names the
-// closest miss.
-//
-// The errors are transient, because a later round (e.g. Lombok interop) can still realise the mapper. After a different
-// error nothing is reported here.
+// Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
+// if
+// there is no other one. The error is transient, because a later round can add members.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RealisationDiagnosticsStage implements Stage {
 
+    private final UnreachedGoals unreachedGoals;
+
     @Override
     public void run(final MapperContext ctx) {
-        final var plan = ctx.getPlan();
-        if (plan == null || ctx.hasErrors()) {
+        if (ctx.hasErrors()) {
             return;
         }
-        final var graph = plan.getGraph();
-        graph.returnRoots().filter(root -> !plan.reachable(root)).forEach(root -> report(ctx, graph, plan, root));
+        ctx.getPlans().stream().filter(plan -> !plan.getRoot().isReached()).forEach(plan -> report(ctx, plan));
     }
 
     @VisibleForTesting
-    void report(final MapperContext ctx, final MapperGraph graph, final ExtractedPlan plan, final Value root) {
-        final var miss = closestMiss(graph, plan, root);
-        final var refusals = nearestRefusals(unreachableFrom(graph, plan, root), miss);
-        if (refusals.isEmpty()) {
+    void report(final MapperContext ctx, final MethodPlan plan) {
+        undeclaredSource(plan)
+                .ifPresentOrElse(
+                        text -> ctx.report(error(Subjects.of(plan.getMethod().getMethod(), null, null), text)),
+                        () -> explain(ctx, plan));
+    }
+
+    // The return value has no source, because the method has not exactly one parameter that can be the implicit one.
+    @VisibleForTesting
+    Optional<String> undeclaredSource(final MethodPlan plan) {
+        final var goal = plan.getRoot().getGoal();
+        final var binding = plan.getBinding();
+        if (goal.source().isPresent() || binding.isBound() || binding.isStructural()) {
+            return Optional.empty();
+        }
+        return Optional.of(noSource(plan));
+    }
+
+    @VisibleForTesting
+    String noSource(final MethodPlan plan) {
+        final var names = plan.getInputs().parameterNames();
+        return names.isEmpty()
+                ? "the return value of " + plan.signature() + " has no source, because the method has no parameter"
+                : "the source of the return value of " + plan.signature()
+                        + " is not declared. Name one of its parameters (" + String.join(", ", names)
+                        + "), for example with @Map(source = \"" + names.get(0) + "\")";
+    }
+
+    @VisibleForTesting
+    void explain(final MapperContext ctx, final MethodPlan plan) {
+        final var root = Spot.root(plan.signature());
+        final var miss = unreachedGoals.closest(plan.getRoot(), root);
+        final var reasons = reasons(plan.getRoot(), root, miss);
+        if (reasons.isEmpty()) {
             ctx.report(error(none(), genericMessage(root, miss)));
-            return;
         }
-        final var reported = new LinkedHashSet<String>();
-        refusals.stream()
-                .filter(refusal -> reported.add(refusal.getMessage()))
-                .forEach(refusal -> ctx.report(error(refusal.getSubject(), refusal.getMessage())));
+        reasons.forEach((text, refusal) -> ctx.report(error(refusal.getSubject(), text)));
     }
 
     @VisibleForTesting
-    String genericMessage(final Value root, final Value miss) {
-        return format(
-                "no plan for %s: %s has no producer in the graph. Likely missing: a @Map-annotated method whose source produces %s",
-                label(root), label(miss), typeName(miss));
-    }
-
-    // The refusals of the first of the values that has one. A fallback is the second choice, and only at the place of
-    // the miss.
-    @VisibleForTesting
-    List<Refusal> nearestRefusals(final List<Value> values, final Value miss) {
-        return firstRefusals(values.stream(), not(Refusal::isFallback))
-                .or(() -> firstRefusals(
-                        values.stream().filter(value -> value.getLoc().isSamePlace(miss.getLoc())),
+    Map<String, Refusal> reasons(final GoalNode root, final Spot spot, final UnreachedGoals.Miss miss) {
+        final var unreached = unreachedGoals.below(root, spot);
+        return nearest(unreached.entrySet().stream(), not(Refusal::isFallback))
+                .or(() -> nearest(
+                        unreached.entrySet().stream().filter(entry -> entry.getValue()
+                                .getPath()
+                                .equals(miss.getSpot().getPath())),
                         Refusal::isFallback))
-                .orElseGet(List::of);
+                .orElseGet(Map::of);
     }
 
+    // The texts of the first goal that has one.
     @VisibleForTesting
-    Optional<List<Refusal>> firstRefusals(final Stream<Value> values, final Predicate<Refusal> selected) {
-        return values.map(value ->
-                        value.getInadmissible().stream().filter(selected).collect(toUnmodifiableList()))
-                .filter(not(List::isEmpty))
-                .findFirst();
-    }
-
-    // Every value without a plan that root needs on some route, nearest first.
-    @VisibleForTesting
-    List<Value> unreachableFrom(final MapperGraph graph, final ExtractedPlan plan, final Value root) {
-        final var found = new LinkedHashSet<Value>(Set.of(root));
-        final var pending = new ArrayDeque<Value>(found);
-        while (!pending.isEmpty()) {
-            graph.producersOf(pending.remove())
-                    .flatMap(graph::inputsOf)
-                    .filter(value -> !plan.reachable(value))
-                    .filter(found::add)
-                    .forEach(pending::add);
-        }
-        return List.copyOf(found);
-    }
-
-    // Descends the first unreachable port chain from value to the demand with no reachable producer. A cycle ends at
-    // the demand that it revisits.
-    @VisibleForTesting
-    Value closestMiss(final MapperGraph graph, final ExtractedPlan plan, final Value value) {
-        final var seen = new HashSet<Value>();
-        var miss = value;
-        var next = nextUnsatisfied(graph, plan, miss);
-        while (seen.add(miss) && next.isPresent()) {
-            miss = next.get();
-            next = nextUnsatisfied(graph, plan, miss);
-        }
-        return miss;
-    }
-
-    // The unsatisfied port feeding current's unreachable producer, or empty when current is the miss.
-    @VisibleForTesting
-    Optional<Value> nextUnsatisfied(final MapperGraph graph, final ExtractedPlan plan, final Value current) {
-        final var producer =
-                graph.producersOf(current).filter(op -> !plan.reachable(op)).findFirst();
-        return producer.isEmpty() ? Optional.empty() : firstUnsatisfiedPort(graph, plan, producer.get());
-    }
-
-    @VisibleForTesting
-    Optional<Value> firstUnsatisfiedPort(final MapperGraph graph, final ExtractedPlan plan, final Operation operation) {
-        return graph.portSourcesOf(operation)
-                .filter(source -> !plan.reachable(source))
+    Optional<Map<String, Refusal>> nearest(
+            final Stream<Map.Entry<GoalNode, Spot>> goals, final Predicate<Refusal> selected) {
+        return goals.map(entry -> texts(entry.getKey(), entry.getValue(), selected))
+                .filter(texts -> !texts.isEmpty())
                 .findFirst();
     }
 
     @VisibleForTesting
-    String label(final Value value) {
-        if (value.getLoc() instanceof TargetLocation) {
-            return "tgt[" + ((TargetLocation) value.getLoc()).getPath().declared() + "]";
-        }
-        return value.id();
+    Map<String, Refusal> texts(final GoalNode goal, final Spot spot, final Predicate<Refusal> selected) {
+        return goal.getRefusals().stream()
+                .filter(selected)
+                .flatMap(refusal -> refusal.getText().apply(spot).stream().map(text -> Map.entry(text, refusal)))
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
     }
 
     @VisibleForTesting
-    String typeName(final Value value) {
-        return value.getUse().getType().toString();
+    String genericMessage(final Spot root, final UnreachedGoals.Miss miss) {
+        return "no plan for " + root.label() + ": " + miss.getSpot().label()
+                + " has no producer in the graph. Likely missing: a @Map-annotated method whose source produces "
+                + miss.getGoal().getGoal().target().getType();
     }
 }

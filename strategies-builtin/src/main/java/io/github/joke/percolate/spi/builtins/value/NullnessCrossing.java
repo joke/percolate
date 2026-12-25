@@ -2,29 +2,29 @@ package io.github.joke.percolate.spi.builtins.value;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Place;
+import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static io.github.joke.percolate.spi.Offer.refusal;
-import static io.github.joke.percolate.spi.Port.argument;
-import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 
@@ -45,38 +45,35 @@ public final class NullnessCrossing implements ExpansionStrategy {
     static final String DEFAULT_VALUE_KEY = "defaultValue";
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.target().withNullness(NON_NULL);
-        final var defaultInput = demand.directive().flatMap(directive -> directive.input(DEFAULT_VALUE_KEY));
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+        final var target = goal.target().withNullness(NON_NULL);
+        final var defaultInput = goal.option(DEFAULT_VALUE_KEY);
         final var raw = defaultInput.flatMap(DirectiveInput::getValue);
         if (raw.isEmpty()) {
-            return contradiction(demand, ctx).stream();
+            return contradiction(goal, ctx).stream();
         }
         final var input = defaultInput.orElseThrow();
         final var coerced = coerce(raw.get(), target.getType());
         if (coerced.isEmpty()) {
-            return Stream.of(refusal(
+            return Stream.of(Refusal.of(
                     input.getSubject(), "cannot coerce '" + raw.get() + "' to " + ctx.simpleName(target.getType())));
         }
-        return coalesce(target, coerced.get(), input, ctx).map(Offer::of);
+        return coalesce(target, coerced.get(), input, ctx).map(Answer.class::cast);
     }
 
     // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness.
-    @VisibleForTesting
-    Optional<Offer> contradiction(final ProduceDemand demand, final ResolveCtx ctx) {
-        return demand.source().flatMap(source -> demand.declaredTarget()
-                .flatMap(target -> absence(demand, source, target, ctx)
-                        .or(() -> differentParts(source, demand.target(), target, ctx)))
-                .map(message -> refusal(none(), message)));
+    Optional<Answer> contradiction(final Goal goal, final ResolveCtx ctx) {
+        return goal.source()
+                .flatMap(source -> absence(goal, source, ctx).or(() -> differentParts(source, goal.target(), ctx)))
+                .map(text ->
+                        Refusal.at(place -> place.isDeclared() ? Optional.of(text.apply(place)) : Optional.empty()));
     }
 
-    @VisibleForTesting
-    Optional<String> absence(
-            final ProduceDemand demand, final TypeUse source, final String target, final ResolveCtx ctx) {
-        if (acceptsAbsence(demand.target(), ctx) || !source.canBeAbsent(ctx)) {
+    Optional<Function<Place, String>> absence(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
+        if (acceptsAbsence(goal.target(), ctx) || !source.canBeAbsent(ctx)) {
             return Optional.empty();
         }
-        return Optional.of(message(target, source.isNullable(), demand.isElement()));
+        return Optional.of(place -> message(place.description(), source.isNullable(), place.isElement()));
     }
 
     // An Optional and a Stream can be empty, so they accept each source.
@@ -94,16 +91,16 @@ public final class NullnessCrossing implements ExpansionStrategy {
     // The types are equal for Java, and only the nullness of a type argument is different. It is reported if no
     // element mapping and no method solves the difference.
     @VisibleForTesting
-    Optional<String> differentParts(
-            final TypeUse source, final TypeUse demanded, final String target, final ResolveCtx ctx) {
+    Optional<Function<Place, String>> differentParts(
+            final TypeUse source, final TypeUse demanded, final ResolveCtx ctx) {
         if (hasNoParts(source, demanded)
                 || !ctx.isAssignable(source.getType(), demanded.getType())
                 || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
             return Optional.empty();
         }
-        return Optional.of(
-                "the source of " + target + " has the type " + source.text() + ", but the target has the type "
-                        + demanded.text() + ". Declare the same nullness, or add a method that converts it");
+        return Optional.of(place -> "the source of " + place.description() + " has the type " + source.text()
+                + ", but the target has the type " + demanded.text()
+                + ". Declare the same nullness, or add a method that converts it");
     }
 
     @VisibleForTesting
@@ -125,30 +122,23 @@ public final class NullnessCrossing implements ExpansionStrategy {
     }
 
     // Both forms that can produce target: from a nullable value and from an Optional<T>.
-    @VisibleForTesting
-    Stream<OperationSpec> coalesce(
+    Stream<Rule> coalesce(
             final TypeUse target, final CodeBlock literal, final DirectiveInput defaultInput, final ResolveCtx ctx) {
-        final var specs = Stream.<OperationSpec>builder();
+        final var rules = Stream.<Rule>builder();
         if (ctx.isDeclared(target.getType())) {
-            specs.add(coalesceSpec(
-                    argument(target.withNullness(NULLABLE)),
-                    target,
+            rules.add(coalesceRule(
+                    target.withNullness(NULLABLE),
                     inputs -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, inputs.single(), literal),
                     defaultInput));
         }
         optionalOf(target, ctx)
-                .ifPresent(optional -> specs.add(coalesceSpec(
-                        argument(optional),
-                        target,
-                        inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal),
-                        defaultInput)));
-        return specs.build();
+                .ifPresent(optional -> rules.add(coalesceRule(
+                        optional, inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal), defaultInput)));
+        return rules.build();
     }
 
-    @VisibleForTesting
-    OperationSpec coalesceSpec(
-            final Port port, final TypeUse target, final OperationCodegen codegen, final DirectiveInput defaultInput) {
-        return OperationSpec.of("coalesce", codegen, NOOP, List.of(port), target)
+    Rule coalesceRule(final TypeUse argument, final OperationCodegen codegen, final DirectiveInput defaultInput) {
+        return Rule.of("coalesce", NOOP, codegen, Premise.member(ARGUMENT, argument))
                 .withConsumed(Set.of(defaultInput));
     }
 

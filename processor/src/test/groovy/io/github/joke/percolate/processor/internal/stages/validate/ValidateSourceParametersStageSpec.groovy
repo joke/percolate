@@ -266,10 +266,10 @@ class ValidateSourceParametersStageSpec extends Specification {
 
     private MethodDirectives directivesWithOverrides(
             final ResolvedMethod method, final List<ScopeInputOverride> overrides) {
-        new MethodDirectives(method, [], [:], overrides, [:])
+        new MethodDirectives(method, [], [:], overrides)
     }
 
     private MethodDirectives directives(final ResolvedMethod method, final Bind... binds) {
-        new MethodDirectives(method, binds as List, [:], [], [:])
+        new MethodDirectives(method, binds as List, [:], [])
     }
 }

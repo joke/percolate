@@ -3,8 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.BodyRenderContext;
 import io.github.joke.percolate.spi.IncomingValues;
-import io.github.joke.percolate.spi.ResolveCtx;
-import java.util.Map;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +19,6 @@ import lombok.RequiredArgsConstructor;
 final class BodyRenderContextImpl implements BodyRenderContext {
 
     private final IncomingValues incomingValues;
-    private final Map<String, TypeMirror> portTypes;
-    private final ResolveCtx resolveCtx;
     private final SourceVersion sourceVersion;
 
     @Override
@@ -48,20 +44,6 @@ final class BodyRenderContextImpl implements BodyRenderContext {
     @Override
     public String lambdaName(final TypeMirror type) {
         return incomingValues.lambdaName(type);
-    }
-
-    @Override
-    public TypeMirror portType(final String portName) {
-        final var type = portTypes.get(portName);
-        if (type == null) {
-            throw new IllegalStateException("No grounded type for port: " + portName);
-        }
-        return type;
-    }
-
-    @Override
-    public ResolveCtx resolveCtx() {
-        return resolveCtx;
     }
 
     @Override
