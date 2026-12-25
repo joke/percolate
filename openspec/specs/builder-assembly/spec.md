@@ -3,18 +3,17 @@
 ## Purpose
 
 This spec defines how percolate assembles a target through a **builder** rather than a constructor: the
-operation shape a builder strategy emits, the gate that decides whether it applies, the four conventions that
-ship as built-in strategies, the codegen those strategies render, and the ranked, priced preference that settles
-a target offering more than one of the shipped assembly forms — an all-args constructor, a builder, or the
+rule a builder strategy gives, the gate that decides whether it applies, the four conventions that ship as
+built-in strategies, the codegen those strategies render, and the ranked, priced preference that settles a
+target offering more than one of the shipped assembly forms — an all-args constructor, a builder, or the
 JavaBean setters the `setter-assembly` capability defines.
 
-The governing constraint is that the expansion engine learns nothing. A builder call is a single expression
-with N inputs — structurally identical to a constructor call — so builder support is expressed entirely as
-one n-ary `OperationSpec` per assembly, carrying one sub-target port per declared child. That single-operation
-shape is what makes totality enforceable: an unsatisfied port makes the plan partial, and partials dominate
-weight in the cost fold, so a declared mapping can never be silently optimised away. No builder-specific SPI
-type exists, which is why a company with an in-house convention ships its own strategy the same way the
-built-ins do.
+The governing constraint is that the engine learns nothing. A builder call is a single expression with N
+inputs — structurally identical to a constructor call — so builder support is expressed entirely as one n-ary
+`Rule` per assembly, carrying one `member` premise per declared child. That single-rule shape is what makes
+totality enforceable: an unsatisfied premise makes the plan partial, and partials dominate weight in the cost,
+so a declared mapping can never be silently optimised away. No builder-specific SPI type exists, which is why
+a company with an in-house convention ships its own strategy the same way the built-ins do.
 
 ## Requirements
 

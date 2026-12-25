@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how a directive's **inputs** (every written annotation member beyond the source path) are declared by the author, consumed by a strategy, and validated: a strategy that reads an input to produce its `OperationSpec` stamps that input **instance** consumed, and the processor diagnoses, as a generic `declared − consumed` difference over inputs, any declared input the winning plan never consumed — knowing no key, annotation or feature by name.
+Defines how a directive's **inputs** (every written annotation member beyond the source path) are declared by the author, consumed by a strategy, and validated: a strategy that reads an input to give its `Rule` stamps that input **instance** consumed, and the processor diagnoses, as a generic `declared − consumed` difference over inputs, any declared input the selected plan never consumed — knowing no key, annotation or feature by name.
 
 ## Requirements
 

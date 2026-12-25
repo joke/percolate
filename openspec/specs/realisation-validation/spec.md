@@ -2,9 +2,7 @@
 
 ## Purpose
 
-This spec defines the post-expansion validation stage that emits diagnostics for demands that did not satisfy. `RealisationDiagnosticsStage` walks unsatisfied demands — a `Value` with no reachable (finite-cost) producer, or an `Operation` naming its unsatisfied ports — and produces user-facing error messages with closest-miss information. It is also the single renderer for **refusals**: where a strategy, a bound or a constraint recorded a reason on the demanded `Value`, that reason is rendered at the deepest miss in place of the generic no-producer line.
-
-The validation model is **demand-driven, not topology-driven**: the engine derives, via the plan-extraction minimum-cost fold, which Values and Operations are reachable (finite cost). The validation stage's job is to translate the unsatisfied demands into actionable diagnostics — closest-miss is the deepest unsatisfied port chain — not to re-derive realisability from edge inspection.
+This spec defines the validation stage that reports the goals without a solution. `RealisationDiagnosticsStage` follows the unreached goals from the root of each method and reports the nearest reason: a refusal of a strategy or of the engine, or else the missing conversion.
 
 ## Requirements
 

@@ -2,13 +2,7 @@
 
 ## Purpose
 
-This spec defines cheapest-plan selection over the bipartite `Value`/`Operation` graph: the bottom-up
-cost calculation (minimum over a Value's producers, weight plus the sum over an Operation's ports),
-totality dominance (a total producer always beats a partial one, before cost), the report of equal
-costs as an ambiguity, recursion through scope-owning Operations into their child plans, and the read-only
-single-producer plan view that code generation consumes. It replaces the former `PlanView` selection
-requirements and the Dijkstra cost oracle: extraction never walks losing producers, so no pruning
-pass is required.
+This spec defines the selection of the cheapest rule of each goal: the cost of a rule and of a goal, totality dominance (a total rule always beats a partial one, before cost), the report of equal costs as an ambiguity, and the read-only method plan that code generation consumes.
 
 ## Requirements
 

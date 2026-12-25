@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `@Map constant` member and the `ConstantValue` built-in strategy that turns a directive's literal string into a typed, sourceless target value. A constant declares that the target is produced from a fixed literal with no source path and no parameter binding. Coercion from the raw string to a JDK scalar type is strict and lossless; an out-of-scope or uncoercible value makes the strategy **refuse** the demand — carrying the `constant` input's `Subject` so the written literal is underlined — and the realisation renderer surfaces that reason, with no core stage owning the coercion decision. Constant values are non-null by construction.
+Defines the `@Map constant` member and the `ConstantValue` built-in strategy that turns a directive's literal string into a typed, sourceless target value. A constant declares that the target is produced from a fixed literal with no source path and no parameter binding. Coercion from the raw string to a JDK scalar type is strict and lossless; an out-of-scope or uncoercible value makes the strategy **refuse** the goal — carrying the `constant` input's `Subject` so the written literal is underlined — and the realisation renderer surfaces that reason, with no core stage owning the coercion decision. Constant values are non-null by construction.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the type-variable port mechanic and the engine's grounding-by-match: an `OperationSpec` port may carry a type variable (e.g. `F<A>`), which the engine grounds by **unifying** the port against an in-scope concrete source, substituting the variable across the spec's output and child scope, and instantiating concretely — one instantiation per matching source, the rest cost-pruned. An abstract type never enters the work-list. Element mapping (`map`/`flatMap`/`mapPresence`) is expressed in this model as a generic functor lift over each container's own intermediate, so collection and reactive paradigms ride the identical mechanic with no engine change, and the engine invents no bridge no strategy declared.
+This capability described ports with type variables. The SPI has no type variables: a strategy writes concrete types, because it knows the source of its goal (see `conversion-goals`).
 
 ## Requirements
 

@@ -2,11 +2,7 @@
 
 ## Purpose
 
-This spec defines the expansion engine that resolves a mapper's abstract methods into a fully realised bipartite graph of `Value` and `Operation` vertices. Expansion **self-seeds** one return-root demand per abstract method into an **empty** graph (parameter `Value`s are materialised lazily on first reference, goal specs are read per scope) and runs a **demand work-list** over unsatisfied Values, proceeding target-to-source: each demand asks `ExpansionStrategy` matches for the Operations that could produce it, and each emitted Operation fans out a fresh demand per port.
-
-Satisfaction is **not** computed during expansion — expansion over-emits candidate Operations and drains the work-list. Whether a demand is producible is derived later by the plan-extraction minimum-cost fold: a vertex is reachable iff its cost is finite, with base cases at parameter roots and zero-port Operations (constants). There are no groups, no `GroupOutcome` records, and no cross-group layer.
-
-All expansion-time mutation flows through a single `Applier` interpreting `AddValue`/`AddOperation` deltas; each delta is applied immediately and each demanded Value is expanded at most once (a visited set). Candidate search is scope-confined (a method scope, or an Operation's child scope), so sibling-derived Values cannot leak as candidates; graph cycles are well-founded under the extraction cost fold's cycle guard (a Value is never reachable through its own cycle) and are harmless-but-never-chosen during extraction.
+This spec defines what the engine does with a mapper's abstract methods. The relation between goals, rules and premises is defined in `conversion-goals`.
 
 ## Requirements
 
@@ -351,13 +347,6 @@ path names its root, a second same-typed parameter introduces no ambiguity in so
 #### Scenario: Two parameters of different types each root their own directives
 
 - **WHEN** a mapper declares
-
-  ```java
-  @Map(target = "customerName", source = "customer.name")
-  @Map(target = "street",       source = "address.street")
-  OrderView map(Customer customer, Address address);
-  ```
-
 - **THEN** `customerName` descends from the `customer` parameter root and `street` from the `address`
   parameter root
 - **AND** the generated body is `new OrderView(customer.getName(), address.getStreet())`
@@ -365,25 +354,11 @@ path names its root, a second same-typed parameter introduces no ambiguity in so
 #### Scenario: Two parameters of the same type are legal
 
 - **WHEN** a mapper declares
-
-  ```java
-  @Map(target = "oldName", source = "before.name")
-  @Map(target = "newName", source = "after.name")
-  Diff compare(Person before, Person after);
-  ```
-
 - **THEN** the mapper compiles and each target descends from the parameter its source path names
 
 #### Scenario: One sub-target draws from two parameter roots
 
 - **WHEN** a mapper declares
-
-  ```java
-  @Map(target = "summary.customerName", source = "customer.name")
-  @Map(target = "summary.street",       source = "address.street")
-  OrderView map(Customer customer, Address address);
-  ```
-
 - **THEN** the `summary` sub-target is assembled from both parameter roots
 - **AND** the generated body is `new OrderView(new Summary(customer.getName(), address.getStreet()))`
 

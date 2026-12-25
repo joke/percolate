@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the debug-graph dump stages and the deterministic DOT renderer that serialize a `MapperGraph` (and its views) to DOT files for debugging and visualization purposes. Output is off by default (gated on `ProcessorOptions.debugGraphs`) and is written one file per scope per view.
+This spec defines the debug views of the goals and rules of each mapper method, written as DOT files. Output is off by default (gated on `ProcessorOptions.debugGraphs`) and is written one file per method per view.
 
 ## Requirements
 

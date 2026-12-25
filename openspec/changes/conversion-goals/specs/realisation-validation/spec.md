@@ -23,3 +23,40 @@ If the return value of a method has no plan, the processor SHALL report one erro
 ### Requirement: Closest-miss is the deepest unsatisfied port chain
 **Reason**: It describes a walk over values with locations.
 **Migration**: See "The error names the nearest reason".
+
+## MODIFIED Requirements
+
+### Requirement: The realisation renderer is the single renderer for refusals
+
+The realisation renderer SHALL be the only component that turns recorded refusals into diagnostics. For an
+unreachable return value, it SHALL report the refusals of the selected goal **instead of** its generic "no
+producer" message, each positioned at the refusal's own `Subject`. When no refusal is selected, the generic message
+SHALL be reported unchanged.
+
+The renderer SHALL treat a refusal as opaque text, a position, and the declaration of whether it is a fallback. The
+component that records the refusal makes this declaration. The renderer SHALL NOT inspect, classify, or special-case a
+refusal by its origin.
+
+#### Scenario: Refusals replace the generic message at the miss
+- **WHEN** the deepest miss for an unreachable return root carries two refusals
+- **THEN** both are reported, each at its own subject, and the generic "no plan for …" message is not reported for that root
+
+#### Scenario: A miss with no refusal keeps the generic message
+- **WHEN** no unreachable value of the method carries a refusal that can be selected
+- **THEN** the generic message naming the miss and its type is reported unchanged
+
+#### Scenario: An intermediate has the refusal of its demand
+- **WHEN** a `List<B>` demand carries a refusal, and the deepest miss is its intermediate `Stream<B>` without a refusal
+- **THEN** the refusal of the `List<B>` demand is reported
+
+#### Scenario: A refusal at a different location does not explain the miss
+- **WHEN** the return value carries only a fallback refusal, and the deepest miss is its member `name` without a refusal
+- **THEN** the generic message names `name`
+
+#### Scenario: The renderer does not classify refusals
+- **WHEN** the renderer processes a refusal
+- **THEN** it reads only the message, the subject and the fallback declaration, branching on neither the producing strategy nor the refusal's cause
+
+#### Scenario: Refusals off the miss chain are not rendered
+- **WHEN** a reachable goal carries a refusal
+- **THEN** no diagnostic is produced for it
