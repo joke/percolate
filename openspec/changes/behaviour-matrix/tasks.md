@@ -21,8 +21,8 @@ Load the skills `conventions:groovy-coding-conventions`, `conventions:spock-codi
 
 - [x] 3.1 Add the spec for the place, as the product of pairs and places (requirement "The place of a conversion has no effect"). Use at least these pairs: `Integer` to `Long`, `Instant` to `ZonedDateTime`, `A` to `C` with a method, `List<A>` to `List<C>`, and an enum to an enum. Verify that a pair that a place cannot hold is not in the product.
 - [x] 3.2 Add the spec for growth: two container methods, two numeric methods, two date methods, one bean method with a list method and a set method, and a `@Nullable` method beside its non-null twin. Verify each expected outcome against a mapper that has only the one method.
-- [ ] 3.3 Add the spec for declarations: exchanged properties, a changed copy, `a` together with `a.x`, a path into a sequence, and `@MapEnum` with an unknown constant. Verify that the spec passes with the present outcomes.
-- [ ] 3.4 Verify that no row contains a random value, the present time or the time zone of the computer.
+- [x] 3.3 Add the spec for declarations: exchanged properties, a changed copy, `a` together with `a.x`, a path into a sequence, and `@MapEnum` with an unknown constant. Verify that the spec passes with the present outcomes.
+- [x] 3.4 Verify that no row contains a random value, the present time or the time zone of the computer.
 
 ## 4. The rule for end-to-end tests
 
