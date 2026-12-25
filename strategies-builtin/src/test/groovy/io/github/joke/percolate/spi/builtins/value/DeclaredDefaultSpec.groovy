@@ -70,6 +70,31 @@ class DeclaredDefaultSpec extends Specification {
         ].combinations()
     }
 
+    // The default is a literal for the source, and the target type has a literal of its own too. Both routes have the
+    // same steps, so the default has to run first.
+    def 'the default of a member behind an accessor runs before the method that converts it to #type'() {
+        when:
+        Compilation compilation = compile('marked',
+                '@Map(target = "a", source = "s.v", defaultValue = "5")',
+                'View t(Source s);',
+                "default ${type} num(String text) { return ${result}; }",
+                'interface Source { @Nullable String getV(); }',
+                'class Money {}',
+                "class View { public View(${type} a) {} }")
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        generated(compilation).contains('return new M.View(this.num(Objects.requireNonNullElse(s.getV(), "5")));')
+
+        where:
+        type      | result
+        'Integer' | '1'
+        'Money'   | 'new Money()'
+    }
+
     def 'a #direction with a format takes the default of the text in #marking code'() {
         when:
         Compilation compilation = compile(marking,

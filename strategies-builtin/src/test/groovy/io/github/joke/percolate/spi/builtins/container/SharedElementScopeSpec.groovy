@@ -59,7 +59,7 @@ class SharedElementScopeSpec extends Specification {
     // The self-call on a new list around the element is endless only for the target that reads the whole parameter.
     def 'the self-call rule refuses the call for the element of #whole, which reads the whole parameter, and not for #part'() {
         when:
-        def graphs = elementGraphs(
+        Compilation compilation = compile(
                 'default View convert(A a) { return new View(List.of(), List.of()); }',
                 "@Map(target = \"${whole}\", source = \"all\")",
                 "@Map(target = \"${part}\", source = \"box.items\")",
@@ -69,10 +69,10 @@ class SharedElementScopeSpec extends Specification {
         0 * _
 
         expect:
-        verifyAll {
-            graphs.any { it.contains("elem[$whole]") && it.contains('"convert(…) (') }
-            !graphs.any { it.contains("elem[$whole]") && it.contains('"map(…) (') }
-            graphs.any { it.contains("elem[$part]") && it.contains('"map(…) (') }
+        compilation.errors().empty
+        verifyAll(compilation.generatedSourceFile('examples.MImpl').get().getCharContent(true).toString()) {
+            contains(" $whole = all.stream().map(a -> this.convert(a))")
+            contains(" $part = List.of(this.map(items, box));")
         }
 
         where:
@@ -115,10 +115,6 @@ class SharedElementScopeSpec extends Specification {
     private static int operations(final String method, final List<String> options = [], final String mark = NULL_MARKED) {
         graphs(options, mapper(mark, 'default Integer conv(String text) { return 1; }', method))
                 *.count('shape="box"').sum() as int
-    }
-
-    private static List<String> elementGraphs(final String... members) {
-        graphs([], mapper(members)).findAll { it.contains('::elem[') }
     }
 
     // The debug output of the complete graph, one text for each scope.
