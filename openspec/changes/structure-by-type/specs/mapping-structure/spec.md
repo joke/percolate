@@ -36,7 +36,7 @@ If source and target have the same type, including the nullness at each depth, p
 
 ### Requirement: A method for exactly this pair is called
 
-If a method of the mapper or of a used type takes the type of the source and returns the type of the target, including the nullness, percolate SHALL call it.
+If a method of the mapper or of a used type takes the type of the source and returns the type of the target, including the nullness, percolate SHALL call it. More than one such method SHALL be an ambiguity, also if percolate generates one of them. A method SHALL NOT be a candidate for its own complete source.
 
 #### Scenario: A method for two lists
 - **WHEN** a mapper has `List<C> all(List<A> a)` and `C one(A a)`, and a `List<A>` feeds a `List<C>`
@@ -49,6 +49,14 @@ If a method of the mapper or of a used type takes the type of the source and ret
 #### Scenario: A method with a different nullness
 - **WHEN** a mapper has `C one(A a)`, and a `@Nullable A` feeds a `@Nullable C`
 - **THEN** a `null` source gives `null`, and `one` is called only for a present value
+
+#### Scenario: A nullable method beside its non-null twin
+- **WHEN** a mapper declares `C one(A a)` with a `@Map`, and `@Nullable C maybe(@Nullable A a)` without one
+- **THEN** `maybe` calls `one` for a present value and gives `null` for `null`
+
+#### Scenario: Two methods for one pair
+- **WHEN** a mapper has `default C c(A a)` and the generated method `C one(A a)`, and a `List<A>` feeds a `List<C>`
+- **THEN** the compilation fails with an ambiguity that names both methods
 
 ### Requirement: Absence is decided before the value
 

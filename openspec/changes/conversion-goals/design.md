@@ -90,7 +90,7 @@ The behaviour matrix and the integration tests cover the complete pipeline.
 ### D8. The proof that the behaviour stays
 
 1. No integration spec changes, except the expectations that name a location in a dump, and one fixture with a missing accessor. These are the three failures of the prototype.
-2. The behaviour matrix changes only in the rows for `@Map` between equal types.
+2. The behaviour matrix changes only in the three rows for `@Map` between equal types. All other rows keep their present outcome, also if it is a known difference. `structure-by-type` and later changes correct them.
 3. A temporary comparison: a script compiles a fixed set of small mappers with the old jars and with the new jars, and compares the generated code. The review has such mappers. The script does not become a part of the repository.
 
 ## Risks / Trade-offs

@@ -50,6 +50,8 @@ flowchart TD
 
 "Same type" and "exactly" include the nullness at each depth. "Container" is a sequence or a presence type (`Optional`, `Mono`). A value that can be absent is a `@Nullable` value or a presence type.
 
+Two methods for exactly the same pair are an ambiguity, also if percolate generates one of them. Today the cost hides this in some places: a `@Nullable` method selects the default method, and a list method with the same methods reports the ambiguity.
+
 ### D2. No depth
 
 The review proposed to flatten if the source is nested deeper, and to wrap if the target is nested deeper. With that rule, `List<List<A>>` to `List<C>` gives `[C1, C2, C3]`, and `[C1, C2]` after a method `C first(List<A>)` is added. We measured this with the prototype. The recursion of case 6 has no such change: without the method the mapping is refused, and with the method it calls the method for each inner list.
@@ -70,7 +72,7 @@ A separate algorithm that selects over all methods, as the review proposed, is t
 
 ### D5. Defaults
 
-`target = default(convert(source))`: the present value takes the same route with and without a default. The literal is a value of the target type. If the target type has no literal, percolate converts the text with a method of the author, as a separate goal from `String` to the target type.
+`target = default(convert(source))`: the present value takes the same route with and without a default. The literal is a value of the target type. If the target type has no literal, the text is a separate goal from `String` to the target type, with the options of the binding. A default of `01.01.20` with the format `dd.MM.yy` thus gives a `LocalDate`, and a method of the author can create a type of its own.
 
 The fact "below a default" in the key of a goal (`conversion-goals`, D2) is then not necessary.
 
