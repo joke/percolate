@@ -32,5 +32,5 @@ Load the skills `conventions:groovy-coding-conventions`, `conventions:spock-codi
 
 - [x] 5.1 Measure the time of `./gradlew :strategies-builtin:integrationTest --rerun --no-configuration-cache --no-build-cache` before and after this change, and record both numbers in design.md. Stop and ask if the difference is more than one minute.
 - [x] 5.2 Record the number of rows and of known differences for each spec in design.md. Verify the numbers against the test report.
-- [ ] 5.3 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 5.4 Commit with `/commit-commands:commit`, signed off, as `test`.
+- [x] 5.3 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 5.4 Commit with `/commit-commands:commit`, signed off, as `test`.
