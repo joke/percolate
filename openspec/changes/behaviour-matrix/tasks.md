@@ -26,7 +26,7 @@ Load the skills `conventions:groovy-coding-conventions`, `conventions:spock-codi
 
 ## 4. The rule for end-to-end tests
 
-- [ ] 4.1 Correct the Purpose paragraph of `openspec/specs/e2e-test-architecture/spec.md` by hand, because a delta cannot change it. It must name the behaviour matrix as the second kind of end-to-end test. Verify with `openspec validate behaviour-matrix`. Its two warnings about long requirements come from text that existed before.
+- [x] 4.1 Correct the Purpose paragraph of `openspec/specs/e2e-test-architecture/spec.md` by hand, because a delta cannot change it. It must name the behaviour matrix as the second kind of end-to-end test. Verify with `openspec validate behaviour-matrix`. Its two warnings about long requirements come from text that existed before.
 
 ## 5. Full verification
 
