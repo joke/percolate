@@ -1,0 +1,115 @@
+# behaviour-matrix Specification
+
+## Purpose
+
+Fixes the observable behaviour of generated mappers with small mappers that are compiled and run, so that a change of the engine or of the strategies shows each difference in behaviour. It also keeps an exact list of the known differences between the present and the intended behaviour.
+
+## Requirements
+
+### Requirement: Each row is compiled and run
+
+The matrix SHALL compile the mapper of each row with the real processor and the built-in strategies. If the mapper compiles, the matrix SHALL run it and compare the returned value. A row SHALL NOT compare generated source text or the text of a diagnostic.
+
+#### Scenario: A mapper that compiles
+- **WHEN** a row maps a `List<A>` with the elements 1 and 2 to a `List<C>`
+- **THEN** the outcome of the row is the returned list, with one converted element for each source element
+
+#### Scenario: A mapper that percolate refuses
+- **WHEN** a row maps a `List<A>` to a single `C`, and no method of the mapper takes the list
+- **THEN** the outcome of the row is "refused"
+
+### Requirement: Failures of different kinds are different outcomes
+
+The matrix SHALL give a different outcome for a mapper that percolate refuses, for generated code that does not compile, for an internal failure of the processor, and for generated code that throws. An error in the row itself SHALL fail the test and SHALL NOT count as an outcome.
+
+#### Scenario: Generated code does not compile
+- **WHEN** percolate reports no error, but javac reports an error in the generated class
+- **THEN** the outcome is "invalid code" and not "refused"
+
+#### Scenario: The processor fails internally
+- **WHEN** percolate reports that the code generation failed
+- **THEN** the outcome is "crash" and not "refused"
+
+#### Scenario: A spelling error in a row
+- **WHEN** a type in the source text of a row does not exist
+- **THEN** the test fails and shows the error of javac, also if the row expects "refused"
+
+### Requirement: A row states the intended behaviour
+
+The expected outcome of a row SHALL be the intended behaviour. If the present outcome is different, the row SHALL also state the present outcome. The test SHALL fail if the outcome is not the present outcome of such a row, or not the expected outcome of any other row.
+
+#### Scenario: A known difference stays
+- **WHEN** a row expects "refused", states the present outcome `[C1, C2, C3]`, and the mapper returns `[C1, C2, C3]`
+- **THEN** the test passes, and its name shows that this is a known difference
+
+#### Scenario: A known difference is corrected
+- **WHEN** the mapper of that row is refused after a change
+- **THEN** the test fails until the author removes the present outcome from the row
+
+#### Scenario: A known difference changes into a different wrong result
+- **WHEN** the mapper of that row returns `[C1]` after a change
+- **THEN** the test fails
+
+### Requirement: The matrix covers the structure of a mapping
+
+The matrix SHALL contain rows for equal nesting, a deeper source, a deeper target, one value to a container, a container to one value, and combinations of `Optional` with a sequence. For each case in which a method of the mapper can take over a part of the mapping, it SHALL contain the row with this method and the row without it.
+
+#### Scenario: A helper method for a different property
+- **WHEN** a mapper has `C c(A)`, and `C join(List<A>)` is added
+- **THEN** a row expects that `List<A>` to `List<C>` still gives one element for each source element
+
+#### Scenario: A deeper source
+- **WHEN** a `List<List<A>>` feeds a `List<C>`, and only `C c(A)` exists
+- **THEN** a row expects "refused"
+
+#### Scenario: A deeper target
+- **WHEN** a `List<A>` with the elements 1 and 2 feeds a `List<List<C>>`
+- **THEN** a row expects `[[C1], [C2]]`
+
+### Requirement: The matrix covers absence
+
+The matrix SHALL contain rows for a source that can be `null` or an empty `Optional`, with a target that accepts absence, with a target that does not, and with a `defaultValue`. It SHALL run them with a present value, and with an absent value where the mapper compiles.
+
+#### Scenario: A nested list that can be null
+- **WHEN** a `@Nullable List<List<A>>` feeds a `List<List<C>>` that is not `@Nullable`
+- **THEN** a row expects "refused", and no row accepts a result that lost the nesting
+
+#### Scenario: A default and a value that is present
+- **WHEN** a mapping has a `defaultValue` and a two-digit year in its `format`, and the source is 1950-06-07
+- **THEN** a row expects 1950-06-07
+
+### Requirement: The place of a conversion has no effect
+
+The matrix SHALL run each selected pair of types as a return value, a constructor property, a setter property, a nested property, an element of a list and the content of an `Optional`. It SHALL expect the same converted value at each place that can hold the pair.
+
+#### Scenario: One pair at each place
+- **WHEN** the pair `Integer` to `Long` is run at each place with the value 1
+- **THEN** each row expects the value 1
+
+### Requirement: Methods that compile alone compile together
+
+The matrix SHALL contain mappers with more than one generated method. The expected outcome of a method SHALL be the same as in a mapper that contains only this method.
+
+#### Scenario: Two container methods
+- **WHEN** a mapper declares `List<Long> a(Set<Integer>)` and `Set<Long> b(List<Integer>)`
+- **THEN** a row expects that both methods convert their elements
+
+### Requirement: Each declaration has an effect or is an error
+
+The matrix SHALL contain rows for `@Map` declarations that compete with a simpler route. The expected outcome SHALL show the effect of the declaration, or SHALL be "refused".
+
+#### Scenario: Two properties are exchanged
+- **WHEN** a mapper from `A` to `A` declares `x` from `a.y` and `y` from `a.x`
+- **THEN** a row expects an object with exchanged values, and not the source object
+
+#### Scenario: A target and a part of it are both declared
+- **WHEN** a mapper declares a source for `a` and a source for `a.x`
+- **THEN** a row expects "refused"
+
+### Requirement: The matrix is independent of the implementation
+
+A row SHALL use only the annotations of percolate and the generated class. The matrix and its runner SHALL NOT use a type of the engine or of the strategy SPI, except the processor class that the runner starts. The rows SHALL be fixed examples, and no value SHALL be random.
+
+#### Scenario: The engine is replaced
+- **WHEN** a later change replaces the engine and the strategy SPI
+- **THEN** the matrix compiles without a change, and only the present outcomes of known differences can change
