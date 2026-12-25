@@ -77,6 +77,7 @@ The name of each iteration contains the case, the expected outcome and the prese
 - An error counts as "refused" only if the processor reported it. An error of javac in a source of the row fails the test.
 - The text of a value is stable: an array and a stream are written as a list, and a `Set` is sorted.
 - `MapperRunner` names no strategy, so `test-foundation` stays independent of the strategy modules.
+- To recognise an error in the row, the runner first compiles the sources without the processor. javac hides some of its errors once a processor reports one, so the diagnostics of one compilation are not enough.
 
 ### D4. The tables are in `strategies-builtin`
 
@@ -116,6 +117,21 @@ Measured on 2026-12-25 with `c4a9f1b7`. Each mapper has `C c(A)`. The sources ar
 | `@Nullable Integer` | `@Nullable Optional<Long>` | | `Optional[1]` | refused |
 | `int` | `Number` | | `1` | refused |
 | `String` | `Object` | `int length(String)` | the string | its length |
+
+## Measured
+
+Measured on 2026-12-25. Time of `./gradlew :strategies-builtin:integrationTest --rerun --no-configuration-cache --no-build-cache` on a warm Gradle daemon, two runs each: 27 s and 26 s without the matrix, 39 s and 34 s with it. The difference is about 10 s.
+
+| Spec | Rows | Known differences |
+|---|---|---|
+| `StructureMatrixSpec` | 60 | 18 |
+| `AbsenceMatrixSpec` | 65 | 6 |
+| `PlaceMatrixSpec` | 34 | 3 |
+| `GrowthMatrixSpec` | 17 | 7 |
+| `DeclarationMatrixSpec` | 9 | 7 |
+| Total | 185 | 41 |
+
+`MapperRunnerSpec` tests the runner and is not a part of the table.
 
 ## Risks / Trade-offs
 
