@@ -1,0 +1,107 @@
+package io.github.joke.percolate.processor.test
+
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.processor.internal.graph.Binding
+import io.github.joke.percolate.processor.internal.graph.GoalKey
+import io.github.joke.percolate.processor.internal.graph.GoalNode
+import io.github.joke.percolate.processor.internal.graph.Input
+import io.github.joke.percolate.processor.internal.graph.MethodInputs
+import io.github.joke.percolate.processor.internal.graph.MethodPlan
+import io.github.joke.percolate.processor.internal.graph.Operand
+import io.github.joke.percolate.processor.internal.graph.RuleNode
+import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.TypeUse
+
+/**
+ * Small builders for the values of the search: types, goals, rules and their nodes. All of them are real values, so a
+ * spec mocks only the collaborators that it talks to.
+ */
+class Graphs {
+
+    static final OperationCodegen CODE = { values -> CodeBlock.of('code') } as OperationCodegen
+
+    static class FirstStrategy implements ExpansionStrategy {}
+
+    static class SecondStrategy implements ExpansionStrategy {}
+
+    static TypeUse type(final String name, final Object... arguments) {
+        FakeType.use(FakeType.declared(name, arguments*.type as javax.lang.model.type.TypeMirror[]))
+    }
+
+    static TypeUse nullable(final String name) {
+        type(name).withNullness(Nullability.NULLABLE)
+    }
+
+    static Binding binding(final Map values = [:]) {
+        new Binding(values.options ?: [], values.members ?: [:], values.path ?: [], values.bound ?: false)
+    }
+
+    static Input input(final String parameter, final TypeUse type, final boolean ambient = false) {
+        new Input(parameter, parameter, type, ambient)
+    }
+
+    static MethodInputs inputs(final Input... inputs) {
+        new MethodInputs(inputs.toList())
+    }
+
+    static GoalKey key(final Map values = [:]) {
+        GoalKey.builder()
+                .source(Optional.ofNullable(values.source as TypeUse))
+                .path(values.path ?: [])
+                .target((values.target ?: type('Target')) as TypeUse)
+                .binding((values.binding ?: Binding.NONE) as Binding)
+                .inputs((values.inputs ?: inputs()) as MethodInputs)
+                .element(values.element ?: false)
+                .argument(values.argument ?: false)
+                .caller(Optional.ofNullable(values.caller))
+                .ceiling((values.ceiling ?: 1) as int)
+                .build()
+    }
+
+    static GoalNode node(final Map values = [:]) {
+        new GoalNode((values.number ?: 0) as int, key(values))
+    }
+
+    static Rule rule(final String label, final int weight = 1, final Premise... premises) {
+        Rule.of(label, weight, CODE, premises)
+    }
+
+    static Rule rule(final String label) {
+        rule(label, 1)
+    }
+
+    static MethodCandidate call(final def method, final Receiver receiver = ThisReceiver.INSTANCE) {
+        new MethodCandidate(FakeElements.resolved(method), receiver)
+    }
+
+    /** Adds a rule to {@code goal}; each entry of {@code needed} is the goal of one premise, or {@code null}. */
+    static RuleNode land(
+            final GoalNode goal,
+            final Rule rule,
+            final List<GoalNode> needed = [],
+            final Class<? extends ExpansionStrategy> strategy = FirstStrategy) {
+        def operands = []
+        rule.premises.eachWithIndex { premise, index ->
+            operands << new Operand(premise, Optional.ofNullable(needed[index]))
+        }
+        def landed = new RuleNode(goal, strategy, rule, operands)
+        goal.rules.add(landed)
+        landed.needs().forEach { it.users.add(landed) }
+        landed
+    }
+
+    static MethodPlan plan(final def method, final GoalNode root, final Map values = [:]) {
+        new MethodPlan(
+                FakeElements.resolved(method),
+                (values.binding ?: Binding.NONE) as Binding,
+                (values.inputs ?: inputs()) as MethodInputs,
+                root)
+    }
+}

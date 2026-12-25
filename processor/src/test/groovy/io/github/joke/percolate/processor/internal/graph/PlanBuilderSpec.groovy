@@ -1,0 +1,211 @@
+package io.github.joke.percolate.processor.internal.graph
+
+import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.Premise
+import spock.lang.Specification
+import spock.lang.Subject
+import spock.lang.Tag
+
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.Graphs.binding
+import static io.github.joke.percolate.processor.test.Graphs.input
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.land
+import static io.github.joke.percolate.processor.test.Graphs.node
+import static io.github.joke.percolate.processor.test.Graphs.plan
+import static io.github.joke.percolate.processor.test.Graphs.rule
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/**
+ * The values of one method, put into its cheapest derivation.
+ */
+@Tag('unit')
+class PlanBuilderSpec extends Specification {
+
+    @Subject
+    PlanBuilder builder = new PlanBuilder()
+
+    Expr person = new Expr(type('Person'), 'person', Optional.empty())
+
+    PlanBuilder.Scope scope(final Expr source = person, final String name = '', final Map values = [person: person]) {
+        new PlanBuilder.Scope(source, name, values, new IdentityHashMap<>())
+    }
+
+    static void settle(final GoalNode goal, final Premise[] premises = [], final List<GoalNode> needed = []) {
+        goal.settle(land(goal, rule('r', 1, premises), needed))
+    }
+
+    def 'the only mapped parameter is the source of the root'() {
+        def root = node(source: type('Person'))
+        settle(root, [Premise.from(type('Person'))] as Premise[])
+        def parameters = inputs(input('person', type('Person')))
+
+        when:
+        def value = builder.build(plan(method('map', null), root, [inputs: parameters]))
+
+        then:
+        0 * _
+
+        expect:
+        value.step.get().operands*.name == ['person']
+        value.name == ''
+    }
+
+    def 'a declared source wins over the only parameter'() {
+        def root = node(source: type('Other'))
+        settle(root, [Premise.source(type('Other'))] as Premise[])
+        def parameters = inputs(input('person', type('Person')), input('other', type('Other'), true))
+
+        expect:
+        builder.build(plan(method('map', null), root, [inputs: parameters, binding: binding(path: ['other'])]))
+                .step.get().operands*.name == ['other']
+    }
+
+    def 'a named premise takes the ambient input of that name'() {
+        def locale = input('locale', type('Locale'), true)
+        def root = node(inputs: inputs(locale))
+        def premise = Premise.named('language', type('Locale'), 'locale')
+        def value = new Expr(type('Locale'), 'locale', Optional.empty())
+
+        expect:
+        builder.given(root, premise, scope(null, '', [locale: value])).is(value)
+        builder.given(root, Premise.source(type('Person')), scope()).is(person)
+    }
+
+    def 'an operand with a goal is built, and a member gets its own scope'() {
+        def needed = node(number: 1)
+        settle(needed)
+        def root = node(binding: binding(members: [name: binding()]))
+
+        when:
+        def plain = builder.operand(root, new Operand(Premise.from(type('A')), Optional.of(needed)), scope())
+        def member = builder.operand(root, new Operand(Premise.member('name', type('A')), Optional.of(needed)), scope())
+        def given = builder.operand(root, new Operand(Premise.source(type('Person')), Optional.empty()), scope())
+
+        then:
+        0 * _
+
+        expect:
+        plain.name == ''
+        member.name == 'name'
+        given.is(person)
+    }
+
+    def 'a member has its declared source, and the argument of a default keeps the name'() {
+        def other = new Expr(type('Other'), 'other', Optional.empty())
+        def root = node(binding: binding(members: [name: binding(path: ['other']), (Goal.ARGUMENT): binding()]))
+        def outer = scope(person, 'target', [other: other])
+
+        expect:
+        verifyAll(builder.member(root, 'name', outer)) {
+            source.is(other)
+            name == 'name'
+        }
+        verifyAll(builder.member(root, Goal.ARGUMENT, outer)) {
+            source == null
+            name == 'target'
+        }
+    }
+
+    def 'a lambda gets its variable as source, and no name'() {
+        def needed = node(number: 1)
+        settle(needed, [Premise.source(type('A'))] as Premise[])
+        def operand = new Operand(Premise.each(type('A'), type('B')), Optional.of(needed))
+
+        when:
+        def body = builder.body(node(), operand, scope(person, 'list'))
+
+        then:
+        0 * _
+
+        expect:
+        body.variable.type == type('A')
+        body.result.name == ''
+        body.result.step.get().operands[0].is(body.variable)
+    }
+
+    def 'the content of a source that can be absent keeps the name and replaces the parameter'() {
+        def needed = node(number: 1)
+        settle(needed, [Premise.named('p', type('A'), 'person')] as Premise[])
+        def outer = node(inputs: inputs(input('person', type('Person'))))
+        def reading = node(number: 2, inputs: inputs(input('person', type('A'), true)))
+        reading.settle(land(reading, rule('r', 1, Premise.named('p', type('A'), 'person'))))
+        def operand = new Operand(Premise.present(type('A'), type('B')), Optional.of(reading))
+
+        when:
+        def body = builder.body(outer, operand, scope(person, 'target'))
+
+        then:
+        0 * _
+
+        expect:
+        body.result.name == 'target'
+        body.result.step.get().operands[0].is(body.variable)
+    }
+
+    def 'a step has its plain operands and at most one lambda'() {
+        def needed = node(number: 1)
+        settle(needed)
+        def root = node()
+        def subject = land(
+                root, rule('map', 1, Premise.source(type('Person')), Premise.each(type('A'), type('B'))), [null, needed])
+
+        when:
+        def value = builder.step(root, subject, scope(person, 'target'))
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(value) {
+            name == 'target'
+            step.get().operands == [person]
+            step.get().body.present
+        }
+    }
+
+    def 'one read of one member of one value is one value'() {
+        def reading = node(path: ['name'])
+        def accessor = land(reading, rule('getter', 1, Premise.source(type('Person')), Premise.from(type('A'))))
+        def shared = scope()
+
+        when:
+        def first = builder.read(accessor, 'name', shared)
+        def second = builder.read(accessor, 'name', shared)
+
+        then:
+        0 * _
+
+        expect:
+        first.is(second)
+        first.name == 'name'
+        first.type == type('A')
+        first.step.get().operands == [person]
+    }
+
+    def 'a source path is read segment by segment before the rest is built'() {
+        def rest = node(number: 1)
+        settle(rest, [Premise.source(type('A'))] as Premise[])
+        def reading = node(path: ['name'])
+        reading.settle(land(
+                reading, rule('getter', 1, Premise.source(type('Person')), Premise.from(type('A'))), [null, rest]))
+
+        when:
+        def value = builder.build(reading, scope())
+
+        then:
+        0 * _
+
+        expect:
+        value.step.get().operands[0].name == 'name'
+    }
+
+    def 'the scope fails for a parameter that it does not have'() {
+        when:
+        scope().input('missing')
+
+        then:
+        thrown(NullPointerException)
+        0 * _
+    }
+}

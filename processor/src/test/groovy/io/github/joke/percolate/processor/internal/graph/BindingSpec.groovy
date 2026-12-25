@@ -1,0 +1,61 @@
+package io.github.joke.percolate.processor.internal.graph
+
+import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.Subjects
+import spock.lang.Specification
+import spock.lang.Tag
+
+import static io.github.joke.percolate.processor.test.Graphs.binding
+
+/**
+ * What the author declared for one target and its members.
+ */
+@Tag('unit')
+class BindingSpec extends Specification {
+
+    DirectiveInput first = DirectiveInput.scalar('format', 'a', Subjects.none())
+    DirectiveInput second = DirectiveInput.scalar('zone', 'b', Subjects.none())
+
+    def 'a binding without members is made from its source path'() {
+        def subject = binding(path: ['a', 'b'])
+
+        expect:
+        !subject.structural
+        subject.directPath() == ['a', 'b']
+        subject.member('x').empty
+    }
+
+    def 'a binding with members has no direct source'() {
+        def child = binding(path: ['c'])
+        def subject = binding(path: ['a'], members: [name: child])
+
+        expect:
+        subject.structural
+        subject.directPath() == []
+        subject.member('name') == Optional.of(child)
+    }
+
+    def 'the declared members leave out the argument of a default'() {
+        def subject = binding(members: [b: binding(), (Goal.ARGUMENT): binding(), a: binding()])
+
+        expect:
+        subject.declaredMembers() as List == ['b', 'a']
+    }
+
+    def 'the options by target name each declared target with its options'() {
+        def leaf = binding(options: [second], bound: true)
+        def undeclared = binding(options: [first], members: [leaf: leaf, (Goal.ARGUMENT): leaf])
+        def subject = binding(options: [first], bound: true, members: [parent: undeclared, other: leaf])
+
+        expect:
+        subject.optionsByTarget() == ['': [first], 'parent.leaf': [second], 'other': [second]]
+    }
+
+    def 'two bindings are equal only with equal declarations'() {
+        expect:
+        (binding(path: ['a']) == binding(path: ['a'])) && binding(path: ['a']) != binding(path: ['b'])
+        binding(options: [first]) != binding(options: [second])
+        Binding.NONE == binding()
+    }
+}
