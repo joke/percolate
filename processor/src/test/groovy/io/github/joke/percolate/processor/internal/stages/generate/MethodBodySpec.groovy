@@ -119,6 +119,24 @@ class MethodBodySpec extends Specification {
         body(result).statements(leaf('x')).empty
     }
 
+    def 'a rule that renders statements below the root fails with a reason'() {
+        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
+        def below = step('i', Rule.statements('enum conversion', 1, codegen), [])
+        def result = step('r', unary(), [below])
+
+        when:
+        body(result).render(result)
+
+        then:
+        _ * ctx.isArray(A.type) >> false
+        def error = thrown(IllegalStateException)
+        0 * _
+
+        expect:
+        error.message == ("'enum conversion' generates statements, which cannot be a part of a larger expression."
+                + ' Declare a mapper method for this conversion')
+    }
+
     def 'a lambda body with statements or variables is a block'() {
         BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
         def statements = step('r', Rule.statements('s', 1, codegen), [])

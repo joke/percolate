@@ -146,12 +146,23 @@ final class MethodBody {
     @VisibleForTesting
     CodeBlock render(final Step step) {
         if (step.getBody().isEmpty()) {
-            return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
+            return expression(step);
         }
         final var operand = operand(step.getOperands().get(0));
         final var body = step.getBody().get();
         final var variable = locals.declareElement(body.getVariable());
         return ((ScopeCodegen) step.getRule().getCodegen()).weave(operand, variable, lambdaBody(body.getResult()));
+    }
+
+    // Statements can only be a complete body, of a method or of a lambda, and here an expression is necessary.
+    @VisibleForTesting
+    CodeBlock expression(final Step step) {
+        final var codegen = step.getRule().getCodegen();
+        if (codegen instanceof BodyCodegen) {
+            throw new IllegalStateException("'" + step.getRule().getLabel() + "' generates statements, which cannot be"
+                    + " a part of a larger expression. Declare a mapper method for this conversion");
+        }
+        return ((OperationCodegen) codegen).render(incoming(step));
     }
 
     @VisibleForTesting
