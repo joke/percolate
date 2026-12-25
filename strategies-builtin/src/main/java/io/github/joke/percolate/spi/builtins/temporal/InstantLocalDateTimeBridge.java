@@ -20,7 +20,8 @@ import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // The step between the two temporal types in the middle: Instant and LocalDateTime (design D1/D3/D4 of change
-// add-temporal-type-mapping). It reads the option zone of the goal (MappingZone) and states that the rule used it. A zone
+// add-temporal-type-mapping). It reads the option zone of the goal (MappingZone) and states that the rule used it. A
+// zone
 // that is declared on a mapping whose selected rules do not use it is therefore reported as without effect.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor

@@ -27,8 +27,10 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-// Creates the target type with one of its constructors: one rule with one member premise for each parameter, named after
-// the parameter and with the type use of the parameter. A constructor is a candidate only if the names of its parameters
+// Creates the target type with one of its constructors: one rule with one member premise for each parameter, named
+// after
+// the parameter and with the type use of the parameter. A constructor is a candidate only if the names of its
+// parameters
 // are exactly the declared members of the goal. So a constructor without parameters never replaces the mapping that the
 // author declared, and the assembly never goes on without end.
 @AutoService(ExpansionStrategy.class)

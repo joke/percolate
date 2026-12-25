@@ -16,11 +16,12 @@ import static io.github.joke.percolate.reactorblocking.Blockings.isBlockableScal
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Mono<T> → T via mono.block(): a target-driven conversion keyed on a plain
-// scalar T, sourcing a Mono<T> through a reuse-only port (the unwrap pattern) so it never mints a fresh Mono
+// scalar T, sourcing a Mono<T> through a premise that takes only the source (the unwrap pattern) so it never mints a
+// fresh Mono
 // just to block it. The edge is weighted strictly above any non-blocking alternative, so a lazy reactive path
 // always wins when one exists; blocking is chosen only when nothing else produces T. It is partial (block()
 // returns null on an empty Mono), so the empty-safe blockOptional (total) is preferred whenever an Optional<T>
-// is what's demanded — totality dominates. Shipped only in the opt-in reactor-blocking module — the engine
+// is what's wanted — totality dominates. Shipped only in the opt-in reactor-blocking module — the engine
 // never auto-invents it.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor

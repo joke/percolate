@@ -15,7 +15,7 @@ import static io.github.joke.percolate.reactor.Reactors.declared;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Same-paradigm reduction Mono<T> → Mono<Optional<T>> via mono.singleOptional() (design D4): a target-driven
-// conversion keyed on a concrete Mono<Optional<T>>, sourcing a concrete Mono<T> port. It surfaces emptiness as
+// conversion keyed on a concrete Mono<Optional<T>>, from a concrete Mono<T> premise. It surfaces emptiness as
 // an Optional while staying reactive; it never blocks.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor

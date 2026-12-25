@@ -33,7 +33,7 @@ import static java.util.stream.Stream.concat;
 // ExpansionStrategy directly (like InstantLocalDateTimeBridge) because it reads the directive and stamps
 // "format" consumed. Formatting is target-blind in one direction (any roster java.time type in scope may format
 // to String, over-emitted so the engine picks whichever is reachable) and source-blind in the other (String
-// always parses to the goaled java.time target).
+// always parses to the wanted java.time target).
 //
 // An Instant has no wall-clock reading, so its formatter gets a zone (MappingZone). This direct step wins over each
 // route through a different type and loses nothing: an offset in the pattern is written, and an offset in the text is
@@ -106,7 +106,7 @@ public final class TemporalFormat implements ExpansionStrategy {
                         .withMemberRequests(List.of(memberRequest)));
     }
 
-    // Target.parse(str, formatter) — the goaled java.time target, parsed from a String.
+    // Target.parse(str, formatter) — the wanted java.time target, parsed from a String.
     @VisibleForTesting
     Optional<Rule> parseStep(
             final TypeUse target,

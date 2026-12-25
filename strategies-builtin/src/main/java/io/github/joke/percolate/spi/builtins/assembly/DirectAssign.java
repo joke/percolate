@@ -14,7 +14,8 @@ import static io.github.joke.percolate.spi.Widening.hidesContainer;
 import static io.github.joke.percolate.spi.Widening.weight;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
 
-// Uses the source of a goal as the target, if it fits. It costs nothing for a source of the same type. The use of a source
+// Uses the source of a goal as the target, if it fits. It costs nothing for a source of the same type. The use of a
+// source
 // as its supertype is one built-in step, so a method of the author that converts the subtype wins. Its premise is the
 // source itself: a value is never created only to copy it.
 //
