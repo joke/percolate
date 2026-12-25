@@ -24,7 +24,7 @@ If a binding declares a `defaultValue`, percolate SHALL convert a present value 
 
 ### Requirement: A default is a value of the target type
 
-The text of a `defaultValue` SHALL be a literal of the target type. If the target type has no literal, percolate SHALL convert the text with a method of the author from `String` to the target type. In all other cases the compilation SHALL fail.
+The text of a `defaultValue` SHALL be a literal of the target type. If the target type has no literal, percolate SHALL convert the text as a `String` source with the options of the binding. In all other cases the compilation SHALL fail.
 
 #### Scenario: A number
 - **WHEN** a `@Nullable String` feeds an `int` through a method, and the binding declares `defaultValue = "5"`
@@ -33,6 +33,10 @@ The text of a `defaultValue` SHALL be a literal of the target type. If the targe
 #### Scenario: A target without a literal
 - **WHEN** the target is a `Money`, and the mapper has `Money parse(String s)`
 - **THEN** the default is the result of `parse` for the text
+
+#### Scenario: A date with a format
+- **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, and the binding declares `defaultValue = "01.01.20"` and `format = "dd.MM.yy"`
+- **THEN** a `null` source gives 2020-01-01
 
 ## REMOVED Requirements
 

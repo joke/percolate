@@ -4,9 +4,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The matrix first
 
-- [ ] 1.1 Change the expected outcome of `@Nullable A` to `List<C>` with a `null` value to "refused", in all rows of `AbsenceMatrixSpec`, and state the present outcome `[]`. Verify that the matrix passes.
+- [ ] 1.1 Change the expected outcome of `@Nullable A` to `List<C>` to "refused" in all four rows of `AbsenceMatrixSpec` (return value and property, with a present and with a `null` value). State the present outcomes `[C1]` and `[]`. Verify that the matrix passes.
 - [ ] 1.2 Add rows for: equal types with a method for a container and for a plain value; `Optional<Optional<A>>`; `@Nullable Optional<A>`; an abstract method that takes a supertype; a chain through `String` (`OffsetDateTime` to `LocalDate` with a `format`); nested lists with three levels. Verify that each expected outcome follows from design D1.
-- [ ] 1.3 Add a matrix with the same runner to `reactor` and `reactor-blocking`, for `Flux` and `Mono` with each other and with `List`, `Set` and `Optional`. Verify that the rows with a present outcome are recorded.
+- [ ] 1.3 Correct the rows of `GrowthMatrixSpec` in which a mapper has the default method `C c(A)` and a generated method with the same types, for example `C one(A)`. By design D1 this is an ambiguity in each other method that converts an `A`. Use a pair without a second method for these rows, and add one row that expects the ambiguity. Add a row for a non-null method with a `@Map` and a `@Nullable` twin without one, if it does not exist. Its expected outcome is the call of the non-null method, and today it is refused (review, B29). Verify that the matrix passes.
+- [ ] 1.4 Add a matrix with the same runner to `reactor` and `reactor-blocking`, for `Flux` and `Mono` with each other and with `List`, `Set` and `Optional`. Verify that the rows with a present outcome are recorded.
 
 ## 2. The kinds
 
@@ -25,12 +26,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. Reactor
 
-- [ ] 4.1 Add the direct rule for `Flux` to a `Mono` of a sequence, and remove the reductions to one value (design D7). Verify with the rows of 1.3 that no route blocks without `reactor-blocking`.
+- [ ] 4.1 Add the direct rule for `Flux` to a `Mono` of a sequence, and remove the reductions to one value (design D7). Verify with the rows of 1.4 that no route blocks without `reactor-blocking`.
 
 ## 5. The integration tests
 
 - [ ] 5.1 Correct each integration test that now fails. For each one, write into design.md if the generated code has the same meaning, if this proposal names the change, or if it is a gap. **Stop and ask for each gap.**
-- [ ] 5.2 Verify that no row of a matrix states a present outcome, except the rows for `binding-tree` (a target together with a part of it, a target below a list, `@MapEnum`) and for `reactor-correctness`.
+- [ ] 5.2 Verify that no row of a matrix states a present outcome, except the rows for `binding-tree` (a target together with a part of it, a target below a list, `@MapEnum`), for `reactor-correctness`, and for `remaining-fixes` (an enum as a property).
 - [ ] 5.3 Record the size of the graph for the mappers of `conversion-goals` task 4.3 in design.md.
 
 ## 6. Documentation

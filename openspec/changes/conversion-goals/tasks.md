@@ -30,7 +30,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 4. The proof
 
 - [ ] 4.1 Run the comparison script with the new jars. Verify that only mappers with ignored `@Map` lines have different code. Record the result in design.md.
-- [ ] 4.2 Remove the present outcome from the rows of the behaviour matrix for `@Map` between equal types. Verify that the matrix passes and that no other row changed.
+- [ ] 4.2 Remove the present outcome from the three rows of `DeclarationMatrixSpec` that this change corrects: the exchanged properties, the copy with a constant, and a target together with a part of it (in this row the constructor has a property without a source). Verify that the matrix passes and that no other row changed.
 - [ ] 4.3 Record the size of the graph for `TeamMapper`, five nested lists and 60 properties in design.md. Verify that no number is larger than today, except five nested lists with `percolate.nullness.default=nullable`.
 
 ## 5. Documentation and specifications
