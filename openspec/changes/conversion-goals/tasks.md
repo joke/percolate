@@ -36,11 +36,11 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 5. Documentation and specifications
 
 - [x] 5.1 Write the pages for authors of strategies new, with compiled examples, and add the migration section. Verify with the example specs and the Antora build.
-- [ ] 5.2 Search `openspec/specs` for names of the old engine and the old SPI (`Value`, `Location`, `Scope`, `Port`, `OperationSpec`, `Applier`). `SourceProjection` and `Container` stay until `structure-by-type`. Known specs are `ambient-parameters`, `builder-assembly`, `setter-assembly`, `builtin-strategy-unit-tests`, `callable-method-discovery`, `code-generation`, `container-expansion`, `directive-options`, `directive-reading`, `mapping-discovery`, `module-boundaries`, `processor` and `reactor-containers`. Correct them with an addition to the delta of this change. Correct Purpose paragraphs by hand. Verify with `openspec validate conversion-goals`.
+- [x] 5.2 Search `openspec/specs` for names of the old engine and the old SPI (`Value`, `Location`, `Scope`, `Port`, `OperationSpec`, `Applier`). `SourceProjection` and `Container` stay until `structure-by-type`. Known specs are `ambient-parameters`, `builder-assembly`, `setter-assembly`, `builtin-strategy-unit-tests`, `callable-method-discovery`, `code-generation`, `container-expansion`, `directive-options`, `directive-reading`, `mapping-discovery`, `module-boundaries`, `processor` and `reactor-containers`. Correct them with an addition to the delta of this change. Correct Purpose paragraphs by hand. Verify with `openspec validate conversion-goals`.
 
-- [ ] 5.3 Delete the three code blocks, and the empty lines before and after them, in the requirement "A mapper method may declare any number of parameters" of `openspec/specs/graph-expansion/spec.md`. Without this, the archive command cannot retire the file. Verify with `openspec archive` in a copy of the directory `openspec`.
+- [x] 5.3 Delete the three code blocks, and the empty lines before and after them, in the requirement "A mapper method may declare any number of parameters" of `openspec/specs/graph-expansion/spec.md`. Without this, the archive command cannot retire the file. Verify with `openspec archive` in a copy of the directory `openspec`.
 
 ## 6. Full verification
 
-- [ ] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 6.2 Commit with `/commit-commands:commit`, signed off, as `refactor!` with a `BREAKING CHANGE` footer for the SPI.
+- [x] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.2 Commit with `/commit-commands:commit`, signed off, as `refactor!` with a `BREAKING CHANGE` footer for the SPI.
