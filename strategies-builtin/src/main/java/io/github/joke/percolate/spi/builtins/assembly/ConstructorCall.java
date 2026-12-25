@@ -27,13 +27,10 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-// Assembles the demanded type by calling one of its constructors: a multi-port OperationSpec whose ports are
-// the constructor parameters, named after them. It is gated by the demand's declared-children goal spec — a
-// constructor is a candidate only when its parameter-name set equals Goal.members() — so a
-// zero-parameter constructor is never chosen over the user's declared mapping, and assembly never recurses
-// unboundedly. Each port has the type use of its parameter. It is a plain
-// ExpansionStrategy in the one unified loader list; "assembly" is an emission-time gating concern, not a
-// separate result type or a driver routing branch.
+// Creates the target type with one of its constructors: one rule with one member premise for each parameter, named after
+// the parameter and with the type use of the parameter. A constructor is a candidate only if the names of its parameters
+// are exactly the declared members of the goal. So a constructor without parameters never replaces the mapping that the
+// author declared, and the assembly never goes on without end.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class ConstructorCall implements ExpansionStrategy {

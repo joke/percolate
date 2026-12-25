@@ -22,20 +22,9 @@ import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 import static java.util.stream.Stream.concat;
 
-// The generic, kind-free element transform over a Stream<T> (design D3/D7) — a functor lift: given a demand for
-// Stream<B> it offers two scope-owning operations whose input port is the type-variable Stream<A> (a
-// PortType#app App over PortType#variable Var 0) and whose child scope is the per-element plan:
-//
-//   map     (Stream<A> → Stream<B>, child A → B)         — stream.map(a -> …)
-//   flatMap (Stream<A> → Stream<B>, child A → Stream<B>) — stream.flatMap(a -> …), which is how a wrapper
-//           element (its iterate yields a 0-or-1 stream) is flattened / dropped
-//
-// It reads no candidate: the element type A is grounded by the engine (design D2) by
-// matching the Stream<A> port against an in-scope concrete source — directly when a Stream<X> source exists, or
-// via a container's io.github.joke.percolate.spi.SourceProjection when only a List<X>/Optional<X>/… source
-// exists (D8). It names no container kind beyond its own Stream; the grounded Stream<A> port is produced
-// target-driven by a container's own iterate, so cross-kind composition and flatten emerge from the graph
-// rather than from any multi-kind composer.
+// Maps the elements of a Stream. For a goal Stream<B> it takes each view of the source that is a Stream<A> and gives two
+// rules: map (A to B) and flatMap (A to Stream<B>), which is also how an element that can be empty is removed. It names no
+// container other than Stream; a List or an Optional is seen as a Stream through its SourceProjection.
 //
 // Both weigh slightly more than the presence map of a single-value container, so a conversion stays inside an Optional
 // if both routes are equal; and map wins over flatMap, so nested containers keep their structure.

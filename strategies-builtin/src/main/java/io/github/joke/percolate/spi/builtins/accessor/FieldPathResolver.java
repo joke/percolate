@@ -16,10 +16,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Weights.STEP_FIELD;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
 
-// Resolves one source-path segment to a visible (non-private, non-static) field on the parent type, on the
-// Accessor archetype base: candidate-free, the base pins the parent and the segment and wires the one-port
-// accessor io.github.joke.percolate.spi.OperationSpec; this strategy supplies only the field match and its
-// parent.field rendering. The produced value's nullness is the field's, read at its declaration.
+// Reads one segment of a source path from a visible field (not private, not static) of the parent type. The base class
+// Accessor finds the parent type and handles a parent that can be null; this strategy gives only the field and its code
+// parent.field. The nullness of the value is that of the field, read at its declaration.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class FieldPathResolver extends Accessor {

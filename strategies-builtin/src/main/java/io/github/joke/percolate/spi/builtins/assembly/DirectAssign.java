@@ -14,15 +14,12 @@ import static io.github.joke.percolate.spi.Widening.hidesContainer;
 import static io.github.joke.percolate.spi.Widening.weight;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
 
-// Identity assignment as a unary OperationSpec (design D1), target-driven: for any demand it offers an identity that
-// produces the target from a source that fits, so the value flows through unchanged. It costs nothing for a source of
-// the same type. The use of a source as its supertype is one built-in step, so a method of the author that converts the
-// subtype wins. Its single port is reuse-only (byTypeOrDecline): the driver binds an in-scope source that fits, or the
-// operation does not apply. It never mints one. (You do not manufacture a value just to copy it to itself; a produced
-// value of the same type already feeds the target directly.) It reads no candidate.
+// Uses the source of a goal as the target, if it fits. It costs nothing for a source of the same type. The use of a source
+// as its supertype is one built-in step, so a method of the author that converts the subtype wins. Its premise is the
+// source itself: a value is never created only to copy it.
 //
-// It makes no offer for a container that percolate copies: the source itself never becomes such a target (design D5 of
-// change element-nullness). For the same reason, it does not use a container as an Object.
+// It gives no rule for a container that percolate copies: the source itself never becomes such a target (design D5 of
+// change element-nullness). For the same reason it does not use a container as an Object.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class DirectAssign implements ExpansionStrategy {

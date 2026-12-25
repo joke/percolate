@@ -21,7 +21,7 @@ import static java.util.Objects.requireNonNull;
 
 // Reads a method's @MapEnum/@MapEnumList declarations into one repeated, structured "enum" input per entry,
 // attached at the empty root target path — @MapEnum is method-level, in effect only for a conversion method's
-// own return demand (design D4/D7 of change decouple-engine-from-strategy-semantics). Unlike @Map, both members
+// own return value (design D4/D7 of change decouple-engine-from-strategy-semantics). Unlike @Map, both members
 // are mandatory (no default), so there is no presence decision.
 @CoverageIgnore
 @AutoService(DirectiveReader.class)

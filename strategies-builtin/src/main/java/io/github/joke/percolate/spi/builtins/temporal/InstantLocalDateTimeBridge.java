@@ -19,12 +19,9 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-// The single hop between the two temporal hubs (design D1/D3/D4 of change add-temporal-type-mapping): Instant ⇄
-// LocalDateTime. Unlike every spoke conversion, this strategy implements ExpansionStrategy directly because it reads
-// the goal's Directive for the zone (MappingZone) and stamps "zone" consumed on the OperationSpec it emits — the
-// consumption-tracked option rail's contract (a strategy stamps only the keys it actually read). A zone declared on a
-// binding whose winning plan never uses it (an absolute-only or local-only path) is therefore never stamped, and the
-// directive-options rail reports it as having no effect.
+// The step between the two temporal types in the middle: Instant and LocalDateTime (design D1/D3/D4 of change
+// add-temporal-type-mapping). It reads the option zone of the goal (MappingZone) and states that the rule used it. A zone
+// that is declared on a mapping whose selected rules do not use it is therefore reported as without effect.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class InstantLocalDateTimeBridge implements ExpansionStrategy {

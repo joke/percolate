@@ -17,14 +17,10 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
-// Produces a @Map(constant = "...") target value: on a demand whose directive declares a present "constant"
-// input, it coerces the raw literal to the demanded type via LiteralCoercion and, on success, emits a single
-// zero-port OperationSpec (legitimately vacuously SAT) whose OperationCodegen renders the coerced literal,
-// producing a NON_NULL Value, stamping the "constant" input consumed. It emits nothing when no constant is
-// present (not mine); when the constant cannot be coerced it refuses (design D1 of change decouple-engine-from-
-// strategy-semantics), carrying the "constant" input's own io.github.joke.percolate.spi.Subject so the deepest-
-// miss renderer can position the message at the offending literal. It is myopic: it reads only the demand,
-// never the graph.
+// Gives the value of @Map(constant = "..."): if the goal has the option constant, it converts the literal to the target
+// type with LiteralCoercion and gives one rule without premises, which states that it used the option. If the literal
+// cannot be converted, it refuses with the position of the literal (design D1 of change decouple-engine-from-strategy-
+// semantics). Without a constant it gives nothing.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class ConstantValue implements ExpansionStrategy {

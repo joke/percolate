@@ -39,7 +39,7 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
  *
  * <p>Like every assembly form it emits exactly <b>one</b> n-ary {@link Rule} carrying one
  * {@link Premise#member} per declared child. That is load-bearing rather than stylistic: totality is enforced
- * only by sub-target ports on a single operation, since an unsatisfied port makes the plan partial and
+ * only by member premises on a single operation, since an unsatisfied premise makes the plan partial and
  * {@code Cost} is the lexicographic {@code (partials, weight)} vector in which partials dominate absolutely.
  * Per-setter operations would make an omitted setter a <i>cheaper</i> plan rather than a partial one, so the
  * minimum-cost fold would drop a declared mapping in silence.
@@ -51,7 +51,7 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
  *
  * <p>The gate is <b>containment</b>, not the set equality {@link ConstructorCall} uses: a bean normally exposes
  * far more setters than a mapping declares, and the surplus ones are left uncalled. The empty-declaration bail is
- * kept, so an empty declared set can never satisfy a leaf demand through a no-argument constructor that happens
+ * kept, so an empty declared set can never satisfy a goal without members through a no-argument constructor that happens
  * to exist.
  */
 @AutoService(ExpansionStrategy.class)
@@ -72,7 +72,7 @@ public final class SetterAssembly implements ExpansionStrategy {
         }
         final var declared = List.copyOf(goal.members());
         if (declared.isEmpty()) {
-            // A leaf demand (no declared children) is never assembled: a no-argument constructor must not
+            // A goal without members (no declared children) is never assembled: a no-argument constructor must not
             // vacuously satisfy it through a bean that happens to expose one.
             return Stream.empty();
         }
@@ -109,7 +109,7 @@ public final class SetterAssembly implements ExpansionStrategy {
     }
 
     // The containment gate: every declared child matched to a setter, in declared order, or empty when any child
-    // has none. Order is the demand's own iteration order, which is insertion-ordered for determinism.
+    // has none. Order is the goal's own iteration order, which is insertion-ordered for determinism.
     @VisibleForTesting
     Optional<List<ExecutableElement>> setters(
             final TypeElement targetElement, final List<String> declared, final ResolveCtx ctx) {
@@ -169,8 +169,8 @@ public final class SetterAssembly implements ExpansionStrategy {
                 .withMemberRequests(List.of(request));
     }
 
-    // One sub-target port per declared child, named after the CHILD and typed from its setter's parameter. The
-    // sub-target port is what forces the child to be produced: leave it unsatisfied and the plan is partial.
+    // One member premise per declared child, named after the CHILD and typed from its setter's parameter. The
+    // member premise is what forces the child to be produced: leave it unsatisfied and the plan is partial.
     @VisibleForTesting
     List<Premise> ports(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
