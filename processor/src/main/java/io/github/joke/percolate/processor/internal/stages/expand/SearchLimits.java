@@ -5,7 +5,6 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -13,6 +12,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Premise.Kind.FROM;
+import static io.github.joke.percolate.spi.Subjects.none;
+import static java.util.stream.Stream.concat;
 
 // What no strategy is permitted to do, because the selection or the end of the search depends on it. Each violation is
 // an error that names the strategy, and the offer is dropped.
@@ -24,6 +29,7 @@ class SearchLimits {
     private final Set<String> reported = new LinkedHashSet<>();
 
     // A negative weight would make a longer plan cheaper.
+    @VisibleForTesting
     boolean permitsWeight(final Class<? extends ExpansionStrategy> strategy, final int weight) {
         if (weight >= 0) {
             return true;
@@ -36,6 +42,7 @@ class SearchLimits {
 
     // A rule can demand only a type that is a part of a declared type, or one container level around it (design D4 of
     // change conversion-goals). The parameters of a method are declared types.
+    @VisibleForTesting
     boolean permitsDepth(final GoalKey goal, final Class<? extends ExpansionStrategy> strategy, final Rule rule) {
         final var tooDeep =
                 rule.getCall().isPresent() ? Optional.<TypeUse>empty() : tooDeep(goal.getCeiling() + 1, rule);
@@ -46,6 +53,7 @@ class SearchLimits {
         return tooDeep.isEmpty();
     }
 
+    @VisibleForTesting
     Optional<TypeUse> tooDeep(final int limit, final Rule rule) {
         return rule.getPremises().stream()
                 .flatMap(this::demanded)
@@ -54,16 +62,18 @@ class SearchLimits {
     }
 
     // The types for which the premise creates a goal. A member has a declared type of its own.
+    @VisibleForTesting
     Stream<TypeUse> demanded(final Premise premise) {
         final var kind = premise.getKind();
-        return kind == Premise.Kind.FROM || premise.isScoped()
-                ? Stream.concat(Stream.of(premise.getType()), premise.getVariable().stream())
+        return kind == FROM || premise.isScoped()
+                ? concat(Stream.of(premise.getType()), premise.getVariable().stream())
                 : Stream.empty();
     }
 
+    @VisibleForTesting
     void reportOnce(final Class<? extends ExpansionStrategy> strategy, final String message) {
         if (reported.add(strategy.getName())) {
-            report.accept(Diagnostic.error(Subjects.none(), message).asPermanent());
+            report.accept(error(none(), message).asPermanent());
         }
     }
 }

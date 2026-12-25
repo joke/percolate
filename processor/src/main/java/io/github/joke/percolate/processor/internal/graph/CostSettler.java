@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.NoArgsConstructor;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Comparator.comparing;
+import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Finds the cheapest rule of each goal with the algorithm of Dijkstra for rules with more than one premise (Knuth,
 // 1977). The result does not depend on an order and is correct for cycles, because an additional rule never makes a
@@ -28,6 +30,7 @@ public final class CostSettler {
         }
     }
 
+    @VisibleForTesting
     void settle(final RuleNode rule, final Queue<Route> open) {
         if (rule.getGoal().isReached()) {
             return;
@@ -36,6 +39,7 @@ public final class CostSettler {
         rule.getGoal().getUsers().forEach(user -> offer(user, open));
     }
 
+    @VisibleForTesting
     void offer(final RuleNode rule, final Queue<Route> open) {
         if (!rule.getGoal().isReached() && rule.isReached()) {
             open.add(new Route(rule, rule.cost()));
@@ -47,19 +51,21 @@ public final class CostSettler {
         return goal.getRules().stream()
                 .filter(rule -> rule.isReached() && rule.cost().equals(goal.getCost()))
                 .filter(rule -> !behind(rule).contains(goal))
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
     }
 
     // Each goal of the cheapest plans of the premises of rule.
+    @VisibleForTesting
     Set<GoalNode> behind(final RuleNode rule) {
         final var behind = new HashSet<GoalNode>();
-        final var next = rule.needs().collect(Collectors.toCollection(ArrayDeque::new));
+        final var next = rule.needs().collect(toCollection(ArrayDeque::new));
         while (!next.isEmpty()) {
             follow(next.remove(), behind, next);
         }
         return behind;
     }
 
+    @VisibleForTesting
     void follow(final GoalNode goal, final Set<GoalNode> behind, final Collection<GoalNode> next) {
         final var winner = goal.getWinner();
         if (behind.add(goal) && winner != null) {

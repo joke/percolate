@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import javax.annotation.processing.Filer;
 import javax.lang.model.element.TypeElement;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +22,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.warning;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.stream.Collectors.counting;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.tools.StandardLocation.SOURCE_OUTPUT;
 
 // The GraphViz files of a mapper: one for each method and view, if the debug option is on. A mapper that already has an
@@ -35,6 +37,7 @@ public class GraphDumpWriter {
     private final DotRenderer renderer;
 
     // The text of each file of one view, by the name of the file.
+    @VisibleForTesting
     Map<String, String> render(final MapperContext ctx, final String view, final Predicate<RuleNode> selected) {
         final var files = new LinkedHashMap<String, String>();
         if (!options.isDebugGraphs() || ctx.hasErrors()) {
@@ -54,7 +57,7 @@ public class GraphDumpWriter {
         return files.entrySet().stream()
                 .map(file -> writeFile(mapperType, file.getKey(), file.getValue()))
                 .flatMap(Optional::stream)
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
     }
 
     // The name of each method. Methods with equal names get a number.
@@ -62,12 +65,12 @@ public class GraphDumpWriter {
     List<String> names(final List<MethodPlan> plans) {
         final var simple = plans.stream()
                 .map(plan -> plan.getMethod().getMethod().getSimpleName().toString())
-                .collect(Collectors.toUnmodifiableList());
-        final var total = simple.stream().collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+                .collect(toUnmodifiableList());
+        final var total = simple.stream().collect(groupingBy(name -> name, counting()));
         final var next = new HashMap<String, Integer>();
         return simple.stream()
                 .map(name -> total.getOrDefault(name, 0L) > 1 ? numbered(name, next) : name)
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting

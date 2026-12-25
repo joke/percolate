@@ -1,11 +1,15 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static java.lang.String.join;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
 // The place of a goal in one plan, for the text of an error (design D5 of change conversion-goals). The search does not
 // know it: a goal can have more places than one.
@@ -44,17 +48,18 @@ public class Spot implements Place {
         }
     }
 
+    @VisibleForTesting
     Spot member(final String name) {
-        if (Goal.ARGUMENT.equals(name)) {
+        if (ARGUMENT.equals(name)) {
             return new Spot(method, elements, target, path, true);
         }
-        final var longer = Stream.concat(path.stream(), Stream.of(name)).collect(Collectors.toUnmodifiableList());
+        final var longer = concat(path.stream(), Stream.of(name)).collect(toUnmodifiableList());
         return new Spot(method, elements, elements == 0 ? longer : target, longer, true);
     }
 
     @Override
     public String description() {
-        final var place = target.isEmpty() ? "the return value" : "the target '" + String.join(".", target) + "'";
+        final var place = target.isEmpty() ? "the return value" : "the target '" + join(".", target) + "'";
         return "an element of ".repeat(elements) + place + " in " + method;
     }
 
@@ -69,6 +74,6 @@ public class Spot implements Place {
     }
 
     public String label() {
-        return "tgt[" + String.join(".", path) + "]";
+        return "tgt[" + join(".", path) + "]";
     }
 }

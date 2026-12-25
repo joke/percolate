@@ -6,13 +6,14 @@ import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
 import jakarta.inject.Inject;
-import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import javax.lang.model.SourceVersion;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 
 // Composes the body of each abstract method from its plan.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -23,13 +24,14 @@ public final class BuildMethodBodies {
     private final MemberPlanFactory memberPlanFactory;
     private final PlanBuilder planBuilder;
 
+    @VisibleForTesting
     MethodBodies build(final MapperContext ctx) {
         final var plans = ctx.getPlans();
-        final var results = plans.stream().map(planBuilder::build).collect(Collectors.toUnmodifiableList());
+        final var results = plans.stream().map(planBuilder::build).collect(toUnmodifiableList());
         final var members = memberPlanFactory.forMapper(results, ctx);
-        final var bodies = IntStream.range(0, plans.size())
+        final var bodies = range(0, plans.size())
                 .mapToObj(index -> renderMethod(ctx, plans.get(index), results.get(index), members))
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
         return new MethodBodies(bodies, members.fields(), members.methods());
     }
 
@@ -41,7 +43,7 @@ public final class BuildMethodBodies {
                 members,
                 new LocalStyle(options.isLocalsFinal(), options.isLocalsVar()),
                 new TypeNameRenderer(),
-                Objects.requireNonNull(ctx.getResolveCtx()),
+                requireNonNull(ctx.getResolveCtx()),
                 sourceVersion);
         return new MethodImpl(plan.getMethod(), body.render(result), Set.of());
     }

@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // One value of the generated code: the result of a step, a parameter, or the variable of a lambda. Equality is
 // identity: a value that two steps use is one local variable.
@@ -35,6 +36,7 @@ public final class Expr {
         List<Expr> operands;
         Optional<Body> body;
 
+        @VisibleForTesting
         Stream<Step> inner() {
             return Stream.concat(operands.stream(), body.stream().map(Body::getResult))
                     .flatMap(Expr::steps)

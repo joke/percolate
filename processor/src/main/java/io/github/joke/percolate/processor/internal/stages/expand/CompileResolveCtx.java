@@ -19,6 +19,8 @@ import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.stream.Stream.concat;
+
 // The per-mapper ResolveCtx the expansion driver hands to strategies. It is constructed once per mapper inside
 // ExpandStage.run from the injected Types/Elements and the mapper's discovered CallableMethods, so there is no
 // ThreadLocal bridging a singleton context (design D6). It exposes only .types(), .elements(),
@@ -107,7 +109,6 @@ final class CompileResolveCtx implements ResolveCtx {
 
     @Override
     public Stream<TypeUse> viewsOf(final TypeUse source) {
-        return Stream.concat(
-                Stream.of(source), projections.stream().flatMap(projection -> projection.project(source, this)));
+        return concat(Stream.of(source), projections.stream().flatMap(projection -> projection.project(source, this)));
     }
 }
