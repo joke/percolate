@@ -15,8 +15,8 @@ import javax.tools.JavaFileObject
  * so the contradiction reaches the author as a positioned compile error naming the rule — never a silently dropped
  * binding, and never only the generic "no plan" line.
  *
- * <p>A rejection rather than a {@code Constraint} for a reason these very fixtures found: a constraint refuses
- * candidates, and a malformed declaration usually leaves nothing able to offer one, so the rule the author broke
+ * <p>A rejection rather than a refusal of a rule for a reason these very fixtures found: a refusal is heard only if a
+ * strategy answers a goal, and a malformed declaration usually leaves nothing to answer, so the rule the author broke
  * was swallowed behind an unrelated self-call refusal at the root.
  *
  * <p>The reader itself is {@code @CoverageIgnore} (it consumes {@code javax.lang.model} directly, like

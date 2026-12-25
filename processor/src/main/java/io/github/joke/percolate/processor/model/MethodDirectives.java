@@ -7,7 +7,7 @@ import java.util.Map;
 import lombok.Value;
 
 // One method's raw, un-validated io.github.joke.percolate.spi.DirectiveSink recordings (design D7 of change
-// decouple-engine-from-strategy-semantics) — every reader's bind/input/scopeInput/ constrain call, merged,
+// decouple-engine-from-strategy-semantics) — every reader's bind/input/scopeInput/reject call, merged,
 // before the duplicate-target and source-root rules diagnose and the goal spec is derived (see
 // GoalSpecFactory.from).
 @Value
