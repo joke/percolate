@@ -19,11 +19,9 @@ import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethod
 import static java.lang.Character.toUpperCase;
 import static javax.lang.model.type.TypeKind.BOOLEAN;
 
-// Resolves one source-path segment to a JavaBeans getter (getX() / boolean isX()) on the parent type, on the
-// Accessor archetype base: candidate-free, the base pins the parent and the segment and wires the one-port
-// accessor io.github.joke.percolate.spi.OperationSpec; this strategy supplies only the getter match and its
-// parent.getX() rendering. The produced value's nullness is the getter's, read at its declaration by
-// the base.
+// Reads one segment of a source path with a JavaBeans getter (getX(), or boolean isX()) of the parent type. The
+// base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the getter
+// and its code parent.getX(). The nullness of the value is that of the getter, read at its declaration.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class GetterPathResolver extends Accessor {

@@ -36,15 +36,15 @@ import static java.util.stream.IntStream.range;
  * type.
  *
  * <p>It emits <b>one</b> n-ary {@link Rule} with a {@link Premise#member} per declared child, never a chain
- * of per-setter operations. That is load-bearing: totality is enforced only by sub-target ports on a single
- * operation — an unsatisfied port makes the plan partial, and partials dominate the lexicographic cost — so
+ * of per-setter operations. That is load-bearing: totality is enforced only by member premises on a single
+ * operation — an unsatisfied premise makes the plan partial, and partials dominate the lexicographic cost — so
  * decomposing the setters into chained steps would let the minimum-cost fold silently drop a declared mapping by
  * taking a shorter, cheaper chain. From the engine's point of view a builder is indistinguishable from a
  * constructor call.
  *
  * <p>The gate is <b>containment</b>, not the equality {@code ConstructorCall} uses: builder setters are optional, so
- * the demand's declared children need only be a subset of the setters the builder offers. The empty-declaration bail
- * is kept, so an empty declaration never vacuously assembles a leaf demand.
+ * the goal's members need only be a subset of the setters the builder offers. The empty-declaration bail
+ * is kept, so an empty declaration never vacuously assembles a goal without members.
  *
  * <p>A subclass supplies only its convention: where the builder comes from ({@link #builderFor}), how the chain opens
  * ({@link #entryCall}), how that reads in a debug label ({@link #labelHead}), and how a declared child's name maps to
@@ -63,7 +63,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
         }
         final var declared = List.copyOf(goal.members());
         if (declared.isEmpty()) {
-            // A leaf demand (no declared children) is never assembled: an empty declaration must not vacuously
+            // A goal without members (no declared children) is never assembled: an empty declaration must not vacuously
             // satisfy it through a builder that happens to exist.
             return Stream.empty();
         }
@@ -123,7 +123,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     }
 
     // The containment gate: every declared child matched to a setter, in declared order, or empty when any child
-    // has none. Order is the demand's own iteration order, which is insertion-ordered for determinism.
+    // has none. Order is the goal's own iteration order, which is insertion-ordered for determinism.
     @VisibleForTesting
     protected Optional<List<ExecutableElement>> setters(
             final TypeElement builder, final List<String> declared, final ResolveCtx ctx) {
@@ -206,8 +206,8 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                 ports);
     }
 
-    // One sub-target port per declared child, named after the CHILD (not the setter) and typed from the setter's
-    // parameter. The sub-target port is what forces the child to be produced: leave it unsatisfied and the plan is
+    // One member premise per declared child, named after the CHILD (not the setter) and typed from the setter's
+    // parameter. The member premise is what forces the child to be produced: leave it unsatisfied and the plan is
     // partial. Pairing by position keeps the child name authoritative, so no convention has to invert its own
     // setter naming.
     @VisibleForTesting

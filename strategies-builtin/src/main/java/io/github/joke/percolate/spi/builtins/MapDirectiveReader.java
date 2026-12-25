@@ -35,10 +35,8 @@ import static java.util.stream.Stream.concat;
 // assembled as a real binding) and rejects the declaration with a positioned reason the core reports verbatim,
 // without ever learning @Map's vocabulary.
 //
-// A rejection, not a io.github.joke.percolate.spi.Constraint: a constraint is only ever heard when some
-// strategy offers a candidate to refuse, and a malformed declaration typically leaves nothing to offer — the
-// violation would then vanish behind a generic "no plan" line, or behind an unrelated refusal at a shallower
-// miss.
+// It is a rejection and not a refusal of a rule: a refusal is heard only if a strategy answers a goal, and a wrong
+// declaration often leaves nothing to answer. The violation would then be hidden behind a general "no plan" line.
 @CoverageIgnore
 @AutoService(DirectiveReader.class)
 @NoArgsConstructor
@@ -175,7 +173,7 @@ public final class MapDirectiveReader implements DirectiveReader {
             return written.containsKey(CONSTANT);
         }
 
-        // Rejects the declaration outright, so the reason is reported whether or not anything demands the path.
+        // Rejects the declaration outright, so the reason is reported whether or not the mapping is used.
         @VisibleForTesting
         void refuse(final Subject subject, final String message) {
             sink.reject(subject, message);
