@@ -24,4 +24,12 @@ final class Vocabulary {
         def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a); ${CONVERSION} ${more} }"
         new MapperRunner().run([mapper, A, C], 'map', argument)
     }
+
+    /** The same pair of types as one property of an object, so that the result is the text of that property. */
+    static String runProperty(String source, String target, String argument) {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"v\", source = \"a.v\") T map(S a); ${CONVERSION} }"
+        def from = "public class S { final ${source} v; public S(${source} v) { this.v = v; } public ${source} getV() { return v; } }"
+        def to = "public class T { final ${target} v; public T(${target} v) { this.v = v; } public String toString() { return String.valueOf(v); } }"
+        new MapperRunner().run([mapper, from, to, A, C], 'map', "new S(${argument})")
+    }
 }
