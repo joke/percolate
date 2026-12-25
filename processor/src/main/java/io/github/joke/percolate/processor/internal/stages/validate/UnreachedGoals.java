@@ -9,12 +9,13 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.Objects.requireNonNull;
 
 // Finds the goals that keep a method without a plan.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -23,6 +24,7 @@ public class UnreachedGoals {
     private final PlanWalk walk;
 
     // Each goal without a plan that root needs on some route, nearest first, with the first place that asks it.
+    @VisibleForTesting
     Map<GoalNode, Spot> below(final GoalNode root, final Spot spot) {
         final var found = new LinkedHashMap<GoalNode, Spot>(Map.of(root, spot));
         final var pending = new ArrayDeque<GoalNode>(List.of(root));
@@ -34,16 +36,21 @@ public class UnreachedGoals {
 
     @VisibleForTesting
     void collect(final GoalNode goal, final Map<GoalNode, Spot> found, final Queue<GoalNode> pending) {
-        final var spot = Objects.requireNonNull(found.get(goal));
+        final var spot = requireNonNull(found.get(goal));
         goal.getRules()
-                .forEach(rule -> walk.operands(goal, rule, spot, (needed, place) -> {
-                    if (!needed.isReached() && found.putIfAbsent(needed, place) == null) {
-                        pending.add(needed);
-                    }
-                }));
+                .forEach(
+                        rule -> walk.operands(goal, rule, spot, (needed, place) -> add(needed, place, found, pending)));
+    }
+
+    @VisibleForTesting
+    void add(final GoalNode goal, final Spot spot, final Map<GoalNode, Spot> found, final Queue<GoalNode> pending) {
+        if (!goal.isReached() && found.putIfAbsent(goal, spot) == null) {
+            pending.add(goal);
+        }
     }
 
     // Follows the first goal without a plan of the first rule, to the goal that no rule can reach.
+    @VisibleForTesting
     Miss closest(final GoalNode root, final Spot spot) {
         final var seen = new HashSet<GoalNode>();
         var miss = new Miss(root, spot);

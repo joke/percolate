@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.processor.internal.graph.Cost.INFINITE;
+
 // One goal of the search with its answers: the OR node of the graph.
 @Getter
 @RequiredArgsConstructor
@@ -21,7 +23,7 @@ public final class GoalNode {
     // The cheapest rule, or nothing as long as no rule reaches the goal.
     private @Nullable RuleNode winner;
 
-    private Cost cost = Cost.INFINITE;
+    private Cost cost = INFINITE;
 
     public boolean isReached() {
         return winner != null;

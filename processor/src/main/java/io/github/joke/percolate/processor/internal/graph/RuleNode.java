@@ -4,12 +4,16 @@ import io.github.joke.percolate.processor.model.FieldReceiver;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.Weights;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.processor.internal.graph.Cost.finite;
+import static io.github.joke.percolate.spi.Weights.NOOP;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
 // One way to reach a goal: the AND node of the graph. The strategy is a part of its identity (design D6 of change
 // conversion-goals): two strategies with the same rule give two nodes, and with equal cost these are an ambiguity.
@@ -34,17 +38,24 @@ public final class RuleNode {
 
     // A rule that uses one goal two times pays for it two times.
     public Cost cost() {
-        final var own = Cost.finite(rule.isPartial() ? 1 : 0, weight(), origin());
+        final var own = finite(rule.isPartial() ? 1 : 0, weight(), origin());
         return needs().map(GoalNode::getCost).reduce(own, Cost::plus);
     }
 
+    @VisibleForTesting
     int weight() {
-        final var isConversion =
-                rule.getWeight() > Weights.NOOP && goal.getGoal().getPath().isEmpty();
-        return isConversion && goal.getGoal().isArgument() ? rule.getWeight() + Weights.TIE_BREAK : rule.getWeight();
+        return isConversionForDefault() ? rule.getWeight() + TIE_BREAK : rule.getWeight();
+    }
+
+    @VisibleForTesting
+    boolean isConversionForDefault() {
+        return goal.getGoal().isArgument()
+                && rule.getWeight() > NOOP
+                && goal.getGoal().getPath().isEmpty();
     }
 
     // The position in uses of the called type, or 0.
+    @VisibleForTesting
     int origin() {
         return rule.getCall()
                 .map(MethodCandidate::getReceiver)

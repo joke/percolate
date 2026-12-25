@@ -5,12 +5,17 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import jakarta.inject.Inject;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.processor.internal.graph.Spot.root;
+import static java.lang.String.join;
 
 // The GraphViz text of the goals below one method. A goal is an ellipse and a rule is a box; what no plan reaches is
 // grey, and a note states a refusal. The text depends only on the goals, so it is the same in each run.
@@ -21,37 +26,23 @@ public class DotRenderer {
 
     // The text with each rule of each goal that selected accepts.
     public String render(final MethodPlan plan, final Predicate<RuleNode> selected) {
-        final var text = new StringBuilder(256)
-                .append("digraph G {\n  label=")
-                .append(quote(plan.signature()))
-                .append(";\n");
-        final var drawing = new Drawing(text, Spot.root(plan.signature()), selected, new LinkedHashMap<>());
+        final var lines = new ArrayList<String>(List.of("digraph G {", "  label=" + quote(plan.signature()) + ";"));
+        final var drawing = new Drawing(lines, root(plan.signature()), selected, new LinkedHashMap<>());
         goal(drawing, plan.getRoot());
-        return text.append("}\n").toString();
+        lines.add("}");
+        return join("\n", lines) + "\n";
     }
 
     @VisibleForTesting
     void vertex(final Drawing drawing, final Box box) {
-        drawing.getText()
-                .append("  ")
-                .append(box.getId())
-                .append(" [label=")
-                .append(quote(box.getLabel()))
-                .append(", shape=\"")
-                .append(box.getShape())
-                .append("\", style=\"filled\", fillcolor=\"")
-                .append(box.getColor())
-                .append("\"];\n");
+        drawing.getLines()
+                .add("  " + box.getId() + " [label=" + quote(box.getLabel()) + ", shape=\"" + box.getShape()
+                        + "\", style=\"filled\", fillcolor=\"" + box.getColor() + "\"];");
     }
 
     @VisibleForTesting
     void edge(final Drawing drawing, final Box from, final Box to) {
-        drawing.getText()
-                .append("  ")
-                .append(from.getId())
-                .append(" -> ")
-                .append(to.getId())
-                .append(";\n");
+        drawing.getLines().add("  " + from.getId() + " -> " + to.getId() + ";");
     }
 
     @VisibleForTesting
@@ -126,7 +117,7 @@ public class DotRenderer {
     // One drawing that is being made.
     @Value
     static class Drawing {
-        StringBuilder text;
+        List<String> lines;
         Spot spot;
         Predicate<RuleNode> selected;
         Map<GoalNode, Box> drawn;

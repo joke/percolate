@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // Why a step whose result does not fit the target is not used, for example a method with a @Nullable result. It states
 // only why this step is not used, because a different reason can also exist. It does not name the type of the goal:
@@ -22,6 +23,7 @@ class ResultCheck {
 
     private final ResolveCtx ctx;
 
+    @VisibleForTesting
     Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
         final var target = goal.target();
         return rule.getResult()
@@ -30,28 +32,33 @@ class ResultCheck {
                         .asFallback(!readsSource(goal, rule)));
     }
 
+    @VisibleForTesting
     boolean readsSource(final GoalKey goal, final Rule rule) {
         return rule.getPremises().stream()
                 .filter(premise -> premise.getKind() != Premise.Kind.NAMED)
                 .anyMatch(premise -> passes(goal, premise.getType()));
     }
 
+    @VisibleForTesting
     boolean passes(final GoalKey goal, final TypeUse type) {
-        return goal.getSource().filter(source -> ctx.fits(source, type)).isPresent();
+        return goal.source().filter(source -> ctx.fits(source, type)).isPresent();
     }
 
+    @VisibleForTesting
     String reason(final Place place, final TypeUse result, final TypeUse target) {
         return result.getNullness().fits(target.getNullness())
                 ? differentType(place, result, target)
                 : nullableResult(place);
     }
 
+    @VisibleForTesting
     String differentType(final Place place, final TypeUse result, final TypeUse target) {
         return "' cannot produce " + place.description() + ", because its result has the type " + result.text()
                 + " and " + target.text()
                 + " is necessary. Declare the same nullness, or add a method that converts it";
     }
 
+    @VisibleForTesting
     String nullableResult(final Place place) {
         if (!place.isDeclared()) {
             return "' is not used for " + place.description() + ", because its result can be null and the next"

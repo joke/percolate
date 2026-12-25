@@ -12,14 +12,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static java.lang.String.join;
 import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.toMap;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
 // if
@@ -62,7 +63,7 @@ public final class RealisationDiagnosticsStage implements Stage {
         return names.isEmpty()
                 ? "the return value of " + plan.signature() + " has no source, because the method has no parameter"
                 : "the source of the return value of " + plan.signature()
-                        + " is not declared. Name one of its parameters (" + String.join(", ", names)
+                        + " is not declared. Name one of its parameters (" + join(", ", names)
                         + "), for example with @Map(source = \"" + names.get(0) + "\")";
     }
 
@@ -103,8 +104,7 @@ public final class RealisationDiagnosticsStage implements Stage {
         return goal.getRefusals().stream()
                 .filter(selected)
                 .flatMap(refusal -> refusal.getText().apply(spot).stream().map(text -> Map.entry(text, refusal)))
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
+                .collect(toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
     }
 
     @VisibleForTesting

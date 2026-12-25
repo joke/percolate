@@ -15,6 +15,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import javax.lang.model.element.TypeElement;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +43,7 @@ public final class MapperContext {
 
     // The debug files that are not written yet, by name.
     @Getter(NONE)
-    private final Map<String, String> debugFiles = new LinkedHashMap<>();
+    private final ConcurrentMap<String, String> debugFiles = new ConcurrentSkipListMap<>();
 
     private @Nullable CallableMethods callableMethods;
 

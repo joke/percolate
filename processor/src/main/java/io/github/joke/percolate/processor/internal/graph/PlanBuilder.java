@@ -1,20 +1,25 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 import lombok.With;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
+
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
+import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
+import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Puts the values of one method into its cheapest derivation. A goal knows only the type of its source; here it gets
 // the
@@ -37,31 +42,35 @@ public class PlanBuilder {
         return build(plan.getRoot(), new Scope(source, "", values, new IdentityHashMap<>()));
     }
 
+    @VisibleForTesting
     Expr build(final GoalNode goal, final Scope scope) {
-        final var winner = Objects.requireNonNull(goal.getWinner());
+        final var winner = requireNonNull(goal.getWinner());
         final var path = goal.getGoal().getPath();
         if (!path.isEmpty()) {
             final var read = read(winner, path.get(0), scope);
             return build(winner.getOperands().get(1).getGoal().orElseThrow(), scope.withSource(read));
         }
-        final var operands = new ArrayList<Expr>();
-        Optional<Expr.Body> body = Optional.empty();
-        for (final var operand : winner.getOperands()) {
-            if (operand.getPremise().isScoped()) {
-                body = Optional.of(body(goal, operand, scope));
-            } else {
-                operands.add(operand(goal, operand, scope));
-            }
-        }
+        return step(goal, winner, scope);
+    }
+
+    @VisibleForTesting
+    Expr step(final GoalNode goal, final RuleNode rule, final Scope scope) {
+        final var operands = rule.getOperands().stream()
+                .filter(operand -> !operand.getPremise().isScoped())
+                .map(operand -> operand(goal, operand, scope))
+                .collect(toUnmodifiableList());
+        final var body = rule.getOperands().stream()
+                .filter(operand -> operand.getPremise().isScoped())
+                .findFirst()
+                .map(operand -> body(goal, operand, scope));
         return new Expr(
-                goal.getGoal().getTarget(),
-                scope.getName(),
-                Optional.of(new Expr.Step(winner.getRule(), List.copyOf(operands), body)));
+                goal.getGoal().target(), scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, body)));
     }
 
     // One read of a member of one value, for all targets that need it.
+    @VisibleForTesting
     Expr read(final RuleNode accessor, final String segment, final Scope scope) {
-        final var parent = Objects.requireNonNull(scope.getSource());
+        final var parent = requireNonNull(scope.getSource());
         return scope.getReads()
                 .computeIfAbsent(parent, key -> new HashMap<>())
                 .computeIfAbsent(
@@ -72,42 +81,46 @@ public class PlanBuilder {
                                 Optional.of(new Expr.Step(accessor.getRule(), List.of(parent), Optional.empty()))));
     }
 
+    @VisibleForTesting
     Expr operand(final GoalNode goal, final Operand operand, final Scope scope) {
         final var needed = operand.getGoal();
         if (needed.isEmpty()) {
             return given(goal, operand.getPremise(), scope);
         }
-        return operand.getPremise().getKind() == Premise.Kind.MEMBER
+        return operand.getPremise().getKind() == MEMBER
                 ? build(needed.get(), member(goal, operand.getPremise().getName(), scope))
                 : build(needed.get(), scope);
     }
 
     // The value of a premise that needs no goal: an ambient input, or the source itself.
+    @VisibleForTesting
     Expr given(final GoalNode goal, final Premise premise, final Scope scope) {
-        return premise.getKind() == Premise.Kind.NAMED
+        return premise.getKind() == NAMED
                 ? scope.input(goal.getGoal()
                         .getInputs()
                         .named(premise.getKey())
                         .orElseThrow()
                         .getParameter())
-                : Objects.requireNonNull(scope.getSource());
+                : requireNonNull(scope.getSource());
     }
 
     // The scope of a member: it has its own source, and its values have its name.
+    @VisibleForTesting
     Scope member(final GoalNode goal, final String member, final Scope scope) {
         final var source = goal.getGoal().getBinding().member(member).orElseThrow().directPath().stream()
                 .findFirst()
                 .map(scope::input)
                 .orElse(null);
-        final var name = Goal.ARGUMENT.equals(member) ? scope.getName() : member;
+        final var name = ARGUMENT.equals(member) ? scope.getName() : member;
         return scope.withSource(source).withName(name);
     }
 
     // The content of a lambda: its variable is the source, and also the input that it stands for.
+    @VisibleForTesting
     Expr.Body body(final GoalNode goal, final Operand operand, final Scope scope) {
         final var variable = new Expr(operand.getPremise().getVariable().orElseThrow(), "element", Optional.empty());
         final var inputs = new LinkedHashMap<>(scope.getInputs());
-        final var isContent = operand.getPremise().getKind() == Premise.Kind.PRESENT;
+        final var isContent = operand.getPremise().getKind() == PRESENT;
         if (isContent) {
             goal.getGoal().getInputs().implicit().ifPresent(input -> inputs.put(input.getParameter(), variable));
         }
@@ -126,8 +139,9 @@ public class PlanBuilder {
         Map<String, Expr> inputs;
         Map<Expr, Map<String, Expr>> reads;
 
+        @VisibleForTesting
         Expr input(final String parameter) {
-            return Objects.requireNonNull(inputs.get(parameter), parameter);
+            return requireNonNull(inputs.get(parameter), parameter);
         }
     }
 }

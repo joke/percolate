@@ -15,12 +15,14 @@ import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.Visibility;
 import jakarta.inject.Inject;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 
 // Solves the goals of all generated methods of a mapper: one search, one table (design D3 of change conversion-goals).
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -46,12 +48,13 @@ public class ExpandStage implements Stage {
         final var search = search(ctx, resolveCtx, goals);
         final var plans = directives.stream()
                 .map(method -> planOf(method, search, goals, resolveCtx))
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
         ctx.setResolveCtx(resolveCtx);
         ctx.setPlans(plans);
         ctx.setGoals(search.nodes());
     }
 
+    @VisibleForTesting
     ResolveCtx resolveCtx(final MapperContext ctx) {
         return new CompileResolveCtx(
                 elements,
@@ -62,12 +65,14 @@ public class ExpandStage implements Stage {
                 projections);
     }
 
+    @VisibleForTesting
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
         final var admission =
                 new RuleAdmission(resolveCtx, goals, new CallRules(resolveCtx), new ResultCheck(resolveCtx));
         return new GoalSearch(strategies, resolveCtx, goals, admission, new SearchLimits(typeDepth, ctx::report));
     }
 
+    @VisibleForTesting
     MethodPlan planOf(
             final MethodDirectives directives,
             final GoalSearch search,
@@ -80,13 +85,15 @@ public class ExpandStage implements Stage {
         return new MethodPlan(method, binding, inputs, search.search(goals.root(method, target, binding, inputs)));
     }
 
+    @VisibleForTesting
     MethodInputs inputsOf(final MethodDirectives directives, final ResolveCtx resolveCtx) {
         final var parameters = directives.getMethod().getMethod().getParameters();
-        return new MethodInputs(IntStream.range(0, parameters.size())
+        return new MethodInputs(range(0, parameters.size())
                 .mapToObj(index -> inputOf(directives, parameters.get(index), index, resolveCtx))
-                .collect(Collectors.toUnmodifiableList()));
+                .collect(toUnmodifiableList()));
     }
 
+    @VisibleForTesting
     Input inputOf(
             final MethodDirectives directives,
             final VariableElement parameter,

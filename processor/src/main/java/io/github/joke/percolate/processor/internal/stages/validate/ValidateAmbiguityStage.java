@@ -13,16 +13,19 @@ import jakarta.inject.Inject;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static java.lang.String.join;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Reports each goal of a plan that two rules reach with the same cost. percolate never chooses between them.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class ValidateAmbiguityStage implements Stage {
+
+    private static final int ONE_ROUTE = 1;
 
     private final CostSettler settler;
     private final PlanWalk walk;
@@ -45,9 +48,9 @@ public final class ValidateAmbiguityStage implements Stage {
     @VisibleForTesting
     void check(final GoalNode goal, final Spot spot, final Set<String> messages) {
         final var cheapest = settler.cheapest(goal);
-        if (cheapest.size() > 1) {
+        if (cheapest.size() > ONE_ROUTE) {
             messages.add("ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
-                    + ": " + String.join(" and ", routes(cheapest))
+                    + ": " + join(" and ", routes(cheapest))
                     + " have the same cost. Remove one of them, or add a method that does the whole conversion in one"
                     + " step");
         }
@@ -62,7 +65,7 @@ public final class ValidateAmbiguityStage implements Stage {
                         ? name(rule)
                         : name(rule) + " of " + rule.getStrategy().getName())
                 .sorted()
-                .collect(Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting

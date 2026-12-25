@@ -9,22 +9,32 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.Value;
+import lombok.experimental.Accessors;
+
+import static java.lang.String.join;
+import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 
 // The goal "the source becomes the target" with all that its answer can depend on (design D2 of change
 // conversion-goals). Two equal keys are one goal of the search, wherever they are asked. A key without options and
 // members knows nothing about its binding.
 @Value
 @Builder(toBuilder = true)
-@EqualsAndHashCode(cacheStrategy = EqualsAndHashCode.CacheStrategy.LAZY)
+@EqualsAndHashCode(cacheStrategy = LAZY)
 public class GoalKey implements Goal {
 
+    @Getter
+    @Accessors(fluent = true)
     Optional<TypeUse> source;
 
     // The rest of the declared source path, which is read before the conversion.
     List<String> path;
 
+    @Getter
+    @Accessors(fluent = true)
     TypeUse target;
+
     Binding binding;
 
     // All inputs for a target with members, else only the ambient ones. The root has all of them.
@@ -45,16 +55,6 @@ public class GoalKey implements Goal {
     // of the premises. It is no part of the key: it only decides if a premise is an error.
     @EqualsAndHashCode.Exclude
     int ceiling;
-
-    @Override
-    public TypeUse target() {
-        return target;
-    }
-
-    @Override
-    public Optional<TypeUse> source() {
-        return source;
-    }
 
     @Override
     public Set<String> members() {
@@ -78,7 +78,7 @@ public class GoalKey implements Goal {
     // The question as a person writes it.
     public String text() {
         final var from = source.map(TypeUse::text).orElse("()");
-        final var steps = path.isEmpty() ? "" : "." + String.join(".", path);
+        final var steps = path.isEmpty() ? "" : "." + join(".", path);
         return from + steps + " → " + target.text() + (element ? " (element)" : "");
     }
 }

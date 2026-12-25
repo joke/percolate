@@ -3,19 +3,23 @@ package io.github.joke.percolate.processor.internal.graph;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.stream.Collectors.toCollection;
+import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 
 // What the author declared for one target: its source path or its options, and the same for each of its members. It is
 // a part of the key of a goal (design D2 of change conversion-goals). Two bindings with options of two annotations are
 // never equal, because each input keeps its own position.
 @Value
-@EqualsAndHashCode(cacheStrategy = EqualsAndHashCode.CacheStrategy.LAZY)
+@EqualsAndHashCode(cacheStrategy = LAZY)
 public class Binding {
 
     // The binding of each target that needs none, for example of an element.
@@ -44,7 +48,7 @@ public class Binding {
     public Set<String> declaredMembers() {
         return members.keySet().stream()
                 .filter(name -> !Goal.ARGUMENT.equals(name))
-                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+                .collect(toCollection(LinkedHashSet::new));
     }
 
     // The source of a target that is made from one goal.
@@ -59,6 +63,7 @@ public class Binding {
         return found;
     }
 
+    @VisibleForTesting
     void collectOptions(final String path, final Map<String, List<DirectiveInput>> found) {
         if (bound) {
             found.put(path, options);

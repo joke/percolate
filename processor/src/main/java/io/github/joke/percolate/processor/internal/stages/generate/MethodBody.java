@@ -17,6 +17,7 @@ import java.util.Set;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
 // result; a chain with one input stays inline, so a fluent pipeline is one expression.
@@ -30,6 +31,7 @@ final class MethodBody {
     private final ResolveCtx ctx;
     private final SourceVersion sourceVersion;
 
+    @VisibleForTesting
     CodeBlock render(final Expr result) {
         return statements(result).orElseGet(() -> declarations(result)
                 .addStatement("return $L", inline(result))
@@ -37,6 +39,7 @@ final class MethodBody {
     }
 
     // The complete body, if the rule of result renders statements and no expression.
+    @VisibleForTesting
     Optional<CodeBlock> statements(final Expr result) {
         return result.getStep()
                 .filter(step -> step.getRule().getCodegen() instanceof BodyCodegen)
@@ -44,29 +47,35 @@ final class MethodBody {
                         .render(new BodyRenderContextImpl(incoming(step), sourceVersion)));
     }
 
+    @VisibleForTesting
     CodeBlock.Builder declarations(final Expr result) {
         final var builder = CodeBlock.builder();
         final var needed = new LinkedHashSet<Expr>();
         result.getStep().ifPresent(step -> collect(step, needed));
-        for (final var value : needed) {
-            final var name = locals.declare(value);
-            builder.addStatement(
-                    "$L$L $N = $L",
-                    style.isMakeFinal() ? "final " : "",
-                    style.isUseVar() ? CodeBlock.of("var") : CodeBlock.of("$T", typeNames.render(typeOf(value))),
-                    name,
-                    inline(value));
-        }
+        needed.forEach(value -> declare(builder, value));
         return builder;
     }
 
+    @VisibleForTesting
+    void declare(final CodeBlock.Builder builder, final Expr value) {
+        final var name = locals.declare(value);
+        builder.addStatement(
+                "$L$L $N = $L",
+                style.isMakeFinal() ? "final " : "",
+                style.isUseVar() ? CodeBlock.of("var") : CodeBlock.of("$T", typeNames.render(typeOf(value))),
+                name,
+                inline(value));
+    }
+
     // The local variables that step needs, each after the ones that it needs itself.
+    @VisibleForTesting
     void collect(final Step step, final Set<Expr> needed) {
         step.getOperands().stream()
                 .filter(operand -> !needed.contains(operand) && !locals.isDeclared(operand))
                 .forEach(operand -> need(operand, needed));
     }
 
+    @VisibleForTesting
     void need(final Expr operand, final Set<Expr> needed) {
         operand.getStep().ifPresent(inner -> collect(inner, needed));
         if (locals.isLocal(operand)) {
@@ -74,6 +83,7 @@ final class MethodBody {
         }
     }
 
+    @VisibleForTesting
     CodeBlock lambdaBody(final Expr result) {
         final var statements = statements(result);
         if (statements.isPresent()) {
@@ -87,12 +97,14 @@ final class MethodBody {
 
     // A lambda body stands inside a statement, and JavaPoet does not nest statements: $] suspends the outer one and $[
     // resumes it.
+    @VisibleForTesting
     CodeBlock block(final CodeBlock statements) {
         return CodeBlock.builder().add("{\n$>$]").add(statements).add("$[$<}").build();
     }
 
     // The result of a lambda. In a nested mapping, the compiler finds the type of the lambda only from this
     // expression. For list.stream().map(i -> i) of a List<Integer>, it finds no List<Number>. A cast gives it.
+    @VisibleForTesting
     CodeBlock result(final Expr result) {
         final var type = typeOf(result);
         final var isSubtype = result.getStep()
@@ -107,6 +119,7 @@ final class MethodBody {
 
     // The type of the source of a step that gives its one input unchanged, or a copy of it. An array has the type of
     // the premise already, see argument.
+    @VisibleForTesting
     Optional<TypeMirror> passedOn(final Step step, final TypeMirror type) {
         return step.getOperands().size() == 1
                         && !ctx.isArray(type)
@@ -115,18 +128,22 @@ final class MethodBody {
                 : Optional.empty();
     }
 
+    @VisibleForTesting
     Premise premise(final Step step, final int index) {
         return step.getRule().getPremises().get(index);
     }
 
+    @VisibleForTesting
     CodeBlock operand(final Expr value) {
         return locals.isLocal(value) ? locals.reference(value) : inline(value);
     }
 
+    @VisibleForTesting
     CodeBlock inline(final Expr value) {
         return value.getStep().map(this::render).orElseGet(() -> locals.reference(value));
     }
 
+    @VisibleForTesting
     CodeBlock render(final Step step) {
         if (step.getBody().isEmpty()) {
             return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
@@ -137,6 +154,7 @@ final class MethodBody {
         return ((ScopeCodegen) step.getRule().getCodegen()).weave(operand, variable, lambdaBody(body.getResult()));
     }
 
+    @VisibleForTesting
     IncomingValuesImpl incoming(final Step step) {
         final var positional = new ArrayList<CodeBlock>();
         final var byName = new LinkedHashMap<String, CodeBlock>();
@@ -154,6 +172,7 @@ final class MethodBody {
 
     // An array is a subtype if its component is one, and in Arrays.stream(…) the compiler then finds the component of
     // the source. A cast gives it the type of the premise. A call of a method needs none.
+    @VisibleForTesting
     CodeBlock argument(final Step step, final int index) {
         final var value = step.getOperands().get(index);
         final var type = premise(step, index).getType().getType();
@@ -162,6 +181,7 @@ final class MethodBody {
                 : operand(value);
     }
 
+    @VisibleForTesting
     TypeMirror typeOf(final Expr value) {
         return value.getType().getType();
     }

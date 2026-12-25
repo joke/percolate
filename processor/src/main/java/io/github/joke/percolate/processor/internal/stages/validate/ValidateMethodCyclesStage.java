@@ -12,8 +12,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -24,6 +22,9 @@ import org.jgrapht.graph.DefaultEdge;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toMap;
 
 // Reports generated methods that call each other without an end. A call whose argument reads a part of the source makes
 // the input smaller, thus it closes no endless cycle and is no edge here. A method that calls itself is refused already
@@ -52,7 +53,7 @@ public final class ValidateMethodCyclesStage implements Stage {
                         .filter(plan -> methods.contains(plan.getMethod().getMethod()))
                         .map(MethodPlan::signature)
                         .sorted()
-                        .collect(Collectors.joining(", "))
+                        .collect(joining(", "))
                 + " call each other without an end, because no call reads a part of its source. Likely missing: a"
                 + " conversion method for the element types";
     }
@@ -62,7 +63,7 @@ public final class ValidateMethodCyclesStage implements Stage {
     Graph<ExecutableElement, DefaultEdge> endlessCalls(final List<MethodPlan> plans) {
         final var calls = new DefaultDirectedGraph<ExecutableElement, DefaultEdge>(DefaultEdge.class);
         final var generated =
-                plans.stream().collect(Collectors.toMap(plan -> plan.getMethod().getMethod(), Function.identity()));
+                plans.stream().collect(toMap(plan -> plan.getMethod().getMethod(), identity()));
         generated.keySet().forEach(calls::addVertex);
         addCalls(calls, generated);
         return calls;
