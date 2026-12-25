@@ -14,7 +14,7 @@ Load the skills `conventions:groovy-coding-conventions`, `conventions:spock-codi
 
 - [x] 2.1 Add the spec for the structure with each row of design D5, and with the name of an iteration as in design D2. Verify that it passes, and that a changed `today` value of one row makes it fail.
 - [x] 2.2 Add rows with `Stream` and arrays as a source and as a target for each group of the structure. Record the present outcome where it is different. Verify that the spec passes.
-- [ ] 2.3 Add the spec for absence: a present and an absent value for `@Nullable` and `Optional`, for a plain value, a list and a nested list, with a target that accepts absence and one that does not. Verify that the scenario "A nested list that can be null" has a row for a return value and for a property.
+- [x] 2.3 Add the spec for absence: a present and an absent value for `@Nullable` and `Optional`, for a plain value, a list and a nested list, with a target that accepts absence and one that does not. Verify that the scenario "A nested list that can be null" has a row for a return value and for a property.
 - [ ] 2.4 Add the rows for `defaultValue`: a present value with the format `dd.MM.yy`, an absent value, and a numeric target. Verify that the row for 1950-06-07 states the present outcome 2050-06-07.
 
 ## 3. Place, growth and declarations
