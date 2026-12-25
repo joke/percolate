@@ -43,7 +43,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         1 * context.report(Diagnostic.error(
                 Subjects.none(),
                 "ambiguous conversion to Target for the return value in map(): 'first' and 'second' have the same cost."
-                        + " Remove one of them, or add a method that does the whole conversion in one step"))
+                        + ' Remove one of them, or add a method that does the whole conversion in one step'))
         0 * _
     }
 

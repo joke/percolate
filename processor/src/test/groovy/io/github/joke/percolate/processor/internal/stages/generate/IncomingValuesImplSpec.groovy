@@ -37,9 +37,9 @@ class IncomingValuesImplSpec extends Specification {
         error.message.startsWith(message)
 
         where:
-        count | positional                                  || message
-        0     | []                                          || 'single() called with no positional entries'
-        2     | [CodeBlock.of('a'), CodeBlock.of('b')]      || 'single() called with 2 positional entries'
+        count | positional                                  | message
+        0     | []                                          | 'single() called with no positional entries'
+        2     | [CodeBlock.of('a'), CodeBlock.of('b')]      | 'single() called with 2 positional entries'
     }
 
     def 'values are found by position, slot and member key'() {
@@ -63,9 +63,9 @@ class IncomingValuesImplSpec extends Specification {
         error.message == message
 
         where:
-        what     | action                    || message
-        'slot'   | { it.byName('right') }    || 'No incoming value for slot: right'
-        'member' | { it.member('other') }    || 'No member reference for dedup key: other'
+        what     | action                    | message
+        'slot'   | { it.byName('right') }    | 'No incoming value for slot: right'
+        'member' | { it.member('other') }    | 'No member reference for dedup key: other'
     }
 
     def 'the name of a lambda variable comes from the locals'() {

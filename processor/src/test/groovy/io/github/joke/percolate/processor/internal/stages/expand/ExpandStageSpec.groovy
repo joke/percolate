@@ -65,8 +65,8 @@ class ExpandStageSpec extends Specification {
         then:
         1 * context.methodDirectives >> [directives, directives]
         1 * stage.resolveCtx(context) >> resolveCtx
-        1 * stage.search(context, resolveCtx, _ as GoalFactory) >> search
-        2 * stage.planOf(directives, search, _ as GoalFactory, resolveCtx) >> plan
+        1 * stage.search(context, resolveCtx) { it instanceof GoalFactory } >> search
+        2 * stage.planOf(directives, search, { it instanceof GoalFactory }, resolveCtx) >> plan
         1 * context.setResolveCtx(resolveCtx)
         1 * context.setPlans([plan, plan])
         1 * search.nodes() >> []
@@ -128,14 +128,13 @@ class ExpandStageSpec extends Specification {
 
     def 'each parameter is an input, published under its name'() {
         when:
-        def inputs = stage.inputsOf(directives, resolveCtx)
+        stage.inputsOf(directives, resolveCtx)
 
         then:
         1 * stage.inputOf(directives, parameter, 0, resolveCtx) >> null
         1 * stage._
-        0 * _
-
         thrown(NullPointerException)
+        0 * _
     }
 
     def 'an input has the type of the method and the published name of its override'() {
@@ -160,9 +159,9 @@ class ExpandStageSpec extends Specification {
         }
 
         where:
-        overrides                || published | isAmbient
-        []                       || 'person'  | false
-        [Visibility.INHERITED]   || 'lang'    | true
-        [Visibility.LOCAL]       || 'lang'    | false
+        overrides                | published | isAmbient
+        []                       | 'person'  | false
+        [Visibility.INHERITED]   | 'lang'    | true
+        [Visibility.LOCAL]       | 'lang'    | false
     }
 }

@@ -80,11 +80,11 @@ class RuleNodeSpec extends Specification {
         subject.conversionForDefault == more
 
         where:
-        argument | path  | weight        || more
-        true     | []    | Weights.STEP  || true
-        false    | []    | Weights.STEP  || false
-        true     | ['a'] | Weights.STEP  || false
-        true     | []    | Weights.NOOP  || false
+        argument | path  | weight        | more
+        true     | []    | Weights.STEP  | true
+        false    | []    | Weights.STEP  | false
+        true     | ['a'] | Weights.STEP  | false
+        true     | []    | Weights.NOOP  | false
     }
 
     def 'a call of a used type has the position of that type as its origin'() {

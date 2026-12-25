@@ -72,8 +72,8 @@ class SearchCasesSpec extends Specification {
         1 * second.rules(root, ctx) >> Stream.of(fallback)
         1 * first.rules({ Goal goal -> goal.target() == type('A') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('A') }, ctx) >> Stream.empty()
-        1 * first.rules({ Goal goal -> goal.target() == type('T') && goal.members().empty }, ctx) >> Stream.empty()
-        1 * second.rules({ Goal goal -> goal.target() == type('T') && goal.members().empty }, ctx) >> Stream.empty()
+        1 * first.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
+        1 * second.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
         0 * _
 
         expect:
@@ -89,11 +89,13 @@ class SearchCasesSpec extends Specification {
         search.search(key(target: type('T')))
 
         then:
-        _ * first.rules(_ as Goal, ctx) >> { Goal goal, ResolveCtx context ->
+        _ * first.rules({ it instanceof Goal }, ctx) >> { Goal goal, ResolveCtx context ->
             Stream.of(rule('wrap', 1, Premise.from(type('List', goal.target()))))
         }
-        _ * second.rules(_ as Goal, ctx) >> { Stream.empty() }
-        1 * report.accept({ it.message.contains(FirstStrategy.name) && it.message.contains('nested too deeply') })
+        _ * second.rules({ it instanceof Goal }, ctx) >> { Stream.empty() }
+        1 * report.accept {
+            it.message.startsWith("strategy ${FirstStrategy.name} demands List<List<T>>")
+        }
         0 * _
 
         expect:

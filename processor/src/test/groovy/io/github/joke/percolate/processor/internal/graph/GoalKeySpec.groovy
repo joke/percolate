@@ -71,9 +71,9 @@ class GoalKeySpec extends Specification {
         key(values).text() == text
 
         where:
-        values                                        || text
-        [:]                                           || '() → Target'
-        [source: type('A'), path: ['b', 'c']]         || 'A.b.c → Target'
-        [source: type('A'), element: true]            || 'A → Target (element)'
+        values                                        | text
+        [:]                                           | '() → Target'
+        [source: type('A'), path: ['b', 'c']]         | 'A.b.c → Target'
+        [source: type('A'), element: true]            | 'A → Target (element)'
     }
 }

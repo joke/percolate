@@ -68,7 +68,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.report(context, 'a.b', [unused].stream())
 
         then:
-        1 * context.report({ it.message == "'format' has no effect on 'a.b': no production in the winning plan consumed it" })
+        1 * context.report { it.message == "'format' has no effect on 'a.b': no production in the winning plan consumed it" }
         0 * _
     }
 

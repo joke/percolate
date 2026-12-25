@@ -27,12 +27,12 @@ class PlanBuilderSpec extends Specification {
 
     Expr person = new Expr(type('Person'), 'person', Optional.empty())
 
-    PlanBuilder.Scope scope(final Expr source = person, final String name = '', final Map values = [person: person]) {
-        new PlanBuilder.Scope(source, name, values, new IdentityHashMap<>())
-    }
-
     static void settle(final GoalNode goal, final Premise[] premises = [], final List<GoalNode> needed = []) {
         goal.settle(land(goal, rule('r', 1, premises), needed))
+    }
+
+    PlanBuilder.Scope scope(final Expr source = person, final String name = '', final Map values = [person: person]) {
+        new PlanBuilder.Scope(source, name, values, new IdentityHashMap<>())
     }
 
     def 'the only mapped parameter is the source of the root'() {

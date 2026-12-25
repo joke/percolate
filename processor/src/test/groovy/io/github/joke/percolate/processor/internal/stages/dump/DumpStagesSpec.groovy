@@ -7,7 +7,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
-import java.util.function.Predicate
 
 import static io.github.joke.percolate.processor.test.Graphs.land
 import static io.github.joke.percolate.processor.test.Graphs.node
@@ -36,8 +35,7 @@ class DumpStagesSpec extends Specification {
         new DumpFullGraphStage(writer).run(context)
 
         then:
-        1 * writer.render(context, 'full', { Predicate selected -> selected.test(winner) && selected.test(other) }) >> [
-            a: 'b']
+        1 * writer.render(context, 'full') { [winner, other].collect(it.&test) == [true, true] } >> [a: 'b']
         1 * context.keepDebugFiles([a: 'b'])
         0 * _
     }
@@ -49,8 +47,7 @@ class DumpStagesSpec extends Specification {
         new DumpPlanStage(writer).run(context)
 
         then:
-        1 * writer.render(context, 'plan', { Predicate selected -> selected.test(winner) && !selected.test(other) }) >> [
-            a: 'b']
+        1 * writer.render(context, 'plan') { [winner, other].collect(it.&test) == [true, false] } >> [a: 'b']
         1 * context.mapperType >> mapper
         1 * writer.write(mapper, [a: 'b']) >> [warning]
         1 * context.report(warning)
