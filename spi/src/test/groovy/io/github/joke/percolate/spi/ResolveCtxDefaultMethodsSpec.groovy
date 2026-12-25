@@ -111,7 +111,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         result == TypeKind.INT
     }
 
-    def 'isPrimitive/isArray/isDeclared/isTypeVariable classify a type, without consulting Types/Elements'() {
+    def 'isPrimitive/isArray/isDeclared classify a type, without consulting Types/Elements'() {
         TypeMirror type = Mock()
 
         when:
@@ -132,8 +132,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         'isArray'        | TypeKind.DECLARED | false
         'isDeclared'     | TypeKind.DECLARED | true
         'isDeclared'     | TypeKind.ARRAY    | false
-        'isTypeVariable' | TypeKind.TYPEVAR  | true
-        'isTypeVariable' | TypeKind.DECLARED | false
     }
 
     def 'typeArgument reads the requested type argument of a declared type'() {

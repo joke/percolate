@@ -5,6 +5,8 @@ import java.util.function.Function;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 
+import static io.github.joke.percolate.spi.Subjects.none;
+
 /** Why a strategy does not reach a goal that is recognisably its own. It is reported only if the goal has no plan. */
 @Value
 @EqualsAndHashCode(callSuper = false)
@@ -26,7 +28,7 @@ public class Refusal extends Answer {
     }
 
     public static Refusal at(final Function<Place, Optional<String>> text) {
-        return new Refusal(Subjects.none(), text, false, Optional.empty());
+        return new Refusal(none(), text, false, Optional.empty());
     }
 
     public Refusal asFallback(final boolean isFallback) {

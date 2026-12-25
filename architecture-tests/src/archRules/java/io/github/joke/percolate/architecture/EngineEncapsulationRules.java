@@ -97,7 +97,7 @@ public class EngineEncapsulationRules implements ArchRulesService {
             .resideInAPackage(ENGINE_GRAPH)
             .allowEmptyShould(true)
             .as("A strategy implementation may not touch the engine graph")
-            .because("a strategy decides locally from its Demand and ResolveCtx; the driver owns the graph");
+            .because("a strategy decides locally from its Goal and ResolveCtx; the engine owns the search");
 
     /**
      * Formerly three near-identical {@code EngineEncapsulationSpec} copies in strategies-builtin, reactor,

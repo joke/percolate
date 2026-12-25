@@ -1,13 +1,20 @@
 package io.github.joke.percolate.spi;
 
 import java.util.Optional;
-import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Value;
 
+import static io.github.joke.percolate.spi.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.Premise.Kind.FROM;
+import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
+import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
+import static io.github.joke.percolate.spi.Premise.Kind.SOURCE;
+import static lombok.AccessLevel.PRIVATE;
+
 /** One value that a {@link Rule} needs, and the way to get it. */
 @Value
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@AllArgsConstructor(access = PRIVATE)
 public class Premise {
 
     public enum Kind {
@@ -43,27 +50,27 @@ public class Premise {
     }
 
     public static Premise from(final String name, final TypeUse type) {
-        return new Premise(Kind.FROM, name, type, Optional.empty(), "");
+        return new Premise(FROM, name, type, Optional.empty(), "");
     }
 
     public static Premise source(final TypeUse type) {
-        return new Premise(Kind.SOURCE, "source", type, Optional.empty(), "");
+        return new Premise(SOURCE, "source", type, Optional.empty(), "");
     }
 
     public static Premise each(final TypeUse element, final TypeUse target) {
-        return new Premise(Kind.EACH, "element", target, Optional.of(element), "");
+        return new Premise(EACH, "element", target, Optional.of(element), "");
     }
 
     public static Premise present(final TypeUse content, final TypeUse target) {
-        return new Premise(Kind.PRESENT, "content", target, Optional.of(content), "");
+        return new Premise(PRESENT, "content", target, Optional.of(content), "");
     }
 
     public static Premise named(final String name, final TypeUse type, final String key) {
-        return new Premise(Kind.NAMED, name, type, Optional.empty(), key);
+        return new Premise(NAMED, name, type, Optional.empty(), key);
     }
 
     public static Premise member(final String name, final TypeUse type) {
-        return new Premise(Kind.MEMBER, name, type, Optional.empty(), "");
+        return new Premise(MEMBER, name, type, Optional.empty(), "");
     }
 
     /** Whether the value is made under a lambda. */

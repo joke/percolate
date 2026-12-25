@@ -3,16 +3,17 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import lombok.With;
 
+import static lombok.AccessLevel.PRIVATE;
+
 /** One step that reaches a goal if each of its premises is reached. Its result has the target type of the goal. */
 @Value
 @With
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@AllArgsConstructor(access = PRIVATE)
 @EqualsAndHashCode(callSuper = false)
 public class Rule extends Answer {
 
