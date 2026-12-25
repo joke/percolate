@@ -12,8 +12,11 @@ import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.each;
+import static io.github.joke.percolate.spi.Rule.mapping;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
@@ -61,22 +64,18 @@ public final class StreamMap implements ExpansionStrategy {
         return concat(mappings, nullableElements(to, to.argument(0)));
     }
 
+    @VisibleForTesting
     Stream<Rule> mappingsOf(final TypeUse stream, final TypeUse to) {
         final var element = stream.argument(0);
         return Stream.of(
-                Rule.mapping(
-                        "map", CONTAINER + TIE_BREAK, MAP, Premise.from(stream), Premise.each(element, to.argument(0))),
-                Rule.mapping(
-                        "flatMap",
-                        CONTAINER + 2 * TIE_BREAK,
-                        FLAT_MAP,
-                        Premise.from(stream),
-                        Premise.each(element, to)));
+                mapping("map", CONTAINER + TIE_BREAK, MAP, Premise.from(stream), each(element, to.argument(0))),
+                mapping("flatMap", CONTAINER + 2 * TIE_BREAK, FLAT_MAP, Premise.from(stream), each(element, to)));
     }
 
     // A stream of elements that are never null, used as a stream of nullable elements. For Java both are the same type,
     // and a stream is used only one time, so no code is necessary. It weighs more than the difference
     // between the two forms of StreamOf, because each of them also makes a stream of nullable elements itself.
+    @VisibleForTesting
     Stream<Rule> nullableElements(final TypeUse to, final TypeUse element) {
         return element.isNullable()
                 ? Stream.of(Rule.of(

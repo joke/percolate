@@ -12,6 +12,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.Widening;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
@@ -40,6 +41,7 @@ public final class StreamOf implements ExpansionStrategy {
         return ofValue(goal, to.argument(0), ctx);
     }
 
+    @VisibleForTesting
     Stream<Rule> ofValue(final Goal goal, final TypeUse element, final ResolveCtx ctx) {
         final var sourceNullness = valueNullness(goal);
         final var weight = weight(element) + Widening.weight(goal, element, ctx);
@@ -51,6 +53,7 @@ public final class StreamOf implements ExpansionStrategy {
         return sourceNullness == NULLABLE ? Stream.of(of, ofNullable) : Stream.of(of);
     }
 
+    @VisibleForTesting
     int weight(final TypeUse element) {
         return element.isNullable() ? CONTAINER + TIE_BREAK : CONTAINER;
     }
@@ -58,6 +61,7 @@ public final class StreamOf implements ExpansionStrategy {
     // The value can be null only if the declared source can. An element that is null never becomes an empty stream, see
     // design D7 of change element-nullness: flatMap would leave it out, or a list would change its nesting without an
     // error.
+    @VisibleForTesting
     Nullability valueNullness(final Goal goal) {
         return goal.source()
                 .filter(source -> !goal.isElement())
@@ -65,6 +69,7 @@ public final class StreamOf implements ExpansionStrategy {
                 .orElse(NON_NULL);
     }
 
+    @VisibleForTesting
     Rule singleton(final String factory, final int weight, final TypeUse element) {
         return Rule.of(
                 "Stream." + factory,

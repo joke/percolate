@@ -17,7 +17,6 @@ import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -48,7 +47,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         final var input = formatInput.orElseThrow();
         if (ctx.isType(target.getType(), STRING)) {
             return Stream.of("java.util.Date", "java.sql.Timestamp")

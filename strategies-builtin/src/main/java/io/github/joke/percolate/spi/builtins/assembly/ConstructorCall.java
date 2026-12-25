@@ -21,7 +21,6 @@ import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.CONSTRUCTOR;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.util.stream.Collectors.joining;
@@ -41,7 +40,7 @@ public final class ConstructorCall implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var targetType = goal.target().withNullness(NON_NULL);
+        final var targetType = goal.target();
         final var typeElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (typeElement == null) {
             return Stream.empty();

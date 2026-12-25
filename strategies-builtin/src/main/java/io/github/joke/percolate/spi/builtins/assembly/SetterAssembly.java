@@ -23,7 +23,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.SETTER;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.lang.Character.toUpperCase;
@@ -66,7 +65,7 @@ public final class SetterAssembly implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var targetType = goal.target().withNullness(NON_NULL);
+        final var targetType = goal.target();
         final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (targetElement == null) {
             return Stream.empty();

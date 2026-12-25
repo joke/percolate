@@ -20,7 +20,6 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.BUILDER;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
@@ -57,7 +56,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @Override
     public final Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var targetType = goal.target().withNullness(NON_NULL);
+        final var targetType = goal.target();
         final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
         if (targetElement == null) {
             return Stream.empty();

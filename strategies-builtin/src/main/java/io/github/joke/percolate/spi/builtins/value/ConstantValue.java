@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
 import static io.github.joke.percolate.spi.Weights.STEP;
@@ -36,6 +37,7 @@ public final class ConstantValue implements ExpansionStrategy {
                 .map(raw -> answerFor(input, raw, goal.target().getType(), ctx)));
     }
 
+    @VisibleForTesting
     Answer answerFor(final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
         return coerce(raw, target)
                 .<Answer>map(literal ->

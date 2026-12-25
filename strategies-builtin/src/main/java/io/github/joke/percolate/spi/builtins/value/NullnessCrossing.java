@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Place;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -25,6 +24,7 @@ import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.Premise.member;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 
@@ -45,7 +45,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
     static final String DEFAULT_VALUE_KEY = "defaultValue";
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().withNullness(NON_NULL);
         final var defaultInput = goal.option(DEFAULT_VALUE_KEY);
         final var raw = defaultInput.flatMap(DirectiveInput::getValue);
@@ -58,10 +58,11 @@ public final class NullnessCrossing implements ExpansionStrategy {
             return Stream.of(Refusal.of(
                     input.getSubject(), "cannot coerce '" + raw.get() + "' to " + ctx.simpleName(target.getType())));
         }
-        return coalesce(target, coerced.get(), input, ctx).map(Answer.class::cast);
+        return coalesce(target, coerced.get(), input, ctx);
     }
 
     // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness.
+    @VisibleForTesting
     Optional<Answer> contradiction(final Goal goal, final ResolveCtx ctx) {
         return goal.source()
                 .flatMap(source -> absence(goal, source, ctx).or(() -> differentParts(source, goal.target(), ctx)))
@@ -69,6 +70,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
                         Refusal.at(place -> place.isDeclared() ? Optional.of(text.apply(place)) : Optional.empty()));
     }
 
+    @VisibleForTesting
     Optional<Function<Place, String>> absence(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
         if (acceptsAbsence(goal.target(), ctx) || !source.canBeAbsent(ctx)) {
             return Optional.empty();
@@ -122,6 +124,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
     }
 
     // Both forms that can produce target: from a nullable value and from an Optional<T>.
+    @VisibleForTesting
     Stream<Rule> coalesce(
             final TypeUse target, final CodeBlock literal, final DirectiveInput defaultInput, final ResolveCtx ctx) {
         final var rules = Stream.<Rule>builder();
@@ -137,9 +140,9 @@ public final class NullnessCrossing implements ExpansionStrategy {
         return rules.build();
     }
 
+    @VisibleForTesting
     Rule coalesceRule(final TypeUse argument, final OperationCodegen codegen, final DirectiveInput defaultInput) {
-        return Rule.of("coalesce", NOOP, codegen, Premise.member(ARGUMENT, argument))
-                .withConsumed(Set.of(defaultInput));
+        return Rule.of("coalesce", NOOP, codegen, member(ARGUMENT, argument)).withConsumed(Set.of(defaultInput));
     }
 
     // Optional<element> for a reference element, or empty (no Optional of a primitive).

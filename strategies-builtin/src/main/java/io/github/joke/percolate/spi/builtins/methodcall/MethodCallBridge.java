@@ -3,15 +3,12 @@ package io.github.joke.percolate.spi.builtins.methodcall;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -31,13 +28,11 @@ import static io.github.joke.percolate.spi.Widening.hidingWeight;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
-// Produces the goaled type by calling a callable method that returns it: an OperationSpec carrying one port
-// per declared parameter, in declaration order — the single non-ambient parameter's port sourced as today, and
-// each @Ambient parameter's port a BY_NAME/REQUIRE port carrying its binding name (design ambient-parameters of
-// change decouple-engine-from-strategy-semantics: the strategy reads @Ambient itself — it is SPI-side — rather
-// than asking the type-query seam). The strategy stays myopic: it stamps the selector, on-miss rule and binding
-// name only, never resolving the scope's named inputs or touching the graph. The operation renders
-// receiver.method(arg0, arg1, …), each argument rendered positionally by port name.
+// Gives a target type by calling a method that returns it: one rule for each method, with one premise for each
+// parameter, in the order of the declaration. The one parameter without @Ambient gets the source; a parameter with
+// @Ambient names the ambient value that it needs. The strategy reads @Ambient itself, because it belongs to the
+// built-in
+// annotations. The engine refuses a call whose result does not fit, and a call that would never end.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class MethodCallBridge implements ExpansionStrategy {
@@ -47,7 +42,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
     private final SubtypeDistance subtypeDistance = new SubtypeDistance();
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         if (!goal.members().isEmpty()) {
             // A target the user declared field-by-field is assembled, not produced by a method call.
             return Stream.empty();
@@ -60,46 +55,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
                 .producing(goal.target().getType())
                 .filter(candidate -> isBridgeable(candidate, goal.target().getType(), ctx))
                 .collect(toUnmodifiableList());
-        return candidates.stream().map(candidate -> answerFor(candidate, candidates, goal, ctx));
-    }
-
-    // A call, or the reason why its result does not fit the target.
-    Answer answerFor(
-            final MethodCandidate candidate,
-            final List<MethodCandidate> candidates,
-            final Goal goal,
-            final ResolveCtx ctx) {
-        final var method = candidate.getMethod();
-        final var result = ctx.typeUse(method.getReturnType(), method.getMethod());
-        if (ctx.isAssignable(result, goal.target())) {
-            return ruleFor(candidate, weight(candidate, candidates, goal, ctx), ctx);
-        }
-        // If the method does not read the source itself, a conversion of the source can also be missing.
-        final var readsSource = goal.source()
-                .filter(source -> ctx.fits(source, argument(candidate, ctx)))
-                .isPresent();
-        return Refusal.at(place -> Optional.of("'" + labelOf(candidate) + reason(place, result, goal.target())))
-                .asFallback(!readsSource)
-                .calling(candidate);
-    }
-
-    String reason(final Place place, final TypeUse result, final TypeUse target) {
-        return result.getNullness().fits(target.getNullness())
-                ? "' cannot produce " + place.description() + ", because its result has the type " + result.text()
-                        + " and " + target.text() + " is necessary. Declare the same nullness, or add a method that"
-                        + " converts it"
-                : nullableResult(place);
-    }
-
-    String nullableResult(final Place place) {
-        if (!place.isDeclared()) {
-            return "' is not used for " + place.description() + ", because its result can be null and the next"
-                    + " conversion does not accept null. Use a method whose result is not @Nullable";
-        }
-        return "' cannot produce " + place.description() + ", because its result can be null and the target is not"
-                + " @Nullable. Make the target @Nullable,"
-                + (place.isElement() ? "" : " declare a defaultValue in @Map,")
-                + " or use a method whose result is not @Nullable";
+        return candidates.stream().map(candidate -> ruleFor(candidate, weight(candidate, candidates, goal, ctx), ctx));
     }
 
     // A call costs less than one built-in step. A method with a parameter such as Object also accepts a complete
@@ -176,6 +132,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
         return Optional.of(ambient.value().isEmpty() ? param.getSimpleName().toString() : ambient.value());
     }
 
+    @VisibleForTesting
     Rule ruleFor(final MethodCandidate candidate, final int weight, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
         final var params = method.getMethod().getParameters();
@@ -184,13 +141,16 @@ public final class MethodCallBridge implements ExpansionStrategy {
                         premiseFor(params.get(index), method.getParameterTypes().get(index), ctx))
                 .collect(toUnmodifiableList());
         return Rule.of(labelOf(candidate), weight, renderCodegen(candidate, premises), premises)
-                .calling(candidate);
+                .calling(candidate)
+                .returning(ctx.typeUse(method.getReturnType(), method.getMethod()));
     }
 
+    @VisibleForTesting
     String labelOf(final MethodCandidate candidate) {
         return candidate.getMethod().getMethod().getSimpleName() + "(…)";
     }
 
+    @VisibleForTesting
     Premise premiseFor(final VariableElement param, final TypeMirror type, final ResolveCtx ctx) {
         final var name = param.getSimpleName().toString();
         final var use = ctx.typeUse(type, param);

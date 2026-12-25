@@ -11,7 +11,6 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.SwitchStyle;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
@@ -28,6 +27,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Rule.statements;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -81,12 +81,13 @@ public final class EnumConversion implements ExpansionStrategy {
                         .orElseGet(() -> conversion(source, target, overrides, ctx)));
     }
 
+    @VisibleForTesting
     Answer conversion(
             final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         final var constants = enumConstantNames(ctx, source.getType());
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
         final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
-        return Rule.statements("enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
+        return statements("enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
                 .withConsumed(effectiveOverrides(target, overrides, ctx));
     }
 
@@ -107,6 +108,7 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     // Why source has no conversion to target, or empty if each constant of source has a target.
+    @VisibleForTesting
     Optional<Answer> refusalOf(
             final TypeMirror source,
             final ResolveCtx ctx,
@@ -127,6 +129,7 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     // Renders the whole method body: a switch over the source enum, form chosen by the effective style.
+    @VisibleForTesting
     CodeBlock render(
             final BodyRenderContext context,
             final TypeMirror target,
