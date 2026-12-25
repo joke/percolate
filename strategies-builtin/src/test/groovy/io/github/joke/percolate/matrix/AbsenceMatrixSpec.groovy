@@ -13,6 +13,15 @@ import static io.github.joke.percolate.test.MapperRunner.REFUSED
 @Tag('integration')
 class AbsenceMatrixSpec extends Specification {
 
+    private static final String SHORT_YEAR = 'defaultValue = "01.01.20", format = "dd.MM.yy"'
+    private static final String ZERO = 'defaultValue = "0"'
+    private static final String FIVE = 'defaultValue = "5"'
+
+    // Two methods that have nothing to do with the property: one of them shortens the number.
+    private static final String ROUND_TRIP = 'default java.math.BigDecimal parse(String s) { return new java.math.BigDecimal(s); } ' +
+            'default String show(java.math.BigDecimal b) { return b.setScale(2, java.math.RoundingMode.DOWN).toString(); }'
+    private static final String PARSE = 'default int parse(String s) { return Integer.parseInt(s) + 100; }'
+
     def '#source to #target of #argument gives #expected#difference'() {
         expect:
         Vocabulary.run(source, target, '', argument) == (today ?: expected)
@@ -84,6 +93,26 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.empty()'                                                     || 'Optional.empty'             | null
         '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || '[C1]'                       | null
         '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || '[]'                         | null
+
+        difference = today ? ", today ${today}" : ''
+    }
+
+    def 'a default with [#members] maps #source to #target of #argument with [#methods] to #expected#difference'() {
+        expect:
+        Vocabulary.runProperty(source, target, argument, members, methods) == (today ?: expected)
+
+        where:
+        source                  | target                 | members          | methods    | argument                          || expected     | today
+        '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'LocalDate.parse("1950-06-07")'   || '1950-06-07' | '2050-06-07'
+        '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'LocalDate.parse("2010-06-07")'   || '2010-06-07' | null
+        '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'null'                            || '2020-01-01' | null
+        'java.math.BigDecimal'  | 'java.math.BigDecimal' | ZERO             | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | '1.23'
+        'java.math.@Nullable BigDecimal' | 'java.math.BigDecimal' | ZERO    | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | '1.23'
+        'java.math.@Nullable BigDecimal' | 'java.math.BigDecimal' | ZERO    | ROUND_TRIP | 'null'                            || '0'          | null
+        '@Nullable Integer'     | 'int'                  | FIVE             | ''         | '3'                               || '3'          | null
+        '@Nullable Integer'     | 'int'                  | FIVE             | ''         | 'null'                            || '5'          | null
+        '@Nullable String'      | 'int'                  | FIVE             | PARSE      | '"3"'                             || '103'        | null
+        '@Nullable String'      | 'int'                  | FIVE             | PARSE      | 'null'                            || '5'          | '105'
 
         difference = today ? ", today ${today}" : ''
     }
