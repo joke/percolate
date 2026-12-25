@@ -22,6 +22,14 @@ class StructureMatrixSpec extends Specification {
     private static final String OTHER = 'Set<Long> other(List<Integer> a);'
     private static final String LENGTH = 'default int length(String s) { return s.length(); }'
 
+    private static final String JOIN_ARRAY = 'default C join(A[] a) { return new C("j" + a.length); }'
+    private static final String JOIN_STREAM = 'default C join(Stream<A> a) { return new C("j" + a.count()); }'
+    private static final String FIRST_ARRAY = 'default C first(A[] a) { return c(a[0]); }'
+
+    private static final String STREAM = 'Stream.of(new A(1), new A(2))'
+    private static final String ARRAY = 'new A[] {new A(1), new A(2)}'
+    private static final String NESTED_ARRAY = 'new A[][] {{new A(1)}, {new A(2), new A(3)}}'
+    private static final String NESTED_STREAM = 'Stream.of(Stream.of(new A(1)), Stream.of(new A(2), new A(3)))'
     private static final String SET = 'new LinkedHashSet<>(List.of(new A(1), new A(2)))'
     private static final String OPTIONAL = 'Optional.of(new A(1))'
     private static final String OPTIONAL_LIST = 'Optional.of(List.of(new A(1)))'
@@ -62,6 +70,36 @@ class StructureMatrixSpec extends Specification {
         '@Nullable Integer'       | '@Nullable Optional<Long>' | '' | '1'                         || 'Optional[1]'                      | REFUSED
         'int'                     | 'Number'            | ''     | '1'                            || '1'                                | REFUSED
         'String'                  | 'Object'            | LENGTH | '"abc"'                        || 'abc'                              | '3'
+        'Stream<A>'               | 'List<C>'           | ''     | STREAM                         || '[C1, C2]'                         | null
+        'A[]'                     | 'List<C>'           | ''     | ARRAY                          || '[C1, C2]'                         | null
+        'List<A>'                 | 'Stream<C>'         | ''     | FLAT                           || '[C1, C2]'                         | null
+        'Stream<A>'               | 'Stream<C>'         | ''     | STREAM                         || '[C1, C2]'                         | null
+        'A[]'                     | 'C[]'               | ''     | ARRAY                          || '[C1, C2]'                         | null
+        'A[]'                     | 'A[]'               | ''     | ARRAY                          || '[A1, A2]'                         | null
+        'List<A>'                 | 'A[]'               | ''     | FLAT                           || '[A1, A2]'                         | null
+        'A[][]'                   | 'C[][]'             | ''     | NESTED_ARRAY                   || '[[C1], [C2, C3]]'                 | null
+        'Stream<Stream<A>>'       | 'List<List<C>>'     | ''     | NESTED_STREAM                  || '[[C1], [C2, C3]]'                 | null
+        'List<List<A>>'           | 'Stream<Stream<C>>' | ''     | NESTED                         || '[[C1], [C2, C3]]'                 | null
+        'List<A>'                 | 'C[][]'             | ''     | FLAT                           || '[[C1], [C2]]'                     | null
+        'A[]'                     | 'List<List<C>>'     | ''     | ARRAY                          || '[[C1], [C2]]'                     | REFUSED
+        'Stream<A>'               | 'List<List<C>>'     | ''     | STREAM                         || '[[C1], [C2]]'                     | REFUSED
+        'A[][]'                   | 'List<C>'           | ''     | NESTED_ARRAY                   || REFUSED                            | '[C1, C2, C3]'
+        'Stream<Stream<A>>'       | 'List<C>'           | ''     | NESTED_STREAM                  || REFUSED                            | '[C1, C2, C3]'
+        'List<List<A>>'           | 'C[]'               | ''     | NESTED                         || REFUSED                            | '[C1, C2, C3]'
+        'List<List<A>>'           | 'Stream<C>'         | ''     | NESTED                         || REFUSED                            | '[C1, C2, C3]'
+        'A'                       | 'Stream<C>'         | ''     | ONE                            || '[C1]'                             | null
+        'A'                       | 'C[]'               | ''     | ONE                            || '[C1]'                             | null
+        'Stream<A>'               | 'C'                 | ''     | STREAM                         || REFUSED                            | null
+        'A[]'                     | 'C'                 | ''     | ARRAY                          || REFUSED                            | null
+        'Stream<A>'               | 'Optional<C>'       | ''     | STREAM                         || REFUSED                            | null
+        'Stream<A>'               | 'Optional<List<C>>' | ''     | STREAM                         || 'Optional[[C1, C2]]'               | null
+        'A[]'                     | 'Optional<C[]>'     | ''     | ARRAY                          || 'Optional[[C1, C2]]'               | null
+        'Optional<A>'             | 'Stream<C>'         | ''     | OPTIONAL                       || REFUSED                            | null
+        'Optional<A>'             | 'C[]'               | ''     | OPTIONAL                       || REFUSED                            | null
+        'List<Optional<A>>'       | 'C[]'               | ''     | 'List.of(Optional.of(new A(1)))' || REFUSED                          | null
+        'A[]'                     | 'C[]'               | JOIN_ARRAY | ARRAY                      || '[C1, C2]'                         | '[Cj2]'
+        'Stream<A>'               | 'List<C>'           | JOIN_STREAM | STREAM                    || '[C1, C2]'                         | '[Cj2]'
+        'A[][]'                   | 'C[]'               | FIRST_ARRAY | NESTED_ARRAY              || '[C1, C2]'                         | null
 
         difference = today ? ", today ${today}" : ''
     }
