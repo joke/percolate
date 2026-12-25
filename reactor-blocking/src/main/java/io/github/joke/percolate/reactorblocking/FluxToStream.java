@@ -16,7 +16,6 @@ import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.STREAM;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.view;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Flux<T> → Stream<T> via flux.toStream(): a distinct (lazily streaming, not
 // buffering) blocking bridge into the JDK Stream world — not redundant with collectList().block() + iterate
@@ -34,7 +33,7 @@ public final class FluxToStream implements ExpansionStrategy, SourceProjection {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target().withNullness(NON_NULL);
+        final var to = goal.target();
         if (!ctx.isStream(to.getType())) {
             return Stream.empty();
         }

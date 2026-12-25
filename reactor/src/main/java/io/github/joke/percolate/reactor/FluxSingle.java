@@ -13,7 +13,6 @@ import lombok.NoArgsConstructor;
 import static io.github.joke.percolate.reactor.Reactors.FLUX;
 import static io.github.joke.percolate.reactor.Reactors.MONO;
 import static io.github.joke.percolate.reactor.Reactors.declared;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 
 // Same-paradigm reduction Flux<T> → Mono<T> via flux.single() (design D4): the canonical single-element
@@ -26,7 +25,7 @@ public final class FluxSingle implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target().withNullness(NON_NULL);
+        final var to = goal.target();
         if (!ctx.isType(to.getType(), MONO)) {
             return Stream.empty();
         }

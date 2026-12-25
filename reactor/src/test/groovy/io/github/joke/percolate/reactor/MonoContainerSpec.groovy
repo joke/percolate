@@ -3,6 +3,7 @@ package io.github.joke.percolate.reactor
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Goal
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -147,5 +148,23 @@ class MonoContainerSpec extends Specification {
         expect:
         CodeBlock.of('$L\n', new MonoContainer().mapPresence().get().weave(CodeBlock.of('$N', 'm'), 'v', CodeBlock.of('$N', 'b')))
                 .toString() == 'm.map(v -> b)\n'
+    }
+    def 'a Mono does not open for an Optional source, which gives its value to justOrEmpty'() {
+        def source = TypeUse.nonNull(Mock(TypeMirror))
+        Goal goal = Mock()
+
+        when:
+        def optional = new MonoContainer().opensFor(goal, ctx)
+        def other = new MonoContainer().opensFor(goal, ctx)
+
+        then:
+        2 * goal.source() >> Optional.of(source)
+        1 * ctx.isOptional(source.type) >> true
+        1 * ctx.isOptional(source.type) >> false
+        0 * _
+
+        expect:
+        !optional
+        other
     }
 }

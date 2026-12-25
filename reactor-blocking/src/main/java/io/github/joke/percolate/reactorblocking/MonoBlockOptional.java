@@ -16,7 +16,6 @@ import static io.github.joke.percolate.reactorblocking.Blockings.MONO;
 import static io.github.joke.percolate.reactorblocking.Blockings.OPTIONAL;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.view;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Mono<T> → Optional<T> via mono.blockOptional(): the presence-preserving
 // blocking bridge, keyed on a target Optional<T> and sourcing a Mono<T> through a reuse-only port. Weighted
@@ -32,7 +31,7 @@ public final class MonoBlockOptional implements ExpansionStrategy, SourceProject
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target().withNullness(NON_NULL);
+        final var to = goal.target();
         if (!ctx.isOptional(to.getType())) {
             return Stream.empty();
         }
