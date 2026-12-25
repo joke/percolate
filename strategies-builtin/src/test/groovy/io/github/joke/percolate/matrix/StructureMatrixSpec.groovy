@@ -100,6 +100,9 @@ class StructureMatrixSpec extends Specification {
         'A[]'                     | 'C[]'               | JOIN_ARRAY | ARRAY                      || '[C1, C2]'                         | '[Cj2]'
         'Stream<A>'               | 'List<C>'           | JOIN_STREAM | STREAM                    || '[C1, C2]'                         | '[Cj2]'
         'A[][]'                   | 'C[]'               | FIRST_ARRAY | NESTED_ARRAY              || '[C1, C2]'                         | null
+        'Set<Integer>'            | 'List<Long>'        | ''     | 'Set.of(1)'                    || '[1]'                              | null
+        'String'                  | 'Object'            | ''     | '"abc"'                        || 'abc'                              | null
+        'A[][]'                   | 'C[]'               | ''     | NESTED_ARRAY                   || REFUSED                            | '[C1, C2, C3]'
 
         difference = today ? ", today ${today}" : ''
     }

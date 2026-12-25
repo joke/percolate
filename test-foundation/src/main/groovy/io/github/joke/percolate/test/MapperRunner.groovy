@@ -67,6 +67,7 @@ class MapperRunner {
 
     String failure(List<Diagnostic<? extends JavaFileObject>> errors) {
         def reported = errors.findAll { it.code == PROCESSOR_DIAGNOSTIC }
+        // The text is the only sign of a crash. If the processor rewords it, change it here; MapperRunnerSpec fails then.
         if (reported.any { it.getMessage(Locale.ROOT).contains('code generation failed') }) {
             return CRASH
         }
