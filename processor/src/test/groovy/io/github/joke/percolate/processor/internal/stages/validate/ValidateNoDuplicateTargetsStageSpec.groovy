@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
 import javax.lang.model.type.TypeMirror
-import io.github.joke.percolate.spi.Port
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
@@ -138,7 +138,7 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
 
     def 'groupByTarget ignores the argument of a target, which is a duplicate exactly if its target is'() {
         when:
-        def grouped = stage.groupByTarget([bind('a'), new Bind(['a', Port.ARGUMENT], ['x'], Subjects.none())])
+        def grouped = stage.groupByTarget([bind('a'), new Bind(['a', Goal.ARGUMENT], ['x'], Subjects.none())])
 
         then:
         0 * _
@@ -152,6 +152,6 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
     }
 
     private MethodDirectives directives(final Bind... binds) {
-        new MethodDirectives(method, binds as List, [:], [], [:])
+        new MethodDirectives(method, binds as List, [:], [])
     }
 }

@@ -4,18 +4,15 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
@@ -35,28 +32,25 @@ public final class MemberConflictFixtureStrategy implements ExpansionStrategy {
     private static final ClassName WIDGET_TYPE = ClassName.get("examples.memberconflict", "Widget");
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (!ctx.isType(demand.target().getType(), WIDGET)) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        if (!ctx.isType(goal.target().getType(), WIDGET)) {
             return Stream.empty();
         }
         final var stringElement = ctx.typeElementNamed(STRING);
         if (stringElement == null) {
             return Stream.empty();
         }
-        final var formatInput = demand.directive().flatMap(d -> d.input("format"));
+        final var formatInput = goal.option("format");
         final var tag = formatInput.flatMap(DirectiveInput::getValue).orElse("default");
         final var request = field(STRING_TYPE, CodeBlock.of("$S", tag), "widget-member");
-        final var port = new Port("value", nonNull(stringElement.asType()));
-        final OperationCodegen codegen =
-                inputs -> CodeBlock.of("new $T($L, $L)", WIDGET_TYPE, inputs.single(), inputs.member("widget-member"));
         final var consumed = formatInput.map(Set::of).orElseGet(Set::of);
-        return Stream.of(Offer.of(OperationSpec.of(
+        return Stream.of(Rule.of(
                         "widget-from-" + tag,
-                        codegen,
                         STEP,
-                        List.of(port),
-                        demand.target().withNullness(NON_NULL))
+                        inputs -> CodeBlock.of(
+                                "new $T($L, $L)", WIDGET_TYPE, inputs.single(), inputs.member("widget-member")),
+                        Premise.from(nonNull(stringElement.asType())))
                 .withConsumed(consumed)
-                .withMemberRequests(List.of(request))));
+                .withMemberRequests(List.of(request)));
     }
 }

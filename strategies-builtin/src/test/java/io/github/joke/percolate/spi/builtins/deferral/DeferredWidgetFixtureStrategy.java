@@ -3,16 +3,12 @@ package io.github.joke.percolate.spi.builtins.deferral;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import java.util.List;
+import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
@@ -32,8 +28,8 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
     private static final ClassName WIDGET_TYPE = ClassName.get("examples.deferral", "Widget");
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        if (!ctx.isType(demand.target().getType(), WIDGET)) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        if (!ctx.isType(goal.target().getType(), WIDGET)) {
             return Stream.empty();
         }
         if (ctx.typeElementNamed(WIDGET) == null) {
@@ -44,9 +40,10 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
         if (stringElement == null) {
             return Stream.empty();
         }
-        final var port = new Port("value", nonNull(stringElement.asType()));
-        final OperationCodegen codegen = inputs -> CodeBlock.of("new $T()", WIDGET_TYPE);
-        return Stream.of(Offer.of(OperationSpec.of(
-                "new Widget()", codegen, STEP, List.of(port), demand.target().withNullness(NON_NULL))));
+        return Stream.of(Rule.of(
+                "new Widget()",
+                STEP,
+                inputs -> CodeBlock.of("new $T()", WIDGET_TYPE),
+                Premise.from(nonNull(stringElement.asType()))));
     }
 }

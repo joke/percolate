@@ -9,7 +9,6 @@ import io.github.joke.percolate.processor.internal.stages.discover.DiscoverMappi
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverUsedTypesStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpFullGraphStage;
 import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage;
-import io.github.joke.percolate.processor.internal.stages.dump.DumpTransformsStage;
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage;
 import io.github.joke.percolate.processor.internal.stages.expand.ExtractPlanStage;
 import io.github.joke.percolate.processor.internal.stages.generate.GenerateStage;
@@ -177,18 +176,6 @@ public final class ProcessorModule {
 
     @VisibleForTesting
     @Provides
-    ExpandStage expandStage(
-            final List<ExpansionStrategy> strategies,
-            final List<SourceProjection> projections,
-            final Types types,
-            final Elements elements,
-            final NullabilityResolver nullabilityResolver,
-            final ProcessorOptions options) {
-        return new ExpandStage(strategies, projections, types, elements, nullabilityResolver, options);
-    }
-
-    @VisibleForTesting
-    @Provides
     @Named("discover")
     static List<Stage> discoverStages(
             final DiscoverAbstractMethodsStage discoverAbstractMethods,
@@ -205,31 +192,30 @@ public final class ProcessorModule {
             @Named("discover") final List<Stage> discoverStages,
             final ValidateNoDuplicateTargetsStage validateNoDuplicateTargets,
             final ValidateSourceParametersStage validateSourceParameters,
-            final ExpandStage expandStage,
+            final ExpandStage expand,
             final ExtractPlanStage extractPlan,
             final DumpFullGraphStage dumpFullGraph,
-            final DumpTransformsStage dumpTransforms,
-            final DumpPlanStage dumpPlan,
             final ValidateOptionConsumptionStage validateOptionConsumption,
             final RealisationDiagnosticsStage realisationDiagnostics,
             final ValidateAmbiguityStage validateAmbiguity,
             final ValidateMethodCyclesStage validateMethodCycles,
+            final DumpPlanStage dumpPlan,
             final GenerateStage generateStage) {
         return concat(
                         discoverStages.stream(),
                         Stream.<Stage>of(
                                 validateNoDuplicateTargets,
                                 validateSourceParameters,
-                                expandStage,
+                                expand,
                                 extractPlan,
-                                // Realisation outcome is computed before the Filer-writing stages (dumps,
-                                // generate) so they can skip a deferred round and write each artifact once.
+                                // Renders the view also of a mapper without a plan; MapperStep writes it.
+                                dumpFullGraph,
+                                // The errors are known before the stages that write a file, so that a mapper of a
+                                // later round writes each file one time.
                                 validateOptionConsumption,
                                 realisationDiagnostics,
                                 validateAmbiguity,
                                 validateMethodCycles,
-                                dumpFullGraph,
-                                dumpTransforms,
                                 dumpPlan,
                                 generateStage))
                 .collect(toUnmodifiableList());

@@ -13,13 +13,13 @@ final class IncomingValuesImpl implements IncomingValues {
     private final List<CodeBlock> positional;
     private final Map<String, CodeBlock> nameMap;
     private final Map<String, CodeBlock> memberMap;
-    private final HoistPlan names;
+    private final Locals names;
 
     IncomingValuesImpl(
             final List<CodeBlock> positional,
             final Map<String, CodeBlock> nameMap,
             final Map<String, CodeBlock> memberMap,
-            final HoistPlan names) {
+            final Locals names) {
         this.positional = List.copyOf(positional);
         this.nameMap = Map.copyOf(nameMap);
         this.memberMap = Map.copyOf(memberMap);

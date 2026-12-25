@@ -1,21 +1,15 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.Container.UnarySnippet;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
-import java.util.List;
+import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Port.byTypeOrDecline;
 import static io.github.joke.percolate.spi.Weights.COPY;
 import static io.github.joke.percolate.spi.Widening.isWidened;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
@@ -34,17 +28,13 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.co
 public final class ContainerCopy implements ExpansionStrategy {
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
-        if (ctx.isArray(to.getType()) && isWidened(demand, to, ctx)) {
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target().withNullness(NON_NULL);
+        if (ctx.isArray(to.getType()) && isWidened(goal, to, ctx)) {
             return Stream.empty();
         }
-        return copyCode(to.getType(), ctx).map(copy -> offerOf(copy, to)).stream();
-    }
-
-    @VisibleForTesting
-    Offer offerOf(final UnarySnippet copy, final TypeUse to) {
-        final OperationCodegen codegen = inputs -> copy.render(inputs.single());
-        return Offer.of(OperationSpec.of("copy", codegen, COPY, List.of(byTypeOrDecline("container", to)), to));
+        return copyCode(to.getType(), ctx)
+                .map(copy -> Rule.of("copy", COPY, inputs -> copy.render(inputs.single()), Premise.source(to)))
+                .stream();
     }
 }

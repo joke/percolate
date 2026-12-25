@@ -1,0 +1,71 @@
+package io.github.joke.percolate.processor.internal.graph;
+
+import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.Goal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+
+// What the author declared for one target: its source path or its options, and the same for each of its members. It is
+// a part of the key of a goal (design D2 of change conversion-goals). Two bindings with options of two annotations are
+// never equal, because each input keeps its own position.
+@Value
+@EqualsAndHashCode(cacheStrategy = EqualsAndHashCode.CacheStrategy.LAZY)
+public class Binding {
+
+    // The binding of each target that needs none, for example of an element.
+    public static final Binding NONE = new Binding(List.of(), Map.of(), List.of(), false);
+
+    List<DirectiveInput> options;
+
+    // In the order of the declarations. The pseudo member of a default is one of them.
+    Map<String, Binding> members;
+
+    List<String> sourcePath;
+
+    // Whether the author declared what this target itself is made from. A table of options alone does not.
+    boolean bound;
+
+    // Whether the target is made from more goals than one, so that there is no one source.
+    public boolean isStructural() {
+        return !members.isEmpty();
+    }
+
+    public Optional<Binding> member(final String name) {
+        return Optional.ofNullable(members.get(name));
+    }
+
+    // The members that an assembly sees. The argument of a default is none of them.
+    public Set<String> declaredMembers() {
+        return members.keySet().stream()
+                .filter(name -> !Goal.ARGUMENT.equals(name))
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    // The source of a target that is made from one goal.
+    public List<String> directPath() {
+        return isStructural() ? List.of() : sourcePath;
+    }
+
+    // The options of each target that has a source or a value, by the path of the target.
+    public Map<String, List<DirectiveInput>> optionsByTarget() {
+        final var found = new LinkedHashMap<String, List<DirectiveInput>>();
+        collectOptions("", found);
+        return found;
+    }
+
+    void collectOptions(final String path, final Map<String, List<DirectiveInput>> found) {
+        if (bound) {
+            found.put(path, options);
+        }
+        members.entrySet().stream()
+                .filter(member -> !Goal.ARGUMENT.equals(member.getKey()))
+                .forEach(member -> member.getValue()
+                        .collectOptions(path.isEmpty() ? member.getKey() : path + "." + member.getKey(), found));
+    }
+}

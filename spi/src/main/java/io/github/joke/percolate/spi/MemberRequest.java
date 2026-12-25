@@ -28,7 +28,7 @@ import lombok.Value;
  * <p>Construct only via {@link #field(TypeName, CodeBlock, String)} and
  * {@link #method(String, TypeName, List, CodeBlock, String)}.
  */
-// Intentional pseudo-sealed base, mirroring Offer's and PortType's Java 11 closed-hierarchy convention: a
+// Intentional pseudo-sealed base, mirroring Answer's Java 11 closed-hierarchy convention: a
 // package-private constructor pins membership to the two leaves below, walked structurally by the generate
 // stage rather than through a dispatch method.
 public abstract class MemberRequest {

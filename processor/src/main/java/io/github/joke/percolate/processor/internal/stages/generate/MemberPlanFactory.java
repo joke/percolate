@@ -5,14 +5,10 @@ import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.HelperStyle;
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
-import io.github.joke.percolate.processor.internal.graph.MapperGraph;
-import io.github.joke.percolate.processor.internal.graph.Operation;
-import io.github.joke.percolate.processor.internal.graph.Value;
+import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.spi.MemberRequest;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +18,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.Character.toLowerCase;
-import static java.util.Collections.newSetFromMap;
-import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -40,24 +34,18 @@ final class MemberPlanFactory {
 
     private static final int ONE_DEFINITION = 1;
 
-    private final HoistPlanFactory hoistPlanFactory;
     private final HelperStyle helperStyle;
 
     // Builds the member plan for every MemberRequest reachable from any of graph's return roots. Requests sharing a
     // dedup key must agree on (fieldType, initializer) (design D11 of change decouple-engine-from-strategy-
     // semantics); a disagreement is reported at the mapper type and the first-seen request wins the field.
     @VisibleForTesting
-    MemberPlan forMapper(final MapperGraph graph, final ExtractedPlan plan, final MapperContext ctx) {
-        final var ops = newSetFromMap(new IdentityHashMap<Operation, Boolean>());
-        final var seen = newSetFromMap(new IdentityHashMap<Value, Boolean>());
-        graph.returnRoots().forEach(root -> hoistPlanFactory.collectOps(graph, plan, root, ops, seen));
-
+    MemberPlan forMapper(final List<Expr> results, final MapperContext ctx) {
         final var byDedupKey = new LinkedHashMap<String, List<Attribution>>();
-        ops.stream().sorted(comparing(Operation::id)).forEach(op -> op.getMemberRequests()
+        results.stream().flatMap(Expr::steps).map(Expr.Step::getRule).forEach(rule -> rule.getMemberRequests()
                 .forEach(request -> byDedupKey
                         .computeIfAbsent(request.getDedupKey(), key -> new ArrayList<>())
-                        .add(new Attribution(op.getLabel(), request))));
-
+                        .add(new Attribution(rule.getLabel(), request))));
         byDedupKey.forEach((key, attributions) -> reportConflict(ctx, key, attributions));
 
         final var names = new NameAllocator();

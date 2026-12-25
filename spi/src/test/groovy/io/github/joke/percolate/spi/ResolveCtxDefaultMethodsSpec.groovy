@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi
 
+import java.util.stream.Stream
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -676,6 +677,11 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         @Override
         CallableMethods callableMethods() {
             null
+        }
+
+        @Override
+        Stream<TypeUse> viewsOf(final TypeUse source) {
+            Stream.of(source)
         }
 
         @Override

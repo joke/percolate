@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
@@ -15,51 +14,37 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.TypeUse.nullable;
 
 /**
- * Convenience base for the recurring <b>source-accessor</b> shape (design D6, source-path resolution): a strategy that
- * resolves one {@code @Map} source-path segment to a member read on the parent type — a getter, a fluent method, or a
- * visible field. Accessors answer the <b>descend</b> question: the driver hands a {@link DescendDemand} carrying the
- * concrete parent type ({@link DescendDemand#parent()}) and the single {@link DescendDemand#segment()} to resolve.
- * The base resolves the parent {@link TypeElement} (declining a non-declared parent), wires the one-port accessor
- * {@link OperationSpec} (a {@code value} port of the parent), and reads the produced
- * type at its member — so the author supplies only {@link #accessor}: the member match and its
- * rendering. If the parent is {@code NULLABLE}, the base reads the member only from a parent that is present, and the
- * result is {@code NULLABLE}: {@code Optional.ofNullable(parent).map(p -> p.member()).orElse(null)}. The produced output type is the strategy's answer, discovered from the member. It reads no candidate.
+ * Base for a strategy that resolves one segment of a source path to a member of the parent type: a getter, a method, or
+ * a field. The author supplies the member and its code. If the parent can be null, the base reads the member only from
+ * a parent that is present, and the result can be null.
  */
 public abstract class Accessor implements ExpansionStrategy {
-
-    private static final String VALUE_ROLE = "value";
 
     /** Resolve the one source-path {@code segment} to an accessor on {@code parent}, or empty when none matches. */
     @OverrideOnly
     protected abstract Optional<Step> accessor(TypeElement parent, String segment, ResolveCtx ctx);
 
     @Override
-    public final Stream<Offer> descend(final DescendDemand demand, final ResolveCtx ctx) {
+    public final Stream<Read> reads(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return ctx
-                .asTypeElement(demand.parent().getType())
-                .flatMap(parent -> accessor(parent, demand.segment(), ctx))
-                .map(step -> toSpec(step, demand, ctx))
-                .map(Offer::of)
+                .asTypeElement(parent.getType())
+                .flatMap(type -> accessor(type, segment, ctx))
+                .map(step -> readOf(step, parent, ctx))
                 .stream();
     }
 
     @VisibleForTesting
-    protected OperationSpec toSpec(final Step step, final DescendDemand demand, final ResolveCtx ctx) {
-        final var parent = demand.parent();
-        final var output = ctx.typeUse(step.getOutputType(), step.getMember());
-        if (parent.isNullable()) {
-            return OperationSpec.of(
-                    step.getLabel(),
-                    nullSafe(step.getCodegen(), parent.getType()),
-                    step.getWeight(),
-                    List.of(new Port(VALUE_ROLE, parent)),
-                    nullableOutput(output, ctx));
-        }
-        return OperationSpec.of(
-                step.getLabel(), step.getCodegen(), step.getWeight(), List.of(new Port(VALUE_ROLE, parent)), output);
+    protected Read readOf(final Step step, final TypeUse parent, final ResolveCtx ctx) {
+        final var result = ctx.typeUse(step.getOutputType(), step.getMember());
+        return parent.isNullable()
+                ? new Read(
+                        step.getLabel(),
+                        step.getWeight(),
+                        nullSafe(step.getCodegen(), parent.getType()),
+                        nullableOutput(result, ctx))
+                : new Read(step.getLabel(), step.getWeight(), step.getCodegen(), result);
     }
 
-    /** The {@code output} of a parent that can be null. A primitive type becomes its wrapper. */
     @VisibleForTesting
     protected TypeUse nullableOutput(final TypeUse output, final ResolveCtx ctx) {
         final var type = output.getType();

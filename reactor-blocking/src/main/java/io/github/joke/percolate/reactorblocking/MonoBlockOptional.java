@@ -3,15 +3,12 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.TypeUse;
-import java.util.List;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 
@@ -34,19 +31,17 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 public final class MonoBlockOptional implements ExpansionStrategy, SourceProjection {
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target().withNullness(NON_NULL);
         if (!ctx.isOptional(to.getType())) {
             return Stream.empty();
         }
         return declared(ctx, MONO, to.argument(0))
-                .map(mono -> OperationSpec.of(
+                .map(input -> Rule.of(
                         "blockOptional",
-                        (OperationCodegen) inputs -> CodeBlock.of("$L$Z.blockOptional()", inputs.single()),
                         Blockings.WEIGHT,
-                        List.of(Port.byTypeOrDecline("mono", mono)),
-                        to))
-                .map(Offer::of)
+                        inputs -> CodeBlock.of("$L$Z.blockOptional()", inputs.single()),
+                        Premise.source(input)))
                 .stream();
     }
 

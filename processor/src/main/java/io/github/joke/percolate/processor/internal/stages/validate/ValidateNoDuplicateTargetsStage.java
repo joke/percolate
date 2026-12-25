@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.TargetPath;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.MethodDirectives;
@@ -13,6 +12,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -43,7 +43,7 @@ public final class ValidateNoDuplicateTargetsStage implements Stage {
     @VisibleForTesting
     Map<String, List<Bind>> groupByTarget(final List<Bind> binds) {
         return binds.stream()
-                .filter(bind -> !new TargetPath(bind.getTargetPath()).isArgument())
+                .filter(bind -> !bind.getTargetPath().contains(ARGUMENT))
                 .collect(groupingBy(bind -> join(".", bind.getTargetPath()), HashMap::new, toUnmodifiableList()));
     }
 

@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 
 /**
- * The code-generation handle of a scope-owning {@link OperationSpec} — a container element mapping (stream
+ * The code-generation handle of a scope-owning {@link Rule} — a container element mapping (stream
  * {@code map}/{@code flatMap}, {@code Optional.map}). It weaves the container operation around the child plan
  * rendered as a per-element lambda: {@code operand} is the rendered source expression (the stream or wrapper),
  * {@code var} is the lambda parameter bound to the child param-root, and {@code body} is the rendered child

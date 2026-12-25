@@ -1,23 +1,19 @@
 package io.github.joke.percolate.spi.builtins.value;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
-import java.util.List;
+import io.github.joke.percolate.spi.Rule;
 import java.util.Set;
 import java.util.stream.Stream;
+import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Produces a @Map(constant = "...") target value: on a demand whose directive declares a present "constant"
@@ -35,27 +31,16 @@ public final class ConstantValue implements ExpansionStrategy {
     static final String CONSTANT_KEY = "constant";
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var target = demand.target().withNullness(NON_NULL);
-        return demand.directive()
-                .flatMap(directive -> directive.input(CONSTANT_KEY))
-                .flatMap(input -> input.getValue().map(raw -> offerFor(input, raw, target, ctx)))
-                .map(Stream::of)
-                .orElseGet(Stream::empty);
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+        return goal.option(CONSTANT_KEY).stream().flatMap(input -> input.getValue().stream()
+                .map(raw -> answerFor(input, raw, goal.target().getType(), ctx)));
     }
 
-    @VisibleForTesting
-    Offer offerFor(final DirectiveInput input, final String raw, final TypeUse target, final ResolveCtx ctx) {
-        return coerce(raw, target.getType())
-                .<Offer>map(literal -> Offer.of(constantSpec(target, literal, input)))
-                .orElseGet(() -> Offer.refusal(
-                        input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target.getType())));
-    }
-
-    @VisibleForTesting
-    OperationSpec constantSpec(final TypeUse target, final CodeBlock literal, final DirectiveInput input) {
-        final OperationCodegen codegen = inputs -> literal;
-        return OperationSpec.of(literal.toString(), codegen, STEP, List.of(), target)
-                .withConsumed(Set.of(input));
+    Answer answerFor(final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
+        return coerce(raw, target)
+                .<Answer>map(literal ->
+                        Rule.of(literal.toString(), STEP, inputs -> literal).withConsumed(Set.of(input)))
+                .orElseGet(() ->
+                        Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target)));
     }
 }

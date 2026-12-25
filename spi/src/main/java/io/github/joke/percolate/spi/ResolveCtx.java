@@ -73,6 +73,12 @@ public interface ResolveCtx {
      */
     Optional<TypeUse> asSuper(TypeUse use, TypeElement supertype);
 
+    /**
+     * {@code source} and each type that a {@link SourceProjection} can view it as. A strategy uses it to find the type
+     * of an element.
+     */
+    Stream<TypeUse> viewsOf(TypeUse source);
+
     // ---- type algebra --------------------------------------------------------------------------------------
 
     /** Whether {@code a} and {@code b} denote the same type. */

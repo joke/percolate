@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 
 /**
- * The code-generation handle of a scalar (non-container) {@link OperationSpec}: it renders the operation's
+ * The code-generation handle of a scalar (non-container) {@link Rule}: it renders the operation's
  * expression from its incoming port values. The {@code render(IncomingValues)} contract is the former
  * {@code EdgeCodegen} contract, relocated from the edge onto the operation — incoming values are keyed by port
  * name ({@link IncomingValues#byName}). A container's kind-local snippets are wrapped into {@code OperationCodegen}s

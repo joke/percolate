@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi;
 import lombok.experimental.UtilityClass;
 
 /**
- * The usual weights of an {@link OperationSpec}. The lowest sum of a route wins, and two equal routes are a compile
+ * The usual weights of an {@link Rule}. The lowest sum of a route wins, and two equal routes are a compile
  * error. One step weighs 1000, so there is room for a weight between two constants.
  */
 @SuppressWarnings("PMD.DataClass") // a pure constant roster; the heuristic does not apply to a UtilityClass

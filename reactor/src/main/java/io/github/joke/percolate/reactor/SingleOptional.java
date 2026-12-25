@@ -3,20 +3,17 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Offer;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.OperationSpec;
-import io.github.joke.percolate.spi.Port;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Weights;
-import java.util.List;
+import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.reactor.Reactors.MONO;
 import static io.github.joke.percolate.reactor.Reactors.declared;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Same-paradigm reduction Mono<T> → Mono<Optional<T>> via mono.singleOptional() (design D4): a target-driven
 // conversion keyed on a concrete Mono<Optional<T>>, sourcing a concrete Mono<T> port. It surfaces emptiness as
@@ -26,8 +23,8 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 public final class SingleOptional implements ExpansionStrategy {
 
     @Override
-    public Stream<Offer> expand(final ProduceDemand demand, final ResolveCtx ctx) {
-        final var to = demand.target().withNullness(NON_NULL);
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var to = goal.target().withNullness(NON_NULL);
         if (!ctx.isType(to.getType(), MONO)) {
             return Stream.empty();
         }
@@ -36,13 +33,11 @@ public final class SingleOptional implements ExpansionStrategy {
             return Stream.empty();
         }
         return declared(ctx, MONO, inner.argument(0))
-                .map(mono -> OperationSpec.of(
+                .map(input -> Rule.of(
                         "singleOptional",
-                        (OperationCodegen) inputs -> CodeBlock.of("$L$Z.singleOptional()", inputs.single()),
-                        Weights.STEP,
-                        List.of(new Port("mono", mono)),
-                        to))
-                .map(Offer::of)
+                        STEP,
+                        inputs -> CodeBlock.of("$L$Z.singleOptional()", inputs.single()),
+                        Premise.from(input)))
                 .stream();
     }
 }

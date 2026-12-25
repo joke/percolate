@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.spi.Constraint;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
@@ -28,7 +27,6 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final List<Bind> binds = new ArrayList<>();
     private final Map<String, List<DirectiveInput>> inputsByTarget = new LinkedHashMap<>();
     private final List<ScopeInputOverride> scopeInputOverrides = new ArrayList<>();
-    private final Map<String, List<Constraint>> constraintsByTarget = new LinkedHashMap<>();
     private final List<Diagnostic> rejections = new ArrayList<>();
 
     @Override
@@ -46,13 +44,6 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @Override
     public void scopeInput(final VariableElement parameter, final String name, final Visibility visibility) {
         scopeInputOverrides.add(new ScopeInputOverride(parameter, name, visibility));
-    }
-
-    @Override
-    public void constrain(final List<String> targetPath, final Constraint constraint) {
-        constraintsByTarget
-                .computeIfAbsent(join(".", targetPath), key -> new ArrayList<>())
-                .add(constraint);
     }
 
     @Override
@@ -76,12 +67,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @VisibleForTesting
-    Map<String, List<Constraint>> getConstraintsByTarget() {
-        return Map.copyOf(constraintsByTarget);
-    }
-
     // What the readers rejected outright, already permanent — reported whether or not anything demands the path.
-    @VisibleForTesting
     List<Diagnostic> getRejections() {
         return List.copyOf(rejections);
     }

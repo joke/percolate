@@ -1,9 +1,7 @@
 package io.github.joke.percolate.processor;
 
-import io.github.joke.percolate.processor.internal.graph.ExtractedPlan;
-import io.github.joke.percolate.processor.internal.graph.MapperGraph;
-import io.github.joke.percolate.processor.internal.graph.Scope;
-import io.github.joke.percolate.processor.model.GoalSpec;
+import io.github.joke.percolate.processor.internal.graph.GoalNode;
+import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.UsedType;
@@ -11,7 +9,8 @@ import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.Collections.unmodifiableMap;
 import static java.util.Collections.unmodifiableSet;
 import static lombok.AccessLevel.NONE;
 
@@ -32,10 +32,17 @@ public final class MapperContext {
     private final TypeElement mapperType;
     private @Nullable MapperShape shape;
     private @Nullable List<MethodDirectives> methodDirectives;
-    private @Nullable MapperGraph graph;
 
-    // The one plan of the graph, present exactly if the graph is.
-    private @Nullable ExtractedPlan plan;
+    // The plan of each abstract method, or none before the search.
+    private List<MethodPlan> plans = List.of();
+
+    // Each goal of the search, also the ones that no plan uses.
+    private Collection<GoalNode> goals = List.of();
+
+    // The debug files that are not written yet, by name.
+    @Getter(NONE)
+    private final Map<String, String> debugFiles = new LinkedHashMap<>();
+
     private @Nullable CallableMethods callableMethods;
 
     // The usable types of the uses declaration, in declaration order.
@@ -43,10 +50,6 @@ public final class MapperContext {
 
     // The per-mapper ResolveCtx the expansion driver built, reused by generate for BodyCodegen rendering.
     private @Nullable ResolveCtx resolveCtx;
-
-    // Per-method declared-bindings goal specs, keyed by the method's Scope (design D9).
-    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded per-mapper context
-    private final Map<Scope, GoalSpec> goalSpecs = new HashMap<>();
 
     // Diagnostics collected for this mapper's round, in report order (design D14) — flushed by MapperStep, never
     // eagerly.
@@ -56,6 +59,14 @@ public final class MapperContext {
     // The classes whose nullness was read for this mapper, by qualified name, in the order of the first read.
     @Getter(NONE)
     private final Set<String> readClasses = new LinkedHashSet<>();
+
+    public void keepDebugFiles(final Map<String, String> files) {
+        debugFiles.putAll(files);
+    }
+
+    public Map<String, String> getDebugFiles() {
+        return unmodifiableMap(new LinkedHashMap<>(debugFiles));
+    }
 
     public void readClass(final String qualifiedName) {
         readClasses.add(qualifiedName);

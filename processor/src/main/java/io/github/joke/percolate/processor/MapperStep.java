@@ -4,6 +4,7 @@ import com.google.auto.common.BasicAnnotationProcessor.Step;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSetMultimap;
 import io.github.joke.percolate.Mapper;
+import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -22,6 +23,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.Stream.concat;
 
 // The single Step for @Mapper types and the sole round-aware component (stages stay round-agnostic). For each
 // mapper it runs the Pipeline and classifies the outcome:
@@ -50,11 +52,16 @@ final class MapperStep implements Step {
     private final DiagnosticEmitter diagnosticEmitter;
     private final Elements elements;
     private final HiddenAnnotationCheck hiddenAnnotationCheck;
+    private final GraphDumpWriter graphDumpWriter;
 
     // Retained by FQN, message text only — never an Element/javax.lang.model.type.TypeMirror, which go stale across
     // rounds (design D14).
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
     private final Map<String, List<String>> deferred = new HashMap<>();
+
+    // The debug files of each deferred mapper, which are written only if no later round replaces them.
+    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
+    private final Map<String, Map<String, String>> deferredFiles = new HashMap<>();
 
     // The classes that each mapper read and that the end of the round still has to check, by qualified name.
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
@@ -92,9 +99,12 @@ final class MapperStep implements Step {
 
         if (!errors.isEmpty() && errors.stream().noneMatch(Diagnostic::isPermanent)) {
             deferred.put(fqn, errors.stream().map(Diagnostic::getMessage).collect(toUnmodifiableList()));
+            deferredFiles.put(fqn, ctx.getDebugFiles());
             return true;
         }
         deferred.remove(fqn);
+        deferredFiles.remove(fqn);
+        graphDumpWriter.write(mapperType, ctx.getDebugFiles()).forEach(ctx::report);
         diagnosticEmitter.flush(mapperType, ctx.getDiagnostics());
         return false;
     }
@@ -139,6 +149,8 @@ final class MapperStep implements Step {
         final var stale = messages.stream()
                 .map(message -> Diagnostic.error(Subjects.none(), message))
                 .collect(toUnmodifiableList());
-        diagnosticEmitter.flush(location, stale);
+        final var warnings = graphDumpWriter.write(location, requireNonNull(deferredFiles.remove(fqn)));
+        diagnosticEmitter.flush(
+                location, concat(stale.stream(), warnings.stream()).collect(toUnmodifiableList()));
     }
 }

@@ -1,56 +1,78 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.Ambiguity;
-import io.github.joke.percolate.processor.internal.graph.Operation;
-import io.github.joke.percolate.processor.internal.graph.TargetNames;
+import io.github.joke.percolate.processor.internal.graph.CostSettler;
+import io.github.joke.percolate.processor.internal.graph.GoalNode;
+import io.github.joke.percolate.processor.internal.graph.MethodPlan;
+import io.github.joke.percolate.processor.internal.graph.PlanWalk;
+import io.github.joke.percolate.processor.internal.graph.RuleNode;
+import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.MethodCandidate;
 import jakarta.inject.Inject;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
-import static java.util.stream.Collectors.joining;
 
-// Reports each value of the selected plan that the cost does not decide (design D5 of change select-by-cost-only).
-// Only the author knows which route is correct, so percolate does not select one.
-//
-// The error is transient, as an unrealised plan is: a later round can add the members that give a cheaper route. Its
-// position is then the mapper type, thus the text names the method and the target.
+// Reports each goal of a plan that two rules reach with the same cost. percolate never chooses between them.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class ValidateAmbiguityStage implements Stage {
 
+    private final CostSettler settler;
+    private final PlanWalk walk;
+
     @Override
     public void run(final MapperContext ctx) {
-        final var plan = ctx.getPlan();
-        if (plan == null || ctx.hasErrors()) {
+        if (ctx.hasErrors()) {
             return;
         }
-        plan.ambiguities().stream()
-                .map(this::message)
-                .distinct()
-                .forEach(message -> ctx.report(error(none(), message)));
+        final var messages = new LinkedHashSet<String>();
+        ctx.getPlans().forEach(plan -> collect(plan, messages));
+        messages.forEach(message -> ctx.report(error(none(), message)));
     }
 
     @VisibleForTesting
-    String message(final Ambiguity ambiguity) {
-        final var value = ambiguity.getValue();
-        return "ambiguous conversion to " + value.getUse().getType() + " for " + new TargetNames().describe(value)
-                + ": "
-                + ambiguity.getProducers().stream().map(this::route).sorted().collect(joining(" and "))
-                + " have the same cost. Remove one of them, or add a method that does the whole conversion in one step";
+    void collect(final MethodPlan plan, final Set<String> messages) {
+        walk.chosen(plan, (goal, spot) -> check(goal, spot, messages));
     }
 
     @VisibleForTesting
-    String route(final Operation operation) {
-        return "'" + operation.getCallTarget().map(this::methodName).orElseGet(operation::getLabel) + "'";
+    void check(final GoalNode goal, final Spot spot, final Set<String> messages) {
+        final var cheapest = settler.cheapest(goal);
+        if (cheapest.size() > 1) {
+            messages.add("ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
+                    + ": " + String.join(" and ", routes(cheapest))
+                    + " have the same cost. Remove one of them, or add a method that does the whole conversion in one"
+                    + " step");
+        }
+    }
+
+    // The names of the routes. Two strategies can give equal names, which then also state the strategy.
+    @VisibleForTesting
+    List<String> routes(final List<RuleNode> rules) {
+        final var distinct = rules.stream().map(this::name).distinct().count() == rules.size();
+        return rules.stream()
+                .map(rule -> distinct
+                        ? name(rule)
+                        : name(rule) + " of " + rule.getStrategy().getName())
+                .sorted()
+                .collect(Collectors.toUnmodifiableList());
     }
 
     @VisibleForTesting
-    String methodName(final MethodCandidate callTarget) {
-        final var method = callTarget.getMethod().getMethod();
+    String name(final RuleNode rule) {
+        return "'" + rule.getRule().getCall().map(this::methodName).orElseGet(rule.getRule()::getLabel) + "'";
+    }
+
+    @VisibleForTesting
+    String methodName(final MethodCandidate call) {
+        final var method = call.getMethod().getMethod();
         return method.getEnclosingElement() + "." + method;
     }
 }

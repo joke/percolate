@@ -68,6 +68,11 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
+    Stream<TypeUse> viewsOf(final TypeUse source) {
+        Stream.of(source)
+    }
+
+    @Override
     TypeUse typeUse(final TypeMirror type, final Element declaration) {
         throw new UnsupportedOperationException('FakeResolveCtx reads no declaration')
     }

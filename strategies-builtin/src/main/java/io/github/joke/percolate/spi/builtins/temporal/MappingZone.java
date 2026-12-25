@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ProduceDemand;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
@@ -27,8 +27,8 @@ final class MappingZone {
 
     // The declared zone of the binding. A strategy that uses the zone must stamp this input as consumed.
     @VisibleForTesting
-    Optional<DirectiveInput> declared(final ProduceDemand demand) {
-        return demand.directive().flatMap(directive -> directive.input(ZONE_KEY));
+    Optional<DirectiveInput> declared(final Goal goal) {
+        return goal.option(ZONE_KEY);
     }
 
     @VisibleForTesting

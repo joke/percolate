@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.model;
 
-import io.github.joke.percolate.spi.Constraint;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
@@ -17,5 +16,4 @@ public class MethodDirectives {
     List<Bind> binds;
     Map<String, List<DirectiveInput>> inputsByTarget;
     List<ScopeInputOverride> scopeInputOverrides;
-    Map<String, List<Constraint>> constraintsByTarget;
 }

@@ -29,7 +29,7 @@ class CompileResolveCtxSpec extends Specification {
     NullabilityResolver resolver = Mock()
 
     @Subject
-    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver)
+    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [])
 
     def 'exposes the injected types, elements and callable methods unchanged'() {
         when:
@@ -47,7 +47,7 @@ class CompileResolveCtxSpec extends Specification {
     }
 
     def 'callable methods are absent when none were injected'() {
-        def bare = new CompileResolveCtx(elements, types, null, [:], resolver)
+        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [])
 
         when:
         def resolved = bare.callableMethods()
