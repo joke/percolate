@@ -1,0 +1,266 @@
+package io.github.joke.percolate.processor.internal.stages.generate
+
+import io.github.joke.percolate.lib.javapoet.ClassName
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.processor.internal.graph.Expr
+import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.BodyCodegen
+import io.github.joke.percolate.spi.BodyRenderContext
+import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.MemberRequest
+import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
+import io.github.joke.percolate.spi.TypeUse
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.lang.model.SourceVersion
+
+import static io.github.joke.percolate.processor.test.Graphs.call
+import static io.github.joke.percolate.processor.test.Graphs.rule
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/**
+ * The statements of one method, made from its values.
+ */
+@Tag('unit')
+class MethodBodySpec extends Specification {
+
+    MemberPlan members = Mock()
+    TypeNameRenderer typeNames = Mock()
+    ResolveCtx ctx = Mock()
+
+    static final TypeUse A = type('A')
+    static final TypeUse T = type('T')
+
+    static final OperationCodegen JOIN = { IncomingValues values ->
+        CodeBlock.of('f($L)', values.byGroupPosition(0))
+    } as OperationCodegen
+
+    static final OperationCodegen TWO = { IncomingValues values ->
+        CodeBlock.of('g($L, $L)', values.byName('left'), values.byName('right'))
+    } as OperationCodegen
+
+    static Expr leaf(final String name, final TypeUse use = A) {
+        new Expr(use, name, Optional.empty())
+    }
+
+    static Expr step(final String name, final Rule rule, final List<Expr> operands, final Expr.Body body = null) {
+        new Expr(T, name, Optional.of(new Expr.Step(rule, operands, Optional.ofNullable(body))))
+    }
+
+    MethodBody body(final Expr result, final boolean isFinal = false, final boolean isVar = true) {
+        new MethodBody(
+                new Locals(result, []), members, new LocalStyle(isFinal, isVar), typeNames, ctx,
+                SourceVersion.RELEASE_11)
+    }
+
+    static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
+        Rule.of('u', 1, codegen, Premise.from(use))
+    }
+
+    static Rule binary() {
+        Rule.of('b', 1, TWO, Premise.from('left', A), Premise.from('right', A))
+    }
+
+    def 'a chain stays inline in one return statement'() {
+        def result = step('r', unary(), [step('i', unary(), [leaf('x')])])
+
+        when:
+        def code = body(result).render(result).toString()
+
+        then:
+        2 * ctx.isArray(A.type) >> false
+        0 * _
+
+        expect:
+        code == 'return f(f(x));\n'
+    }
+
+    def 'an argument of a step with two arguments gets a local variable declared with #prefix'() {
+        def shared = step('name', unary(), [leaf('x')])
+        def result = step('r', binary(), [shared, shared])
+
+        when:
+        def code = body(result, isFinal, isVar).render(result).toString()
+
+        then:
+        _ * ctx.isArray(A.type) >> false
+        renders * typeNames.render(shared.type.type) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        code == "${prefix} name = f(x);\nreturn g(name, name);\n"
+
+        where:
+        isFinal | isVar | renders || prefix
+        false   | true  | 0       || 'var'
+        true    | true  | 0       || 'final var'
+        false   | false | 1       || 'p.T'
+    }
+
+    def 'a rule that renders statements is the complete body'() {
+        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('switch ($L);\n', context.single()) } as BodyCodegen
+        def result = step('r', Rule.statements('s', 1, codegen, Premise.from(A)), [leaf('x')])
+
+        when:
+        def code = body(result).render(result).toString()
+
+        then:
+        1 * ctx.isArray(A.type) >> false
+        0 * _
+
+        expect:
+        code == 'switch (x);\n'
+        body(result).statements(leaf('x')).empty
+    }
+
+    def 'a lambda body with statements or variables is a block'() {
+        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
+        def statements = step('r', Rule.statements('s', 1, codegen), [])
+
+        when:
+        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements)).build().toString()
+
+        then:
+        0 * _
+
+        expect:
+        code.startsWith('x({\n')
+        code.contains('s();')
+    }
+
+    def 'a lambda body with a local variable is a block with a return'() {
+        def shared = step('name', unary(), [leaf('x')])
+        def result = step('r', binary(), [shared, shared])
+
+        when:
+        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result)).build().toString()
+
+        then:
+        _ * ctx.isArray(A.type) >> false
+        _ * ctx.isArray(result.type.type) >> false
+        0 * _
+
+        expect:
+        code.contains('var name = f(x);')
+        code.contains('return g(name, name);')
+    }
+
+    def 'a plain lambda body is only the result'() {
+        def result = step('r', unary(), [leaf('x')])
+
+        when:
+        def code = body(result).lambdaBody(result).toString()
+
+        then:
+        1 * ctx.isArray(A.type) >> false
+        1 * ctx.isArray(result.type.type) >> false
+        1 * ctx.isSameType(A.type, result.type.type) >> false
+        0 * _
+
+        expect:
+        code == 'f(x)'
+    }
+
+    def 'the result of a lambda is cast if its own type is a subtype'() {
+        def method = FakeElements.method('m', FakeType.declared('Sub'))
+        def result = step('r', unary().calling(call(method)), [leaf('x')])
+
+        when:
+        def code = body(result).result(result).toString()
+
+        then:
+        1 * ctx.isPrimitive(method.returnType) >> false
+        1 * ctx.isSameType(method.returnType, result.type.type) >> same
+        casts * typeNames.render(result.type.type) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        code == expected
+
+        where:
+        same  | casts || expected
+        false | 1     || '(p.T) f(x)'
+        true  | 0     || 'f(x)'
+    }
+
+    def 'a step passes its input on only if it has one input of the same type, and no array'() {
+        def operand = leaf('x', type('Sub'))
+        def single = new Expr.Step(unary(JOIN, T), [operand], Optional.empty())
+        def two = new Expr.Step(binary(), [operand, operand], Optional.empty())
+        def result = T.type
+
+        when:
+        def passed = body(leaf('r')).passedOn(single, result)
+        def many = body(leaf('r')).passedOn(two, result)
+
+        then:
+        1 * ctx.isArray(result) >> false
+        1 * ctx.isSameType(T.type, result) >> true
+        0 * _
+
+        expect:
+        passed == Optional.of(operand.type.type)
+        many.empty
+    }
+
+    def 'a lambda is woven around its operand with a variable for the element'() {
+        ScopeCodegen weave = { CodeBlock operand, String variable, CodeBlock content ->
+            CodeBlock.of('$L.map($L -> $L)', operand, variable, content)
+        } as ScopeCodegen
+        def variable = leaf('element', type('Person'))
+        def rule = Rule.mapping(
+                'm', 1, weave, Premise.from(A), Premise.each(type('Person'), A))
+        def inner = new Expr(A, '', Optional.empty())
+        def result = step('r', rule, [leaf('list')], new Expr.Body(variable, inner))
+
+        when:
+        def code = body(result).render(result.step.get()).toString()
+
+        then:
+        0 * _
+
+        expect:
+        code.startsWith('list.map(person -> ')
+    }
+
+    def 'an array of a subtype is cast to the type of the premise'() {
+        def premise = FakeType.use(FakeType.array(FakeType.declared('A')))
+        def value = leaf('x', FakeType.use(FakeType.array(FakeType.declared('Sub'))))
+        def step = new Expr.Step(unary(JOIN, premise), [value], Optional.empty())
+
+        when:
+        def code = body(leaf('r')).argument(step, 0).toString()
+
+        then:
+        1 * ctx.isArray(premise.type) >> true
+        1 * ctx.isSameType(value.type.type, premise.type) >> false
+        1 * typeNames.render(premise.type) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        code == '(p.T) x'
+    }
+
+    def 'the incoming values of a step have the members that its rule requests'() {
+        def request = MemberRequest.field(ClassName.get('p', 'F'), CodeBlock.of('null'), 'key')
+        def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], Optional.empty())
+
+        when:
+        def incoming = body(leaf('r')).incoming(step)
+
+        then:
+        1 * ctx.isArray(A.type) >> false
+        1 * members.reference('key') >> CodeBlock.of('F')
+        0 * _
+
+        expect:
+        incoming.member('key').toString() == 'F'
+        incoming.byName('value').toString() == 'x'
+    }
+}
