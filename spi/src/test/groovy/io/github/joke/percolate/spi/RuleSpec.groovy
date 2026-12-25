@@ -1,0 +1,100 @@
+package io.github.joke.percolate.spi
+
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.lang.model.type.TypeMirror
+
+/**
+ * The factories of {@link Rule}, and what a strategy can state about a rule after it.
+ */
+@Tag('unit')
+class RuleSpec extends Specification {
+
+    Premise first = Premise.from(TypeUse.nonNull(Mock(TypeMirror)))
+    Premise second = Premise.named('zone', TypeUse.nonNull(Mock(TypeMirror)), 'zone')
+    OperationCodegen operation = Mock()
+
+    def 'a rule has a label, a weight, a code and its premises, and nothing else'() {
+        when:
+        def rule = Rule.of('label', 7, operation, first, second)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(rule) {
+            label == 'label'
+            weight == 7
+            codegen.is(operation)
+            premises == [first, second]
+            !partial
+            call.empty
+            consumed.empty
+            memberRequests.empty
+            result.empty
+        }
+    }
+
+    def 'a list of premises gives the same rule, and the list is copied'() {
+        def premises = [first]
+
+        when:
+        def rule = Rule.of('label', 1, operation, premises)
+        premises << second
+
+        then:
+        0 * _
+
+        expect:
+        rule.premises == [first]
+        rule == Rule.of('label', 1, operation, first)
+        rule.hashCode() == Rule.of('label', 1, operation, first).hashCode()
+        rule.toString().startsWith('Rule(label=label, weight=1')
+    }
+
+    def 'statements and mappings are rules with their own kind of code'() {
+        BodyCodegen body = Mock()
+        ScopeCodegen scope = Mock()
+
+        when:
+        def statements = Rule.statements('switch', 1, body, first)
+        def mapping = Rule.mapping('map', 2, scope, first, second)
+
+        then:
+        0 * _
+
+        expect:
+        statements.codegen.is(body)
+        statements.premises == [first]
+        mapping.codegen.is(scope)
+        mapping.premises == [first, second]
+    }
+
+    def 'a rule can name its call, its result, its options and its members'() {
+        MethodCandidate candidate = Mock()
+        def type = TypeUse.nullable(Mock(TypeMirror))
+        def input = DirectiveInput.scalar('format', 'iso', Subjects.none())
+        def request = Mock(MemberRequest)
+
+        when:
+        def rule = Rule.of('label', 1, operation, first)
+                .calling(candidate)
+                .returning(type)
+                .withConsumed([input] as Set)
+                .withMemberRequests([request])
+                .withPartial(true)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(rule) {
+            call == Optional.of(candidate)
+            result == Optional.of(type)
+            consumed == [input] as Set
+            memberRequests == [request]
+            partial
+        }
+    }
+}

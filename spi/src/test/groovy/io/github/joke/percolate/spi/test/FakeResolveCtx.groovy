@@ -41,6 +41,7 @@ class FakeResolveCtx implements ResolveCtx {
     private final Map<TypeElement, String> elementNames = [:]
     private final Map<TypeElement, List<? extends Element>> memberFacts = [:]
     private final Map<String, String> optionFacts = [:]
+    private final Map<TypeUse, List<TypeUse>> viewFacts = [:]
 
     @Override
     Types types() {
@@ -69,7 +70,12 @@ class FakeResolveCtx implements ResolveCtx {
 
     @Override
     Stream<TypeUse> viewsOf(final TypeUse source) {
-        Stream.of(source)
+        (viewFacts[source] ?: [source]).stream()
+    }
+
+    /** Declares what {@link #viewsOf} answers for {@code source}. */
+    void views(final TypeUse source, final TypeUse... views) {
+        viewFacts[source] = views.toList()
     }
 
     @Override
@@ -160,11 +166,6 @@ class FakeResolveCtx implements ResolveCtx {
     @Override
     boolean isArray(final TypeMirror type) {
         type instanceof FakeType && type.kind == TypeKind.ARRAY
-    }
-
-    @Override
-    boolean isTypeVariable(final TypeMirror type) {
-        type instanceof FakeType && type.kind == TypeKind.TYPEVAR
     }
 
     @Override

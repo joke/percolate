@@ -145,7 +145,7 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
         if (isProducible(to, ctx)) {
             produceMyKind(goal, to, ctx, rules);
         }
-        if (isIntermediate(to.getType(), ctx) && opensFor(goal, ctx)) {
+        if (opens(goal, to, ctx)) {
             iterateInto(to, ctx, rules);
         }
         unwrapInto(goal.target(), ctx, rules);
@@ -161,6 +161,11 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
                 .filter(this::hasElement)
                 .flatMap(container -> intermediateOf(element(container, ctx), ctx))
                 .stream();
+    }
+
+    @VisibleForTesting
+    protected boolean opens(final Goal goal, final TypeUse to, final ResolveCtx ctx) {
+        return isIntermediate(to.getType(), ctx) && opensFor(goal, ctx);
     }
 
     @VisibleForTesting

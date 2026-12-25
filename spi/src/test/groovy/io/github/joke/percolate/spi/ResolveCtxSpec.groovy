@@ -119,7 +119,7 @@ class ResolveCtxSpec extends Specification {
         stringKind == TypeKind.DECLARED
     }
 
-    def 'isPrimitive/isArray/isDeclared/isTypeVariable classify a type'() {
+    def 'isPrimitive/isArray/isDeclared classify a type'() {
         when:
         def primitiveInt = ctx.isPrimitive(INT)
         def primitiveString = ctx.isPrimitive(STRING)
@@ -127,7 +127,6 @@ class ResolveCtxSpec extends Specification {
         def arrayString = ctx.isArray(STRING)
         def declaredString = ctx.isDeclared(STRING)
         def declaredInt = ctx.isDeclared(INT)
-        def typeVariableString = ctx.isTypeVariable(STRING)
 
         then:
         0 * _
@@ -140,7 +139,6 @@ class ResolveCtxSpec extends Specification {
             !arrayString
             declaredString
             !declaredInt
-            !typeVariableString
         }
     }
 

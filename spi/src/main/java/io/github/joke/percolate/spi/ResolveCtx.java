@@ -116,11 +116,6 @@ public interface ResolveCtx {
         return type.getKind() == DECLARED;
     }
 
-    /** Whether {@code type} is a type variable. */
-    default boolean isTypeVariable(final TypeMirror type) {
-        return type.getKind() == TYPEVAR;
-    }
-
     /** The {@code index}-th type argument of the declared type {@code type}. */
     default TypeMirror typeArgument(final TypeMirror type, final int index) {
         if (!isDeclared(type)) {
@@ -241,7 +236,7 @@ public interface ResolveCtx {
 
     /** Whether {@code element} is a reference type — i.e. usable as a generic type argument (not a primitive). */
     default boolean isReferenceType(final TypeMirror element) {
-        return isDeclared(element) || isArray(element) || isTypeVariable(element);
+        return isDeclared(element) || isArray(element) || element.getKind() == TYPEVAR;
     }
 
     /** Whether {@code type}'s erasure is the type named {@code fqn} (e.g. {@code java.util.List}). */
