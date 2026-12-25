@@ -75,7 +75,7 @@ class RuleSpec extends Specification {
         MethodCandidate candidate = Mock()
         def type = TypeUse.nullable(Mock(TypeMirror))
         def input = DirectiveInput.scalar('format', 'iso', Subjects.none())
-        def request = Mock(MemberRequest)
+        MemberRequest request = Mock()
 
         when:
         def rule = Rule.of('label', 1, operation, first)

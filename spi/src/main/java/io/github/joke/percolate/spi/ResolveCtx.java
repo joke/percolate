@@ -195,7 +195,7 @@ public interface ResolveCtx {
         return asTypeElement(type).map(TypeElement::getSuperclass).orElseGet(() -> types().getNoType(TypeKind.NONE));
     }
 
-    // ---- higher-level type predicates (Containers/TypeProbe carve-over) -------------------------------------
+    // ---- higher-level type predicates (for strategies) -------------------------------------
 
     /** Whether {@code type}'s erasure is {@code java.util.List}. */
     default boolean isList(final TypeMirror type) {

@@ -32,7 +32,7 @@ class RefusalSpec extends Specification {
 
     def 'a refusal can create its text for the place, and then has no subject'() {
         when:
-        def refusal = Refusal.at({ Place at -> Optional.of(at.description()) })
+        def refusal = Refusal.at { Place at -> Optional.of(at.description()) }
         def text = refusal.text.apply(place)
 
         then:
