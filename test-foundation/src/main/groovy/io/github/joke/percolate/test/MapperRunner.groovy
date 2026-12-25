@@ -1,0 +1,158 @@
+package io.github.joke.percolate.test
+
+import com.google.testing.compile.Compiler
+import com.google.testing.compile.JavaFileObjects
+
+import javax.tools.Diagnostic
+import javax.tools.JavaFileObject
+import java.util.stream.BaseStream
+
+/**
+ * Compiles one small mapper with the real processor, runs one of its methods and gives the outcome as text.
+ *
+ * <p>Each declaration is one top-level type in the package {@code m}. The first declaration is the mapper. The runner
+ * adds the imports and marks the package {@code @NullMarked}, so a declaration never names the generated class.
+ *
+ * <p>The outcome is the text of the returned value, {@code throws <exception>}, {@link #REFUSED},
+ * {@link #INVALID_CODE} or {@link #CRASH}. An error in the declarations or in the arguments is not an outcome: the
+ * runner throws an {@link IllegalArgumentException} with the text of javac.
+ */
+class MapperRunner {
+
+    static final String REFUSED = 'refused'
+    static final String INVALID_CODE = 'invalid code'
+    static final String CRASH = 'crash'
+
+    private static final String HEADER = '''package m;
+        |import io.github.joke.percolate.*;
+        |import io.github.joke.percolate.Map;
+        |import java.time.*;
+        |import java.util.*;
+        |import java.util.stream.*;
+        |import org.jspecify.annotations.*;
+        |'''.stripMargin()
+
+    private static final String PROCESSOR_DIAGNOSTIC = 'compiler.err.proc.messager'
+
+    String run(List<String> declarations, String method, String arguments) {
+        def sources = declarations.collect { source(typeName(it), HEADER + it) }
+        sources << source('package-info', '@org.jspecify.annotations.NullMarked\npackage m;\n')
+        sources << source('Arguments', "${HEADER}final class Arguments { static Object[] values() { return new Object[] {${arguments}}; } }")
+        rejectRowErrors(sources)
+        outcome(sources, typeName(declarations.first()), method)
+    }
+
+    // The sources of a row must compile without percolate; javac hides some of their errors once a processor fails.
+    void rejectRowErrors(List<JavaFileObject> sources) {
+        def errors = Compiler.javac().withOptions('-proc:none').compile(sources).errors()
+        if (errors) {
+            throw new IllegalArgumentException("error in the row: ${errors*.getMessage(Locale.ROOT).join('; ')}")
+        }
+    }
+
+    String outcome(List<JavaFileObject> sources, String mapper, String method) {
+        def compilation
+        try {
+            compilation = PercolateCompiler.compileAll(sources)
+        } catch (RuntimeException | StackOverflowError ignored) {
+            return CRASH
+        }
+        def errors = compilation.errors()
+        if (errors) {
+            return failure(errors)
+        }
+        def loader = loader(compilation.generatedFiles())
+        invoke(loader, "m.${mapper}Impl", method)
+    }
+
+    String failure(List<Diagnostic<? extends JavaFileObject>> errors) {
+        def reported = errors.findAll { it.code == PROCESSOR_DIAGNOSTIC }
+        if (reported.any { it.getMessage(Locale.ROOT).contains('code generation failed') }) {
+            return CRASH
+        }
+        reported ? REFUSED : INVALID_CODE
+    }
+
+    String invoke(ClassLoader loader, String implementation, String method) {
+        def values = accessible(loader.loadClass('m.Arguments').declaredMethods.find { it.name == 'values' })
+                .invoke(null) as Object[]
+        def type = loader.loadClass(implementation)
+        def target = type.declaredMethods.find { it.name == method && it.parameterCount == values.length && !it.bridge }
+        if (target == null) {
+            throw new IllegalArgumentException("error in the row: no method ${method} with ${values.length} parameters")
+        }
+        def constructor = type.declaredConstructors.find { it.parameterCount == 0 }
+        constructor.accessible = true
+        try {
+            text(accessible(target).invoke(constructor.newInstance(), values))
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            "throws ${e.cause.class.simpleName}"
+        }
+    }
+
+    // Arrays and streams are written as lists, and sets are sorted, so that the text does not change between runs.
+    String text(Object value) {
+        if (value != null && value.class.array) {
+            return text((0..<java.lang.reflect.Array.getLength(value)).collect { java.lang.reflect.Array.get(value, it) })
+        }
+        switch (value) {
+            case BaseStream:
+                return text(value.iterator().toList())
+            case Optional:
+                return value.present ? "Optional[${text(value.get())}]" : 'Optional.empty'
+            case Set:
+                return "[${value.collect { text(it) }.sort().join(', ')}]"
+            case Collection:
+                return "[${value.collect { text(it) }.join(', ')}]"
+            default:
+                return String.valueOf(value)
+        }
+    }
+
+    ClassLoader loader(List<JavaFileObject> generated) {
+        def classes = generated.findAll { it.kind == JavaFileObject.Kind.CLASS }.collectEntries {
+            [(className(it)): it.openInputStream().withStream { stream -> stream.readAllBytes() }]
+        }
+        new CompiledClassLoader(classes, Thread.currentThread().contextClassLoader)
+    }
+
+    String className(JavaFileObject file) {
+        file.toUri().path.replaceFirst('^/CLASS_OUTPUT/', '').replaceFirst(/\.class$/, '').replace('/', '.')
+    }
+
+    String typeName(String declaration) {
+        def match = declaration =~ /\b(?:class|interface|enum|record)\s+(\w+)/
+        if (!match) {
+            throw new IllegalArgumentException("error in the row: no type declared in '${declaration}'")
+        }
+        match.group(1)
+    }
+
+    private static JavaFileObject source(String name, String text) {
+        JavaFileObjects.forSourceString(name == 'package-info' ? 'm.package-info' : "m.${name}", text)
+    }
+
+    private static java.lang.reflect.Method accessible(java.lang.reflect.Method method) {
+        method.accessible = true
+        method
+    }
+
+    private static final class CompiledClassLoader extends ClassLoader {
+
+        private final Map<String, byte[]> classes
+
+        private CompiledClassLoader(Map<String, byte[]> classes, ClassLoader parent) {
+            super(parent)
+            this.classes = classes
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            def bytes = classes[name]
+            if (bytes == null) {
+                throw new ClassNotFoundException(name)
+            }
+            defineClass(name, bytes, 0, bytes.length)
+        }
+    }
+}

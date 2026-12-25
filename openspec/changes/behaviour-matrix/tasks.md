@@ -4,11 +4,11 @@ Load the skills `conventions:groovy-coding-conventions`, `conventions:spock-codi
 
 ## 1. The runner
 
-- [ ] 1.1 Add `MapperRunner` to `test-foundation` (design D3). Verify with a spec in `strategies-builtin` that a mapper from `List<A>` to `List<C>` is run and gives its result as text.
-- [ ] 1.2 Add the outcomes "refused", "invalid code", "crash" and "throws". Verify with one real mapper for each: `List<A>` to `C`, `List<String>` to `List<String[]>`, an enum property without an enum method, and a conversion method that throws.
-- [ ] 1.3 Fail for an error in the row itself. Verify with a mapper that names a type that does not exist, and expects an exception with the text of javac.
-- [ ] 1.4 Make the text of arrays, streams and sets stable. Verify with one feature for each.
-- [ ] 1.5 Verify with a search that `test-foundation` names no strategy module, and that the runner names no type of the engine or the SPI except the processor class.
+- [x] 1.1 Add `MapperRunner` to `test-foundation` (design D3). Verify with a spec in `strategies-builtin` that a mapper from `List<A>` to `List<C>` is run and gives its result as text.
+- [x] 1.2 Add the outcomes "refused", "invalid code", "crash" and "throws". Verify with one real mapper for each: `List<A>` to `C`, `List<String>` to `List<String[]>`, an enum property without an enum method, and a conversion method that throws.
+- [x] 1.3 Fail for an error in the row itself. Verify with a mapper that names a type that does not exist, and expects an exception with the text of javac.
+- [x] 1.4 Make the text of arrays, streams and sets stable. Verify with one feature for each.
+- [x] 1.5 Verify with a search that `test-foundation` names no strategy module, and that the runner names no type of the engine or the SPI except the processor class.
 
 ## 2. Structure and absence
 
