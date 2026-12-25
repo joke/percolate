@@ -24,7 +24,8 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
 
     def 'two @Ambient parameters of one method resolving to the same key fail the compile, naming the key'() {
         when:
-        Compilation compilation = PercolateCompiler.compile(PERSON, ORDER, CUSTOMER, RESULT, DUPLICATE_KEY_MAPPER)
+        Compilation compilation = PercolateCompiler.compile(
+                PERSON, ORDER, CUSTOMER, CUSTOMER_ADDRESS, RESULT, DUPLICATE_KEY_MAPPER)
 
         then:
         0 * _
@@ -87,6 +88,7 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
             'examples.ambientnegative.Customer',
             'package examples.ambientnegative;',
             'public class Customer {',
+            '    public CustomerAddress getAddress() { return new CustomerAddress("street"); }',
             '}')
 
     private static final JavaFileObject RESULT = JavaFileObjects.forSourceLines(
