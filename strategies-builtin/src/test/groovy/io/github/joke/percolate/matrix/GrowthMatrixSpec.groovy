@@ -1,0 +1,74 @@
+package io.github.joke.percolate.matrix
+
+import io.github.joke.percolate.test.MapperRunner
+import spock.lang.Specification
+import spock.lang.Tag
+
+import static io.github.joke.percolate.matrix.Vocabulary.A
+import static io.github.joke.percolate.matrix.Vocabulary.C
+import static io.github.joke.percolate.matrix.Vocabulary.CONVERSION
+import static io.github.joke.percolate.test.MapperRunner.REFUSED
+
+/**
+ * Mappers with more than one generated method. Each method must behave as in a mapper that contains only this method,
+ * so each row also runs that mapper. {@code today} is filled only where percolate behaves differently.
+ */
+@Tag('integration')
+class GrowthMatrixSpec extends Specification {
+
+    private static final List<String> TYPES = [
+            A,
+            C,
+            'public class Q { final String name; public Q(String name) { this.name = name; } public String getName() { return name; } }',
+            'public class P { final String name; public P(String name) { this.name = name; } public String toString() { return name; } }',
+    ]
+
+    private static final List<String> CONTAINERS = ['List<Long> a(Set<Integer> s);', 'Set<Long> b(List<Integer> s);']
+    private static final List<String> NUMBERS = ['long a(Integer v);', 'Long b(int v);']
+    private static final List<String> DATES = ['Instant a(OffsetDateTime d);', 'OffsetDateTime b(Instant i);']
+    private static final List<String> ZONES = ['ZonedDateTime a(Instant i);', 'Instant b(ZonedDateTime d);']
+    private static final List<String> BEANS = ['C one(A a);', 'List<C> toList(List<A> a);', 'Set<C> toSet(List<A> a);']
+    private static final List<String> TWINS = [
+            '@Map(target = "name", source = "q.name") P plain(Q q);',
+            '@Map(target = "name", source = "q.name") @Nullable P optional(@Nullable Q q);',
+    ]
+
+    private static final List<String> CONVERTED = ['C one(A a);', '@Nullable C maybe(@Nullable A a);']
+
+    private static final String EPOCH = 'Instant.EPOCH'
+    private static final String ZONED = 'ZonedDateTime.parse("1970-01-01T00:00Z")'
+    private static final String OFFSET = 'OffsetDateTime.parse("1970-01-01T00:00Z")'
+
+    def '#method beside #methods gives #expected#difference'() {
+        expect:
+        run([methods.find { it.contains(" ${method}(") }], method, argument) == expected
+        run(methods, method, argument) == (today ?: expected)
+
+        where:
+        methods    | method     | argument                          || expected                        | today
+        CONTAINERS | 'a'        | 'Set.of(1)'                       || '[1]'                           | REFUSED
+        CONTAINERS | 'b'        | 'List.of(1)'                      || '[1]'                           | REFUSED
+        NUMBERS    | 'a'        | '1'                               || '1'                             | REFUSED
+        NUMBERS    | 'b'        | '1'                               || '1'                             | REFUSED
+        DATES      | 'a'        | OFFSET                            || '1970-01-01T00:00:00Z'          | null
+        DATES      | 'b'        | EPOCH                             || '1970-01-01T00:00Z'             | null
+        ZONES      | 'a'        | EPOCH                             || '1970-01-01T00:00Z'             | null
+        ZONES      | 'b'        | ZONED                             || '1970-01-01T00:00:00Z'          | null
+        BEANS      | 'one'      | 'new A(1)'                        || 'C1'                            | REFUSED
+        BEANS      | 'toList'   | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
+        BEANS      | 'toSet'    | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
+        TWINS      | 'plain'    | 'new Q("x")'                      || 'x'                             | null
+        TWINS      | 'optional' | 'new Q("x")'                      || 'x'                             | null
+        TWINS      | 'optional' | 'null'                            || 'null'                          | null
+        CONVERTED  | 'one'      | 'new A(1)'                        || 'C1'                            | null
+        CONVERTED  | 'maybe'    | 'new A(1)'                        || 'C1'                            | null
+        CONVERTED  | 'maybe'    | 'null'                            || 'null'                          | null
+
+        difference = today ? ", today ${today}" : ''
+    }
+
+    private static String run(List<String> methods, String method, String argument) {
+        def mapper = "@Mapper public interface TheMapper { ${methods.join(' ')} ${CONVERSION} }"
+        new MapperRunner().run([mapper] + TYPES, method, argument)
+    }
+}
