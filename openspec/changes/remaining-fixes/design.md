@@ -1,0 +1,48 @@
+# Design
+
+## Context
+
+The review lists these defects with the numbers B14 to B46. The artifacts of all modules and the generated code support Java 11 (decision of 2026-12-25): the artifacts have one Java version, and it is the oldest version for which percolate generates code.
+
+## Goals / Non-Goals
+
+**Goals:**
+- One test for each defect, before its correction.
+
+**Non-Goals:**
+- `ZonedDateTime` with the zone of the author, and `OffsetDateTime` without the zone of the server. This is a change of rules for dates and needs its own decision.
+- The class of a new container (`List.of` or `ArrayList`, the order of a converted `Set`).
+- Records or sealed types in generated code. Nothing that percolate generates needs them now. If a later feature needs them, it uses the source version of the compilation, as `switch.style` does.
+
+## Decisions
+
+### D1. A complete body below the root becomes a helper method
+
+An enum conversion with a classic `switch` is a list of statements and cannot stand in an expression. The code generation puts such a body into a private helper method of the generated class and calls it. The setter assembly already works in this way. Equal bodies share one helper.
+
+Alternative: always generate a switch expression. Rejected: it needs Java 14.
+
+### D2. SQL types
+
+`java.sql.Date` and `java.sql.Time` throw for `toInstant()`. `java.sql.Date` converts with `toLocalDate()`, and `java.sql.Time` with `toLocalTime()`. `java.sql.Timestamp` stays an instant. The code names these types only if the source has them, because the module `java.sql` can be missing.
+
+### D3. The name of a nested mapper
+
+`Outer.Inner` generates `Outer_InnerImpl`. A `$` is legal but looks like a class of the compiler. A mapper that is not nested keeps its name.
+
+### D4. The JDK
+
+`EnumConversion` calls `SourceVersion.valueOf("RELEASE_14")` in a static field, which fails on JDK 11 to 13. A comparison of the number of the version has no such limit. No JDK 11 was available in the review, so the first task proves the defect.
+
+### D5. Options
+
+A strategy declares the names of its options, and the processor gives them to the compiler as supported. Each option with a fixed list of values checks its value with one shared component. The error names the option, the value and the permitted values.
+
+### D6. Arrays as elements
+
+The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(array)`) if an element is an array. This prevents that Java reads the array as a list of arguments.
+
+## Risks / Trade-offs
+
+- [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
+- [The change has many independent parts] → Each group of tasks can be committed alone.

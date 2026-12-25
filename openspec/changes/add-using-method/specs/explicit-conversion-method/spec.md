@@ -28,7 +28,7 @@ Defines how the author of a mapper names the conversion method for one binding w
 
 ### Requirement: All callable methods are candidates by name
 
-The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. If more than one candidate exists, the usual cost and the ambiguity rule SHALL decide.
+The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. If more than one candidate exists, the one with the exact parameter type SHALL win, then the most specific one that fits as in Java. Two equal candidates SHALL be an ambiguity.
 
 #### Scenario: A method of a used type
 - **WHEN** a used type has the only method with the name
@@ -38,13 +38,25 @@ The candidates SHALL be all methods with that name that percolate can call: meth
 - **WHEN** the mapper has `text(UUID)` and `text(Integer)`, and the source is a `UUID`
 - **THEN** the generated code calls `text(UUID)`
 
+#### Scenario: Overloads of super-types
+- **WHEN** the mapper has `text(Number)` and `text(Object)`, and the source is an `Integer`
+- **THEN** the generated code calls `text(Number)`
+
 #### Scenario: Recursion
 - **WHEN** `V map(N n)` has a binding from `n.next` with `using = "map"`
 - **THEN** the generated code calls `map` with the next value
 
+#### Scenario: Recursion on the complete parameter
+- **WHEN** a binding with the source `n` names the enclosing method in `using`, and the types fit
+- **THEN** the compilation fails with the message about an endless call
+
+#### Scenario: Two methods that name each other
+- **WHEN** two methods name each other in `using`, and each gives its complete parameter
+- **THEN** the compilation fails with one error that names both methods
+
 ### Requirement: Null, defaults and options apply to the argument
 
-A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the source and the argument of the method. If the source is `NULLABLE`, the parameter is `NON_NULL` and the target is `NULLABLE`, a `null` source SHALL give `null` without a call.
+A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the source and the argument of the method. If the source can be absent, the parameter does not accept `null` and the target accepts absence, an absent source SHALL give an absent target without a call.
 
 #### Scenario: A default
 - **WHEN** the binding declares `using = "upper"` and `defaultValue = "x"`, and the source is `null`
@@ -68,7 +80,7 @@ A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the
 
 #### Scenario: A list method
 - **WHEN** a binding of a list declares `using = "fullNames"` and the mapper has `List<String> fullNames(List<Person> p)`
-- **THEN** the generated code calls `fullNames` with the list
+- **THEN** the generated code calls `fullNames` with the list of the source and not with a copy
 
 #### Scenario: An element method
 - **WHEN** a binding from `List<Person>` to `List<String>` declares `using = "fullName"` and the only method with that name takes a `Person`
@@ -76,11 +88,11 @@ A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the
 
 ### Requirement: Incorrect using declarations are errors
 
-The processor SHALL report an error for each of these cases: `using` without a `source`, `using` with a `constant`, an empty name, `using` on a target that also has nested targets, and a name for which no candidate fits. The error SHALL be positioned at the `using` value and SHALL name the method. It SHALL NOT contain an internal name of the argument.
+The processor SHALL report an error for each of these cases: `using` without a `source`, `using` with a `constant`, an empty name, `using` on a target that also has nested targets, and a name for which no candidate fits. The error SHALL be positioned at the declaration and SHALL name the method.
 
 #### Scenario: The name does not exist
 - **WHEN** no callable method has the name
-- **THEN** the error states that no method with this name exists
+- **THEN** the error states that no method with this name exists, and proposes a similar name if there is one
 
 #### Scenario: The types do not fit
 - **WHEN** a method with the name exists, but its parameter or result cannot be connected to the source and the target

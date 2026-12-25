@@ -1,0 +1,74 @@
+# Design
+
+**Warning: this change shifts the architecture.** Construction and names leave the search. The search then only answers how a type becomes a different type.
+
+## Context
+
+- After `conversion-goals`, a tree of bindings exists for each method, but nothing checks it before the search.
+- `REVIEW-2.0.0/notes/a3-construction.md` contains the matrix of target classes and the texts of today. This part of the design was not prototyped.
+- A type of the same compilation can be incomplete in the first round, because Lombok adds its members later. The step for a mapper is then repeated in the next round.
+
+## Goals / Non-Goals
+
+**Goals:**
+- A wrong name never reaches the search.
+- One place knows the properties of a target type.
+
+**Non-Goals:**
+- `@MapAll`, an update of an existing object, and a selection of the constructor for one mapping.
+- Substitution of type arguments and accessibility: `accessible-members`. This change calls one method for "the members of a type", so that change has one place to correct.
+
+## Decisions
+
+### D1. Two layers
+
+```mermaid
+flowchart LR
+    D[declarations of a method] --> T[binding tree]
+    P[properties of the source types] --> T
+    H[shape of the target type] --> T
+    T -->|errors: name, contradiction, incomplete| E[diagnostics]
+    T -->|no error| G[goals: one for each binding]
+    G -->|errors: no conversion, ambiguity, null| E
+```
+
+The tree has one node for each declared or required target property. A node has exactly one supply: a source path, a constant, children, or "unset".
+
+### D2. The shape of a target type
+
+A strategy answers a new question: "how is this type built". The answer has the properties (name, type, required or optional) and the code that builds it. The first answer in this order is taken for each target of this type:
+
+1. a builder, with the conventions in their present order
+2. the canonical constructor of a record
+3. the only accessible constructor with parameters, and setters for the other properties
+4. a constructor without parameters, and setters
+
+A class with more than one accessible constructor uses 4 if it has a constructor without parameters. If not, it is an error, and the text proposes a method of the author.
+
+The alternative is to let each rule report the properties that it leaves out. Rejected: the declarations would still select the form.
+
+### D3. Completeness
+
+Each property of the shape needs a supply. `@Unset` is permitted only for an optional property, and it is an error for a name that does not exist or that has a supply. It takes a list of names and is written on the method.
+
+A type that a conversion method creates has no shape in this mapping, so nothing is checked there.
+
+### D4. A path into a sequence
+
+A target path or a source path that continues after a sequence is an error. The text proposes a method for the element. A path continues after an `Optional` and after a `@Nullable` step in the same way: the rest of the path is then absent, too.
+
+### D5. Positions and rounds
+
+An error keeps the signature of the method and the index of the annotation, and not the element. After a repeated round, the position can be found again. An error for a name in an incomplete type can disappear in the next round, so it stays transient.
+
+If percolate reports the reason, the generic second error of the base processor ("was unable to process this interface") must not appear. If the library does not permit this, stop and ask.
+
+### D6. All errors at one time
+
+An error in one method does not stop the check of a different method. A method with an error in its tree is not searched.
+
+## Risks / Trade-offs
+
+- [Mappers with many optional properties need long `@Unset` lists] → This is the intended information. `@MapAll` can reduce the other lines later.
+- [A Lombok builder is preferred to the constructor now, so defaults of the builder can appear in a result] → The migration page names this. Each property needs a supply, so only a property with `@Unset` can get such a default.
+- [An own form of construction needs the new question] → The page for authors shows a static factory as an example.

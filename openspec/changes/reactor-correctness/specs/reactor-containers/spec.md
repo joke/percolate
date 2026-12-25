@@ -1,0 +1,39 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A Flux from a collection can be subscribed again
+
+A `Flux` that percolate creates from a collection or an array SHALL give the same elements for each subscription.
+
+#### Scenario: Two subscriptions
+- **WHEN** a mapper maps a `List<A>` to a `Flux<C>`, and a caller subscribes two times
+- **THEN** both subscribers get all elements
+
+#### Scenario: A stream
+- **WHEN** the source is a `Stream<A>`
+- **THEN** the `Flux` can be subscribed one time, and the manual states this
+
+### Requirement: The result of a blocking call can be absent
+
+With `reactor-blocking`, percolate SHALL treat a `Mono<T>` that feeds a value as a source that can be absent.
+
+#### Scenario: A non-null target
+- **WHEN** a `Mono<String>` feeds a `String` that is not `@Nullable`, and the binding has no default
+- **THEN** the compilation fails, as for an `Optional<String>`
+
+#### Scenario: A default
+- **WHEN** the same binding declares `defaultValue = "x"`
+- **THEN** an empty `Mono` gives `"x"`
+
+#### Scenario: A nullable target
+- **WHEN** the target is `@Nullable`
+- **THEN** an empty `Mono` gives `null`
+
+### Requirement: The modules do not need Reactor on the processor path
+
+The `reactor` and `reactor-blocking` modules SHALL work if reactor-core is only on the compile class path of the consumer.
+
+#### Scenario: The documented setup
+- **WHEN** a consumer adds only the `reactor` module to the annotation processor path
+- **THEN** a mapper from `List<String>` to `Flux<String>` compiles

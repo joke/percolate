@@ -1,13 +1,17 @@
 # Design
 
+This design replaces the one from before `conversion-goals`. That one used a child target for the argument, a second offer to skip `null`, and two changes of the rules for recursion. None of them is necessary now.
+
 ## Context
 
-See proposal.md for the motivation. A cost cannot express "always this method": a direct assignment costs nothing, and each call costs more. A prototype with the design below gave correct code for equal types, conversions before and after the call, defaults, and the selection between two equal methods. It refused a valid recursion, and its errors were not helpful.
+- The binding tree has one node for each target property and its supply (`binding-tree`).
+- The types of a source and a target decide the structure (`mapping-structure`). A named method is a decision of the author, so it comes before all cases.
+- The design was not prototyped. Certainty: medium-high.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- An explicit choice that uses the existing concepts of the engine.
+- An explicit choice that uses the existing concepts.
 
 **Non-Goals:**
 - `@Named` or a different qualifier. A method name is sufficient.
@@ -17,59 +21,47 @@ See proposal.md for the motivation. A cost cannot express "always this method": 
 
 ## Decisions
 
-### D1: The call is an assembly with one argument
-
-A constructor call takes its values from child targets. The named call does the same with exactly one child, the argument. The declared source belongs to the argument, not to the target:
+### D1. A named method divides one mapping into two
 
 ```mermaid
 flowchart LR
-  S["source p.name"] --> A["argument of upper"] --> O["call upper"] --> T["target name"]
-  S -. "not available" .-> T
+  S["source p.name"] -->|"goal: source => parameter, with default, format and zone"| A[argument]
+  A --> M["upper(...)"]
+  M -->|"goal: result => target"| T["target name"]
 ```
 
-A target without its own source reads no source (`graph-expansion`, "A demand draws only on its declared supply"). Thus each other route has nothing to read, and the named method wins without a cost or a special rule. The engine does not learn about `using`.
+Both parts are ordinary goals. The first one has the options of the binding, the second one has none. No route goes around the method, because no goal from the source to the target exists. The cost has no effect.
 
-Alternatives: a constraint for the target (the design from July). Rejected: it also refuses the conversions before and after the call. A very low weight. Rejected: `using` is not a preference.
+Alternatives: a very low weight for the named method. Rejected: `using` is not a preference. A constraint for the target. Rejected: it also refuses the conversions before and after the call, and constraints do not exist any more.
 
-### D2: The reader writes two bindings
+### D2. The candidate
 
-`MapDirectiveReader` binds the target without a source and with the input `using`. It binds the argument as a child of the target, with the source and with the inputs `defaultValue`, `format` and `zone`. The name of the child is not a valid Java identifier, so no constructor, builder or setter can match it. The reader also rejects the conflicts, because the rules for the shape of `@Map` belong to it.
+The candidates are all methods with the name and with exactly one parameter without `@Ambient`. If there is more than one, the rules of `mapping-structure` for own methods select: the exact parameter type, then the most specific one that fits as in Java. If none fits directly, the first goal must convert the source. Then exactly one candidate can have a solution, or the mapping is an ambiguity.
 
-### D3: One new strategy offers the call
+### D3. Absence
 
-The strategy reads the input `using`, queries `CallableMethods.named`, and offers one call for each method with one mapped parameter. It marks the input as consumed. It supplies `@Ambient` parameters in the same way as `MethodCallBridge`; both use one shared collaborator.
+If the source can be absent and the parameter does not accept it, the case for absence applies to the complete mapping: the present value goes through both parts, and an absent value gives an absent target or an error. If the parameter accepts `null`, the method is called for `null`. A `defaultValue` replaces an absent source before the call.
 
-If no method has the name, or no method has the correct number of parameters, it offers a refusal at the `using` value.
+This differs from a mapping without `using`, where the default applies after the conversion. The reason: the author names the method for each value of the binding, and the default is written at the source of this method.
 
-### D4: A nullable source uses a second offer
+### D4. Containers
 
-The null-safe mapping from `make-nullness-explicit` needs a source at the target, but the source is at the argument now. For a `NULLABLE` target and a `NON_NULL` parameter, the strategy therefore also offers a call that skips `null`, with a `NULLABLE` argument. It has a higher weight, so the direct call wins when the source cannot be `null`. The prototype did not cover this, so task 1.3 proves it.
+The argument and the result of a method are not copied (`container-expansion`, "A value without a change of its container is passed on"). The first goal thus gives a list to the method itself. This closes the open decision of the earlier design.
 
-### D5: Recursion looks at the argument
+### D5. Recursion
 
-`SelfCallConstraint` and `ValidateMethodCyclesStage` read the source of the target today, and there is none. For a sub-target port they must read the declared source of the child. This also corrects the text of errors: the location of the argument is shown as the target.
+The first goal reads the source path of the binding. The rule for a self-call already asks if this source is the complete parameter. A cycle of named methods with complete parameters is found by the check for cycles.
 
-### D6: The query by name is a part of the SPI
+### D6. The query by name
 
-`named(String)` is an abstract method, like `producing`. Alternative: filter the result of `producing`. Rejected: it does not find a method whose result needs a conversion, and it cannot separate an unknown name from an incorrect type.
+`named(String)` is an abstract method of `CallableMethods`, like `producing`. Alternative: filter the result of `producing`. Rejected: it does not find a method whose result needs a conversion, and it cannot separate an unknown name from an incorrect type.
 
-## Differences after element-nullness
+### D7. Errors
 
-This plan is older than `make-nullness-explicit` and `element-nullness`. The items come from a comparison of the plan with the code, not from a prototype. Update the tasks before the implementation starts.
-
-- **The child for the argument exists.** `Port.ARGUMENT` and `Port.argument(TypeUse)` are a part of the SPI, and `NullnessCrossing` uses them for a `defaultValue`. D1 and D2 use this child and add no second one.
-- **A list argument would be copied.** Percolate now copies each container for a target, and the argument of `using` is a demand like a target. `fullNames(p)` would become `fullNames(new ArrayList<>(p))`. This breaks "It SHALL NOT copy the argument or the result of a method" (`container-expansion`). A strategy cannot see that a demand is the argument of a method, because the argument of a `defaultValue` must still be copied. **This is an open decision**, and task 1.5 must test it.
-- **Two overloads can be equal.** `MethodCallBridge` prefers the more specific parameter by looking at `ProduceDemand.source()`. The target of a `using` has no source, so this rule does not apply. A subtype costs one step for each supertype, so `text(Number)` and `text(Object)` are ambiguous for an `Integer`. The scenario "Overloads" must state the expected result.
-- **An argument of a general type.** `using = "text"` with `text(Object)` and a list gets the list only with the high weight of `Widening`. The named method still wins, because no other route exists.
-- **The second offer of D4** has a `TypeUse` for the argument. Only its outer nullness becomes `NULLABLE`; the type arguments stay equal. An element with a different nullness is mapped before the call.
-- **One path can have several source values.** The engine asks for each of them at the argument, so `using` needs no change.
+The binding tree resolves the name of the method before the search, as each other name. An unknown name gets a proposal with a similar name. Only "the types do not fit" comes from the search. The text names the method, its parameter type and its return type.
 
 ## Risks / Trade-offs
 
-- [A list method that is written for one binding is also selected automatically for other bindings with the same list types] → The manual states this. If two list methods exist, the ambiguity error shows it.
-- [A renamed method breaks the binding] → This is a compile error at the `using` value.
-- [The deepest miss can hide the refusal for incorrect types behind a generic message] → Task 3.2 tests the text for each error.
-
-## Migration Plan
-
-No migration is necessary for mappers. Implementors of `CallableMethods` add `named(String)`. Do not continue the branch from July; its decisions about names and conflicts are included here.
+- [A list method that is written for one binding is also selected automatically for other bindings with the same list types] → The manual states this. For equal types it cannot happen.
+- [A renamed method breaks the binding] → This is a compile error at the declaration.
+- [The place of the default differs with and without `using`] → The manual shows both.

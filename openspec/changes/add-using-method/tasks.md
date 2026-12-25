@@ -1,34 +1,30 @@
 # Tasks
 
-Start only after `make-nullness-explicit` is archived. Load the convention skills and `percolate-testing-conventions` before you write code. Write each compile test first and verify that it fails.
+Load the convention skills and `percolate-testing-conventions` before you write code. The earlier changes of the branch replace most of the engine. Before you start, compare this plan with the code, and correct it where a name or a rule is different. Write each row or compile test first and verify that it fails.
 
 ## 1. The named call
 
 - [ ] 1.1 Add `CallableMethods.named(String)` and implement it in the index. Verify with unit specs for overloads, used types and an unknown name.
-- [ ] 1.2 Add `using` to `@Map`, the two bindings in `MapDirectiveReader`, and the strategy (design D1 to D3). Verify with compile tests for equal types, two equal methods, conversions before and after the call, a used type, an inherited method, overloads and an `@Ambient` parameter.
-- [ ] 1.3 Add the offer that skips `null` (design D4). Verify with compile tests for a nullable source with a nullable target, with a non-null target, with a `defaultValue`, and with a method that accepts `null`. **Stop and ask if design D4 does not hold.**
+- [ ] 1.2 Add `using` to `@Map` and to the binding tree, and divide the mapping (design D1 and D2). Verify with rows of the behaviour matrix for equal types, two equal methods, conversions before and after the call, overloads and a list method, and with compile tests for a used type, an inherited method and an `@Ambient` parameter.
+- [ ] 1.3 Apply absence and the default (design D3). Verify with rows for a present and an absent source, each with a nullable target, a non-null target, a `defaultValue` and a method that accepts `null`.
 - [ ] 1.4 Verify with compile tests that `format` and `zone` apply to the argument, and that an option without an effect is reported.
-- [ ] 1.5 Verify with compile tests that a list method works, and that constructor, builder and setter assembly never use the argument.
+- [ ] 1.5 Verify with rows that the method gets the list of the source and not a copy (design D4).
+- [ ] 1.6 Verify with compile tests the recursion on a part, on the complete parameter, and between two methods (design D5).
 
-## 2. Recursion
+## 2. Errors
 
-- [ ] 2.1 Let `SelfCallConstraint` read the source of the argument (design D5). Verify with compile tests for recursion on a part and for a call on the whole parameter.
-- [ ] 2.2 Let `ValidateMethodCyclesStage` read the source of the argument. Verify with compile tests for a valid recursion through a list method and for two methods that name each other.
+- [ ] 2.1 Reject `using` without a source, with a `constant`, with an empty name and with a nested target. Verify with specs for the position and the text.
+- [ ] 2.2 Report an unknown name, an incorrect number of parameters and incorrect types. Verify with compile tests that the error names the method.
+- [ ] 2.3 Name `using` as a solution in the ambiguity error. Verify with the compile test of that error.
 
-## 3. Errors
+## 3. Documentation
 
-- [ ] 3.1 Reject `using` without a source, with a `constant`, with an empty name and with a nested target. Verify with specs that the position is the `using` value.
-- [ ] 3.2 Report an unknown name, an incorrect number of parameters and incorrect types. Verify with compile tests that the error names the method, that the position is the `using` value, and that no text contains the internal name of the argument.
-- [ ] 3.3 Name `using` as a solution in the ambiguity error. Verify with the compile test of that error.
+- [ ] 3.1 Document `using` on the pages for conversion methods, `@Map`, used mappers, collections and the structure rule, in the Javadoc of `@Map`, in `spi/README.md`, and in the migration row for methods with equal types. Verify that the example specs and the Antora build pass.
 
-## 4. Documentation
+## 4. Full verification
 
-- [ ] 4.1 Document `using` on the pages for conversion methods, `@Map`, used mappers and collections, in the Javadoc of `@Map`, and in `spi/README.md`. Verify that the example specs and the Antora build pass.
-
-## 5. Full verification
-
-- [ ] 5.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 5.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `CallableMethods`.
+- [ ] 4.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [ ] 4.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `CallableMethods`.
 
 ## Workflow follow-up
 
