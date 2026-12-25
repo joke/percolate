@@ -411,11 +411,6 @@ class ContainerSpec extends Specification {
         TypeUse collected
 
         @Override
-        protected boolean opensFor(final Goal goal, final ResolveCtx c) {
-            open
-        }
-
-        @Override
         Optional<UnarySnippet> iterate() {
             Optional.of({ container -> CodeBlock.of('$L.stream()', container) } as UnarySnippet)
         }
@@ -434,8 +429,13 @@ class ContainerSpec extends Specification {
         }
 
         @Override
+        protected boolean opensFor(final Goal goal, final ResolveCtx c) {
+            open
+        }
+
+        @Override
         protected boolean matches(final TypeMirror type, final ResolveCtx c) {
-            Containers.isList(type, c)
+            c.isList(type)
         }
 
         @Override
@@ -482,7 +482,7 @@ class ContainerSpec extends Specification {
 
         @Override
         protected boolean matches(final TypeMirror type, final ResolveCtx c) {
-            Containers.isOptional(type, c)
+            c.isOptional(type)
         }
 
         @Override
@@ -511,7 +511,7 @@ class ContainerSpec extends Specification {
 
         @Override
         protected boolean matches(final TypeMirror type, final ResolveCtx c) {
-            Containers.isList(type, c)
+            c.isList(type)
         }
 
         @Override

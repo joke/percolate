@@ -11,9 +11,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 2. The SPI
 
 - [ ] 2.1 Add the goal, the rule, the premises, the read step and the refusal of design D1 to `spi`, and change `ExpansionStrategy` to the two questions of `expansion-strategy-spi`. Verify with unit specs for the factories and for a negative weight.
-- [ ] 2.2 Port the strategies of `strategies-builtin`. Verify with their unit specs, which mock the goal.
-- [ ] 2.3 Port `reactor` and `reactor-blocking`, and the strategies in test sources. Verify with their unit specs.
-- [ ] 2.4 Remove the type variables, port selectors, child scope specifications, constraints and dead helpers from `spi`. Verify with a search that no module names them.
+- [x] 2.2 Port the strategies of `strategies-builtin`. Verify with their unit specs, which mock the goal.
+- [x] 2.3 Port `reactor` and `reactor-blocking`, and the strategies in test sources. Verify with their unit specs.
+- [x] 2.4 Remove the type variables, port selectors, child scope specifications, constraints and dead helpers from `spi`. Verify with a search that no module names them.
 
 ## 3. The engine
 
@@ -30,7 +30,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 4. The proof
 
 - [ ] 4.1 Run the comparison script with the new jars. Verify that only mappers with ignored `@Map` lines have different code. Record the result in design.md.
-- [ ] 4.2 Remove the present outcome from the three rows of `DeclarationMatrixSpec` that this change corrects: the exchanged properties, the copy with a constant, and a target together with a part of it (in this row the constructor has a property without a source). Verify that the matrix passes and that no other row changed.
+- [x] 4.2 Remove the present outcome from the three rows of `DeclarationMatrixSpec` that this change corrects: the exchanged properties, the copy with a constant, and a target together with a part of it (in this row the constructor has a property without a source). Verify that the matrix passes and that no other row changed.
 - [ ] 4.3 Record the size of the graph for `TeamMapper`, five nested lists and 60 properties in design.md. Verify that no number is larger than today, except five nested lists with `percolate.nullness.default=nullable`.
 
 ## 5. Documentation and specifications
