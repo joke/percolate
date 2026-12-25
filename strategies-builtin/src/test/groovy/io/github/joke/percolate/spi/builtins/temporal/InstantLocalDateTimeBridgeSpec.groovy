@@ -16,7 +16,7 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * {@link InstantLocalDateTimeBridge} unit-tested mock-only: the single zone-consuming hop between the two temporal
- * hubs, driven from {@code ProduceDemand}/{@code ResolveCtx} only (myopic — no graph access). {@code MappingZoneSpec}
+ * hubs, driven from {@code Goal}/{@code ResolveCtx} only (myopic — no graph access). {@code MappingZoneSpec}
  * covers the precedence of the zones.
  */
 @Tag('unit')
