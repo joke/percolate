@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.reactor.Reactors.MONO;
 import static io.github.joke.percolate.reactor.Reactors.declared;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Same-paradigm reduction Mono<T> → Mono<Optional<T>> via mono.singleOptional() (design D4): a target-driven
@@ -24,7 +23,7 @@ public final class SingleOptional implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target().withNullness(NON_NULL);
+        final var to = goal.target();
         if (!ctx.isType(to.getType(), MONO)) {
             return Stream.empty();
         }

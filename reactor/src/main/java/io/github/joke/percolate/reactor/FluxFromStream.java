@@ -13,6 +13,7 @@ import io.github.joke.percolate.spi.Rule;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 import reactor.core.publisher.Flux;
 
 import static io.github.joke.percolate.reactor.Reactors.FLUX;
@@ -49,6 +50,7 @@ public final class FluxFromStream implements ExpansionStrategy {
                         Premise.from(stream)));
     }
 
+    @VisibleForTesting
     Optional<String> nullableElements(final Place place) {
         return place.isDeclared()
                 ? Optional.of("the elements of " + place.description()

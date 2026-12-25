@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // Upward async-to-sync crossing Flux<T> → List<T> via flux.collectList().block(): the buffering blocking
 // reduction, keyed on a target List<T> and sourcing a Flux<T> through a reuse-only port. Weighted strictly
@@ -23,7 +22,7 @@ public final class FluxCollectListBlock implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target().withNullness(NON_NULL);
+        final var to = goal.target();
         if (!ctx.isList(to.getType())) {
             return Stream.empty();
         }

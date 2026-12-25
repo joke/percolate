@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 import reactor.core.publisher.Mono;
 
 import static io.github.joke.percolate.reactor.Reactors.FLUX;
@@ -49,6 +50,7 @@ public final class JustOrEmpty implements ExpansionStrategy {
         return ctx.isType(type, FLUX) ? fromNullable(goal, "$T.justOrEmpty($L)$Z.flux()", ctx) : Stream.empty();
     }
 
+    @VisibleForTesting
     Stream<Rule> fromOptional(final Goal goal, final ResolveCtx ctx) {
         if (goal.source().filter(source -> source.canBeAbsent(ctx)).isEmpty()) {
             return Stream.empty();
@@ -59,6 +61,7 @@ public final class JustOrEmpty implements ExpansionStrategy {
     }
 
     // Java selects justOrEmpty(Optional) for each argument that is an Optional, so this form is not possible for one.
+    @VisibleForTesting
     Stream<Rule> fromNullable(final Goal goal, final String format, final ResolveCtx ctx) {
         final var element = goal.target().argument(0);
         if (!isNullable(goal) || ctx.isOptional(element.getType()) || hidesElements(goal, element, ctx)) {
@@ -71,11 +74,13 @@ public final class JustOrEmpty implements ExpansionStrategy {
                 Premise.from(element.withNullness(NULLABLE))));
     }
 
+    @VisibleForTesting
     OperationCodegen render(final String format) {
         return inputs -> CodeBlock.of(format, Mono.class, inputs.single());
     }
 
     // An element that is null is no empty Mono, because flatMap would leave it out without an error.
+    @VisibleForTesting
     boolean isNullable(final Goal goal) {
         return !goal.isElement() && goal.source().filter(TypeUse::isNullable).isPresent();
     }
