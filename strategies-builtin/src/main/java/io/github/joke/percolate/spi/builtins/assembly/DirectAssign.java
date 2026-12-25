@@ -4,12 +4,12 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 
+import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Widening.hidesContainer;
 import static io.github.joke.percolate.spi.Widening.weight;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
@@ -33,7 +33,7 @@ public final class DirectAssign implements ExpansionStrategy {
         if (copyCode(to.getType(), ctx).isPresent() || hidesContainer(goal, to, ctx)) {
             return Stream.empty();
         }
-        return Stream.of(Rule.of(
-                "assign", weight(goal, to, ctx), inputs -> CodeBlock.of("$L", inputs.single()), Premise.source(to)));
+        return Stream.of(
+                Rule.of("assign", weight(goal, to, ctx), inputs -> CodeBlock.of("$L", inputs.single()), source(to)));
     }
 }

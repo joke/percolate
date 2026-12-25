@@ -20,7 +20,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -63,7 +62,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         final var memberRequest = formatterRequest(pattern.get());
         final var input = formatInput.orElseThrow();
         if (ctx.isType(target.getType(), STRING)) {
@@ -147,7 +146,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final OperationCodegen codegen = inputs -> CodeBlock.of(
                 "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
         final var instantType = instantElement.asType();
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         return Optional.of(
                 Rule.of(conversion(instantType, target.getType()), STEP, codegen, Premise.from(nonNull(instantType)))
                         .withConsumed(consumed(formatInput, zoneInput))
@@ -174,7 +173,7 @@ public final class TemporalFormat implements ExpansionStrategy {
                 inputs.single(),
                 INSTANT);
         final var stringType = stringElement.asType();
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         return Optional.of(
                 Rule.of(conversion(stringType, target.getType()), STEP, codegen, Premise.from(nonNull(stringType)))
                         .withConsumed(consumed(formatInput, zoneInput))

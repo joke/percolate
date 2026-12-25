@@ -12,8 +12,11 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.present;
+import static io.github.joke.percolate.spi.Rule.mapping;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
@@ -47,23 +50,18 @@ public final class NullSafeMapping implements ExpansionStrategy {
                 .map(source -> mappingOf(source, goal.target(), ctx));
     }
 
+    @VisibleForTesting
     Rule mappingOf(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        final var result = target.withNullness(NON_NULL);
         if (source.isNullable()) {
-            return Rule.mapping(
+            return mapping(
                     "nullSafe",
                     CONTAINER,
                     NULLABLE_VALUE,
                     Premise.source(source),
-                    Premise.present(source.withNullness(NON_NULL), target));
+                    present(source.withNullness(NON_NULL), target));
         }
         final var content = source.argument(0).withNullness(NON_NULL);
-        final var weight = ctx.isSameType(content.getType(), result.getType()) ? IDENTITY : CONVERSION;
-        return Rule.mapping(
-                "map(…).orElse(null)",
-                weight,
-                OPTIONAL_VALUE,
-                Premise.source(source),
-                Premise.present(content, target));
+        final var weight = ctx.isSameType(content.getType(), target.getType()) ? IDENTITY : CONVERSION;
+        return mapping("map(…).orElse(null)", weight, OPTIONAL_VALUE, Premise.source(source), present(content, target));
     }
 }

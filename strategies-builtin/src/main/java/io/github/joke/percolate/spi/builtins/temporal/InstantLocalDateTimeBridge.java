@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -37,7 +36,7 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         if (ctx.isType(target.getType(), LOCAL_DATE_TIME)) {
             return toLocalDateTimeSpec(goal, target, ctx).stream();
         }
