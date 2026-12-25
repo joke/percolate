@@ -38,19 +38,15 @@ import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-// Enum-to-enum conversion via a declared conversion method (design of change add-enum-conversion-mapping):
-// fires whenever the demanded target is an enum, declaring a bare top-level type-variable port that Grounding
-// unifies against the in-scope source — the mechanism TemporalFormat relies on for its roster, generalised to
-// an unbounded source. The concrete source is learned only at render time, through the BodyRenderContext
-// (design D3): .render enumerates the grounded source enum's constants, same-name-matches each against the
-// target enum, applies @MapEnum overrides with precedence, and renders either a classic switch statement or a
-// modern arrow switch expression depending on the effective SwitchStyle (design D4/D6) — the engine makes none
-// of this decision.
+// Converts an enum to an enum with a switch over the constants of the source (design D1/D3/D4/D6 of change
+// add-enum-mapping). A constant goes to the constant of the same name, and an @MapEnum entry wins over the name. A
+// source
+// that is no enum, or has a constant without a target, is refused. The rule gives the whole method body: a classic
+// switch
+// statement or a switch expression, as the effective SwitchStyle says.
 //
-// Weighted at EXPENSIVE, well above a method call (Weights.METHOD): when a user's own declared
-// conversion method could also satisfy the same demand (reached through MethodCallBridge), that cheaper,
-// explicit path wins over this inline fallback (design Risk/Trade-off: "competition with a user's hand-written
-// conversion method" — resolved by cost, never by special-casing the engine).
+// The weight is high: a conversion method of the author for the same types (through MethodCallBridge) is cheaper and
+// wins.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class EnumConversion implements ExpansionStrategy {

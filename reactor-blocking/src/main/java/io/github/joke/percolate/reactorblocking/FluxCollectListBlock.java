@@ -14,7 +14,8 @@ import static io.github.joke.percolate.reactorblocking.Blockings.FLUX;
 import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 
 // Upward async-to-sync crossing Flux<T> → List<T> via flux.collectList().block(): the buffering blocking
-// reduction, keyed on a target List<T> and sourcing a Flux<T> through a reuse-only port. Weighted strictly
+// reduction, keyed on a target List<T> and sourcing a Flux<T> through a premise that takes only the source. Weighted
+// strictly
 // above any non-blocking alternative; shipped only in the opt-in reactor-blocking module.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor

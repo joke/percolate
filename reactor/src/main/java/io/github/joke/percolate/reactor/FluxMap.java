@@ -15,17 +15,14 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 
-// The generic, kind-free element transform over a Flux<T> — the reactive twin of StreamMap, keyed to
-// reactor.core.publisher.Flux instead of java.util.stream.Stream (design D3/D5). Given a demand for Flux<B> it
-// offers two scope-owning operations whose input port is the type-variable Flux<A> and whose child scope is the
-// per-element plan:
+// Maps the elements of a Flux, like StreamMap does for a Stream (design D3/D5). For a goal Flux<B> it takes each view
+// of
+// the source that is a Flux<A> and gives two rules:
 //
-//   map     (Flux<A> → Flux<B>, child A → B)       — flux.map(a -> …)
-//   flatMap (Flux<A> → Flux<B>, child A → Flux<B>) — flux.flatMap(a -> …)
+//   map     (A to B)       flux.map(a -> ...)
+//   flatMap (A to Flux<B>) flux.flatMap(a -> ...)
 //
-// It reads no candidate: A is grounded by the engine by matching the
-// Flux<A> port against an in-scope source — directly when a Flux<X> source exists, or via MonoContainer's
-// SourceProjection when only a Mono<X> source exists. The engine cannot tell flux.map from stream.map.
+// A Mono is seen as a Flux through the SourceProjection of MonoContainer.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class FluxMap implements ExpansionStrategy {

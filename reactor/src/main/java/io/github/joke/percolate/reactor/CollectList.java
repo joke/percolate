@@ -16,7 +16,7 @@ import static io.github.joke.percolate.reactor.Reactors.declared;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 
 // Same-paradigm reduction Flux<T> → Mono<List<T>> via flux.collectList() (design D4): a target-driven
-// conversion keyed on a concrete Mono<List<T>>, sourcing a concrete Flux<T> port. The result stays in the
+// conversion keyed on a concrete Mono<List<T>>, from a concrete Flux<T> premise. The result stays in the
 // reactive world (a Mono); it never blocks. The blocking Flux<T> → List<T> (which adds .block()) lives only in
 // reactor-blocking.
 @AutoService(ExpansionStrategy.class)

@@ -21,7 +21,7 @@ import static java.util.Objects.requireNonNull;
 // The reactor.core.publisher.Flux sequence container over the single shared reactive intermediate — which is
 // Flux itself (design D1). Because the kind is the intermediate, .iterate() and .collect() would be identities
 // (Flux<X> ← Flux<X>), so both are omitted (spike finding, design D2): a Flux<X> source unifies a generic
-// Flux<A> map port directly, and the per-element transform is supplied by the external FluxMap. Only .wrap()
+// Flux<A> map premise directly, and the per-element transform is supplied by the external FluxMap. Only .wrap()
 // (Flux.just) lifts a single scalar into a one-element Flux.
 // tag::content[]
 @AutoService({ExpansionStrategy.class, SourceProjection.class, NonNullContent.class})

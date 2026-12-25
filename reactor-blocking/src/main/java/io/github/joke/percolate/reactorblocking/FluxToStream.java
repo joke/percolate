@@ -19,14 +19,15 @@ import static io.github.joke.percolate.reactorblocking.Blockings.view;
 
 // Upward async-to-sync crossing Flux<T> → Stream<T> via flux.toStream(): a distinct (lazily streaming, not
 // buffering) blocking bridge into the JDK Stream world — not redundant with collectList().block() + iterate
-// (that fully buffers first). Keyed on a target Stream<T> and sourcing a Flux<T> through a reuse-only port.
+// (that fully buffers first). Keyed on a target Stream<T> and sourcing a Flux<T> through a premise that takes only the
+// source.
 // Weighted strictly above any non-blocking alternative; shipped only in the opt-in reactor-blocking module.
 //
 // It is also the matching SourceProjection (Flux<X> → Stream<X>): a total grounding view so a JDK Stream<A>
-// element-map port grounds its element type A against an in-scope reactive Flux<X> source — the producer/view
+// element-map premise grounds its element type A against an in-scope reactive Flux<X> source — the producer/view
 // pair that lets Flux<DTO> → List<DAO> with an element transform generate, mirroring how a Container bundles
 // its project and expand. The view only widens the grounding-match set; the concrete Stream<X> is still
-// produced by the weighted reuse-only toStream above.
+// produced by the weighted toStream, which takes only the source, above.
 @AutoService({ExpansionStrategy.class, SourceProjection.class})
 @NoArgsConstructor
 public final class FluxToStream implements ExpansionStrategy, SourceProjection {

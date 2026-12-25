@@ -17,7 +17,8 @@ import static io.github.joke.percolate.spi.Weights.STEP_METHOD;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
 
-// Reads one segment of a source path with a method without parameters that has the name of the segment, such as value().
+// Reads one segment of a source path with a method without parameters that has the name of the segment, such as
+// value().
 // The base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the
 // method and its code parent.value(). The nullness of the value is that of the method, read at its declaration.
 @AutoService(ExpansionStrategy.class)

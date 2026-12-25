@@ -18,13 +18,14 @@ import static io.github.joke.percolate.reactorblocking.Blockings.declared;
 import static io.github.joke.percolate.reactorblocking.Blockings.view;
 
 // Upward async-to-sync crossing Mono<T> → Optional<T> via mono.blockOptional(): the presence-preserving
-// blocking bridge, keyed on a target Optional<T> and sourcing a Mono<T> through a reuse-only port. Weighted
+// blocking bridge, keyed on a target Optional<T> and sourcing a Mono<T> through a premise that takes only the source.
+// Weighted
 // strictly above any non-blocking alternative; shipped only in the opt-in reactor-blocking module.
 //
 // It is also the matching SourceProjection (Mono<X> → Optional<X>): a total grounding view (projected from
-// blockOptional, never the partial block/single().block) so an Optional<A> presence-map port grounds its
+// blockOptional, never the partial block/single().block) so an Optional<A> presence-map premise grounds its
 // element type A against an in-scope reactive Mono<X> source. The view only widens the grounding-match set; the
-// concrete Optional<X> is still produced by the weighted reuse-only blockOptional above.
+// concrete Optional<X> is still produced by the weighted blockOptional, which takes only the source, above.
 @AutoService({ExpansionStrategy.class, SourceProjection.class})
 @NoArgsConstructor
 public final class MonoBlockOptional implements ExpansionStrategy, SourceProjection {

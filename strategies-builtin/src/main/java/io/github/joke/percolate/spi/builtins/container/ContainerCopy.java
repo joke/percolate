@@ -15,7 +15,8 @@ import static io.github.joke.percolate.spi.Widening.isWidened;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
 
 // Copies a source container with the same content as the target, so that a later change of one of them does not change
-// the other one. The elements are passed on. The port accepts only a source that is not null, because the copy of null
+// the other one. The elements are passed on. The premise accepts only a source that is not null, because the copy of
+// null
 // throws; the null-safe mapping puts the copy around a source that can be null.
 //
 // A copy weighs less than a stream with its two steps, and more than a call of a method. A method of the author with

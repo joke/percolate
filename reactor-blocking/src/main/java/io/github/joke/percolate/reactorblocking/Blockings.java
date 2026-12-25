@@ -34,7 +34,7 @@ class Blockings {
     }
 
     // source viewed as targetFqn<X> when it is exactly kindFqn<X> with a reference X, else empty — a blocking
-    // (async→sync) grounding view for grounding-by-match only, so a JDK element-map port (e.g. Stream<A>) grounds
+    // (async→sync) grounding view for grounding-by-match only, so a JDK element-map premise (e.g. Stream<A>) grounds
     // its element type against a reactive source. It only widens the match set; the concrete intermediate is still
     // produced target-driven by the weighted reuse-only blocking bridge, so no eager block is invented. Returns
     // empty for any unrecognised source and names no kind beyond the two requested.

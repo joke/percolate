@@ -22,8 +22,10 @@ import static io.github.joke.percolate.spi.Weights.CONTAINER;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 import static java.util.stream.Stream.concat;
 
-// Maps the elements of a Stream. For a goal Stream<B> it takes each view of the source that is a Stream<A> and gives two
-// rules: map (A to B) and flatMap (A to Stream<B>), which is also how an element that can be empty is removed. It names no
+// Maps the elements of a Stream. For a goal Stream<B> it takes each view of the source that is a Stream<A> and gives
+// two
+// rules: map (A to B) and flatMap (A to Stream<B>), which is also how an element that can be empty is removed. It names
+// no
 // container other than Stream; a List or an Optional is seen as a Stream through its SourceProjection.
 //
 // Both weigh slightly more than the presence map of a single-value container, so a conversion stays inside an Optional

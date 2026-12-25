@@ -21,7 +21,7 @@ import static io.github.joke.percolate.reactor.Reactors.declared;
 import static io.github.joke.percolate.spi.Weights.CONTAINER;
 
 // Downward interop bridge Stream<T> → Flux<T> via Flux.fromStream (design D5): a target-driven conversion keyed
-// on the concrete demanded Flux<T>, sourcing a concrete Stream<T> port. The JDK collection containers feed that
+// on the concrete wanted Flux<T>, from a concrete Stream<T> premise. The JDK collection containers feed that
 // Stream<T> through the shared java.util.stream.Stream intermediate (e.g. a List<DTO> → Stream<DAO>), so any
 // JDK collection bridges into the reactive world without blocking.
 //

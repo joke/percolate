@@ -114,7 +114,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                         .map(matched -> buildSpec(targetType, targetElement, builder, declared, matched, ctx)));
     }
 
-    // Whether builder carries a non-private, no-argument build() producing the demanded target.
+    // Whether builder carries a non-private, no-argument build() producing the wanted target.
     @VisibleForTesting
     protected boolean hasBuild(final TypeElement builder, final TypeMirror targetType, final ResolveCtx ctx) {
         return ctx.membersOf(builder)
