@@ -28,6 +28,23 @@ class NestedCopyMatrixSpec extends Specification {
         '@Nullable List<List<Integer>>'     | 'Optional<List<@Nullable List<Integer>>>'                  | 'List.of(List.of(1))'              | 'Optional[[[1]]]'
         'Optional<List<Integer>>'           | 'Optional<List<@Nullable Integer>>'                        | 'Optional.of(List.of(1))'          | 'Optional[[1]]'
         'List<Optional<List<Integer>>>'     | 'List<Optional<List<@Nullable Integer>>>'                  | 'List.of(Optional.of(List.of(1)))' | '[Optional[[1]]]'
+        'List<@Nullable List<Integer>>'     | 'List<Optional<List<Integer>>>'                            | 'Arrays.asList(List.of(1), null)'  | '[Optional[[1]], Optional.empty]'
+    }
+
+    // The copy goes into an Optional first, and the default follows in the next expression.
+    def 'a copy with a default value keeps its type with locals.var=#var'() {
+        def mapper = '@Mapper public interface TheMapper {' +
+                ' @Map(source = "a", defaultValue = "d") List<String> map(@Nullable List<String> a); }'
+        def compiler = { sources ->
+            io.github.joke.percolate.test.PercolateCompiler.compileWith(
+                    ["-Apercolate.locals.var=$var" as String], sources as javax.tools.JavaFileObject[])
+        }
+
+        expect:
+        new MapperRunner(compiler).run([mapper], 'map', 'new Object[] {null}[0] == null ? null : List.of()') == '[d]'
+
+        where:
+        var << [false, true]
     }
 
     def 'a copy in a local variable with var keeps its type: #target'() {
