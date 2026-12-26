@@ -71,22 +71,22 @@ class FluxContainerSpec extends Specification {
         read.get().toString() == 'reactor.core.publisher.Flux.fromArray(a)'
     }
 
-    def 'it reads what is Iterable, and nothing else: #iterable'() {
+    def 'it reads a collection, and leaves each other source to its own open: #collection'() {
         when:
         def read = flux.read(CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
 
         then:
         1 * ctx.isArray(type) >> false
-        1 * ctx.isAssignableToNamed(type, 'java.lang.Iterable') >> iterable
+        1 * ctx.isCollection(type) >> collection
         0 * _
 
         expect:
         read.map { it.toString() } == expected
 
         where:
-        iterable | expected
-        true     | Optional.of('reactor.core.publisher.Flux.fromIterable(s)')
-        false    | Optional.empty()
+        collection | expected
+        true       | Optional.of('reactor.core.publisher.Flux.fromIterable(s)')
+        false      | Optional.empty()
     }
 
     def 'it takes the elements of #intermediate'() {
