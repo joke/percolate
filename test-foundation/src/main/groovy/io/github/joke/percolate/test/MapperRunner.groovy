@@ -99,7 +99,7 @@ class MapperRunner {
 
     // Arrays and streams are written as lists, and sets are sorted, so that the text does not change between runs.
     String text(Object value) {
-        if (value != null && value.class.array) {
+        if (value != null && value.getClass().array) {
             return text((0..<java.lang.reflect.Array.getLength(value)).collect { java.lang.reflect.Array.get(value, it) })
         }
         // The reactive types are recognised by their methods, so that the runner needs no dependency on their library.
