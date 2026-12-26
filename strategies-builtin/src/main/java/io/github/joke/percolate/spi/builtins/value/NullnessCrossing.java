@@ -14,18 +14,19 @@ import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TextForm;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.builtins.text.FormChoice;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
-import static io.github.joke.percolate.spi.LiteralCoercion.hasLiterals;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.member;
@@ -40,8 +41,8 @@ import static java.util.stream.Stream.concat;
 //
 //   [coalesce] if the binding declares a defaultValue, over the argument of the target, which is the conversion of the
 //   source: requireNonNullElse for a nullable value, and orElse for an Optional. The argument owns the declared source
-//   (design D4 of change select-by-cost-only), so no route can ignore the default. A type with literals gets a literal;
-//   each other type gets the value that the text converts to (design D5 of change structure-by-type).
+//   (design D4 of change select-by-cost-only), so no route can ignore the default. A type with a form for texts gets a
+//   literal; each other type gets the value that the text converts to (design D5 of change structure-by-type).
 //
 //   a refusal if a declared target that accepts no absence has a source that can be absent, and no default. Percolate
 //   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
@@ -51,6 +52,8 @@ public final class NullnessCrossing implements ExpansionStrategy {
 
     static final String DEFAULT_VALUE_KEY = "defaultValue";
     private static final String FALLBACK = "fallback";
+
+    private final FormChoice formChoice = new FormChoice();
 
     @Override
     public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
@@ -82,17 +85,26 @@ public final class NullnessCrossing implements ExpansionStrategy {
                             + " cannot give a value if it is empty"));
         }
         final var content = view.element().withNullness(NON_NULL);
-        final var refusal =
-                Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(content.getType()));
+        final var refusal = cannotCoerce(input, raw, content.getType(), ctx);
         final var argument = member(ARGUMENT, target.withNullness(NULLABLE));
-        if (hasLiterals(content.getType())) {
-            return coerce(raw, content.getType())
-                    .map(literal -> literalContent(presence, argument, literal, input))
-                    .orElseGet(() -> Stream.of(refusal));
-        }
-        return ctx.isReferenceType(content.getType())
-                ? concat(textContent(presence, argument, content, raw, input, ctx), Stream.of(refusal.asFallback(true)))
-                : Stream.of(refusal);
+        return formChoice.choose(
+                ctx.textFormsOf(content.getType()),
+                content.getType(),
+                input.getSubject(),
+                ctx,
+                () -> ctx.isReferenceType(content.getType())
+                        ? concat(
+                                textContent(presence, argument, content, raw, input, ctx),
+                                Stream.of(refusal.asFallback(true)))
+                        : Stream.of(refusal),
+                form -> form.literal(raw, content.getType(), ctx)
+                        .map(literal -> literalContent(presence, argument, literal, input))
+                        .orElseGet(() -> Stream.of(refusal)));
+    }
+
+    @VisibleForTesting
+    Refusal cannotCoerce(final DirectiveInput input, final String raw, final TypeMirror type, final ResolveCtx ctx) {
+        return Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(type));
     }
 
     @VisibleForTesting
@@ -129,26 +141,30 @@ public final class NullnessCrossing implements ExpansionStrategy {
         return presence.withDefault(present, value).orElseThrow();
     }
 
-    // A type with literals gets a literal. Each other type gets its value from the text, which is a goal of its own.
+    // A type with a form gets a literal. Each other type gets its value from the text, which is a goal of its own.
     @VisibleForTesting
     Stream<Answer> defaults(final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
-        final var refusal =
-                Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target.getType()));
+        final var refusal = cannotCoerce(input, raw, target.getType(), ctx);
         final var value = ctx.isPrimitive(target.getType()) ? nonNull(ctx.boxed(target.getType())) : target;
-        return hasLiterals(target.getType())
-                ? literalsOrRefusal(target, value, raw, input, refusal, ctx)
-                : textsOrRefusal(target, value, raw, input, refusal, ctx);
+        return formChoice.choose(
+                ctx.textFormsOf(target.getType()),
+                target.getType(),
+                input.getSubject(),
+                ctx,
+                () -> textsOrRefusal(target, value, raw, input, refusal, ctx),
+                form -> literalsOrRefusal(form, target, value, raw, input, refusal, ctx));
     }
 
     @VisibleForTesting
     Stream<Answer> literalsOrRefusal(
+            final TextForm form,
             final TypeUse target,
             final TypeUse value,
             final String raw,
             final DirectiveInput input,
             final Refusal refusal,
             final ResolveCtx ctx) {
-        return coerce(raw, target.getType())
+        return form.literal(raw, target.getType(), ctx)
                 .map(literal -> literalDefaults(value, literal, input, ctx))
                 .orElseGet(() -> Stream.of(refusal));
     }

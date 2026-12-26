@@ -53,7 +53,7 @@ ArchUnit Rule C). `static` is correct only for:
 
 - a **public** static on the published `spi` surface, which third-party strategy authors already call:
   the factories on `Rule`, `Premise`, `Refusal`, `TypeUse`, `MemberRequest`, `DirectiveInput`,
-  plus all of `LiteralCoercion`, `Widening` and `Subjects`. Converting these breaks the API.
+  plus all of `Widening` and `Subjects`. Converting these breaks the API.
 - a Dagger `@Provides` method
 - vendored third-party sources under `lib/`
 - a genuine static context — a `main` entry point, a static initializer helper
@@ -62,8 +62,8 @@ ArchUnit Rule C). `static` is correct only for:
   already returns. A factory that carries real logic in helpers is a different thing — decompose it into
   an injectable factory collaborator, even though Rule D cannot tell the two apart and won't flag it
 - a **stateless all-static utility holder**: a `final` class, private constructor, no instance state,
-  nothing but static members, annotated Lombok `@UtilityClass`. `Labels`, `Reactors`, `Blockings`,
-  `LiteralCoercion` and `PercolateCompiler` are the ones that exist. There is no instance to spy and
+  nothing but static members, annotated Lombok `@UtilityClass`. `Labels`, `Reactors`, `Blockings`
+  and `PercolateCompiler` are the ones that exist. There is no instance to spy and
   nothing to inject, so stub them with `SpyStatic` rather than injecting a pure function into every
   `ServiceLoader`-instantiated strategy
 

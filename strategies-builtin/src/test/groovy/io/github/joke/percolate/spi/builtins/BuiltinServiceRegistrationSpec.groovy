@@ -4,6 +4,7 @@ import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.NonNullContent
+import io.github.joke.percolate.spi.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -75,6 +76,17 @@ class BuiltinServiceRegistrationSpec extends Specification {
                 .map { it.get().class.simpleName }
                 .collect(Collectors.toSet()) ==
                 ['ListContainer', 'SetContainer', 'ArrayContainer', 'StreamContainer', 'OptionalContainer'] as Set
+    }
+
+    def 'ServiceLoader discovers the built-in forms for texts'() {
+        expect:
+        ServiceLoader.load(TextForm).stream()
+                .map { it.get().class }
+                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
+                .map { it.simpleName }
+                .collect(Collectors.toSet()) ==
+                ['StringText', 'PrimitiveText', 'BigIntegerText', 'BigDecimalText', 'EnumText', 'UuidText', 'UriText',
+                 'LocaleText'] as Set
     }
 
     def 'ServiceLoader discovers the declaration that the content of an Optional is never null'() {

@@ -11,10 +11,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. The literals
 
-- [ ] 2.1 Move the literals of `LiteralCoercion` to `StringText` and `PrimitiveText`. Verify that the cases of `LiteralCoercionSpec` pass against the forms.
-- [ ] 2.2 Add the literals of `BigIntegerText`, `BigDecimalText`, `EnumText`, `UuidText`, `UriText` and `LocaleText` (design D4). Verify with a spec for each form with a correct and a wrong text, and that the registration spec finds all eight forms.
-- [ ] 2.3 Let `ConstantValue` and `NullnessCrossing` read the forms, with one shared class for "no form", "one form" and "two forms" (design D6). Verify with compile tests for a `constant` and a `defaultValue` of each type, for `"ACTIV"`, and for a default in an `Optional`.
-- [ ] 2.4 Remove `LiteralCoercion`, and change the example `LiteralValue`, the comments and `.claude/skills/percolate-testing-conventions/SKILL.md`. Verify that a search for `LiteralCoercion` finds only archived changes, the specs that the archive of this change corrects, and the migration page.
+- [x] 2.1 Move the literals of `LiteralCoercion` to `StringText` and `PrimitiveText`. Verify that the cases of `LiteralCoercionSpec` pass against the forms.
+- [x] 2.2 Add the literals of `BigIntegerText`, `BigDecimalText`, `EnumText`, `UuidText`, `UriText` and `LocaleText` (design D4). Verify with a spec for each form with a correct and a wrong text, and that the registration spec finds all eight forms.
+- [x] 2.3 Let `ConstantValue` and `NullnessCrossing` read the forms, with one shared class for "no form", "one form" and "two forms" (design D6). Verify with compile tests for a `constant` and a `defaultValue` of each type, for `"ACTIV"`, and for a default in an `Optional`.
+- [x] 2.4 Remove `LiteralCoercion`, and change the example `LiteralValue`, the comments and `.claude/skills/percolate-testing-conventions/SKILL.md`. Verify that a search for `LiteralCoercion` finds only archived changes, the specs that the archive of this change corrects, and the migration page.
 
 ## 3. The conversions of texts
 

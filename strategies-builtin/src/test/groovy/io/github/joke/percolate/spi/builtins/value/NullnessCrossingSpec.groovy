@@ -19,13 +19,12 @@ import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 
 import java.util.stream.Stream
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
-import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
@@ -33,9 +32,8 @@ import javax.lang.model.type.TypeMirror
 /**
  * {@link NullnessCrossing} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
  * {@code cutover-strategies-to-mock-seam}): the refusal and the coalesce over-emission are driven entirely by stubbed seam
- * questions over opaque {@link TypeMirror} tokens; {@link io.github.joke.percolate.spi.LiteralCoercion} (a
- * production {@code spi} class, unchanged) still reads the target's raw {@code getKind()}/{@code asElement()}, which
- * are stubbed directly since they are not {@code ResolveCtx} seam questions. No javac.
+ * questions over opaque {@link TypeMirror} tokens; the literals come from a
+ * mocked {@link io.github.joke.percolate.spi.TextForm}. No javac.
  */
 @Tag('unit')
 class NullnessCrossingSpec extends Specification {
@@ -363,39 +361,83 @@ class NullnessCrossingSpec extends Specification {
         code.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> f)'
     }
 
-    def 'an uncoercible default refuses the whole demand'() {
-        DeclaredType integerType = Mock()
-        TypeElement integerElement = Mock()
+    def 'a text that is no literal of the form refuses the whole demand'() {
+        TypeMirror type = Mock()
+        TextForm form = Mock()
 
         when:
-        def offers = crossing.rules(Goals.crossing(integerType, 'abc'), ctx).toList()
+        def offers = crossing.rules(Goals.crossing(type, 'abc'), ctx).toList()
 
         then:
-        _ * integerType.kind >> TypeKind.DECLARED
-        _ * integerType.asElement() >> integerElement
-        _ * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        1 * ctx.containerOf { it.type.is(integerType) } >> Optional.empty()
-        1 * ctx.isPrimitive(integerType) >> false
-        1 * ctx.simpleName(integerType) >> 'Integer'
+        _ * type.kind
+        1 * ctx.containerOf { it.type.is(type) } >> Optional.empty()
+        1 * ctx.simpleName(type) >> 'Integer'
+        1 * ctx.isPrimitive(type) >> false
+        1 * ctx.textFormsOf(type) >> [form]
+        1 * form.literal('abc', type, ctx) >> Optional.empty()
         0 * _
 
         expect:
-        offers.size() == 1
-        offers[0] instanceof Refusal
+        offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
         offers[0].text.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
     }
 
-    def 'a type that is neither primitive with a literal nor a reference refuses the default'() {
+    def 'two forms of the target are refused, and the text is not converted'() {
+        TypeMirror type = Mock()
+        TextForm first = Mock()
+        TextForm second = Mock()
+
+        when:
+        def offers = crossing.defaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
+
+        then:
+        2 * ctx.simpleName(type) >> 'Locale'
+        1 * ctx.isPrimitive(type) >> false
+        1 * ctx.textFormsOf(type) >> [first, second]
+        0 * _
+
+        expect:
+        offers*.class == [Refusal]
+        offers[0].subject.is(Subjects.none())
+        offers[0].text.apply(null).get().startsWith('percolate finds more than one form')
+    }
+
+    def 'two forms of the content of a presence target are refused'() {
+        Presence presence = Mock()
+        TypeMirror content = Mock()
+        TextForm first = Mock()
+        TextForm second = Mock()
+        def target = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(content))
+
+        when:
+        def offers = crossing.contentDefaults(
+                target, new ContainerView(presence, target), 'x', defaultInput(), ctx).toList()
+
+        then:
+        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        _ * content.kind
+        1 * ctx.textFormsOf(content) >> [first, second]
+        2 * ctx.simpleName(content) >> 'Locale'
+        0 * _
+
+        expect:
+        offers*.class == [Refusal]
+        offers[0].subject.is(Subjects.none())
+        offers[0].text.apply(null).get().startsWith('percolate finds more than one form for the text of Locale')
+    }
+
+    def 'a type that is neither primitive with a form nor a reference refuses the default'() {
         TypeMirror type = Mock()
 
         when:
         def offers = crossing.defaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
 
         then:
-        _ * type.kind >> TypeKind.NONE
+        _ * type.kind
         1 * ctx.simpleName(type) >> 'T'
         1 * ctx.isPrimitive(type) >> false
+        1 * ctx.textFormsOf(type) >> []
         1 * ctx.isReferenceType(type) >> false
         0 * _
 
@@ -469,6 +511,7 @@ class NullnessCrossingSpec extends Specification {
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
         1 * ctx.simpleName(type) >> 'T'
         1 * ctx.isPrimitive(type) >> false
+        1 * ctx.textFormsOf(type) >> []
         1 * ctx.isReferenceType(type) >> true
         1 * ctx.typeElementNamed('java.lang.String') >> stringElement
         1 * stringElement.asType() >> string
@@ -490,15 +533,18 @@ class NullnessCrossingSpec extends Specification {
     def 'a primitive target gets its literal for its wrapper type'() {
         PrimitiveType type = Mock()
         TypeMirror boxed = Mock()
+        TextForm form = Mock()
 
         when:
         def offers = crossing.defaults(TypeUse.nonNull(type), '5', defaultInput(), ctx).toList()
 
         then:
-        _ * type.kind >> TypeKind.INT
+        _ * type.kind
         1 * ctx.simpleName(type) >> 'int'
         1 * ctx.isPrimitive(type) >> true
         1 * ctx.boxed(type) >> boxed
+        1 * ctx.textFormsOf(type) >> [form]
+        1 * form.literal('5', type, ctx) >> Optional.of(CodeBlock.of('5'))
         1 * ctx.typeElementNamed('java.util.Optional') >> null
         0 * _
 
@@ -620,37 +666,39 @@ class NullnessCrossingSpec extends Specification {
         answers == [answer]
     }
 
-    def 'the content of a presence target takes a literal: #raw'() {
+    def 'the content of a presence target takes the literal of its form: #literal'() {
         Presence presence = Mock()
-        PrimitiveType content = Mock()
+        TypeMirror content = Mock()
+        TextForm form = Mock()
         def target = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(content))
         def view = new ContainerView(presence, target)
         NullnessCrossing strategy = Spy()
         Answer answer = Mock()
 
         when:
-        def answers = strategy.contentDefaults(target, view, raw, defaultInput(), ctx).toList()
+        def answers = strategy.contentDefaults(target, view, '7', defaultInput(), ctx).toList()
 
         then:
         1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        _ * content.kind >> TypeKind.INT
-        1 * ctx.simpleName(content) >> 'int'
+        _ * content.kind
+        1 * ctx.textFormsOf(content) >> [form]
+        1 * form.literal('7', content, ctx) >> literal
         literals * strategy.literalContent(
                 presence, { it.name == Goal.ARGUMENT && it.type.nullable }, CodeBlock.of('7'),
                 defaultInput()) >>
                 Stream.of(answer)
+        1 * strategy.cannotCoerce(defaultInput(), '7', content, ctx) >> Refusal.of(Subjects.none(), 'no')
         1 * strategy._
         0 * _
 
         expect:
         answers.size() == 1
         (answers[0] instanceof Refusal) == (literals == 0)
-        literals == 1 || answers[0].subject.is(Subjects.none())
 
         where:
-        raw   | literals
-        '7'   | 1
-        'abc' | 0
+        literal                        | literals
+        Optional.of(CodeBlock.of('7')) | 1
+        Optional.empty()               | 0
     }
 
     def 'the content of a presence target without literals is made from the text: reference #reference'() {
@@ -666,8 +714,9 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        _ * content.kind >> TypeKind.NONE
-        1 * ctx.simpleName(content) >> 'T'
+        _ * content.kind
+        1 * strategy.cannotCoerce(defaultInput(), 'd', content, ctx) >> Refusal.of(Subjects.none(), 'no')
+        1 * ctx.textFormsOf(content) >> []
         1 * ctx.isReferenceType(content) >> reference
         texts * strategy.textContent(
                 presence, { it.name == Goal.ARGUMENT }, TypeUse.nonNull(content), 'd', defaultInput(), ctx) >>
@@ -688,10 +737,6 @@ class NullnessCrossingSpec extends Specification {
 
     private static DirectiveInput defaultInput() {
         DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())
-    }
-
-    private static Name nameOf(final String value) {
-        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
     private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
