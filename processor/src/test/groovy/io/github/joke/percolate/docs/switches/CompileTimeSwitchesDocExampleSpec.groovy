@@ -29,6 +29,8 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
     private static final JavaFileObject LEGACY_NON_NULL = forResource('examples/switches/LegacyNonNull.java')
     private static final JavaFileObject ZONED_MAPPER = forResource('examples/switches/ZonedMapper.java')
     private static final JavaFileObject ENUM_SWITCH_MAPPER = forResource('examples/switches/EnumSwitchMapper.java')
+    private static final JavaFileObject SUBTYPE_SWITCH_MAPPER =
+            forResource('examples/switches/SubtypeSwitchMapper.java')
 
     def 'percolate.docTags brackets each whole generated method in include-tags, off by default'() {
         when:
@@ -289,6 +291,31 @@ class CompileTimeSwitchesDocExampleSpec extends Specification {
         and:
         materialise('switch-style-classic/EnumSwitchMapperImpl.java', classicContent)
         materialise('switch-style-arrow/EnumSwitchMapperImpl.java', arrowContent)
+    }
+
+    def 'percolate.switch.style selects a switch over subtypes only from Java 21'() {
+        when:
+        Compilation types = PercolateCompiler.compileWith(
+                ['--release', '21', '-Apercolate.docTags=true'], SUBTYPE_SWITCH_MAPPER)
+        Compilation tests = PercolateCompiler.compileWith(
+                ['--release', '17', '-Apercolate.docTags=true', '-Apercolate.switch.style=arrow'],
+                SUBTYPE_SWITCH_MAPPER)
+
+        def typesContent = sourceOf(types, 'examples.switches.SubtypeSwitchMapperImpl')
+        def testsContent = sourceOf(tests, 'examples.switches.SubtypeSwitchMapperImpl')
+
+        then:
+        0 * _
+
+        expect:
+        types.errors().empty
+        tests.errors().empty
+        typesContent.contains('return switch (pet) {')
+        testsContent.contains('if (pet instanceof Dog dog) {')
+
+        and:
+        materialise('subtype-switch/SubtypeSwitchMapperImpl.java', typesContent)
+        materialise('subtype-instanceof/SubtypeSwitchMapperImpl.java', testsContent)
     }
 
     private static Optional<JavaFileObject> anyDotFile(final Compilation compilation) {

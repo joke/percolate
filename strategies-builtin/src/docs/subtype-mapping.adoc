@@ -4,6 +4,9 @@
 A source can have subtypes that need different mappings. `@MapSubtype(source = …, target = …)` on a mapper method
 declares a branch: a value of the type `source` is mapped to the type `target`.
 
+Percolate does not find the subtypes of a type itself, also not for a sealed type. You declare a branch for each
+subtype that needs a mapping of its own.
+
 [source,java]
 ----
 include::example$subtype/PetMapper.java[tag=mapper]
@@ -59,6 +62,9 @@ include::example$subtype/VehicleMapperImpl.java[tag=describe,indent=0]
 A declaration for other values has no effect if the branches cover each value, and is then an error. A
 `@Map(source = "…")` without `using` is not an error: it says which value the branches read.
 
+A `defaultValue` or a `constant` for the return value is an error on a method with branches. Name a method with
+`using` for such a value. A `@Map` for a part of the target can have both.
+
 A method with a `@Nullable` or `Optional` source handles absence first, as each other mapping does. The branches
 apply only to a present value. A method for a container, such as `List<Pet> all(List<PetDto>)`, cannot declare
 branches: declare them on the method for one element.
@@ -83,6 +89,9 @@ The source level of the mapper selects the form:
 
 The option `-Apercolate.switch.style=classic` selects `instanceof` also from Java 21 (see
 xref:compile-time-switches.adoc[Compile-time switches]).
+
+A method that handles absence first, can need a helper method for the
+branches. Such a helper method is never `static`, independent of `percolate.helpers.static`.
 
 Percolate checks a sealed source only if the source level knows sealed types, which is Java 17. If a subtype is
 added to a sealed type and the mapper is not compiled again, the generated code throws an exception for it.
