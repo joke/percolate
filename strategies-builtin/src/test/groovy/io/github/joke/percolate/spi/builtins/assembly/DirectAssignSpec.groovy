@@ -1,12 +1,13 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Sequence
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -22,108 +23,77 @@ class DirectAssignSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     TypeMirror target = Mock()
+    TypeMirror sourceType = Mock()
 
-    def 'emits a zero-cost identity operation that produces the demanded target'() {
+    def 'the source itself is used as the target at no cost'() {
+        def goal = Goals.demanding(TypeUse.nonNull(target), TypeUse.nonNull(sourceType))
+
         when:
-        def specs = new DirectAssign().rules(Goals.forTarget(target), ctx).toList()
+        def rules = new DirectAssign().rules(goal, ctx).toList()
 
         then:
-        1 * ctx.isArray(target) >> false
+        1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
+        2 * ctx.containers() >> []
         1 * ctx.asTypeElement(target) >> Optional.empty()
+        1 * ctx.asTypeElement(sourceType) >> Optional.empty()
         0 * _
 
         expect:
-        specs.size() == 1
-        def spec = specs[0]
-        spec.weight == Weights.NOOP
-        spec.codegen instanceof OperationCodegen
-        spec.premises.size() == 1
-        spec.premises[0].kind == Premise.Kind.SOURCE
-        spec.premises[0].type.type.is(target)
+        verifyAll(rules[0]) {
+            kind == Rule.Kind.USE
+            label == 'assign'
+            weight == Weights.NOOP
+            premises == [Premise.source(TypeUse.nonNull(target))]
+            codegen.render(singleInput(CodeBlock.of('x'))).toString() == 'x'
+        }
     }
 
-    def 'its premise is the source itself, so a value is never created to copy it'() {
+    def 'a source that Java does not accept there is not used'() {
+        def goal = Goals.demanding(TypeUse.nonNull(target), TypeUse.nullable(sourceType))
+
         when:
-        def specs = new DirectAssign().rules(Goals.forTarget(target), ctx).toList()
+        def rules = new DirectAssign().rules(goal, ctx).toList()
 
         then:
-        1 * ctx.isArray(target) >> false
-        1 * ctx.asTypeElement(target) >> Optional.empty()
-        0 * _
-
-        expect: 'only the source of the goal fits this premise'
-        specs[0].premises == [Premise.source(TypeUse.nonNull(target))]
-    }
-
-    def 'is nullness-transparent: the premise carries the nullness of the target'() {
-        when:
-        def demand = Goals.forTarget(target, Nullability.NULLABLE)
-        def specs = new DirectAssign().rules(demand, ctx).toList()
-
-        then:
-        1 * ctx.isArray(target) >> false
-        1 * ctx.asTypeElement(target) >> Optional.empty()
+        1 * ctx.isAssignable(TypeUse.nullable(sourceType), TypeUse.nonNull(target)) >> false
         0 * _
 
         expect:
-        specs.size() == 1
-        specs[0].premises[0].type.nullness == Nullability.NULLABLE
+        rules.empty
     }
 
-    def 'is labeled assign and renders the identity of its single input'() {
+    def 'a goal without a source gets no rule'() {
         when:
-        def specs = new DirectAssign().rules(Goals.forTarget(target), ctx).toList()
+        def rules = new DirectAssign().rules(Goals.forTarget(target), ctx).toList()
 
         then:
-        1 * ctx.isArray(target) >> false
-        1 * ctx.asTypeElement(target) >> Optional.empty()
         0 * _
 
         expect:
-        specs[0].label == 'assign'
-        specs[0].codegen.render(singleInput(io.github.joke.percolate.lib.javapoet.CodeBlock.of('$N', 'x'))).toString() == 'x'
+        rules.empty
     }
 
-    def 'the use of a source as its supertype costs one step, so a method of the author wins'() {
-        TypeMirror sourceType = Mock()
+    def 'a container that percolate copies is never passed on: the #side'() {
+        Sequence sequence = Mock()
+        def copied = side == 'target' ? target : sourceType
 
         when:
-        def specs = new DirectAssign()
-                .rules(Goals.demanding(TypeUse.nonNull(target), TypeUse.nonNull(sourceType)), ctx).toList()
+        def usable = new DirectAssign()
+                .isUsable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target), ctx)
 
         then:
-        1 * ctx.isArray(target) >> false
-        1 * ctx.asTypeElement(target) >> Optional.empty()
-        2 * ctx.isSameType(sourceType, target) >> false
-        2 * ctx.fits(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
-        2 * ctx.isArray(sourceType) >> false
-        2 * ctx.isIterable(sourceType) >> false
-        2 * ctx.isOptional(sourceType) >> false
-        2 * ctx.isStream(sourceType) >> false
-        2 * ctx.isAssignableToNamed(sourceType, 'java.util.Map') >> false
+        1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
+        _ * ctx.containers() >> [sequence]
+        _ * sequence.matches({ it.is(target) || it.is(sourceType) }, ctx) >> { args -> args[0].is(copied) }
+        1 * sequence.copy(CodeBlock.of('')) >> Optional.of(CodeBlock.of('copy'))
+        _ * ctx.asTypeElement({ it.is(target) || it.is(sourceType) }) >> Optional.empty()
         0 * _
 
         expect:
-        specs*.weight == [Weights.STEP]
-    }
+        !usable
 
-    def 'a container is not used as an Object, because the source itself never becomes the target'() {
-        TypeMirror sourceType = Mock()
-
-        when:
-        def offers = new DirectAssign()
-                .rules(Goals.demanding(TypeUse.nonNull(target), TypeUse.nonNull(sourceType)), ctx).toList()
-
-        then:
-        1 * ctx.isArray(target) >> false
-        1 * ctx.asTypeElement(target) >> Optional.empty()
-        1 * ctx.isSameType(sourceType, target) >> false
-        1 * ctx.fits(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
-        1 * ctx.isArray(sourceType) >> true
-        0 * _
-
-        expect:
-        offers.empty
+        where:
+        side << ['target', 'source']
     }
 
     private static io.github.joke.percolate.spi.IncomingValues singleInput(final io.github.joke.percolate.lib.javapoet.CodeBlock value) {

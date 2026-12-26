@@ -1,116 +1,98 @@
 package io.github.joke.percolate.spi.builtins.container
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVisitor
 
-/**
- * {@link ArrayContainer} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): every seam question is stubbed on a mocked {@code ResolveCtx}, and every
- * {@link TypeMirror}/{@link TypeElement} is an opaque, never-interrogated token compared only by identity. No javac.
- */
+/** {@link ArrayContainer}: the sequence of an array. */
 @Tag('unit')
 class ArrayContainerSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeElement streamElement = Mock()
-    TypeMirror stringArray = Mock()
-    TypeMirror streamOfString = Mock()
-    TypeMirror stringType = Mock()
-    TypeMirror streamRawType = Mock()
+    TypeMirror type = Mock()
+    TypeMirror element = Mock()
 
-    def 'matches delegates the array-kind question to the seam'() {
+    @Subject
+    ArrayContainer array = new ArrayContainer()
+
+    def 'it matches an array only: #matches'() {
         when:
-        def matched = new ArrayContainer().matches(stringArray, ctx)
+        def result = array.matches(type, ctx)
 
         then:
-        1 * ctx.isArray(stringArray) >> true
+        1 * ctx.isArray(type) >> matches
         0 * _
 
         expect:
-        matched
+        result == matches
+
+        where:
+        matches << [true, false]
     }
 
-    def 'a non-array target does not match'() {
+    def 'it has no declaration'() {
         when:
-        def matched = new ArrayContainer().matches(stringArray, ctx)
-
-        then:
-        1 * ctx.isArray(stringArray) >> false
-        0 * _
-
-        expect:
-        !matched
-    }
-
-    def 'element reads the array component type via the seam'() {
-        when:
-        def component = new ArrayContainer().element(TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType)), ctx)
+        def result = array.erasure(ctx)
 
         then:
         0 * _
 
         expect:
-        component == TypeUse.nonNull(stringType)
+        result.empty
     }
 
-    def 'kindErasure is always empty — an array has no declared erasure'() {
+    def 'it opens a stream of its elements and copies by a clone'() {
+        expect:
+        array.intermediate() == 'java.util.stream.Stream'
+        CodeBlock.of('$L\n', array.open(CodeBlock.of('x'))).toString() == 'java.util.Arrays.stream(x)\n'
+        CodeBlock.of('$L\n', array.copy(CodeBlock.of('x')).get()).toString() == 'x.clone()\n'
+    }
+
+    def 'it makes an array of the erasure of the component from a stream'() {
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(element))
+
         when:
-        def erasure = new ArrayContainer().kindErasure(ctx)
+        def closed = array.close('java.util.stream.Stream', CodeBlock.of('s'), target, ctx)
+
+        then:
+        1 * ctx.erasure(element) >> element
+        1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', closed.get()).toString() == 's.toArray(p.T[]::new)\n'
+    }
+
+    def 'it cannot be made from another intermediate'() {
+        when:
+        def closed = array.close('reactor.core.publisher.Flux', CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
 
         then:
         0 * _
 
         expect:
-        erasure.empty
+        closed.empty
     }
 
-    def 'containerOf reflects an array type of the element via the seam'() {
+    def 'one value becomes an array of its erasure'() {
         when:
-        def container = new ArrayContainer().containerOf(TypeUse.nonNull(stringType), ctx)
+        def code = array.wrap(CodeBlock.of('x'), TypeUse.nonNull(element), ctx)
 
         then:
-        1 * ctx.arrayType(stringType) >> stringArray
+        1 * ctx.erasure(element) >> element
+        1 * ctx.isArray(element) >> false
+        1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
         expect:
-        container.get() == TypeUse.nonNull(stringArray, TypeUse.nonNull(stringType))
+        code.toString() == 'new p.T[] {x}'
     }
 
-    def 'iterate opens a stream of the array, and collect makes an array of the erasure of the component'() {
-        def component = TypeUse.nonNull(Mock(TypeMirror, name: 'component'))
-        def use = TypeUse.nonNull(Mock(TypeMirror, name: 'array'), component)
-        TypeMirror erased = Mock()
-
-        when:
-        def iterated = new ArrayContainer().iterate().get().render(CodeBlock.of('a'))
-        def collected = CodeBlock.of('$L\n', new ArrayContainer().collect(use, ctx).get().render(CodeBlock.of('s')))
-
-        then:
-        1 * ctx.erasure(component.type) >> erased
-        1 * erased.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.lang', 'String')
-        0 * _
-
-        expect:
-        iterated.toString() == 'java.util.Arrays.stream(a)'
-        collected.toString() == 's.toArray(java.lang.String[]::new)\n'
-    }
-
-    def 'has no wrap (arrays have no synchronous single-element factory)'() {
-        when:
-        def wrapped = new ArrayContainer().wrap()
-
-        then:
-        0 * _
-
-        expect:
-        wrapped.empty
-    }
 }

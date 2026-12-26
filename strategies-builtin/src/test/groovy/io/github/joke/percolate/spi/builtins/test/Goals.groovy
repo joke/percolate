@@ -27,11 +27,6 @@ final class Goals {
         goal(target, [], [] as Set, source)
     }
 
-    /** The goal of an element of a container: {@code target} from {@code source}. */
-    static Goal element(final TypeUse target, final TypeUse source) {
-        goal(target, [], [] as Set, source, true)
-    }
-
     /** A goal for {@code target} with the declared members. */
     static Goal assembling(final TypeMirror target, final Set<String> members,
                            final Nullability targetNullness = Nullability.NON_NULL) {
@@ -74,7 +69,7 @@ final class Goals {
     }
 
     private static Goal goal(final TypeUse wanted, final List<DirectiveInput> given, final Set<String> declared = [] as Set,
-                             final TypeUse from = null, final boolean isElement = false) {
+                             final TypeUse from = null) {
         new Goal() {
             TypeUse target() { wanted }
 
@@ -83,8 +78,6 @@ final class Goals {
             Set<String> members() { declared }
 
             List<DirectiveInput> options() { given }
-
-            boolean isElement() { isElement }
         }
     }
 }

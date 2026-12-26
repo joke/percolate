@@ -88,7 +88,7 @@ class EnumConversionSpec extends Specification {
         verifyAll(answers[0]) {
             label == 'enum' + Labels.ARROW + 'Status'
             weight == Weights.EXPENSIVE
-            weight > Weights.METHOD
+            weight > Weights.STEP
             premises == [Premise.source(TypeUse.nonNull(sourceType))]
             codegen instanceof BodyCodegen
             consumed.empty

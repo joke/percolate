@@ -1,108 +1,79 @@
 package io.github.joke.percolate.spi.builtins.container
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
-/**
- * {@link SetContainer} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): every seam question is stubbed on a mocked {@code ResolveCtx}, and every
- * {@link TypeMirror}/{@link TypeElement} is an opaque, never-interrogated token compared only by identity. No javac.
- */
+import static io.github.joke.percolate.spi.Nullability.NON_NULL
+import static io.github.joke.percolate.spi.Nullability.NULLABLE
+
+/** {@link SetContainer}: the sequence Set. */
 @Tag('unit')
 class SetContainerSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeElement setElement = Mock()
-    TypeElement streamElement = Mock()
-    TypeMirror setOfString = Mock()
-    TypeMirror streamOfString = Mock()
-    TypeMirror stringType = Mock()
-    TypeMirror streamRawType = Mock()
-    TypeMirror listOfString = Mock()
+    TypeMirror type = Mock()
 
-    def 'matches delegates the set-kind question to the seam'() {
+    @Subject
+    SetContainer set = new SetContainer()
+
+    def 'it matches a Set only: #matches'() {
         when:
-        def matched = new SetContainer().matches(setOfString, ctx)
+        def result = set.matches(type, ctx)
 
         then:
-        1 * ctx.isSet(setOfString) >> true
+        1 * ctx.isSet(type) >> matches
         0 * _
 
         expect:
-        matched
+        result == matches
+
+        where:
+        matches << [true, false]
     }
 
-    def 'a non-set target does not match'() {
+    def 'the declaration is that of java.util.Set'() {
+        TypeElement element = Mock()
+
         when:
-        def matched = new SetContainer().matches(setOfString, ctx)
+        def result = set.erasure(ctx)
 
         then:
-        1 * ctx.isSet(setOfString) >> false
+        1 * ctx.typeElementNamed('java.util.Set') >> element
         0 * _
 
         expect:
-        !matched
+        result == Optional.of(element)
     }
 
-    def 'element extracts the sole type argument via the seam'() {
-        when:
-        def element = new SetContainer().element(TypeUse.nonNull(setOfString, TypeUse.nonNull(stringType)), ctx)
-
-        then:
-        0 * _
+    def 'it collects into a Set and copies into a LinkedHashSet'() {
+        def closed = set.close('java.util.stream.Stream', CodeBlock.of('s'), TypeUse.nonNull(type), ctx).get()
 
         expect:
-        element == TypeUse.nonNull(stringType)
+        CodeBlock.of('$L\n', closed).toString() == 's.collect(java.util.stream.Collectors.toSet())\n'
+        set.copy(CodeBlock.of('x')).get().toString() == 'new java.util.LinkedHashSet<>(x)'
     }
 
-    def 'factoryType is exactly java.util.Set, the single-element wrap factory and kind'() {
+    def 'one value becomes a Set with that element: #name'() {
         when:
-        def factory = new SetContainer().factoryType()
+        def code = set.wrap(CodeBlock.of('x'), new TypeUse(type, nullness, []), ctx)
 
         then:
+        (nullness == NON_NULL ? 1 : 0) * ctx.isArray(type) >> false
         0 * _
 
         expect:
-        factory == Set
-    }
+        code.toString() == expected
 
-    def 'collector renders Collectors.toSet() exactly'() {
-        when:
-        def collector = new SetContainer().collector().toString()
-
-        then:
-        0 * _
-
-        expect:
-        collector == 'java.util.stream.Collectors.toSet()'
-    }
-
-    def 'kindErasure resolves java.util.Set through the seam'() {
-        when:
-        def erasure = new SetContainer().kindErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.Set') >> setElement
-        0 * _
-
-        expect:
-        erasure.get().is(setElement)
-    }
-
-    def 'wrap renders Set.of(...) around the scalar'() {
-        when:
-        def wrapped = CodeBlock.of('$L\n', new SetContainer().wrap().get().render(CodeBlock.of('$N', 'x'))).toString()
-
-        then:
-        0 * _
-
-        expect:
-        wrapped.contains('Set.of(x)')
+        where:
+        name       | nullness | expected
+        'non-null' | NON_NULL | 'java.util.Set.of(x)'
+        'nullable' | NULLABLE | 'java.util.Collections.singleton(x)'
     }
 }
