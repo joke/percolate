@@ -27,8 +27,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The conversions of numbers
 
-- [ ] 4.1 Add `BigNumberConversion` with the steps of design D7. Verify with matrix rows for each numeric type and its wrapper, for the `float` 0.1, NaN, and `BigDecimal` to `int`.
-- [ ] 4.2 Verify with a unit spec or a dump test that an `int` for a `BigDecimal` goes through `long`, and that a `double` has the only partial step.
+- [x] 4.1 Add `BigNumberConversion` with the steps of design D7. Verify with matrix rows for each numeric type and its wrapper, for the `float` 0.1, NaN, and `BigDecimal` to `int`.
+- [x] 4.2 Verify with a unit spec or a dump test that an `int` for a `BigDecimal` goes through `long`, and that a `double` has the only partial step.
 
 ## 5. Documentation
 
