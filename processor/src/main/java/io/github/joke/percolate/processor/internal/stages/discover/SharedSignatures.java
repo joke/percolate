@@ -1,15 +1,22 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.ScopeInputOverride;
+import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
+import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Stream;
-import javax.lang.model.element.Element;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -29,12 +36,11 @@ import static java.util.stream.Stream.concat;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 final class SharedSignatures {
 
-    private static final String PERCOLATE_ANNOTATIONS = "@io.github.joke.percolate.";
-
     private final Types types;
     private final NullabilityResolver nullness;
     private final NullnessRelation relation;
     private final Elements elements;
+    private final List<DirectiveReader> readers;
 
     // The methods that are one method, together, in the order of their first declaration.
     @VisibleForTesting
@@ -94,34 +100,58 @@ final class SharedSignatures {
                         types.isSubtype(thrown, elements.getTypeElement(name).asType()));
     }
 
-    // Percolate takes the annotations of one declaration, so a difference between them would be lost.
+    // Percolate takes what one declaration declares, so a difference between them would be lost.
     @VisibleForTesting
-    boolean haveEqualAnnotations(final List<ResolvedMethod> declarations) {
-        return declarations.stream().map(this::annotations).distinct().count() == 1;
+    boolean haveEqualDirectives(final List<ResolvedMethod> declarations) {
+        return declarations.stream().map(this::directives).distinct().count() == 1;
     }
 
-    // What percolate reads at a declaration. The names of the parameters count only if percolate reads something.
+    // What the readers find at a declaration, without the positions. The names of the parameters count only if the
+    // readers find something.
     @VisibleForTesting
-    String annotations(final ResolvedMethod method) {
+    String directives(final ResolvedMethod method) {
+        final var sink = new DirectiveSinkImpl();
+        readers.forEach(reader -> reader.read(method.getMethod(), sink));
         final var parameters = method.getMethod().getParameters();
-        final var read = concat(Stream.of(method.getMethod()), parameters.stream())
-                .map(this::percolateAnnotations)
+        final var declared = concat(
+                        concat(
+                                sink.getBinds().stream().map(this::bindText),
+                                sink.getUnsets().stream().map(this::unsetText)),
+                        concat(
+                                sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
+                                sink.getScopeInputOverrides().stream()
+                                        .map(override -> parameterText(override, parameters))))
+                .sorted()
                 .collect(toUnmodifiableList());
-        return read.stream().allMatch(List::isEmpty)
+        return declared.isEmpty()
                 ? ""
-                : read + " "
+                : declared + " "
                         + parameters.stream()
                                 .map(parameter -> parameter.getSimpleName().toString())
                                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    List<String> percolateAnnotations(final Element element) {
-        return element.getAnnotationMirrors().stream()
-                .map(Object::toString)
-                .filter(text -> text.startsWith(PERCOLATE_ANNOTATIONS))
-                .sorted()
-                .collect(toUnmodifiableList());
+    String bindText(final Bind bind) {
+        return "bind " + bind.getTargetPath() + " " + bind.getSourcePath();
+    }
+
+    @VisibleForTesting
+    String unsetText(final UnsetPath unset) {
+        return "unset " + unset.getTargetPath();
+    }
+
+    @VisibleForTesting
+    Stream<String> texts(final Map.Entry<String, List<DirectiveInput>> inputs) {
+        return inputs.getValue().stream()
+                .map(input -> "input " + inputs.getKey() + " " + input.getKey() + " " + input.getValue() + " "
+                        + new TreeMap<>(input.getMembers()));
+    }
+
+    @VisibleForTesting
+    String parameterText(final ScopeInputOverride override, final List<? extends VariableElement> parameters) {
+        return "parameter " + parameters.indexOf(override.getParameter()) + " " + override.getName() + " "
+                + override.getVisibility();
     }
 
     @VisibleForTesting

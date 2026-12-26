@@ -65,16 +65,18 @@ final class MethodBody {
         return builder;
     }
 
-    // var takes its type from the value, so the value is then an expression that has the declared type by itself.
     @VisibleForTesting
     void declare(final CodeBlock.Builder builder, final Expr value) {
         final var name = locals.declare(value);
-        builder.addStatement(
-                "$L$L $N = $L",
-                style.isMakeFinal() ? "final " : "",
-                style.isUseVar() ? CodeBlock.of("var") : CodeBlock.of("$T", typeNames.render(typeOf(value))),
-                name,
-                style.isUseVar() ? cast(value, typeOf(value)) : inline(value));
+        builder.addStatement("$L$L", style.isMakeFinal() ? "final " : "", declaration(name, value));
+    }
+
+    // var takes its type from the value, so the value is then an expression that has the declared type by itself.
+    @VisibleForTesting
+    CodeBlock declaration(final String name, final Expr value) {
+        return style.isUseVar()
+                ? CodeBlock.of("var $N = $L", name, cast(value, typeOf(value)))
+                : CodeBlock.of("$T $N = $L", typeNames.render(typeOf(value)), name, inline(value));
     }
 
     // The local variables that step needs, each after the ones that it needs itself.

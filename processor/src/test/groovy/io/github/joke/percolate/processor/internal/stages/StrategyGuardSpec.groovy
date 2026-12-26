@@ -87,18 +87,18 @@ class StrategyGuardSpec extends Specification {
         error.is(failure)
     }
 
-    def 'a #type.simpleName of a strategy is a defect: #expected'() {
+    def 'a #thrown.class.simpleName of a strategy is a defect: #expected'() {
         expect:
-        guard.isDefect(type.getDeclaredConstructor().newInstance()) == expected
+        guard.isDefect(thrown) == expected
 
         where:
-        type                  | expected
-        IllegalStateException | true
-        Exception             | true
-        AssertionError        | true
-        NoSuchMethodError     | true
-        StackOverflowError    | true
-        OutOfMemoryError      | false
+        thrown                      | expected
+        new IllegalStateException() | true
+        new Exception()             | true
+        new AssertionError()        | true
+        new NoSuchMethodError()     | true
+        new StackOverflowError()    | true
+        new OutOfMemoryError()      | false
     }
 
     def 'an error of the virtual machine goes on unchanged, also with a frame of a strategy'() {

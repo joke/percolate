@@ -73,8 +73,8 @@ public final class DiscoverAbstractMethodsStage implements Stage {
     // satisfies both, and the declarations must say the same to percolate.
     @VisibleForTesting
     ResolvedMethod declarationOf(final MapperContext ctx, final List<ResolvedMethod> declarations) {
-        if (!signatures.haveEqualAnnotations(declarations)) {
-            return conflicting(ctx, declarations, "with different annotations of percolate");
+        if (!signatures.haveEqualDirectives(declarations)) {
+            return conflicting(ctx, declarations, "with different mapping declarations");
         }
         return signatures
                 .satisfyingAll(declarations)
