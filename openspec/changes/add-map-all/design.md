@@ -132,3 +132,16 @@ A conversion can fail for a property that a `@MapAll` supplies. `RealisationDiag
 ## Migration Plan
 
 No mapper must change. An implementor of `DirectiveSink` adds `bindAll`. To go back, replace a `@MapAll` with the `@Map` lines that it stands for.
+
+## Corrections during the implementation
+
+- D1: a fill is a class of its own, `Fill`, and no `Bind`.
+- D3: `EqualNames` also resolves the source of each fill. It adds the `@MapAll` to the positions of the scope for each property that it supplies, so that a later error stands there.
+- D3: a new class, `SupplyCheck`, says which properties are open and reports the missing ones. `TargetCheck` was too large for PMD with this work.
+- D3: a `@MapAll` without an effect, while properties of the same target are missing, is a part of the one error for the missing properties. It is not a second error.
+- D3: a `@MapAll` with a wrong source stops the errors for missing properties and for no effect of its target. A rejected declaration stops these and the duplicates. A wrong name of a target stops only the error for no effect.
+- D6: javac gives no position for a repeated annotation. An error of a method with two or more `@MapAll` thus stands at the method.
+- D6: `SourcePathCheck.check` did not change. `EqualNames` uses `SourcePathCheck.text` for the path of a fill.
+- D6: the text for an `@Unset` of a property that has a supply now says "has a @Map or a @MapAll too", because a nested `@MapAll` can be this supply.
+- D6: an error for a missing property proposes a name only if the target has a `@MapAll`. It does not propose a name that a property of the target has.
+- D6: if a `@MapAll` has no effect and the target has no open property, the text says "has no property without a declaration".
