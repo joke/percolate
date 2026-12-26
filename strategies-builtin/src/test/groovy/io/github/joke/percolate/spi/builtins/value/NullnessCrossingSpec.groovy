@@ -14,6 +14,10 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.ContainerView
+import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -37,19 +41,19 @@ class NullnessCrossingSpec extends Specification {
     NullnessCrossing crossing = new NullnessCrossing()
 
     def 'a source that can be absent refuses a target without a default'() {
-        DeclaredType stringType = Mock()
+        TypeMirror type = Mock()
         TypeMirror sourceType = Mock()
         Place place = Mock()
 
         when:
         def offers = crossing.rules(
-                Goals.demanding(TypeUse.nonNull(stringType), TypeUse.nullable(sourceType)), ctx).toList()
-        def refusal = offers[0]
-        def text = refusal.text.apply(place)
+                Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(sourceType)), ctx).toList()
+        def text = offers[0].text.apply(place)
 
         then:
-        1 * ctx.isOptional(stringType) >> false
-        1 * ctx.isStream(stringType) >> false
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        _ * type.kind
+        _ * sourceType.kind
         1 * place.declared >> true
         1 * place.description() >> "the target 'slot'"
         1 * place.element >> false
@@ -57,12 +61,12 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         offers.size() == 1
-        refusal instanceof Refusal
-        refusal.subject.is(Subjects.none())
-        text == Optional.of(crossing.message("the target 'slot'", true, false))
+        offers[0] instanceof Refusal
+        offers[0].subject.is(Subjects.none())
+        text.get().startsWith("the source of the target 'slot' can be null, but the target is not @Nullable")
     }
 
-    def 'a #targetNullness target has a contradiction with a source that can be absent: #present'() {
+    def 'a #targetNullness target has a contradiction with a nullable source: #present'() {
         TypeMirror type = Mock()
         TypeMirror sourceType = Mock()
         def demand = Goals.demanding(new TypeUse(type, targetNullness, []), TypeUse.nullable(sourceType))
@@ -71,8 +75,9 @@ class NullnessCrossingSpec extends Specification {
         def refusal = crossing.contradiction(demand, ctx)
 
         then:
-        (0..1) * ctx.isOptional(type) >> false
-        (0..1) * ctx.isStream(type) >> false
+        (present ? 1 : 0) * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        _ * type.kind
+        _ * sourceType.kind
         0 * _
 
         expect:
@@ -88,23 +93,24 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror type = Mock()
         TypeMirror sourceType = Mock()
         Place place = Mock()
+        def source = TypeUse.nonNull(sourceType, TypeUse.nonNull(type))
 
         when:
-        def refusal = crossing.contradiction(
-                Goals.demanding(TypeUse.nonNull(type), TypeUse.nonNull(sourceType)), ctx)
+        def refusal = crossing.contradiction(Goals.demanding(TypeUse.nonNull(type), source), ctx)
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
-        1 * ctx.isOptional(sourceType) >> true
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        1 * ctx.containerOf(source) >> Optional.of(new ContainerView(Mock(Presence), source))
+        _ * type.kind
+        _ * sourceType.kind
         1 * place.declared >> true
         1 * place.description() >> "the target 'slot'"
         1 * place.element >> false
         0 * _
 
         expect:
-        text == Optional.of(crossing.message("the target 'slot'", false, false))
+        text.get().startsWith("the source of the target 'slot' can be empty")
     }
 
     def 'a source that is always present is no contradiction'() {
@@ -116,35 +122,43 @@ class NullnessCrossingSpec extends Specification {
                 Goals.demanding(TypeUse.nonNull(type), TypeUse.nonNull(sourceType)), ctx)
 
         then:
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
-        1 * ctx.isOptional(sourceType) >> false
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        1 * ctx.containerOf(TypeUse.nonNull(sourceType)) >> Optional.empty()
         0 * _
 
         expect:
         refusal.empty
     }
 
-    def 'an #kind target accepts each source, because it can be empty'() {
+    def 'a presence type accepts each source, because it can be empty'() {
         TypeMirror type = Mock()
         TypeMirror sourceType = Mock()
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(sourceType))
 
         when:
-        def refusal = crossing.contradiction(
-                Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(sourceType)), ctx)
+        def refusal = crossing.contradiction(Goals.demanding(target, TypeUse.nullable(sourceType)), ctx)
 
         then:
-        1 * ctx.isOptional(type) >> optional
-        (0..1) * ctx.isStream(type) >> !optional
+        1 * ctx.containerOf(target) >> Optional.of(new ContainerView(Mock(Presence), target))
         0 * _
 
         expect:
         refusal.empty
+    }
 
-        where:
-        kind       | optional
-        'Optional' | true
-        'Stream'   | false
+    def 'a sequence does not stand for an absent value'() {
+        TypeMirror type = Mock()
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def accepts = crossing.acceptsAbsence(target, ctx)
+
+        then:
+        1 * ctx.containerOf(target) >> Optional.of(new ContainerView(Mock(Sequence), target))
+        0 * _
+
+        expect:
+        !accepts
     }
 
     def 'a goal without a source has no contradiction'() {
@@ -169,8 +183,8 @@ class NullnessCrossingSpec extends Specification {
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        _ * type.kind
         1 * place.declared >> false
         0 * _
 
@@ -183,19 +197,19 @@ class NullnessCrossingSpec extends Specification {
         Place place = Mock()
 
         when:
-        def refusal = crossing.contradiction(Goals.element(TypeUse.nonNull(type), TypeUse.nullable(type)), ctx)
+        def refusal = crossing.contradiction(Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(type)), ctx)
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.isOptional(type) >> false
-        1 * ctx.isStream(type) >> false
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
+        _ * type.kind
         1 * place.declared >> true
         1 * place.description() >> 'an element'
         1 * place.element >> true
         0 * _
 
         expect:
-        text == Optional.of(crossing.message('an element', true, true))
+        !text.get().contains('defaultValue')
     }
 
     def 'a source that differs only in a type argument is a contradiction that names both types: #present'() {
@@ -279,131 +293,69 @@ class NullnessCrossingSpec extends Specification {
 
     def 'the message for a source that can be #absent names the target and the solutions'() {
         when:
-        def message = crossing.message("the target 'name' in map(X)", isNullable, isElement)
+        def message = crossing.message("the target 'name' in map(X)", isNullable, isElement, "'B f(A source)'")
 
         then:
         0 * _
 
         expect:
         message == "the source of the target 'name' in map(X) can be ${absent}, but the target is not @Nullable. Make" +
-                " the target @Nullable, ${byDefault}or add a method ${method}"
+                " the target @Nullable, ${byDefault}or add a method such as 'B f(A source)'"
 
         where:
-        isNullable | isElement | absent  | byDefault                         | method
-        true       | false     | 'null'  | 'declare a defaultValue in @Map, ' | 'that accepts null'
-        false      | false     | 'empty' | 'declare a defaultValue in @Map, ' | 'with an Optional parameter'
-        true       | true      | 'null'  | ''                                | 'that accepts null'
+        isNullable | isElement | absent  | byDefault
+        true       | false     | 'null'  | 'declare a defaultValue in @Map, '
+        false      | false     | 'empty' | 'declare a defaultValue in @Map, '
+        true       | true      | 'null'  | ''
     }
 
-    def 'a default over-emits a total scalar coalesce and the Optional coalesce'() {
-        DeclaredType stringType = Mock()
+    def 'a literal default is over the argument of the target, from a nullable value and from an Optional'() {
+        TypeMirror type = Mock()
+        TypeElement optionalElement = Mock()
+        TypeMirror optionalOfType = Mock()
+
+        when:
+        def rules = crossing.literalDefaults(
+                TypeUse.nonNull(type), CodeBlock.of('$S', 'x'), defaultInput(), ctx).toList()
+        def nullable = rules[0].codegen.render(singleInput(CodeBlock.of('src'))).toString()
+        def optional = CodeBlock.of('$L\n', rules[1].codegen.render(singleInput(CodeBlock.of('box')))).toString()
+
+        then:
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, type) >> optionalOfType
+        0 * _
+
+        expect:
+        rules*.label == ['coalesce', 'coalesce']
+        rules*.weight == [Weights.TIE_BREAK, Weights.NOOP]
+        rules*.premises*.first()*.name == [Goal.ARGUMENT, Goal.ARGUMENT]
+        rules[0].premises[0].type == TypeUse.nullable(type)
+        rules[1].premises[0].type == TypeUse.nonNull(optionalOfType, TypeUse.nonNull(type))
+        rules*.consumed == [[defaultInput()] as Set, [defaultInput()] as Set]
+        nullable == 'java.util.Objects.requireNonNullElse(src, "x")'
+        optional == 'box.orElse("x")\n'
+    }
+
+    def 'a type without literals gets its value from the text, which is a premise of its own'() {
+        TypeMirror type = Mock()
+        TypeMirror string = Mock()
         TypeElement stringElement = Mock()
-        TypeElement optionalElement = Mock()
-        TypeMirror optionalOfString = Mock()
 
         when:
-        def specs = crossing.rules(Goals.crossing(stringType, 'unknown'), ctx).toList()
-        def scalar = specs.find { !it.partial && it.premises[0].type.type.is(stringType) }
-        def optional = specs.find { !it.partial && it.premises[0].type.type.is(optionalOfString) }
-        def scalarRendered = scalar.codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-        def optionalRendered = CodeBlock.of('$L\n', optional.codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
+        def rules = crossing.textDefaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
+        def code = rules[0].codegen.render(byNameInput((Goal.ARGUMENT): CodeBlock.of('a'), fallback: CodeBlock.of('f')))
 
         then:
-        1 * ctx.isDeclared(stringType) >> true
-        2 * stringType.kind >> TypeKind.DECLARED
-        1 * stringType.asElement() >> stringElement
-        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
-        1 * ctx.isReferenceType(stringType) >> true
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
-        0 * _
-
-        expect: 'a total coalesce over a NULLABLE scalar port'
-        scalar != null
-        scalar.weight == Weights.NOOP
-        scalar.premises[0].type.nullness == Nullability.NULLABLE
-
-        and: 'a total coalesce over a present Optional<String> port'
-        optional != null
-        optional.premises[0].type.nullness == Nullability.NON_NULL
-
-        and: 'each coalesce reads the argument, which owns the declared source, and consumes the declared default'
-        specs*.label == ['coalesce', 'coalesce']
-        specs*.premises*.first()*.name == [Goal.ARGUMENT, Goal.ARGUMENT]
-        specs*.premises*.first()*.kind == [Premise.Kind.MEMBER, Premise.Kind.MEMBER]
-        scalar.consumed == [DirectiveInput.scalar('defaultValue', 'unknown', Subjects.none())] as Set
-        optional.consumed == scalar.consumed
-
-        and: 'both coalesces render the coerced literal itself as the fallback operand'
-        scalarRendered == 'java.util.Objects.requireNonNullElse(src, "unknown")'
-        optionalRendered == 'box.orElse("unknown")\n'
-    }
-
-    def 'a nullable demand with a declared default coalesces too'() {
-        DeclaredType stringType = Mock()
-        TypeElement stringElement = Mock()
-        TypeElement optionalElement = Mock()
-        TypeMirror optionalOfString = Mock()
-
-        when:
-        def specs = crossing.rules(
-                Goals.crossing(stringType, 'unknown', Nullability.NULLABLE), ctx).toList()
-
-        then:
-        2 * stringType.kind >> TypeKind.DECLARED
-        1 * stringType.asElement() >> stringElement
-        1 * stringElement.qualifiedName >> nameOf('java.lang.String')
-        1 * ctx.isDeclared(stringType) >> true
-        1 * ctx.isReferenceType(stringType) >> true
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> string
+        1 * ctx.typeElementNamed('java.util.Optional') >> null
         0 * _
 
         expect:
-        specs*.label == ['coalesce', 'coalesce']
-        specs.every { !it.partial }
-        specs[1].premises[0].type.argument(0).nullness == Nullability.NON_NULL
-    }
-
-    def 'coerces the default literal to a wrapper target type'() {
-        DeclaredType integerType = Mock()
-        TypeElement integerElement = Mock()
-        TypeElement optionalElement = Mock()
-        TypeMirror optionalOfInteger = Mock()
-
-        when:
-        def specs = crossing.rules(Goals.crossing(integerType, '0'), ctx).toList()
-        def scalar = specs.find { !it.partial && it.premises[0].type.type.is(integerType) }
-
-        then:
-        2 * integerType.kind >> TypeKind.DECLARED
-        1 * integerType.asElement() >> integerElement
-        1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        1 * ctx.isDeclared(integerType) >> true
-        1 * ctx.isReferenceType(integerType) >> true
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, integerType) >> optionalOfInteger
-        0 * _
-
-        expect:
-        scalar != null
-        scalar.premises[0].type.nullness == Nullability.NULLABLE
-    }
-
-    def 'emits nothing for a primitive target (a primitive can never be absent)'() {
-        TypeMirror intType = Mock()
-
-        when:
-        def specs = crossing.rules(Goals.crossing(intType, '0'), ctx).toList()
-
-        then:
-        1 * intType.kind >> TypeKind.INT
-        1 * ctx.isDeclared(intType) >> false
-        1 * ctx.isReferenceType(intType) >> false
-        0 * _
-
-        expect:
-        specs.empty
+        rules.size() == 1
+        rules[0].premises*.kind == [Premise.Kind.MEMBER, Premise.Kind.TEXT]
+        rules[0].premises[1].key == 'x'
+        code.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> f)'
     }
 
     def 'an uncoercible default refuses the whole demand'() {
@@ -412,105 +364,65 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def offers = crossing.rules(Goals.crossing(integerType, 'abc'), ctx).toList()
-        def refusal = offers[0]
 
         then:
-        2 * integerType.kind >> TypeKind.DECLARED
-        1 * integerType.asElement() >> integerElement
-        1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        _ * integerType.kind >> TypeKind.DECLARED
+        _ * integerType.asElement() >> integerElement
+        _ * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        1 * ctx.isPrimitive(integerType) >> false
         1 * ctx.simpleName(integerType) >> 'Integer'
         0 * _
 
-        expect: 'a single refusal is emitted'
+        expect:
         offers.size() == 1
-        refusal instanceof Refusal
-        refusal.subject.is(Subjects.none())
-        refusal.text.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
+        offers[0] instanceof Refusal
+        offers[0].subject.is(Subjects.none())
+        offers[0].text.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
     }
 
-    def 'coalesce over-emits both the scalar and the Optional form'() {
-        DeclaredType stringType = Mock()
-        TypeElement optionalElement = Mock()
-        TypeMirror optionalOfString = Mock()
+    def 'a type that is neither primitive with a literal nor a reference refuses the default'() {
+        TypeMirror type = Mock()
 
         when:
-        def specs = crossing.coalesce(TypeUse.nonNull(stringType), CodeBlock.of('$S', 'fallback'), defaultInput(), ctx).toList()
-        def scalarRendered = specs[0].codegen.render(singleInput(CodeBlock.of('$N', 'src'))).toString()
-        def optionalRendered = CodeBlock.of('$L\n', specs[1].codegen.render(singleInput(CodeBlock.of('$N', 'box')))).toString()
+        def offers = crossing.defaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
 
         then:
-        1 * ctx.isDeclared(stringType) >> true
-        1 * ctx.isReferenceType(stringType) >> true
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        _ * type.kind >> TypeKind.NONE
+        1 * ctx.simpleName(type) >> 'T'
+        1 * ctx.isPrimitive(type) >> false
+        1 * ctx.isReferenceType(type) >> false
         0 * _
 
         expect:
-        specs.size() == 2
-        specs*.label == ['coalesce', 'coalesce']
-        specs[0].premises[0].type.type.is(stringType)
-        specs[1].premises[0].type.type.is(optionalOfString)
-
-        and: 'the scalar form coalesces through Objects, the Optional form through orElse'
-        scalarRendered == 'java.util.Objects.requireNonNullElse(src, "fallback")'
-        optionalRendered == 'box.orElse("fallback")\n'
+        offers*.class == [Refusal]
+        !offers[0].fallback
     }
 
-    def 'coalesce emits nothing for a target that is neither declared nor a reference'() {
-        TypeMirror intType = Mock()
-
-        when:
-        def specs = crossing.coalesce(TypeUse.nonNull(intType), CodeBlock.of('$L', 0), defaultInput(), ctx).toList()
-
-        then:
-        1 * ctx.isDeclared(intType) >> false
-        1 * ctx.isReferenceType(intType) >> false
-        0 * _
-
-        expect:
-        specs.empty
-    }
-
-    def 'coalesceRule builds a rule at no cost that reads the argument and uses the default'() {
-        def use = TypeUse.nullable(Mock(TypeMirror))
+    def 'coalesceRule builds a rule that builds, and consumes the declared default'() {
+        def premise = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
         OperationCodegen codegen = { inputs -> CodeBlock.of('x') }
 
         when:
-        def rule = crossing.coalesceRule(use, codegen, defaultInput())
+        def rule = crossing.coalesceRule(Weights.TIE_BREAK, codegen, defaultInput(), premise)
 
         then:
         0 * _
 
         expect:
-        !rule.partial
+        rule.kind == Rule.Kind.BUILD
         rule.label == 'coalesce'
-        rule.weight == Weights.NOOP
-        rule.premises == [Premise.member(Goal.ARGUMENT, use)]
+        rule.weight == Weights.TIE_BREAK
+        rule.premises == [premise]
         rule.consumed == [defaultInput()] as Set
     }
 
-    def 'optionalOf is empty for a non-reference element'() {
-        TypeMirror primitiveType = Mock()
-
-        when:
-        def optional = crossing.optionalOf(TypeUse.nonNull(primitiveType), ctx)
-
-        then:
-        1 * ctx.isReferenceType(primitiveType) >> false
-        0 * _
-
-        expect:
-        optional.empty
-    }
-
     def 'optionalOf is empty when Optional itself is not resolvable'() {
-        DeclaredType stringType = Mock()
+        TypeMirror stringType = Mock()
 
         when:
         def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
-        1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.Optional') >> null
         0 * _
 
@@ -518,8 +430,8 @@ class NullnessCrossingSpec extends Specification {
         optional.empty
     }
 
-    def 'optionalOf wraps a reference element in Optional when resolvable'() {
-        DeclaredType stringType = Mock()
+    def 'optionalOf wraps an element in Optional'() {
+        TypeMirror stringType = Mock()
         TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
 
@@ -527,14 +439,12 @@ class NullnessCrossingSpec extends Specification {
         def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
-        1 * ctx.isReferenceType(stringType) >> true
         1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
         1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
         0 * _
 
         expect:
-        optional.get().type.is(optionalOfString)
-        optional.get().argument(0).type.is(stringType)
+        optional.get() == TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType))
     }
 
     private static DirectiveInput defaultInput() {
@@ -543,6 +453,10 @@ class NullnessCrossingSpec extends Specification {
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
+    }
+
+    private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
+        [byName: { String name -> values[name] }] as IncomingValues
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {

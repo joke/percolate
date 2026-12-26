@@ -1,160 +1,114 @@
 package io.github.joke.percolate.spi.builtins.container
 
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.lib.javapoet.ArrayTypeName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.lib.javapoet.TypeName
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVisitor
 
-/**
- * {@link ListContainer} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): every seam question the container's expansion asks is stubbed on a
- * mocked {@code ResolveCtx}, and every {@link TypeMirror}/{@link TypeElement} is an opaque, never-interrogated
- * token compared only by identity. No javac. Folds the former {@code ListContainerSeamSpec} detection coverage in
- * alongside the full expansion coverage.
- */
+/** {@link ListContainer}: the sequence List, with what it shares with Set. */
 @Tag('unit')
 class ListContainerSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeElement listElement = Mock()
-    TypeElement streamElement = Mock()
-    TypeMirror listOfString = Mock()
-    TypeMirror streamOfString = Mock()
-    TypeMirror stringType = Mock()
-    TypeMirror streamRawType = Mock()
-    TypeMirror setOfString = Mock()
+    TypeMirror type = Mock()
 
-    def 'matches delegates the list-kind question to the seam'() {
+    @Subject
+    ListContainer list = new ListContainer()
+
+    def 'it matches a List only: #matches'() {
         when:
-        def matched = new ListContainer().matches(listOfString, ctx)
+        def result = list.matches(type, ctx)
 
         then:
-        1 * ctx.isList(listOfString) >> true
+        1 * ctx.isList(type) >> matches
         0 * _
 
         expect:
-        matched
+        result == matches
+
+        where:
+        matches << [true, false]
     }
 
-    def 'a non-list target does not match'() {
+    def 'the declaration is that of java.util.List, if there is one'() {
         when:
-        def matched = new ListContainer().matches(listOfString, ctx)
+        def result = list.erasure(ctx)
 
         then:
-        1 * ctx.isList(listOfString) >> false
+        1 * ctx.typeElementNamed('java.util.List') >> found
         0 * _
 
         expect:
-        !matched
+        result == Optional.ofNullable(found)
+
+        where:
+        found << [Mock(TypeElement), null]
     }
 
-    def 'element extracts the sole type argument via the seam'() {
+    def 'it opens a stream of its elements'() {
+        expect:
+        list.intermediate() == 'java.util.stream.Stream'
+        CodeBlock.of('$L\n', list.open(CodeBlock.of('x'))).toString() == 'x.stream()\n'
+    }
+
+    def 'it collects the elements of a stream only: #intermediate'() {
+        def closed = list.close(intermediate, CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
+
+        expect:
+        closed.map { CodeBlock.of('$L\n', it).toString() } == expected
+
+        where:
+        intermediate                  | expected
+        'java.util.stream.Stream'     | Optional.of('s.collect(java.util.stream.Collectors.toList())\n')
+        'reactor.core.publisher.Flux' | Optional.empty()
+    }
+
+    def 'one value becomes a List with that element'() {
         when:
-        def element = new ListContainer().element(TypeUse.nonNull(listOfString, TypeUse.nonNull(stringType)), ctx)
+        def code = list.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
 
         then:
+        1 * ctx.isArray(type) >> false
         0 * _
 
         expect:
-        element == TypeUse.nonNull(stringType)
+        code.toString() == 'java.util.List.of(x)'
     }
 
-    def 'factoryType is exactly java.util.List, the single-element wrap factory and kind'() {
+    def 'one array is one element, and not the elements'() {
         when:
-        def factory = new ListContainer().factoryType()
+        def code = list.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
 
         then:
+        1 * ctx.isArray(type) >> true
+        1 * type.accept({ it instanceof TypeVisitor }, null) >> ArrayTypeName.of(TypeName.INT)
         0 * _
 
         expect:
-        factory == List
+        code.toString() == 'java.util.List.<int[]>of(x)'
     }
 
-    def 'collector renders Collectors.toList() exactly'() {
+    def 'an element that can be null needs a factory that takes null'() {
         when:
-        def collector = new ListContainer().collector().toString()
-
-        then:
-        0 * _
-
-        expect:
-        collector == 'java.util.stream.Collectors.toList()'
-    }
-
-    def 'kindErasure resolves java.util.List through the seam'() {
-        when:
-        def erasure = new ListContainer().kindErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.List') >> listElement
-        0 * _
-
-        expect:
-        erasure.get().is(listElement)
-    }
-
-    def 'kindErasure is empty when java.util.List is not resolvable'() {
-        when:
-        def erasure = new ListContainer().kindErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.List') >> null
-        0 * _
-
-        expect:
-        erasure.empty
-    }
-
-    def 'intermediateErasure resolves java.util.stream.Stream through the seam'() {
-        when:
-        def erasure = new ListContainer().intermediateErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.stream.Stream') >> streamElement
-        0 * _
-
-        expect:
-        erasure.is(streamElement)
-    }
-
-    // The shared StreamContainer base names Stream once for the whole JDK collection family; a JDK without it is
-    // not a situation any container can recover from, so the erasure lookup fails loudly rather than declining.
-    def 'intermediateErasure fails loudly when java.util.stream.Stream is unavailable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        new ListContainer().intermediateErasure(freshCtx)
-
-        then:
-        def error = thrown(NullPointerException)
-        1 * freshCtx.typeElementNamed('java.util.stream.Stream') >> null
-        0 * _
-
-        expect:
-        error.message == 'java.util.stream.Stream is unavailable'
-    }
-
-    def 'iterate opens a stream and collect closes it'() {
-        def use = TypeUse.nonNull(Mock(TypeMirror))
-
-        expect:
-        CodeBlock.of('$L\n', new ListContainer().iterate().get().render(CodeBlock.of('x'))).toString() == 'x.stream()\n'
-        CodeBlock.of('$L\n', new ListContainer().collect(use, ctx).get().render(CodeBlock.of('s'))).toString() ==
-                's.collect(java.util.stream.Collectors.toList())\n'
-    }
-
-    def 'wrap renders List.of(...) around the scalar'() {
-        when:
-        def wrapped = CodeBlock.of('$L\n', new ListContainer().wrap().get().render(CodeBlock.of('$N', 'x'))).toString()
+        def code = list.wrap(CodeBlock.of('x'), TypeUse.nullable(type), ctx)
 
         then:
         0 * _
 
         expect:
-        wrapped.contains('List.of(x)')
+        code.toString() == 'java.util.Collections.singletonList(x)'
+    }
+
+    def 'a copy is an ArrayList'() {
+        expect:
+        list.copy(CodeBlock.of('x')).get().toString() == 'new java.util.ArrayList<>(x)'
     }
 }

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins
 
+import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.NonNullContent
 import spock.lang.Specification
@@ -30,17 +31,14 @@ class BuiltinServiceRegistrationSpec extends Specification {
         // Constants, the default for an absent value, and the null-safe mapping
         discovered.contains('io.github.joke.percolate.spi.builtins.value.ConstantValue')
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
-        discovered.contains('io.github.joke.percolate.spi.builtins.value.NullSafeMapping')
+        discovered.contains('io.github.joke.percolate.spi.builtins.value.PresentValue')
+
+        // Containers: the elements of a sequence, and one value into a container
+        discovered.contains('io.github.joke.percolate.spi.builtins.container.SequenceMapping')
+        discovered.contains('io.github.joke.percolate.spi.builtins.container.ValueWrapping')
 
         // The copy of a container with the same content
         discovered.contains('io.github.joke.percolate.spi.builtins.container.ContainerCopy')
-
-        // Containers (the nine per-operation bridges were consolidated into these four)
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.ListContainer')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.SetContainer')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.ArrayContainer')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.OptionalContainer')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.StreamOf')
 
         // Path resolvers (formerly the separate PathSegmentResolver service)
         discovered.contains('io.github.joke.percolate.spi.builtins.accessor.GetterPathResolver')
@@ -56,6 +54,14 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Enum-to-enum conversion (change add-enum-conversion-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    }
+
+    def 'ServiceLoader discovers each container as data for the strategies'() {
+        expect:
+        ServiceLoader.load(Container).stream()
+                .map { it.get().class.simpleName }
+                .collect(Collectors.toSet()) ==
+                ['ListContainer', 'SetContainer', 'ArrayContainer', 'StreamContainer', 'OptionalContainer'] as Set
     }
 
     def 'ServiceLoader discovers the declaration that the content of an Optional is never null'() {
