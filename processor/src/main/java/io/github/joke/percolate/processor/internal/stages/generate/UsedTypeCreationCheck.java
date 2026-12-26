@@ -79,7 +79,7 @@ final class UsedTypeCreationCheck {
     Optional<String> implementationProblem(final TypeElement usedMapper, final TypeElement mapperType) {
         final var packageName =
                 elements.getPackageOf(usedMapper).getQualifiedName().toString();
-        final var simpleName = decisions.implementationName(usedMapper.getSimpleName());
+        final var simpleName = decisions.implementationName(usedMapper);
         final var implementation =
                 elements.getTypeElement(packageName.isEmpty() ? simpleName : packageName + "." + simpleName);
         return implementation == null ? Optional.empty() : constructorProblem(implementation, mapperType);

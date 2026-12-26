@@ -68,3 +68,4 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 | `MapperRunnerSpec`, internal failure | The enum property does not crash now, so an existing implementation class makes the failure | same meaning |
 | `CallableMethodFilterSpec` | One method is one candidate by name and parameter types; the declaration is chosen by `SharedSignatures` | announced (defect 2.1) |
 | `DiscoverAbstractMethodsStageSpec` | The stage takes one declaration of each method | same meaning |
+| `MapperTypeDecisionsSpec` | The name is made from the mapper type, not from its simple name | announced (defect 2.3) |
