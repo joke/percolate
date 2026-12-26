@@ -62,6 +62,8 @@ Alternative: refuse each method with a checked exception. Rejected: it breaks ma
 
 The member query keeps the methods that the generated class cannot call. `RealisationDiagnosticsStage` appends the first one that takes the source of the closest miss and gives its target, to the text for a missing conversion. It does not affect the search.
 
+- 7.6 (A6): a small change of the build, so it is done: two `annotationProcessor` entries, reactor-core as a peer dependency, and one reactive mapper with its spec.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
