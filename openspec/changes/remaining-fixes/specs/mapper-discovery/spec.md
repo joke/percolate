@@ -4,11 +4,23 @@
 
 ### Requirement: One method from two super-types is one method
 
-If two super-types of a mapper declare the same abstract method, percolate SHALL generate it one time.
+If two super-types of a mapper declare the same abstract method, percolate SHALL generate it one time. It SHALL implement the one declaration that satisfies all of them: its result fits each declared result by type and nullness, it takes each value that a declaration takes, and it declares no checked exception that another declaration does not allow. If no declaration does this, or if the declarations have different annotations of percolate, this SHALL be a compile error.
 
 #### Scenario: Two interfaces
 - **WHEN** a mapper extends two interfaces that both declare `B map(A a)`
 - **THEN** the mapper compiles with one method `map`
+
+#### Scenario: One declaration throws less
+- **WHEN** `map` throws `IOException` in one interface and nothing in the other
+- **THEN** the generated `map` declares no checked exception
+
+#### Scenario: No declaration satisfies all
+- **WHEN** `map` throws `IOException` in one interface and `InterruptedException` in the other
+- **THEN** the compilation fails, and the error states that two supertypes declare the method
+
+#### Scenario: Different annotations
+- **WHEN** only one of the two declarations has a `@Map` annotation
+- **THEN** the compilation fails, and the error states that the annotations are different
 
 ### Requirement: A method without support is refused with a reason
 
