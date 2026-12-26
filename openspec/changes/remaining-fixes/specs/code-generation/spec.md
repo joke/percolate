@@ -129,3 +129,15 @@ Neither option SHALL change **which** members are emitted, their dedup identity,
 ### Requirement: Generated member modifiers are configurable
 **Reason**: An unknown value is an error.
 **Migration**: Correct the value of the option.
+
+### Requirement: A checked exception is declared or refused
+
+A method with a checked exception SHALL be called only directly in the body of a generated method that declares the exception. A plan that calls it in a lambda, or in a method that does not declare the exception, SHALL be a compile error that names the method and the exception. Percolate SHALL NOT take another method with a higher cost instead.
+
+#### Scenario: A declared exception at the root
+- **WHEN** `String map(Integer a) throws IOException` uses `String conv(Integer a) throws IOException`
+- **THEN** the generated code compiles
+
+#### Scenario: A call in a lambda
+- **WHEN** `List<String> map(List<Integer> a) throws IOException` would call `conv` for each element
+- **THEN** the compilation fails and says that a lambda cannot throw the exception

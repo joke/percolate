@@ -19,6 +19,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jav
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateCheckedExceptionsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
@@ -219,12 +220,14 @@ class ProcessorModuleSpec extends Specification {
         RealisationDiagnosticsStage realisation = Mock()
         ValidateAmbiguityStage ambiguity = Mock()
         ValidateMethodCyclesStage methodCycles = Mock()
+        ValidateCheckedExceptionsStage checkedExceptions = Mock()
         GenerateStage generate = Mock()
 
         when:
         def stages = ProcessorModule.stages(
                 [discoverA, discoverB], noDuplicateTargets, sourceParameters, resolveNames, expand, extractPlan,
-                dumpFullGraph, optionConsumption, realisation, ambiguity, methodCycles, dumpPlan, generate)
+                dumpFullGraph, optionConsumption, realisation, ambiguity, methodCycles, checkedExceptions,
+                dumpPlan, generate)
 
         then:
         0 * _
@@ -236,7 +239,7 @@ class ProcessorModuleSpec extends Specification {
                 resolveNames,
                 expand, extractPlan,
                 dumpFullGraph,
-                optionConsumption, realisation, ambiguity, methodCycles,
+                optionConsumption, realisation, ambiguity, methodCycles, checkedExceptions,
                 dumpPlan,
                 generate
         ]

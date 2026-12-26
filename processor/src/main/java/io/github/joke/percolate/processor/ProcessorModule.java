@@ -21,6 +21,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Spr
 import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage;
+import io.github.joke.percolate.processor.internal.stages.validate.ValidateCheckedExceptionsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage;
@@ -201,6 +202,7 @@ public final class ProcessorModule {
             final RealisationDiagnosticsStage realisationDiagnostics,
             final ValidateAmbiguityStage validateAmbiguity,
             final ValidateMethodCyclesStage validateMethodCycles,
+            final ValidateCheckedExceptionsStage validateCheckedExceptions,
             final DumpPlanStage dumpPlan,
             final GenerateStage generateStage) {
         return concat(
@@ -220,6 +222,7 @@ public final class ProcessorModule {
                                 realisationDiagnostics,
                                 validateAmbiguity,
                                 validateMethodCycles,
+                                validateCheckedExceptions,
                                 dumpPlan,
                                 generateStage))
                 .collect(toUnmodifiableList());
