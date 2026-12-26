@@ -2,88 +2,114 @@ package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.reactor.test.Goals
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** {@link SingleOptional}: a Mono gives a Mono of an Optional. */
 @Tag('unit')
 class SingleOptionalSpec extends Specification {
 
+    static final String MONO = 'reactor.core.publisher.Mono'
+
     ResolveCtx ctx = Mock()
-    TypeElement element = Mock()
+    Presence presence = Mock()
     TypeMirror wanted = Mock(name: 'wanted')
-    TypeMirror inner = Mock(name: 'inner')
+    TypeMirror optional = Mock(name: 'optional')
+    TypeMirror source = Mock(name: 'source')
     TypeMirror item = Mock(name: 'item')
-    TypeMirror declared = Mock(name: 'declared')
+    TypeMirror other = Mock(name: 'other')
 
-    def 'a matching goal gives the rule singleOptional'() {
-        IncomingValues inputs = Mock()
-        def goal = Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item))))
+    @Subject
+    SingleOptional strategy = new SingleOptional()
 
+    def optionalType = TypeUse.nonNull(optional, TypeUse.nonNull(other))
+    def target = TypeUse.nonNull(wanted, optionalType)
+    def sourceType = TypeUse.nonNull(source, TypeUse.nonNull(item))
+
+    def 'a Mono gives a Mono of an Optional by a mapping of its value'() {
         when:
-        def rules = new SingleOptional().rules(goal, ctx).toList()
-        def rendered = CodeBlock.of('$L\n', rules[0].codegen.render(inputs))
+        def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isOptional(inner) >> true
-        1 * ctx.typeElementNamed(Reactors.MONO) >> element
-        1 * ctx.declaredType(element, item) >> declared
-        1 * inputs.single() >> CodeBlock.of('x')
+        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
+        1 * ctx.isOptional(optional) >> true
+        1 * ctx.containerOf(sourceType) >> Optional.of(new ContainerView(presence, sourceType))
+        1 * ctx.isType(source, MONO) >> true
+        1 * ctx.isSameType(item, other) >> false
         0 * _
 
         expect:
-        rules.size() == 1
-        rules[0].label == 'singleOptional'
-        rules[0].weight == Weights.STEP
-        rules[0].partial == false
-        rules[0].premises == [Premise.from(TypeUse.nonNull(declared, TypeUse.nonNull(item)))]
-        rendered.toString() == 'x.singleOptional()\n'
+        verifyAll((Rule) rules.first()) {
+            kind == Rule.Kind.PRESENT
+            label == 'singleOptional'
+            weight == Weights.STEP
+            premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), TypeUse.nonNull(other))]
+        }
     }
 
-    def 'a goal for a different target gets no rule'() {
+    def 'a target that is no Mono gets no rule'() {
         when:
-        def rules = new SingleOptional().rules(Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item)))), ctx).toList()
+        def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isOptional(inner) >> false
+        1 * ctx.isType(wanted, MONO) >> false
         0 * _
 
         expect:
         rules.empty
     }
 
-    def 'without MONO on the classpath there is no rule'() {
+    def 'a Mono of a value that is no Optional gets no rule'() {
         when:
-        def rules = new SingleOptional().rules(Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item)))), ctx).toList()
+        def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isOptional(inner) >> true
-        1 * ctx.typeElementNamed(Reactors.MONO) >> null
+        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
+        1 * ctx.isOptional(optional) >> false
         0 * _
 
         expect:
         rules.empty
     }
-    def 'a goal that is no Mono gets no rule'() {
+
+    def 'a source that is no Mono gets no rule'() {
         when:
-        def rules = new SingleOptional().rules(Goals.demanding(TypeUse.nonNull(wanted)), ctx).toList()
+        def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> false
+        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
+        1 * ctx.isOptional(optional) >> true
+        1 * ctx.containerOf(sourceType) >> Optional.of(new ContainerView(presence, sourceType))
+        1 * ctx.isType(source, MONO) >> false
         0 * _
 
         expect:
         rules.empty
+    }
+
+    def 'the code wraps the value: #name'() {
+        def code = strategy.codegen(same).weave(CodeBlock.of('m'), 'item', CodeBlock.of(body))
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+
+        where:
+        name            | same  | body      | expected
+        'the same item' | true  | 'item'    | 'm.singleOptional()'
+        'a mapped item' | false | 'item'    | 'm.map(item -> item).singleOptional()'
+        'a changed one' | true  | 'g(item)' | 'm.map(item -> g(item)).singleOptional()'
     }
 }
