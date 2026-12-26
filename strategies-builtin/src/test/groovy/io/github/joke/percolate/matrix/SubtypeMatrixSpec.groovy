@@ -88,6 +88,7 @@ class SubtypeMatrixSpec extends Specification {
 
         expect:
         runner(release).run([mapper] + ANIMALS, 'map', 'new Animal()') == expected
+        runner(release).run([mapper] + ANIMALS, 'map', 'new Dog()') == (expected == 'refused' ? 'refused' : 'dog dog3')
 
         where:
         [release, row] << [[11, 21], [

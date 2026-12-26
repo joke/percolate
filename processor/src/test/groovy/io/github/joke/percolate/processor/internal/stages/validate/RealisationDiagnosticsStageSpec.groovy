@@ -505,7 +505,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         io.github.joke.percolate.spi.Subject place = Mock()
 
         when:
-        spied.explain(context, subject, Spot.root('map(A)'), miss)
+        spied.explain(context, subject, new UnreachedGoals.Miss(missing, Spot.root('map(A)')), miss)
 
         then:
         1 * spied.reasons(missing, Spot.root('map(A)'), miss) >> [:]
@@ -583,7 +583,6 @@ class RealisationDiagnosticsStageSpec extends Specification {
         spied.explain(context, subject)
 
         then:
-        1 * unreached.closest(subject.root, Spot.root(subject.signature())) >> new UnreachedGoals.Miss(subject.root, spot)
         1 * spied.nullResult(subject.root, Spot.root(subject.signature())) >> Optional.of(Map.entry('why', spot))
         1 * spied.placeOf(context, subject, spot) >> place
         1 * spied.report(context, subject, place, 'why') >> {}
@@ -594,6 +593,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
     def 'without a null result, the goals say why the method has no plan'() {
         def subject = plan(mapping, node())
         def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], false))
+        def top = new UnreachedGoals.Miss(subject.root, Spot.root('map(A)'))
         UnreachedGoals unreached = Mock()
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
 
@@ -601,9 +601,10 @@ class RealisationDiagnosticsStageSpec extends Specification {
         spied.explain(context, subject)
 
         then:
-        1 * unreached.closest(subject.root, Spot.root(subject.signature())) >> miss
         1 * spied.nullResult(subject.root, Spot.root(subject.signature())) >> Optional.empty()
-        1 * spied.explain(context, subject, Spot.root(subject.signature()), miss) >> {}
+        1 * unreached.starts(subject.root, Spot.root(subject.signature())) >> [top]
+        1 * unreached.closest(top.goal, top.spot) >> miss
+        1 * spied.explain(context, subject, top, miss) >> {}
         1 * spied._
         0 * _
     }

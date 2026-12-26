@@ -15,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Finds the goals that keep a method without a plan.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -63,16 +65,45 @@ public class UnreachedGoals {
         return declared;
     }
 
+    // Where the reasons for a missing plan start: at the root, or, for branches, at each body without a plan, so that
+    // no branch hides what a different one misses.
+    @VisibleForTesting
+    List<Miss> starts(final GoalNode root, final Spot spot) {
+        final var seen = new HashSet<GoalNode>();
+        var current = new Miss(root, spot);
+        while (seen.add(current.getGoal())) {
+            if (isSelection(current.getGoal())) {
+                return unreached(current);
+            }
+            current = next(current).orElse(current);
+        }
+        return List.of(new Miss(root, spot));
+    }
+
+    // Whether the first rule of goal selects one of several branches.
+    @VisibleForTesting
+    boolean isSelection(final GoalNode goal) {
+        return goal.getRules().stream().findFirst().stream()
+                .flatMap(rule -> rule.getRule().getPremises().stream())
+                .anyMatch(premise -> premise.getKind() == BRANCH);
+    }
+
     @VisibleForTesting
     Optional<Miss> next(final Miss current) {
+        return unreached(current).stream().findFirst();
+    }
+
+    // The goals without a plan that the first rule of the goal needs.
+    @VisibleForTesting
+    List<Miss> unreached(final Miss current) {
         final var needed = new LinkedHashMap<GoalNode, Spot>();
         current.getGoal().getRules().stream()
                 .findFirst()
                 .ifPresent(rule -> walk.operands(current.getGoal(), rule, current.getSpot(), needed::putIfAbsent));
         return needed.entrySet().stream()
                 .filter(entry -> !entry.getKey().isReached())
-                .findFirst()
-                .map(entry -> new Miss(entry.getKey(), entry.getValue()));
+                .map(entry -> new Miss(entry.getKey(), entry.getValue()))
+                .collect(toUnmodifiableList());
     }
 
     @Value

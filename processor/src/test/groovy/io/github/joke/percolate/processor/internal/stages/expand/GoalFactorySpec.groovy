@@ -260,16 +260,16 @@ class GoalFactorySpec extends Specification {
         def goal = key(binding: binding(members: [name: binding()]), inputs: parameters)
 
         expect:
-        factory.premiseGoal(goal, rule('r'), premise) == expected(factory, goal)
+        factory.premiseGoal(goal, rule('r'), premise) == expected(factory, bodies, goal)
 
         where:
         kind      | premise                               | expected
-        'EACH'    | Premise.each(type('E'), type('T'))    | { f, g -> Optional.of(f.bodies.element(g, type('E'), type('T'))) }
-        'PRESENT' | Premise.present(type('C'), type('T')) | { f, g -> Optional.of(f.bodies.content(g, type('C'), type('T'))) }
-        'MEMBER'  | Premise.member('name', type('T'))     | { f, g -> Optional.of(f.member(g, binding(), type('T'))) }
-        'unbound' | Premise.member('other', type('T'))    | { f, g -> Optional.empty() }
-        'SOURCE'  | Premise.source(type('T'))             | { f, g -> Optional.empty() }
-        'NAMED'   | Premise.named('n', type('T'), 'k')    | { f, g -> Optional.empty() }
+        'EACH'    | Premise.each(type('E'), type('T'))    | { f, b, g -> Optional.of(b.element(g, type('E'), type('T'))) }
+        'PRESENT' | Premise.present(type('C'), type('T')) | { f, b, g -> Optional.of(b.content(g, type('C'), type('T'))) }
+        'MEMBER'  | Premise.member('name', type('T'))     | { f, b, g -> Optional.of(f.member(g, binding(), type('T'))) }
+        'unbound' | Premise.member('other', type('T'))    | { f, b, g -> Optional.empty() }
+        'SOURCE'  | Premise.source(type('T'))             | { f, b, g -> Optional.empty() }
+        'NAMED'   | Premise.named('n', type('T'), 'k')    | { f, b, g -> Optional.empty() }
     }
 
     def 'the value of the argument of a default is marked, and the value of another member is not: #name'() {
@@ -304,7 +304,7 @@ class GoalFactorySpec extends Specification {
                 chain: GoalKey.Chain.STEP, binding: binding(path: ['p']))
                 .toBuilder().returnedBy(Optional.of('conv')).build()
 
-        def child = make(factory, parent)
+        def child = make(factory, bodies, parent)
 
         expect:
         child.target() == type('T')
@@ -314,9 +314,9 @@ class GoalFactorySpec extends Specification {
 
         where:
         name      | make                                                        | path  | returnedBy
-        'to'      | { f, g -> f.to(g, type('T')) }                              | ['x'] | Optional.of('conv')
-        'element' | { f, g -> f.bodies.element(g, type('E'), type('T')) }              | []    | Optional.empty()
-        'content' | { f, g -> f.bodies.content(g, type('C'), type('T')) }              | []    | Optional.of('conv')
+        'to'      | { f, b, g -> f.to(g, type('T')) }                              | ['x'] | Optional.of('conv')
+        'element' | { f, b, g -> b.element(g, type('E'), type('T')) }              | []    | Optional.empty()
+        'content' | { f, b, g -> b.content(g, type('C'), type('T')) }              | []    | Optional.of('conv')
     }
 
     def 'the rest of a path is no step of a chain'() {
