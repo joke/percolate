@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi
 
-import java.util.stream.Stream
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -204,38 +203,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         expect:
         error.message == "Index -1 out of bounds for type arguments of ${declared}"
-    }
-
-    def 'typeArgumentCount reads the number of type arguments of a declared type'() {
-        TypeMirror first = Mock()
-        TypeMirror second = Mock()
-        DeclaredType declared = Mock()
-
-        when:
-        def result = ctx.typeArgumentCount(declared)
-
-        then:
-        1 * declared.kind >> TypeKind.DECLARED
-        1 * declared.typeArguments >> [first, second]
-        0 * _
-
-        expect:
-        result == 2
-    }
-
-    def 'typeArgumentCount throws on a non-declared type, naming the offending type'() {
-        TypeMirror primitive = Mock()
-
-        when:
-        ctx.typeArgumentCount(primitive)
-
-        then:
-        1 * primitive.kind >> TypeKind.INT
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not a declared type: ${primitive}"
     }
 
     def 'declaredType delegates to Types.getDeclaredType'() {

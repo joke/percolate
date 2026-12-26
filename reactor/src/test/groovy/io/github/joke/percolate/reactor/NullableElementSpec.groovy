@@ -12,8 +12,6 @@ import spock.lang.Tag
 class NullableElementSpec extends Specification {
 
     private static final String CONV = 'default Integer conv(String text) { return 1; }'
-    private static final String NULL_SAFE =
-            'Optional.ofNullable(source).map(string -> this.conv(string)).orElse(null)'
 
     def 'a null conversion result for a Flux of non-null elements is an error that names the conversion'() {
         when:

@@ -5,6 +5,7 @@ import io.github.joke.percolate.reactor.test.Goals
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
@@ -46,7 +47,7 @@ class CollectListSpec extends Specification {
         def view = new ContainerView(sequence, targetList)
 
         when:
-        def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
+        def answers = strategy.rules(Goals.demanding(TypeUse.nullable(mono, targetList), sourceType), ctx).toList()
 
         then:
         1 * ctx.isType(mono, MONO) >> true
@@ -73,6 +74,23 @@ class CollectListSpec extends Specification {
 
         then:
         1 * ctx.isType(mono, MONO) >> false
+        0 * _
+
+        expect:
+        answers.empty
+    }
+
+    def 'a Mono of a value that is no sequence gets no rule'() {
+        def view = new ContainerView(Mock(Presence), targetList)
+
+        when:
+        def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
+
+        then:
+        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
+        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.containerOf(targetList) >> Optional.of(view)
         0 * _
 
         expect:

@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
-import io.github.joke.percolate.spi.Premise;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -11,6 +10,7 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
 import static java.lang.Character.toLowerCase;
 
 // The variables of one method body. A value that a step makes gets a local variable if it is an argument of a step with
@@ -44,7 +44,7 @@ final class Locals {
     @VisibleForTesting
     int weight(final Expr.Step step, final int index) {
         final var isShared = step.getOperands().size() > 1
-                && step.getRule().getPremises().get(index).getKind() != Premise.Kind.TEXT;
+                && step.getRule().getPremises().get(index).getKind() != TEXT;
         return isShared ? 2 : 1;
     }
 

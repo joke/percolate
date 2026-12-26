@@ -75,10 +75,10 @@ public class GoalKey implements Goal {
 
     public enum Chain {
         // No step of a chain.
-        NONE,
+        NO_STEP,
         // A value inside of a chain: no generated method is called here.
         STEP,
         // The text that a method of the author reads, made from a value that is no text: nothing converts here.
-        TEXT
+        TEXT_STEP
     }
 }

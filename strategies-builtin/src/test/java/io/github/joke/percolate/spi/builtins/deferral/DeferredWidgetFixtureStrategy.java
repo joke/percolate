@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import java.util.stream.Stream;
 
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
@@ -41,7 +42,7 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
             return Stream.empty();
         }
         return Stream.of(Rule.of(
-                Rule.Kind.CONVERT,
+                CONVERT,
                 "new Widget()",
                 STEP,
                 inputs -> CodeBlock.of("new $T()", WIDGET_TYPE),

@@ -86,7 +86,7 @@ class DirectAssignSpec extends Specification {
         _ * ctx.containers() >> [sequence]
         _ * sequence.matches({ it.is(target) || it.is(sourceType) }, ctx) >> { args -> args[0].is(copied) }
         1 * sequence.copy(CodeBlock.of('')) >> Optional.of(CodeBlock.of('copy'))
-        _ * ctx.asTypeElement({ it.is(target) || it.is(sourceType) }) >> Optional.empty()
+        _ * ctx.asTypeElement { it.is(target) || it.is(sourceType) } >> Optional.empty()
         0 * _
 
         expect:
@@ -96,7 +96,7 @@ class DirectAssignSpec extends Specification {
         side << ['target', 'source']
     }
 
-    private static io.github.joke.percolate.spi.IncomingValues singleInput(final io.github.joke.percolate.lib.javapoet.CodeBlock value) {
+    private static io.github.joke.percolate.spi.IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as io.github.joke.percolate.spi.IncomingValues
     }
 }

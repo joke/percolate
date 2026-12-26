@@ -149,14 +149,6 @@ public interface ResolveCtx {
         return args.get(index);
     }
 
-    /** The number of type arguments of the declared type {@code type}. */
-    default int typeArgumentCount(final TypeMirror type) {
-        if (!isDeclared(type)) {
-            throw new IllegalArgumentException("Not a declared type: " + type);
-        }
-        return ((DeclaredType) type).getTypeArguments().size();
-    }
-
     /** The declared type {@code element<args…>}. */
     default TypeMirror declaredType(final TypeElement element, final TypeMirror... args) {
         return types().getDeclaredType(element, args);
@@ -241,11 +233,6 @@ public interface ResolveCtx {
     /** Whether {@code type} is assignable to {@code java.util.Collection}. */
     default boolean isCollection(final TypeMirror type) {
         return isAssignableToNamed(type, "java.util.Collection");
-    }
-
-    /** Whether {@code type} is assignable to {@code java.lang.Iterable}. */
-    default boolean isIterable(final TypeMirror type) {
-        return isAssignableToNamed(type, "java.lang.Iterable");
     }
 
     /** Whether {@code type} is an {@code enum} declaration. */

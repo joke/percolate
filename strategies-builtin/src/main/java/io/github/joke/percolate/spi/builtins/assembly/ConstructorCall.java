@@ -21,6 +21,7 @@ import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.CONSTRUCTOR;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.util.stream.Collectors.joining;
@@ -96,7 +97,7 @@ public final class ConstructorCall implements ExpansionStrategy {
                 .collect(toUnmodifiableList());
         final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
         return Rule.of(
-                Rule.Kind.BUILD,
+                BUILD,
                 constructorLabel(typeElement, premises),
                 weight,
                 buildCodegen(typeElement, premiseNames),

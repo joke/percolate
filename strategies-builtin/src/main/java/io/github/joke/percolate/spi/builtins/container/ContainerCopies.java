@@ -28,10 +28,9 @@ public class ContainerCopies {
         return ctx.containers().stream()
                 .filter(container -> container instanceof Sequence && container.matches(type, ctx))
                 .findFirst()
-                .map(Sequence.class::cast)
-                .filter(sequence -> sequence.copy(CodeBlock.of("")).isPresent())
-                .<UnaryOperator<CodeBlock>>map(
-                        sequence -> value -> sequence.copy(value).orElseThrow())
+                .<UnaryOperator<CodeBlock>>flatMap(sequence -> ((Sequence) sequence)
+                        .copy(CodeBlock.of(""))
+                        .map(probe -> value -> ((Sequence) sequence).copy(value).orElseThrow()))
                 .or(() -> ctx.asTypeElement(type)
                         .map(element -> COPIES.get(element.getQualifiedName().toString()))
                         .map(copy -> value -> CodeBlock.of("new $T<>($L)", copy, value)));

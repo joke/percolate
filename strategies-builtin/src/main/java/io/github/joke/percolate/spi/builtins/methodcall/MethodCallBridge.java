@@ -20,6 +20,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -84,7 +85,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
                 .mapToObj(index ->
                         premiseFor(params.get(index), method.getParameterTypes().get(index), ctx))
                 .collect(toUnmodifiableList());
-        return Rule.of(Rule.Kind.CALL, labelOf(candidate), STEP, renderCodegen(candidate, premises), premises)
+        return Rule.of(CALL, labelOf(candidate), STEP, renderCodegen(candidate, premises), premises)
                 .calling(candidate)
                 .returning(ctx.typeUse(method.getReturnType(), method.getMethod()));
     }

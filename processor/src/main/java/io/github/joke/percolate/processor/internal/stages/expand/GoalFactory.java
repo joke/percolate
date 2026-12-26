@@ -18,9 +18,14 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.Binding.NONE;
+import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
+import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.STEP;
+import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
+import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Creates the key of each goal: of the return value of a method, and of each premise of a rule. A key takes from its
@@ -65,7 +70,7 @@ class GoalFactory {
                 .target(target)
                 .binding(known(binding))
                 .inputs(binding.isStructural() ? inputs : inputs.ambient())
-                .chain(Chain.NONE)
+                .chain(NO_STEP)
                 .caller(Optional.empty())
                 .ceiling(typeDepth.declared(target))
                 .build();
@@ -80,7 +85,7 @@ class GoalFactory {
     // The same target from the source as a different type.
     @VisibleForTesting
     GoalKey to(final GoalKey goal, final TypeUse type) {
-        return goal.toBuilder().target(type).chain(Chain.NONE).build();
+        return goal.toBuilder().target(type).chain(NO_STEP).build();
     }
 
     // The rest of the path, from the value of one segment.
@@ -91,7 +96,7 @@ class GoalFactory {
                 .source(Optional.of(read.getResult()))
                 .path(path.subList(1, path.size()))
                 .caller(Optional.empty())
-                .chain(Chain.NONE)
+                .chain(NO_STEP)
                 .build();
     }
 
@@ -119,7 +124,7 @@ class GoalFactory {
                 .target(type)
                 .binding(NONE)
                 .inputs(goal.getInputs().ambient())
-                .chain(Chain.NONE)
+                .chain(NO_STEP)
                 .caller(Optional.empty())
                 .build();
     }
@@ -135,7 +140,7 @@ class GoalFactory {
                 .path(List.of())
                 .target(type)
                 .inputs(changed)
-                .chain(Chain.NONE)
+                .chain(NO_STEP)
                 .build();
     }
 
@@ -158,18 +163,23 @@ class GoalFactory {
         if (goal.isStructural()) {
             return false;
         }
-        return rule.getKind() == Rule.Kind.CALL ? accepts(goal, premise.getType()) : passes(goal, premise.getType());
+        return rule.getKind() == CALL ? accepts(goal, premise.getType()) : passes(goal, premise.getType());
     }
 
     // The goal that reaches premise, or empty if the source or an ambient input is the value.
     @VisibleForTesting
     Optional<GoalKey> premiseGoal(final GoalKey goal, final Rule rule, final Premise premise) {
-        // The parameter types of a method are declared types.
-        final var parent = rule.getCall().isPresent() ? raised(goal, premise.getType()) : goal;
+        final var parent = parent(goal, rule, premise);
         if (premise.getKind() == TEXT) {
             return Optional.of(text(parent, rule, premise));
         }
         return premise.isScoped() ? scopedGoal(parent, premise) : unscopedGoal(parent, rule, premise);
+    }
+
+    // The parameter types of a method are declared types.
+    @VisibleForTesting
+    GoalKey parent(final GoalKey goal, final Rule rule, final Premise premise) {
+        return rule.getCall().isPresent() ? raised(goal, premise.getType()) : goal;
     }
 
     // The text that the author wrote is the source, with the options of the target that the rule did not use.
@@ -184,7 +194,7 @@ class GoalFactory {
                 .target(premise.getType())
                 .binding(known(new Binding(options, Map.of(), List.of(), false)))
                 .inputs(goal.getInputs().ambient())
-                .chain(Chain.NONE)
+                .chain(NO_STEP)
                 .build();
     }
 
@@ -210,16 +220,27 @@ class GoalFactory {
     // The value that a call or a conversion needs is a step of a chain. The value of each other rule is not.
     @VisibleForTesting
     GoalKey step(final GoalKey goal, final Rule rule, final TypeUse type) {
-        final var isCall = rule.getKind() == Rule.Kind.CALL;
-        if (!isCall && rule.getKind() != Rule.Kind.CONVERT) {
-            return to(goal, type);
-        }
-        final var isText = isCall
+        return isStep(rule)
+                ? to(goal, type).toBuilder().chain(chainOf(goal, rule, type)).build()
+                : to(goal, type);
+    }
+
+    @VisibleForTesting
+    boolean isStep(final Rule rule) {
+        return rule.getKind() == CALL || rule.getKind() == CONVERT;
+    }
+
+    // A text that a method reads, made from a value that is no text, is a step of its own.
+    @VisibleForTesting
+    Chain chainOf(final GoalKey goal, final Rule rule, final TypeUse type) {
+        return isReadText(goal, rule, type) ? TEXT_STEP : STEP;
+    }
+
+    @VisibleForTesting
+    boolean isReadText(final GoalKey goal, final Rule rule, final TypeUse type) {
+        return rule.getKind() == CALL
                 && isString(type)
                 && goal.source().filter(this::isNoString).isPresent();
-        return to(goal, type).toBuilder()
-                .chain(isText ? Chain.TEXT : Chain.STEP)
-                .build();
     }
 
     @VisibleForTesting

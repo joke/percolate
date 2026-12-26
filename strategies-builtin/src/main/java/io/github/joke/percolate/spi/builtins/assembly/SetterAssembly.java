@@ -23,6 +23,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.SETTER;
 import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.lang.Character.toUpperCase;
@@ -162,7 +163,7 @@ public final class SetterAssembly implements ExpansionStrategy {
         final var premises = premises(declared, matched, ctx);
         final var request = memberRequest(targetType.getType(), targetElement, declared, matched);
         return Rule.of(
-                        Rule.Kind.BUILD,
+                        BUILD,
                         label(targetElement, declared, matched),
                         weightOf(SETTER, ctx.option(ConstructionPreference.KEY)),
                         codegen(declared, request.getDedupKey()),

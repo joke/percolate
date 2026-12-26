@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
@@ -39,6 +40,8 @@ class BlockingMonoSpec extends Specification {
     def 'a Mono gives an Optional of its value'() {
         when:
         def rules = strategy.rules(goal, ctx).toList()
+        def code = (rules.first().codegen as ScopeCodegen)
+                .weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * goal.target() >> optionalType
@@ -52,6 +55,7 @@ class BlockingMonoSpec extends Specification {
         0 * _
 
         expect:
+        CodeBlock.of('$L\n', code).toString() == 'm.blockOptional().map(item -> item)\n'
         verifyAll((Rule) rules.first()) {
             kind == Rule.Kind.PRESENT
             label == 'block'
@@ -65,6 +69,7 @@ class BlockingMonoSpec extends Specification {
 
         when:
         def rule = strategy.ruleFor(monoView, target, ctx)
+        def code = (rule.get().codegen as ScopeCodegen).weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(other)) >> Optional.empty()
@@ -73,6 +78,39 @@ class BlockingMonoSpec extends Specification {
 
         expect:
         rule.get().premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), target)]
+        CodeBlock.of('$L\n', code).toString() == 'm.block()\n'
+    }
+
+    def 'a nullable container that is no Optional takes the value itself'() {
+        def target = TypeUse.nullable(optional, TypeUse.nonNull(other))
+
+        when:
+        def rule = strategy.ruleFor(monoView, target, ctx)
+
+        then:
+        1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
+        1 * ctx.isOptional(optional) >> false
+        1 * ctx.isSameType(item, optional) >> false
+        0 * _
+
+        expect:
+        rule.get().premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), target)]
+    }
+
+    def 'a source that is no Mono gets no rule'() {
+        when:
+        def rules = strategy.rules(goal, ctx).toList()
+
+        then:
+        1 * goal.target() >> optionalType
+        1 * ctx.isType(optional, MONO) >> false
+        1 * goal.source() >> Optional.of(sourceType)
+        1 * ctx.containerOf(sourceType) >> Optional.of(monoView)
+        1 * ctx.isType(mono, MONO) >> false
+        0 * _
+
+        expect:
+        rules.empty
     }
 
     def 'a target that is always present gets no rule'() {

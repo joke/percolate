@@ -121,7 +121,7 @@ class GoalFactorySpec extends Specification {
         child.source() == Optional.of(type('Person'))
         child.caller == Optional.of(caller)
         child.ceiling == 3
-        child.chain == GoalKey.Chain.NONE
+        child.chain == GoalKey.Chain.NO_STEP
         factory.member(key(ceiling: 1), binding(), type('List', type('A'))).ceiling == 2
     }
 
@@ -137,7 +137,7 @@ class GoalFactorySpec extends Specification {
         child.inputs == inputs(zone)
         child.binding.is(Binding.NONE)
         child.caller.empty
-        child.chain == GoalKey.Chain.NONE
+        child.chain == GoalKey.Chain.NO_STEP
     }
 
     def 'the content of a source that can be absent replaces the implicit input'() {
@@ -243,7 +243,7 @@ class GoalFactorySpec extends Specification {
 
     def 'a value that needs no conversion or call is no step of a chain'() {
         expect:
-        factory.step(key(source: type('A')), ruleOf(Rule.Kind.WRAP), type('B')).chain == GoalKey.Chain.NONE
+        factory.step(key(source: type('A')), ruleOf(Rule.Kind.WRAP), type('B')).chain == GoalKey.Chain.NO_STEP
     }
 
     def 'the text that a method reads is made without a conversion if the source is no text: #source'() {
@@ -260,7 +260,7 @@ class GoalFactorySpec extends Specification {
 
         where:
         source | isString | chain
-        'A'    | false    | GoalKey.Chain.TEXT
+        'A'    | false    | GoalKey.Chain.TEXT_STEP
         'B'    | true     | GoalKey.Chain.STEP
     }
 
@@ -278,7 +278,7 @@ class GoalFactorySpec extends Specification {
         child.options() == [other]
         child.inputs == inputs(zone)
         child.path == []
-        child.chain == GoalKey.Chain.NONE
+        child.chain == GoalKey.Chain.NO_STEP
     }
 
     def 'a premise of the kind #kind has its goal'() {

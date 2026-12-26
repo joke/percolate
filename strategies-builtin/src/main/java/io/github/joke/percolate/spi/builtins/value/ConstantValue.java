@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Gives the value of @Map(constant = "..."): if the goal has the option constant, it converts the literal to the target
@@ -36,7 +37,7 @@ public final class ConstantValue implements ExpansionStrategy {
     @VisibleForTesting
     Answer answerFor(final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
         return coerce(raw, target)
-                .<Answer>map(literal -> Rule.of(Rule.Kind.CONVERT, literal.toString(), STEP, inputs -> literal)
+                .<Answer>map(literal -> Rule.of(CONVERT, literal.toString(), STEP, inputs -> literal)
                         .withConsumed(Set.of(input)))
                 .orElseGet(() ->
                         Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target)));

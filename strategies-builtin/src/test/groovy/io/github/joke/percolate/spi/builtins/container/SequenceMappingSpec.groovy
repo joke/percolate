@@ -4,9 +4,11 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
@@ -140,7 +142,7 @@ class SequenceMappingSpec extends Specification {
         then:
         1 * source.open(CodeBlock.of('x')) >> CodeBlock.of('x.open()')
         1 * source.intermediate() >> STREAM
-        1 * target.close(STREAM, _ as CodeBlock, targetType, ctx) >> { args -> Optional.of(args[1]) }
+        1 * target.close(STREAM, { it instanceof CodeBlock }, targetType, ctx) >> { args -> Optional.of(args[1]) }
         0 * _
 
         expect:
@@ -151,5 +153,54 @@ class SequenceMappingSpec extends Specification {
         'elements passed on'     | true  | 'item'    | 'x.open()'
         'a converted element'    | false | 'item'    | 'x.open().map(item -> item)'
         'a changed same element' | true  | 'g(item)' | 'x.open().map(item -> g(item))'
+    }
+
+    def 'elements that the target accepts are mapped: nullable=#nullable accepted=#accepts'() {
+        def element = nullable ? TypeUse.nullable(item) : TypeUse.nonNull(item)
+        def type = TypeUse.nonNull(targetMirror, element)
+
+        when:
+        def answer = strategy.answer(new ContainerView(source, sourceType), new ContainerView(target, type), ctx)
+        def code = (((Rule) answer.get()).codegen as ScopeCodegen)
+                .weave(CodeBlock.of('x'), 'item', CodeBlock.of('item'))
+
+        then:
+        2 * source.intermediate() >> STREAM
+        1 * target.close(STREAM, CodeBlock.of(''), type, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * target.acceptsNullElements() >> accepts
+        1 * ctx.isSameType(item, item) >> same
+        1 * source.open(CodeBlock.of('x')) >> CodeBlock.of('x.open()')
+        1 * target.close(STREAM, { it instanceof CodeBlock }, type, ctx) >> { args -> Optional.of(args[1]) }
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+
+        where:
+        nullable | accepts | same  | expected
+        false    | false   | true  | 'x.open()'
+        true     | true    | false | 'x.open().map(item -> item)'
+    }
+
+    def 'only two sequences are mapped element by element: #name'() {
+        def view = { sequence, use -> new ContainerView(sequence ? Mock(Sequence) : Mock(Presence), use) }
+
+        when:
+        def rules = strategy.rules(Goals.demanding(targetType, sourceType), ctx).toList()
+
+        then:
+        1 * ctx.viewOf(sourceType) >> Optional.of(view(from, sourceType))
+        (from ? 1 : 0) * ctx.containerOf(targetType) >> Optional.of(view(to, targetType))
+        (from && to ? 1 : 0) * ctx.isReferenceType(item) >> false
+        0 * _
+
+        expect:
+        rules.empty
+
+        where:
+        name                      | from  | to
+        'a presence source'       | false | true
+        'a presence target'       | true  | false
+        'primitive elements'      | true  | true
     }
 }

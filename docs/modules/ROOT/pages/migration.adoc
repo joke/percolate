@@ -332,6 +332,7 @@ demand-based SPI] shows each type that changes, with examples. In addition:
   `ResolveCtx.arrayComponent` and `ResolveCtx.isTypeVariable` no longer exist.
 * Each `Rule` states its kind. `Container` is now two interfaces, `Sequence` and `Presence`, and `SourceProjection`
   no longer exists. The weights for containers and methods no longer exist.
+* `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` no longer exist.
 * `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.

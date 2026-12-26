@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.container
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Sequence
@@ -102,6 +103,58 @@ class ContainerCopySpec extends Specification {
         'java.util.stream.Stream' | true
         'java.util.ArrayList'     | false
         'java.lang.String'        | false
+    }
+
+    def 'only a sequence is asked for a copy'() {
+        Presence presence = Mock()
+
+        when:
+        def copy = ContainerCopies.copyCode(type, ctx)
+
+        then:
+        1 * ctx.containers() >> [presence]
+        1 * ctx.asTypeElement(type) >> Optional.empty()
+        0 * _
+
+        expect:
+        copy.empty
+    }
+
+    def 'a target without a copy takes the copy of the source type'() {
+        TypeMirror sourceType = Mock()
+        TypeElement typeElement = Mock()
+        def source = TypeUse.nonNull(sourceType)
+        def demanded = TypeUse.nonNull(type)
+
+        when:
+        def rules = new ContainerCopy().rules(Goals.demanding(demanded, source), ctx).toList()
+
+        then:
+        1 * ctx.isAssignable(source, demanded) >> true
+        1 * ctx.isArray(type) >> false
+        2 * ctx.containers() >> []
+        1 * ctx.asTypeElement(type) >> Optional.empty()
+        1 * ctx.asTypeElement(sourceType) >> Optional.of(typeElement)
+        1 * typeElement.qualifiedName >> nameOf('java.util.Map')
+        0 * _
+
+        expect:
+        rules*.label == ['copy']
+    }
+
+    def 'a source that Java does not accept is not copied'() {
+        TypeMirror sourceType = Mock()
+
+        when:
+        def rules = new ContainerCopy()
+                .rules(Goals.demanding(TypeUse.nonNull(type), TypeUse.nonNull(sourceType)), ctx).toList()
+
+        then:
+        1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(type)) >> false
+        0 * _
+
+        expect:
+        rules.empty
     }
 
     def 'a type that is no class gets no copy'() {
