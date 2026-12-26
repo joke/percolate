@@ -143,7 +143,7 @@ class AccessorSpec extends Specification {
     }
 
     private Member member(final String name) {
-        new Member(Member.Kind.FIELD, name, TypeUse.nonNull(stringType), [], [] as Set, false, Mock(Element))
+        new Member(Member.Kind.FIELD, name, TypeUse.nonNull(stringType), [], [], [] as Set, false, Mock(Element))
     }
 
     /** Resolves only the segment {@code known}, producing an {@code outputType}-typed access rendered as {@code parent.known()}. */

@@ -15,9 +15,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.Weights
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
-import javax.lang.model.element.TypeParameterElement
 import java.util.stream.Stream
 
 /** What every builder convention shares: the gates of the shape, its properties and its one step. */
@@ -156,14 +154,12 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the builder of a factory is its result if the factory or the target has no type variable'() {
-        ExecutableElement element = Mock()
-        def factory = TestMembers.method('builder', opened, [], [], false, element)
+        def factory = TestMembers.factory('builder', opened, [Mock(TypeMirror)])
 
         when:
         def found = builder.builderOf(factory, target, ctx)
 
         then:
-        1 * element.typeParameters >> [Mock(TypeParameterElement)]
         1 * builder._
         0 * _
 
@@ -172,15 +168,13 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'a factory without a type variable gives its result for a generic target too'() {
-        ExecutableElement element = Mock()
-        def factory = TestMembers.method('builder', opened, [], [], false, element)
+        def factory = TestMembers.factory('builder', opened, [])
         def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         def result = builder.builderOf(factory, generic, ctx)
 
         then:
-        1 * element.typeParameters >> []
         1 * builder._
         0 * _
 
@@ -189,17 +183,15 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the type variables of a factory get the type arguments of the target, and a different number gives none'() {
-        ExecutableElement element = Mock()
         TypeElement found = Mock()
-        def factory = TestMembers.method('builder', opened, [], [], false, element)
+        def variables = (1..count).collect { Mock(TypeMirror) }
+        def factory = TestMembers.factory('builder', opened, variables)
         def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)))
-        def variables = (1..count).collect { Mock(TypeParameterElement) }
 
         when:
         def result = builder.builderOf(factory, generic, ctx)
 
         then:
-        1 * element.typeParameters >> variables
         asked * ctx.asTypeElement(builderType) >> Optional.of(found)
         asked * builder.substituted(found, opened, variables, generic, ctx) >> target
         1 * builder._
@@ -220,13 +212,13 @@ class BuilderAssemblySpec extends Specification {
         TypeMirror made = Mock()
         def declared = TypeUse.nonNull(builderType, TypeUse.nonNull(variable))
         def use = TypeUse.nullable(argument)
-        def variables = [Mock(TypeParameterElement)]
+        def variables = [Mock(TypeMirror)]
 
         when:
         def result = builder.substituted(builderElement, declared, variables, target, ctx)
 
         then:
-        1 * builder.argumentOf(TypeUse.nonNull(variable), variables, target) >> use
+        1 * builder.argumentOf(TypeUse.nonNull(variable), variables, target, ctx) >> use
         1 * ctx.declaredType(builderElement, argument) >> made
         1 * builder._
         0 * _
@@ -235,28 +227,28 @@ class BuilderAssemblySpec extends Specification {
         result == TypeUse.nonNull(made, use)
     }
 
-    def 'the argument for a variable of the factory is the one of the target at its place'() {
-        TypeParameterElement first = Mock()
-        TypeParameterElement second = Mock()
-        TypeMirror variable = [toString: { name }] as TypeMirror
+    def 'the argument for a variable of the factory is the one of the target at its place: #same'() {
+        TypeMirror first = Mock()
+        TypeMirror second = Mock()
+        TypeMirror variable = Mock()
         def replaced = TypeUse.nonNull(Mock(TypeMirror))
         def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)), replaced)
         def argument = TypeUse.nonNull(variable)
 
         when:
-        def result = builder.argumentOf(argument, [first, second], generic)
+        def result = builder.argumentOf(argument, [first, second], generic, ctx)
 
         then:
-        1 * first.simpleName >> TestMembers.simpleName('A')
-        1 * second.simpleName >> TestMembers.simpleName('B')
+        1 * ctx.isSameType(first, variable) >> false
+        1 * ctx.isSameType(second, variable) >> same
         1 * builder._
         0 * _
 
         expect:
-        result == (name == 'B' ? replaced : argument)
+        result.is(same ? replaced : argument)
 
         where:
-        name << ['B', 'String']
+        same << [true, false]
     }
 
     def 'a type that is not declared has no shape'() {

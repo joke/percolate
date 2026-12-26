@@ -39,6 +39,25 @@ class SettersSpec extends Specification {
         found == [name: [first, overload]]
     }
 
+    def 'a method without a property is none, and two methods of one parameter type are one setter'() {
+        def first = setter('name', string)
+        def again = setter('name', string)
+        def none = setter('configure', string)
+
+        expect:
+        Setters.byProperty(Stream.of(none, first, again)) { it == 'name' ? Optional.of(it) : Optional.empty() } ==
+                [name: [first]]
+    }
+
+    def 'a property that no setter accepts is a defect'() {
+        when:
+        Setters.accepting([name: [setter('setName', string)]], Property.optional('name', number))
+
+        then:
+        thrown(NoSuchElementException)
+        0 * _
+    }
+
     def 'a method with one parameter counts: #reason'() {
         expect:
         Setters.takesOne(member.call(string)) == result
