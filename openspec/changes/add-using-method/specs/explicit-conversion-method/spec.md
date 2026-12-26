@@ -28,7 +28,7 @@ Defines how the author of a mapper names the conversion method for one binding w
 
 ### Requirement: All callable methods are candidates by name
 
-The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. If more than one candidate exists, the one with the exact parameter type SHALL win, then the most specific one that fits as in Java. Two equal candidates SHALL be an ambiguity.
+The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. A candidate SHALL have exactly one parameter without `@Ambient`. If more than one candidate exists, the one with the exact parameter type SHALL win, then the most specific one that fits as in Java. Of two candidates with the same parameter type, the method of the mapper SHALL win over a used type, and an earlier used type over a later one. Candidates that are equally specific and have different parameter types SHALL be an ambiguity. If no candidate accepts the source directly, more than one candidate with a solution SHALL be an ambiguity, independent of cost. A method SHALL NOT be called by itself with its complete source.
 
 #### Scenario: A method of a used type
 - **WHEN** a used type has the only method with the name
@@ -37,6 +37,30 @@ The candidates SHALL be all methods with that name that percolate can call: meth
 #### Scenario: Overloads
 - **WHEN** the mapper has `text(UUID)` and `text(Integer)`, and the source is a `UUID`
 - **THEN** the generated code calls `text(UUID)`
+
+#### Scenario: Two methods with the same parameter type
+- **WHEN** the mapper and a used type each have `upper(String)`
+- **THEN** the generated code calls the method of the mapper
+
+#### Scenario: Unrelated parameter types
+- **WHEN** `both(Serializable)` and `both(CharSequence)` accept a `String` source
+- **THEN** the compilation fails, and the error names both methods
+
+#### Scenario: A method that cannot be called
+- **WHEN** the only method with the name is private, static or not visible to the generated class
+- **THEN** the error gives this reason
+
+#### Scenario: A checked exception
+- **WHEN** the named method declares a checked exception that the mapper method does not declare
+- **THEN** the compilation fails with the error for a checked exception
+
+#### Scenario: Two inherited declarations with a different using
+- **WHEN** two supertypes declare the same method with different `using` values
+- **THEN** the compilation fails
+
+#### Scenario: An overloaded setter
+- **WHEN** the target has `setV(String)` and `setV(Integer)`, and the named method returns `Integer`
+- **THEN** the generated code calls `setV(Integer)`
 
 #### Scenario: Overloads of super-types
 - **WHEN** the mapper has `text(Number)` and `text(Object)`, and the source is an `Integer`

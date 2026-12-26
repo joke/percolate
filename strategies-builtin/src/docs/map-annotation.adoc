@@ -41,6 +41,12 @@ include::example$mapannotation/AccountMapperImpl.java[tag=map,indent=0]
 | `defaultValue`
 | optional
 | A fallback used only when the `source` value is **absent**. Requires `source`; illegal with `constant`.
+
+| `using`
+| optional
+| The name of the method that converts the value (see
+  xref:conversion-methods.adoc#_using[Name the method]). Requires `source`; illegal with `constant`, with an empty name
+  and for a target with nested targets. A `defaultValue` then applies before the call.
 |===
 
 Exactly one of `source` and `constant` must be present on a directive.

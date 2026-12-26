@@ -29,6 +29,9 @@ A method of the mapper is never a candidate for its own complete source. A metho
 only for its own pair or for a subtype, and it is never a step of a chain. A built-in conversion from or to a `String`
 is only the first or the last step of a chain.
 
+A binding with xref:conversion-methods.adoc#_using[`using`] is outside of these cases: the author decides. The cases
+apply to the conversion of the source into the parameter and of the result into the target.
+
 == Methods for a pair
 
 For a `@Nullable` target, a method that takes exactly the source and gives the target type without `@Nullable` is also a

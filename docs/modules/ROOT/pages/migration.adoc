@@ -92,7 +92,7 @@ compile error now, and the error names a method that solves it.
 
 | A method for equal types, such as `List<String> sorted(List<String>)`
 | percolate could call it
-| the value is used or copied. `add-using-method` will give a way to name the method
+| the value is used or copied. Name the method with `@Map(using = "sorted")`
 
 | A chain of conversions through a `String`, such as an `OffsetDateTime` for a `LocalDate` with a `format`
 | two conversions met at a text

@@ -53,7 +53,8 @@ method decides:
 . A method of your mapper wins over a method of a used type.
 . Between used types, the type that comes first in `uses` wins.
 
-The method name does not matter. Two equal methods of one type are a
+The method name matters only if a binding names it with
+xref:conversion-methods.adoc#_using[`using`]. Two equal methods of one type are a
 xref:conversion-methods.adoc#_two_equal_conversions[compile error].
 
 A used method can win over a method of your mapper, for example if its parameter is

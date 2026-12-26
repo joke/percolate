@@ -60,7 +60,7 @@ This applies also if the source is a parameter of the method. The copy is not de
 Percolate does not copy the argument or the result of a
 xref:conversion-methods.adoc[conversion method], because you decide there. A method that returns its argument unchanged,
 such as `List<String> share(List<String> titles)`, is not called for two equal types: the types are equal, so percolate
-copies.
+copies. Name it with xref:conversion-methods.adoc#_using[`using`] to call it, and it gets the list of the source itself.
 
 == Cross-kind: `Set` to `List`
 

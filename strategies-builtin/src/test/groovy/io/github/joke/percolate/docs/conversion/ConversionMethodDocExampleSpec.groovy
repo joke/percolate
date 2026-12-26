@@ -42,4 +42,21 @@ class ConversionMethodDocExampleSpec extends Specification {
             note == 'Deliver be'
         }
     }
+
+    def 'using selects the method, also for equal types and for a list'() {
+        def product = new Product(new UUID(0x1234567800000000L, 1), 'lamp', ['red', 'glass'])
+
+        when:
+        def view = new ProductMapperImpl().map(product)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(view) {
+            id == '12345678'
+            name == 'LAMP'
+            tags == ['glass', 'red']
+        }
+    }
 }
