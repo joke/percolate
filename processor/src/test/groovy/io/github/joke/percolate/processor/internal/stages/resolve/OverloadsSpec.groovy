@@ -147,4 +147,25 @@ class OverloadsSpec extends Specification {
         expect:
         !overloads.converts(source, second, ctx)
     }
+
+    def 'a method that gives the candidate from the source selects it'() {
+        Overloads spied = Spy()
+        def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]
+        def sources = [TypeUse.nonNull(source)]
+
+        when:
+        def selected = spied.select(candidates, sources, ctx)
+
+        then:
+        3 * spied.matching(candidates, sources) { it != null } >> []
+        3 * spied.mostSpecific([], ctx) >> []
+        1 * spied.matching(candidates, sources) { it != null } >> { callRealMethod() }
+        1 * spied.converts(source, first, ctx) >> false
+        1 * spied.converts(source, second, ctx) >> true
+        1 * spied._
+        0 * _
+
+        expect:
+        selected*.type == [second]
+    }
 }

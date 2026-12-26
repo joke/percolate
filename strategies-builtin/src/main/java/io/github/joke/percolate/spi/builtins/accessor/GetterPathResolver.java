@@ -32,7 +32,7 @@ public final class GetterPathResolver extends Accessor {
         final var getterName = "get" + capitalize(segment);
         final var isName = "is" + capitalize(segment);
         return noArgMethods(parent, ctx)
-                .filter(method -> matches(method, getterName, isName, ctx))
+                .filter(method -> !method.isStatic() && matches(method, getterName, isName, ctx))
                 .findFirst()
                 .map(this::step);
     }

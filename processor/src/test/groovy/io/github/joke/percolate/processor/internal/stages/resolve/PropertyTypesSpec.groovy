@@ -106,4 +106,30 @@ class PropertyTypesSpec extends Specification {
                 + ' your own that gives one of these types, or one that creates the object')
         check.undecided(['x'], candidates, []).contains('accepts a and b, and nothing tells which one is meant.')
     }
+
+    def 'a source path is unread only if it is declared and no type is at its end: path #path, sources #sources'() {
+        expect:
+        check.isUnread(binding(path: path), sources.collect { type(it) }) == unread
+
+        where:
+        path  | sources | unread
+        ['x'] | []      | true
+        ['x'] | ['a']   | false
+        []    | []      | false
+    }
+
+    def 'without a source, more than one type is an error, and the first one stands for the property'() {
+        def property = optional('a').overloaded([type('int')])
+
+        when:
+        def selected = check.single(scope(), property, binding(), [], ['a'])
+
+        then:
+        0 * _
+
+        expect:
+        selected == type('String')
+        errors*.message.every { it.contains('nothing tells which one is meant') }
+        errors.size() == 1
+    }
 }

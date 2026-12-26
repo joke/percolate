@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
@@ -76,6 +77,18 @@ class GetterPathResolverSpec extends Specification {
 
         then:
         1 * ctx.members(parent) >> Stream.of(overload)
+        0 * _
+
+        expect:
+        specs.empty
+    }
+
+    def 'a static method is no getter'() {
+        when:
+        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
+
+        then:
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', result, [], [Modifier.STATIC]))
         0 * _
 
         expect:
