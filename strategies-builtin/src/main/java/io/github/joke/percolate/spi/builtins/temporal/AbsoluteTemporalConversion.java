@@ -3,10 +3,13 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.Conversion.Step;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -14,6 +17,8 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Stream.concat;
@@ -26,9 +31,12 @@ import static java.util.stream.Stream.concat;
 // textual representation changes) and never depends on the build machine's zone. The engine composes any cross-
 // spoke pair (e.g. OffsetDateTime → Date) through Instant for free; a cross-family pair additionally crosses
 // the zone bridge (InstantLocalDateTimeBridge).
+//
+// A java.sql.Date and a java.sql.Time are a java.util.Date, but their toInstant() throws, so no step from a Date takes
+// them (see LocalTemporalConversion). A Timestamp is read by the toInstant() that it inherits and overrides.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
-public final class AbsoluteTemporalConversion extends Conversion {
+public final class AbsoluteTemporalConversion implements ExpansionStrategy {
 
     private static final String INSTANT = "java.time.Instant";
     private static final String DATE = "java.util.Date";
@@ -37,12 +45,36 @@ public final class AbsoluteTemporalConversion extends Conversion {
     private static final String ZONED_DATE_TIME = "java.time.ZonedDateTime";
     private static final ClassName ZONE_OFFSET = ClassName.get("java.time", "ZoneOffset");
 
+    // The spokes that have a from(Instant) factory. A Timestamp needs no step to the Instant: it is a Date.
     private static final List<String> METHOD_SPOKES = List.of(DATE, TIMESTAMP);
+    private static final List<String> SQL_WITHOUT_INSTANT = List.of("java.sql.Date", "java.sql.Time");
     private static final List<String> FIXED_OFFSET_SPOKES = List.of(OFFSET_DATE_TIME, ZONED_DATE_TIME);
 
     @Override
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var target = goal.target().getType();
+        return conversions(target, ctx)
+                .filter(step -> !isWithoutInstant(goal, target, ctx))
+                .map(step -> Rule.of(
+                        CONVERT,
+                        step.getLabel(),
+                        step.getWeight(),
+                        step.getCodegen(),
+                        Premise.from(nonNull(step.getInputType()))));
+    }
+
+    // Whether the step would ask a source for its instant that has none.
     @VisibleForTesting
-    protected Stream<Step> conversions(final TypeMirror target, final ResolveCtx ctx) {
+    boolean isWithoutInstant(final Goal goal, final TypeMirror target, final ResolveCtx ctx) {
+        return goal.source()
+                        .filter(source -> SQL_WITHOUT_INSTANT.stream()
+                                .anyMatch(fqn -> ctx.isAssignableToNamed(source.getType(), fqn)))
+                        .isPresent()
+                && ctx.isType(target, INSTANT);
+    }
+
+    @VisibleForTesting
+    Stream<Step> conversions(final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isType(target, INSTANT)) {
             return toInstantSteps(ctx);
         }
@@ -52,7 +84,7 @@ public final class AbsoluteTemporalConversion extends Conversion {
     @VisibleForTesting
     Stream<Step> toInstantSteps(final ResolveCtx ctx) {
         return concat(
-                METHOD_SPOKES.stream().map(fqn -> toInstantByMethod(fqn, ctx)).flatMap(Optional::stream),
+                toInstantByMethod(DATE, ctx).stream(),
                 FIXED_OFFSET_SPOKES.stream()
                         .map(fqn -> toInstantByMethod(fqn, ctx))
                         .flatMap(Optional::stream));
