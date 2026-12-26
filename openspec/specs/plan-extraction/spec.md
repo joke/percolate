@@ -101,3 +101,11 @@ Selection SHALL compare one `Cost` value. Its components SHALL be, in this order
 #### Scenario: A declared option does not cause a detour
 - **WHEN** a binding declares a `zone`, its source and target have the same type, and a longer route could use the zone
 - **THEN** the plan assigns the value directly, and the processor reports that the `zone` has no effect
+
+### Requirement: Cost compares only rules of one case
+
+The engine SHALL compare the cost of rules only within the case that `mapping-structure` selects. A rule of a different case SHALL NOT be selected, and SHALL NOT cause an ambiguity.
+
+#### Scenario: An additional list method
+- **WHEN** `List<C> all(List<A>)` is added to a mapper that maps `List<A>` to `List<C>` by element
+- **THEN** the compilation reports no ambiguity between `all` and a built-in step

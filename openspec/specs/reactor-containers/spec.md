@@ -23,100 +23,19 @@ container-return case (`Flux<DAO> map(Flux<DTO>)`, and the builtin `List<DAO> ma
 - **WHEN** a mapper declares a direct container-return method `Flux<DAO> map(Flux<DTO>)` with a declared element method `DAO mapOne(DTO)` (and identically for the builtin `List<DAO> mapAddresses(Set<DTO>)` with `DAO mapAddress(DTO)`)
 - **THEN** the generated code delegates per element to the sibling method (`flux.map(e -> mapOne(e))`; `src.stream().map(e -> mapAddress(e)).collect(...)`) — never a `return this.map(src)` self-call and never a "no plan" diagnostic
 
-### Requirement: Reactor container family over a single shared Flux intermediate
-
-The `reactor` module SHALL provide `Flux` and `Mono` containers as third-party SPI strategies registered with `@AutoService({ExpansionStrategy.class, SourceProjection.class})`, extending the public `Container` base. Both SHALL declare `reactor.core.publisher.Flux` as the **single shared** element-sequence intermediate. `Mono` SHALL be a presence wrapper (supplies `wrap`/`mapPresence`, omits `collect`) that projects to `Flux` (`Mono<X> → Flux<X>`), mirroring how `Optional` projects to `Stream`. The modules SHALL use only the published `spi` surface and require **no change** to `spi`, `processor`, `strategies-builtin`, or `annotations`.
-
-#### Scenario: Flux-to-Flux element map
-
-- **WHEN** a `Flux<DTO>` field is mapped to a `Flux<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code transforms via `flux.map(...)`, contains no `java.util.stream.Stream`, and is produced with no modification to any engine module
-
-#### Scenario: Mono-to-Mono element map
-
-- **WHEN** a `Mono<DTO>` field is mapped to a `Mono<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code transforms via `mono.map(...)`
-
-#### Scenario: Cross-kind reactive via the shared intermediate
-
-- **WHEN** a `Mono<DTO>` field is mapped to a `Flux<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the `Mono` source is opened to the shared `Flux` intermediate (`mono.flux()`) and mapped, the result staying in the reactive world without blocking
-
-### Requirement: Non-blocking downward interop bridges (sync to async)
-
-The `reactor` module SHALL provide downward bridges that enter the reactive world without blocking a thread: `Optional<T> → Mono<T>` (`Mono.justOrEmpty`), `Stream<T> → Flux<T>` (`Flux.fromStream`, which the JDK collection containers feed via the shared `Stream` intermediate), and `T → Mono<T>` (`Mono.just`, the `Mono` container's `wrap`). These are target-driven conversions keyed on the concrete demanded reactive target.
-
-`T → Flux<T>` SHALL render `Flux.just(x)`, or `Mono.justOrEmpty(x).flux()` for a `NULLABLE` source, so that the `Flux` permits more than one subscription.
-
-`Mono.justOrEmpty` SHALL be offered only if the declared source of the demand can be absent: an `Optional`, or a `NULLABLE` value. An `Optional` SHALL become a `Mono` only if the author declared this `Mono`, and not as an intermediate value of a `Flux`. For a source that is always present, a conversion with a nullable result SHALL NOT become an empty `Mono`, because an element of a `Flux` would disappear without an error.
-
-#### Scenario: Optional field to Mono field
-
-- **WHEN** an `Optional<DTO>` field is mapped to a `Mono<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code bridges via `Mono.justOrEmpty(...)` over the mapped optional
-
-#### Scenario: List field to Flux field
-
-- **WHEN** a `List<DTO>` field is mapped to a `Flux<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code bridges via `Flux.fromStream(...)` over the mapped element stream
-
-#### Scenario: Nullable field to Mono field
-
-- **WHEN** a `@Nullable DTO` field is mapped to a `Mono<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** an absent value gives an empty `Mono`, and the conversion is not called
-
-#### Scenario: A nullable conversion result is not an empty Mono
-
-- **WHEN** a `@Nullable` conversion result feeds a `Mono<B>`, or the elements of a `Flux<B>`, and the source is always present
-- **THEN** the compilation fails, and the error names the conversion
-
-#### Scenario: Nullable field to Flux field
-
-- **WHEN** a `@Nullable String` field is mapped to a `Flux<String>` field
-- **THEN** the generated code is `Mono.justOrEmpty(s).flux()`
-
-#### Scenario: An empty Optional does not disappear from a Flux
-
-- **WHEN** a `Flux<Optional<T>>` or an `Optional<T>` is mapped to a `Flux<T>`
-- **THEN** the compilation fails
-
-#### Scenario: A declared Mono element
-
-- **WHEN** a `Flux<Optional<T>>` is mapped to a `Flux<Mono<T>>`
-- **THEN** each empty `Optional` becomes an empty `Mono`
-
-### Requirement: Same-paradigm reductions stay reactive
-
-The `reactor` module SHALL provide reductions that remain in the reactive world (output is a reactive type, no blocking): `Flux<T> → Mono<List<T>>` (`collectList`), `Flux<T> → Mono<T>` via `single()` as the **canonical single-element reduction**, and `Mono<T> → Mono<Optional<T>>` (`singleOptional`). For `Flux<T> → Mono<T>` the module SHALL emit only `single()`; `next`/`last`/positional selections SHALL NOT be auto-generated — a developer reducing a stream to a single value means exactly one element, and any other selection requires a manually written converter.
-
-#### Scenario: Flux field to Mono-of-List field
-
-- **WHEN** a `Flux<DTO>` field is mapped to a `Mono<List<DAO>>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code maps and reduces via `collectList()`, remaining non-blocking
-
-#### Scenario: Flux field to single Mono field uses single()
-
-- **WHEN** a `Flux<DTO>` field is mapped to a `Mono<DAO>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated reduction uses `single()` and never `next()` or `last()`
-
-#### Scenario: Mono field to Mono-of-Optional field
-
-- **WHEN** a `Mono<DTO>` field is mapped to a `Mono<Optional<DAO>>` field and a `DTO → DAO` producer is resolvable
-- **THEN** the generated code uses `singleOptional()`
-
 ### Requirement: Boundary-direction rule — upward crossings are never auto-invented
 
-With only the `reactor` module on the annotation-processor classpath, the engine SHALL NOT auto-generate any async-to-sync (blocking) crossing of the JDK/reactive paradigm boundary. A demand that requires extracting a synchronous value from a reactive source SHALL be reported as a "no producer" diagnostic, never silently satisfied with `.block()`, `collectList().block()`, or `toStream()`. This is the `target-driven-engine` D4 invariant ("the engine invents no bridges") realised for the reactive paradigm.
+With only the `reactor` module on the annotation-processor classpath, the engine SHALL NOT auto-generate any async-to-sync (blocking) crossing of the JDK/reactive paradigm boundary. A demand that requires extracting a synchronous value from a reactive source SHALL be a compile error, never silently satisfied with `.block()`, `collectList().block()`, or `toStream()`.
 
 #### Scenario: Mono field to scalar field reports no producer (negative)
 
 - **WHEN** a `Mono<DTO>` field is mapped to a plain `DAO` field and only the `reactor` module is present
-- **THEN** compilation reports a "no producer" diagnostic and the generated output contains no `.block()`
+- **THEN** the compilation fails, and the generated output contains no `.block()`
 
 #### Scenario: Flux field to synchronous collection field reports no producer (negative)
 
 - **WHEN** a `Flux<DTO>` field is mapped to a `List<DAO>` field and only the `reactor` module is present
-- **THEN** compilation reports a "no producer" diagnostic and the generated output contains no `collectList().block()` or `toStream()`
+- **THEN** the compilation fails, and the generated output contains no `collectList().block()` or `toStream()`
 
 ### Requirement: A Flux never contains null
 
@@ -148,58 +67,74 @@ The `reactor` module SHALL declare that the content of a `Flux` and of a `Mono` 
 - **WHEN** a mapper without a mark declares `Flux<String> m(List<String> s)`
 - **THEN** the compilation succeeds if `percolate.nullness.default` is not set, and fails if it is `nullable`
 
-### Requirement: The opt-in blocking module provides the upward crossings
+### Requirement: A Flux is collected and not reduced
 
-An opt-in `reactor-blocking` Gradle module SHALL provide the upward async→sync crossings — `block`
-(`Mono<T>→T`), `blockOptional` (`Mono<T>→Optional<T>`), `single().block` (`Flux<T>→T`),
-`collectList().block` (`Flux<T>→List<T>`), and `toStream` (`Flux<T>→Stream<T>`) — as a pure SPI plugin
-(`@AutoService`, `implementation project(':spi')`, a `reactor-core` pin, no engine dependency). Each
-upward edge SHALL be weighted strictly above any non-blocking alternative and SHALL use reuse-only
-premises (the `unwrap` pattern) so it never mints an ever-deeper source. The boundary-direction rule SHALL
-remain enforced by packaging: downward auto (`reactor`), upward only when `reactor-blocking` is on the
-annotation-processor classpath.
+The `reactor` module SHALL map a `Flux<A>` to a `Mono` of a `List`, `Set` or array by element, without a blocking call. It SHALL map a `Mono<T>` to a `Mono<Optional<T>>` with `singleOptional`. It SHALL NOT map a `Flux<T>` to a `Mono<T>` or to one value.
 
-The module SHALL additionally register the matching **blocking `SourceProjection`s** so a JDK element
-transform can use a reactive source: `Flux<X> → Stream<X>` (so an element mapping can read it as a stream) and `Mono<X> → Optional<X>`. Each
-view SHALL be projected **only** from a **total** upward bridge (`toStream` /
-`collectList().block` for `Flux`, `blockOptional` for `Mono`), never from a partial one (`block`,
-`single().block`). A view only adds a type that the source can be read as; the value of that type
-SHALL still be given by the existing weighted reuse-only bridge, so no eager block is invented and
-no non-blocking alternative is out-priced. These views SHALL ship **only** in `reactor-blocking`: they
-cannot live in non-blocking `reactor` (which would make upward element crossings auto-discoverable) nor
-in a JDK container (which names no reactive kind), so packaging continues to enforce the
-boundary-direction rule.
+#### Scenario: A Flux for a Mono of a list
+- **WHEN** a `Flux<A>` feeds a `Mono<List<C>>`
+- **THEN** the generated code uses `collectList` and does not block, also with `reactor-blocking` on the processor path
 
-#### Scenario: Upward crossing is satisfied only with the blocking module present
+#### Scenario: A Flux for a Mono of a set
+- **WHEN** a `Flux<A>` feeds a `Mono<Set<C>>`
+- **THEN** the generated code collects without a blocking call
 
-- **WHEN** a `Mono<DTO>` field maps to a plain `DAO` field and both `reactor` and `reactor-blocking` are on the annotation-processor classpath
-- **THEN** the engine makes the upward crossing via the weighted blocking strategy (e.g. `.block()` before the element transform), and the same mapper with only `reactor` present still reports "no producer"
+#### Scenario: A Flux for one value
+- **WHEN** a `Flux<A>` feeds a `Mono<C>`
+- **THEN** the compilation fails, and the error names the signature of a possible method
 
-#### Scenario: Reactive element transform into a JDK container generates
+### Requirement: Flux is a sequence and Mono is a presence type
 
-- **WHEN** `List<DAO> map(Flux<DTO> src)` (param-direct) is compiled with both `reactor` and `reactor-blocking` present and the mapper declares `DAO mapOne(DTO)`
-- **THEN** with the view `Flux<X> → Stream<X>` the engine generates `src.toStream().map(this::mapOne).collect(...)` — so the element transform applies
+The `reactor` module SHALL declare `Flux` as a sequence and `Mono` as a presence type, and SHALL use only the public SPI. Each case of `mapping-structure` SHALL apply to them without an exception. A mapping of a `Flux` or a `Mono` SHALL NOT use a `Stream` between two reactive types.
 
-#### Scenario: A view is projected only from a total bridge
+#### Scenario: Two Flux types
+- **WHEN** a `Flux<A>` feeds a `Flux<C>`
+- **THEN** the generated code uses `map` of the `Flux` and no `Stream`
 
-- **WHEN** the `reactor-blocking` projections are inspected
-- **THEN** `Flux<X> → Stream<X>` and `Mono<X> → Optional<X>` are contributed (from `toStream`/`collectList().block` and `blockOptional`), and no view is contributed by the partial `block` / `single().block` bridges
+#### Scenario: Two Mono types
+- **WHEN** a `Mono<A>` feeds a `Mono<C>`
+- **THEN** the generated code uses `map` of the `Mono`
 
-#### Scenario: Blocking never out-prices a non-blocking alternative
+#### Scenario: A Mono for a Flux
+- **WHEN** a `Mono<A>` feeds a `Flux<C>`
+- **THEN** the compilation fails, as for an `Optional<A>` and a `List<C>`
 
-- **WHEN** a demand can be satisfied either by staying reactive (a non-blocking path) or by an upward blocking crossing — e.g. `Mono<DAO> map(Mono<DTO>)` where lazy `mono.map(f)` competes with eager `Mono.just(f(mono.block()))`
-- **THEN** the non-blocking (lazy) path is always selected, because every blocking edge is weighted strictly higher — a correctness property (deferred vs blocks-at-assembly), not a style one
+### Requirement: A value enters a reactive type without a blocking call
 
-#### Scenario: Blocking is not auto-invented and does not self-bridge
+The `reactor` module SHALL map a sequence to a `Flux` by element, and a value to a `Mono`. A source that can be absent SHALL give an empty `Mono`. A conversion with a nullable result SHALL NOT give an empty `Mono` if the source is always present.
 
-- **WHEN** `reactor-blocking` is present and an upward crossing is demanded at a method return root
-- **THEN** the blocking strategy (not a `this.m(...)` self-call) is selected, confirming the self-call rule lets the high-weight blocking path surface rather than being masked
+#### Scenario: A list for a Flux
+- **WHEN** a `List<A>` feeds a `Flux<C>`
+- **THEN** the `Flux` gives each converted element in the order of the list
 
-### Requirement: Flux is its own intermediate
+#### Scenario: An Optional for a Mono
+- **WHEN** an `Optional<A>` feeds a `Mono<C>`
+- **THEN** an empty `Optional` gives an empty `Mono`, and the conversion is not called
 
-Because `Flux`'s own type IS the shared intermediate, the `Flux` container SHALL compose element maps and cross-kind reactive conversions without minting a degenerate identity self-loop operation (`Flux<X> ← Flux<X>`), and expansion SHALL terminate.
+#### Scenario: A nullable value for a Mono
+- **WHEN** a `@Nullable A` feeds a `Mono<C>`
+- **THEN** `null` gives an empty `Mono`, and the conversion is not called
 
-#### Scenario: Flux source maps its elements directly
+#### Scenario: A nullable result
+- **WHEN** a `@Nullable` conversion result feeds a `Mono<C>` or the elements of a `Flux<C>`, and the source is always present
+- **THEN** the compilation fails, and the error names the conversion
 
-- **WHEN** the engine asks how a `Flux<X>` source becomes a `Flux<Y>` target
-- **THEN** it binds `A := X` directly without an intermediate projection/iterate step, emits no `Flux<X> ← Flux<X>` identity self-loop, and the expansion terminates
+#### Scenario: An empty Optional in a Flux
+- **WHEN** a `Flux<Optional<A>>` feeds a `Flux<Mono<A>>`
+- **THEN** each empty `Optional` gives an empty `Mono`
+
+### Requirement: An additional module permits blocking calls
+
+Only the `reactor-blocking` module SHALL map a `Flux` to a sequence of the JDK, and a `Mono` to a value or an `Optional`. A route without a blocking call SHALL win, if it exists. The module SHALL NOT map a `Flux` to one value.
+
+#### Scenario: A Flux for a list
+- **WHEN** a `Flux<A>` feeds a `List<C>`, and `reactor-blocking` is on the processor path
+- **THEN** each element is converted, and the compilation fails without this module
+
+#### Scenario: A Mono for an Optional
+- **WHEN** a `Mono<A>` feeds an `Optional<C>`, and the module is on the processor path
+- **THEN** an empty `Mono` gives an empty `Optional`
+
+#### Scenario: Two Mono types
+- **WHEN** a `Mono<A>` feeds a `Mono<C>`, and the module is on the processor path
+- **THEN** the generated code contains no blocking call

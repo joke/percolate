@@ -14,7 +14,7 @@ Every concrete `@AutoService(io.github.joke.percolate.spi.ExpansionStrategy.clas
 
 The spec SHALL reside at `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/<StrategyClassSimpleName>Spec.groovy` (mirroring the strategy's main-source package). The spec SHALL `extend spock.lang.Specification` and SHALL carry the annotation `@spock.lang.Tag('unit')` at the class level.
 
-The shipped built-in strategies and their required specs are: `DirectAssignSpec`, `MethodCallBridgeSpec`, `ConstructorCallSpec`, `FluentBuilderSpec`, `ProtobufBuilderSpec`, `WithBuilderSpec`, `SideLocatedBuilderSpec`, `WidenPrimitiveSpec`, `PrimitiveWrapperConversionSpec`, `ConstantValueSpec`, `NullnessCrossingSpec`, `StreamMapSpec`, `OptionalContainerSpec`, `ListContainerSpec`, `SetContainerSpec`, `ArrayContainerSpec`, `GetterPathResolverSpec`, `FieldPathResolverSpec`, and `MethodPathResolverSpec`.
+The shipped built-in strategies and their required specs are: `DirectAssignSpec`, `MethodCallBridgeSpec`, `ConstructorCallSpec`, `FluentBuilderSpec`, `ProtobufBuilderSpec`, `WithBuilderSpec`, `SideLocatedBuilderSpec`, `WidenPrimitiveSpec`, `PrimitiveWrapperConversionSpec`, `ConstantValueSpec`, `NullnessCrossingSpec`, `PresentValueSpec`, `SequenceMappingSpec`, `ValueWrappingSpec`, `ContainerCopySpec`, `OptionalContainerSpec`, `ListContainerSpec`, `SetContainerSpec`, `ArrayContainerSpec`, `StreamContainerSpec`, `GetterPathResolverSpec`, `FieldPathResolverSpec`, and `MethodPathResolverSpec`.
 
 The superseded per-operation container specs (`IterableUnwrapSpec`, `OptionalUnwrapSpec`, `OptionalWrapSpec`, `ListWrapSpec`, `SetWrapSpec`, `OptionalCollectSpec`, `SetCollectSpec`, `ListCollectSpec`, `ArrayCollectSpec`, `SetMapSpec`, `ListMapSpec`, `OptionalMapSpec`), and `GetterReadSpec` / `SingletonSpec` / `RecordPathResolverSpec`, SHALL NOT exist — the corresponding strategies were folded into the one-class-per-container-type strategies or otherwise removed.
 
@@ -24,7 +24,7 @@ The superseded per-operation container specs (`IterableUnwrapSpec`, `OptionalUnw
 
 #### Scenario: The built-in strategy specs are present
 - **WHEN** the test tree is inspected
-- **THEN** `DirectAssignSpec`, `MethodCallBridgeSpec`, `ConstructorCallSpec`, `FluentBuilderSpec`, `ProtobufBuilderSpec`, `WithBuilderSpec`, `SideLocatedBuilderSpec`, `WidenPrimitiveSpec`, `PrimitiveWrapperConversionSpec`, `ConstantValueSpec`, `NullnessCrossingSpec`, `StreamMapSpec`, `OptionalContainerSpec`, `ListContainerSpec`, `SetContainerSpec`, `ArrayContainerSpec`, `GetterPathResolverSpec`, `FieldPathResolverSpec`, and `MethodPathResolverSpec` are all present
+- **THEN** `DirectAssignSpec`, `MethodCallBridgeSpec`, `ConstructorCallSpec`, `FluentBuilderSpec`, `ProtobufBuilderSpec`, `WithBuilderSpec`, `SideLocatedBuilderSpec`, `WidenPrimitiveSpec`, `PrimitiveWrapperConversionSpec`, `ConstantValueSpec`, `NullnessCrossingSpec`, `PresentValueSpec`, `SequenceMappingSpec`, `ValueWrappingSpec`, `ContainerCopySpec`, `OptionalContainerSpec`, `ListContainerSpec`, `SetContainerSpec`, `ArrayContainerSpec`, `StreamContainerSpec`, `GetterPathResolverSpec`, `FieldPathResolverSpec`, and `MethodPathResolverSpec` are all present
 - **AND** each extends `spock.lang.Specification` and carries `@spock.lang.Tag('unit')`
 
 #### Scenario: Removed strategies have no specs
