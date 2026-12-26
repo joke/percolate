@@ -7,9 +7,11 @@ import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
@@ -41,6 +43,7 @@ final class CompileResolveCtx implements ResolveCtx {
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
     private final Consumer<TypeElement> incomplete;
+    private final Set<TypeElement> reported = new HashSet<>();
 
     CompileResolveCtx(
             final Elements elemElements,
@@ -65,7 +68,7 @@ final class CompileResolveCtx implements ResolveCtx {
     // type is reported, so that a later round asks again.
     @Override
     public Stream<? extends Element> membersOf(final TypeElement parent) {
-        if (!hasAllSupertypes(parent)) {
+        if (!hasAllSupertypes(parent) && reported.add(parent)) {
             incomplete.accept(parent);
         }
         return ResolveCtx.super.membersOf(parent);
