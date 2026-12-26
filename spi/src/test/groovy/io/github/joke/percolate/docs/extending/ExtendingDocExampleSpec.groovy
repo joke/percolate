@@ -1,5 +1,6 @@
 package io.github.joke.percolate.docs.extending
 
+import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -15,25 +16,25 @@ class ExtendingDocExampleSpec extends Specification {
 
     PreferenceMapper mapper = new PreferenceMapperImpl()
 
-    def 'a present Optional wraps into a Mono that emits the value'() {
+    def 'a Mono with a value gives that value in an Optional'() {
         when:
-        def value = mapper.wrap(Optional.of('ada')).block()
+        def value = mapper.wrap(Mono.just('ada')).block()
 
         then:
         0 * _
 
         expect:
-        value == 'ada'
+        value == Optional.of('ada')
     }
 
-    def 'an absent Optional wraps into an empty Mono'() {
+    def 'an empty Mono gives an empty Optional'() {
         when:
-        def absent = mapper.wrap(Optional.empty()).blockOptional()
+        def value = mapper.wrap(Mono.empty()).block()
 
         then:
         0 * _
 
         expect:
-        !absent.present
+        value == Optional.empty()
     }
 }

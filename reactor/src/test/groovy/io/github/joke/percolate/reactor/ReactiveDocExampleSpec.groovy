@@ -42,6 +42,22 @@ class ReactiveDocExampleSpec extends Specification {
         materialise('FeedMapperImpl.java', body)
     }
 
+    def 'the replacement methods of the migration page are called for a Flux and a Mono'() {
+        when:
+        Compilation c = PercolateCompiler.compileWith(
+                [], JavaFileObjects.forResource('examples/reactive/ReplacementMapper.java'))
+
+        then:
+        0 * _
+
+        expect:
+        c.errors().empty
+        def body = c.generatedSourceFile('io.github.joke.percolate.docs.reactive.ReplacementMapperImpl')
+                .get().getCharContent(true).toString()
+        body.contains('this.latest(')
+        body.contains('this.pinned(')
+    }
+
     private static void materialise(final String relativePath, final String content) {
         def file = new File("build/generated-doc-examples/reactive/${relativePath}")
         file.parentFile.mkdirs()

@@ -14,6 +14,90 @@ parameter as the source of a return value because of its type. Two groups of map
 A method with one parameter without `@Ambient` does not change. Also a method that has a `@Map` for each property of
 its return value does not change.
 
+Also the types of a source and a target now decide how percolate maps containers and absent values (see
+xref:structure.adoc[How percolate decides]).
+
+=== Results that change without a compile error
+
+Examine these mappings first.
+
+[cols="2,2,2"]
+|===
+| Source and target | Before 2.0.0 | Now
+
+| A `List<List<A>>` for a `List<List<C>>`, if a helper such as `C join(List<A>)` or the lists can be flattened
+| one inner list could contain all elements, such as `[[C1, C2]]`
+| one inner list for each inner list: `[[C1], [C2]]`
+
+| A `List<A>` for a `List<List<C>>`
+| `[[C1, C2]]`
+| `[[C1], [C2]]`
+
+| A `defaultValue` for a value that is present
+| the default could replace the converted value
+| the default applies only to an absent value
+
+| A `@Nullable String` for a `@Nullable` target, with a method `conv(@Nullable String)` with a different result type
+| `conv` got `null`
+| `null` stays `null`, and `conv` is called only for a value. If `null` must have a different result, return the
+  target type from a method for exactly this pair, such as `@Nullable Integer conv(@Nullable String text)`
+|===
+
+=== The compiler refuses a route with a different meaning
+
+Percolate takes the first case that applies and has no fallback. These mappings compiled before 2.0.0. Each one is a
+compile error now, and the error names a method that solves it.
+
+[cols="2,2,2"]
+|===
+| Source and target | Before 2.0.0 | Replacement
+
+| A `List<List<A>>` for a `List<B>`
+| the lists were flattened
+| a method such as `flatten`
+
+| A sequence for one value, such as a `Flux<T>` for a `Mono<T>`
+| `single()`, which failed for zero or two elements
+| a method such as `Mono<T> first(Flux<T>)`
+
+| A `Mono<A>` for a `Flux<B>`
+| `flux()`
+| a method that returns `mono.flux()`
+
+| A `@Nullable` value for a non-null sequence
+| an empty sequence
+| a method such as `orEmpty` that returns the target type, or a `@Nullable` target
+
+| A method for equal types, such as `List<String> sorted(List<String>)`
+| percolate could call it
+| the value is used or copied. `add-using-method` will give a way to name the method
+
+| A chain of conversions through a `String`, such as an `OffsetDateTime` for a `LocalDate` with a `format`
+| two conversions met at a text
+| a method for this pair
+|===
+
+To flatten lists, write the method, as `toAllTags` does:
+
+[source,java]
+----
+include::example$collections/TeamMapper.java[tag=mapper]
+----
+
+For a `null` list and for a chain through a `String`:
+
+[source,java]
+----
+include::example$structure/ReplacementMapper.java[tag=mapper]
+----
+
+For a `Flux` and a `Mono`:
+
+[source,java]
+----
+include::example$reactive/ReplacementMapper.java[tag=mapper]
+----
+
 === The compiler reports a missing source
 
 [source,text]
@@ -243,16 +327,17 @@ demand-based SPI] shows each type that changes, with examples. In addition:
   weight is never negative.
 * If your strategy gives a second rule with the same number of steps, add `Weights.TIE_BREAK` to the worse one. Two
   equal routes are a compile error for the user of your strategy.
-* A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Goal`, `Premise`, `Read`,
-  `Container` and `SourceProjection` use it. `target().argument(0)` is the element of a container, also of an array.
+* A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Goal`, `Premise`,
+  `Read` and `Container` use it. `target().argument(0)` is the element of a container, also of an array.
   `ResolveCtx.arrayComponent` and `ResolveCtx.isTypeVariable` no longer exist.
+* Each `Rule` states its kind. `Container` is now two interfaces, `Sequence` and `Presence`, and `SourceProjection`
+  no longer exists. The weights for containers and methods no longer exist.
 * `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
 * `ResolveCtx.fits(source, needed)` answers if a source can be used for a premise, and `isAssignable(result, needed)`
   answers it for a result. Both compare the type arguments with their nullness. `ResolveCtx.asSuper` reads a subtype as
-  its supertype. The utility class `Widening` gives the additional weight for a source of a subtype.
-* `goal.isElement()` answers if the goal is for an element of a container.
+  its supertype.
 * `BodyRenderContext.portType` and `BodyRenderContext.resolveCtx` no longer exist. A strategy writes the concrete types
   into its code when it makes the rule.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
