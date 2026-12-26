@@ -132,11 +132,15 @@ The engine SHALL NOT use a method of a used type for the complete return value o
 
 ### Requirement: The search ends
 
-The engine SHALL limit the types that a premise can demand: a part of a type of the goal or of a method signature, or one container level around such a type. A premise outside this limit SHALL be a compile error that names the strategy.
+The engine SHALL limit the types that a premise can demand: a part of a type of the goal, of a method signature or of a declaration that a plan reads, or one container level around such a type. A part that only a supertype names is such a part too. A premise outside this limit SHALL be a compile error that names the strategy.
 
 #### Scenario: A recursive container type
 - **WHEN** a mapper converts `class Cat extends ArrayList<Cat>` to a `List<String>`
 - **THEN** the compilation ends with an error
+
+#### Scenario: A supertype that names deeper types
+- **WHEN** a mapper maps the elements of `class Rows extends ArrayList<List<List<Integer>>>`
+- **THEN** the depth of these elements does not end the search with an error
 
 #### Scenario: A strategy that always asks for more
 - **WHEN** a strategy offers `T` from a `List<T>` for each `T`

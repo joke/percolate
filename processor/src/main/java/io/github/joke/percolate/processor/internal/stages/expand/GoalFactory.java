@@ -47,8 +47,8 @@ class GoalFactory {
     int signatureDepth(final TypeUse target, final MethodInputs inputs) {
         return inputs.getAll().stream()
                 .map(Input::getType)
-                .mapToInt(typeDepth::of)
-                .reduce(typeDepth.of(target), Math::max);
+                .mapToInt(typeDepth::declared)
+                .reduce(typeDepth.declared(target), Math::max);
     }
 
     // The goal of a target as the author declared it, without the facts of its place.
@@ -65,7 +65,7 @@ class GoalFactory {
                 .element(false)
                 .argument(false)
                 .caller(Optional.empty())
-                .ceiling(typeDepth.of(target))
+                .ceiling(typeDepth.declared(target))
                 .build();
     }
 
@@ -96,7 +96,7 @@ class GoalFactory {
     @VisibleForTesting
     GoalKey raised(final GoalKey goal, final TypeUse declared) {
         return goal.toBuilder()
-                .ceiling(Math.max(goal.getCeiling(), typeDepth.of(declared)))
+                .ceiling(Math.max(goal.getCeiling(), typeDepth.declared(declared)))
                 .build();
     }
 
@@ -106,7 +106,7 @@ class GoalFactory {
                 .element(goal.isElement())
                 .argument(ARGUMENT.equals(name))
                 .caller(goal.getCaller())
-                .ceiling(Math.max(goal.getCeiling(), typeDepth.of(type)))
+                .ceiling(Math.max(goal.getCeiling(), typeDepth.declared(type)))
                 .build();
     }
 

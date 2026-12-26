@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Subjects
+import javax.lang.model.util.Types
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -25,7 +26,7 @@ class SearchLimitsSpec extends Specification {
 
     Consumer<Diagnostic> report = Mock()
     @Subject
-    SearchLimits limits = new SearchLimits(new TypeDepth(), report)
+    SearchLimits limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
 
     def 'a negative weight is a permanent error that names the strategy one time'() {
         def message = "strategy ${FirstStrategy.name} offers the negative weight -1. A weight is 0 or more".toString()

@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
+import javax.lang.model.util.Types
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -33,9 +34,9 @@ class SearchCasesSpec extends Specification {
     Consumer<Diagnostic> report = Mock()
 
     GoalSearch search() {
-        def goals = new GoalFactory(ctx, new TypeDepth())
+        def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
         def admission = new RuleAdmission(ctx, goals, new CallRules(ctx), new ResultCheck(ctx))
-        new GoalSearch([first, second], ctx, goals, admission, new SearchLimits(new TypeDepth(), report))
+        new GoalSearch([first, second], ctx, goals, admission, new SearchLimits(new TypeDepth(Stub(Types)), report))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {
