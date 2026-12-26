@@ -8,6 +8,30 @@
 
 ## MODIFIED Requirements
 
+### Requirement: A nullable mapper method returns null for null
+
+If the source of the return value of a generated method (see `conversion-goals`) is `NULLABLE` and the return value is `NULLABLE`, the method SHALL return `null` for a `null` source. This SHALL apply also if no binding reads the parameter. If the return value has no source, this rule SHALL NOT apply.
+
+#### Scenario: An assembled bean
+- **WHEN** a mapper declares `@Nullable V v(@Nullable U u)` with a binding from `u.a`
+- **THEN** the generated method returns `null` for `null` and reads no property of `u`
+
+#### Scenario: A bean with only a constant
+- **WHEN** a mapper declares `@Nullable V v(@Nullable U u)` and its only binding is a `constant`
+- **THEN** the generated method returns `null` for `null`
+
+#### Scenario: Two mapped parameters
+- **WHEN** a mapper declares `@Nullable V v(@Nullable U u, @Nullable W w)` with a binding from `u.a`
+- **THEN** the generated method returns an object, and `u.a` follows the rule for a nullable path
+
+#### Scenario: A nullable list method
+- **WHEN** a mapper declares `@Nullable List<String> list(@Nullable List<UUID> ids)`
+- **THEN** the generated method returns `null` for `null`
+
+#### Scenario: An ambient parameter does not count
+- **WHEN** the method has one nullable mapped parameter and one `@Ambient` parameter
+- **THEN** the rule applies to the mapped parameter
+
 ### Requirement: NullabilityResolver is processor-internal
 
 The processor SHALL define an interface `io.github.joke.percolate.processor.nullability.NullabilityResolver` with the following shape:
@@ -56,12 +80,12 @@ The processor module SHALL provide exactly one `NullabilityResolver` binding via
 
 ### Requirement: Only a declared default makes a nullable value non-null
 
-The only bridge from `NULLABLE` to `NON_NULL` SHALL be a unary plan Operation `[coalesce <literal>]`, and it SHALL exist only when the binding declares a `defaultValue` (see `default-values`).
+The only bridge from `NULLABLE` to `NON_NULL` SHALL be a rule `[coalesce <literal>]` of the plan, and it SHALL exist only when the binding declares a `defaultValue` (see `default-values`).
 
 #### Scenario: Crossing with a default
 - **WHEN** a `NULLABLE` source value feeds a `NON_NULL` premise and the binding declares a default
-- **THEN** the plan contains a `[coalesce]` Operation between the two Values
+- **THEN** the plan contains a `[coalesce]` rule between the two values
 
 #### Scenario: No crossing without a default
 - **WHEN** a `NULLABLE` source value feeds a `NON_NULL` premise and no default is declared
-- **THEN** no Operation connects the two Values, and the processor reports the contradiction
+- **THEN** no rule connects the two values, and the processor reports the contradiction

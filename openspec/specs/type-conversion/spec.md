@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the built-in lossless primitive conversion strategies — boxing, unboxing, and widening — that let primitive, wrapper, and wider-numeric fields map automatically. The strategies are atomic and single-hop, authored target-to-source; the expansion engine composes them into the boxed-widening cross-products (`int → Long`, `Integer → long`, `Integer → Long`) by synthesizing intermediate type nodes (see `graph-expansion`). Narrowing/lossy conversions are deliberately out of scope and remain user-helper territory.
+This spec defines the built-in lossless primitive conversion strategies — boxing, unboxing, and widening — that let primitive, wrapper, and wider-numeric fields map automatically. The strategies are atomic and single-hop, authored target-to-source; the expansion engine composes them into the boxed-widening cross-products (`int → Long`, `Integer → long`, `Integer → Long`) by synthesizing intermediate type nodes (see `conversion-goals`). Narrowing/lossy conversions are deliberately out of scope and remain user-helper territory.
 
 ## Requirements
 
