@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.processor.model.NamedMethod
 import io.github.joke.percolate.processor.model.UnsetPath
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
@@ -80,5 +81,17 @@ class BindingTreeSpec extends Specification {
         root.members.keySet() as List == ['address']
         root.members.address.unset == ['city'] as Set
         root.members.address.members == [:]
+    }
+
+    def 'the branches of a method stand at the root, also with a named method'() {
+        def branch = DirectiveInput.structured('@MapSubtype', [source: 'a.B', target: 'a.C'], Subjects.none())
+
+        def root = tree.of(new MethodDirectives(resolved(method('map', null)), [bind([], ['p'])], [:], [], [],
+                ['': new NamedMethod('unknown', Subjects.none())], [branch]))
+
+        expect:
+        root.branches == [branch]
+        root.using == Optional.of('unknown')
+        root.options == []
     }
 }

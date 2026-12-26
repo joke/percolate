@@ -16,6 +16,8 @@ import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 
 // What the author declared for one target: its source path or its options, and the same for each of its members. It is
@@ -49,6 +51,10 @@ public class Binding {
     @With
     Optional<String> using;
 
+    // The mappings that the author declared for subtypes of the source. Only the return value has them.
+    @With
+    List<DirectiveInput> branches;
+
     public Binding(
             final List<DirectiveInput> options,
             final Map<String, Binding> members,
@@ -66,6 +72,17 @@ public class Binding {
             final Set<String> unset,
             final Map<String, TypeUse> selected) {
         this(options, members, sourcePath, bound, unset, selected, Optional.empty());
+    }
+
+    public Binding(
+            final List<DirectiveInput> options,
+            final Map<String, Binding> members,
+            final List<String> sourcePath,
+            final boolean bound,
+            final Set<String> unset,
+            final Map<String, TypeUse> selected,
+            final Optional<String> using) {
+        this(options, members, sourcePath, bound, unset, selected, using, List.of());
     }
 
     // Whether the target is made from more goals than one, so that there is no one source.
@@ -94,7 +111,7 @@ public class Binding {
         return isStructural() ? List.of() : sourcePath;
     }
 
-    // The options of each target, by the path of the target.
+    // The options of each target, by the path of the target. The branches stand with those of their target.
     public Map<String, List<DirectiveInput>> optionsByTarget() {
         final var found = new LinkedHashMap<String, List<DirectiveInput>>();
         collectOptions("", found);
@@ -103,8 +120,9 @@ public class Binding {
 
     @VisibleForTesting
     void collectOptions(final String path, final Map<String, List<DirectiveInput>> found) {
-        if (!options.isEmpty()) {
-            found.put(path, options);
+        final var declared = concat(options.stream(), branches.stream()).collect(toUnmodifiableList());
+        if (!declared.isEmpty()) {
+            found.put(path, declared);
         }
         members.entrySet().stream()
                 .filter(member -> !Goal.ARGUMENT.equals(member.getKey()))

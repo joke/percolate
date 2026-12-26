@@ -69,6 +69,11 @@ public class GoalKey implements Goal {
         return using().isPresent() ? List.of() : binding.getOptions();
     }
 
+    @Override
+    public List<DirectiveInput> branches() {
+        return binding.getBranches();
+    }
+
     public boolean isStructural() {
         return binding.isStructural();
     }

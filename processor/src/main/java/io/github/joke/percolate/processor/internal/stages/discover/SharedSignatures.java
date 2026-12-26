@@ -122,8 +122,10 @@ final class SharedSignatures {
                                         sink.getMethods().entrySet().stream().map(this::methodText))),
                         concat(
                                 sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
-                                sink.getScopeInputOverrides().stream()
-                                        .map(override -> parameterText(override, parameters))))
+                                concat(
+                                        branchTexts(sink.getBranches()),
+                                        sink.getScopeInputOverrides().stream()
+                                                .map(override -> parameterText(override, parameters)))))
                 .sorted()
                 .collect(toUnmodifiableList());
         return declared.isEmpty()
@@ -154,6 +156,14 @@ final class SharedSignatures {
         return inputs.getValue().stream()
                 .map(input -> "input " + inputs.getKey() + " " + input.getKey() + " " + input.getValue() + " "
                         + new TreeMap<>(input.getMembers()));
+    }
+
+    // The order of the branches decides between unrelated types, so each text has its position.
+    @VisibleForTesting
+    Stream<String> branchTexts(final List<DirectiveInput> branches) {
+        return range(0, branches.size())
+                .mapToObj(index -> "branch " + index + " " + branches.get(index).getKey() + " "
+                        + new TreeMap<>(branches.get(index).getMembers()));
     }
 
     @VisibleForTesting

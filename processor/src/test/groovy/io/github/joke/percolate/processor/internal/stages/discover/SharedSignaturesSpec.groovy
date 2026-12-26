@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Visibility
 import spock.lang.Specification
@@ -289,6 +290,7 @@ class SharedSignaturesSpec extends Specification {
         then:
         1 * reader.read(element) { it instanceof DirectiveSinkImpl }
         1 * element.parameters >> []
+        1 * signatures.branchTexts([])
         1 * signatures._
         0 * _
 
@@ -314,6 +316,7 @@ class SharedSignaturesSpec extends Specification {
             sink.scopeInput(parameter, 'tenant', Visibility.INHERITED)
         }
         1 * element.parameters >> [parameter]
+        1 * signatures.branchTexts([])
         1 * signatures.bindText { Bind bind -> bind.targetPath == ['t'] } >> 'c'
         1 * signatures.unsetText { UnsetPath unset -> unset.targetPath == ['u'] } >> 'd'
         1 * signatures.texts { Map.Entry entry -> entry.key == 't' } >> Stream.of('a')
@@ -360,5 +363,26 @@ class SharedSignaturesSpec extends Specification {
         ExecutableElement element = Stub()
         element.simpleName >> simple
         new ResolvedMethod(element, result, parameters.toList(), [])
+    }
+
+    def 'the branches are written in the order of their declaration'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.directives(method)
+
+        then:
+        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+            sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'Z'], Subjects.none()))
+            sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'A'], Subjects.none()))
+        }
+        1 * element.parameters >> []
+        1 * signatures.branchTexts { it*.members*.source == ['Z', 'A'] }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == '[branch 0 b {source=Z, target=T}, branch 1 b {source=A, target=T}] []'
     }
 }

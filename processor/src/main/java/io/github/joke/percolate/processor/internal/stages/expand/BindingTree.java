@@ -33,7 +33,7 @@ public class BindingTree {
     @VisibleForTesting
     public Binding of(final MethodDirectives directives) {
         final var tree = node(List.of(), directives.getBinds(), directives.getUnsets(), directives.getInputsByTarget());
-        return named(tree, "", directives.getMethods());
+        return named(tree, "", directives.getMethods()).withBranches(directives.getBranches());
     }
 
     // The tree with the named method of each target. The argument of a default is never named.

@@ -30,6 +30,14 @@ public interface Goal {
     /** The options that the author declared for this target. An element has none. */
     List<DirectiveInput> options();
 
+    /**
+     * The branches that the author declared for this target, in the order of their declaration. They are no options:
+     * a goal with a named method has them, too.
+     */
+    default List<DirectiveInput> branches() {
+        return List.of();
+    }
+
     default Optional<DirectiveInput> option(final String key) {
         return options(key).stream().findFirst();
     }
