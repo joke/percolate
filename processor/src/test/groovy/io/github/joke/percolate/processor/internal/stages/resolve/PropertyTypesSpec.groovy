@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Shape
@@ -9,6 +10,7 @@ import spock.lang.Tag
 
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.nullable
 import static io.github.joke.percolate.processor.test.Graphs.type
 
 /** Which type of a property that accepts more than one takes the supply. */
@@ -39,62 +41,214 @@ class PropertyTypesSpec extends Specification {
 
     def 'a property with one type takes it, without a look at the source'() {
         expect:
-        check.typeOf(scope(), optional('a'), binding(path: ['x']), ['a']) == type('String')
+        check.typeOf(scope(), optional('a'), binding(path: ['x']), ['a']) == Optional.of(type('String'))
     }
 
-    def 'the type of an overloaded property is the one that the source selects'() {
+    def 'the type of an overloaded property is the chosen one'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        def property = optional('a').overloaded([type('int')])
+        def member = binding()
+        def target = scope()
+
+        when:
+        def selected = spied.typeOf(target, property, member, ['a'])
+
+        then:
+        1 * spied.chosen(target, property, member, ['a']) >> Optional.of(type('int'))
+        1 * spied._
+        0 * _
+
+        expect:
+        selected == Optional.of(type('int'))
+    }
+
+    def 'the source selects the type, and a source path that does not exist selects nothing: sources #sources'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
         def property = optional('a').overloaded([type('int')])
         def member = binding(path: ['x', 'y'])
+        def target = scope()
+        def found = sources.collect { type(it) }
 
         when:
-        def selected = check.typeOf(scope(), property, member, ['a'])
+        def selected = spied.chosen(target, property, member, ['a'])
 
         then:
-        1 * sourcePaths.types(['x', 'y'], inputs(), ctx) >> [type('int')]
-        1 * creation.peeled(type('int'), ctx) >> type('int')
-        1 * overloads.select([type('String'), type('int')], [type('int')], ctx) >> left
+        1 * spied.sourcePath(member) >> ['x', 'y']
+        1 * sourcePaths.types(['x', 'y'], inputs(), ctx) >> found
+        1 * spied.isUnread(['x', 'y'], found) >> sources.empty
+        asked * spied.single(target, property, member, found, ['a']) >> Optional.of(type('int'))
+        1 * spied._
         0 * _
 
         expect:
-        selected == expected
-        errors.size() == failures
+        selected == Optional.of(type(expected))
 
         where:
-        left                          | expected       | failures
-        [type('int')]                 | type('int')    | 0
-        []                            | type('String') | 1
-        [type('String'), type('int')] | type('String') | 1
+        sources | asked | expected
+        []      | 0     | 'String'
+        ['int'] | 1     | 'int'
     }
 
-    def 'a source path that does not exist selects nothing and is not reported here'() {
+    def 'the source path of a member with a default stands below it: #path'() {
+        expect:
+        check.sourcePath(member) == path
+
+        where:
+        member                                                      | path
+        binding(path: ['x'])                                        | ['x']
+        binding(members: [(Goal.ARGUMENT): binding(path: ['y'])])   | ['y']
+        binding()                                                   | []
+    }
+
+    def 'one type that is left is selected, else it is an error: left #left'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
         def property = optional('a').overloaded([type('int')])
+        def member = binding()
+        def target = scope()
 
         when:
-        def selected = check.typeOf(scope(), property, binding(path: ['x']), ['a'])
+        def selected = spied.single(target, property, member, [type('int')], ['a'])
 
         then:
-        1 * sourcePaths.types(['x'], inputs(), ctx) >> []
+        1 * spied.sourced(member, [type('String'), type('int')], [type('int')], ctx) >> left.collect { type(it) }
+        failures * spied.undecided(['a'], [type('String'), type('int')], [type('int')]) >> 'undecided'
+        1 * spied._
         0 * _
 
         expect:
-        selected == type('String')
-        errors.empty
+        selected == Optional.ofNullable(failures ? null : type(left.first()))
+        errors*.message == ['undecided'] * failures
+
+        where:
+        left              | failures
+        ['int']           | 0
+        []                | 1
+        ['String', 'int'] | 1
     }
 
-    def 'without a source, declared parts select the types that have a form'() {
-        def built = binding(members: [b: binding()])
+    def 'without a source, the declared parts select'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        def property = optional('a').overloaded([type('int')])
+        def member = binding()
+        def target = scope()
 
         when:
-        def left = check.unsourced(built, [type('String'), type('T')], ctx)
+        def selected = spied.single(target, property, member, [], ['a'])
 
         then:
-        1 * shapes.of(type('String'), ctx) >> Optional.empty()
-        1 * shapes.of(type('T'), ctx) >> Optional.of(form(Shape.of(1, []) { null }))
+        1 * spied.unsourced(member, [type('String'), type('int')], ctx) >> [type('int')]
+        1 * spied._
         0 * _
 
         expect:
-        left == [type('T')]
+        selected == Optional.of(type('int'))
+    }
+
+    def 'the types that accept the absence are asked first, then all: taken #taken'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        def candidates = [type('String'), nullable('Object')]
+        def sources = [nullable('String')]
+        def member = binding()
+
+        when:
+        def left = spied.sourced(member, candidates, sources, ctx)
+
+        then:
+        1 * creation.peeled(sources[0], ctx) >> type('String')
+        1 * spied.accepting(member, candidates, sources, ctx) >> [candidates[1]]
+        1 * overloads.select([candidates[1]], sources, [type('String')], ctx) >> taken.collect { candidates[it] }
+        again * overloads.select(candidates, sources, [type('String')], ctx) >> [candidates[0]]
+        1 * spied._
+        0 * _
+
+        expect:
+        left == [candidates[expected]]
+
+        where:
+        taken | again | expected
+        [1]   | 0     | 1
+        []    | 1     | 0
+    }
+
+    def 'a type accepts the absence only of a source that can be absent: #absent'() {
+        def candidates = [type('String'), nullable('Object')]
+
+        when:
+        def found = check.accepting(binding(), candidates, [absent ? nullable('String') : type('String')], ctx)
+
+        then:
+        _ * ctx.containerOf { it != null } >> Optional.empty()
+        0 * _
+
+        expect:
+        found == (absent ? [candidates[1]] : [])
+
+        where:
+        absent << [true, false]
+    }
+
+    def 'with a default, a source that can be absent does not limit the types'() {
+        def member = binding(members: [(Goal.ARGUMENT): binding(path: ['x'])])
+
+        expect:
+        check.accepting(member, [nullable('Object')], [nullable('String')], ctx) == []
+    }
+
+    def 'without a source, a target with declared parts is one of the types that have properties'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        def built = binding(members: [b: binding()])
+        def candidates = [type('String'), type('T'), type('U')]
+
+        when:
+        def left = spied.unsourced(built, candidates, ctx)
+
+        then:
+        _ * spied.properties(type('String'), ctx) >> []
+        _ * spied.properties(type('T'), ctx) >> [optional('b')]
+        _ * spied.properties(type('U'), ctx) >> [optional('c')]
+        _ * spied.hasAll([optional('b')], built) >> fits
+        _ * spied.hasAll([optional('c')], built) >> false
+        1 * spied._
+        0 * _
+
+        expect:
+        left == expected.collect { type(it) }
+
+        where:
+        fits  | expected
+        true  | ['T']
+        false | ['T', 'U']
+    }
+
+    def 'without declared parts, each type is left'() {
+        expect:
         check.unsourced(binding(), [type('String'), type('T')], ctx) == [type('String'), type('T')]
+    }
+
+    def 'the properties of a type are those of its form'() {
+        when:
+        def found = check.properties(type('T'), ctx)
+        def none = check.properties(type('String'), ctx)
+
+        then:
+        1 * shapes.of(type('T'), ctx) >> Optional.of(form(Shape.of(1, [optional('b')]) { null }))
+        1 * shapes.of(type('String'), ctx) >> Optional.empty()
+        0 * _
+
+        expect:
+        found == [optional('b')]
+        none == []
+    }
+
+    def 'a type has all declared names, the unset ones too: #names'() {
+        expect:
+        check.hasAll(names.collect { optional(it) }, binding(members: [B: binding()], unset: ['c'])) == all
+
+        where:
+        names      | all
+        ['b', 'c'] | true
+        ['b']      | false
+        ['c']      | false
     }
 
     def 'a property that nothing tells apart names its types and the source'() {
@@ -109,27 +263,12 @@ class PropertyTypesSpec extends Specification {
 
     def 'a source path is unread only if it is declared and no type is at its end: path #path, sources #sources'() {
         expect:
-        check.isUnread(binding(path: path), sources.collect { type(it) }) == unread
+        check.isUnread(path, sources.collect { type(it) }) == unread
 
         where:
         path  | sources | unread
         ['x'] | []      | true
         ['x'] | ['a']   | false
         []    | []      | false
-    }
-
-    def 'without a source, more than one type is an error, and the first one stands for the property'() {
-        def property = optional('a').overloaded([type('int')])
-
-        when:
-        def selected = check.single(scope(), property, binding(), [], ['a'])
-
-        then:
-        0 * _
-
-        expect:
-        selected == type('String')
-        errors*.message.every { it.contains('nothing tells which one is meant') }
-        errors.size() == 1
     }
 }
