@@ -152,3 +152,14 @@ After the last `instanceof` stands the "otherwise". For a covered sealed type it
 ## Migration Plan
 
 No mapper must change. An implementor of `DirectiveSink` adds `branch(DirectiveInput)`. To go back, remove the annotation: it has an effect only where it is written.
+
+## Corrections during the implementation
+
+- A helper method for branches is never `static`, independent of `percolate.helpers.static`, because a branch calls methods of the mapper through `this` (`MemberPlan.instanceHelper`).
+- `ResolveCtx.permittedSubtypes` and `ResolveCtx.isNameable` are default methods, so an implementor of the seam must add neither.
+- The engine work is split into `BodyGoals`, `BranchStatements` and `ExpressionTypes`, because the method shape rules of PMD did not accept it in the existing classes.
+- `UnreachedGoals.starts` gives each body of a branch that has no plan, and the reasons are reported for each one (D8). The message about an undeclared source does not apply to branches.
+- The strategy of branches gives no rule for a source that is `@Nullable` or a presence: absence is decided before the branches.
+- Only the bodies of `Premise.each` and `Premise.present` are lambdas. A branch can thus call a method with a checked exception, if the mapper method declares it and the branches are not in a helper method.
+- The signature comparison of inherited declarations takes the branches in the order of their declaration.
+- Without a strategy for branches the compilation fails, but the message does not mention the branches. This can occur only if a reader ships without its strategy.

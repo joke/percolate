@@ -41,9 +41,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 6. Documentation
 
-- [ ] 6.1 Write the page for `@MapSubtype` with compiled examples, and add it to the navigation. Verify that the example specs and the Antora build pass.
-- [ ] 6.2 Update the pages for the structure rule, `using`, the target construction ("a class that percolate cannot create"), the compile-time switches and the SPI, and the list of features in the `README.md`. Verify that the Antora build has no broken link.
-- [ ] 6.3 Add `DirectiveSink.branch` to the migration page. Verify that the page names each method that an implementor must add.
+- [x] 6.1 Write the page for `@MapSubtype` with compiled examples, and add it to the navigation. Verify that the example specs and the Antora build pass.
+- [x] 6.2 Update the pages for the structure rule, `using`, the target construction ("a class that percolate cannot create"), the compile-time switches and the SPI, and the list of features in the `README.md`. Verify that the Antora build has no broken link.
+- [x] 6.3 Add `DirectiveSink.branch` to the migration page. Verify that the page names each method that an implementor must add.
 
 ## 7. Full verification
 

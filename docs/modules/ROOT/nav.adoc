@@ -17,6 +17,7 @@
 ** xref:conversion-methods.adoc[Conversion methods]
 ** xref:default-method-conversions.adoc[Default-method conversions]
 ** xref:enum-mapping.adoc[Enum mapping]
+** xref:subtype-mapping.adoc[Subtype mapping]
 ** xref:ambient-parameters.adoc[@Ambient parameters]
 ** xref:used-mappers.adoc[Used mappers]
 * xref:dependency-injection.adoc[Dependency injection]

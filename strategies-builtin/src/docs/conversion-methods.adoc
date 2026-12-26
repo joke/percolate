@@ -151,6 +151,9 @@ include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
   never ends, and the mapper does not compile. The same is true for a call that would convert the result of the named
   method with the method itself.
 
+On a method with xref:subtype-mapping.adoc[`@MapSubtype`] branches, `using` for the return value names the method for
+a value without a branch.
+
 `using` needs a `source`. It is an error together with `constant`, with an empty name, or for a target that also has
 nested targets.
 

@@ -1,6 +1,9 @@
 package io.github.joke.percolate.matrix
 
 import io.github.joke.percolate.test.PercolateCompiler
+import com.google.testing.compile.Compiler
+import io.github.joke.percolate.processor.PercolateProcessor
+import javax.annotation.processing.Processor
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -51,6 +54,24 @@ class SubtypeErrorSpec extends Specification {
     private static final String METHODS = 'default Dog dog(DogDto d) { return new Dog(); }\n' +
             'default Dog cat(CatDto c) { return new Dog(); }\n' +
             'default Dog other(Pet p) { return new Dog(); }\n'
+
+    // The class path of the processor, with a list of strategies that does not name `leftOut`.
+    static URLClassLoader withoutStrategy(final String leftOut) {
+        def list = 'META-INF/services/io.github.joke.percolate.spi.ExpansionStrategy'
+        def filtered = File.createTempFile('strategies', '.txt')
+        filtered.deleteOnExit()
+        filtered.text = Thread.currentThread().contextClassLoader.getResources(list).toList()
+                .collectMany { it.text.readLines() }
+                .findAll { it != leftOut }
+                .join('\n')
+        def path = PercolateCompiler.processorPath([]).URLs
+        new URLClassLoader(path, ClassLoader.platformClassLoader) {
+            @Override
+            Enumeration<URL> getResources(final String name) throws IOException {
+                name == list ? Collections.enumeration([filtered.toURI().toURL()]) : super.getResources(name)
+            }
+        }
+    }
 
     def 'a wrong branch is an error: #problem'() {
         def compilation = compile(METHODS + branches + '@Map(source = "pet", using = "other") Dog map(Pet pet);')
@@ -134,25 +155,33 @@ class SubtypeErrorSpec extends Specification {
         errors(compilation).any { it.contains('call each other without an end') }
     }
 
-    def 'a branch that no strategy uses is an error'() {
+    def 'a branch that no strategy uses is an error: #found'() {
         def sources = TYPES.collect { name, body -> PercolateCompiler.source("m.${name}", 'package m;', body) }
         sources << PercolateCompiler.source(
                 'm.M',
                 'package m;',
                 'import io.github.joke.percolate.*;',
+                'import io.github.joke.percolate.Map;',
                 '@Mapper public interface M {',
                 'default Dog dog(DogDto d) { return new Dog(); }',
-                branch('DogDto', 'Dog') + 'Dog map(DogDto pet);',
+                'default Dog other(Pet p) { return new Dog(); }',
+                branch('DogDto', 'Dog') + '@Map(source = "pet", using = "other") Dog map(Pet pet);',
                 '}')
+        def processor = withoutStrategy(leftOut).loadClass(PercolateProcessor.name).newInstance()
 
         when:
-        def compilation = PercolateCompiler.compileIsolated(
-                ['io.github.joke.percolate.spi.builtins.subtype.SubtypeDispatch'], sources)
+        def compilation = Compiler.javac().withProcessors(processor as Processor).compile(sources)
 
         then:
         0 * _
 
         expect:
-        errors(compilation).any { it.contains('MapSubtype') }
+        compilation.errors().empty == found
+        found || errors(compilation).any { it.contains('no conversion from m.Pet to m.Dog') }
+
+        where:
+        leftOut                                                        | found
+        'none'                                                         | true
+        'io.github.joke.percolate.spi.builtins.subtype.SubtypeDispatch' | false
     }
 }
