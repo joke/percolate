@@ -4,9 +4,8 @@
 
 This spec defines how percolate assembles a target through a **builder** rather than a constructor: the
 rule a builder strategy gives, the gate that decides whether it applies, the four conventions that ship as
-built-in strategies, the codegen those strategies render, and the ranked, priced preference that settles a
-target offering more than one of the shipped assembly forms — an all-args constructor, a builder, or the
-JavaBean setters the `setter-assembly` capability defines.
+built-in strategies, and the codegen those strategies render. The class of a target, and not a
+declaration or an option, decides which form builds it: see the `target-construction` capability.
 
 The governing constraint is that the engine learns nothing. A builder call is a single expression with N
 inputs — structurally identical to a constructor call — so builder support is expressed entirely as one n-ary

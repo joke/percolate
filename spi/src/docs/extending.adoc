@@ -29,12 +29,19 @@ the one that it can answer:
 | `rules(Goal goal, ResolveCtx ctx)`
 | How does the source of the goal become its target? The answer is a `Rule` for each way, or a `Refusal`.
 
+| `shapes(TypeUse target, ResolveCtx ctx)`
+| How is a `target` built from its parts? The answer is a `Shape` for a form of construction, see
+  <<_a_form_of_construction>>.
+
+| `properties(TypeUse parent, ResolveCtx ctx)`
+| Which segments can `reads` answer for a `parent`? An error about an unknown name uses the answer.
+
 | `reads(TypeUse parent, String segment, ResolveCtx ctx)`
 | How is the member `segment` of a `parent` read? The answer is a `Read` for each accessor.
 |===
 
-A `Goal` has a `target()`, a `source()` if the value has one, the `members()` that the author declared for the
-target, and the `options()` of the author's annotations.
+A `Goal` has a `target()`, a `source()` if the value has one, and the `options()` of the author's annotations. It
+does not tell what the author declared for the parts of the target.
 
 A `Rule` has a kind, a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
 before it can generate its code. The strategy writes concrete types, because it knows the source:
@@ -91,6 +98,23 @@ Two principles keep extensions composable:
 * **Offer, then let the engine decide.** A strategy returns each rule that could work. The kinds select the case,
   and the weight selects the cheapest complete plan in it. You do not decide whether your rule "wins". Two rules of
   the same cost are a compile error, also if they come from two strategies. A weight is never negative.
+
+== A form of construction
+
+A `Shape` says how a class is built. It has an order, the properties of the class, and a function that gives the `Rule`
+for the properties that the author supplies. percolate takes the shape with the lowest order of all strategies, so the
+class decides and not the declarations. Two shapes with the same lowest order are an error.
+
+The built-in forms use `Shape.BUILDER` (100), `Shape.RECORD` (200), `Shape.CONSTRUCTOR` (300) and `Shape.SETTERS`
+(400). This strategy builds each class that has a static method `of` with the static factory:
+
+[source,java]
+----
+include::example$extending/StaticFactory.java[tag=strategy,indent=0]
+----
+
+A `Property` is required or optional. An author can name only an optional property in `@Unset`. If a type has your
+form but cannot be built, return `Shape.refused(order, reason)`, and the error gives your reason.
 
 == Containers
 
@@ -269,7 +293,7 @@ A strategy written for the old SPI does not compile. The xref:migration.adoc[mig
 | `Constraint`, `DirectiveSink.constrain` | a `Refusal` from a strategy, or `DirectiveSink.reject`
 | `demand.directive(...)` | `goal.option(key)`, and `Rule.withConsumed` states that the option was used
 | `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
-| `demand.declaredChildren()` | `goal.members()`
+| `demand.declaredChildren()` | nothing: `shapes(...)` states the form, and the `Rule` gets the supplied names
 | `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
 | `ExpansionStrategy.priority()` | the kind and the weight of the rule
 | `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`

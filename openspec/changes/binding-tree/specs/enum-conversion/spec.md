@@ -17,3 +17,17 @@ The processor SHALL report an error for a `@MapEnum` that names an unknown const
 #### Scenario: A method without an enum
 - **WHEN** a method that maps an `Item` to an `Item` declares a `@MapEnum`
 - **THEN** the compilation fails
+
+## MODIFIED Requirements
+
+### Requirement: A strategy converts an enum
+
+An `ExpansionStrategy` SHALL convert an enum to a different enum. No stage of the processor SHALL know enums. For a source that is not an enum, the strategy SHALL give no answer and SHALL NOT throw an exception, so that the error names the conversion that is missing.
+
+#### Scenario: Two enums
+- **WHEN** the source and the target of a goal are different enums
+- **THEN** the strategy offers a rule
+
+#### Scenario: A text for an enum
+- **WHEN** a mapper declares `Status map(String tag)`, and no conversion exists
+- **THEN** the compilation fails with an error at the mapper, and the processor does not throw
