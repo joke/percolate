@@ -59,6 +59,36 @@ class FluxContainerSpec extends Specification {
         found << [Mock(TypeElement), null]
     }
 
+    def 'it reads an array again for each subscriber'() {
+        when:
+        def read = flux.read(CodeBlock.of('a'), TypeUse.nonNull(type), ctx)
+
+        then:
+        1 * ctx.isArray(type) >> true
+        0 * _
+
+        expect:
+        read.get().toString() == 'reactor.core.publisher.Flux.fromArray(a)'
+    }
+
+    def 'it reads what is Iterable, and nothing else: #iterable'() {
+        when:
+        def read = flux.read(CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
+
+        then:
+        1 * ctx.isArray(type) >> false
+        1 * ctx.isAssignableToNamed(type, 'java.lang.Iterable') >> iterable
+        0 * _
+
+        expect:
+        read.map { it.toString() } == expected
+
+        where:
+        iterable | expected
+        true     | Optional.of('reactor.core.publisher.Flux.fromIterable(s)')
+        false    | Optional.empty()
+    }
+
     def 'it takes the elements of #intermediate'() {
         def closed = flux.close(intermediate, CodeBlock.of('e'), TypeUse.nonNull(type), ctx)
 

@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
@@ -27,7 +28,8 @@ import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps each element of a source sequence into the target sequence: the source is opened, each element is converted, and
-// the result is closed into the target. Both sequences are data for this strategy.
+// the result is closed into the target. The target can read the source itself instead. Both sequences are data for this
+// strategy.
 //
 // A target that cannot contain null is refused if its elements can be null.
 //
@@ -53,10 +55,10 @@ public final class SequenceMapping implements ExpansionStrategy {
 
     @VisibleForTesting
     Optional<Answer> answer(final ContainerView from, final ContainerView to, final ResolveCtx ctx) {
-        final var source = (Sequence) from.getContainer();
         final var target = (Sequence) to.getContainer();
-        final var intermediate = source.intermediate();
-        if (target.close(intermediate, CodeBlock.of(""), to.getType(), ctx).isEmpty()) {
+        final var opening = opening(from, target, ctx);
+        if (target.close(opening.getIntermediate(), CodeBlock.of(""), to.getType(), ctx)
+                .isEmpty()) {
             return Optional.empty();
         }
         if (!target.acceptsNullElements() && to.element().isNullable()) {
@@ -66,9 +68,21 @@ public final class SequenceMapping implements ExpansionStrategy {
                 EACH,
                 "each",
                 STEP,
-                codegen(source, target, to.getType(), isSame(from.element(), to.element(), ctx), ctx),
+                codegen(opening, target, to.getType(), isSame(from.element(), to.element(), ctx), ctx),
                 source(from.getType()),
                 each(from.element(), to.element())));
+    }
+
+    // The target reads the source itself if it can, so that it can be read again. Else the source opens itself.
+    @VisibleForTesting
+    Opening opening(final ContainerView from, final Sequence target, final ResolveCtx ctx) {
+        final var type = from.getType();
+        if (target.read(CodeBlock.of(""), type, ctx).isPresent()) {
+            return new Opening(target.intermediate(), operand -> target.read(operand, type, ctx)
+                    .orElseThrow());
+        }
+        final var source = (Sequence) from.getContainer();
+        return new Opening(source.intermediate(), source::open);
     }
 
     @VisibleForTesting
@@ -79,18 +93,20 @@ public final class SequenceMapping implements ExpansionStrategy {
     // Each element that only is passed on needs no call of map.
     @VisibleForTesting
     ScopeCodegen codegen(
-            final Sequence source,
+            final Opening opening,
             final Sequence target,
             final TypeUse targetType,
             final boolean isSame,
             final ResolveCtx ctx) {
-        final UnaryOperator<CodeBlock> closed = elements ->
-                target.close(source.intermediate(), elements, targetType, ctx).orElseThrow();
+        final var open = opening.getOpen();
+        final UnaryOperator<CodeBlock> closed =
+                elements -> target.close(opening.getIntermediate(), elements, targetType, ctx)
+                        .orElseThrow();
         return passingOn(
                 isSame,
-                operand -> closed.apply(source.open(operand)),
+                operand -> closed.apply(open.apply(operand)),
                 (operand, variable, body) ->
-                        closed.apply(CodeBlock.of("$L$Z.map($N -> $L)", source.open(operand), variable, body)));
+                        closed.apply(CodeBlock.of("$L$Z.map($N -> $L)", open.apply(operand), variable, body)));
     }
 
     @VisibleForTesting
@@ -100,5 +116,12 @@ public final class SequenceMapping implements ExpansionStrategy {
                         + " can be null, but this sequence cannot contain null. Remove @Nullable from"
                         + " the element type, and use a conversion whose result is not @Nullable")
                 : Optional.empty();
+    }
+
+    // How the source becomes the intermediate type on which its elements are mapped.
+    @Value
+    static class Opening {
+        String intermediate;
+        UnaryOperator<CodeBlock> open;
     }
 }

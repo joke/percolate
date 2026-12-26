@@ -29,8 +29,8 @@ class ElementNullnessSpec extends Specification {
         where:
         source                         | target                          | member | code
         'Flux<List<@Nullable String>>' | 'Flux<List<@Nullable Integer>>' | CONV   | 's.map(list -> list.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList()))'
-        'List<@Nullable String>'       | 'Flux<Integer>'                 | SAFE   | 'Flux.fromStream(s.stream().map(string -> this.conv(string)))'
-        'List<String>'                 | 'Flux<String>'                  | ''     | 'Flux.fromStream(s.stream())'
+        'List<@Nullable String>'       | 'Flux<Integer>'                 | SAFE   | 'Flux.fromIterable(s).map(string -> this.conv(string))'
+        'List<String>'                 | 'Flux<String>'                  | ''     | 'Flux.fromIterable(s)'
         'Mono<@Nullable Mono<String>>' | 'Mono<String>'                  | ''     | 's.flatMap(mono -> mono)'
     }
 
@@ -83,7 +83,7 @@ class ElementNullnessSpec extends Specification {
         source                | target               | code
         'Flux<Integer>'       | 'Flux<Number>'       | 's.map(integer -> (Number) integer)'
         'Mono<Integer>'       | 'Mono<Number>'       | 's.map(integer -> (Number) integer)'
-        'List<Integer>'       | 'Flux<Number>'       | 'Flux.fromStream(s.stream().map(integer -> (Number) integer))'
+        'List<Integer>'       | 'Flux<Number>'       | 'Flux.fromIterable(s).map(integer -> (Number) integer)'
         'Flux<List<Integer>>' | 'Flux<List<Number>>' | 's.map(list -> list.stream().map(integer -> (Number) integer).collect(Collectors.toList()))'
         'Integer'             | 'Mono<Number>'       | 'Mono.just(s)'
     }

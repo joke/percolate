@@ -88,14 +88,14 @@ class ReactorMatrixSpec extends Specification {
 
         where:
         source              | target                    | argument                             || expected                           | today
-        'List<A>'           | 'Flux<C>'                 | LIST                                 || '[[C1, C2], [C1, C2]]'             | THROWN
-        'List<A>'           | 'Flux<A>'                 | LIST                                 || '[[A1, A2], [A1, A2]]'             | THROWN
-        'Set<A>'            | 'Flux<C>'                 | 'Set.of(new A(1))'                   || '[[C1], [C1]]'                     | THROWN
-        'Set<A>'            | 'Flux<A>'                 | 'Set.of(new A(1))'                   || '[[A1], [A1]]'                     | THROWN
-        'A[]'               | 'Flux<C>'                 | 'new A[] {new A(1)}'                 || '[[C1], [C1]]'                     | THROWN
-        'A[]'               | 'Flux<A>'                 | 'new A[] {new A(1)}'                 || '[[A1], [A1]]'                     | THROWN
-        'List<List<A>>'     | 'Flux<List<C>>'           | 'List.of(List.of(new A(1)))'         || '[[[C1]], [[C1]]]'                 | THROWN
-        '@Nullable List<A>' | '@Nullable Flux<C>'       | 'List.of(new A(1))'                  || '[[C1], [C1]]'                     | THROWN
+        'List<A>'           | 'Flux<C>'                 | LIST                                 || '[[C1, C2], [C1, C2]]'             | null
+        'List<A>'           | 'Flux<A>'                 | LIST                                 || '[[A1, A2], [A1, A2]]'             | null
+        'Set<A>'            | 'Flux<C>'                 | 'Set.of(new A(1))'                   || '[[C1], [C1]]'                     | null
+        'Set<A>'            | 'Flux<A>'                 | 'Set.of(new A(1))'                   || '[[A1], [A1]]'                     | null
+        'A[]'               | 'Flux<C>'                 | 'new A[] {new A(1)}'                 || '[[C1], [C1]]'                     | null
+        'A[]'               | 'Flux<A>'                 | 'new A[] {new A(1)}'                 || '[[A1], [A1]]'                     | null
+        'List<List<A>>'     | 'Flux<List<C>>'           | 'List.of(List.of(new A(1)))'         || '[[[C1]], [[C1]]]'                 | null
+        '@Nullable List<A>' | '@Nullable Flux<C>'       | 'List.of(new A(1))'                  || '[[C1], [C1]]'                     | null
         'A'                 | 'Flux<C>'                 | 'new A(1)'                           || '[[C1], [C1]]'                     | null
         'Stream<A>'         | 'Flux<C>'                 | 'Stream.of(new A(1))'                || THROWN                             | null
 
