@@ -36,7 +36,7 @@ class ExtraMethods {
             final TypeElement builder,
             final Collection<String> methods,
             final ResolveCtx ctx) {
-        final var fields = fields(target, ctx).map(ExtraMethods::fold).collect(toUnmodifiableSet());
+        final var fields = fields(target, ctx).collect(toUnmodifiableSet());
         final var accessors = accessors(target, builder, ctx).collect(toUnmodifiableList());
         final var known = concat(
                         fields.stream(),
@@ -85,10 +85,11 @@ class ExtraMethods {
             final TypeElement type, final TypeElement builder, final ResolveCtx ctx) {
         return ctx.membersOf(type)
                 .filter(member -> ctx.isMethod(member) && !ctx.isStatic(member))
-                .flatMap(member -> Stream.of((ExecutableElement) member))
-                .filter(method -> method.getParameters().isEmpty()
-                        && method.getReturnType().getKind() != VOID)
-                .filter(method -> !ctx.isSameType(ctx.erasure(method.getReturnType()), ctx.erasure(builder.asType())));
+                .flatMap(member -> Stream.of((ExecutableElement) member)
+                        .filter(method -> method.getParameters().isEmpty()
+                                && method.getReturnType().getKind() != VOID)
+                        .filter(method ->
+                                !ctx.isSameType(ctx.erasure(method.getReturnType()), ctx.erasure(builder.asType()))));
     }
 
     @VisibleForTesting

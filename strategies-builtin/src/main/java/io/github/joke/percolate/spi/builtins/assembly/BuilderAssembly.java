@@ -175,9 +175,10 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
             return false;
         }
         final var bound = ctx.erasure(returned);
-        final var declaring = requireNonNull(method.getEnclosingElement());
         return ctx.isAssignable(ctx.erasure(builder.asType()), bound)
-                && ctx.isAssignable(bound, ctx.erasure(declaring.asType()));
+                && Optional.ofNullable(method.getEnclosingElement())
+                        .filter(declaring -> ctx.isAssignable(bound, ctx.erasure(declaring.asType())))
+                        .isPresent();
     }
 
     // member as a non-private, no-argument method named exactly name, else empty.

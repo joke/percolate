@@ -44,7 +44,7 @@ class BuilderAssemblySpec extends Specification {
         property == Optional.of('name')
     }
 
-    def 'a method that returns a different type, which is no self type, is not a setter'() {
+    def 'a method that returns a different type is a setter only if that is its self type'() {
         ExecutableElement method = Mock()
         TypeMirror result = Mock()
         TypeMirror erased = Mock()
@@ -60,12 +60,36 @@ class BuilderAssemblySpec extends Specification {
         1 * ctx.erasure(result) >> erased
         1 * ctx.erasure(builderType) >> builderErased
         1 * ctx.isAssignable(erased, builderErased) >> false
-        1 * builder.returnsSelfType(method, builderElement, ctx) >> false
+        1 * builder.returnsSelfType(method, builderElement, ctx) >> self
         1 * builder._
         0 * _
 
         expect:
-        !returns
+        returns == self
+
+        where:
+        self << [true, false]
+    }
+
+    def 'a method that returns the builder needs no look at type variables'() {
+        ExecutableElement method = Mock()
+        TypeMirror result = Mock()
+        TypeMirror builderType = Mock()
+
+        when:
+        def returns = builder.returnsBuilder(method, builderElement, ctx)
+
+        then:
+        1 * method.returnType >> result
+        1 * builderElement.asType() >> builderType
+        1 * ctx.erasure(result) >> result
+        1 * ctx.erasure(builderType) >> builderType
+        1 * ctx.isAssignable(result, builderType) >> true
+        1 * builder._
+        0 * _
+
+        expect:
+        returns
     }
 
     def 'a type variable stands for the builder if the builder is one and it is bounded by the declaring class'() {
@@ -85,10 +109,10 @@ class BuilderAssemblySpec extends Specification {
         1 * method.returnType >> returned
         1 * ctx.kind(returned) >> TypeKind.TYPEVAR
         1 * ctx.erasure(returned) >> bound
-        1 * method.enclosingElement >> declaring
         1 * builderElement.asType() >> builderType
         1 * ctx.erasure(builderType) >> builderErased
         1 * ctx.isAssignable(builderErased, bound) >> isBuilder
+        (isBuilder ? 1 : 0) * method.enclosingElement >> declaring
         (isBuilder ? 1 : 0) * declaring.asType() >> declaringType
         (isBuilder ? 1 : 0) * ctx.erasure(declaringType) >> declaringErased
         (isBuilder ? 1 : 0) * ctx.isAssignable(bound, declaringErased) >> isBounded
