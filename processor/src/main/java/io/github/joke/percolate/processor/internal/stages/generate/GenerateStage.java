@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.generate.component.ComponentModel;
 import jakarta.inject.Inject;
 import java.util.Optional;
+import javax.annotation.processing.FilerException;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -40,6 +41,14 @@ public final class GenerateStage implements Stage {
                 return;
             }
             assembleMapperType.assemble(ctx, methodBodies, model.get());
+        } catch (final FilerException e) {
+            // Two types have one name: the name of a nested mapper contains '_', which a name can have itself.
+            ctx.report(error(
+                            none(),
+                            "cannot create the class of this mapper: " + e.getMessage()
+                                    + ". The class of a nested mapper Outer.Inner is Outer_InnerImpl. Rename the mapper"
+                                    + " or the other type")
+                    .asPermanent());
         } catch (final Throwable t) {
             ctx.report(
                     error(none(), "code generation failed: " + t.getMessage()).asPermanent());
