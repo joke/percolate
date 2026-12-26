@@ -15,7 +15,7 @@ The same type and an exact pair include the nullness at each depth. A _container
 
 | 0 | the declaration names parts of the target | percolate builds the target from them
 | 1 | source and target have the same type | the value is used, and a `List`, `Set`, `Collection`, `Map` or array is copied
-| 2 | a method takes exactly the source and gives exactly the target | it is called. Two such methods are an ambiguity
+| 2 | a method takes exactly the source and gives exactly the target, see <<Methods for a pair>> | it is called. Two such methods are an ambiguity
 | 3 | the source can be absent | the present value is mapped. An absent value gives `null`, an empty presence or the `defaultValue`, else the mapper does not compile
 | 4 | the target is a supertype of the source | the value is used
 | 5 | a method accepts the source and gives the target, as in Java | the most specific one is called
@@ -28,6 +28,13 @@ The same type and an exact pair include the nullness at each depth. A _container
 A method of the mapper is never a candidate for its own complete source. A method that percolate generates is called
 only for its own pair or for a subtype, and it is never a step of a chain. A built-in conversion from or to a `String`
 is only the first or the last step of a chain.
+
+== Methods for a pair
+
+For a `@Nullable` target, a method that takes exactly the source and gives the target type without `@Nullable` is also a
+method for the pair. So `Integer size(@Nullable String text)` gets the `null` of a `@Nullable String` for a
+`@Nullable Integer`. A method with the result `@Nullable Integer` wins over it. This rule does not apply if source and
+target are the same type apart from `@Nullable`: such a value is used or copied.
 
 == The cases in one mapper
 

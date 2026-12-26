@@ -28,6 +28,8 @@ class StructureMatrixSpec extends Specification {
     private static final String NUMBER_OF = 'default int number(A a) { return a.id; }'
     private static final String SORTED = 'default List<A> sorted(@Nullable List<A> a) { return List.of(); }'
     private static final String SORTED_PRESENT = 'default List<A> sorted(List<A> a) { return List.of(); }'
+    private static final String TEXT_METHOD = 'default String raw(String s) { return "method"; }'
+    private static final String WIDENED = 'default Long wide(Integer i) { return 9L; }'
     private static final String DEEP = 'List.of(List.of(List.of(new A(1))), List.of(List.of(new A(2)), List.of(new A(3))))'
 
     private static final String JOIN_ARRAY = 'default C join(A[] a) { return new C("j" + a.length); }'
@@ -136,6 +138,17 @@ class StructureMatrixSpec extends Specification {
         '@Nullable List<A>'       | '@Nullable List<A>' | SORTED_PRESENT | FLAT                        || '[A1, A2]'                         | null
         'List<A>'                 | '@Nullable List<A>' | SORTED_PRESENT | FLAT                        || '[A1, A2]'                         | null
         '@Nullable A[]'           | '@Nullable A[]'     | ''             | ARRAY                       || '[A1, A2]'                         | null
+
+        // A supertype of the source takes the value itself before a method that only fits.
+        'A'                       | 'Object'            | ''             | ONE                         || 'A1'                               | null
+        'String'                  | 'CharSequence'      | TEXT_METHOD    | '"raw"'                     || 'raw'                              | null
+        'Integer'                 | 'Number'            | WIDENED        | '1'                         || '1'                                | null
+
+        // An absent value gives null for a container that can be null, not an empty container.
+        '@Nullable A'             | '@Nullable List<C>'     | ''         | 'null'                      || 'null'                             | null
+        '@Nullable A'             | '@Nullable Set<C>'      | ''         | 'null'                      || 'null'                             | null
+        '@Nullable A'             | '@Nullable Optional<C>' | ''         | 'null'                      || 'null'                             | null
+        'Optional<A>'             | '@Nullable Stream<C>'   | ''         | 'Optional.empty()'          || 'null'                             | null
 
         difference = today ? ", today ${today}" : ''
     }

@@ -4,7 +4,7 @@
 
 ### Requirement: A default applies after the conversion
 
-If a binding declares a `defaultValue`, percolate SHALL convert a present value as without the default, and SHALL use the default only if the source is absent or if the result of the conversion is `null`. The conversion SHALL NOT be called for an absent source.
+If a binding declares a `defaultValue`, percolate SHALL convert a present value as without the default, and SHALL use the default only if the source is absent or if the result of the conversion is `null`. A method that does not accept `null` SHALL NOT be called for an absent source. A method that accepts `null` and returns a value that is never `null` SHALL NOT be called for an absent source either, because the default would then have no effect. A method with a `@Nullable` parameter and a `@Nullable` result is a method for the pair of the binding and is called.
 
 #### Scenario: A present value with a format
 - **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, the binding declares `format = "dd.MM.yy"` and a default, and the source is 1950-06-07
@@ -13,6 +13,10 @@ If a binding declares a `defaultValue`, percolate SHALL convert a present value 
 #### Scenario: An absent source with a conversion
 - **WHEN** the source is a `@Nullable UUID`, and `String conv(UUID id)` produces the target
 - **THEN** a `null` source gives the default, and `conv` is not called
+
+#### Scenario: A method that accepts null beside a default
+- **WHEN** the source is `@Nullable`, the mapper has `C conv(@Nullable A a)`, and the binding declares a default
+- **THEN** a `null` source gives the default
 
 #### Scenario: A nullable conversion result
 - **WHEN** the conversion method returns `null` for a present value

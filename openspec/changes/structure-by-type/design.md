@@ -31,7 +31,7 @@ flowchart TD
     C0 -->|yes| B[build T from the children]
     C0 -->|no| C1{same type?}
     C1 -->|yes| U[use the value, or copy a container]
-    C1 -->|no| C2{own method for exactly this pair?}
+    C1 -->|no| C2{own method for this pair?}
     C2 -->|yes| M[call it]
     C2 -->|no| C3{can S be absent?}
     C3 -->|yes| A[convert the present value; T accepts absence, or a default applies]
@@ -48,7 +48,7 @@ flowchart TD
     C8 -->|no| K[the cheapest chain of conversions]
 ```
 
-"Same type" and "exactly" include the nullness at each depth. "Container" is a sequence or a presence type (`Optional`, `Mono`). A value that can be absent is a `@Nullable` value or a presence type.
+"Same type" and "exactly" include the nullness at each depth. A method for a pair takes exactly the source type and returns exactly the target type. For a `@Nullable` target, a method with exactly this parameter whose result is only different because it is never `null` is also a method for the pair; a method with the exact result wins over it, and two methods of the same rank are an ambiguity. This does not apply if source and target without `@Nullable` are the same type, so a method for equal types never replaces the use or the copy. "Container" is a sequence or a presence type (`Optional`, `Mono`). A value that can be absent is a `@Nullable` value or a presence type.
 
 Two methods for exactly the same pair are an ambiguity, also if percolate generates one of them. Today the cost hides this in some places: a `@Nullable` method selects the default method, and a list method with the same methods reports the ambiguity.
 
@@ -66,9 +66,17 @@ The question from 2026-12-23 was if the engine can know nullness. The answer of 
 
 The author writes the body of a `default` method. Percolate writes the body of an abstract one, so only calls of abstract methods can form a cycle.
 
-An abstract method is a candidate only in the cases 2 and 5, and in case 5 only by subtypes, never by boxing or widening of a primitive. An abstract method is never a step of a chain in case 9. A goal then only becomes smaller (an element, a present value) or more general, so two methods cannot call each other with the complete source. We concluded this and did not prove it. The check for a cycle thus stays as a protection.
+An abstract method is a candidate only in the cases 2 and 5, and in case 5 only by subtypes, never by boxing or widening of a primitive. An abstract method is never a step of a chain in case 9.
 
-A separate algorithm that selects over all methods, as the review proposed, is then not necessary.
+These restrictions do not exclude a cycle: `@Nullable C f(A a)` and `@Nullable C g(@Nullable A a)` call each other (`g` passes the present value to `f`, and `f` fits `g`). The check for a cycle is thus necessary, and it is sufficient:
+
+1. Each goal keeps the method that it belongs to (the caller), unless its source is a part of the source of the parent: an element of a sequence, or the value of a read. No other goal drops it.
+2. A call in a goal with a caller is either refused (the method itself, or an abstract method with the same types) or an edge in the graph of the check, which refuses each cycle.
+3. A call in a goal without a caller passes a part of the input of the method. A recursion without an end would need infinitely many such calls, each with a smaller part of one value. A finite value without a cycle of references has no such chain.
+
+The argument assumes that an accessor gives a part of its object. An accessor of the author that makes a new, larger value, or data with a cycle of references, can still recurse.
+
+A separate algorithm that selects over all methods, as the review proposed, is not necessary.
 
 ### D5. Defaults
 
@@ -117,7 +125,12 @@ Each decision follows rule A of D1. None of them adds a case or changes the orde
 | Text default | The text of a `defaultValue` is converted inside `orElseGet` or `requireNonNullElseGet`, so it is computed only if the value is absent. |
 | Flux target | `reactor-blocking` offers no rule for a `Flux` target. |
 | Processor path | `reactor` names `Flux` and `Mono` by name, so the processor path needs no `reactor-core`. |
-| A nullable value for a method that accepts `null` | With a `@Nullable` target, `null` stays `null` and `conv(@Nullable String)` is not called with it (case 3 is before case 5, and an exact pair includes the nullness). With a non-null wrapper target the mapping is refused. This changes a result without an error and was not named in the proposal. The migration page names it. |
+| A method that accepts `null`, for a `@Nullable` target | Decided by the author on 2026-12-26: `T conv(@Nullable S)` is a method for the pair of `@Nullable S` and `@Nullable T` (case 2), so it is called with `null`. Before this decision `null` stayed `null`, and the method was ignored without an error. `T conv(S)` does not accept `null`, so `null` stays `null`. |
+| The same rule for other sources | It applies to each source type: for `Optional<A>` into `@Nullable C`, `C conv(Optional<A>)` is called also for an empty `Optional`. A `@Nullable` method beside a non-null method with the same parameter calls it, with the options of that method, for example its default. |
+| A method that accepts `null`, beside a default | The argument of a default is no `@Nullable` target of the author: a method with a non-null result is not called with an absent value, because the default would have no effect. The goal states that it feeds a default (`GoalKey.defaulted`). |
+| A method that accepts `null`, for a container target | With a target such as `Optional<C>` or a non-null `List<C>`, case 2 does not apply to `C conv(@Nullable A)`: an `Optional` stays empty for `null`, and a `List` is refused. |
+| Equal types that can be `null` | A `@Nullable` list or array of equal types is copied if it is present. No method is called, also not for its present value. |
+| Content of a wrapper in a lambda | The compiler gives no expected type to it, so a value of a subtype is cast to the element type of the target. |
 | SPI that lost its last caller | `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` are removed. |
 | Passing values on | The test "the body only reads its variable" is inside the named constructor `ScopeCodegen.passingOn`, because each element mapping and each presence mapping uses it. |
 | The units of the selection | `Structure` takes the order of the cases. `DeclaredCase` (case 0 and a goal without a source), `ChainCase` (case 9), `MethodFit` (cases 2 and 5), `TypeShapes` and `Offers` answer its questions. |
@@ -125,8 +138,10 @@ Each decision follows rule A of D1. None of them adds a case or changes the orde
 ### Consequences for errors
 
 - A built-in mapping cannot reach the depth ceiling any more. Only a strategy of a third party can.
-- A cycle of methods can only come from declared members that take the whole input.
+- A cycle of methods comes from calls that pass the complete input: declared members that take it, or a present value that goes back to a method for the same type without `@Nullable`.
 - "percolate cannot map these sequences element by element" is a fallback, so the reason of a strategy wins.
+
+Two methods for one present value can differ with and without a default: `conv(@Nullable A)` is the method for the pair of `@Nullable A`, but the present value below a default is an `A`, for which `c(A)` wins.
 
 ## The integration tests that changed (task 5.1)
 
