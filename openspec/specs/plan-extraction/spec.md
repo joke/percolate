@@ -36,14 +36,14 @@ The cost of a rule SHALL be its own cost and the sum of the costs of its premise
 
 ### Requirement: A total rule wins over a partial rule
 
-Totality SHALL be the most significant component of the `Cost` vector. A rule whose subtree contains fewer partial rules SHALL win, independent of weight. A partial rule can throw for a valid input, and percolate selected this risk, for example a blocking read. A conversion that the author declared, for example with a `format`, SHALL NOT be partial. The count SHALL include premises and lambda contents. A rule that handles `null` or an empty `Optional` SHALL NOT be partial.
+Totality SHALL be the most significant component of the `Cost` vector. A rule whose subtree contains fewer partial rules SHALL win, independent of weight. A partial rule can throw for a valid input, and the author of its strategy selected this risk; no built-in strategy has a partial rule. A conversion that the author declared, for example with a `format`, SHALL NOT be partial. The count SHALL include premises and lambda contents. A rule that handles `null` or an empty `Optional` SHALL NOT be partial.
 
 #### Scenario: A total rule beats a lighter partial one
 - **WHEN** a goal has a total rule and a partial rule with a lower weight
 - **THEN** extraction selects the total rule
 
 #### Scenario: A partial rule is the only rule
-- **WHEN** a `T` target is fed from a `Mono<T>` source and only a blocking read exists
+- **WHEN** a goal has one rule, which a strategy of a third party marks as partial
 - **THEN** extraction selects the partial rule
 
 ### Requirement: Equal costs of two rules are an ambiguity

@@ -40,13 +40,13 @@ The split between the two phases SHALL be internal to `GenerateStage`. The inter
 For every `@Mapper`-annotated interface (or abstract class) `<Name>` for which `GenerateStage` emits code, the generated `JavaFile` SHALL contain a single top-level type with the following shape:
 
 - **Package**: the same package as the `@Mapper`-annotated type.
-- **Class name**: `<Name>Impl` where `<Name>` is the simple name of the `@Mapper`-annotated type.
+- **Class name**: `<Name>Impl` where `<Name>` is the simple name of the `@Mapper`-annotated type. For a nested type, `<Name>` contains the simple names of its outer types, separated by `_`.
 - **Visibility**: `public`.
 - **Modifier**: `final` **iff** the `-Apercolate.classes.final` compiler option is `true`; absent by default. (Default changed: previously the class was unconditionally `final`.)
 - **Annotations**: `@javax.annotation.processing.Generated("io.github.joke.percolate")`, followed by the class annotations of the selected component model (see the `component-models` capability). With the `default` model, `@Generated` is the only annotation.
 - **Supertype clause**: `implements <Name>` (or `extends <Name>` if the `@Mapper` is an abstract class — slice-1 fixtures use interfaces).
 - **Constructor**: a mapper without used types has exactly one `public` constructor, with an empty parameter list and an empty body. A mapper with used types has one `public` constructor with one parameter for each used type, in the order of `uses`, that assigns each parameter to its field. With the `default` component model, such a mapper also has a `public` constructor without parameters (see the `component-models` capability). A constructor carries the constructor annotations of the selected component model, and no other annotation. Its parameters are `final` iff `-Apercolate.parameters.final` is `true`.
-- **Methods**: one `@Override`-annotated `public` method per abstract method discovered in the source `<Name>`, with the same signature (return type, parameter types and names) as the abstract method, additionally `final` iff `-Apercolate.methods.final` is `true`, and with each parameter additionally `final` iff `-Apercolate.parameters.final` is `true`.
+- **Methods**: one `@Override`-annotated `public` method per abstract method discovered in the source `<Name>`, with the same signature (return type, parameter types and names, and varargs) as the abstract method, additionally `final` iff `-Apercolate.methods.final` is `true`, and with each parameter additionally `final` iff `-Apercolate.parameters.final` is `true`.
 
 The class SHALL declare no nested types. It SHALL declare one `private final` instance field for each used type, and no other instance field. It MAY declare `private static final` fields **only** as strategy-requested hoisted members (see the member-hoisting requirement). The name of a used-type field SHALL NOT conflict with the name of a hoisted member. A mapper without used types whose strategies request no members SHALL declare no fields. Imports SHALL be managed by JavaPoet — no fully-qualified class references SHALL appear in the rendered source for any type that can be imported.
 
@@ -105,6 +105,19 @@ The class SHALL declare no nested types. It SHALL declare one `private final` in
 - **WHEN** a mapper uses `a.CustomerMapper` and `b.CustomerMapper`
 - **THEN** the two fields have different names, and the generated class compiles
 
+#### Scenario: Two nested mappers with one name
+
+- **WHEN** `O1.In` and `O2.In` are `@Mapper` types of one package
+- **THEN** the types `O1_InImpl` and `O2_InImpl` are generated
+
+#### Scenario: A class name that is taken
+- **WHEN** a nested mapper `Outer.Inner` and a type `Outer_InnerImpl` are in one package
+- **THEN** the compilation fails, and the error states how the name of the class is made
+
+#### Scenario: Varargs
+- **WHEN** a mapper declares `List<String> map(String... a)`
+- **THEN** the generated method has the parameter `String... a`
+
 ### Requirement: Strategy-requested class members are hoisted and deduplicated
 
 When operations in the extracted plan declare member requests (see the `expansion-strategy-spi` capability), `GenerateStage` SHALL collect them during the same recursive plan walk that gathers hoisted locals, **deduplicate** them by their content dedup key across all method bodies of the generated type, allocate a unique class-scope name per distinct member (via a class-scoped `NameAllocator`, the sibling of the method-scoped local allocator), and emit each distinct member once on the generated type.
@@ -140,51 +153,6 @@ Each requesting rule's codegen SHALL reference the member by its allocated name 
 - **WHEN** two mapper methods both assemble the same target from the same declared children
 - **THEN** the generated type declares exactly one helper method
 - **AND** both method bodies call it
-
-### Requirement: Generated member modifiers are configurable
-
-The generate stage SHALL render the modifiers of every strategy-requested class member according to two independent compile-time processor options, both advertised by `getSupportedOptions()`:
-
-- `percolate.helpers.visibility` — the member's access modifier. Accepted values are `private` (the default), `package`, `protected` and `public`. The value `package` emits no access modifier.
-- `percolate.helpers.static` — when `true` (the default), each member is declared `static`.
-
-The two options SHALL compose and SHALL apply to both member kinds. A requested **field** SHALL additionally always be `final`, which is not configurable, because a mutable shared field would change behaviour rather than style.
-
-The defaults SHALL reproduce the previous unconditional `private static final` field exactly, so no existing generated output changes.
-
-An unrecognised visibility value SHALL degrade to `private` rather than fail the round, matching how every other value-typed option degrades.
-
-Neither option SHALL change **which** members are emitted, their dedup identity, their order, or their allocated names — only the modifiers. The style SHALL be invisible to strategies: a strategy declares a member request and references the member by dedup key, and cannot observe the modifiers the stage applied.
-
-#### Scenario: Default style reproduces the previous output
-- **WHEN** neither option is set
-- **THEN** a requested field renders as `private static final DateTimeFormatter <name> = …;`
-- **AND** a requested method renders as `private static <returnType> <name>(…)`
-
-#### Scenario: Visibility is configurable
-- **WHEN** `percolate.helpers.visibility=protected` is set
-- **THEN** a requested method renders as `protected static <returnType> <name>(…)`
-
-#### Scenario: Package visibility emits no access modifier
-- **WHEN** `percolate.helpers.visibility=package` is set
-- **THEN** a requested method declares no access modifier
-
-#### Scenario: static is configurable
-- **WHEN** `percolate.helpers.static=false` is set
-- **THEN** a requested method renders without `static`
-- **AND** a requested field renders as `private final …`
-
-#### Scenario: The two options compose
-- **WHEN** `percolate.helpers.visibility=public` and `percolate.helpers.static=false` are both set
-- **THEN** a requested method renders as `public <returnType> <name>(…)`
-
-#### Scenario: An unrecognised visibility degrades to private
-- **WHEN** `percolate.helpers.visibility=wombat` is set
-- **THEN** the member renders `private` and the round succeeds
-
-#### Scenario: The style does not change member selection
-- **WHEN** the same mapper is generated under differing values of both options
-- **THEN** the emitted members, their count, their dedup identity and their allocated names are the same in every case
 
 ### Requirement: @Generated annotation
 
@@ -607,3 +575,48 @@ output for a `NULLABLE → NON_NULL` crossing is the coalescing form of a declar
 - **WHEN** a nullable source feeds a non-null premise and the binding declares a default
 - **THEN** the rendered expression is produced by the codegen of the `[coalesce]` rule, not by
   generator-side wrapping
+
+### Requirement: The modifiers of generated members are options
+
+The generate stage SHALL render the modifiers of every strategy-requested class member according to two independent compile-time processor options, both advertised by `getSupportedOptions()`:
+
+- `percolate.helpers.visibility` — the member's access modifier. Accepted values are `private` (the default), `package`, `protected` and `public`. The value `package` emits no access modifier.
+- `percolate.helpers.static` — when `true` (the default), each member is declared `static`.
+
+The two options SHALL compose and SHALL apply to both member kinds. A requested **field** SHALL additionally always be `final`, which is not configurable, because a mutable shared field would change behaviour rather than style.
+
+The defaults SHALL reproduce the previous unconditional `private static final` field exactly, so no existing generated output changes.
+
+An unknown value SHALL be an error, as for each other option with a fixed list of values.
+
+Neither option SHALL change **which** members are emitted, their dedup identity, their order, or their allocated names — only the modifiers. The style SHALL be invisible to strategies: a strategy declares a member request and references the member by dedup key, and cannot observe the modifiers the stage applied.
+
+#### Scenario: Default style reproduces the previous output
+- **WHEN** neither option is set
+- **THEN** a requested field renders as `private static final DateTimeFormatter <name> = …;`
+- **AND** a requested method renders as `private static <returnType> <name>(…)`
+
+#### Scenario: Visibility is configurable
+- **WHEN** `percolate.helpers.visibility=protected` is set
+- **THEN** a requested method renders as `protected static <returnType> <name>(…)`
+
+#### Scenario: Package visibility emits no access modifier
+- **WHEN** `percolate.helpers.visibility=package` is set
+- **THEN** a requested method declares no access modifier
+
+#### Scenario: static is configurable
+- **WHEN** `percolate.helpers.static=false` is set
+- **THEN** a requested method renders without `static`
+- **AND** a requested field renders as `private final …`
+
+#### Scenario: The two options compose
+- **WHEN** `percolate.helpers.visibility=public` and `percolate.helpers.static=false` are both set
+- **THEN** a requested method renders as `public <returnType> <name>(…)`
+
+#### Scenario: An unknown visibility is an error
+- **WHEN** `-Apercolate.helpers.visibility=wombat` is set
+- **THEN** the compilation fails, and the error names the option, the value and the permitted values
+
+#### Scenario: The style does not change member selection
+- **WHEN** the same mapper is generated under differing values of both options
+- **THEN** the emitted members, their count, their dedup identity and their allocated names are the same in every case
