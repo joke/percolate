@@ -164,6 +164,14 @@ class MapAllMatrixSpec extends Specification {
         run([mapper(method), animal, dog, pet], 'new Dog()') == REFUSED
     }
 
+    def 'the one parameter that is not ambient is the source'() {
+        def human = 'public record Human(String name) {}'
+        def method = '@MapAll Human map(Person person, @Ambient java.util.Locale locale);'
+
+        expect:
+        run([mapper(method), PERSON, human], 'new Person(), java.util.Locale.ROOT') == 'Human[name=ann]'
+    }
+
     def 'a property that is new #where gives #expected'() {
         def person = "public class Person { public String getName() { return \"ann\"; } ${inSource} }"
         def second = "public class Extra { ${inSecond} }"

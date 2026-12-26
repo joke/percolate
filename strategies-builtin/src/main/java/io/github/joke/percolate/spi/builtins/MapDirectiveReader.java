@@ -22,6 +22,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.DirectiveInput.scalar;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.entriesOf;
+import static io.github.joke.percolate.spi.builtins.AnnotationEntries.pathOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMembers;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -144,13 +145,6 @@ public final class MapDirectiveReader implements DirectiveReader {
         return concat(targetPath.stream(), Stream.of(ARGUMENT)).collect(toUnmodifiableList());
     }
 
-    // The path that member declares, or the empty path if the author did not write it.
-    @VisibleForTesting
-    List<String> pathOf(final java.util.Map<String, AnnotationValue> written, final String member) {
-        final var value = written.get(member);
-        return value == null ? List.of() : splitDotted(value.getValue().toString());
-    }
-
     // Enforces @Map's own shape rules, refusing the target path outright when violated.
     @VisibleForTesting
     boolean declinesShape(
@@ -251,13 +245,5 @@ public final class MapDirectiveReader implements DirectiveReader {
             final String key,
             final AnnotationValue value) {
         return scalar(key, value.getValue().toString(), Subjects.of(method, mirror, value));
-    }
-
-    @VisibleForTesting
-    List<String> splitDotted(final String path) {
-        if (path.isEmpty()) {
-            return List.of();
-        }
-        return List.of(path.split("\\.", -1));
     }
 }

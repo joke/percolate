@@ -77,7 +77,7 @@ class MapAllErrorSpec extends Specification {
         texts(errors).first().contains('more than one @MapAll supplies \'id\'')
     }
 
-    def 'a property that only one source has, and no target, is no duplicate'() {
+    def 'a property that both sources have, and the target does not, is no duplicate'() {
         expect:
         compile(['public record Human(String city, String name) {}'],
                 ['@MapAll(source = "customer")', '@MapAll(source = "address")'],
@@ -156,6 +156,116 @@ class MapAllErrorSpec extends Specification {
                 ['public record Human(String name, Place address) {}', 'public record Place(String id, String city) {}'] |
                 [ALL, '@Map(target = "address.city", source = "person.name")'] |
                 'Human map(Person person);' | 1 | 'nothing sets \'address.id\' of Place'
+    }
+
+    def 'a wrong declaration that is written two times is one error: #problem'() {
+        def errors = compile(['public record Human(String name) {}'], [declaration, declaration], method)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains(problem)
+
+        where:
+        declaration                        | method                                  | problem
+        '@MapAll(source = "persn")'        | 'Human map(Person person);'             | 'the source \'persn\' does not exist'
+        '@MapAll'                          | 'Human map(Person a, Person b);'        | '@MapAll needs a source'
+        '@MapAll(source = "person.past")'  | 'Human map(Person person);'             | 'converts one element'
+    }
+
+    def 'a repeated mapping without an equal name is one error'() {
+        def errors = compile(['public class Human {}'], ['@MapAll', ALL], 'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('is declared two times')
+    }
+
+    def 'a wrong declaration below #name is not also a mapping without an effect'() {
+        def errors = compile(['public record Human(Place address) {}', 'public record Place(String city) {}'],
+                annotations, 'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains(problem)
+
+        where:
+        name | annotations | problem
+        'a nested target, from a @Map' | [ALL, '@Map(target = "address.cty", source = "person.name")'] |
+                'the target \'address.cty\' does not exist'
+        'a nested target, from a @MapAll' | [ALL, '@MapAll(target = "address.cty", source = "person.home")'] |
+                'the target \'address.cty\' does not exist'
+        'a property that takes a @MapAll' | [ALL, '@MapAll(target = "address.city", source = "person.home")'] |
+                'String has no property without a declaration'
+    }
+
+    def 'an unset property that cannot be left out is one error'() {
+        def errors = compile(['public record Human(String name) {}'], [ALL, '@Unset("name")'],
+                'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('@Unset names \'name\'')
+    }
+
+    def 'a getter that the generated class cannot call is named: #name'() {
+        def types = ['public class Secret { private String getName() { return ""; } ' + rest + ' }', human]
+        def errors = compile(types, annotations, "Human map(${parameters});")
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains("cannot read 'secret.name': getName() of m.Secret is not accessible")
+        !texts(errors).first().contains('has no property with the name')
+
+        where:
+        name | rest | human | annotations | parameters
+        'the only property' | '' | 'public record Human(String name) {}' | ['@MapAll'] | 'Secret secret'
+        'one of two properties' | 'public int getAge() { return 1; }' |
+                'public record Human(String name, int age) {}' | ['@MapAll'] | 'Secret secret'
+        'a second source supplies it' | '' | 'public record Human(String name) {}' |
+                ['@MapAll(source = "secret")', '@MapAll(source = "person")'] | 'Secret secret, Person person'
+    }
+
+    def 'each sentence of the proposals is separate, and stands one time'() {
+        def errors = compile(['public record Human(String username, String uSerName) {}'], [ALL],
+                'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        !texts(errors).first().contains('?.')
+        texts(errors).first().count('Did you mean \'person.userName\'?') == 1
+    }
+
+    def 'a sealed source with all branches is refused because no value reaches the @MapAll'() {
+        def errors = compile(['public sealed interface Animal permits Dog { String getName(); }',
+                              'public final class Dog implements Animal { public String getName() { return ""; } }',
+                              'public record Pet(String name) {}'],
+                ['@MapSubtype(source = Dog.class, target = Pet.class)', ALL.replace('person', 'animal')],
+                'Pet map(Animal animal); @Map(target = "name", constant = "d") Pet dog(Dog dog);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('no value reaches the declared parts of the target')
+    }
+
+    def 'a nested object with a type of equal property names still needs a conversion'() {
+        def errors = compile(['public record Human(Place address) {}',
+                              'public record Place(String id, String city, String version) {}'],
+                [ALL], 'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('no conversion from m.Address to m.Place')
+    }
+
+    def 'a @MapAll on a part that is no property is an error: #target'() {
+        def errors = compile(['public record Human(String name) {}'],
+                [ALL, "@MapAll(target = \"${target}\", source = \"person\")"], 'Human map(Person person);')
+
+        expect:
+        texts(errors).any { it.contains("the target '${target}' is not a property") }
+
+        where:
+        target << ['<argument>', 'name.<argument>']
     }
 
     def 'a mapping of all equal names on a method with a body is one error'() {

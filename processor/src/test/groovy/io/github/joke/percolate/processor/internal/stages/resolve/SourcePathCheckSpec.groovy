@@ -149,6 +149,18 @@ class SourcePathCheckSpec extends Specification {
         text == "the source 'person.name' cannot be read: getName() is not accessible"
     }
 
+    def 'the reason for a hidden segment is asked for one type and segment'() {
+        when:
+        def reason = check.hiddenReason(type('Person'), 'name', ctx)
+
+        then:
+        1 * hidden.reason(ctx) { it != null } >> Optional.of('it is private')
+        0 * _
+
+        expect:
+        reason == Optional.of('it is private')
+    }
+
     def 'the question for a hidden segment is whether a read finds it'() {
         def parent = type('Person')
         ResolveCtx revealed = Mock()
@@ -165,6 +177,24 @@ class SourcePathCheckSpec extends Specification {
 
         expect:
         answer
+    }
+
+    def 'no read of the segment answers the question for a hidden segment with no'() {
+        def parent = type('Person')
+        ResolveCtx revealed = Mock()
+        def questions = []
+
+        when:
+        check.hiddenReason(parent, 'name', ctx)
+        def answer = questions.first().test(revealed)
+
+        then:
+        1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
+        1 * reads.reads(parent, 'name', revealed) >> Stream.empty()
+        0 * _
+
+        expect:
+        !answer
     }
 
     def 'the types at the end of a path are those of each read on the way'() {

@@ -95,11 +95,16 @@ public class SourcePathCheck {
     @VisibleForTesting
     String unknown(final List<String> path, final TypeUse parent, final int index, final ResolveCtx ctx) {
         final var segment = path.get(index);
-        return hidden.reason(
-                        ctx,
-                        shown -> reads.reads(parent, segment, shown).findAny().isPresent())
+        return hiddenReason(parent, segment, ctx)
                 .map(reason -> SOURCE + join(".", path) + "' cannot be read: " + reason)
                 .orElseGet(() -> missing(path, parent, index, ctx));
+    }
+
+    // Why the segment would exist if the generated code could use each member, or empty if it would not.
+    @VisibleForTesting
+    Optional<String> hiddenReason(final TypeUse parent, final String segment, final ResolveCtx ctx) {
+        return hidden.reason(
+                ctx, shown -> reads.reads(parent, segment, shown).findAny().isPresent());
     }
 
     @VisibleForTesting
