@@ -37,19 +37,19 @@ class ProcessorPathSpec extends Specification {
         runner.run([qualified(mapper)], 'map', qualified(argument)) == expected
 
         where:
-        source                  | target                  | argument                 || expected
-        'List<String>'          | 'Flux<String>'          | 'List.of("a")'           || '[a]'
-        'List<Integer>'         | 'Flux<String>'          | 'List.of(1)'             || '[t1]'
-        'Integer[]'             | 'Flux<String>'          | 'new Integer[] {1}'      || '[t1]'
-        'Stream<String>'        | 'Flux<String>'          | 'Stream.of("a")'         || '[a]'
-        'String'                | 'Flux<String>'          | '"a"'                    || '[a]'
-        'String'                | 'Mono<String>'          | '"a"'                    || 'Mono[a]'
-        '@Nullable String'      | 'Mono<String>'          | 'null'                   || 'Mono.empty'
-        'Optional<Integer>'     | 'Mono<String>'          | 'Optional.of(1)'         || 'Mono[t1]'
-        'Flux<Integer>'         | 'Flux<String>'          | 'Flux.just(1)'           || '[t1]'
-        'Flux<Integer>'         | 'Mono<Set<String>>'     | 'Flux.just(1)'           || 'Mono[[t1]]'
-        'Mono<Integer>'         | 'Mono<String>'          | 'Mono.just(1)'           || 'Mono[t1]'
-        'Mono<Integer>'         | 'Mono<Optional<String>>'| 'Mono.empty()'           || 'Mono[Optional.empty]'
+        source                  | target                  | argument                 |  expected
+        'List<String>'          | 'Flux<String>'          | 'List.of("a")'           |  '[a]'
+        'List<Integer>'         | 'Flux<String>'          | 'List.of(1)'             |  '[t1]'
+        'Integer[]'             | 'Flux<String>'          | 'new Integer[] {1}'      |  '[t1]'
+        'Stream<String>'        | 'Flux<String>'          | 'Stream.of("a")'         |  '[a]'
+        'String'                | 'Flux<String>'          | '"a"'                    |  '[a]'
+        'String'                | 'Mono<String>'          | '"a"'                    |  'Mono[a]'
+        '@Nullable String'      | 'Mono<String>'          | 'null'                   |  'Mono.empty'
+        'Optional<Integer>'     | 'Mono<String>'          | 'Optional.of(1)'         |  'Mono[t1]'
+        'Flux<Integer>'         | 'Flux<String>'          | 'Flux.just(1)'           |  '[t1]'
+        'Flux<Integer>'         | 'Mono<Set<String>>'     | 'Flux.just(1)'           |  'Mono[[t1]]'
+        'Mono<Integer>'         | 'Mono<String>'          | 'Mono.just(1)'           |  'Mono[t1]'
+        'Mono<Integer>'         | 'Mono<Optional<String>>'| 'Mono.empty()'           |  'Mono[Optional.empty]'
     }
 
     private static String qualified(String text) {
