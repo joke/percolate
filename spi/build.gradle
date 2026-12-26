@@ -46,10 +46,6 @@ dependencies {
     testAnnotationProcessor 'io.github.joke.jspecify:processor'
     testAnnotationProcessor project(':percolate')
     testAnnotationProcessor project(':reactor')
-    // reactor-core is compileOnly in :reactor (a peer dependency, not redistributed) - the
-    // annotation processor classpath needs its own copy to load reactor's Flux/Mono-referencing
-    // SPI classes during processing, separately from testImplementation below.
-    testAnnotationProcessor 'io.projectreactor:reactor-core'
     testImplementation 'io.projectreactor:reactor-core'
 
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.test
 
+import com.google.testing.compile.Compilation
 import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
 
@@ -43,6 +44,17 @@ class MapperRunner {
 
     private static final String PROCESSOR_DIAGNOSTIC = 'compiler.err.proc.messager'
 
+    private final Closure<Compilation> compiler
+
+    MapperRunner() {
+        this({ List<JavaFileObject> sources -> PercolateCompiler.compileAll(sources) })
+    }
+
+    /** A runner that compiles the mapper with {@code compiler}. */
+    MapperRunner(Closure<Compilation> compiler) {
+        this.compiler = compiler
+    }
+
     String run(List<String> declarations, String method, String arguments) {
         def others = declarations.collect { packageOf(it) }.findAll { it != 'm' }.unique()
         def imports = others.collect { "import ${it}.*;\n" }.join()
@@ -70,7 +82,7 @@ class MapperRunner {
     String outcome(List<JavaFileObject> sources, String mapper, String method) {
         def compilation
         try {
-            compilation = PercolateCompiler.compileAll(sources)
+            compilation = compiler(sources)
         } catch (RuntimeException | StackOverflowError ignored) {
             return CRASH
         }
