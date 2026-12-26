@@ -1,5 +1,15 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
+import io.github.joke.percolate.Ambient
+import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.TypeUse
+
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeVisitor
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.lib.javapoet.TypeName
@@ -14,6 +24,7 @@ import spock.lang.Tag
 
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
+import java.util.stream.Stream
 
 /**
  * {@link WidenPrimitive} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
@@ -192,16 +203,15 @@ class WidenPrimitiveSpec extends Specification {
         specs.empty
     }
 
-    def 'wideningStep carries the from-primitive as its input, weighted STEP, labeled with the glyph arrow'() {
+    def 'wideningStep consumes the from-primitive, weighted STEP, labeled with the glyph arrow'() {
         TypeMirror longType = Mock()
         TypeMirror intType = Mock()
 
         when:
-        def step = widenPrimitive.wideningStep(TypeKind.INT, longType, ctx)
-        def rendered = step.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString()
+        def rule = widenPrimitive.wideningStep(intType, longType)
+        def rendered = rule.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString()
 
         then:
-        1 * ctx.primitiveType(TypeKind.INT) >> intType
         1 * intType.kind
         1 * intType.toString() >> 'int'
         1 * longType.kind
@@ -210,44 +220,106 @@ class WidenPrimitiveSpec extends Specification {
         0 * _
 
         expect:
-        step.inputType.is(intType)
-        step.weight == Weights.STEP
-        step.label == 'int→long'
+        rule.premises[0].type.type.is(intType)
+        rule.weight == Weights.STEP
+        rule.label == 'int→long'
         rendered == '(long) n'
     }
 
-    def 'conversions dispatches a narrower-eligible target to one step per narrower kind'() {
+    def 'a narrower primitive that no method gives is not widened from a text that has no parse'() {
+        TypeMirror string = Mock()
         TypeMirror shortType = Mock()
         TypeMirror byteType = Mock()
+        TextForm first = Mock()
+        TextForm second = Mock()
+        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
 
         when:
-        def steps = widenPrimitive.conversions(shortType, ctx).toList()
+        def rules = widenPrimitive.rules(goal, ctx).toList()
 
         then:
         1 * ctx.kind(shortType) >> TypeKind.SHORT
         1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * byteType.kind
-        1 * byteType.toString() >> 'byte'
-        1 * shortType.kind >> TypeKind.SHORT
-        1 * shortType.toString() >> 'short'
+        1 * ctx.isType(string, 'java.lang.String') >> true
+        2 * ctx.callableMethods() >> null
+        1 * ctx.textFormsOf(shortType) >> [first, second]
         0 * _
 
         expect:
-        steps.size() == 1
+        rules.empty
     }
 
-    def 'conversions dispatches a target with no widening lattice entry to an empty stream'() {
+    def 'a widening stays if the source is no text or the target is parsed: text #text'() {
+        TypeMirror source = Mock()
+        TypeMirror shortType = Mock()
         TypeMirror byteType = Mock()
+        TextForm form = Mock()
+        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(source))
 
         when:
-        def steps = widenPrimitive.conversions(byteType, ctx).toList()
+        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
 
         then:
-        1 * ctx.kind(byteType) >> TypeKind.BYTE
+        1 * ctx.isType(source, 'java.lang.String') >> text
+        (text ? 2 : 0) * ctx.callableMethods() >> null
+        (text ? 1 : 0) * ctx.textFormsOf(shortType) >> [form]
         0 * _
 
         expect:
-        steps.empty
+        !replaces
+
+        where:
+        text << [true, false]
+    }
+
+    def 'a method of the author for the pair replaces no parse with a narrower one'() {
+        TypeMirror string = Mock()
+        TypeMirror shortType = Mock()
+        TypeMirror byteType = Mock()
+        CallableMethods methods = Mock()
+        ExecutableElement element = Mock()
+        VariableElement parameter = Mock()
+        def method = new ResolvedMethod(element, shortType, [string], [])
+        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
+
+        when:
+        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
+
+        then:
+        1 * ctx.isType(string, 'java.lang.String') >> true
+        2 * ctx.callableMethods() >> methods
+        1 * methods.producing(byteType) >> Stream.empty()
+        1 * methods.producing(shortType) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
+        1 * ctx.isAssignable(shortType, shortType) >> true
+        1 * element.parameters >> [parameter]
+        1 * parameter.getAnnotation(Ambient) >> null
+        1 * ctx.isAssignable(string, string) >> true
+        0 * _
+
+        expect:
+        replaces
+    }
+
+    def 'a widening of a value that a method gives stays'() {
+        TypeMirror string = Mock()
+        TypeMirror shortType = Mock()
+        TypeMirror byteType = Mock()
+        CallableMethods methods = Mock()
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, byteType, [string], [])
+        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
+
+        when:
+        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
+
+        then:
+        1 * ctx.isType(string, 'java.lang.String') >> true
+        1 * ctx.callableMethods() >> methods
+        1 * methods.producing(byteType) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
+        0 * _
+
+        expect:
+        !replaces
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {

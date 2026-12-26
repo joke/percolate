@@ -136,6 +136,8 @@ class TextConversionMatrixSpec extends Specification {
         '@Map(source = "a", using = "of") String map(A a); default Status of(A a) { return Status.CLOSED; }' | 'new A(1)' | 'CLOSED'
         // A text can feed the argument of a method.
         'Money map(String a); default Money of(int cents) { return new Money("of " + cents); }' | '"5"' | 'of 5'
+        // A @MapEnum has no effect on a conversion from a text.
+        '@MapEnum(source = "ACTIVE", target = "CLOSED") Status map(String a);' | '"ACTIVE"' | REFUSED
         // Enums are not connected through their names.
         'Other map(Status a);' | 'Status.ACTIVE' | REFUSED
 

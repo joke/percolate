@@ -44,12 +44,19 @@ class TwoTextFormsSpec extends Specification {
         'last'   | false
     }
 
-    private static List<String> errors(final boolean first, final String members) {
+    def 'two forms for int are refused, and no narrower text is parsed instead'() {
+        def errors = errors(true, 'int map(String a);', SecondIntText)
+
+        expect:
+        errors.any { it.contains('more than one form for the text of int') && it.contains(SecondIntText.name) }
+    }
+
+    private static List<String> errors(final boolean first, final String members, final Class<?> second = SecondLocaleText) {
         def forms = Thread.currentThread().contextClassLoader.getResources(FORMS).toList()
                 .collectMany { it.text.readLines() }
         def services = File.createTempFile('forms', '.txt')
         services.deleteOnExit()
-        services.text = (first ? [SecondLocaleText.name, *forms] : [*forms, SecondLocaleText.name]).join('\n')
+        services.text = (first ? [second.name, *forms] : [*forms, second.name]).join('\n')
         def loader = new URLClassLoader(PercolateCompiler.processorPath([]).URLs, ClassLoader.platformClassLoader) {
             @Override
             Enumeration<URL> getResources(final String name) throws IOException {
