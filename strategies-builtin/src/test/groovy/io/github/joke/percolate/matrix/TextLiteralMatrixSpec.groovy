@@ -35,6 +35,9 @@ class TextLiteralMatrixSpec extends Specification {
         'java.util.Locale'     | 'de-DE'                 | 'de_DE'
         'java.math.BigInteger' | '1.5'                   | REFUSED
         'java.math.BigDecimal' | 'abc'                   | REFUSED
+        // One character is no number: a constant never goes through a char to a BigDecimal.
+        'java.math.BigDecimal' | 'x'                     | REFUSED
+        'java.math.BigInteger' | 'x'                     | REFUSED
         'Status'               | 'ACTIV'                 | REFUSED
         'Status'               | 'active'                | REFUSED
         'java.util.UUID'       | 'x'                     | REFUSED

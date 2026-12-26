@@ -11,8 +11,7 @@ import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
 // Base for a class of the JDK that parses its own text. A literal is the code that the conversion from a text
-// generates,
-// and it is checked with the method that this code calls, so both accept the same texts.
+// generates, and it is checked with the method that this code calls, so both accept the same texts.
 @RequiredArgsConstructor
 abstract class ParsedText implements TextForm {
 

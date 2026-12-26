@@ -65,6 +65,17 @@ class NumberConversionMatrixSpec extends Specification {
         'java.math.BigInteger' | 'java.math.BigInteger.ONE' | 'long'
     }
 
+    def 'only a source that is a number becomes a BigInteger or a BigDecimal: #method'() {
+        expect:
+        map(method, argument) == REFUSED
+
+        where:
+        method | argument
+        'java.math.BigDecimal map(A a); default int value(A a) { return a.id; }' | 'new A(1)'
+        'java.math.BigInteger map(A a); default int value(A a) { return a.id; }' | 'new A(1)'
+        'java.math.BigDecimal map(Status a); default long code(Status s) { return s.ordinal(); }' | 'Status.ACTIVE'
+    }
+
     def '#method gives #expected'() {
         expect:
         map(method, argument) == expected
@@ -74,8 +85,12 @@ class NumberConversionMatrixSpec extends Specification {
         // A method of the author wins over a conversion of a number, also with more steps.
         'java.math.BigDecimal map(int a); default java.math.BigDecimal of(int v) { return java.math.BigDecimal.TEN; }' | '5' | '10'
         'java.math.BigDecimal map(Integer a); default Cents of(int v) { return new Cents(v); } default java.math.BigDecimal money(Cents c) { return java.math.BigDecimal.TEN; }' | '5' | '10'
-        // Also a method for a different pair, followed by a number, wins over the parse of a text.
-        'java.math.BigDecimal map(String a); default int parse(String s) { return 42; }' | '"12.50"' | '42'
+        // An unrelated method does not take over the conversion of a text.
+        'java.math.BigDecimal map(String a); default int parse(String s) { return 42; }' | '"12.50"' | '12.50'
+        'java.math.BigInteger map(String a); default long parse(String s) { return 42; }' | '"12"' | '12'
+        // A number that a method gives for a number is still converted, and the method of the author wins.
+        'java.math.BigDecimal map(int a); default long twice(int v) { return 2L * v; }' | '5' | '10'
+        '@Map(source = "a", using = "value") java.math.BigDecimal map(A a); default int value(A a) { return a.id; }' | 'new A(3)' | '3'
         'List<java.math.BigDecimal> map(List<Integer> a);' | 'List.of(5)' | '[5]'
     }
 }
