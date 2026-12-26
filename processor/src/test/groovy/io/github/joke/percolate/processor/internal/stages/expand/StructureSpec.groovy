@@ -92,6 +92,37 @@ class StructureSpec extends Specification {
         type('Optional', type('C')) | ['PRESENT']
     }
 
+    def 'case 0 of an absent source wraps into a container that no present value fills'() {
+        def goal = key(source: nullable('A'), target: type('Optional', type('C')), binding: binding(members: [name: binding()]))
+        def offers = [offer(Rule.Kind.BUILD), offer(Rule.Kind.WRAP)]
+
+        when:
+        def selected = declaredCase.declared(goal, offers)
+
+        then:
+        _ * ctx.containerOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
+        _ * ctx.viewOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
+        0 * _
+
+        expect:
+        labels(selected) == ['WRAP']
+    }
+
+    def 'a method that the author named is selected before all cases'() {
+        def goal = key(source: type('A'), binding: binding().withUsing(Optional.of('conv')))
+        def offers = [offer(Rule.Kind.CALL), offer(Rule.Kind.USE)]
+
+        when:
+        def selected = structure.select(goal, offers, refusals)
+
+        then:
+        1 * namedCase.select(goal, offers, refusals) >> [offers[0]]
+        0 * _
+
+        expect:
+        labels(selected) == ['CALL']
+    }
+
     def 'case 0 inside of a container: #source to #target gives #expected'() {
         def goal = key(source: source, target: target, binding: binding(members: [name: binding()]))
         def offers = [offer(Rule.Kind.BUILD), offer(Rule.Kind.WRAP)]

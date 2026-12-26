@@ -1,10 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.graph.GoalKey
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
 import static io.github.joke.percolate.processor.internal.graph.Binding.NONE
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
@@ -22,7 +25,7 @@ class NamedGoalsSpec extends Specification {
     def 'the argument has the binding without the name'() {
         def goal = key(source: type('S'), binding: binding(path: ['s']).withUsing(Optional.of('conv')))
         def raised = key(source: type('S'), ceiling: 2)
-        def typed = key(source: type('S'), target: type('P'))
+        def typed = key(source: type('S'), target: type('P'), binding: binding(path: ['t']))
 
         when:
         def argument = named.argument(goal, type('P'))
@@ -34,13 +37,14 @@ class NamedGoalsSpec extends Specification {
         0 * _
 
         expect:
-        argument == typed
+        argument == key(source: type('S'), target: type('P'))
     }
 
     def 'the result is the source of a goal without declarations, and it keeps the ambient inputs only'() {
         def person = input('person', type('Person'))
         def zone = input('zone', type('Zone'), true)
         def goal = key(source: type('S'), path: ['x'], inputs: inputs(person, zone),
+                chain: GoalKey.Chain.STEP, caller: resolved(method('map', type('T').type)),
                 binding: binding().withUsing(Optional.of('conv')))
 
         when:
@@ -51,6 +55,7 @@ class NamedGoalsSpec extends Specification {
         0 * _
 
         expect:
-        result == key(source: type('R'), inputs: inputs(zone)).toBuilder().returnedBy(Optional.of('conv')).build()
+        result == key(source: type('R'), inputs: inputs(zone), caller: goal.caller.get())
+                .toBuilder().returnedBy(Optional.of('conv')).build()
     }
 }

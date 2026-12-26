@@ -11,6 +11,10 @@ import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.ThisReceiver
+import java.util.stream.Stream
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.type.TypeMirror
@@ -20,6 +24,7 @@ import spock.lang.Tag
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.param
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
@@ -76,6 +81,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
             verifyAll(it) {
                 message == ('the source of the return value of map(A) is not declared. Name one of its parameters'
                         + ' (a, b), for example with @Map(source = "a")')
+                position != null
                 position != Subjects.none()
             }
         }
@@ -339,6 +345,173 @@ class RealisationDiagnosticsStageSpec extends Specification {
         source    | from
         type('A') | ' from A'
         null      | ''
+    }
+
+    def 'only the plans without a result are reported'() {
+        def reached = node(source: type('A'))
+        reached.settle(land(reached, rule('leaf')))
+        def open = plan(mapping, node(source: type('A')))
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+
+        when:
+        spied.run(context)
+
+        then:
+        1 * context.mapperError >> false
+        1 * context.plans >> [plan(mapping, reached), open]
+        1 * spied.report(context, open) >> {}
+        1 * spied._
+        0 * _
+    }
+
+    def 'a target is below a spot of its own path or of a part above it: #path, #elements'() {
+        expect:
+        stage.isAbove(new Spot('m', elements, path, path, true), ['a', 'b']) == expected
+
+        where:
+        path            | elements | expected
+        []              | 0        | true
+        ['a']           | 0        | true
+        ['a', 'b']      | 0        | true
+        ['b']           | 0        | false
+        ['a', 'c']      | 0        | false
+        ['a', 'b', 'c'] | 0        | false
+        ['a']           | 1        | false
+    }
+
+    def 'two spots are one place if the path and the depth of elements are equal: #path, #elements'() {
+        def spot = new Spot('m', 0, ['a'], ['a'], true)
+
+        expect:
+        stage.isAt(spot, new Spot('m', elements, path, path, false)) == expected
+
+        where:
+        path  | elements | expected
+        ['a'] | 0        | true
+        ['b'] | 0        | false
+        ['a'] | 1        | false
+    }
+
+    def 'a spot is described by its target: #target, #elements'() {
+        expect:
+        stage.what(new Spot('m', elements, target, target, true)) == expected
+
+        where:
+        target     | elements | expected
+        []         | 0        | 'the return value'
+        ['a', 'b'] | 0        | "the target 'a.b'"
+        []         | 1        | 'an element of the return value'
+        ['a']      | 2        | "an element of an element of the target 'a'"
+    }
+
+    def 'the named method of a binding above the miss is named: #above'() {
+        def spot = new Spot('map', 0, [], [], true)
+        def miss = new Spot('map', elements, ['v'], elements == 0 ? ['v'] : [], true)
+        def plain = node(source: type('A'))
+        def bound = node(number: 1, binding: binding().withUsing(Optional.of('conv')))
+        def position = new Spot('map', 0, ['v'], ['v'], true)
+        UnreachedGoals unreached = Mock()
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+
+        when:
+        def text = spied.named(context, plain, spot, miss)
+
+        then:
+        1 * unreached.below(plain, spot) >> [(plain): spot, (bound): position]
+        1 * spied.isAbove(spot, ['v']) >> true
+        1 * spied.isAbove(position, ['v']) >> above
+        asked * spied.methods(context, 'conv') >> 'the methods'
+        1 * spied._
+        0 * _
+
+        expect:
+        text == expected
+
+        where:
+        elements | above | asked | expected
+        0        | true  | 1     | ". @Map names 'conv' with using: the methods"
+        1        | true  | 1     | ". @Map names 'conv' with using: the methods"
+        0        | false | 0     | ''
+    }
+
+    def 'each method of a name is listed with its result, in the order of the texts'() {
+        ResolveCtx resolveCtx = Mock()
+        CallableMethods callables = Mock()
+        def first = resolved(method('conv', type('R').type, param('a', type('B').type)))
+        def second = resolved(method('conv', type('S').type, param('a', type('A').type)))
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+
+        when:
+        def text = spied.methods(context, 'conv')
+
+        then:
+        1 * context.resolveCtx >> resolveCtx
+        1 * context.callableMethods >> callables
+        1 * callables.named('conv') >> Stream.of(
+                new MethodCandidate(first, ThisReceiver.INSTANCE), new MethodCandidate(second, ThisReceiver.INSTANCE))
+        1 * resolveCtx.typeUse(first.returnType, first.method) >> type('R')
+        1 * resolveCtx.typeUse(second.returnType, second.method) >> type('S')
+        1 * spied.typeParameters(first) >> ''
+        1 * spied.typeParameters(second) >> ' and more'
+        1 * spied._
+        0 * _
+
+        expect:
+        text == "'conv(A)' returns S and more and 'conv(B)' returns R"
+    }
+
+    def 'the place of a refusal is its own one, or else the one of the miss'() {
+        io.github.joke.percolate.spi.Subject own = Mock()
+        io.github.joke.percolate.spi.Subject missed = Mock()
+        def subject = plan(mapping, node())
+        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], true))
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+
+        when:
+        def first = spied.subjectOf(context, subject, miss, Refusal.of(own, 'a'))
+        def second = spied.subjectOf(context, subject, miss, refusal('b'))
+
+        then:
+        1 * spied.placeOf(context, subject, miss.spot) >> missed
+        2 * spied._
+        0 * _
+
+        expect:
+        first.is(own)
+        second.is(missed)
+    }
+
+    def 'a spot without a declaration has the place of its method'() {
+        when:
+        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+
+        then:
+        1 * context.methodDirectives >> []
+        0 * _
+
+        expect:
+        found != null
+        found != Subjects.none()
+    }
+
+    def 'a miss of a named method without a reason says what the method gives'() {
+        def missing = node(source: type('A'), binding: binding().withUsing(Optional.of('conv')))
+        def subject = plan(mapping, missing)
+        def miss = new UnreachedGoals.Miss(missing, Spot.root('map(A)'))
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        io.github.joke.percolate.spi.Subject place = Mock()
+
+        when:
+        spied.explain(context, subject, Spot.root('map(A)'), miss)
+
+        then:
+        1 * spied.reasons(missing, Spot.root('map(A)'), miss) >> [:]
+        1 * spied.named(context, missing, Spot.root('map(A)'), miss.spot) >> ''
+        1 * spied.misfit(context, subject, miss, 'conv') >> 'it does not fit'
+        1 * spied.placeOf(context, subject, miss.spot) >> place
+        1 * spied.report(context, subject, place, 'it does not fit') >> {}
+        1 * spied._
+        0 * _
     }
 
     def 'a text that says what using does is complete'() {

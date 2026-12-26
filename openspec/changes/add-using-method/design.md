@@ -139,3 +139,7 @@ The plan was written before the changes `conversion-goals`, `structure-by-type`,
   call names `using`, and a result that can be `null` where no `null` can stand is reported as such. Before, both errors
   blamed the source or asked for a method that the author already has. The error for a method with type parameters says
   that percolate does not fill them in.
+- Diagnostics: if a target with declared parts misses a part, a refusal about the own source of the target is not
+  reported (`RealisationDiagnosticsStage.causes`). Before, a method with one parameter that can be absent reported the
+  return value, with three solutions that do not apply to it. This is older than this change and also happens without
+  `using`; it is corrected here because it hides the error of a binding with `using`.
