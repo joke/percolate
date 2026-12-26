@@ -22,14 +22,6 @@ The service registration spec of `strategies-builtin` SHALL assert that the `Ser
 - **WHEN** the registration spec loads the forms
 - **THEN** it finds exactly one form for each of these types
 
-### Requirement: A conversion can state that it throws
-
-A step of the `Conversion` base SHALL be able to state that it can throw for a value of its input type. Its rule SHALL then be partial. A step that does not state it SHALL be total.
-
-#### Scenario: A step that can throw
-- **WHEN** a conversion gives a step that states that it can throw, and a different strategy gives a total rule for the same goal
-- **THEN** the total rule is selected
-
 ### Requirement: A strategy can offer a conversion as the last resort
 
 The SPI SHALL have a weight for a conversion that is used only if no route through methods of the author exists. It SHALL be higher than the weight of each usual chain. The built-in conversions of texts, and of numbers to `BigInteger` and `BigDecimal`, SHALL use it.

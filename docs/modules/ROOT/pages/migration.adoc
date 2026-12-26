@@ -508,8 +508,10 @@ the compiler warns that no processor recognises it.
 
 Percolate now xref:text-conversion.adoc[converts texts and numbers] itself. A mapping that did not compile before, for
 example from a `String` to an `int`, compiles now, and *a wrong text throws an exception when the mapper runs*. This
-also happens if a method of your mapper exists, but percolate cannot call it, or its result can be `null` and the
-target is not `@Nullable`. Routes through your methods do not change.
+also happens if your mapper has a `private` or a `static` method for the pair, because percolate cannot call it. A
+method for the pair whose result can be `null` still gives the error that it gave before. Routes through your methods
+do not change, with one exception: with `using`, a name that several methods share can become ambiguous, because a
+built-in conversion now gives the parameter of one more of them. Give the methods different names.
 
 === `constant` and `defaultValue` for more types
 
@@ -523,8 +525,9 @@ method on the mapper that takes a `String`
 | the text is a literal of the type, and the method is not called. A text that is no value of the type is a compile error
 |===
 
-If your method did more than read the text, write a method for the pair of the source and the target, and remove
-`defaultValue`. Use a method that accepts `null` for the default.
+If your method did more than read the text of a `defaultValue`, write a method for the pair of the source and the
+target that accepts `null`, and remove `defaultValue`. A `constant` does not call a method: write a text that is a value
+of the type.
 
 === Changes for strategy authors
 

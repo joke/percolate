@@ -78,12 +78,17 @@ If methods of your mapper give a route from the source to the target, percolate 
 than a built-in conversion. A method for the pair, such as `String shortId(UUID id)`, is the usual way to change the
 text of one type.
 
-This is also true for a route through a method and a further step. With a method `int quantity(String text)`, a
-`String` for a `BigDecimal` goes through `quantity` and `long`, and `12.50` throws. Add a method for the pair then, or
-name the method of each target with `using`.
+A method for the pair also wins if percolate cannot use it because of the nullness, for example if its result can be
+`null` and the target is not `@Nullable`. Then the mapper does not compile, and percolate does not replace your method
+with its own conversion. A `private` or a `static` method is different:
+percolate cannot call it, so it ignores it and uses the built-in conversion, without an error.
 
-A method that percolate cannot call, or whose result does not fit the nullness of the target, gives no route. Then
-percolate uses the built-in conversion, and there is no error.
+A route through a method of a different pair and a further step is also a route. With a method `int quantity(String
+text)`, a `String` for a `long` goes through `quantity`. This does not apply to a `BigInteger` or a `BigDecimal`: see
+<<_numbers_to_biginteger_and_bigdecimal>>.
+
+With xref:conversion-methods.adoc#_using[`using`], a name that several methods share can become ambiguous, because a
+built-in conversion can give the parameter of one more of them. Give the methods different names.
 
 [WARNING]
 ====
@@ -101,6 +106,9 @@ A `defaultValue` replaces an absent value only. An empty or a wrong text is pres
 ----
 include::example$textconversion/ProductImportMapperImpl.java[tag=total,indent=0]
 ----
+
+Only a source that is a number, a `char` or a `BigInteger` is converted. A `String` for a `BigDecimal` is always read
+as a text, also if your mapper has a method `int quantity(String text)`.
 
 * An integer type, also its wrapper, becomes a `BigInteger` or a `BigDecimal` through `long`.
 * A `BigInteger` becomes a `BigDecimal`.

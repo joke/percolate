@@ -115,7 +115,7 @@ The cost: `A` to `String` is refused if only `Status of(A)` exists. The author a
 
 Each rule of this change gets the new weight `Weights.LAST_RESORT`, which is 30 steps. `EXPENSIVE` is not sufficient: a chain of an unboxing and two methods costs as much. A rule from a text is also `partial`, so each total route wins, whatever it costs.
 
-Together, a mapper that compiles today gets no different route and no new ambiguity. This holds for chains of fewer than 30 steps.
+Together, a mapper that compiles today gets no different route and no new ambiguity. This holds for chains of fewer than 30 steps. There is one exception for a new ambiguity, with `using`: see "Corrections during the implementation".
 
 Alternative: a new component of the cost, "written by the author". Rejected: it changes the order of all present routes.
 
@@ -127,7 +127,7 @@ The lookup is one method, `ResolveCtx.textFormsOf(type)`. A small class of `stra
 
 Alternative: the form of a third party replaces the built-in one. Rejected: the result would depend on the processor path. An author who wants a different text for a `Locale` writes a method.
 
-### D7. Numbers use `Conversion`
+### D7. The steps of the numbers
 
 A new strategy `BigNumberConversion` has these steps. `WidenPrimitive` and `PrimitiveWrapperConversion` do the rest of a chain.
 
@@ -141,7 +141,7 @@ A new strategy `BigNumberConversion` has these steps. `WidenPrimitive` and `Prim
 
 - An `int` goes through `long` and not through `double`, because that route is total.
 - A `float` has its own step. Through `double`, `0.1f` becomes `0.10000000149011612`. The direct step has the same number of partial rules and a lower weight.
-- `Conversion.Step` gets the property `partial`. The present constructor stays and means "not partial", so present strategies compile.
+- A step from a `double` or a `float` gives a partial rule. See "Corrections after the verification".
 
 ## Corrections during the implementation
 
@@ -152,11 +152,13 @@ A new strategy `BigNumberConversion` has these steps. `WidenPrimitive` and `Prim
   migration page names both.
 - **D5:** "A mapper that compiles today gets no different route" has the exception of D2. A mapping that failed because
   a method cannot be called, or because its result can be null, now compiles with a built-in conversion.
-- **D5, not examined:** with `using`, cost does not select between methods of one name. An overload that is only
-  reachable through a new conversion can thus make such a binding ambiguous.
+- **D5, an exception:** with `using`, cost does not select between methods of one name. A parameter that is only
+  reachable through a new conversion can thus make such a binding ambiguous, which compiled before. Example:
+  `f(int)` and `f(Name)` with `Name name(String)`, and a `String` source. A strategy cannot know that it is asked for
+  the parameter of a named method, so this needs a change of the engine (`NamedCase`). It is not part of this change.
+  The manual and the migration page name it.
 - **D5, a consequence:** a method of the author for a different pair can be a part of a route. With
-  `int parse(String s)`, a `String` for a `BigDecimal` now compiles as `parse` and then `long`, and not as the parse of
-  a `BigDecimal`. This is what the requirement "the routes of the author win" says. The manual shows it.
+  `int parse(String s)`, a `String` for a `long` calls `parse` and widens the result.
 - **D7:** a `char` also feeds `BigInteger` and `BigDecimal`, because it reaches `long`.
 - A form for a type of a third party compares the name of the type. `ResolveCtx.isType` looks the name up, and javac
   then reads a source file with this name, if the class path has one.
@@ -176,3 +178,20 @@ A new strategy `BigNumberConversion` has these steps. `WidenPrimitive` and `Prim
 - An author with a `defaultValue` for one of the new types writes a literal, or uses a method that accepts `null`.
 - A strategy that calls `LiteralCoercion.coerce(text, type)` asks `ctx.textFormsOf(type)` and calls `literal`.
 - To go back for one pair, add a method for this pair to the mapper.
+
+## Corrections after the verification
+
+- **D7, only a source that is a number:** `BigNumberConversion` offers its steps only if the source of the goal is a
+  numeric primitive, `char`, one of their wrappers, or `BigInteger`. Before, a `String` for a `BigDecimal` went
+  through an unrelated `int parse(String s)` and `long`, so "12.50" failed. This is the principle of D3. The strategy
+  needs the source, so it implements `ExpansionStrategy` directly. `Conversion.Step` has no `partial` any more,
+  because no strategy uses it.
+- **D5, a method for the pair is not replaced:** `TextConversion` and `BigNumberConversion` offer nothing if a callable
+  method of the author takes the source and returns the target, when the nullness is ignored. A method that can be
+  used is selected by the engine anyway. One that cannot be used gives the error from before this change. The method
+  has one parameter without `@Ambient`, and it is no abstract method of the mapper. Its result is the target type or
+  its box: a method that returns a `Short` is none for an `int`. The class `AuthorMethods` has this check.
+- **No narrower parse:** without the direct conversion, the search parsed a narrower type and widened it. A
+  `String` for a `short` became `(short) Byte.parseByte(text)`. `WidenPrimitive` now offers no widening if the source
+  is a `String`, no method gives the narrower type, and either the author has a method for the pair or the target has
+  two forms. It thus implements `ExpansionStrategy` directly, too.
