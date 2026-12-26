@@ -126,13 +126,12 @@ class SubtypeErrorSpec extends Specification {
 
     def 'two methods that call each other through their branches are an error'() {
         def compilation = compile(
-                'default Dog cat(CatDto c) { return new Dog(); }\n' +
-                'default Dog first(Pet p) { return new Dog(); }\n' +
-                branch('DogDto', 'Dog') + '@Map(source = "dog", using = "second") Dog viaDog(DogDto dog);\n' +
-                branch('DogDto', 'Dog') + '@Map(source = "dog", using = "viaDog") Dog second(DogDto dog);')
+                'default Dog dog(DogDto d) { return new Dog(); }\n' +
+                branch('DogDto', 'Dog') + '@Map(source = "pet", using = "second") Dog first(Pet pet);\n' +
+                branch('DogDto', 'Dog') + '@Map(source = "pet", using = "first") Dog second(Pet pet);')
 
         expect:
-        errors(compilation)
+        errors(compilation).any { it.contains('call each other without an end') }
     }
 
     def 'a branch that no strategy uses is an error'() {

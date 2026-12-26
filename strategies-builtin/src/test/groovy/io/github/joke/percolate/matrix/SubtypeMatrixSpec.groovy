@@ -117,22 +117,111 @@ class SubtypeMatrixSpec extends Specification {
         release << [11, 21]
     }
 
-    def 'the branches apply to each element and to a property at release #release'() {
+    def 'the branches apply to each element and to a property at release #release with the style #style'() {
         def mapper = '@Mapper public interface TheMapper { ' + METHODS + BRANCHES +
                 '@Map(target = "name", source = "a.name") AnimalDto map(Animal a); ' +
                 'List<AnimalDto> all(List<Animal> animals); ' +
-                '@Map(target = "pet", source = "house.pet") Home home(House house); }'
-        def house = 'public class House { public Animal getPet() { return new Dog(); } }'
+                'List<@Nullable AnimalDto> some(List<@Nullable Animal> animals); ' +
+                '@Map(target = "pet", source = "house.pet") Home home(House house); ' +
+                '@Map(target = "pet", source = "house.pet") Kennel kennel(Kenneled house); }'
+        def house = 'public class House { public Animal getPet() { return new Puppy(); } }'
         def home = 'public class Home { public final AnimalDto pet; public Home(AnimalDto pet) { this.pet = pet; } ' +
                 'public String toString() { return "home of " + pet; } }'
+        def kenneled = 'public class Kenneled { public @Nullable Animal getPet() { return null; } }'
+        def kennel = 'public class Kennel { public final @Nullable AnimalDto pet; ' +
+                'public Kennel(@Nullable AnimalDto pet) { this.pet = pet; } ' +
+                'public String toString() { return "kennel of " + pet; } }'
+        def sources = [mapper, house, home, kenneled, kennel] + ANIMALS
+        def runner = runner(release, style)
 
         expect:
-        runner(release).run([mapper, house, home] + ANIMALS, 'all', 'List.of(new Cat(), new Dog())') ==
-                '[cat cat, dog dog3]'
-        runner(release).run([mapper, house, home] + ANIMALS, 'home', 'new House()') == 'home of dog dog3'
+        runner.run(sources, 'all', 'List.of(new Cat(), new Dog(), new Animal())') == '[cat cat, dog dog3, animal animal]'
+        runner.run(sources, 'some', 'Arrays.asList(new Cat(), null)') == '[cat cat, null]'
+        runner.run(sources, 'home', 'new House()') == 'home of dog puppy3'
+        runner.run(sources, 'kennel', 'new Kenneled()') == 'kennel of null'
+
+        where:
+        [release, style] << [[11, 17, 21], ['AUTO', 'CLASSIC']].combinations()
+    }
+
+    def 'parts of the target and a method of a used type decide for each value at release #release'() {
+        def mapper = '@Mapper(uses = Shared.class) public interface TheMapper { ' + BRANCHES +
+                '@Map(target = "name", source = "a.name") AnimalDto map(Animal a); }'
+        def shared = 'public class Shared { public DogDto dog(Dog dog) { return new DogDto("shared " + dog.getName(), 1); } ' +
+                'public CatDto cat(Cat cat) { return new CatDto("shared " + cat.getName()); } }'
+
+        expect:
+        runner(release).run([mapper, shared] + ANIMALS, 'map', 'new Dog()') == 'dog shared dog1'
+        runner(release).run([mapper, shared] + ANIMALS, 'map', 'new Animal()') == 'animal animal'
 
         where:
         release << [11, 21]
+    }
+
+    def 'the most specific branch applies at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' + METHODS +
+                'default DogDto puppy(Puppy puppy) { return new DogDto("young", 0); } ' +
+                '@MapSubtype(source = Dog.class, target = DogDto.class) ' +
+                '@MapSubtype(source = Puppy.class, target = DogDto.class) ' +
+                '@Map(target = "name", source = "a.name") AnimalDto map(Animal a); }'
+
+        expect:
+        runner(release).run([mapper] + ANIMALS, 'map', 'new Puppy()') == 'dog young0'
+        runner(release).run([mapper] + ANIMALS, 'map', 'new Dog()') == 'dog dog3'
+
+        where:
+        release << [11, 17, 21]
+    }
+
+    def 'of two unrelated types the first declared one applies at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' +
+                'default String swims(Swims value) { return "swims"; } ' +
+                'default String flies(Flies value) { return "flies"; } ' +
+                'default String other(Object value) { return "other"; } ' +
+                '@MapSubtype(source = Swims.class, target = String.class) ' +
+                '@MapSubtype(source = Flies.class, target = String.class) ' +
+                '@Map(source = "value", using = "other") String map(Object value); }'
+        def duck = 'public class Duck implements Swims, Flies {}'
+
+        expect:
+        runner(release).run([mapper, 'public interface Swims {}', 'public interface Flies {}', duck],
+                'map', 'new Duck()') == 'swims'
+
+        where:
+        release << [11, 21]
+    }
+
+    def 'equal types: the branch is used, and each other value as it is, at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' +
+                'default Puppy puppy(Dog dog) { return new Puppy(); } ' +
+                '@MapSubtype(source = Dog.class, target = Puppy.class) ' +
+                '@Map(source = "animal") Animal copy(Animal animal); ' +
+                'default String run(Animal animal) { return copy(animal).getName(); } }'
+
+        expect:
+        runner(release).run([mapper] + ANIMALS, 'run', 'new Dog()') == 'puppy'
+        runner(release).run([mapper] + ANIMALS, 'run', 'new Cat()') == 'cat'
+
+        where:
+        release << [11, 21]
+    }
+
+    def 'a sealed type below a sealed type is covered by its subtypes at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' +
+                'default String circle(Circle c) { return "circle"; } ' +
+                'default String square(Square s) { return "square"; } ' +
+                '@MapSubtype(source = Circle.class, target = String.class) ' +
+                '@MapSubtype(source = Square.class, target = String.class) String map(Root value); }'
+        def shapes = ['public sealed interface Root permits Shape {}',
+                      'public sealed interface Shape extends Root permits Circle, Square {}',
+                      'public final class Circle implements Shape {}',
+                      'public final class Square implements Shape {}']
+
+        expect:
+        runner(release).run([mapper] + shapes, 'map', 'new Square()') == 'square'
+
+        where:
+        release << [17, 21]
     }
 
     def 'a source path is read once and a parameter keeps its value at release #release'() {

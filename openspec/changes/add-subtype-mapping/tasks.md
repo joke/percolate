@@ -28,16 +28,16 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 4.3 Move the parsing of `percolate.switch.style` out of `EnumConversion` into a shared class. Verify that the specs of the enum conversion pass without a change of their expected values.
 - [x] 4.4 Render the three forms in `SubtypeDispatch`. Verify with compile tests for `--release` 11, 17 and 21, each with the styles `auto`, `classic` and `arrow`, for a covered sealed source and for a source with an "otherwise". A sealed source needs 17 or later.
 - [x] 4.5 Give a helper method the parameters that its bodies use (design D7). Verify with compile tests for a `@Nullable` source with an `@Ambient` value, and with an "otherwise" that reads the source.
-- [ ] 4.6 Treat a branch in `ValidateCheckedExceptionsStage` as no lambda. Verify with compile tests for a declared exception, one that is not declared, and one in a null-safe mapping.
+- [x] 4.6 Treat a branch in `ValidateCheckedExceptionsStage` as no lambda. Verify with compile tests for a declared exception, one that is not declared, and one in a null-safe mapping.
 
 ## 5. Behaviour and errors
 
-- [ ] 5.1 Add matrix rows for each declared subtype, a subtype of a declared one, a value without a branch and `null`, at the return value, at an element and at a property, for each generated form. Verify that each form gives the same result.
-- [ ] 5.2 Add rows for parts as the "otherwise", for `using`, for a used type, and for two methods that call each other through their branches. Verify that the last one is an error.
-- [ ] 5.3 Report each branch without a conversion. Verify with a compile test for two missing methods that both pairs are named.
-- [ ] 5.4 Verify with a compile test the text and the position of the errors for a missing subtype of a sealed source, for a missing "otherwise", and for an "otherwise" without an effect.
-- [ ] 5.5 Verify with a test that a subtype that is added after the mapper was compiled gives an exception, for the `instanceof` form and for the `switch`.
-- [ ] 5.6 Verify with a compile test that a branch can name a class that a different annotation processor generates.
+- [x] 5.1 Add matrix rows for each declared subtype, a subtype of a declared one, a value without a branch and `null`, at the return value, at an element and at a property, for each generated form. Verify that each form gives the same result.
+- [x] 5.2 Add rows for parts as the "otherwise", for `using`, for a used type, and for two methods that call each other through their branches. Verify that the last one is an error.
+- [x] 5.3 Report each branch without a conversion. Verify with a compile test for two missing methods that both pairs are named.
+- [x] 5.4 Verify with a compile test the text and the position of the errors for a missing subtype of a sealed source, for a missing "otherwise", and for an "otherwise" without an effect.
+- [x] 5.5 Verify with a test that a subtype that is added after the mapper was compiled gives an exception, for the `instanceof` form and for the `switch`.
+- [x] 5.6 Verify with a compile test that a branch can name a class that a different annotation processor generates.
 
 ## 6. Documentation
 
