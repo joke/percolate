@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -39,57 +40,71 @@ class CallRulesSpec extends Specification {
 
     def 'a call of the generated method on its whole source never ends'() {
         def goal = key(source: type('A'), target: type('B'), caller: caller)
-        def candidate = call(generated)
-        def refused = rule('map', 1, Premise.from(type('A'))).calling(candidate)
-
-        when:
-        def refusal = rules.refusalOf(goal, refused)
-
-        then:
-        1 * ctx.isSameType(caller.returnType, caller.returnType) >> true
-        1 * ctx.isSameType(caller.parameterTypes[0], caller.parameterTypes[0]) >> true
-        0 * _
-
-        expect:
-        refusal.get().fallback
-    }
-
-    def 'a default method, a goal below a source part and a call with other types are permitted'() {
-        def goal = key(source: type('A'), target: type('B'), caller: below)
-        def refused = rule('map', 1, Premise.from(type('A'))).calling(call(called))
-
-        when:
-        def refusal = rules.refusalOf(goal, refused)
-
-        then:
-        same * ctx.isSameType({ it.toString() == 'B' }) { it.toString() == 'C' } >> false
-        0 * _
-
-        expect:
-        refusal.empty
-
-        where:
-        called                                                                     | below                                                                              | same
-        defaultMethod('map', type('B').type, param('a', type('A').type))            | resolved(method('map', type('B').type, param('a', type('A').type)))                  | 0
-        method('map', type('B').type, param('a', type('A').type))                   | null                                                                               | 0
-        method('map', type('B').type, param('a', type('A').type))                 | resolved(method('map', type('C').type, param('a', type('A').type)))                  | 1
-    }
-
-    def 'an element that is passed as it is needs no new call of the method'() {
-        def goal = key(source: type('A'), target: type('B'), caller: caller, element: true)
         def refused = rule('map', 1, Premise.from(type('A'))).calling(call(generated))
 
         when:
         def refusal = rules.refusalOf(goal, refused)
 
         then:
-        1 * ctx.isSameType(caller.returnType, caller.returnType) >> true
-        1 * ctx.isSameType(caller.parameterTypes[0], caller.parameterTypes[0]) >> true
-        1 * ctx.fits(type('A'), type('A')) >> true
+        0 * _
+
+        expect:
+        refusal.get().fallback
+    }
+
+    def 'a goal below a source part has no caller, so each call is permitted'() {
+        def goal = key(source: type('A'), target: type('B'))
+        def refused = rule('map', 1, Premise.from(type('A'))).calling(call(generated))
+
+        when:
+        def refusal = rules.refusalOf(goal, refused)
+
+        then:
         0 * _
 
         expect:
         refusal.empty
+    }
+
+    def 'a different method repeats the caller if percolate does not write its own body for it: #kind'() {
+        def candidate = call(other, receiver)
+        def spied = Spy(CallRules, constructorArgs: [ctx])
+
+        when:
+        def repeats = spied.repeats(candidate, caller)
+
+        then:
+        1 * spied.isUsed(candidate) >> used
+        (used ? 0 : 1) * spied.isAbstract(candidate) >> isAbstract
+        checks * spied.hasSameTypes(candidate.method, caller) >> sameTypes
+        1 * spied._
+        0 * _
+
+        expect:
+        repeats == expected
+
+        where:
+        kind                              | used  | isAbstract | sameTypes | checks | expected
+        'a used method with its types'    | true  | false      | true      | 1      | true
+        'an abstract method of its types' | false | true       | true      | 1      | true
+        'an abstract method'              | false | true       | false     | 1      | false
+        'a default method'                | false | false      | true      | 0      | false
+        other = method('other', type('B').type, param('a', type('A').type))
+        receiver = ThisReceiver.INSTANCE
+    }
+
+    def 'percolate writes the body of an abstract method of the mapper only: #kind'() {
+        def candidate = call(subject, receiver)
+
+        expect:
+        rules.isAbstract(candidate) == isAbstract
+        rules.isGenerated(candidate) == isGenerated
+
+        where:
+        kind              | subject                                                              | receiver                        | isAbstract | isGenerated
+        'abstract'        | method('a', type('B').type, param('a', type('A').type))              | ThisReceiver.INSTANCE           | true       | true
+        'default'         | defaultMethod('a', type('B').type, param('a', type('A').type))       | ThisReceiver.INSTANCE           | false      | false
+        'a used abstract' | method('a', type('B').type, param('a', type('A').type))              | new FieldReceiver('field', 0)   | true       | false
     }
 
     def 'the refusal of an endless call speaks only if the call reads the source of the goal'() {
@@ -130,17 +145,26 @@ class CallRulesSpec extends Specification {
         rules.argument(rule('n')).empty
     }
 
-    def 'a method has the same types only with equal parameter types'() {
-        def two = resolved(method('map', type('B').type, param('a', type('A').type), param('c', type('C').type)))
+    def 'a method has the same types if the nullness of each type is equal too: #kind'() {
+        def other = resolved(method('other', type('B').type, param('a', type('A').type)))
 
         when:
-        def same = rules.hasSameTypes(caller, two)
+        def same = rules.hasSameTypes(caller, other)
 
         then:
+        1 * ctx.typeUse(caller.returnType, caller.method) >> type('B')
+        1 * ctx.typeUse(caller.parameterTypes[0], caller.method.parameters[0]) >> type('A')
+        1 * ctx.typeUse(other.returnType, other.method) >> type('B')
+        1 * ctx.typeUse(other.parameterTypes[0], other.method.parameters[0]) >> parameter
         0 * _
 
         expect:
-        !same
+        same == expected
+
+        where:
+        kind                  | parameter     | expected
+        'equal types'         | type('A')     | true
+        'a nullable parameter' | nullable('A') | false
     }
 
     def 'a published ambient value of an assignable type satisfies the premise'() {
@@ -175,9 +199,9 @@ class CallRulesSpec extends Specification {
 
         where:
         published                                       | text
-        []                                              | "port 'p' names scope input 'zone', which no enclosing scope publishes"
-        [input('zone', type('Other'), true)]            | "port 'p' names scope input 'zone' of type Other, not assignable to declared type Zone"
-        [input('zone', nullable('Zone'), true)]         | "port 'p' names scope input 'zone' of type @Nullable Zone, not assignable to declared type Zone, because the value can be null"
+        []                                              | "the parameter 'p' of the method needs the ambient value 'zone', which no enclosing method supplies"
+        [input('zone', type('Other'), true)]            | "the parameter 'p' of the method needs the ambient value 'zone' of type Other, not assignable to declared type Zone"
+        [input('zone', nullable('Zone'), true)]         | "the parameter 'p' of the method needs the ambient value 'zone' of type @Nullable Zone, not assignable to declared type Zone, because the value can be null"
     }
 
     def 'the refusal points at the called method of the mapper, and names a used one as required by it'() {

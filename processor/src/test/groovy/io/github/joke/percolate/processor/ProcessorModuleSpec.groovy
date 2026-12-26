@@ -26,7 +26,7 @@ import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.SourceProjection
+import io.github.joke.percolate.spi.Container
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -272,20 +272,20 @@ class ProcessorModuleSpec extends Specification {
         strategies*.class == [Alpha, Beta]
     }
 
-    def 'sourceProjections loads projections via ServiceLoader, sorted by FQN'() {
+    def 'containers loads the containers via ServiceLoader, sorted by FQN'() {
         SpyStatic(ServiceLoader)
-        ServiceLoader<SourceProjection> loader = Mock()
+        ServiceLoader<Container> loader = Mock()
 
         when:
-        def projections = ProcessorModule.sourceProjections()
+        def containers = ProcessorModule.containers()
 
         then:
-        1 * ServiceLoader.load(SourceProjection, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [new SecondProjection(), new FirstProjection()].spliterator()
+        1 * ServiceLoader.load(Container, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [new SecondContainer(), new FirstContainer()].spliterator()
         0 * _
 
         expect:
-        projections*.class == [FirstProjection, SecondProjection]
+        containers*.class == [FirstContainer, SecondContainer]
     }
 
     def 'nonNullContents loads the declarations via ServiceLoader'() {
@@ -399,17 +399,27 @@ class ProcessorModuleSpec extends Specification {
         void read(final ExecutableElement method, final DirectiveSink sink) {}
     }
 
-    static class FirstProjection implements SourceProjection {
+    static class FirstContainer implements Container {
         @Override
-        Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
-            Stream.empty()
+        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+            false
+        }
+
+        @Override
+        Optional<TypeElement> erasure(final ResolveCtx ctx) {
+            Optional.empty()
         }
     }
 
-    static class SecondProjection implements SourceProjection {
+    static class SecondContainer implements Container {
         @Override
-        Stream<TypeUse> project(final TypeUse source, final ResolveCtx ctx) {
-            Stream.empty()
+        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+            false
+        }
+
+        @Override
+        Optional<TypeElement> erasure(final ResolveCtx ctx) {
+            Optional.empty()
         }
     }
 

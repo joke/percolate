@@ -6,6 +6,8 @@ import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.Rule
 import javax.lang.model.util.Types
 import spock.lang.Specification
 import spock.lang.Tag
@@ -16,6 +18,7 @@ import java.util.function.Consumer
 
 import static io.github.joke.percolate.processor.test.Graphs.FirstStrategy
 import static io.github.joke.percolate.processor.test.Graphs.SecondStrategy
+import static io.github.joke.percolate.processor.test.Graphs.CODE
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.key
 import static io.github.joke.percolate.processor.test.Graphs.rule
@@ -35,14 +38,19 @@ class SearchCasesSpec extends Specification {
 
     GoalSearch search() {
         def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
-        def admission = new RuleAdmission(ctx, goals, new CallRules(ctx), new ResultCheck(ctx))
-        new GoalSearch([first, second], ctx, goals, admission, new SearchLimits(new TypeDepth(Stub(Types)), report))
+        def callRules = new CallRules(ctx)
+        def resultCheck = new ResultCheck(ctx)
+        def structure = new Structure(ctx, callRules, resultCheck)
+        def admission = new RuleAdmission(goals, callRules, resultCheck)
+        new GoalSearch(
+                [first, second], ctx, goals, structure, admission,
+                new SearchLimits(new TypeDepth(Stub(Types)), report))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {
         def root = key(source: type('T'), target: type('T'), binding: binding(members: [name: binding(path: ['x'])]))
-        def usesSource = rule('same', 1, Premise.source(type('T')))
-        def assembles = rule('assemble', 1, Premise.member('name', type('N')))
+        def usesSource = Rule.of(Rule.Kind.USE, 'same', 1, CODE, Premise.source(type('T')))
+        def assembles = Rule.of(Rule.Kind.BUILD, 'assemble', 1, CODE, Premise.member('name', type('N')))
 
         when:
         def node = search().search(root)
@@ -52,7 +60,7 @@ class SearchCasesSpec extends Specification {
         1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(assembles)
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
-        1 * ctx.fits(type('T'), type('T')) >> true
+        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
         0 * _
 
         expect:
@@ -60,10 +68,10 @@ class SearchCasesSpec extends Specification {
         node.refusals == []
     }
 
-    def 'a method that fits keeps the declared default for its argument'() {
+    def 'a default is over the conversion of the argument, so a call is no alternative to it'() {
         def root = key(target: type('T'), binding: binding(members: [(Goal.ARGUMENT): binding()]))
-        def call = rule('method', 1, Premise.from(type('A')))
-        def fallback = rule('default', 2, Premise.member(Goal.ARGUMENT, type('T')))
+        def call = Rule.of(Rule.Kind.CALL, 'method', 1, CODE, Premise.from(type('A')))
+        def fallback = Rule.of(Rule.Kind.BUILD, 'default', 2, CODE, Premise.member(Goal.ARGUMENT, type('T')))
 
         when:
         def node = search().search(root)
@@ -71,17 +79,13 @@ class SearchCasesSpec extends Specification {
         then:
         1 * first.rules(root, ctx) >> Stream.of(call)
         1 * second.rules(root, ctx) >> Stream.of(fallback)
-        1 * first.rules({ Goal goal -> goal.target() == type('A') }, ctx) >> Stream.empty()
-        1 * second.rules({ Goal goal -> goal.target() == type('A') }, ctx) >> Stream.empty()
-        1 * first.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
-        1 * second.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
+        1 * first.rules({ Goal goal -> goal.text() == '() → T' && goal.members().empty }, ctx) >> Stream.empty()
+        1 * second.rules({ Goal goal -> goal.text() == '() → T' && goal.members().empty }, ctx) >> Stream.empty()
+        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
         0 * _
 
         expect:
-        verifyAll(node) {
-            rules*.rule*.label == ['method', 'default']
-            rules[0].operands[0].goal.get().goal.binding == root.binding
-        }
+        node.rules*.rule*.label == ['default']
     }
 
     def 'a strategy that asks for a deeper type each time ends with one error'() {
@@ -94,6 +98,7 @@ class SearchCasesSpec extends Specification {
             Stream.of(rule('wrap', 1, Premise.from(type('List', goal.target()))))
         }
         _ * second.rules({ it instanceof Goal }, ctx) >> { Stream.empty() }
+        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
         1 * report.accept {
             it.message.startsWith("strategy ${FirstStrategy.name} demands List<List<T>>")
         }
@@ -114,7 +119,12 @@ class SearchCasesSpec extends Specification {
         then:
         1 * first.rules(root, ctx) >> Stream.of(one)
         1 * second.rules(root, ctx) >> Stream.of(one)
-        2 * ctx.fits(type('A'), type('A')) >> true
+        2 * ctx.isAssignable(type('A'), type('A')) >> true
+        1 * ctx.fits(type('A'), type('T')) >> false
+        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
+        _ * ctx.viewOf({ it instanceof TypeUse }) >> Optional.empty()
+        _ * ctx.isArray({ it.toString() == 'A' }) >> false
+        _ * ctx.isPrimitive({ it.toString() == 'A' }) >> false
         0 * _
 
         expect:

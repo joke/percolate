@@ -1,10 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import javax.lang.model.util.Types
@@ -110,23 +112,21 @@ class GoalFactorySpec extends Specification {
         rest.ceiling == 2
     }
 
-    def 'a member has its own declaration and the facts of its place'() {
-        def parent = key(element: true, caller: caller, inputs: parameters, ceiling: 3)
+    def 'a member has its own declaration, and the caller and the ceiling of its place'() {
+        def parent = key(caller: caller, inputs: parameters, ceiling: 3, chain: GoalKey.Chain.STEP)
 
-        def child = factory.member(parent, 'name', binding(path: ['person']), type('N'))
-        def argument = factory.member(parent, Goal.ARGUMENT, binding(), type('N'))
+        def child = factory.member(parent, binding(path: ['person']), type('N'))
 
         expect:
         child.source() == Optional.of(type('Person'))
-        child.element
-        !child.argument
         child.caller == Optional.of(caller)
         child.ceiling == 3
-        argument.argument
+        child.chain == GoalKey.Chain.NONE
+        factory.member(key(ceiling: 1), binding(), type('List', type('A'))).ceiling == 2
     }
 
-    def 'an element has its own source and only the ambient inputs'() {
-        def parent = key(path: ['x'], inputs: parameters, argument: true, caller: caller)
+    def 'an element has its own source, only the ambient inputs and no caller'() {
+        def parent = key(path: ['x'], inputs: parameters, caller: caller, chain: GoalKey.Chain.STEP)
 
         def child = factory.element(parent, type('E'), type('T'))
 
@@ -135,10 +135,9 @@ class GoalFactorySpec extends Specification {
         child.path == []
         child.target() == type('T')
         child.inputs == inputs(zone)
-        child.element
-        !child.argument
         child.binding.is(Binding.NONE)
-        child.caller == Optional.of(caller)
+        child.caller.empty
+        child.chain == GoalKey.Chain.NONE
     }
 
     def 'the content of a source that can be absent replaces the implicit input'() {
@@ -166,11 +165,25 @@ class GoalFactorySpec extends Specification {
         !nothing
     }
 
+    def 'Java accepts a source as a type if it is assignable'() {
+        when:
+        def accepted = factory.accepts(key(source: type('A')), type('B'))
+        def nothing = factory.accepts(key(), type('B'))
+
+        then:
+        1 * ctx.isAssignable(type('A'), type('B')) >> true
+        0 * _
+
+        expect:
+        accepted
+        !nothing
+    }
+
     def 'a structural goal passes no premise'() {
         def goal = key(source: type('A'), binding: binding(members: [name: binding()]))
 
         when:
-        def passed = factory.isPassed(goal, Premise.from(type('A')))
+        def passed = factory.isPassed(goal, rule('r'), Premise.from(type('A')))
 
         then:
         0 * _
@@ -179,12 +192,30 @@ class GoalFactorySpec extends Specification {
         !passed
     }
 
+    def 'an argument of a call takes what Java accepts, and each other premise only what fits'() {
+        def goal = key(source: type('A'))
+        def called = ruleOf(Rule.Kind.CALL)
+
+        when:
+        def argument = factory.isPassed(goal, called, Premise.from(type('B')))
+        def operand = factory.isPassed(goal, rule('r'), Premise.from(type('B')))
+
+        then:
+        1 * ctx.isAssignable(type('A'), type('B')) >> true
+        1 * ctx.fits(type('A'), type('B')) >> false
+        0 * _
+
+        expect:
+        argument
+        !operand
+    }
+
     def 'a from premise needs a goal only if the source is not passed'() {
         def goal = key(source: type('A'))
 
         when:
         def passed = factory.premiseGoal(goal, rule('r'), Premise.from(type('A')))
-        def converted = factory.premiseGoal(goal, rule('r'), Premise.from(type('B')))
+        def converted = factory.premiseGoal(goal, ruleOf(Rule.Kind.WRAP), Premise.from(type('B')))
 
         then:
         1 * ctx.fits(type('A'), type('A')) >> true
@@ -194,6 +225,60 @@ class GoalFactorySpec extends Specification {
         expect:
         passed.empty
         converted == Optional.of(factory.to(goal, type('B')))
+    }
+
+    def 'the value that a conversion needs is a step of a chain'() {
+        def goal = key(source: type('A'))
+
+        when:
+        def step = factory.step(goal, rule('r'), type('B'))
+
+        then:
+        0 * _
+
+        expect:
+        step.target() == type('B')
+        step.chain == GoalKey.Chain.STEP
+    }
+
+    def 'a value that needs no conversion or call is no step of a chain'() {
+        expect:
+        factory.step(key(source: type('A')), ruleOf(Rule.Kind.WRAP), type('B')).chain == GoalKey.Chain.NONE
+    }
+
+    def 'the text that a method reads is made without a conversion if the source is no text: #source'() {
+        when:
+        def step = factory.step(key(source: type(source)), ruleOf(Rule.Kind.CALL), type('String'))
+
+        then:
+        1 * ctx.isType({ it.toString() == 'String' }, 'java.lang.String') >> true
+        1 * ctx.isType({ it.toString() == source }, 'java.lang.String') >> isString
+        0 * _
+
+        expect:
+        step.chain == chain
+
+        where:
+        source | isString | chain
+        'A'    | false    | GoalKey.Chain.TEXT
+        'B'    | true     | GoalKey.Chain.STEP
+    }
+
+    def 'a text of the author is the source of its own goal, with the options that the rule did not use'() {
+        def used = DirectiveInput.scalar('defaultValue', 'x', Subjects.none())
+        def other = DirectiveInput.scalar('format', 'y', Subjects.none())
+        def goal = key(source: type('A'), inputs: parameters, binding: binding(options: [used, other]))
+        def coalesce = rule('coalesce').withConsumed([used] as Set)
+
+        def child = factory.premiseGoal(goal, coalesce, Premise.text('fallback', type('String'), type('T'), 'x')).get()
+
+        expect:
+        child.source() == Optional.of(type('String'))
+        child.target() == type('T')
+        child.options() == [other]
+        child.inputs == inputs(zone)
+        child.path == []
+        child.chain == GoalKey.Chain.NONE
     }
 
     def 'a premise of the kind #kind has its goal'() {
@@ -206,7 +291,7 @@ class GoalFactorySpec extends Specification {
         kind      | premise                               | expected
         'EACH'    | Premise.each(type('E'), type('T'))    | { f, g -> Optional.of(f.element(g, type('E'), type('T'))) }
         'PRESENT' | Premise.present(type('C'), type('T')) | { f, g -> Optional.of(f.content(g, type('C'), type('T'))) }
-        'MEMBER'  | Premise.member('name', type('T'))     | { f, g -> Optional.of(f.member(g, 'name', binding(), type('T'))) }
+        'MEMBER'  | Premise.member('name', type('T'))     | { f, g -> Optional.of(f.member(g, binding(), type('T'))) }
         'unbound' | Premise.member('other', type('T'))    | { f, g -> Optional.empty() }
         'SOURCE'  | Premise.source(type('T'))             | { f, g -> Optional.empty() }
         'NAMED'   | Premise.named('n', type('T'), 'k')    | { f, g -> Optional.empty() }
@@ -225,5 +310,9 @@ class GoalFactorySpec extends Specification {
 
         expect:
         goal.get().ceiling == 3
+    }
+
+    private static Rule ruleOf(final Rule.Kind kind) {
+        Rule.of(kind, 'r', 1, CODE)
     }
 }

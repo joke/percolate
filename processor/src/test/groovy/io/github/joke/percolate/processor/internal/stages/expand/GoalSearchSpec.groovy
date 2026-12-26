@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -28,10 +29,11 @@ class GoalSearchSpec extends Specification {
     ExpansionStrategy strategy = Mock(FirstStrategy)
     ResolveCtx ctx = Mock()
     GoalFactory goals = Mock()
+    Structure structure = Mock()
     RuleAdmission admission = Mock()
     SearchLimits limits = Mock()
     @Subject
-    GoalSearch search = new GoalSearch([strategy], ctx, goals, admission, limits)
+    GoalSearch search = new GoalSearch([strategy], ctx, goals, structure, admission, limits)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 
@@ -42,6 +44,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.empty()
+        1 * structure.select(root, [], _) >> []
         0 * _
 
         expect:
@@ -69,11 +72,13 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
+        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> true
         1 * goals.premiseGoal(root, offered, premise) >> Optional.of(needed)
         1 * strategy.rules(needed, ctx) >> Stream.empty()
+        1 * structure.select(needed, [], _) >> []
         0 * _
 
         expect:
@@ -93,6 +98,7 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(refusal, offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
+        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.of(refused)
         0 * _
 
@@ -112,6 +118,7 @@ class GoalSearchSpec extends Specification {
         1 * strategy.rules(root, ctx) >> Stream.of(heavy, useless)
         1 * limits.permitsWeight(strategy.getClass(), -1) >> false
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
+        1 * structure.select(root, [offer(useless)], _) >> [offer(useless)]
         1 * admission.refusalOf(root, useless) >> Optional.empty()
         1 * admission.applies(root, useless) >> false
         0 * _
@@ -129,6 +136,7 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
+        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> false
@@ -151,6 +159,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * goals.after(reading, read) >> rest
         1 * strategy.rules(rest, ctx) >> Stream.empty()
+        1 * structure.select(rest, [], _) >> []
         0 * _
 
         expect:
@@ -168,5 +177,9 @@ class GoalSearchSpec extends Specification {
 
         then:
         0 * _
+    }
+
+    private Structure.Offer offer(final Rule rule) {
+        new Structure.Offer(strategy.getClass(), rule)
     }
 }

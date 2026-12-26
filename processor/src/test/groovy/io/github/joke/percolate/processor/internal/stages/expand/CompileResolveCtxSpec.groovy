@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.SourceProjection
+import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import spock.lang.Specification
 import spock.lang.Subject
@@ -15,7 +15,6 @@ import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
-import java.util.stream.Stream
 
 /**
  * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected javac utilities and callable methods
@@ -48,22 +47,18 @@ class CompileResolveCtxSpec extends Specification {
         resolvedCallables.is(callableMethods)
     }
 
-    def 'the views of a source are the source and what each projection adds'() {
-        SourceProjection projection = Mock()
-        def viewing = new CompileResolveCtx(elements, types, null, [:], resolver, [projection])
-        def source = new TypeUse(Mock(TypeMirror), Nullability.NON_NULL, [])
-        def view = new TypeUse(Mock(TypeMirror), Nullability.NULLABLE, [])
+    def 'the containers are the injected ones'() {
+        Container container = Mock()
+        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container])
 
         when:
-        def views = viewing.viewsOf(source).collect()
+        def containers = with.containers()
 
         then:
-        1 * projection.project(source, viewing) >> Stream.of(view)
         0 * _
 
         expect:
-        views[0].is(source)
-        views[1].is(view)
+        containers == [container]
     }
 
     def 'callable methods are absent when none were injected'() {
