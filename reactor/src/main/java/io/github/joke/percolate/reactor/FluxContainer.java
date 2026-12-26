@@ -14,8 +14,8 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
-// The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks, and it takes the
-// elements of a Stream. A Flux cannot contain null.
+// The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks. It reads a
+// collection or an array itself, and takes the elements of a Stream. A Flux cannot contain null.
 @AutoService({Container.class, NonNullContent.class})
 @NoArgsConstructor
 public final class FluxContainer implements Sequence, NonNullContent {
@@ -46,6 +46,16 @@ public final class FluxContainer implements Sequence, NonNullContent {
     @Override
     public String intermediate() {
         return FLUX;
+    }
+
+    // A collection and an array are read again for each subscriber. A Stream can be read only one time.
+    @Override
+    public Optional<CodeBlock> read(final CodeBlock sequence, final TypeUse source, final ResolveCtx ctx) {
+        if (ctx.isArray(source.getType())) {
+            return Optional.of(CodeBlock.of("$T.fromArray($L)", TYPE, sequence));
+        }
+        return Optional.of(CodeBlock.of("$T.fromIterable($L)", TYPE, sequence))
+                .filter(code -> ctx.isAssignableToNamed(source.getType(), "java.lang.Iterable"));
     }
 
     @Override

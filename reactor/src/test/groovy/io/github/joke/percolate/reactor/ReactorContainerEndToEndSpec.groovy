@@ -69,7 +69,7 @@ class ReactorContainerEndToEndSpec extends Specification {
         !body.contains('.block(')
     }
 
-    def 'List<DTO> field to Flux<DAO> field bridges via Flux.fromStream over the element stream'() {
+    def 'List<DTO> field to Flux<DAO> field bridges via Flux.fromIterable, and the elements are mapped on the Flux'() {
         when:
         def body = body(compileFieldMapper('List<PersonDTO>', 'Flux<PersonDAO>'))
 
@@ -77,7 +77,8 @@ class ReactorContainerEndToEndSpec extends Specification {
         0 * _
 
         expect:
-        body.contains('fromStream')
+        body.contains('Flux.fromIterable(')
+        !body.contains('.stream()')
         !body.contains('.block(')
     }
 

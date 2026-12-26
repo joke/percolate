@@ -25,6 +25,16 @@ public interface Sequence extends Container {
     }
 
     /**
+     * The elements of {@code sequence}, which has the type {@code source}, as this sequence reads them into its own
+     * {@link #intermediate}, or empty if the source is opened with its own {@link #open}. A sequence that is read more
+     * than one time, such as a reactive one with a second subscriber, reads a source here that can be read again. A
+     * stream can be read only one time, so it is opened.
+     */
+    default Optional<CodeBlock> read(final CodeBlock sequence, final TypeUse source, final ResolveCtx ctx) {
+        return Optional.empty();
+    }
+
+    /**
      * The sequence of the type {@code target} with the {@code elements} of an intermediate, or empty if this sequence
      * cannot be made from {@code intermediate}.
      */
