@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.Premise
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -16,7 +17,10 @@ class LocalsSpec extends Specification {
 
     Expr value(final String name, final List<Expr> operands = null, final Expr.Body body = null) {
         def step = operands == null ? Optional.empty()
-                : Optional.of(new Expr.Step(rule(name), operands, Optional.ofNullable(body)))
+                : Optional.of(new Expr.Step(
+                        rule(name, 1, operands.collect { Premise.from(type('A')) } as Premise[]),
+                        operands,
+                        Optional.ofNullable(body)))
         new Expr(type('A'), name, step)
     }
 
@@ -31,6 +35,18 @@ class LocalsSpec extends Specification {
         locals.isLocal(chain)
         !locals.isLocal(single)
         !locals.isLocal(value('parameter'))
+    }
+
+    def 'a value from a text stays where it is used, also next to other arguments'() {
+        def fallback = value('fallback', [])
+        def operand = value('operand', [])
+        def premises = [Premise.text('fallback', type('S'), type('A'), 'x'), Premise.from(type('A'))] as Premise[]
+        def step = new Expr.Step(rule('coalesce', 1, premises), [fallback, operand], Optional.empty())
+        def locals = new Locals(new Expr(type('A'), 'result', Optional.of(step)), [])
+
+        expect:
+        !locals.isLocal(fallback)
+        locals.isLocal(operand)
     }
 
     def 'a value that two steps use gets a variable, also from a lambda'() {

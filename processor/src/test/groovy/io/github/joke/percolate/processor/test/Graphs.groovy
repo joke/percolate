@@ -58,8 +58,7 @@ class Graphs {
                 .target((values.target ?: type('Target')) as TypeUse)
                 .binding((values.binding ?: Binding.NONE) as Binding)
                 .inputs((values.inputs ?: inputs()) as MethodInputs)
-                .element(values.element ?: false)
-                .argument(values.argument ?: false)
+                .chain((values.chain ?: GoalKey.Chain.NONE) as GoalKey.Chain)
                 .caller(Optional.ofNullable(values.caller))
                 .ceiling((values.ceiling ?: 1) as int)
                 .build()
@@ -70,7 +69,7 @@ class Graphs {
     }
 
     static Rule rule(final String label, final int weight = 1, final Premise... premises) {
-        Rule.of(label, weight, CODE, premises)
+        Rule.of(Rule.Kind.CONVERT, label, weight, CODE, premises)
     }
 
     static Rule rule(final String label) {

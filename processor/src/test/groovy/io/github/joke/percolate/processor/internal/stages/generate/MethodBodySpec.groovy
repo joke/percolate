@@ -54,11 +54,11 @@ class MethodBodySpec extends Specification {
     }
 
     static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
-        Rule.of('u', 1, codegen, Premise.from(use))
+        Rule.of(Rule.Kind.CONVERT, 'u', 1, codegen, Premise.from(use))
     }
 
     static Rule binary() {
-        Rule.of('b', 1, TWO, Premise.from('left', A), Premise.from('right', A))
+        Rule.of(Rule.Kind.CONVERT, 'b', 1, TWO, Premise.from('left', A), Premise.from('right', A))
     }
 
     MethodBody body(final Expr result, final boolean isFinal = false, final boolean isVar = true) {
@@ -74,7 +74,6 @@ class MethodBodySpec extends Specification {
         def code = body(result).render(result).toString()
 
         then:
-        2 * ctx.isArray(A.type) >> false
         0 * _
 
         expect:
@@ -89,7 +88,6 @@ class MethodBodySpec extends Specification {
         def code = body(result, isFinal, isVar).render(result).toString()
 
         then:
-        _ * ctx.isArray(A.type) >> false
         renders * typeNames.render(shared.type.type) >> ClassName.get('p', 'T')
         0 * _
 
@@ -105,13 +103,12 @@ class MethodBodySpec extends Specification {
 
     def 'a rule that renders statements is the complete body'() {
         BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('switch ($L);\n', context.single()) } as BodyCodegen
-        def result = step('r', Rule.statements('s', 1, codegen, Premise.from(A)), [leaf('x')])
+        def result = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen, Premise.from(A)), [leaf('x')])
 
         when:
         def code = body(result).render(result).toString()
 
         then:
-        1 * ctx.isArray(A.type) >> false
         0 * _
 
         expect:
@@ -121,14 +118,13 @@ class MethodBodySpec extends Specification {
 
     def 'a rule that renders statements below the root fails with a reason'() {
         BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
-        def below = step('i', Rule.statements('enum conversion', 1, codegen), [])
+        def below = step('i', Rule.statements(Rule.Kind.CONVERT, 'enum conversion', 1, codegen), [])
         def result = step('r', unary(), [below])
 
         when:
         body(result).render(result)
 
         then:
-        _ * ctx.isArray(A.type) >> false
         def error = thrown(IllegalStateException)
         0 * _
 
@@ -139,7 +135,7 @@ class MethodBodySpec extends Specification {
 
     def 'a lambda body with statements or variables is a block'() {
         BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
-        def statements = step('r', Rule.statements('s', 1, codegen), [])
+        def statements = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen), [])
 
         when:
         def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements)).build().toString()
@@ -160,7 +156,6 @@ class MethodBodySpec extends Specification {
         def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result)).build().toString()
 
         then:
-        _ * ctx.isArray(A.type) >> false
         _ * ctx.isArray(result.type.type) >> false
         0 * _
 
@@ -176,8 +171,6 @@ class MethodBodySpec extends Specification {
         def code = body(result).lambdaBody(result).toString()
 
         then:
-        1 * ctx.isArray(A.type) >> false
-        1 * ctx.isArray(result.type.type) >> false
         1 * ctx.isSameType(A.type, result.type.type) >> false
         0 * _
 
@@ -207,7 +200,7 @@ class MethodBodySpec extends Specification {
         true  | 0     | 'f(x)'
     }
 
-    def 'a step passes its input on only if it has one input of the same type, and no array'() {
+    def 'a step passes its input on only if it has one input of the same type'() {
         def operand = leaf('x', type('Sub'))
         def single = new Expr.Step(unary(JOIN, T), [operand], Optional.empty())
         def two = new Expr.Step(binary(), [operand, operand], Optional.empty())
@@ -218,7 +211,6 @@ class MethodBodySpec extends Specification {
         def many = body(leaf('r')).passedOn(two, result)
 
         then:
-        1 * ctx.isArray(result) >> false
         1 * ctx.isSameType(T.type, result) >> true
         0 * _
 
@@ -232,7 +224,7 @@ class MethodBodySpec extends Specification {
             CodeBlock.of('$L.map($L -> $L)', operand, variable, content)
         } as ScopeCodegen
         def variable = leaf('element', type('Person'))
-        def rule = Rule.mapping(
+        def rule = Rule.mapping(Rule.Kind.EACH, 
                 'm', 1, weave, Premise.from(A), Premise.each(type('Person'), A))
         def inner = new Expr(A, '', Optional.empty())
         def result = step('r', rule, [leaf('list')], new Expr.Body(variable, inner))
@@ -247,24 +239,6 @@ class MethodBodySpec extends Specification {
         code.startsWith('list.map(person -> ')
     }
 
-    def 'an array of a subtype is cast to the type of the premise'() {
-        def premise = FakeType.use(FakeType.array(FakeType.declared('A')))
-        def value = leaf('x', FakeType.use(FakeType.array(FakeType.declared('Sub'))))
-        def step = new Expr.Step(unary(JOIN, premise), [value], Optional.empty())
-
-        when:
-        def code = body(leaf('r')).argument(step, 0).toString()
-
-        then:
-        1 * ctx.isArray(premise.type) >> true
-        1 * ctx.isSameType(value.type.type, premise.type) >> false
-        1 * typeNames.render(premise.type) >> ClassName.get('p', 'T')
-        0 * _
-
-        expect:
-        code == '(p.T) x'
-    }
-
     def 'the incoming values of a step have the members that its rule requests'() {
         def request = MemberRequest.field(ClassName.get('p', 'F'), CodeBlock.of('null'), 'key')
         def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], Optional.empty())
@@ -273,7 +247,6 @@ class MethodBodySpec extends Specification {
         def incoming = body(leaf('r')).incoming(step)
 
         then:
-        1 * ctx.isArray(A.type) >> false
         1 * members.reference('key') >> CodeBlock.of('F')
         0 * _
 

@@ -28,12 +28,6 @@ class GoalKeySpec extends Specification {
         key(source: type('A'), ceiling: 1) == key(source: type('A'), ceiling: 1)
     }
 
-    def 'the ceiling is no part of the key'() {
-        expect:
-        key(ceiling: 1) == key(ceiling: 5)
-        key(ceiling: 1).hashCode() == key(ceiling: 5).hashCode()
-    }
-
     def 'a different #fact makes a different goal'() {
         expect:
         key(values) != key()
@@ -46,23 +40,22 @@ class GoalKeySpec extends Specification {
         'nullness'    | [target: nullable('Target')]
         'binding'     | [binding: binding(path: ['a'])]
         'input'       | [inputs: inputs(input('a', type('A')))]
-        'element'     | [element: true]
-        'argument'    | [argument: true]
+        'ceiling'     | [ceiling: 5]
+        'chain'       | [chain: GoalKey.Chain.STEP]
+        'text chain'  | [chain: GoalKey.Chain.TEXT]
         'caller'      | [caller: resolved(method('map', null))]
     }
 
     def 'the goal answers a strategy from its binding'() {
         def subject = key(
                 source: type('A'),
-                binding: binding(options: [option], members: [name: binding(), (Goal.ARGUMENT): binding()]),
-                element: true)
+                binding: binding(options: [option], members: [name: binding(), (Goal.ARGUMENT): binding()]))
 
         expect:
         subject.source() == Optional.of(type('A'))
         subject.target() == type('Target')
         subject.members() as List == ['name']
         subject.options() == [option]
-        subject.element
         subject.structural
     }
 
@@ -74,6 +67,5 @@ class GoalKeySpec extends Specification {
         values                                        | text
         [:]                                           | '() → Target'
         [source: type('A'), path: ['b', 'c']]         | 'A.b.c → Target'
-        [source: type('A'), element: true]            | 'A → Target (element)'
     }
 }

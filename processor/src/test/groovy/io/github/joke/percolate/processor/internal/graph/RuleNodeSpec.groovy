@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.graph
 
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -69,22 +68,6 @@ class RuleNodeSpec extends Specification {
 
         expect:
         subject.cost() == Cost.finite(1, 5, 0)
-    }
-
-    def 'a conversion below a default costs slightly more'() {
-        def below = node(argument: argument, path: path)
-        def subject = land(below, rule('a', weight))
-
-        expect:
-        subject.weight() == weight + (more ? Weights.TIE_BREAK : 0)
-        subject.conversionForDefault == more
-
-        where:
-        argument | path  | weight        | more
-        true     | []    | Weights.STEP  | true
-        false    | []    | Weights.STEP  | false
-        true     | ['a'] | Weights.STEP  | false
-        true     | []    | Weights.NOOP  | false
     }
 
     def 'a call of a used type has the position of that type as its origin'() {
