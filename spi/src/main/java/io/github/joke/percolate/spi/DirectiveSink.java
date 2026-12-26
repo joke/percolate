@@ -5,10 +5,11 @@ import javax.lang.model.element.VariableElement;
 
 /**
  * What a {@link DirectiveReader} declares about one mapper method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}): exactly seven entry points, each a neutral structural fact the
+ * {@code decouple-engine-from-strategy-semantics}): exactly eight entry points, each a neutral structural fact the
  * engine assembles without ever learning the annotation vocabulary behind it.
  *
- * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #input} attaches an
+ * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
+ * open property of a target gets the property of a source that has the same name; {@link #input} attaches an
  * author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
  * publishes a mapper-method parameter as a named scope input; {@link #unset} leaves a property to
  * the default of its class; {@link #using} names the method that gives the value of a target; {@link #branch} declares
@@ -28,6 +29,13 @@ public interface DirectiveSink {
 
     /** Declares a target binding at {@code targetPath}, optionally pinned to {@code sourcePath} (empty for none). */
     void bind(List<String> targetPath, List<String> sourcePath, Subject subject);
+
+    /**
+     * Declares that each open property of the target at {@code targetPath} is bound to the property with the same name
+     * of the object at {@code sourcePath}. An empty {@code sourcePath} is the implicit source of the method. A property
+     * is open if it is asked for, and no other declaration names it or a part of it.
+     */
+    void bindAll(List<String> targetPath, List<String> sourcePath, Subject subject);
 
     /** Attaches {@code input} — scalar or structured — to the binding at {@code targetPath}. */
     void input(List<String> targetPath, DirectiveInput input);

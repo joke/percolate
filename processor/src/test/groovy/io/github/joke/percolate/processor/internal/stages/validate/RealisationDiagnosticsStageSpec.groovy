@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
@@ -227,6 +228,22 @@ class RealisationDiagnosticsStageSpec extends Specification {
                 new MethodDirectives(
                         new ResolvedMethod(mapping, type('T').type, [], []),
                         [new Bind(['y'], [], other), new Bind(['x'], [], wanted)], [:], [], [])]
+
+        when:
+        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+
+        then:
+        1 * context.methodDirectives >> directives
+        0 * _
+
+        expect:
+        found.is(wanted)
+    }
+
+    def 'the place of a spot without a declaration is the mapping of equal names that fills its parent'() {
+        io.github.joke.percolate.spi.Subject wanted = Mock()
+        def directives = [new MethodDirectives(
+                new ResolvedMethod(mapping, type('T').type, [], []), [], [:], [], [], [:], [], [new Fill([], ['person'], wanted)])]
 
         when:
         def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
@@ -482,6 +499,29 @@ class RealisationDiagnosticsStageSpec extends Specification {
         expect:
         first.is(own)
         second.is(missed)
+    }
+
+    def 'a spot below one mapping of equal names has its place: #name'() {
+        io.github.joke.percolate.spi.Subject wanted = Mock()
+        def declarations = [new MethodDirectives(plan(mapping, node()).method, [], [:], [], [], [:], [],
+                targets.collect { new Fill(it, ['p'], wanted) })]
+
+        when:
+        def found = stage.filled(declarations, path)
+
+        then:
+        0 * _
+
+        expect:
+        found.present == present
+
+        where:
+        name                 | targets     | path       | present
+        'the return value'   | [[]]        | ['x']      | true
+        'a nested target'    | [[], ['x']] | ['x', 'y'] | true
+        'another target'     | [['z']]     | ['x']      | false
+        'two of them'        | [[], []]    | ['x']      | false
+        'the spot of a root' | [[]]        | []         | false
     }
 
     def 'a spot without a declaration has the place of its method'() {

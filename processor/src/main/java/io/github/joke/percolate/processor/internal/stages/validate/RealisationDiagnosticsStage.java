@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Refusal;
@@ -21,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -34,11 +36,15 @@ import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
 // if there is no other one. The error is transient, because a later round can add members.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RealisationDiagnosticsStage implements Stage {
+
+    // The number of mappings of equal names that gives a position.
+    private static final Set<Integer> SINGLE = Set.of(1);
 
     private final UnreachedGoals unreachedGoals;
 
@@ -212,18 +218,35 @@ public final class RealisationDiagnosticsStage implements Stage {
         ctx.report(plan.getMethod().getMethod(), error(subject, named));
     }
 
-    // The declaration of the target at the spot or of a part above it, else the method.
+    // The declaration of the target at the spot, else the mapping of equal names that fills its parent if there is one
+    // only, else the method.
     @VisibleForTesting
     Subject placeOf(final MapperContext ctx, final MethodPlan plan, final Spot spot) {
         final var element = plan.getMethod().getMethod();
-        return Optional.ofNullable(ctx.getMethodDirectives()).stream()
+        final var declarations = Optional.ofNullable(ctx.getMethodDirectives()).stream()
                 .flatMap(List::stream)
                 .filter(directives -> directives.getMethod().getMethod().equals(element))
+                .collect(toUnmodifiableList());
+        return declarations.stream()
                 .flatMap(directives -> directives.getBinds().stream())
                 .filter(bind -> bind.getTargetPath().equals(spot.getPath()))
                 .map(Bind::getSubject)
                 .findFirst()
+                .or(() -> filled(declarations, spot.getPath()))
                 .orElseGet(() -> Subjects.of(element, null, null));
+    }
+
+    @VisibleForTesting
+    Optional<Subject> filled(final List<MethodDirectives> declarations, final List<String> path) {
+        if (path.isEmpty()) {
+            return Optional.empty();
+        }
+        final var parent = path.subList(0, path.size() - 1);
+        final var fills = declarations.stream()
+                .flatMap(directives -> directives.getFills().stream())
+                .filter(fill -> fill.getTargetPath().equals(parent))
+                .collect(toUnmodifiableList());
+        return SINGLE.contains(fills.size()) ? Optional.of(fills.get(0).getSubject()) : Optional.empty();
     }
 
     @VisibleForTesting

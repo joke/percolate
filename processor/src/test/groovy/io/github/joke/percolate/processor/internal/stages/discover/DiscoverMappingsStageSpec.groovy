@@ -4,6 +4,7 @@ import javax.lang.model.type.TypeMirror
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MapperShape
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.DirectiveSink
@@ -39,10 +40,11 @@ class DiscoverMappingsStageSpec extends Specification {
 
         then:
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bindAll([], ['p'], Subjects.none()) }
         0 * _
 
         expect:
+        result.fills == [new Fill([], ['p'], Subjects.none())]
         result.method.is(method)
         result.binds == [new Bind(['first'], [], Subjects.none())]
         ctx.diagnostics.empty

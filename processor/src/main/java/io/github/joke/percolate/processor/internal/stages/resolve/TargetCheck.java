@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
@@ -23,8 +22,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.Character.toUpperCase;
 import static java.lang.String.join;
-import static java.util.function.Predicate.not;
-import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
@@ -42,6 +39,8 @@ public class TargetCheck {
     private final CreationCheck creation;
     private final PropertyTypes propertyTypes;
     private final HiddenMembers hidden;
+    private final EqualNames equalNames;
+    private final SupplyCheck supplies;
 
     // The tree of binding for a target of the type. Each violation is added to the errors of the scope.
     @VisibleForTesting
@@ -50,10 +49,28 @@ public class TargetCheck {
             return binding;
         }
         if (binding.isBound()) {
-            scope.report(path, contradiction(binding, path));
+            refuseBound(scope, binding, path);
             return binding;
         }
         return built(scope, binding, creation.peeled(type, scope.getCtx()), path);
+    }
+
+    // A target with a source has no declared parts, and no mapping of equal names fills it.
+    @VisibleForTesting
+    void refuseBound(final Scope scope, final Binding binding, final List<String> path) {
+        if (binding.declaredMembers().isEmpty() && binding.getUnset().isEmpty()) {
+            scope.getErrors()
+                    .add(new NameError(
+                            binding.getFills().get(0).getSubject(),
+                            described(path) + " has a @Map and a @MapAll. Remove one of them"));
+            return;
+        }
+        scope.report(path, contradiction(binding, path));
+    }
+
+    @VisibleForTesting
+    String described(final List<String> path) {
+        return path.isEmpty() ? "the return value" : TARGET + join(".", path) + "'";
     }
 
     @VisibleForTesting
@@ -76,17 +93,16 @@ public class TargetCheck {
         final var ctx = scope.getCtx();
         final var first = concat(binding.declaredMembers().stream(), binding.getUnset().stream())
                 .findFirst()
-                .map(name -> dotted(path, name))
+                .map(name -> scope.dotted(path, name))
                 .orElse("");
         if (reads.isSequence(type, ctx)) {
             scope.getSequences().add(join(".", path));
-            scope.report(path, intoSequence(type, first));
+            scope.report(path, sequenceText(type, path, first));
             return binding;
         }
         final var form = shapes.of(type, ctx).map(Shapes.Form::getShape);
-        final var refusal = creation.wildcard(type).or(() -> form.map(Shape::getRefusal)
-                .orElseGet(() -> Optional.of(creation.noForm(type, ctx)
-                        + ". Add a method of your own that creates it, and remove '" + first + "'")));
+        final var refusal = creation.wildcard(type)
+                .or(() -> form.map(Shape::getRefusal).orElseGet(() -> Optional.of(noForm(type, ctx, first))));
         if (refusal.isPresent()) {
             scope.report(path, "percolate cannot create " + type.text() + ": " + refusal.orElseThrow());
             return binding;
@@ -105,6 +121,24 @@ public class TargetCheck {
                 + ", and a path cannot go into a sequence. Declare this @Map on a method that creates one element";
     }
 
+    // A target that only a mapping of equal names declares has no part to name.
+    @VisibleForTesting
+    String sequenceText(final TypeUse type, final List<String> path, final String part) {
+        return part.isEmpty() ? filledSequence(type, path) : intoSequence(type, part);
+    }
+
+    @VisibleForTesting
+    String filledSequence(final TypeUse type, final List<String> path) {
+        return described(path) + " is a " + type.text() + ", and @MapAll fills the properties of one object. Declare"
+                + " @MapAll on a method that creates one element";
+    }
+
+    @VisibleForTesting
+    String noForm(final TypeUse type, final ResolveCtx ctx, final String part) {
+        final var declaration = part.isEmpty() ? "the @MapAll" : "'" + part + "'";
+        return creation.noForm(type, ctx) + ". Add a method of your own that creates it, and remove " + declaration;
+    }
+
     @VisibleForTesting
     Binding properties(final Scope scope, final Binding binding, final Built built, final List<String> path) {
         final var properties = built.getProperties();
@@ -114,13 +148,25 @@ public class TargetCheck {
         final var unset = new LinkedHashSet<String>();
         binding.getUnset().forEach(name -> unset(scope, members.keySet(), name, built, path)
                 .ifPresent(unset::add));
+        final var names = concat(binding.declaredMembers().stream(), binding.getUnset().stream())
+                .collect(toUnmodifiableList());
+        final var named = named(names.stream(), properties);
+        final var equal = equalNames.supply(
+                scope,
+                new EqualNames.Request(binding.getFills(), supplies.open(named, properties), path, built.getName()));
+        equal.getSupplied()
+                .forEach(found -> supply(scope, members, selected, found.getProperty(), found.getBinding(), path));
         // A rejected declaration is missing from the tree, so its target would look like one without a supply.
-        if (!scope.isRejected()) {
-            final var names = concat(binding.declaredMembers().stream(), binding.getUnset().stream());
-            missing(scope, named(names, properties), properties, built.getName(), path);
+        if (!scope.isRejected() && !equal.isBroken()) {
+            supplies.report(scope, built, path, named, equal, hasUnknown(names, properties));
         }
         return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset, selected)
                 .withBranches(binding.getBranches());
+    }
+
+    @VisibleForTesting
+    boolean hasUnknown(final List<String> names, final List<Property> properties) {
+        return names.stream().anyMatch(name -> match(name, properties).isEmpty());
     }
 
     // Adds the member under the name of its property.
@@ -175,7 +221,7 @@ public class TargetCheck {
             final Binding member,
             final List<String> path) {
         if (members.putIfAbsent(property.getName(), member) != null) {
-            final var full = dotted(path, property.getName());
+            final var full = scope.dotted(path, property.getName());
             scope.report(
                     concat(path.stream(), Stream.of(property.getName())).collect(toUnmodifiableList()),
                     "duplicate target '" + full + "'");
@@ -237,7 +283,7 @@ public class TargetCheck {
             final Built built,
             final List<String> path) {
         final var property = match(name, built.getProperties());
-        final var full = dotted(path, name);
+        final var full = scope.dotted(path, name);
         final var below = concat(path.stream(), Stream.of(name)).collect(toUnmodifiableList());
         final var reason = property.map(found -> unusable(found, supplied, built.getName(), full))
                 .orElseGet(() -> Optional.of("@Unset names '" + full + "': " + unknown(scope, name, built, path)));
@@ -249,7 +295,7 @@ public class TargetCheck {
     Optional<String> unusable(
             final Property property, final Set<String> supplied, final String type, final String full) {
         if (supplied.contains(property.getName())) {
-            return Optional.of("@Unset names '" + full + "', which has a @Map too. Remove one of them");
+            return Optional.of("@Unset names '" + full + "', which has a @Map or a @MapAll too. Remove one of them");
         }
         return property.isMandatory()
                 ? Optional.of("@Unset names '" + full + "', and " + type + " cannot be created without it. Add"
@@ -268,52 +314,6 @@ public class TargetCheck {
                                 .or(() -> suggestions.similar(name, all))
                                 .stream())
                 .collect(toUnmodifiableSet());
-    }
-
-    // One error names all properties without a supply.
-    @VisibleForTesting
-    void missing(
-            final Scope scope,
-            final Set<String> named,
-            final List<Property> properties,
-            final String type,
-            final List<String> path) {
-        final var missing = properties.stream()
-                .filter(property -> property.isDemanded() && !named.contains(property.getName()))
-                .collect(toUnmodifiableList());
-        if (!missing.isEmpty()) {
-            scope.report(path, nothingSets(missing, type, path));
-        }
-    }
-
-    @VisibleForTesting
-    String nothingSets(final List<Property> missing, final String type, final List<String> path) {
-        final Function<Property, String> full = property -> dotted(path, property.getName());
-        final var names =
-                missing.stream().map(full).map(name -> "'" + name + "'").collect(joining(", "));
-        final var optional = missing.stream()
-                .filter(not(Property::isMandatory))
-                .map(full)
-                .map(name -> "\"" + name + "\"")
-                .collect(toUnmodifiableList());
-        final var add = "nothing sets " + names + " of " + type + ". Add @Map(target = \"" + full.apply(missing.get(0))
-                + "\", ...)" + (missing.size() > 1 ? " and one for each other name" : "");
-        return add + unsetProposal(optional);
-    }
-
-    // The second way for the properties that can be left out, each name with its quotes.
-    @VisibleForTesting
-    String unsetProposal(final List<String> names) {
-        if (names.isEmpty()) {
-            return "";
-        }
-        final var list = names.stream().skip(1).findAny().isEmpty() ? names.get(0) : "{" + join(", ", names) + "}";
-        return ", or keep the default of the class with @Unset(" + list + ")";
-    }
-
-    @VisibleForTesting
-    String dotted(final List<String> path, final String name) {
-        return path.isEmpty() ? name : join(".", path) + "." + name;
     }
 
     // A target that is built, with the properties of its form.
@@ -340,6 +340,12 @@ public class TargetCheck {
 
         // The paths of the sequences that a target path goes into.
         Set<String> sequences = new LinkedHashSet<>();
+
+        // The name of a member as the author writes it.
+        @VisibleForTesting
+        String dotted(final List<String> path, final String name) {
+            return path.isEmpty() ? name : join(".", path) + "." + name;
+        }
 
         // Whether the target lies in an element of a sequence, so that its source belongs to a method for one element.
         @VisibleForTesting

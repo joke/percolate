@@ -98,6 +98,7 @@ public final class ResolveNamesStage implements Stage {
         directives
                 .getUnsets()
                 .forEach(unset -> subjects.putIfAbsent(join(".", unset.getTargetPath()), unset.getSubject()));
+        directives.getFills().forEach(fill -> subjects.putIfAbsent(join(".", fill.getTargetPath()), fill.getSubject()));
         return subjects;
     }
 

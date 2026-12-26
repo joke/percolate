@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.NamedMethod
 import io.github.joke.percolate.processor.model.UnsetPath
@@ -66,6 +67,59 @@ class BindingTreeSpec extends Specification {
         root.members.z.sourcePath == ['first']
     }
 
+    MethodDirectives filled(final List<Bind> binds, final Fill... fills) {
+        new MethodDirectives(resolved(method('map', null)), binds, [:], [], [], [:], [], fills.toList())
+    }
+
+    Fill fill(final List<String> target, final List<String> source) {
+        new Fill(target, source, Subjects.none())
+    }
+
+    def 'a mapping of equal names stands at the return value'() {
+        def all = fill([], ['p'])
+
+        def root = tree.of(filled([], all))
+
+        expect:
+        root.fills == [all]
+        root.members == [:]
+        !root.bound
+        root.built
+    }
+
+    def 'a mapping of equal names with a nested target creates the nodes above it'() {
+        def nested = fill(['a', 'b'], ['p'])
+
+        def root = tree.of(filled([bind(['z'], ['q'])], nested))
+
+        expect:
+        root.fills == []
+        root.members.keySet() as List == ['z', 'a']
+        root.members.a.fills == []
+        root.members.a.members.b.fills == [nested]
+        !root.members.a.members.b.bound
+    }
+
+    def 'a nested mapping of equal names stands beside one of its parent'() {
+        def own = fill([], ['p'])
+        def nested = fill(['a'], ['q'])
+
+        def root = tree.of(filled([], own, nested))
+
+        expect:
+        root.fills == [own]
+        root.members.a.fills == [nested]
+    }
+
+    def 'a named method keeps the mappings of equal names'() {
+        def all = fill([], ['p'])
+        def declared = new MethodDirectives(resolved(method('map', null)), [], [:], [], [],
+                ['': new NamedMethod('m', Subjects.none())], [], [all])
+
+        expect:
+        tree.of(declared).fills == [all]
+    }
+
     def 'the helper appends a name to a path'() {
         expect:
         tree.longer(['a'], 'b') == ['a', 'b']
@@ -87,7 +141,7 @@ class BindingTreeSpec extends Specification {
         def branch = DirectiveInput.structured('@MapSubtype', [source: 'a.B', target: 'a.C'], Subjects.none())
 
         def root = tree.of(new MethodDirectives(resolved(method('map', null)), [bind([], ['p'])], [:], [], [],
-                ['': new NamedMethod('unknown', Subjects.none())], [branch]))
+                ['': new NamedMethod('unknown', Subjects.none())], [branch], []))
 
         expect:
         root.branches == [branch]

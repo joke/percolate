@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
@@ -24,7 +25,9 @@ class TargetCheckSpec extends Specification {
     CreationCheck creation = Mock()
     PropertyTypes propertyTypes = Mock()
     HiddenMembers hidden = Mock()
-    TargetCheck check = new TargetCheck(shapes, reads, suggestions, creation, propertyTypes, hidden)
+    EqualNames equalNames = Mock()
+    SupplyCheck supplies = Mock()
+    TargetCheck check = new TargetCheck(shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies)
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -44,6 +47,11 @@ class TargetCheckSpec extends Specification {
 
     static TargetCheck.Built target(final List<Property> properties) {
         new TargetCheck.Built(type('T'), 'T', properties)
+    }
+
+    static EqualNames.Result nothing(final Map values = [:]) {
+        new EqualNames.Result(values.supplied ?: [], (values.settled ?: []) as Set, values.idle ?: [],
+                values.sources ?: [], values.broken ?: false)
     }
 
     TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
@@ -147,6 +155,9 @@ class TargetCheckSpec extends Specification {
         1 * shapes.of(target, ctx) >> Optional.of(form(shape))
         1 * ctx.simpleName(target.type) >> 'T'
         1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> Optional.of(type('String'))
+        1 * supplies.open(['name', 'age'] as Set, shape.properties) >> []
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', shape.properties), [], ['name', 'age'] as Set, nothing(), false)
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
         expect:
@@ -207,7 +218,7 @@ class TargetCheckSpec extends Specification {
         expect:
         results == [Optional.of('name'), Optional.empty(), Optional.empty(), Optional.empty()]
         errors*.message == [
-                "@Unset names 'name', which has a @Map too. Remove one of them",
+                "@Unset names 'name', which has a @Map or a @MapAll too. Remove one of them",
                 "@Unset names 'in.id', and T cannot be created without it. Add @Map(target = \"in.id\", ...) and remove"
                         + ' it from @Unset',
                 "@Unset names 'zip': the target 'zip' does not exist: T has no property 'zip'. T has the properties"
@@ -219,36 +230,92 @@ class TargetCheckSpec extends Specification {
         check.named(['Name', 'agee', 'zzzzz'].stream(), [optional('name'), optional('age')]) == ['name', 'age'] as Set
     }
 
-    def 'all properties without a supply are one error'() {
+    def 'a name that no property has is unknown'() {
+        expect:
+        check.hasUnknown(['name'], [optional('name')]) == false
+        check.hasUnknown(['name', 'zip'], [optional('name')])
+    }
+
+    def 'the open properties get the supplies of the mappings of equal names, and the tree has no fill'() {
+        def fill = new Fill([], ['p'], declared)
+        def found = new EqualNames.Supplied(optional('age'), binding(path: ['p', 'age'], bound: true))
+        def parts = binding(members: [name: binding(bound: true)]).withFills([fill])
+        def named = target([optional('name'), optional('age')])
+
         when:
-        check.missing(scope(), ['a'] as Set, [optional('a'), optional('b')], 'T', [])
-        check.missing(scope(), ['a', 'b'] as Set, [optional('a'), optional('b')], 'T', [])
+        def result = check.properties(scope(), parts, named, ['in'])
 
         then:
+        1 * propertyTypes.typeOf({ it.errors.is(errors) }, optional('name'), parts.members.name) { it == ['in', 'name'] } >> Optional.of(type('String'))
+        1 * supplies.open(['name'] as Set, named.properties) >> [optional('age')]
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), ['in'], ['name'] as Set, nothing(supplied: [found], settled: ['age']), false)
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([fill], [optional('age')], ['in'], 'T')) >> nothing(supplied: [found], settled: ['age'])
+        1 * propertyTypes.typeOf({ it.errors.is(errors) }, optional('age'), found.binding) { it == ['in', 'age'] } >> Optional.of(type('String'))
         0 * _
 
         expect:
-        errors*.message == ["nothing sets 'b' of T. Add @Map(target = \"b\", ...), or keep the default of the class"
-                + ' with @Unset("b")']
+        result.members.keySet() as List == ['name', 'age']
+        result.fills == []
+        errors.empty
     }
 
-    def 'nothing asks for a supply of an extra property'() {
+    def 'nothing is said about missing properties if a mapping of equal names has a wrong source'() {
+        def named = target([optional('name')])
+
         when:
-        check.missing(scope(), [] as Set, [Property.extra('tag', type('String'))], 'T', [])
+        check.properties(scope(), binding(), named, [])
 
         then:
+        1 * supplies.open([] as Set, named.properties) >> named.properties
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], named.properties, [], 'T')) >> nothing(broken: true)
         0 * _
 
         expect:
         errors.empty
     }
 
-    def 'the text for missing properties proposes a way for each'() {
+    def 'a mapping of equal names beside a source of the same target is an error: #path'() {
+        def bound = binding(bound: true).withFills([new Fill(path, ['p'], declared)])
+
+        when:
+        def result = check.check(scope(), bound, type('T'), path)
+
+        then:
+        0 * _
+
         expect:
-        check.nothingSets([required('a')], 'T', ['x']) == "nothing sets 'x.a' of T. Add @Map(target = \"x.a\", ...)"
-        check.nothingSets([optional('a'), required('b'), optional('c')], 'T', []) == (
-                "nothing sets 'a', 'b', 'c' of T. Add @Map(target = \"a\", ...) and one for each other name, or keep the"
-                + ' default of the class with @Unset({"a", "c"})')
+        result.is(bound)
+        errors*.message == [text + ' has a @Map and a @MapAll. Remove one of them']
+        errors*.subject.every { it.is(declared) }
+
+        where:
+        path  | text
+        []    | 'the return value'
+        ['a'] | "the target 'a'"
+    }
+
+    def 'a target that only a mapping of equal names declares has its own texts'() {
+        def filled = binding().withFills([new Fill([], ['p'], declared)])
+
+        when:
+        check.built(scope(), filled, type('List'), [])
+        check.built(scope(), filled, type('T'), ['a'])
+
+        then:
+        1 * reads.isSequence(type('List'), ctx) >> true
+        1 * reads.isSequence(type('T'), ctx) >> false
+        1 * creation.wildcard(type('T')) >> Optional.empty()
+        1 * shapes.of(type('T'), ctx) >> Optional.empty()
+        1 * creation.noForm(type('T'), ctx) >> 'no way'
+        0 * _
+
+        expect:
+        errors*.message == [
+                'the return value is a ' + type('List').text() + ', and @MapAll fills the properties of one object.'
+                        + ' Declare @MapAll on a method that creates one element',
+                'percolate cannot create ' + type('T').text()
+                        + ': no way. Add a method of your own that creates it, and remove the @MapAll']
+        check.filledSequence(type('List'), ['a', 'b']).startsWith("the target 'a.b' is a ")
     }
 
     def 'a target below a sequence belongs to an element'() {
@@ -276,6 +343,8 @@ class TargetCheckSpec extends Specification {
 
         then:
         1 * propertyTypes.typeOf({ it.rejected }, optional('name'), parts.members.name) { it == ['name'] } >> Optional.of(type('String'))
+        1 * supplies.open(['name'] as Set, named.properties) >> []
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
         expect:
@@ -324,14 +393,16 @@ class TargetCheckSpec extends Specification {
 
         then:
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
+        1 * supplies.open(['name'] as Set, named.properties) >> []
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], ['name'] as Set, nothing(), true)
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
         expect:
         result.members == [:]
         result.unset == ['name'] as Set
-        errors.size() == 2
+        errors.size() == 1
         errors[0].message.startsWith("the target 'zip' does not exist")
-        errors[1].message.startsWith("nothing sets 'age' of T")
     }
 
     def 'the question for a hidden property asks the shapes of the revealed context'() {
@@ -390,7 +461,7 @@ class TargetCheckSpec extends Specification {
     def 'a built target gives the checked tree'() {
         def parts = binding(members: [a: binding(bound: true)])
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
         def target = scope()
 
         when:
@@ -419,6 +490,8 @@ class TargetCheckSpec extends Specification {
         def result = check.properties(scope([:], true), parts, target(shape), [])
 
         then:
+        1 * supplies.open([] as Set) { it*.name == ['name'] } >> []
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
         expect:
@@ -451,7 +524,7 @@ class TargetCheckSpec extends Specification {
         def members = [:]
         def part = binding(bound: true)
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
         def target = scope()
 
         when:
@@ -489,5 +562,30 @@ class TargetCheckSpec extends Specification {
         reason      | form
         'no form'   | { Optional.empty() }
         'no member' | { Optional.of(new Shapes.Form(null, Shape.of(1, []) { null })) }
+    }
+
+    def 'a target with a source and a mapping of equal names names the contradiction that it has: #name'() {
+        Subject mapped = Mock()
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
+        def target = scope()
+        def bound = binding(members: members, unset: unset, path: ['a'], bound: true).withFills([new Fill([], ['person'], mapped)])
+
+        when:
+        spied.refuseBound(target, bound, ['t'])
+
+        then:
+        count * spied.contradiction(bound, ['t']) >> 'parts'
+        (1 - count) * spied.described(['t']) >> 'the target'
+        1 * spied._
+        0 * _
+
+        expect:
+        errors*.message == [text]
+
+        where:
+        name      | members           | unset   | count | text
+        'nothing' | [:]               | []      | 0     | 'the target has a @Map and a @MapAll. Remove one of them'
+        'a part'  | [x: binding()]    | []      | 1     | 'parts'
+        'unset'   | [:]               | ['x']   | 1     | 'parts'
     }
 }

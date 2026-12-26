@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory
 import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.MethodTree
 import io.github.joke.percolate.processor.model.ScopeInputOverride
@@ -40,7 +41,8 @@ class ResolveNamesStageSpec extends Specification {
     def mapping = method('map', type('T').type, parameter)
 
     MethodDirectives directives(final Map values = [:]) {
-        new MethodDirectives(resolved(mapping), values.binds ?: [], [:], values.overrides ?: [], values.unsets ?: [])
+        new MethodDirectives(resolved(mapping), values.binds ?: [], [:], values.overrides ?: [], values.unsets ?: [],
+                [:], [], values.fills ?: [])
     }
 
     def 'nothing is resolved without directives'() {
@@ -159,11 +161,13 @@ class ResolveNamesStageSpec extends Specification {
         Subject first = Stub()
         Subject second = Stub()
         Subject unset = Stub()
+        Subject fill = Stub()
 
         expect:
         stage.subjectsOf(directives(
                 binds: [new Bind(['a', 'b'], [], first), new Bind(['a', 'b'], [], second)],
-                unsets: [new UnsetPath(['c'], unset), new UnsetPath(['a', 'b'], unset)])) == ['a.b': first, c: unset]
+                unsets: [new UnsetPath(['c'], unset), new UnsetPath(['a', 'b'], unset)],
+                fills: [new Fill(['c'], [], fill), new Fill([], ['p'], fill)])) == ['a.b': first, c: unset, '': fill]
     }
 
     def 'an input has its published name, and is ambient if it is inherited'() {

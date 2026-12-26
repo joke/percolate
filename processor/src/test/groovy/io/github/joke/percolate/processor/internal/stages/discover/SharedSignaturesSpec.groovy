@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.model.UnsetPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
@@ -350,6 +351,27 @@ class SharedSignaturesSpec extends Specification {
         unset == 'unset [c]'
         inputs == ['input t enum Optional.empty {source=A, target=B}']
         override == 'parameter 0 n INHERITED'
+    }
+
+    def 'a mapping of equal names is a declaration of its own, written without its position'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.directives(method)
+
+        then:
+        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+            sink.bindAll(['t'], ['s'], Subjects.none())
+        }
+        1 * element.parameters >> []
+        1 * signatures.fillText(new Fill(['t'], ['s'], Subjects.none())) >> { callRealMethod() }
+        1 * signatures.branchTexts([]) >> { callRealMethod() }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == '[bindAll [t] [s]] []'
     }
 
     def 'the branches are written in the order of their declaration'() {

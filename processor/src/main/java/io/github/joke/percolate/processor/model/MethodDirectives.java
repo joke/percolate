@@ -25,12 +25,15 @@ public class MethodDirectives {
     // The branches of the return value, in the order of their declaration.
     List<DirectiveInput> branches;
 
+    // The mappings of equal names.
+    List<Fill> fills;
+
     public MethodDirectives(
             final ResolvedMethod method,
             final List<Bind> binds,
             final Map<String, List<DirectiveInput>> inputsByTarget,
             final List<ScopeInputOverride> scopeInputOverrides,
             final List<UnsetPath> unsets) {
-        this(method, binds, inputsByTarget, scopeInputOverrides, unsets, Map.of(), List.of());
+        this(method, binds, inputsByTarget, scopeInputOverrides, unsets, Map.of(), List.of(), List.of());
     }
 }
