@@ -8,6 +8,8 @@ import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -15,39 +17,46 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static java.util.Arrays.stream;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
+import static java.util.Objects.requireNonNull;
 
-// Turns an exception of a strategy into an error of the method that names the strategy. The stack trace says which
-// strategy it was, also if the strategy threw in code that it gave to the engine. An exception without a frame of a
-// strategy is not one of a strategy and goes on.
+// Turns what a strategy threw into an error of the method that names the strategy. The stack trace says which
+// strategy it was, also if the strategy threw in code that it gave to the engine. What has no frame of a strategy is
+// not from a strategy and goes on unchanged.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class StrategyGuard {
 
     private final List<ExpansionStrategy> strategies;
 
-    // What work gives, or empty if a strategy threw.
+    // What work gives, or empty if a strategy threw. The task runs on this thread and keeps exactly what the work
+    // threw.
+    @SneakyThrows(InterruptedException.class) // the task has run, so get does not wait
     public <T> Optional<T> guard(final MapperContext ctx, final ResolvedMethod method, final Supplier<T> work) {
-        // Runs on this thread. The future keeps what the work threw, whatever it is.
-        final var outcome = supplyAsync(work, Runnable::run);
-        final var failure = outcome.handle(
-                        (value, thrown) -> Optional.ofNullable(thrown).map(Throwable::getCause))
-                .join();
-        failure.ifPresent(thrown -> report(ctx, method, thrown));
-        return failure.isPresent() ? Optional.empty() : Optional.of(outcome.join());
+        final var task = new FutureTask<T>(work::get);
+        task.run();
+        try {
+            return Optional.of(task.get());
+        } catch (final ExecutionException e) {
+            report(ctx, method, requireNonNull(e.getCause()));
+            return Optional.empty();
+        }
     }
 
-    // An error of the virtual machine, and an exception that no strategy threw, go on.
+    // A virtual machine that cannot go on, and what no strategy threw, go on. A recursion without an end is a defect of
+    // the code that recurses, so it is reported.
     @VisibleForTesting
     void report(final MapperContext ctx, final ResolvedMethod method, final Throwable thrown) {
-        final var strategy = blamed(thrown)
-                .filter(name -> thrown instanceof RuntimeException)
-                .orElseThrow(() -> rethrow(thrown));
+        final var strategy = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
         ctx.report(
                 method.getMethod(),
                 error(
                                 Subjects.of(method.getMethod(), null, null),
                                 Signatures.of(method) + ": the strategy " + strategy + " failed: " + thrown)
                         .asPermanent());
+    }
+
+    @VisibleForTesting
+    boolean isDefect(final Throwable thrown) {
+        return !(thrown instanceof VirtualMachineError) || thrown instanceof StackOverflowError;
     }
 
     @SneakyThrows
