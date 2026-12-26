@@ -44,5 +44,5 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 6. Full verification
 
 - [x] 6.1 Verify that no row of a behaviour matrix states a present outcome.
-- [ ] 6.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 6.3 Commit with `/commit-commands:commit`, signed off, as `fix!` with a `BREAKING CHANGE` footer.
+- [x] 6.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.3 Commit with `/commit-commands:commit`, signed off, as `fix!` with a `BREAKING CHANGE` footer.

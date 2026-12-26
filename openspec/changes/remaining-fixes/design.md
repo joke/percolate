@@ -110,3 +110,4 @@ The member query keeps the methods that the generated class cannot call. `Realis
 | `MapperRunnerSpec`, invalid code | The row used a checked exception, which percolate refuses now; a compiler with a broken source gives the outcome | same meaning |
 | `RealisationDiagnosticsStageSpec`, `DiscoverCallableMethodsStageSpec` | One more interaction for the unusable methods | same meaning |
 | `ProcessorModuleSpec`, stages | One more stage, for checked exceptions | announced (defect A4) |
+| Specs that this change added or extended | Form only, for CodeNarc and PMD: mocks in place of stubs with a closure, `\|` in place of `\|\|` in data tables, `0 * _` where it was missing, order of the helpers | same meaning |
