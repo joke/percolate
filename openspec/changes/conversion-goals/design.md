@@ -113,6 +113,9 @@ The behaviour matrix and the integration tests cover the complete pipeline.
 8. **The debug views.** The full view is rendered before the diagnostics of a missing plan, so that a mapper without a plan has one. `MapperStep` writes it. A mapper with an earlier error gets none. The DOT text is still written by hand.
 9. **`ResolveCtx.isTypeVariable` is removed**, together with the forwarders `Containers` and `TypeProbe`. No production code used them.
 10. **Statements below the root** (an enum conversion for Java 11 as an argument of a constructor) failed before with `code generation failed: null`. It still fails, now with a text that names the rule and the remedy.
+11. **An `Answer` gives itself to the consumer of its kind** (`Answer.match`), so the engine needs no type test. `Refusal` has no call: nothing read it.
+12. **The migration from 1.x** is described once for each audience: the types with examples on the page for strategy authors, the behaviour in the migration page. Both name only the final SPI.
+13. **Scenario titles of the main specs** that used the old words are replaced by removing the requirement and adding it under a new name, because a modified requirement cannot drop a scenario.
 
 ### Differences from the plan
 
