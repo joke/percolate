@@ -19,6 +19,14 @@ public interface Goal {
     /** The value that is converted, or empty if the target is a constant, or is made from other goals only. */
     Optional<TypeUse> source();
 
+    /**
+     * The name of the method that the author declared for this target, or empty. Only a call of a method with this name
+     * gives the target. Such a goal has no options: they apply to the argument of the method, which is a goal of its own.
+     */
+    default Optional<String> using() {
+        return Optional.empty();
+    }
+
     /** The options that the author declared for this target. An element has none. */
     List<DirectiveInput> options();
 

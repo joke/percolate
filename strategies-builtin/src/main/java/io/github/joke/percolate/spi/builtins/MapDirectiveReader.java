@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.builtins.temporal.TemporalValues;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
@@ -46,10 +47,11 @@ public final class MapDirectiveReader implements DirectiveReader {
     private static final String TARGET = "target";
     private static final String SOURCE = "source";
     private static final String CONSTANT = "constant";
+    private static final String USING = "using";
     private static final String DEFAULT_VALUE = "defaultValue";
     private static final String FORMAT = "format";
     private static final String ZONE = "zone";
-    private static final List<String> OPTIONAL_MEMBERS = List.of(SOURCE, CONSTANT, DEFAULT_VALUE, FORMAT, ZONE);
+    private static final List<String> OPTIONAL_MEMBERS = List.of(CONSTANT, DEFAULT_VALUE, FORMAT, ZONE);
 
     private final TemporalValues values = new TemporalValues();
 
@@ -77,10 +79,24 @@ public final class MapDirectiveReader implements DirectiveReader {
         } else {
             sink.bind(targetPath, sourcePath, targetSubject);
         }
+        declareMethod(method, mirror, targetPath, written, sink);
         OPTIONAL_MEMBERS.stream()
-                .filter(key -> !SOURCE.equals(key) && written.containsKey(key))
+                .filter(written::containsKey)
                 .map(key -> toInput(method, mirror, key, requireNonNull(written.get(key))))
                 .forEach(input -> attach(targetPath, written.containsKey(DEFAULT_VALUE), input, sink));
+    }
+
+    @VisibleForTesting
+    void declareMethod(
+            final ExecutableElement method,
+            final AnnotationMirror mirror,
+            final List<String> targetPath,
+            final java.util.Map<String, AnnotationValue> written,
+            final DirectiveSink sink) {
+        final var value = written.get(USING);
+        if (value != null) {
+            sink.using(targetPath, value.getValue().toString(), Subjects.of(method, mirror, value));
+        }
     }
 
     // A zone that is none is wrong for each mapping, so it is an error at the declaration. What a format means depends
@@ -143,7 +159,8 @@ public final class MapDirectiveReader implements DirectiveReader {
             final java.util.Map<String, AnnotationValue> written,
             final DirectiveSink sink) {
         final var shape = new Shape(method, mirror, written, sink);
-        return shape.declinesBothSourceAndConstant()
+        return shape.declinesUsing()
+                || shape.declinesBothSourceAndConstant()
                 || shape.declinesNeitherSourceNorConstant()
                 || shape.declinesDefaultValueWithoutSource();
     }
@@ -155,6 +172,31 @@ public final class MapDirectiveReader implements DirectiveReader {
         private final AnnotationMirror mirror;
         private final java.util.Map<String, AnnotationValue> written;
         private final DirectiveSink sink;
+
+        // A named method takes a value of the source.
+        @VisibleForTesting
+        boolean declinesUsing() {
+            final var value = written.get(USING);
+            if (value == null) {
+                return false;
+            }
+            final var name = value.getValue().toString();
+            final var reason = usingError(name);
+            reason.ifPresent(text -> refuse(Subjects.of(method, mirror, value), text));
+            return reason.isPresent();
+        }
+
+        @VisibleForTesting
+        Optional<String> usingError(final String name) {
+            if (name.isEmpty()) {
+                return Optional.of("@Map 'using' is empty. Name a method, or remove it");
+            }
+            if (hasConstant()) {
+                return Optional.of("@Map declares 'using' = \"" + name
+                        + "\" and 'constant'. A constant is not converted" + " by a method; remove one of them");
+            }
+            return hasSource() ? Optional.empty() : Optional.of("@Map 'using' = \"" + name + "\" requires a 'source'");
+        }
 
         @VisibleForTesting
         boolean declinesBothSourceAndConstant() {

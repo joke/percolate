@@ -84,6 +84,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
+        1 * admission.isNamedCall(root, offered) >> false
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> true
         1 * goals.premiseGoal(root, offered, premise) >> Optional.of(needed)
@@ -130,6 +131,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(useless)]) { it instanceof Consumer } >> [offer(useless)]
         1 * admission.refusalOf(root, useless) >> Optional.empty()
+        1 * admission.isNamedCall(root, useless) >> false
         1 * admission.applies(root, useless) >> false
         0 * _
 
@@ -148,6 +150,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
+        1 * admission.isNamedCall(root, offered) >> false
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> false
         0 * _

@@ -1,8 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
+import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -13,6 +15,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
@@ -46,7 +49,36 @@ public class PropertyTypes {
         final var sources = sourcePaths.types(source, scope.getInputs(), scope.getCtx());
         return isUnread(source, sources)
                 ? Optional.of(property.getType())
-                : single(scope, property, member, sources, path);
+                : single(
+                        scope,
+                        property,
+                        member,
+                        member.getUsing()
+                                .map(name -> results(name, sources, scope.getCtx()))
+                                .orElse(sources),
+                        path);
+    }
+
+    // With a named method only its result selects. Of the methods with the name, the ones that take the source directly
+    // count, else all.
+    @VisibleForTesting
+    List<TypeUse> results(final String name, final List<TypeUse> sources, final ResolveCtx ctx) {
+        final var named = requireNonNull(ctx.callableMethods()).named(name).collect(toUnmodifiableList());
+        final var taking = named.stream()
+                .filter(candidate -> takes(candidate.getMethod(), sources, ctx))
+                .collect(toUnmodifiableList());
+        return (taking.isEmpty() ? named : taking)
+                .stream()
+                        .map(MethodCandidate::getMethod)
+                        .map(method -> ctx.typeUse(method.getReturnType(), method.getMethod()))
+                        .distinct()
+                        .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    boolean takes(final ResolvedMethod method, final List<TypeUse> sources, final ResolveCtx ctx) {
+        return method.getParameterTypes().stream().anyMatch(parameter -> sources.stream()
+                .anyMatch(source -> ctx.isAssignable(source.getType(), parameter)));
     }
 
     // With a default, the source stands below the member.
@@ -75,7 +107,7 @@ public class PropertyTypes {
         if (SELECTION.contains(left.size())) {
             return Optional.of(left.get(0));
         }
-        scope.report(path, undecided(path, candidates, sources));
+        scope.report(path, undecided(path, candidates, sources, member.getUsing()));
         return Optional.empty();
     }
 
@@ -130,10 +162,16 @@ public class PropertyTypes {
     }
 
     @VisibleForTesting
-    String undecided(final List<String> path, final List<TypeUse> candidates, final List<TypeUse> sources) {
+    String undecided(
+            final List<String> path,
+            final List<TypeUse> candidates,
+            final List<TypeUse> sources,
+            final Optional<String> using) {
+        final var kind =
+                using.map(name -> "the result type of '" + name + "', ").orElse("the source type ");
         final var from = sources.isEmpty()
                 ? "nothing tells which one is meant"
-                : "the source type " + sources.get(0).text() + " does not select one of them";
+                : kind + sources.get(0).text() + (using.isPresent() ? "," : "") + " does not select one of them";
         return "the target '" + join(".", path) + "' accepts "
                 + candidates.stream().map(TypeUse::text).sorted().collect(joining(" and "))
                 + ", and " + from + ". Add a method of your own that gives one of these types, or one that creates "

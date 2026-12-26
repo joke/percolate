@@ -42,6 +42,7 @@ public final class ResolveNamesStage implements Stage {
     private final SourcePathCheck sourcePaths;
     private final TargetCheck targets;
     private final StrategyGuard strategyGuard;
+    private final NamedMethodCheck namedMethods;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -80,6 +81,9 @@ public final class ResolveNamesStage implements Stage {
         directives.getBinds().stream()
                 .filter(bind -> !scope.isInSequence(bind.getTargetPath()))
                 .forEach(bind -> sourcePaths.check(bind, inputs, resolveCtx).ifPresent(errors::add));
+        directives.getMethods().values().forEach(named -> namedMethods
+                .check(named, ctx)
+                .ifPresent(errors::add));
         errors.addAll(targetErrors);
         errors.forEach(found ->
                 ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));

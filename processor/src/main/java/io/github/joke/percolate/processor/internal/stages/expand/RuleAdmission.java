@@ -10,6 +10,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 
 // The rules of the engine about which offered rule a goal can use.
 @RequiredArgsConstructor
@@ -22,7 +23,15 @@ class RuleAdmission {
     // Why the goal refuses the rule, or empty.
     @VisibleForTesting
     Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
-        return resultCheck.refusalOf(goal, rule).or(() -> missingInput(goal, rule));
+        return isNamedCall(goal, rule)
+                ? missingInput(goal, rule)
+                : resultCheck.refusalOf(goal, rule).or(() -> missingInput(goal, rule));
+    }
+
+    // The result of a named method is converted to the target, so it does not have to fit.
+    @VisibleForTesting
+    boolean isNamedCall(final GoalKey goal, final Rule rule) {
+        return goal.using().isPresent() && rule.getKind() == CALL;
     }
 
     @VisibleForTesting

@@ -73,8 +73,7 @@ public class SourcePathCheck {
     }
 
     // Each type that the value at the end of the path can have, or none if the path does not exist.
-    @VisibleForTesting
-    List<TypeUse> types(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
+    public List<TypeUse> types(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
         return path.stream()
                 .limit(1)
                 .flatMap(root -> inputs.published(root).stream())

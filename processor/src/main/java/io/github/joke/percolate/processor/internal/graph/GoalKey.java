@@ -55,8 +55,14 @@ public class GoalKey implements Goal {
     int ceiling;
 
     @Override
+    public Optional<String> using() {
+        return binding.getUsing();
+    }
+
+    // The options of a binding with a named method apply to its argument.
+    @Override
     public List<DirectiveInput> options() {
-        return binding.getOptions();
+        return using().isPresent() ? List.of() : binding.getOptions();
     }
 
     public boolean isStructural() {

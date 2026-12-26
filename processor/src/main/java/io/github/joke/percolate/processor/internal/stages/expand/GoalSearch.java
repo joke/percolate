@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.source;
 import static java.util.Comparator.comparingInt;
 import static java.util.Objects.requireNonNull;
@@ -156,12 +157,34 @@ class GoalSearch {
     void admit(final GoalNode node, final Structure.Offer offer) {
         final var goal = node.getGoal();
         final var rule = offer.getRule();
-        if (admission.applies(goal, rule) && limits.permitsDepth(goal, offer.getStrategy(), rule)) {
+        if (admission.isNamedCall(goal, rule)) {
+            landNamed(node, offer.getStrategy(), rule);
+        } else if (admission.applies(goal, rule) && limits.permitsDepth(goal, offer.getStrategy(), rule)) {
             final var operands = rule.getPremises().stream()
                     .map(premise -> new Operand(premise, needed(goal, rule, premise)))
                     .collect(toUnmodifiableList());
             land(node, offer.getStrategy(), rule, operands);
         }
+    }
+
+    // A call of the named method takes the argument, and gives the target or a value with one more goal to the target.
+    @VisibleForTesting
+    void landNamed(final GoalNode node, final Class<? extends ExpansionStrategy> strategy, final Rule rule) {
+        final var goal = node.getGoal();
+        final var arguments =
+                rule.getPremises().stream().map(premise -> new Operand(premise, argument(goal, rule, premise)));
+        final var rest = rule.getResult()
+                .filter(result -> !ctx.isAssignable(result, goal.target()))
+                .map(result -> new Operand(Premise.from(result), Optional.of(nodeOf(goals.result(goal, result)))));
+        land(node, strategy, rule, concat(arguments, rest.stream()).collect(toUnmodifiableList()));
+    }
+
+    // The goal of the argument, or empty if the source or an ambient input is the value.
+    @VisibleForTesting
+    Optional<GoalNode> argument(final GoalKey goal, final Rule rule, final Premise premise) {
+        return premise.getKind() == FROM && !goals.isPassed(goal, rule, premise)
+                ? Optional.of(nodeOf(goals.argument(goal, premise.getType())))
+                : Optional.empty();
     }
 
     @VisibleForTesting

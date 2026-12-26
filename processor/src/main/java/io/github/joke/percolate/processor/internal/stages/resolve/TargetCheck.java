@@ -65,7 +65,10 @@ public class TargetCheck {
                         ? "the return value has a source or a constant, and its part '" + part + "' is declared too"
                         : TARGET + join(".", path) + "' and its part '" + join(".", path) + "." + part
                                 + "' are both declared")
-                + ". Remove one of them";
+                + ". Remove one of them"
+                + binding.getUsing()
+                        .map(name -> ", or using = \"" + name + "\"")
+                        .orElse("");
     }
 
     @VisibleForTesting

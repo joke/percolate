@@ -31,5 +31,6 @@ public final class DiscoverCallableMethodsStage implements Stage {
         final var methods = indexer.index(mapperType, ctx.getUsedTypes());
         ctx.setCallableMethods(filter.filter(methods));
         ctx.setUnusableMethods(filter.unusable(methods));
+        ctx.setMethodNames(filter.names(methods));
     }
 }

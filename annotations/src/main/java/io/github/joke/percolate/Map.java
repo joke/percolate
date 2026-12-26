@@ -22,9 +22,11 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  * <p>Exactly one of {@code source} and {@code constant} must be present, and {@code defaultValue} is meaningful only
  * alongside a {@code source} (never with a {@code constant}).
  *
+ * <p>Percolate selects a conversion by the types. {@link #using()} names the method instead.
+ *
  * <h2>Presence</h2>
  *
- * <p>{@code source}, {@code constant}, {@code defaultValue}, {@code format}, and {@code zone} are all optional
+ * <p>{@code source}, {@code constant}, {@code using}, {@code defaultValue}, {@code format}, and {@code zone} are all optional
  * members with an empty-string default, but presence is never decided by reading that default back: the processor
  * reads each member through {@code AnnotationMirror.getElementValues()}, which reports only the members an author
  * actually wrote. A member is therefore present exactly when it was written — including as the empty string
@@ -63,6 +65,15 @@ public @interface Map {
      * {@code source} and is illegal with a {@code constant}.
      */
     String defaultValue() default "";
+
+    /**
+     * The name of the method that gives the value of the target: a method of the mapper, an inherited one, or one of a
+     * type in {@code uses}, with exactly one parameter that is not {@code @Ambient}. The method is called, and no other
+     * route gives the value, also not for equal types. percolate converts the source before the call and the result
+     * after it, if necessary. {@code defaultValue}, {@code format} and {@code zone} apply to the argument. A present
+     * {@code using} requires a present {@code source}. For a list, name a method that converts the list.
+     */
+    String using() default "";
 
     /**
      * A {@link java.time.format.DateTimeFormatter}-style pattern used to parse a {@code String} source into, or

@@ -111,7 +111,7 @@ class PropertyTypesSpec extends Specification {
 
         then:
         1 * spied.sourced(member, [type('String'), type('int')], [type('int')], ctx) >> left.collect { type(it) }
-        failures * spied.undecided(['a'], [type('String'), type('int')], [type('int')]) >> 'undecided'
+        failures * spied.undecided(['a'], [type('String'), type('int')], [type('int')], Optional.empty()) >> 'undecided'
         1 * spied._
         0 * _
 
@@ -255,10 +255,10 @@ class PropertyTypesSpec extends Specification {
         def candidates = [type('b'), type('a')]
 
         expect:
-        check.undecided(['x'], candidates, [type('c')]) == (
+        check.undecided(['x'], candidates, [type('c')], Optional.empty()) == (
                 "the target 'x' accepts a and b, and the source type c does not select one of them. Add a method of"
                 + ' your own that gives one of these types, or one that creates the object')
-        check.undecided(['x'], candidates, []).contains('accepts a and b, and nothing tells which one is meant.')
+        check.undecided(['x'], candidates, [], Optional.empty()).contains('accepts a and b, and nothing tells which one is meant.')
     }
 
     def 'a source path is unread only if it is declared and no type is at its end: path #path, sources #sources'() {

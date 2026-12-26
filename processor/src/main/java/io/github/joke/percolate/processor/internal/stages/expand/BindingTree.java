@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.spi.DirectiveInput;
 import jakarta.inject.Inject;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -30,7 +32,25 @@ public class BindingTree {
 
     @VisibleForTesting
     public Binding of(final MethodDirectives directives) {
-        return node(List.of(), directives.getBinds(), directives.getUnsets(), directives.getInputsByTarget());
+        final var tree = node(List.of(), directives.getBinds(), directives.getUnsets(), directives.getInputsByTarget());
+        return named(tree, "", directives.getMethods());
+    }
+
+    // The tree with the named method of each target. The argument of a default is never named.
+    @VisibleForTesting
+    Binding named(final Binding binding, final String path, final Map<String, NamedMethod> methods) {
+        final var members = new LinkedHashMap<String, Binding>();
+        binding.getMembers()
+                .forEach((name, member) ->
+                        members.put(name, named(member, path.isEmpty() ? name : path + "." + name, methods)));
+        return new Binding(
+                binding.getOptions(),
+                unmodifiableMap(members),
+                binding.getSourcePath(),
+                binding.isBound(),
+                binding.getUnset(),
+                binding.getSelected(),
+                Optional.ofNullable(methods.get(path)).map(NamedMethod::getName));
     }
 
     // The binding of the target at path, from the bindings and the unset paths at and below it.

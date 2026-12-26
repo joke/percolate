@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.graph;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -54,12 +55,23 @@ public class PlanBuilder {
             final var read = read(winner, path.get(0), scope);
             return build(winner.getOperands().get(1).getGoal().orElseThrow(), scope.withSource(read));
         }
-        return step(goal, winner, scope);
+        return winner.getOperands().size() > winner.getRule().getPremises().size()
+                ? continued(goal, winner, scope)
+                : step(goal, winner, scope, goal.getGoal().target());
+    }
+
+    // A call of a named method whose result is converted: the call gives the source of the rest.
+    @VisibleForTesting
+    Expr continued(final GoalNode goal, final RuleNode rule, final Scope scope) {
+        final var rest = rule.getOperands().get(rule.getRule().getPremises().size());
+        final var called = step(goal, rule, scope, rest.getPremise().getType());
+        return build(rest.getGoal().orElseThrow(), scope.withSource(called));
     }
 
     @VisibleForTesting
-    Expr step(final GoalNode goal, final RuleNode rule, final Scope scope) {
+    Expr step(final GoalNode goal, final RuleNode rule, final Scope scope, final TypeUse type) {
         final var operands = rule.getOperands().stream()
+                .limit(rule.getRule().getPremises().size())
                 .filter(operand -> !operand.getPremise().isScoped())
                 .map(operand -> operand(goal, operand, scope))
                 .collect(toUnmodifiableList());
@@ -67,8 +79,7 @@ public class PlanBuilder {
                 .filter(operand -> operand.getPremise().isScoped())
                 .findFirst()
                 .map(operand -> body(goal, operand, scope));
-        return new Expr(
-                goal.getGoal().target(), scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, body)));
+        return new Expr(type, scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, body)));
     }
 
     // One read of a member of one value, for all targets that need it.
