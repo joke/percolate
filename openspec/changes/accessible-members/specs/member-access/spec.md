@@ -22,6 +22,10 @@ Percolate SHALL use a constructor, a method or a field only if the generated cla
 - **WHEN** the mapper and the class are in the same package
 - **THEN** package-private members are used
 
+#### Scenario: A public field behind an inaccessible getter
+- **WHEN** a class in a different package has a public field and a package-private getter of one name
+- **THEN** the field is read
+
 ### Requirement: A member has the types of its use
 
 The type of a member SHALL be the type that it has for the type arguments of its use, also if a super-type declares the member. This SHALL include the nullness of the type arguments.
@@ -34,6 +38,22 @@ The type of a member SHALL be the type that it has for the type arguments of its
 - **WHEN** `class Order extends BaseEntity<Long>` inherits `getId()` and `setId(T id)`
 - **THEN** the property `id` has the type `Long` as a source and as a target
 
+#### Scenario: A nullable type argument
+- **WHEN** a mapper maps `Box<@Nullable A>` to a target whose content is non-null
+- **THEN** the compilation reports that the content can be null
+
+#### Scenario: A wildcard in a source
+- **WHEN** a source has the type `Box<? extends Number>`
+- **THEN** its content has the type `Number`
+
+#### Scenario: A wildcard in a target
+- **WHEN** a mapping creates an object of a type with a wildcard
+- **THEN** the compilation fails, and the error says to write a type argument
+
+#### Scenario: A raw type
+- **WHEN** a source or a target is a raw type
+- **THEN** its members have the types that Java gives them for a raw type
+
 ### Requirement: Each setter of a property is considered
 
 If a property has more than one setter or builder method, the one with the type of the source SHALL win, then the most specific one that fits as in Java. The order in the source text SHALL NOT have an effect.
@@ -41,6 +61,14 @@ If a property has more than one setter or builder method, the one with the type 
 #### Scenario: Two setters
 - **WHEN** a class has `setAge(String)` and `setAge(int)`, and the source is an `int`
 - **THEN** the generated code calls `setAge(int)`, independent of their order
+
+#### Scenario: A conversion method
+- **WHEN** no setter accepts the source type, and a method of the mapper gives the type of one setter from it
+- **THEN** the generated code calls the method and then this setter
+
+#### Scenario: No setter is selected
+- **WHEN** the source selects more than one setter, or none
+- **THEN** the compilation fails, and the error names the types that the property accepts
 
 ### Requirement: A class that cannot be created is refused
 

@@ -26,6 +26,7 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Property.extra;
 import static io.github.joke.percolate.spi.Shape.BUILDER;
@@ -33,7 +34,6 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.accepting;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
 import static java.util.Comparator.comparing;
-import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -226,8 +226,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                 .map(property -> Premise.member(property.getName(), property.getType()))
                 .collect(toUnmodifiableList());
         final var methods = supplied.stream()
-                .map(property -> accepting(requireNonNull(byProperty.get(property.getName())), property.getType())
-                        .getName())
+                .map(property -> accepting(byProperty, property).getName())
                 .collect(toUnmodifiableList());
         final var names = supplied.stream().map(Property::getName).collect(toUnmodifiableList());
         return Rule.of(
@@ -282,7 +281,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
         }
         final var witness = target.getArguments().stream()
                 .map(argument -> CodeBlock.of("$T", TypeName.get(argument.getType())))
-                .collect(CodeBlock.joining(", "));
-        return CodeBlock.of("$T.<$L>$N()", ClassName.get(targetElement), witness, name);
+                .collect(toUnmodifiableList());
+        return CodeBlock.of("$T.<$L>$N()", ClassName.get(targetElement), join(witness, ", "), name);
     }
 }

@@ -30,7 +30,8 @@ class GetterPathResolverSpec extends Specification {
         def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
 
         then:
-        1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', result))
+        1 * ctx.members(parent) >> Stream.of(
+                TestMembers.method('getOther', TypeUse.nullable(returnType)), TestMembers.method('getName', result))
         0 * _
 
         expect:

@@ -87,6 +87,22 @@ class MethodPathResolverSpec extends Specification {
         'of'       | TypeKind.DECLARED | [Modifier.STATIC] | 0       | Optional.empty()
     }
 
+    def 'only an instance method without parameters is listed: #reason'() {
+        when:
+        def segment = methodPathResolver.segment(member.call(result), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        segment.empty
+
+        where:
+        reason        | member
+        'a field'     | { TypeUse it -> TestMembers.field('street', it) }
+        'a parameter' | { TypeUse it -> TestMembers.method('street', it, [TestMembers.parameter('at', it)]) }
+    }
+
     def 'step renders a zero-arg method call named after the method and carries the STEP_METHOD weight'() {
         when:
         def step = methodPathResolver.step(TestMembers.method('street', result))

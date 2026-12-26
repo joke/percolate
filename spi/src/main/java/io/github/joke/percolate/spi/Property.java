@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Value;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 import static lombok.AccessLevel.PRIVATE;
 
 /** One property of a {@link Shape}: a value that a form of construction can put into the object. */
@@ -56,6 +57,6 @@ public class Property {
 
     /** Each type that the class accepts for this property. */
     public List<TypeUse> types() {
-        return Stream.concat(Stream.of(type), overloads.stream()).collect(toUnmodifiableList());
+        return concat(Stream.of(type), overloads.stream()).collect(toUnmodifiableList());
     }
 }

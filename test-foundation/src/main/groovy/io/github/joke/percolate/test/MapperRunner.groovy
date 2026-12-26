@@ -57,16 +57,6 @@ class MapperRunner {
         match.find() ? match.group(1) : 'm'
     }
 
-    private JavaFileObject declarationSource(String declaration, String imports) {
-        def name = packageOf(declaration)
-        def body = declaration.replaceFirst(SECOND_PACKAGE, '')
-        source("${name}.${typeName(body)}", "package ${name};${HEADER}${name == 'm' ? imports : ''}${body}")
-    }
-
-    private static JavaFileObject packageInfo(String name) {
-        source("${name}.package-info", "@org.jspecify.annotations.NullMarked\npackage ${name};\n")
-    }
-
     // The sources of a row must compile without percolate; javac hides some of their errors once a processor fails.
     void rejectRowErrors(List<JavaFileObject> sources) {
         def errors = Compiler.javac().withOptions('-proc:none').compile(sources).errors()
@@ -172,6 +162,16 @@ class MapperRunner {
     private static java.lang.reflect.Method accessible(java.lang.reflect.Method method) {
         method.accessible = true
         method
+    }
+
+    private static JavaFileObject packageInfo(String name) {
+        source("${name}.package-info", "@org.jspecify.annotations.NullMarked\npackage ${name};\n")
+    }
+
+    private JavaFileObject declarationSource(String declaration, String imports) {
+        def name = packageOf(declaration)
+        def body = declaration.replaceFirst(SECOND_PACKAGE, '')
+        source("${name}.${typeName(body)}", "package ${name};${HEADER}${name == 'm' ? imports : ''}${body}")
     }
 
     private static final class CompiledClassLoader extends ClassLoader {

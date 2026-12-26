@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.TestMembers

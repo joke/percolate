@@ -141,10 +141,12 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     // No constructor of a class that cannot be created is ever given.
     @VisibleForTesting
     boolean isGiven(final Element member, final TypeElement type) {
-        if (member.getKind() == CONSTRUCTOR && !isCreatable(type)) {
-            return false;
-        }
-        return isUsable(member, type) || isRevealed(member);
+        return canBeCalled(member, type) && (isUsable(member, type) || isRevealed(member));
+    }
+
+    @VisibleForTesting
+    boolean canBeCalled(final Element member, final TypeElement type) {
+        return member.getKind() != CONSTRUCTOR || isCreatable(type);
     }
 
     @VisibleForTesting

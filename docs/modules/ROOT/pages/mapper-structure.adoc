@@ -243,8 +243,42 @@ percolate generates `toView` with `Customer` and `CustomerView`:
 include::example$genericbase/CustomerMapperImpl.java[tags=**]
 ----
 
-A method that declares its own type parameters, such as `<T> T map(T source)`, is not supported. Neither is a
-property whose type is a type variable of the bean, such as `T getContent()` of a `Box<String>`.
+A method that declares its own type parameters, such as `<T> T map(T source)`, is not supported.
+
+== Generic beans and base classes
+
+A member has the types of its use. `getValue()` of a `Box<T>` gives a `String` for a `Box<String>`, and an inherited
+`getId()` of an `Entity<I>` gives a `Long` for an `Order extends Entity<Long>`. The same holds for setters, fields,
+constructors and builder methods, and for the nullness of a type argument: a `Box<@Nullable String>` has a value that
+can be `null`.
+
+[source,java]
+----
+include::example$genericbean/OrderMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$genericbean/OrderMapper.java[tag=model]
+----
+
+A type argument can also be a wildcard in a source: a `Box<? extends Number>` gives a `Number`. A target with a
+wildcard cannot be created. A raw type has the types that Java gives it, which are the erasures.
+
+== Which members percolate uses
+
+The generated class is in the package of the mapper. Percolate uses a member only if code in this package can use it:
+the member and its class are `public`, or they are not `private` and they are in the same package. It reads and calls
+no member that declares a checked exception. If a name exists only as such a member, the error says so:
+
+[source,text]
+----
+the source 'a.secret' cannot be read: getSecret() of other.Account is not accessible from the generated class
+----
+
+If a property has more than one setter or builder method, the type of the source selects one: the method with exactly
+this type, or else the most specific one that accepts it, or else the one that a conversion method can supply. The
+order of the methods has no effect. More than one result is an error.
 
 == Where to next
 

@@ -6,7 +6,6 @@ import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
@@ -15,6 +14,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
+import static io.github.joke.percolate.spi.builtins.Labels.simple;
 
 // The side-located convention: the builder is a separate type named <Target>Builder sitting beside the target
 // rather than nested in it, constructed directly (new MyClassBuilder()), with setters named after the declared
@@ -77,7 +77,7 @@ public final class SideLocatedBuilder extends BuilderAssembly {
     @Override
     @VisibleForTesting
     protected String labelHead(final TypeElement targetElement, final TypeUse builder) {
-        return "new " + Labels.simple(builder.getType());
+        return "new " + simple(builder.getType());
     }
 
     @Override

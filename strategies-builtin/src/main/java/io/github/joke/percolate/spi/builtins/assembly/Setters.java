@@ -69,11 +69,13 @@ class Setters {
         return method.getParameters().get(0).getType();
     }
 
-    // The setter that accepts exactly the type.
+    // The setter of the property that accepts exactly its type.
     @VisibleForTesting
-    static Member accepting(final List<Member> setters, final TypeUse type) {
-        return setters.stream()
-                .filter(setter -> accepted(setter).equals(type))
+    static Member accepting(final Map<String, List<Member>> byProperty, final Property property) {
+        return byProperty.entrySet().stream()
+                .filter(entry -> entry.getKey().equals(property.getName()))
+                .flatMap(entry -> entry.getValue().stream())
+                .filter(setter -> accepted(setter).equals(property.getType()))
                 .findFirst()
                 .orElseThrow();
     }

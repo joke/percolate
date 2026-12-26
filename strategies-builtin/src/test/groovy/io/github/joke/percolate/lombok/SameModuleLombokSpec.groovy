@@ -77,6 +77,31 @@ class SameModuleLombokSpec extends Specification {
                         + 'the class with @Unset("tags")']
     }
 
+    def 'a builder of a class in a different package is used, because its constructor is not accessible'() {
+        when:
+        def compilation = Compiler.javac().withProcessors(lombok(), new PercolateProcessor()).compile(
+                JavaFileObjects.forSourceLines('other.Target',
+                        'package other;',
+                        '@lombok.Value @lombok.Builder public class Target { String name; }'),
+                JavaFileObjects.forSourceLines('test.Source',
+                        'package test;',
+                        '@lombok.Value public class Source { String name; }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        '    @io.github.joke.percolate.Map(target = "name", source = "source.name")',
+                        '    other.Target map(Source source);',
+                        '}'))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors() == []
+        compilation.generatedSourceFile('test.TheMapperImpl').get().getCharContent(true).contains('.builder()')
+    }
+
     private static List<String> errorsOf(final List<String> targets, final String... types) {
         def maps = targets.collect { "@io.github.joke.percolate.Map(target = \"${it}\", source = \"source.${it}\")" }
         def sources = [

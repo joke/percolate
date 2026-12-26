@@ -8,14 +8,13 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeMirror;
@@ -29,8 +28,13 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Collectors.toUnmodifiableMap;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
+import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
+import static javax.lang.model.element.ElementKind.ENUM_CONSTANT;
+import static javax.lang.model.element.ElementKind.FIELD;
+import static javax.lang.model.element.ElementKind.METHOD;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
 
@@ -43,6 +47,7 @@ import static javax.lang.model.type.TypeKind.TYPEVAR;
 class MemberReader {
 
     private static final String OBJECT = "java.lang.Object";
+    private static final Set<ElementKind> READABLE = Set.of(CONSTRUCTOR, METHOD, FIELD, ENUM_CONSTANT);
 
     private final Elements elements;
     private final Types types;
@@ -66,7 +71,7 @@ class MemberReader {
         return superclassOf(type).stream()
                 .flatMap(parent -> concat(
                         parent.getEnclosedElements().stream()
-                                .filter(member -> member.getKind() == ElementKind.FIELD
+                                .filter(member -> member.getKind() == FIELD
                                         && member.getModifiers().contains(PRIVATE)),
                         hiddenFields(parent)));
     }
@@ -104,20 +109,10 @@ class MemberReader {
                 .contentEquals(OBJECT);
     }
 
+    // The names of the kinds of javac are the names of the kinds of the SPI.
     @VisibleForTesting
     Optional<Member.Kind> kindOf(final Element member) {
-        switch (member.getKind()) {
-            case CONSTRUCTOR:
-                return Optional.of(Member.Kind.CONSTRUCTOR);
-            case METHOD:
-                return Optional.of(Member.Kind.METHOD);
-            case FIELD:
-                return Optional.of(Member.Kind.FIELD);
-            case ENUM_CONSTANT:
-                return Optional.of(Member.Kind.ENUM_CONSTANT);
-            default:
-                return Optional.empty();
-        }
+        return Optional.of(member.getKind()).filter(READABLE::contains).map(kind -> Member.Kind.valueOf(kind.name()));
     }
 
     @VisibleForTesting
@@ -147,7 +142,7 @@ class MemberReader {
                 .flatMap(index -> bounded(described.argument(index))
                         .map(argument -> Map.entry((Element) parameters.get(index), argument))
                         .stream())
-                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+                .collect(toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     @VisibleForTesting
@@ -167,14 +162,20 @@ class MemberReader {
             final Element member,
             final TypeMirror signature,
             final Map<Element, TypeUse> arguments) {
-        if (member.getKind() == ElementKind.CONSTRUCTOR) {
+        if (member.getKind() == CONSTRUCTOR) {
             return use.withNullness(NON_NULL);
         }
-        final var declared =
-                member instanceof ExecutableElement ? ((ExecutableElement) member).getReturnType() : member.asType();
-        final var actual =
-                signature instanceof ExecutableType ? ((ExecutableType) signature).getReturnType() : signature;
-        return substituted(use, member, declared, actual, arguments);
+        return substituted(use, member, declaredType(member), resultType(signature), arguments);
+    }
+
+    @VisibleForTesting
+    TypeMirror declaredType(final Element member) {
+        return member instanceof ExecutableElement ? ((ExecutableElement) member).getReturnType() : member.asType();
+    }
+
+    @VisibleForTesting
+    TypeMirror resultType(final TypeMirror signature) {
+        return signature instanceof ExecutableType ? ((ExecutableType) signature).getReturnType() : signature;
     }
 
     @VisibleForTesting
@@ -186,7 +187,7 @@ class MemberReader {
         if (!(member instanceof ExecutableElement)) {
             return List.of();
         }
-        final List<? extends VariableElement> declared = ((ExecutableElement) member).getParameters();
+        final var declared = ((ExecutableElement) member).getParameters();
         final var actual = ((ExecutableType) signature).getParameterTypes();
         return range(0, declared.size())
                 .mapToObj(index -> new Member.Parameter(

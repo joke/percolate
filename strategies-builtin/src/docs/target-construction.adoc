@@ -88,6 +88,13 @@ A conversion method of your own creates its result itself, so percolate checks n
 
 == A class that percolate cannot create
 
+percolate cannot create these classes, and the error gives the reason:
+
+* an interface or an abstract class without a builder;
+* an inner class, which needs an instance of the class around it;
+* a class whose constructors and builders are not accessible from the package of the mapper, or declare a checked
+  exception.
+
 Write a method on the mapper that creates the object, and give it the source of the target:
 
 [source,java]

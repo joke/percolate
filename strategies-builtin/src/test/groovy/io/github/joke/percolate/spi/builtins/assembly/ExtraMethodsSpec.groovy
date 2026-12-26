@@ -42,6 +42,7 @@ class ExtraMethodsSpec extends Specification {
         'without a method for any of the data all are needed'   | []                                               | ['name', 'age']       | []
         'a static or transient field is no data'                | [field('name'), field('a', [Modifier.STATIC]), field('b', [Modifier.TRANSIENT])] | ['name', 'x'] | ['x']
         'an accessor that gives the builder reads nothing'      | [field('name'), givingBuilder('toBuilder')]      | ['name', 'x']         | ['x']
+        'a field is no accessor'                                | [field('name'), field('cache', [Modifier.TRANSIENT])] | ['name', 'cache'] | ['cache']
         'a method without a result reads nothing'               | [field('name'), accessor('clear', TypeKind.VOID)] | ['name', 'clear']    | ['clear']
     }
 

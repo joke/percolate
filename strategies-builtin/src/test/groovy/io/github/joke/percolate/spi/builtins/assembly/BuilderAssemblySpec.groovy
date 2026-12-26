@@ -8,7 +8,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
-import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.OperationCodegen
@@ -170,6 +169,23 @@ class BuilderAssemblySpec extends Specification {
 
         expect:
         found == Optional.of(opened)
+    }
+
+    def 'a factory without a type variable gives its result for a generic target too'() {
+        ExecutableElement element = Mock()
+        def factory = TestMembers.method('builder', opened, [], [], false, element)
+        def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def result = builder.builderOf(factory, generic, ctx)
+
+        then:
+        1 * element.typeParameters >> []
+        1 * builder._
+        0 * _
+
+        expect:
+        result == Optional.of(opened)
     }
 
     def 'the type variables of a factory get the type arguments of the target, and a different number gives none'() {

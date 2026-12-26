@@ -208,6 +208,7 @@ class ConstructorCallSpec extends Specification {
         def second = TypeUse.nonNull(Mock(TypeMirror))
         def shorter = constructor(first)
         def swapped = constructor(second, first)
+        def longer = constructor(first, second, first)
         def canonical = constructor(first, second)
         def members = [TestMembers.field('a', first), TestMembers.field('b', second),
                        TestMembers.field('C', first, [Modifier.STATIC]), TestMembers.method('a', first)]
@@ -217,7 +218,7 @@ class ConstructorCallSpec extends Specification {
 
         then:
         1 * ctx.everyMember(target) >> members.stream()
-        1 * subject.constructors(target, ctx) >> [shorter, swapped, canonical]
+        1 * subject.constructors(target, ctx) >> [shorter, swapped, longer, canonical]
         _ * ctx.isSameType(first.type, first.type) >> true
         _ * ctx.isSameType(second.type, second.type) >> true
         _ * ctx.isSameType(second.type, first.type) >> false
@@ -225,7 +226,25 @@ class ConstructorCallSpec extends Specification {
         0 * _
 
         expect:
-        found == Optional.of(canonical)
+        found.get().is(canonical)
+    }
+
+    def 'a constructor with fewer or more parameters than the record has components is not canonical'() {
+        def only = TypeUse.nonNull(Mock(TypeMirror))
+        def canonical = constructor(only)
+        ConstructorCall plain = new ConstructorCall()
+
+        when:
+        def found = plain.canonical(target, ctx)
+
+        then:
+        1 * ctx.everyMember(target) >> Stream.of(TestMembers.field('a', only))
+        1 * ctx.members(target) >> Stream.of(constructor(), constructor(only, only), canonical)
+        _ * ctx.isSameType(only.type, only.type) >> true
+        0 * _
+
+        expect:
+        found.get().is(canonical)
     }
 
     def 'each parameter of the constructor is a required property'() {

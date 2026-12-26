@@ -6,6 +6,11 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import lombok.Value;
 
+import static io.github.joke.percolate.spi.Member.Kind.CONSTRUCTOR;
+import static io.github.joke.percolate.spi.Member.Kind.FIELD;
+import static io.github.joke.percolate.spi.Member.Kind.METHOD;
+import static javax.lang.model.element.Modifier.STATIC;
+
 /**
  * A constructor, method, field or enum constant of a type, as a member of one use of that type: the type variables are
  * replaced by the type arguments of the use, with their nullness. {@link ResolveCtx#members} gives it. A strategy
@@ -41,19 +46,19 @@ public class Member {
     Element element;
 
     public boolean isConstructor() {
-        return kind == Kind.CONSTRUCTOR;
+        return kind == CONSTRUCTOR;
     }
 
     public boolean isMethod() {
-        return kind == Kind.METHOD;
+        return kind == METHOD;
     }
 
     public boolean isField() {
-        return kind == Kind.FIELD;
+        return kind == FIELD;
     }
 
     public boolean isStatic() {
-        return modifiers.contains(Modifier.STATIC);
+        return modifiers.contains(STATIC);
     }
 
     /** One parameter of a method or a constructor. */

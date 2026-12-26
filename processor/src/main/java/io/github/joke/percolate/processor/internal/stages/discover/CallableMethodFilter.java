@@ -45,9 +45,12 @@ final class CallableMethodFilter {
     @VisibleForTesting
     boolean isAccessible(final CandidateDescriptor descriptor) {
         final var modifiers = descriptor.getModifiers();
-        return !modifiers.contains(STATIC)
-                && !modifiers.contains(PRIVATE)
-                && (modifiers.contains(PUBLIC) || descriptor.isSamePackage() || isOwnProtected(descriptor));
+        return !modifiers.contains(STATIC) && !modifiers.contains(PRIVATE) && isVisible(descriptor);
+    }
+
+    @VisibleForTesting
+    boolean isVisible(final CandidateDescriptor descriptor) {
+        return descriptor.getModifiers().contains(PUBLIC) || descriptor.isSamePackage() || isOwnProtected(descriptor);
     }
 
     @VisibleForTesting

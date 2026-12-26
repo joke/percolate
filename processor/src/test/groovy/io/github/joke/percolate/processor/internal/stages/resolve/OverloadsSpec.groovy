@@ -42,8 +42,8 @@ class OverloadsSpec extends Specification {
         _ * ctx.isAssignable(source, first) >> false
         _ * ctx.isAssignable(source, second) >> assignable
         _ * spied.mostSpecific({ it.size() <= 1 }, ctx) >> { List found, ResolveCtx c -> found }
-        _ * spied.matching(candidates, sources, { it != null }) >> { callRealMethod() }
-        1 * spied.select(candidates, sources, ctx) >> { callRealMethod() }
+        _ * spied.matching(candidates, sources) { it != null } >> { callRealMethod() }
+        1 * spied._
         0 * _
 
         expect:
@@ -64,9 +64,9 @@ class OverloadsSpec extends Specification {
         def selected = spied.select(candidates, [], ctx)
 
         then:
-        3 * spied.matching(candidates, [], { it != null }) >> []
+        3 * spied.matching(candidates, []) { it != null } >> []
         3 * spied.mostSpecific([], ctx) >> []
-        1 * spied.matching(candidates, [], { it != null }) >> candidates
+        1 * spied.matching(candidates, []) { it != null } >> candidates
         1 * spied._
         0 * _
 
@@ -78,8 +78,8 @@ class OverloadsSpec extends Specification {
         def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]
 
         expect:
-        overloads.matching(candidates, [TypeUse.nonNull(source)], { from, to -> to.is(second) })*.type == [second]
-        overloads.matching(candidates, [], { from, to -> true }) == []
+        overloads.matching(candidates, [TypeUse.nonNull(source)]) { from, to -> to.is(second) }*.type == [second]
+        overloads.matching(candidates, []) { from, to -> true } == []
     }
 
     def 'the most specific candidates are those with no more specific one'() {

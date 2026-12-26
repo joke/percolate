@@ -252,7 +252,7 @@ class CompileResolveCtxSpec extends Specification {
         def given = spied.isGiven(member, type)
 
         then:
-        1 * member.kind >> ElementKind.METHOD
+        1 * spied.canBeCalled(member, type) >> true
         1 * spied.isUsable(member, type) >> usable
         (usable ? 0 : 1) * spied.isRevealed(member) >> shown
         1 * spied._
@@ -277,8 +277,7 @@ class CompileResolveCtxSpec extends Specification {
         def given = spied.isGiven(member, type)
 
         then:
-        1 * member.kind >> ElementKind.CONSTRUCTOR
-        1 * spied.isCreatable(type) >> creatable
+        1 * spied.canBeCalled(member, type) >> creatable
         (creatable ? 1 : 0) * spied.isUsable(member, type) >> true
         1 * spied._
         0 * _
@@ -288,6 +287,30 @@ class CompileResolveCtxSpec extends Specification {
 
         where:
         creatable << [true, false]
+    }
+
+    def 'only a constructor needs a class that can be created: #kind, creatable #creatable'() {
+        Element member = Mock()
+        TypeElement type = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+
+        when:
+        def callable = spied.canBeCalled(member, type)
+
+        then:
+        1 * member.kind >> kind
+        (kind == ElementKind.CONSTRUCTOR ? 1 : 0) * spied.isCreatable(type) >> creatable
+        1 * spied._
+        0 * _
+
+        expect:
+        callable == expected
+
+        where:
+        kind                    | creatable | expected
+        ElementKind.METHOD      | false     | true
+        ElementKind.CONSTRUCTOR | false     | false
+        ElementKind.CONSTRUCTOR | true      | true
     }
 
     def 'a context that reveals gives the member that its rule accepts, and else is the same'() {

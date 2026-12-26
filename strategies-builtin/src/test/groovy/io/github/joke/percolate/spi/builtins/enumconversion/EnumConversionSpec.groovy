@@ -78,8 +78,8 @@ class EnumConversionSpec extends Specification {
         then:
         1 * ctx.isEnum(targetType) >> true
         1 * ctx.isEnum(sourceType) >> true
-        2 * ctx.members({ it.type.is(sourceType) }) >> { Stream.empty() }
-        2 * ctx.members({ it.type.is(targetType) }) >> { Stream.empty() }
+        2 * ctx.members { it.type.is(sourceType) } >> { Stream.empty() }
+        2 * ctx.members { it.type.is(targetType) } >> { Stream.empty() }
         1 * targetType.kind
         1 * targetType.toString() >> 'Status'
         0 * _
@@ -125,8 +125,8 @@ class EnumConversionSpec extends Specification {
         def rendered = rule.codegen.render(context).toString()
 
         then:
-        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW')].stream() }
-        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('CREATED')].stream() }
+        1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW')].stream() }
+        1 * ctx.members { it.type.is(targetType) } >> { [constant('CREATED')].stream() }
         1 * targetType.kind
         1 * targetType.toString() >> 'Status'
         1 * ctx.option('percolate.switch.style') >> Optional.of('CLASSIC')
@@ -210,8 +210,8 @@ class EnumConversionSpec extends Specification {
                 *.text*.apply(Mock(Place))*.get()
 
         then:
-        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW'), constant('OPEN')].stream() }
-        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('CREATED')].stream() }
+        1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('OPEN')].stream() }
+        1 * ctx.members { it.type.is(targetType) } >> { [constant('CREATED')].stream() }
         3 * ctx.simpleName(sourceType) >> 'Kind'
         3 * ctx.simpleName(targetType) >> 'Status'
         0 * _
@@ -524,8 +524,8 @@ switch (v) {
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW'), constant('CANCELLED')].stream() }
-        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('NEW')].stream() }
+        1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('CANCELLED')].stream() }
+        1 * ctx.members { it.type.is(targetType) } >> { [constant('NEW')].stream() }
         1 * ctx.simpleName(targetType) >> 'Status'
         0 * _
 
@@ -541,8 +541,8 @@ switch (v) {
         def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
 
         then:
-        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW')].stream() }
-        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('NEW')].stream() }
+        1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW')].stream() }
+        1 * ctx.members { it.type.is(targetType) } >> { [constant('NEW')].stream() }
         0 * _
 
         expect:
@@ -556,7 +556,7 @@ switch (v) {
         def names = enumConversion.enumConstantNames(ctx, targetType)
 
         then:
-        1 * ctx.members({ it.type.is(targetType) }) >> {
+        1 * ctx.members { it.type.is(targetType) } >> {
             [constant('NEW'), constant('COMPLETED'), nonConstantMember()].stream()
         }
         0 * _
@@ -570,7 +570,7 @@ switch (v) {
         def names = enumConversion.enumConstantNames(ctx, targetType)
 
         then:
-        1 * ctx.members({ it.type.is(targetType) }) >> Stream.empty()
+        1 * ctx.members { it.type.is(targetType) } >> Stream.empty()
         0 * _
 
         expect:
