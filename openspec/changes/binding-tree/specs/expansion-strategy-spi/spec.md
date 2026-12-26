@@ -4,7 +4,7 @@
 
 ### Requirement: A strategy states the form of a type
 
-An `ExpansionStrategy` SHALL be able to answer how a type is built with a `Shape`: the order of its form, its properties with their names, types and whether each is required, and the rule for the properties that are supplied. A shape SHALL NOT depend on the declarations of a mapper. A `Goal` SHALL NOT tell a strategy which parts of the target an author declared.
+An `ExpansionStrategy` SHALL be able to answer how a type is built with a `Shape`: the order of its form, its properties with their names, types, whether each is required and whether a complete mapping demands it, and the rule for the properties that are supplied. A shape SHALL NOT depend on the declarations of a mapper. A `Goal` SHALL NOT tell a strategy which parts of the target an author declared.
 
 A strategy that reads segments of a source path SHALL be able to list the segments of a type, for the text of an error.
 

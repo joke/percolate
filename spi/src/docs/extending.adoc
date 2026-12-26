@@ -113,7 +113,9 @@ The built-in forms use `Shape.BUILDER` (100), `Shape.RECORD` (200), `Shape.CONST
 include::example$extending/StaticFactory.java[tag=strategy,indent=0]
 ----
 
-A `Property` is required or optional. An author can name only an optional property in `@Unset`. If a type has your
+A `Property` is required or optional. An author can name only an optional property in `@Unset`. A third kind,
+`Property.extra`, is a value that your form accepts but that is no property of the class: an author can supply it, and
+percolate does not ask for it. If a type has your
 form but cannot be built, return `Shape.refused(order, reason)`, and the error gives your reason.
 
 == Containers
