@@ -58,9 +58,20 @@ public final class MonoContainer implements Presence, NonNullContent {
         return CodeBlock.of("$T.justOrEmpty($L)", TYPE, value);
     }
 
-    // Mono.justOrEmpty also takes an Optional.
+    // It does not block: the default is a part of the chain.
+    @Override
+    public Optional<CodeBlock> withDefault(final CodeBlock container, final CodeBlock value) {
+        return Optional.of(CodeBlock.of("$L$Z.defaultIfEmpty($L)", container, value));
+    }
+
+    // Mono.justOrEmpty also takes an Optional, and unwraps it. So a value that is read from another presence type
+    // goes through an Optional: a content that is an Optional itself then stays as it is.
     @Override
     public CodeBlock adopt(final Presence other, final CodeBlock value) {
-        return other.asOptional(value).map(this::ofNullable).orElseGet(() -> Presence.super.adopt(other, value));
+        return ofNullable(other.asOptional(value)
+                .orElseGet(() -> CodeBlock.of(
+                        "$T.ofNullable($L)",
+                        Optional.class,
+                        other.valueOrNull(value).orElseThrow())));
     }
 }

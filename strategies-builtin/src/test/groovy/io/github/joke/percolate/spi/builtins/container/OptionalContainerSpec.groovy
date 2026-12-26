@@ -66,5 +66,7 @@ class OptionalContainerSpec extends Specification {
         optional.asOptional(o) == Optional.of(o)
         CodeBlock.of('$L\n', optional.map(o, 'v', CodeBlock.of('b'))).toString() == 'o.map(v -> b)\n'
         CodeBlock.of('$L\n', optional.flatMap(o, 'v', CodeBlock.of('b'))).toString() == 'o.flatMap(v -> b)\n'
+        CodeBlock.of('$L\n', optional.withDefault(o, CodeBlock.of('d')).get()).toString() ==
+                'o.or(() -> java.util.Optional.of(d))\n'
     }
 }

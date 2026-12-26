@@ -58,6 +58,11 @@ public final class OptionalContainer implements Presence, NonNullContent {
     }
 
     @Override
+    public Optional<CodeBlock> withDefault(final CodeBlock container, final CodeBlock value) {
+        return Optional.of(CodeBlock.of("$L$Z.or(() -> $T.of($L))", container, Optional.class, value));
+    }
+
+    @Override
     public Optional<CodeBlock> asOptional(final CodeBlock container) {
         return Optional.of(container);
     }

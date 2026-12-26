@@ -79,6 +79,12 @@ class MonoContainerSpec extends Specification {
         code.toString() == 'reactor.core.publisher.Mono.justOrEmpty(o)'
     }
 
+    def 'an empty Mono gets the default without blocking'() {
+        expect:
+        CodeBlock.of('$L\n', mono.withDefault(CodeBlock.of('m'), CodeBlock.of('d')).get()).toString() ==
+                'm.defaultIfEmpty(d)\n'
+    }
+
     def 'of another presence type it takes the value or null'() {
         Presence other = Mock()
 
@@ -91,6 +97,6 @@ class MonoContainerSpec extends Specification {
         0 * _
 
         expect:
-        code.toString() == 'reactor.core.publisher.Mono.justOrEmpty(o.get())'
+        code.toString() == 'reactor.core.publisher.Mono.justOrEmpty(java.util.Optional.ofNullable(o.get()))'
     }
 }

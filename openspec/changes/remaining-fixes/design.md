@@ -42,6 +42,12 @@ A strategy declares the names of its options, and the processor gives them to th
 
 The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(array)`) if an element is an array. This prevents that Java reads the array as a list of arguments.
 
+### D7. A default for a presence target (defect A1)
+
+A declared default was obeyed for a `null` source only, because `Optional` and `Mono` are not `null` if they are empty. Every declaration is obeyed or is an error: the default is now the content of the target if the source is absent. `NullnessCrossing` asks the presence type of the target for a container that has the default if it is empty, through `Presence.withDefault(container, value)`: `Optional` uses `or`, `Mono` uses `defaultIfEmpty` (no blocking), and each other presence type with `valueOrNull` gets a default implementation that wraps the value or the default. A presence type without any of these refuses the default with a reason. A `null` source becomes a container with the default first, so the source expression runs once. The processor knows neither `Optional` nor `Mono` by name.
+
+A `Mono` that takes the value of a presence type of a third party reads it through an `Optional` (defect A3): `Mono.justOrEmpty` unwraps an `Optional` argument, so an `Optional` content lost its wrapper.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
@@ -79,3 +85,5 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 | `PercolateProcessorSpec`, first call of `steps` | The options are checked once; `init` asks for the steps too | announced (tasks 3.3 to 3.5) |
 | `SetterOptionDocExampleSpec`, unknown helper visibility | It was silently `private`, now it is an error | announced (BREAKING, task 3.3) |
 | `ResolveNamesStageSpec`, `ExpandStageSpec`, `BuildMethodBodiesSpec` | The constructors take a `StrategyGuard` | same meaning |
+| `NullnessCrossingSpec`, rules with a default | The strategy asks whether the target is a presence type | same meaning |
+| `MonoContainerSpec`, another presence type | The value goes through `Optional.ofNullable` | announced (defect A3) |
