@@ -74,12 +74,47 @@ class StrategyGuardSpec extends Specification {
     def 'a failure without a frame of a strategy goes on'() {
         MapperContext ctx = Mock()
         ResolvedMethod method = Mock()
+        def failure = thrownIn('some.Other')
 
         when:
-        guard.guard(ctx, method) { throw thrownIn('some.Other') }
+        guard.guard(ctx, method) { throw failure }
 
         then:
-        thrown(IllegalStateException)
+        def error = thrown(IllegalStateException)
         0 * _
+
+        expect:
+        error.is(failure)
+    }
+
+    def 'a #type.simpleName of a strategy is a defect: #expected'() {
+        expect:
+        guard.isDefect(type.getDeclaredConstructor().newInstance()) == expected
+
+        where:
+        type                  | expected
+        IllegalStateException | true
+        Exception             | true
+        AssertionError        | true
+        NoSuchMethodError     | true
+        StackOverflowError    | true
+        OutOfMemoryError      | false
+    }
+
+    def 'an error of the virtual machine goes on unchanged, also with a frame of a strategy'() {
+        MapperContext ctx = Mock()
+        ResolvedMethod method = Mock()
+        def failure = new OutOfMemoryError('full')
+        failure.stackTrace = thrownIn(strategy.getClass().name).stackTrace
+
+        when:
+        guard.guard(ctx, method) { throw failure }
+
+        then:
+        def error = thrown(OutOfMemoryError)
+        0 * _
+
+        expect:
+        error.is(failure)
     }
 }
