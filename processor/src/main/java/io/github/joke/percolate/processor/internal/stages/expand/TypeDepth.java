@@ -7,13 +7,16 @@ import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
+
+import static javax.lang.model.type.TypeKind.ARRAY;
+import static javax.lang.model.type.TypeKind.DECLARED;
+import static javax.lang.model.type.TypeKind.WILDCARD;
 
 // How deeply a type is nested: 1 for a type without parts, and one more than its deepest part else.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -37,13 +40,13 @@ public class TypeDepth {
     @VisibleForTesting
     int reach(final TypeMirror type, final Set<Element> followed) {
         final var kind = type.getKind();
-        if (kind == TypeKind.ARRAY) {
+        if (kind == ARRAY) {
             return 1 + reach(((ArrayType) type).getComponentType(), followed);
         }
-        if (kind == TypeKind.DECLARED) {
+        if (kind == DECLARED) {
             return reachOfClass((DeclaredType) type, followed);
         }
-        return kind == TypeKind.WILDCARD ? reachOfBound(((WildcardType) type).getExtendsBound(), followed) : 1;
+        return kind == WILDCARD ? reachOfBound(((WildcardType) type).getExtendsBound(), followed) : 1;
     }
 
     @VisibleForTesting
