@@ -39,6 +39,16 @@ final class CallableMethodFilter {
         return new IndexCallableMethods(withoutRepetition(callable), types);
     }
 
+    // The names of the methods that can be called, for a proposal for an unknown name.
+    @VisibleForTesting
+    List<String> names(final List<CandidateDescriptor> descriptors) {
+        return descriptors.stream()
+                .filter(this::isCallable)
+                .map(CandidateDescriptor::getName)
+                .distinct()
+                .collect(toUnmodifiableList());
+    }
+
     // The methods with a body or a generated body that the generated class cannot call.
     @VisibleForTesting
     List<ResolvedMethod> unusable(final List<CandidateDescriptor> descriptors) {

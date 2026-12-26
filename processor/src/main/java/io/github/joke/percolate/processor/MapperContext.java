@@ -63,6 +63,9 @@ public final class MapperContext {
     // The methods that the generated class cannot call, for the reason of a missing conversion.
     private List<ResolvedMethod> unusableMethods = List.of();
 
+    // The name of each method that can be called.
+    private List<String> methodNames = List.of();
+
     // The usable types of the uses declaration, in declaration order.
     private List<UsedType> usedTypes = List.of();
 

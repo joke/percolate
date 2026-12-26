@@ -3,12 +3,15 @@ package io.github.joke.percolate.spi.builtins.methodcall;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import java.util.List;
@@ -37,23 +40,51 @@ public final class MethodCallBridge implements ExpansionStrategy {
     private static final int NON_AMBIENT_PARAM_COUNT = 1;
 
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var callableMethods = ctx.callableMethods();
         if (callableMethods == null) {
             return Stream.empty();
         }
-        return callableMethods
-                .producing(goal.target().getType())
+        return goal.using()
+                .map(name -> named(name, callableMethods, ctx))
+                .orElseGet(() -> producing(goal, callableMethods, ctx));
+    }
+
+    @VisibleForTesting
+    Stream<Answer> producing(final Goal goal, final CallableMethods methods, final ResolveCtx ctx) {
+        return methods.producing(goal.target().getType())
                 .filter(candidate -> isBridgeable(candidate, goal.target().getType(), ctx))
                 .map(candidate -> ruleFor(candidate, ctx));
+    }
+
+    // Each method with the name that has one mapped parameter, whatever it returns: the engine converts the result.
+    @VisibleForTesting
+    Stream<Answer> named(final String name, final CallableMethods methods, final ResolveCtx ctx) {
+        final var named = methods.named(name).collect(toUnmodifiableList());
+        final var usable = named.stream().filter(this::hasOneMappedParameter).collect(toUnmodifiableList());
+        return usable.isEmpty()
+                ? named.stream().map(candidate -> wrongParameters(name, candidate))
+                : usable.stream().map(candidate -> ruleFor(candidate, ctx));
+    }
+
+    @VisibleForTesting
+    boolean hasOneMappedParameter(final MethodCandidate candidate) {
+        return nonAmbientParameterCount(candidate.getMethod().getMethod()) == NON_AMBIENT_PARAM_COUNT;
+    }
+
+    @VisibleForTesting
+    Answer wrongParameters(final String name, final MethodCandidate candidate) {
+        final var method = candidate.getMethod().getMethod();
+        final var text = "using = \"" + name + "\": the method must have exactly one mapped parameter, and '" + method
+                + "' has " + nonAmbientParameterCount(method) + " parameters without @Ambient";
+        return Refusal.at(place -> Optional.of(text));
     }
 
     // A candidate bridges when exactly one of its parameters is non-ambient and its return type feeds the target.
     @VisibleForTesting
     boolean isBridgeable(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
-        return nonAmbientParameterCount(method.getMethod()) == NON_AMBIENT_PARAM_COUNT
-                && ctx.isAssignable(method.getReturnType(), targetType);
+        return hasOneMappedParameter(candidate) && ctx.isAssignable(method.getReturnType(), targetType);
     }
 
     @VisibleForTesting

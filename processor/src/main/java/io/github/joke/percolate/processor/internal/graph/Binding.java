@@ -12,6 +12,7 @@ import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
+import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.toCollection;
@@ -44,6 +45,10 @@ public class Binding {
     // The type of each member property that accepts more than one, as the type of its source selects it.
     Map<String, TypeUse> selected;
 
+    // The name of the method that gives the target.
+    @With
+    Optional<String> using;
+
     public Binding(
             final List<DirectiveInput> options,
             final Map<String, Binding> members,
@@ -51,6 +56,16 @@ public class Binding {
             final boolean bound,
             final Set<String> unset) {
         this(options, members, sourcePath, bound, unset, Map.of());
+    }
+
+    public Binding(
+            final List<DirectiveInput> options,
+            final Map<String, Binding> members,
+            final List<String> sourcePath,
+            final boolean bound,
+            final Set<String> unset,
+            final Map<String, TypeUse> selected) {
+        this(options, members, sourcePath, bound, unset, selected, Optional.empty());
     }
 
     // Whether the target is made from more goals than one, so that there is no one source.

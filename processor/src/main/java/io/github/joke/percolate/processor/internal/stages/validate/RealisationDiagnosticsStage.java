@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Signatures;
+import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
@@ -30,9 +31,8 @@ import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.join;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
-import static javax.lang.model.element.Modifier.PRIVATE;
-import static javax.lang.model.element.Modifier.STATIC;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
 // if there is no other one. The error is transient, because a later round can add members.
@@ -87,15 +87,62 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var root = Spot.root(plan.signature());
         final var miss = unreachedGoals.closest(plan.getRoot(), root);
         final var reasons = reasons(plan.getRoot(), root, miss);
+        final var named = named(ctx, plan.getRoot(), root, miss.getSpot());
         if (reasons.isEmpty()) {
-            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), noConversion(plan, miss) + unusable(ctx, miss));
+            final var text = miss.getGoal()
+                    .getGoal()
+                    .using()
+                    .map(name -> misfit(ctx, plan, miss, name))
+                    .orElseGet(() -> noConversion(plan, miss) + unusable(ctx, miss) + named);
+            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), text);
         }
         // A fallback says only that a conversion is missing.
         reasons.forEach((text, refusal) -> report(
                 ctx,
                 plan,
                 subjectOf(ctx, plan, miss, refusal),
-                refusal.isFallback() ? text + unusable(ctx, miss) : text));
+                naming(refusal.isFallback() ? text + unusable(ctx, miss) : text, named)));
+    }
+
+    // The named method of the binding that the missing conversion belongs to, with the types of its parameters and
+    // results. It is empty if the binding names none.
+    @VisibleForTesting
+    String named(final MapperContext ctx, final GoalNode root, final Spot spot, final Spot miss) {
+        final var target = miss.isElement() ? miss.getTarget() : miss.getPath();
+        return unreachedGoals.below(root, spot).entrySet().stream()
+                .filter(entry -> isAbove(entry.getValue(), target))
+                .flatMap(entry -> entry.getKey().getGoal().using().stream())
+                .findFirst()
+                .map(name -> ". @Map names '" + name + "' with using: " + methods(ctx, name))
+                .orElse("");
+    }
+
+    @VisibleForTesting
+    boolean isAbove(final Spot spot, final List<String> target) {
+        final var path = spot.getPath();
+        return !spot.isElement()
+                && path.size() <= target.size()
+                && target.subList(0, path.size()).equals(path);
+    }
+
+    @VisibleForTesting
+    String methods(final MapperContext ctx, final String name) {
+        final var resolveCtx = requireNonNull(ctx.getResolveCtx());
+        return requireNonNull(ctx.getCallableMethods())
+                .named(name)
+                .map(MethodCandidate::getMethod)
+                .map(method -> "'" + Signatures.of(method) + "' returns "
+                        + resolveCtx
+                                .typeUse(method.getReturnType(), method.getMethod())
+                                .text())
+                .sorted()
+                .collect(joining(" and "));
+    }
+
+    // A reason that says what using does is complete.
+    @VisibleForTesting
+    String naming(final String text, final String named) {
+        return text.contains("using = ") ? text : text + named;
     }
 
     // The place of the refusal, or else the one of the miss.
@@ -173,6 +220,15 @@ public final class RealisationDiagnosticsStage implements Stage {
                 + ". Add a method such as '" + target + " convert(" + parameter + ")'";
     }
 
+    // No method of the name that the author gave connects the source and the target.
+    @VisibleForTesting
+    String misfit(final MapperContext ctx, final MethodPlan plan, final UnreachedGoals.Miss miss, final String name) {
+        final var goal = miss.getGoal().getGoal();
+        final var from = goal.source().map(source -> " from " + source.text()).orElse("");
+        return "no conversion" + from + " to " + goal.target().text() + " for " + what(miss.getSpot())
+                + sourceOf(plan.getBinding(), miss.getSpot()) + " with using = \"" + name + "\": " + methods(ctx, name);
+    }
+
     // The method that would give the missing conversion, if the generated class could call it.
     @VisibleForTesting
     String unusable(final MapperContext ctx, final UnreachedGoals.Miss miss) {
@@ -197,11 +253,7 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @VisibleForTesting
     String whyUnusable(final ResolvedMethod method) {
-        final var modifiers = method.getMethod().getModifiers();
-        if (modifiers.contains(PRIVATE)) {
-            return "is private";
-        }
-        return modifiers.contains(STATIC) ? "is static" : "is not visible to the generated class";
+        return Signatures.whyUnusable(method);
     }
 
     @VisibleForTesting

@@ -43,6 +43,11 @@ public final class DiscoverMappingsStage implements Stage {
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
         sink.getRejections().forEach(rejection -> ctx.report(method.getMethod(), rejection));
         return new MethodDirectives(
-                method, sink.getBinds(), sink.getInputsByTarget(), sink.getScopeInputOverrides(), sink.getUnsets());
+                method,
+                sink.getBinds(),
+                sink.getInputsByTarget(),
+                sink.getScopeInputOverrides(),
+                sink.getUnsets(),
+                sink.getMethods());
     }
 }

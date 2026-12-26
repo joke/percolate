@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.spi.DirectiveInput;
@@ -30,6 +31,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final List<ScopeInputOverride> scopeInputOverrides = new ArrayList<>();
     private final List<Diagnostic> rejections = new ArrayList<>();
     private final List<UnsetPath> unsets = new ArrayList<>();
+    private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
 
     @Override
     public void bind(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
@@ -41,6 +43,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
         inputsByTarget
                 .computeIfAbsent(join(".", targetPath), key -> new ArrayList<>())
                 .add(input);
+    }
+
+    @Override
+    public void using(final List<String> targetPath, final String method, final Subject subject) {
+        methods.putIfAbsent(join(".", targetPath), new NamedMethod(method, subject));
     }
 
     @Override
@@ -66,6 +73,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @VisibleForTesting
     Map<String, List<DirectiveInput>> getInputsByTarget() {
         return Map.copyOf(inputsByTarget);
+    }
+
+    @VisibleForTesting
+    Map<String, NamedMethod> getMethods() {
+        return Map.copyOf(methods);
     }
 
     @VisibleForTesting

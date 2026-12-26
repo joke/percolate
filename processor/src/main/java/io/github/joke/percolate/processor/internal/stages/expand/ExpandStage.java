@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.spi.ExpansionStrategy;
@@ -26,6 +27,7 @@ public class ExpandStage implements Stage {
     private final SourceReads sourceReads;
     private final TypeDepth typeDepth;
     private final StrategyGuard strategyGuard;
+    private final SourcePathCheck sourcePaths;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -60,7 +62,8 @@ public class ExpandStage implements Stage {
                 fit,
                 offers,
                 new DeclaredCase(typeShapes, offers),
-                new ChainCase(typeShapes, fit, offers));
+                new ChainCase(typeShapes, fit, offers),
+                new NamedCase(resolveCtx, callRules, offers, typeShapes, sourcePaths));
         return new GoalSearch(
                 strategies,
                 shapes,

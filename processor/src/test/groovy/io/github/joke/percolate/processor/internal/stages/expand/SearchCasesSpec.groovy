@@ -48,7 +48,7 @@ class SearchCasesSpec extends Specification {
         def fit = new MethodFit(ctx, callRules)
         def picker = new Offers()
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
-                new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker))
+                new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker), Mock(NamedCase))
         def admission = new RuleAdmission(goals, callRules, resultCheck)
         new GoalSearch(
                 [first, second], new Shapes([first, second]), new SourceReads([first, second]), ctx, goals, structure,

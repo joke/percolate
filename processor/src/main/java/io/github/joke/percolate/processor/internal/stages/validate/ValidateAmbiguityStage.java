@@ -15,11 +15,13 @@ import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -50,14 +52,43 @@ public final class ValidateAmbiguityStage implements Stage {
 
     @VisibleForTesting
     void check(final GoalNode goal, final Spot spot, final Consumer<String> messages) {
+        if (isNamedCall(goal)) {
+            checkNamed(goal, spot, messages);
+            return;
+        }
         final var cheapest = settler.cheapest(goal);
         if (cheapest.size() > ONE_ROUTE) {
             messages.accept(
                     "ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
                             + ": " + join(" and ", routes(cheapest))
-                            + " have the same cost. Remove one of them, or add a method that does the whole conversion in one"
-                            + " step");
+                            + " have the same cost. Remove one of them, " + naming(cheapest, spot)
+                            + "or add a method that does the whole conversion in one step");
         }
+    }
+
+    @VisibleForTesting
+    boolean isNamedCall(final GoalNode goal) {
+        return goal.getGoal().using().isPresent()
+                && Objects.requireNonNull(goal.getWinner()).getRule().getKind() == CALL;
+    }
+
+    // Cost does not select between the methods of one name, so each one with a plan is a route.
+    @VisibleForTesting
+    void checkNamed(final GoalNode goal, final Spot spot, final Consumer<String> messages) {
+        final var calls = settler.reached(goal);
+        if (calls.size() > ONE_ROUTE) {
+            messages.accept("ambiguous method for " + spot.description() + ": using = \""
+                    + goal.getGoal().using().orElseThrow() + "\" names " + join(" and ", routes(calls))
+                    + ", and both can take the source. Give the methods different names");
+        }
+    }
+
+    // A method can be named for a declared target only, not for an element.
+    @VisibleForTesting
+    String naming(final List<RuleNode> routes, final Spot spot) {
+        final var isCall =
+                routes.stream().anyMatch(rule -> rule.getRule().getCall().isPresent());
+        return isCall && !spot.isElement() ? "name one of the methods with using in @Map, " : "";
     }
 
     // The names of the routes. Two strategies can give equal names, which then also state the strategy.

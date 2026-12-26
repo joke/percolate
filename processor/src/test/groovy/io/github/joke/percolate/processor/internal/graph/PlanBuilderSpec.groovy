@@ -171,7 +171,7 @@ class PlanBuilderSpec extends Specification {
                 root, rule('map', 1, Premise.source(type('Person')), Premise.each(type('A'), type('B'))), [null, needed])
 
         when:
-        def value = builder.step(root, subject, scope(person, 'target'))
+        def value = builder.step(root, subject, scope(person, 'target'), root.goal.target())
 
         then:
         0 * _

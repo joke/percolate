@@ -31,9 +31,10 @@ class ResolveNamesStageSpec extends Specification {
     BindingTree bindingTree = Mock()
     SourcePathCheck sourcePaths = Mock()
     TargetCheck targets = Mock()
+    NamedMethodCheck namedMethods = Mock()
     ResolveCtx resolveCtx = Mock()
     MapperContext context = Mock()
-    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]))
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods)
 
     def parameter = param('person', type('Person').type)
     def mapping = method('map', type('T').type, parameter)
@@ -55,7 +56,7 @@ class ResolveNamesStageSpec extends Specification {
         def good = directives()
         def bad = directives()
         def tree = new MethodTree(resolved(mapping), binding(), inputs())
-        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([])])
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods])
 
         when:
         spied.run(context)

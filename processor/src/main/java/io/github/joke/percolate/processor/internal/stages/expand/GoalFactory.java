@@ -23,6 +23,7 @@ import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
@@ -78,10 +79,35 @@ class GoalFactory {
                 .build();
     }
 
-    // A binding without options and members has no effect on the answer.
+    // A binding without options, members and a named method has no effect on the answer.
     @VisibleForTesting
     Binding known(final Binding binding) {
-        return binding.isStructural() || !binding.getOptions().isEmpty() ? binding : NONE;
+        return binding.isStructural()
+                        || !binding.getOptions().isEmpty()
+                        || binding.getUsing().isPresent()
+                ? binding
+                : NONE;
+    }
+
+    // The argument of the named method of goal: the same binding without the name.
+    @VisibleForTesting
+    GoalKey argument(final GoalKey goal, final TypeUse parameter) {
+        return to(raised(goal, parameter), parameter).toBuilder()
+                .binding(known(goal.getBinding().withUsing(Optional.empty())))
+                .build();
+    }
+
+    // The target from the result of the named method of goal, which has no declarations. It keeps the caller, because
+    // a result can contain the complete source.
+    @VisibleForTesting
+    GoalKey result(final GoalKey goal, final TypeUse result) {
+        return raised(goal, result).toBuilder()
+                .source(Optional.of(result))
+                .path(List.of())
+                .binding(NONE)
+                .inputs(goal.getInputs().ambient())
+                .chain(NO_STEP)
+                .build();
     }
 
     // The same target from the source as a different type.
@@ -147,10 +173,20 @@ class GoalFactory {
         return goal.toBuilder()
                 .source(Optional.of(content))
                 .path(List.of())
-                .target(type)
+                .target(contentTarget(goal, type))
                 .inputs(changed)
                 .chain(NO_STEP)
                 .build();
+    }
+
+    // The content of equal types is mapped as equal types. A named method is called for it all the same, and its result
+    // can then be null if the target accepts that.
+    @VisibleForTesting
+    TypeUse contentTarget(final GoalKey goal, final TypeUse type) {
+        final var target = goal.target();
+        return goal.using().isPresent() && target.isNullable() && type.equals(target.withNullness(NON_NULL))
+                ? target
+                : type;
     }
 
     // Whether the source itself can be used as type.

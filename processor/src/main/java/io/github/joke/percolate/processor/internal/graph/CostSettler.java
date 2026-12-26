@@ -54,6 +54,14 @@ public final class CostSettler {
                 .collect(toUnmodifiableList());
     }
 
+    // Each rule of goal that has a plan. A rule whose own cheapest plan needs goal is no alternative.
+    public List<RuleNode> reached(final GoalNode goal) {
+        return goal.getRules().stream()
+                .filter(RuleNode::isReached)
+                .filter(rule -> !behind(rule).contains(goal))
+                .collect(toUnmodifiableList());
+    }
+
     // Each goal of the cheapest plans of the premises of rule.
     @VisibleForTesting
     Set<GoalNode> behind(final RuleNode rule) {

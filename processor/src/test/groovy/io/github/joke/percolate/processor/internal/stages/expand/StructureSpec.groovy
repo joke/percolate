@@ -48,8 +48,9 @@ class StructureSpec extends Specification {
     Offers picker = new Offers()
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
     ChainCase chainCase = new ChainCase(shapes, fit, picker)
+    NamedCase namedCase = Mock()
     @Subject
-    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase)
+    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase, namedCase)
 
     def 'case 0: declared members build the target'() {
         def goal = key(source: type('A'), target: type('C'), binding: binding(members: [name: binding()]))
