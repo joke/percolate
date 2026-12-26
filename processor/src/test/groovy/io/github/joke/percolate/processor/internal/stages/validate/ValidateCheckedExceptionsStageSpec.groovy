@@ -187,9 +187,12 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         def now = new Expr(type, 'now', Optional.empty())
         def later = new Expr(type, 'later', Optional.empty())
         def mapped = new Expr(type, 'mapped', Optional.empty())
-        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Graphs.CODE, Premise.from(type), Premise.from(type).deferred())
+        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Graphs.CODE, Premise.from(type), Premise.from(type).deferred(),
+                Premise.present(type, type), Premise.otherwise(type, 'why'))
                 .calling(call)
-        def step = new Expr.Step(rule, [now, later], Optional.of(new Expr.Body(now, mapped)))
+        def direct = new Expr(type, 'direct', Optional.empty())
+        def step = new Expr.Step(
+                rule, [now, later], [new Expr.Body(Optional.of(now), mapped), new Expr.Body(Optional.empty(), direct)])
         ValidateCheckedExceptionsStage subject = Spy(constructorArgs: [planBuilder])
 
         when:
@@ -200,11 +203,14 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         1 * subject.problems(now, caller, deferred, ctx) >> Stream.of('now')
         1 * subject.problems(later, caller, true, ctx) >> Stream.of('later')
         1 * subject.problems(mapped, caller, true, ctx) >> Stream.of('mapped')
+        1 * subject.problems(direct, caller, deferred, ctx) >> Stream.of('direct')
+        1 * subject.isLambda({ it.kind == Premise.Kind.PRESENT }) >> true
+        1 * subject.isLambda({ it.kind == Premise.Kind.OTHERWISE }) >> false
         1 * subject._
         0 * _
 
         expect:
-        problems == ['call', 'now', 'later', 'mapped']
+        problems == ['call', 'now', 'later', 'mapped', 'direct']
 
         where:
         deferred << [false, true]

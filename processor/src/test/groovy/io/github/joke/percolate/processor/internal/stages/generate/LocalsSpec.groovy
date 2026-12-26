@@ -20,7 +20,7 @@ class LocalsSpec extends Specification {
                 : Optional.of(new Expr.Step(
                         rule(name, 1, operands.collect { Premise.from(type('A')) } as Premise[]),
                         operands,
-                        Optional.ofNullable(body)))
+                        body == null ? [] : [body]))
         new Expr(type('A'), name, step)
     }
 
@@ -41,7 +41,7 @@ class LocalsSpec extends Specification {
         def fallback = value('fallback', [])
         def operand = value('operand', [])
         def premises = [Premise.text('fallback', type('S'), type('A'), 'x'), Premise.from(type('A'))] as Premise[]
-        def step = new Expr.Step(rule('coalesce', 1, premises), [fallback, operand], Optional.empty())
+        def step = new Expr.Step(rule('coalesce', 1, premises), [fallback, operand], [])
         def locals = new Locals(new Expr(type('A'), 'result', Optional.of(step)), [])
 
         expect:
@@ -51,7 +51,7 @@ class LocalsSpec extends Specification {
 
     def 'a value that two steps use gets a variable, also from a lambda'() {
         def shared = value('shared', [])
-        def body = new Expr.Body(value('element'), value('inner', [shared]))
+        def body = new Expr.Body(Optional.of(value('element')), value('inner', [shared]))
         def locals = new Locals(value('result', [value('other', [shared])], body), [])
 
         expect:

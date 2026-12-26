@@ -7,6 +7,7 @@ import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.MethodCandidate;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subjects;
@@ -18,7 +19,10 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 
@@ -71,8 +75,21 @@ public final class ValidateCheckedExceptionsStage implements Stage {
                         caller,
                         deferred || premises.get(index).isInLambda(),
                         ctx));
-        final var body = step.getBody().stream().flatMap(lambda -> problems(lambda.getResult(), caller, true, ctx));
-        return concat(calls, concat(operands, body));
+        final var scoped = premises.stream().filter(Premise::isScoped).collect(toUnmodifiableList());
+        final var bodies = range(0, step.getBodies().size())
+                .boxed()
+                .flatMap(index -> problems(
+                        step.getBodies().get(index).getResult(),
+                        caller,
+                        isLambda(scoped.get(index)) || deferred,
+                        ctx));
+        return concat(calls, concat(operands, bodies));
+    }
+
+    // Whether the body of the premise is the content of a lambda. The body of a branch is a part of the method itself.
+    @VisibleForTesting
+    boolean isLambda(final Premise premise) {
+        return premise.getKind() == EACH || premise.getKind() == PRESENT;
     }
 
     @VisibleForTesting

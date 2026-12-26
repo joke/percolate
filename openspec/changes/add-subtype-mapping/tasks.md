@@ -23,7 +23,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The generated code
 
-- [ ] 4.1 Change `Expr.Step` to a list of bodies, with an optional variable, in all places of design D6. Verify that all present specs pass, and that the generated code of the present examples does not change.
+- [x] 4.1 Change `Expr.Step` to a list of bodies, with an optional variable, in all places of design D6. Verify that all present specs pass, and that the generated code of the present examples does not change.
 - [ ] 4.2 Add `BranchCodegen` and render the bodies in `MethodBody`. Verify with unit specs for a body with and without local variables, one read of the source, and names that do not hide a parameter.
 - [ ] 4.3 Move the parsing of `percolate.switch.style` out of `EnumConversion` into a shared class. Verify that the specs of the enum conversion pass without a change of their expected values.
 - [ ] 4.4 Render the three forms in `SubtypeDispatch`. Verify with compile tests for `--release` 11, 17 and 21, each with the styles `auto`, `classic` and `arrow`, for a covered sealed source and for a source with an "otherwise". A sealed source needs 17 or later.
