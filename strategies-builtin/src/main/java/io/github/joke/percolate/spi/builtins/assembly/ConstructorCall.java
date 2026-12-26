@@ -1,131 +1,136 @@
 package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.ClassName;
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.IncomingValues;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
-import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.CONSTRUCTOR;
-import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.IntStream.range;
 
-// Creates the target type with one of its constructors: one rule with one member premise for each parameter, named
-// after
-// the parameter and with the type use of the parameter. A constructor is a candidate only if the names of its
-// parameters
-// are exactly the declared members of the goal. So a constructor without parameters never replaces the mapping that the
-// author declared, and the assembly never goes on without end.
+// The two forms with a constructor that has parameters: the canonical constructor of a record, and the only accessible
+// constructor of a class, with setters for the other properties. A class with more than one constructor and none
+// without
+// parameters cannot be built, because no rule selects one of them without the declarations.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class ConstructorCall implements ExpansionStrategy {
 
+    // ElementKind.RECORD does not exist in the Java 11 API of this module.
+    private static final String RECORD_KIND = "RECORD";
+
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var targetType = goal.target();
-        final var typeElement = ctx.asTypeElement(targetType.getType()).orElse(null);
-        if (typeElement == null) {
-            return Stream.empty();
+    public Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
+        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
+    }
+
+    @VisibleForTesting
+    Optional<Shape> shapeOf(final TypeUse target, final TypeElement element, final ResolveCtx ctx) {
+        if (isRecord(element)) {
+            return canonical(element, ctx)
+                    .map(constructor -> shape(Shape.RECORD, target, element, constructor, Map.of(), ctx));
         }
-        final var declared = goal.members();
-        if (declared.isEmpty()) {
-            // A leaf demand (no declared children) is never assembled: a zero-arg constructor must not vacuously
-            // satisfy it (no silent sourcing). Assembly fires only for a target level with declared children.
-            return Stream.empty();
-        }
-        final var weight = weight(ctx);
-        return ctx.membersOf(typeElement)
-                .flatMap(member -> candidateConstructor(member, declared, ctx))
-                .map(ctor -> buildSpec(ctor, typeElement, targetType, weight, ctx));
-    }
-
-    // Prices this strategy against the author's declared construction preference (design D4 of change
-    // add-builder-assembly). The plan fold is minimum-cost, so a lower rank takes the lower weight. This strategy
-    // asks the shared parser for its own form's weight and names no other form's token — myopia holds.
-    @VisibleForTesting
-    int weight(final ResolveCtx ctx) {
-        return weightOf(CONSTRUCTOR, ctx.option(ConstructionPreference.KEY));
-    }
-
-    // member as the constructor this demand can call — non-private, its parameter names exactly the declared
-    // children — or nothing. The narrowing cast is a plain cast rather than a mapping step: an element that
-    // answers isConstructor is executable by construction, so a mapped cast would only be untestable ceremony.
-    @VisibleForTesting
-    Stream<ExecutableElement> candidateConstructor(
-            final Element member, final Set<String> declared, final ResolveCtx ctx) {
-        if (!ctx.isConstructor(member)) {
-            return Stream.empty();
-        }
-        final var ctor = (ExecutableElement) member;
-        return !ctx.isPrivate(ctor) && parameterNames(ctor).equals(declared) ? Stream.of(ctor) : Stream.empty();
+        return isInstantiable(element)
+                ? classShape(target, element, constructors(element, ctx), ctx)
+                : Optional.empty();
     }
 
     @VisibleForTesting
-    Set<String> parameterNames(final ExecutableElement ctor) {
-        return ctor.getParameters().stream()
-                .map(param -> param.getSimpleName().toString())
-                .collect(toUnmodifiableSet());
+    boolean isRecord(final TypeElement element) {
+        return RECORD_KIND.equals(element.getKind().name());
     }
 
     @VisibleForTesting
-    Rule buildSpec(
-            final ExecutableElement ctor,
-            final TypeElement typeElement,
-            final TypeUse targetType,
-            final int weight,
+    boolean isInstantiable(final TypeElement element) {
+        return element.getKind() == ElementKind.CLASS && !element.getModifiers().contains(Modifier.ABSTRACT);
+    }
+
+    // A class with a constructor without parameters has the form of a bean instead.
+    @VisibleForTesting
+    Optional<Shape> classShape(
+            final TypeUse target,
+            final TypeElement element,
+            final List<ExecutableElement> constructors,
             final ResolveCtx ctx) {
-        final var premises = ctor.getParameters().stream()
-                .map(param -> Premise.member(param.getSimpleName().toString(), ctx.typeUse(param.asType(), param)))
+        if (constructors.stream()
+                .anyMatch(constructor -> constructor.getParameters().isEmpty())) {
+            return Optional.empty();
+        }
+        if (constructors.size() > 1) {
+            return Optional.of(Shape.refused(Shape.CONSTRUCTOR, tooMany(element, constructors)));
+        }
+        return constructors.stream()
+                .findFirst()
+                .map(constructor ->
+                        shape(Shape.CONSTRUCTOR, target, element, constructor, Setters.of(element, ctx), ctx));
+    }
+
+    @VisibleForTesting
+    List<ExecutableElement> constructors(final TypeElement element, final ResolveCtx ctx) {
+        return ctx.membersOf(element)
+                .filter(ctx::isConstructor)
+                .filter(member -> !ctx.isPrivate(member))
+                .map(ExecutableElement.class::cast)
                 .collect(toUnmodifiableList());
-        final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
-        return Rule.of(
-                BUILD,
-                constructorLabel(typeElement, premises),
-                weight,
-                buildCodegen(typeElement, premiseNames),
-                premises);
+    }
+
+    // The constructor whose parameters have the types of the components, in their order. The components are the
+    // instance fields of the record.
+    @VisibleForTesting
+    Optional<ExecutableElement> canonical(final TypeElement element, final ResolveCtx ctx) {
+        final var components = ctx.membersOf(element)
+                .filter(member -> ctx.isField(member) && !ctx.isStatic(member))
+                .map(member -> ((VariableElement) member).asType())
+                .collect(toUnmodifiableList());
+        return ctx.membersOf(element)
+                .filter(ctx::isConstructor)
+                .map(ExecutableElement.class::cast)
+                .filter(constructor -> constructor.getParameters().size() == components.size())
+                .filter(constructor -> range(0, components.size())
+                        .allMatch(index -> ctx.isSameType(
+                                constructor.getParameters().get(index).asType(), components.get(index))))
+                .findFirst();
     }
 
     @VisibleForTesting
-    String constructorLabel(final TypeElement typeElement, final List<Premise> premises) {
-        final var params = premises.stream()
-                .map(premise -> Labels.simple(premise.getType().getType()))
-                .collect(joining(", "));
-        return "new " + typeElement.getSimpleName() + "(" + params + ")";
+    Shape shape(
+            final int order,
+            final TypeUse target,
+            final TypeElement element,
+            final ExecutableElement constructor,
+            final Map<String, ExecutableElement> setters,
+            final ResolveCtx ctx) {
+        final var parameters = constructor.getParameters().stream()
+                .map(parameter -> Property.required(
+                        parameter.getSimpleName().toString(), ctx.typeUse(parameter.asType(), parameter)))
+                .collect(toUnmodifiableList());
+        final var assembly = new ObjectAssembly(target.getType(), element, parameters, setters, ctx);
+        return Shape.of(order, assembly.properties(), assembly::rule);
     }
 
     @VisibleForTesting
-    OperationCodegen buildCodegen(final TypeElement typeElement, final List<String> premiseNames) {
-        return inputs -> renderConstructorCall(typeElement, premiseNames, inputs);
-    }
-
-    // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining, which is already static-imported
-    // here under the same simple name.
-    @SuppressWarnings("PMD.UseStaticImports")
-    @VisibleForTesting
-    CodeBlock renderConstructorCall(
-            final TypeElement typeElement, final List<String> premiseNames, final IncomingValues inputs) {
-        final var args = premiseNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
-        return CodeBlock.builder()
-                .add("new $T($L)", ClassName.get(typeElement), args)
-                .build();
+    String tooMany(final TypeElement element, final List<ExecutableElement> constructors) {
+        final var name = element.getSimpleName().toString();
+        final var signatures = constructors.stream()
+                .map(constructor -> name
+                        + constructor.getParameters().stream()
+                                .map(parameter -> parameter.asType().toString())
+                                .collect(joining(", ", "(", ")")))
+                .collect(joining(" and "));
+        return name + " has more than one constructor: " + signatures + ". Add a method of your own that creates it";
     }
 }

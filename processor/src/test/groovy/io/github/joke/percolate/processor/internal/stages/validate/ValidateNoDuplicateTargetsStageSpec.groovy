@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import javax.lang.model.type.TypeMirror
 import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.processor.test.FakeElements
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
@@ -13,6 +13,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.type.TypeKind
 
 /**
  * {@link ValidateNoDuplicateTargetsStage} seam, unit-tested directly: bindings are grouped by target path and every
@@ -29,7 +30,7 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
     TypeElement mapperType = Mock()
     def ctx = new MapperContext(mapperType)
 
-    def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+    def method = FakeElements.resolved(FakeElements.method('map', FakeType.marker(TypeKind.VOID)))
 
     def 'a duplicate target is flagged once at the second binding; the first is spared'() {
         when:
@@ -152,6 +153,6 @@ class ValidateNoDuplicateTargetsStageSpec extends Specification {
     }
 
     private MethodDirectives directives(final Bind... binds) {
-        new MethodDirectives(method, binds as List, [:], [])
+        new MethodDirectives(method, binds as List, [:], [], [])
     }
 }

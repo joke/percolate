@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
 import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
@@ -97,46 +98,40 @@ class EnumConversionSpec extends Specification {
         }
     }
 
-    def 'a source that is no enum is refused, with its name'() {
+    def 'a source that is not an enum gives nothing, so the error of the missing conversion stands'() {
         TypeMirror sourceType = Mock()
-        Place place = Mock()
 
         when:
         def answers = enumConversion.rules(
                 Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(sourceType)), ctx).toList()
-        def text = answers[0].text.apply(place)
 
         then:
         1 * ctx.isEnum(targetType) >> true
         1 * ctx.isEnum(sourceType) >> false
-        1 * sourceType.toString() >> 'Source'
         0 * _
 
         expect:
-        answers[0] instanceof Refusal
-        answers[0].subject.is(Subjects.none())
-        text == Optional.of('enum conversion requires an enum source, found Source')
+        answers.empty
     }
 
-    // The @MapEnum entries that name a real target constant are stamped consumed on the rule, which is how the
-    // engine later tells a used entry from one without an effect.
-    def 'the conversion stamps the effective entries as consumed, and its code renders the overrides'() {
+    // The @MapEnum entries are stamped consumed on the rule, which is how the engine later tells a used entry from one
+    // without an effect.
+    def 'the conversion stamps the entries as consumed, and its code renders the overrides'() {
         TypeElement sourceElement = Mock()
         TypeElement targetElement = Mock()
         BodyRenderContext context = Mock()
         TypeMirror sourceType = Mock()
         def effective = enumOverride('NEW', 'CREATED')
-        def inert = enumOverride('OLD', 'ARCHIVED')
 
         when:
-        def rule = enumConversion.conversion(TypeUse.nonNull(sourceType), targetType, [effective, inert], ctx)
+        def rule = enumConversion.conversion(TypeUse.nonNull(sourceType), targetType, [effective], ctx)
         def rendered = rule.codegen.render(context).toString()
 
         then:
         1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
         1 * ctx.membersOf(sourceElement) >> { [constant('NEW')].stream() }
-        2 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        2 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
         1 * targetType.kind
         1 * targetType.toString() >> 'Status'
         1 * ctx.option('percolate.switch.style') >> Optional.of('CLASSIC')
@@ -151,23 +146,91 @@ class EnumConversionSpec extends Specification {
         rendered.contains('return com.example.Status.CREATED;')
     }
 
-    // ---- effectiveOverrides: only a real target constant is stamped consumed (design D3) ----------------------------
+    // ---- wrong overrides: each is refused at its own place --------------------------------------------------------
 
-    def 'effectiveOverrides keeps only the overrides naming a real target constant'() {
-        TypeElement targetElement = Mock()
-        def valid = enumOverride('NEW', 'CREATED')
-        def invalid = enumOverride('OLD', 'ARCHIVED')
+    def 'the answers are the refusals of the wrong overrides, if there is one'() {
+        TypeMirror sourceType = Mock()
+        def source = TypeUse.nonNull(sourceType)
+        def refusal = Refusal.of(Subjects.none(), 'wrong')
+        EnumConversion spied = Spy()
 
         when:
-        def kept = enumConversion.effectiveOverrides(targetType, [valid, invalid], ctx)
+        def answers = spied.answers(source, targetType, [], ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
+        1 * ctx.isEnum(sourceType) >> true
+        1 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> [refusal]
+        1 * spied.answers(source, targetType, [], ctx)
         0 * _
 
         expect:
-        kept == [valid] as Set
+        answers == [refusal]
+    }
+
+    def 'without a wrong override the answer is the refusal of an uncovered constant, or else the conversion'() {
+        TypeMirror sourceType = Mock()
+        def source = TypeUse.nonNull(sourceType)
+        def refusal = Refusal.of(Subjects.none(), 'uncovered')
+        def rule = Rule.of(Rule.Kind.CONVERT, 'x', 1, Mock(OperationCodegen), [])
+        EnumConversion spied = Spy()
+
+        when:
+        def refused = spied.answers(source, targetType, [], ctx).toList()
+        def converted = spied.answers(source, targetType, [], ctx).toList()
+
+        then:
+        2 * ctx.isEnum(sourceType) >> true
+        2 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> []
+        2 * spied.refusalOf(sourceType, ctx, targetType, []) >>> [Optional.of(refusal), Optional.empty()]
+        1 * spied.conversion(source, targetType, [], ctx) >> rule
+        2 * spied.answers(source, targetType, [], ctx)
+        0 * _
+
+        expect:
+        refused == [refusal]
+        converted == [rule]
+    }
+
+    def 'no override is not wrong'() {
+        when:
+        def wrong = enumConversion.wrongOverrides(Mock(TypeMirror), targetType, [], ctx)
+
+        then:
+        0 * _
+
+        expect:
+        wrong.empty
+    }
+
+    def 'each unknown constant and each second override of a source constant is one refusal'() {
+        TypeMirror sourceType = Mock()
+        TypeElement sourceElement = Mock()
+        TypeElement targetElement = Mock()
+
+        when:
+        def texts = enumConversion
+                .wrongOverrides(
+                        sourceType,
+                        targetType,
+                        [enumOverride('NEW', 'NOPE'), enumOverride('NEW', 'CREATED'), enumOverride('GONE', 'CREATED')],
+                        ctx)
+                *.text*.apply(Mock(Place))*.get()
+
+        then:
+        1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
+        1 * ctx.membersOf(sourceElement) >> { [constant('NEW'), constant('OPEN')].stream() }
+        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
+        3 * ctx.simpleName(sourceType) >> 'Kind'
+        3 * ctx.simpleName(targetType) >> 'Status'
+        0 * _
+
+        expect:
+        texts == [
+                '@MapEnum names NOPE, and Status has no such constant. It has CREATED',
+                '@MapEnum declares the source constant NEW two times. Remove one of them',
+                '@MapEnum names GONE, and Kind has no such constant. It has NEW, OPEN',
+        ]
     }
 
     // ---- resolveStyle -----------------------------------------------------------------------------------------
@@ -418,9 +481,9 @@ switch (v) {
 '''
     }
 
-    // ---- refusalOf: a source that is no enum, or has a constant without a target ----------------------------------
+    // ---- refusalOf: a source constant without a target ------------------------------------------------------------
 
-    def 'refusalOf refuses an enum source with a constant without a target, and names it'() {
+    def 'refusalOf refuses a source constant without a target, and names it'() {
         TypeMirror sourceType = Mock()
         TypeElement sourceElement = Mock()
         TypeElement targetElement = Mock()
@@ -431,19 +494,19 @@ switch (v) {
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.isEnum(sourceType) >> true
         1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
         1 * ctx.membersOf(sourceElement) >> { [constant('NEW'), constant('CANCELLED')].stream() }
         1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
         1 * ctx.membersOf(targetElement) >> { [constant('NEW')].stream() }
+        1 * ctx.simpleName(targetType) >> 'Status'
         0 * _
 
         expect:
         refusal.get().subject.is(Subjects.none())
-        text == Optional.of('no @MapEnum or same-name match covers source constant(s): CANCELLED')
+        text == Optional.of('no constant of Status for the source constant(s) CANCELLED. Add a @MapEnum for each')
     }
 
-    def 'refusalOf accepts an enum source whose constants all have a target'() {
+    def 'refusalOf accepts a source whose constants all have a target'() {
         TypeMirror sourceType = Mock()
         TypeElement sourceElement = Mock()
         TypeElement targetElement = Mock()
@@ -452,7 +515,6 @@ switch (v) {
         def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
 
         then:
-        1 * ctx.isEnum(sourceType) >> true
         1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
         1 * ctx.membersOf(sourceElement) >> { [constant('NEW')].stream() }
         1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
@@ -493,7 +555,7 @@ switch (v) {
     }
 
     private static DirectiveInput enumOverride(final String source, final String target) {
-        DirectiveInput.structured('enum', [source: source, target: target], Subjects.none())
+        DirectiveInput.structured('@MapEnum', [source: source, target: target], Subjects.none())
     }
 
     private static Element constant(final String simpleName) {

@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.processor.model.UsedType;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ConcurrentSkipListMap;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,15 @@ public final class MapperContext {
     private final TypeElement mapperType;
     private @Nullable MapperShape shape;
     private @Nullable List<MethodDirectives> methodDirectives;
+
+    // Each abstract method whose names are resolved without an error, or none before the names are resolved.
+    private List<MethodTree> trees = List.of();
+
+    // The methods whose declarations have an error. They are not searched.
+    @Getter(NONE)
+    private final Set<ExecutableElement> brokenMethods = new LinkedHashSet<>();
+
+    private boolean mapperError;
 
     // The plan of each abstract method, or none before the search.
     private List<MethodPlan> plans = List.of();
@@ -78,9 +89,20 @@ public final class MapperContext {
         return unmodifiableSet(readClasses);
     }
 
-    // Records diagnostic, collected rather than emitted.
+    // Records diagnostic, collected rather than emitted. An error that no one method causes is an error of the mapper.
     public void report(final Diagnostic diagnostic) {
+        mapperError = mapperError || diagnostic.getSeverity() == Diagnostic.Severity.ERROR;
         diagnostics.add(diagnostic);
+    }
+
+    // Records an error of one method: it is broken, and the other methods are still checked.
+    public void report(final ExecutableElement method, final Diagnostic diagnostic) {
+        brokenMethods.add(method);
+        diagnostics.add(diagnostic);
+    }
+
+    public boolean isBroken(final ExecutableElement method) {
+        return brokenMethods.contains(method);
     }
 
     // Every diagnostic recorded so far this round, in report order.

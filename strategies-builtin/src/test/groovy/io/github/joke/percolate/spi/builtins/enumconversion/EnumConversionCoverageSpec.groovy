@@ -44,10 +44,10 @@ class EnumConversionCoverageSpec extends Specification {
         error.lineNumber > 0
     }
 
-    def 'a non-enum source fails the compile via a positioned diagnostic naming the bound, rather than a processor crash'() {
+    def 'a non-enum source fails the compile via a positioned diagnostic naming both types, rather than a processor crash'() {
         when:
         Compilation compilation = PercolateCompiler.compile(ORDER_STATUS, TAG_STATUS_MAPPER)
-        def error = compilation.errors().find { it.getMessage(null).contains('enum conversion requires an enum source') }
+        def error = compilation.errors().find { it.getMessage(null).contains(': no conversion from java.lang.String to examples.enumcoverage.OrderStatus') }
 
         then:
         0 * _

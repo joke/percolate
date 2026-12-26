@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.model.FieldReceiver
-import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -45,12 +44,12 @@ class ValidateMethodCyclesStageSpec extends Specification {
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> false
+        1 * context.mapperError >> false
         2 * context.plans >> [calling(one, two), calling(two, one)]
-        1 * context.report(Diagnostic.error(
-                Subjects.none(),
-                'one(A), two(B) call each other without an end, because no call reads a part of its source. Likely'
-                        + ' missing: a conversion method for the element types'))
+        1 * context.report {
+            it.message == ('one(A), two(B) call each other without an end, because no call reads a part of its source.'
+                    + ' Likely missing: a conversion method for the element types')
+        }
         0 * _
     }
 
@@ -63,19 +62,19 @@ class ValidateMethodCyclesStageSpec extends Specification {
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> false
+        1 * context.mapperError >> false
         3 * context.plans >> plans
         1 * context.report { Diagnostic it -> it.message.startsWith('one(A), two(B) call each other') }
         1 * context.report { Diagnostic it -> it.message.startsWith('four(D), three(C) call each other') }
         0 * _
     }
 
-    def 'a mapper with errors is not checked'() {
+    def 'a mapper with an error of its own is not checked'() {
         when:
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> true
+        1 * context.mapperError >> true
         0 * _
     }
 
@@ -102,7 +101,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> false
+        1 * context.mapperError >> false
         1 * context.plans >> [calling(one, two)]
         0 * _
     }

@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
@@ -14,8 +15,10 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Weights.STEP_METHOD;
+import static io.github.joke.percolate.spi.builtins.accessor.Members.asNoArgMethod;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
+import static javax.lang.model.type.TypeKind.VOID;
 
 // Reads one segment of a source path with a method without parameters that has the name of the segment, such as
 // value().
@@ -25,6 +28,8 @@ import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethod
 @NoArgsConstructor
 public final class MethodPathResolver extends Accessor {
 
+    private static final Pattern GETTER = Pattern.compile("(get|is)\\p{Lu}.*");
+
     @Override
     @VisibleForTesting
     protected Optional<Step> accessor(final TypeElement parent, final String segment, final ResolveCtx ctx) {
@@ -32,6 +37,17 @@ public final class MethodPathResolver extends Accessor {
                 .flatMap(member -> matchAccessor(member, segment, ctx).stream())
                 .findFirst()
                 .map(method -> step(method, segment));
+    }
+
+    // A getter is listed under its property, and a method without a result is not read.
+    @Override
+    @VisibleForTesting
+    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
+        return asNoArgMethod(member, ctx)
+                .filter(method ->
+                        !ctx.isStatic(method) && method.getReturnType().getKind() != VOID)
+                .map(method -> method.getSimpleName().toString())
+                .filter(name -> !GETTER.matcher(name).matches());
     }
 
     @VisibleForTesting

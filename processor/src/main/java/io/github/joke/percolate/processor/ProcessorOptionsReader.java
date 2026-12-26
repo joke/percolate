@@ -36,7 +36,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 // statics on the value type they could not be intercepted. ProcessorOptions is left as plain data.
 //
 // It parses only the options an engine-internal consumer reads (change add-builder-assembly). A strategy-consumed
-// option — time.zone, switch.style, construction.preference — gets no typed field: it travels in the raw map and
+// option — time.zone, switch.style — gets no typed field: it travels in the raw map and
 // is parsed once, by the strategy that owns its meaning, reached through ResolveCtx.option(key).
 @NoArgsConstructor(onConstructor_ = @Inject)
 public class ProcessorOptionsReader {

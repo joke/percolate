@@ -4,7 +4,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import lombok.Value;
 import lombok.With;
 
-// A parameter of a mapper method. A source path reads it by its parameter name, and an ambient premise by its
+// A parameter of a mapper method. A source path and an ambient premise read it by its
 // published name.
 @Value
 public class Input {

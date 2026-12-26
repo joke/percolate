@@ -16,9 +16,6 @@ final class Goals {
             TypeUse target() { target }
 
             Optional<TypeUse> source() { Optional.ofNullable(source) }
-
-            Set<String> members() { [] as Set }
-
             List<DirectiveInput> options() { [] }
 
         }

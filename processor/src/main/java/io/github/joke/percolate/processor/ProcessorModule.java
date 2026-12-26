@@ -18,6 +18,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Def
 import io.github.joke.percolate.processor.internal.stages.generate.component.JakartaComponentModel;
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel;
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel;
+import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage;
@@ -192,6 +193,7 @@ public final class ProcessorModule {
             @Named("discover") final List<Stage> discoverStages,
             final ValidateNoDuplicateTargetsStage validateNoDuplicateTargets,
             final ValidateSourceParametersStage validateSourceParameters,
+            final ResolveNamesStage resolveNames,
             final ExpandStage expand,
             final ExtractPlanStage extractPlan,
             final DumpFullGraphStage dumpFullGraph,
@@ -206,6 +208,8 @@ public final class ProcessorModule {
                         Stream.<Stage>of(
                                 validateNoDuplicateTargets,
                                 validateSourceParameters,
+                                // Each name is resolved before the search, which takes only methods without an error.
+                                resolveNames,
                                 expand,
                                 extractPlan,
                                 // Renders the view also of a mapper without a plan; MapperStep writes it.

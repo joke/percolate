@@ -63,7 +63,6 @@ class PercolateProcessorSpec extends Specification {
                 'percolate.docTags',
                 'percolate.time.zone',
                 'percolate.switch.style',
-                'percolate.construction.preference',
                 'percolate.helpers.visibility',
                 'percolate.helpers.static',
                 'percolate.component.model'

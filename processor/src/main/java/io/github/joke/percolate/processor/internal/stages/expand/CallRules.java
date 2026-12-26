@@ -75,13 +75,13 @@ class CallRules {
 
     @VisibleForTesting
     String message(final MethodCandidate call, final TypeUse source, final ResolvedMethod caller) {
-        final var reason = isUsed(call)
-                ? "(…)' of a used type has the same types, and percolate does not delegate an abstract method to it."
-                        + " Remove one of the two methods, or add"
-                : "(…)' would call the generated method again on its whole source and never end. Add";
-        return "no conversion from " + source.getType() + " to " + caller.getReturnType() + ": '"
-                + call.getMethod().getMethod().getSimpleName() + reason + " a method that converts "
-                + source.getType() + ", or a part of it such as its element type";
+        final var missing = "no conversion from " + source.getType() + " to " + caller.getReturnType();
+        final var advice = " a method that converts " + source.getType() + ", or a part of it such as its element type";
+        return isUsed(call)
+                ? missing + ": '" + call.getMethod().getMethod().getSimpleName()
+                        + "(…)' of a used type has the same types, and percolate does not delegate an abstract method"
+                        + " to it. Remove one of the two methods, or add" + advice
+                : missing + ". Add" + advice;
     }
 
     @VisibleForTesting

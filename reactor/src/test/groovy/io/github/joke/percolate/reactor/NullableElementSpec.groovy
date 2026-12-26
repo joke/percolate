@@ -145,7 +145,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).startsWith('no conversion from reactor.core.publisher.Flux<java.lang.String>')
+            it.getMessage(null).contains(': no conversion from java.lang.String to java.lang.Integer for an element of the return value')
         }
     }
 

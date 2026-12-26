@@ -49,7 +49,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         1 * context.plans >> [plan(method('map', null), root(), [binding: bindings])]
         1 * context.report(Diagnostic.error(
                 Subjects.none(),
-                "'format' has no effect on the return value: no production in the winning plan consumed it")
+                "map(): 'format' has no effect on the return value. Remove it")
                 .asPermanent())
         0 * _
     }
@@ -65,10 +65,10 @@ class ValidateOptionConsumptionStageSpec extends Specification {
 
     def 'a member is named by its path'() {
         when:
-        stage.report(context, 'a.b', [unused].stream())
+        stage.report(context, plan(method('map', null), node()), 'a.b', [unused].stream())
 
         then:
-        1 * context.report { it.message == "'format' has no effect on 'a.b': no production in the winning plan consumed it" }
+        1 * context.report { it.message == "map(): 'format' has no effect on 'a.b'. Remove it" }
         0 * _
     }
 

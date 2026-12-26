@@ -31,10 +31,9 @@ public class MethodInputs {
                 .findFirst();
     }
 
-    public Optional<Input> parameter(final String parameter) {
-        return all.stream()
-                .filter(input -> input.getParameter().equals(parameter))
-                .findFirst();
+    // The input that a source path starts with: its published name, which is the name of the parameter as a rule.
+    public Optional<Input> published(final String name) {
+        return all.stream().filter(input -> input.getName().equals(name)).findFirst();
     }
 
     public MethodInputs retyped(final Input changed, final TypeUse type) {

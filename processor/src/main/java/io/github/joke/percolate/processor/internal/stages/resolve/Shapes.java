@@ -1,0 +1,60 @@
+package io.github.joke.percolate.processor.internal.stages.resolve;
+
+import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Shape;
+import io.github.joke.percolate.spi.TypeUse;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.Comparator.comparingInt;
+import static java.util.stream.Collectors.toUnmodifiableList;
+
+// How a type is built: the shape with the lowest order of all that the strategies give. The declarations of a method
+// have no effect on it, so this one place knows the properties of a target type.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+public class Shapes {
+
+    private final List<ExpansionStrategy> strategies;
+
+    public Optional<Form> of(final TypeUse target, final ResolveCtx ctx) {
+        final var forms = strategies.stream()
+                .flatMap(strategy -> strategy.shapes(target, ctx).map(shape -> new Form(strategy.getClass(), shape)))
+                .sorted(comparingInt(form -> form.getShape().getOrder()))
+                .collect(toUnmodifiableList());
+        return forms.stream().findFirst().map(first -> single(first, forms, target, ctx));
+    }
+
+    // Two forms of the same order are two ways to build the type, and percolate never chooses between them.
+    @VisibleForTesting
+    Form single(final Form first, final List<Form> forms, final TypeUse target, final ResolveCtx ctx) {
+        final var order = first.getShape().getOrder();
+        final var rivals = forms.stream()
+                .filter(form -> form.getShape().getOrder() == order)
+                .collect(toUnmodifiableList());
+        if (rivals.size() == 1) {
+            return first;
+        }
+        final var names = rivals.stream()
+                .map(form -> form.getStrategy().getName())
+                .sorted()
+                .collect(toUnmodifiableList());
+        return new Form(
+                first.getStrategy(),
+                Shape.refused(
+                        order,
+                        "the strategies " + String.join(" and ", names) + " both say how "
+                                + ctx.simpleName(target.getType()) + " is built"));
+    }
+
+    // A shape with the strategy that gives it.
+    @Value
+    public static class Form {
+        Class<? extends ExpansionStrategy> strategy;
+        Shape shape;
+    }
+}

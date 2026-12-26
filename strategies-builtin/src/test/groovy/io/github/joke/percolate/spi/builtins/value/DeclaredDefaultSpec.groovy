@@ -159,7 +159,7 @@ class DeclaredDefaultSpec extends Specification {
         'two directives for one result' | [ONE, ONE, 'String t(String s);']   | 'duplicate target: the return value'
         'a format without an effect'    | [FORMAT, 'String t(String s);']     | "'format' has no effect on the return value"
         'a format of a member'          | [MEMBER, VIEW_METHOD, VIEW]         | "'format' has no effect on 'a'"
-        'an unknown source'             | [ONE, 'String t(String u);']        | "unknown scope input 's'"
+        'an unknown source'             | [ONE, 'String t(String u);']        | "the source 's' does not exist"
     }
 
     def 'an option without an effect is reported one time'() {

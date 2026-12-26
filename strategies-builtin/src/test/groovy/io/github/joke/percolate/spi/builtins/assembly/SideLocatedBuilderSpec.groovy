@@ -155,6 +155,11 @@ class SideLocatedBuilderSpec extends Specification {
         !matched
     }
 
+    def 'the name of a sibling type says enough, so each builder follows the convention'() {
+        expect:
+        sideLocatedBuilder.follows([])
+    }
+
     def 'labelHead reads as a construction of the builder'() {
         when:
         def head = sideLocatedBuilder.labelHead(targetElement, builderElement)
@@ -181,62 +186,6 @@ class SideLocatedBuilderSpec extends Specification {
 
         expect:
         call == 'new com.example.MyClassBuilder()'
-    }
-
-    def 'renders a construction-opened chain'() {
-        ExecutableElement ctor = Mock()
-        ExecutableElement build = Mock()
-        ExecutableElement nameSetter = Mock()
-        VariableElement nameParam = Mock()
-        TypeMirror nameParamType = Mock()
-        Element enclosing = Mock()
-
-        when:
-        def spec = sideLocatedBuilder.rules(Goals.assembling(targetType, ['name'] as Set), ctx).toList().first()
-        def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
-
-        then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        2 * builderElement.simpleName >> nameOf('MyClassBuilder')
-        1 * builderElement.enclosingElement >> enclosing
-        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
-        3 * ctx.membersOf(builderElement) >> { Stream.of(ctor, build, nameSetter) }
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctor.parameters >> []
-        1 * ctx.isPrivate(ctor) >> false
-        2 * ctx.isMethod(ctor) >> false
-        2 * ctx.isMethod(build) >> true
-        1 * ctx.isMethod(nameSetter) >> true
-        2 * build.simpleName >> nameOf('build')
-        1 * build.parameters >> []
-        1 * build.returnType >> targetType
-        2 * nameSetter.simpleName >> nameOf('name')
-        2 * nameSetter.parameters >> [nameParam]
-        1 * nameSetter.returnType >> builderType
-        1 * nameParam.asType() >> nameParamType
-        1 * ctx.typeUse(nameParamType, nameParam) >> TypeUse.nonNull(nameParamType)
-        1 * nameParamType.kind >> null
-        1 * nameParamType.toString() >> 'String'
-        2 * ctx.isPrivate(build) >> false
-        1 * ctx.isPrivate(nameSetter) >> false
-        1 * ctx.isPrivate(builderElement) >> false
-        1 * builderElement.asType() >> builderType
-        2 * ctx.erasure(builderType) >> builderType
-        2 * ctx.erasure(targetType) >> targetType
-        1 * ctx.isAssignable(targetType, targetType) >> true
-        1 * ctx.isAssignable(builderType, builderType) >> true
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        0 * _
-
-        expect:
-        spec.premises*.name == ['name']
-        spec.kind == Rule.Kind.BUILD
-        spec.label == 'new MyClassBuilder(String).build()'
-        rendered.contains('new com.example.MyClassBuilder()')
-        rendered.contains('.name(n)')
-        rendered.contains('.build()')
     }
 
     private static IncomingValues byName(final Map<String, CodeBlock> slots) {

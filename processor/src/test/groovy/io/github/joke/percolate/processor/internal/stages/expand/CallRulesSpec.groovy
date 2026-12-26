@@ -132,8 +132,7 @@ class CallRulesSpec extends Specification {
         def used = rules.message(call(generated, new FieldReceiver('field', 0)), type('A'), caller)
 
         expect:
-        mine == ("no conversion from A to B: 'map(…)' would call the generated method again on its whole source and"
-                + ' never end. Add a method that converts A, or a part of it such as its element type')
+        mine == 'no conversion from A to B. Add a method that converts A, or a part of it such as its element type'
         used.contains("'map(…)' of a used type has the same types, and percolate does not delegate an abstract method")
     }
 

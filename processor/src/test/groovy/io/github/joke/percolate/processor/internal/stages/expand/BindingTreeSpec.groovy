@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.processor.model.UnsetPath
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -27,7 +28,7 @@ class BindingTreeSpec extends Specification {
     }
 
     MethodDirectives directives(final List<Bind> binds, final Map inputs = [:]) {
-        new MethodDirectives(resolved(method('map', null)), binds, inputs, [])
+        new MethodDirectives(resolved(method('map', null)), binds, inputs, [], [])
     }
 
     def 'a method without bindings has an empty tree'() {
@@ -64,11 +65,20 @@ class BindingTreeSpec extends Specification {
         root.members.z.sourcePath == ['first']
     }
 
-    def 'the helpers join a path and keep the first of two'() {
-        def one = tree.of(directives([]))
-
+    def 'the helper appends a name to a path'() {
         expect:
         tree.longer(['a'], 'b') == ['a', 'b']
-        tree.first(one, null).is(one)
+    }
+
+    def 'an unset path creates the parents of its name, and the name is unset there'() {
+        def root = tree.of(new MethodDirectives(resolved(method('map', null)), [], [:], [], [
+                new UnsetPath(['note'], Subjects.none()),
+                new UnsetPath(['address', 'city'], Subjects.none())]))
+
+        expect:
+        root.unset == ['note'] as Set
+        root.members.keySet() as List == ['address']
+        root.members.address.unset == ['city'] as Set
+        root.members.address.members == [:]
     }
 }

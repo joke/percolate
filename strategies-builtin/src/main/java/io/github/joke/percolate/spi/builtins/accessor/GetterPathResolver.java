@@ -14,8 +14,11 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Weights.STEP_GETTER;
+import static io.github.joke.percolate.spi.builtins.accessor.Members.asNoArgMethod;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
+import static java.lang.Character.isUpperCase;
+import static java.lang.Character.toLowerCase;
 import static java.lang.Character.toUpperCase;
 import static javax.lang.model.type.TypeKind.BOOLEAN;
 
@@ -36,6 +39,36 @@ public final class GetterPathResolver extends Accessor {
                         matchGetter(member, getterName, ctx).or(() -> matchBooleanIs(member, isName, ctx)).stream())
                 .findFirst()
                 .map(this::step);
+    }
+
+    @Override
+    @VisibleForTesting
+    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
+        return asNoArgMethod(member, ctx).flatMap(method -> getterSegment(method, ctx));
+    }
+
+    // The name of the property that the method reads, if it is a getter.
+    @VisibleForTesting
+    Optional<String> getterSegment(final ExecutableElement method, final ResolveCtx ctx) {
+        final var name = method.getSimpleName().toString();
+        if (hasPrefix(name, "get")) {
+            return Optional.of(decapitalize(name.substring("get".length())));
+        }
+        return hasPrefix(name, "is") && isBooleanReturn(method, ctx)
+                ? Optional.of(decapitalize(name.substring("is".length())))
+                : Optional.empty();
+    }
+
+    @VisibleForTesting
+    boolean hasPrefix(final String name, final String prefix) {
+        return name.length() > prefix.length() && name.startsWith(prefix) && isUpperCase(name.charAt(prefix.length()));
+    }
+
+    @VisibleForTesting
+    String decapitalize(final String name) {
+        return name.length() > 1 && isUpperCase(name.charAt(1))
+                ? name
+                : toLowerCase(name.charAt(0)) + name.substring(1);
     }
 
     @VisibleForTesting

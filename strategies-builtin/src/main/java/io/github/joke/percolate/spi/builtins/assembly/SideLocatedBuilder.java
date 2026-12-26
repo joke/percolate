@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
+import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 //
 // The name is only where the search STARTS — the match is decided structurally, so a same-named type that is
 // private, has no accessible no-arg constructor, or carries no build() producing the target simply does not
-// match, and even a wrong match still has to pass the containment gate.
+// match, and each property of a match still needs a supply.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class SideLocatedBuilder extends BuilderAssembly {
@@ -63,6 +64,12 @@ public final class SideLocatedBuilder extends BuilderAssembly {
     @VisibleForTesting
     protected String labelHead(final TypeElement targetElement, final TypeElement builderElement) {
         return "new " + builderElement.getSimpleName();
+    }
+
+    @Override
+    @VisibleForTesting
+    protected boolean follows(final List<String> methods) {
+        return true;
     }
 
     @Override

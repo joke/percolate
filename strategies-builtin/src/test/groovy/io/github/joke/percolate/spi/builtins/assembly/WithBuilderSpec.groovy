@@ -45,17 +45,28 @@ class WithBuilderSpec extends Specification {
         rank == 3
     }
 
-    def 'the with convention prefixes the child with with'() {
-        when:
-        def name = withBuilder.setterName('name')
-        def email = withBuilder.setterName('emailAddress')
-
-        then:
-        0 * _
-
+    def 'the property of #method is #property'() {
         expect:
-        name == 'withName'
-        email == 'withEmailAddress'
+        withBuilder.property(method) == Optional.ofNullable(property)
+
+        where:
+        method            || property
+        'withName'          || 'name'
+        'withURL'           || 'URL'
+        'name'            || null
+        'with'              || null
+        'withtle'           || null
+    }
+
+    def 'a builder follows the convention if one method has the prefix: #methods'() {
+        expect:
+        withBuilder.follows(methods) == follows
+
+        where:
+        methods               || follows
+        []                    || false
+        ['name']              || false
+        ['name', 'withAge']     || true
     }
 
     def 'labelHead reads as the target followed by builder'() {
@@ -106,80 +117,6 @@ class WithBuilderSpec extends Specification {
 
         expect:
         builder.get().is(builderElement)
-    }
-
-    def 'setter declines a plainly-named setter, leaving that builder to the fluent convention'() {
-        ExecutableElement plainName = Mock()
-
-        when:
-        def method = withBuilder.setter(builderElement, 'name', ctx)
-
-        then:
-        1 * ctx.membersOf(builderElement) >> { Stream.of(plainName) }
-        1 * ctx.isMethod(plainName) >> true
-        1 * ctx.isPrivate(plainName) >> false
-        1 * plainName.simpleName >> nameOf('name')
-        0 * _
-
-        expect:
-        method.empty
-    }
-
-    def 'renders the with-prefixed chain'() {
-        ExecutableElement entry = Mock()
-        ExecutableElement build = Mock()
-        ExecutableElement withName = Mock()
-        VariableElement nameParam = Mock()
-        TypeMirror nameType = Mock()
-        Element enclosing = Mock()
-
-        when:
-        def spec = withBuilder.rules(Goals.assembling(targetType, ['name'] as Set), ctx).toList().first()
-        def rendered = CodeBlock.of('$L\n', spec.codegen.render(byName([name: CodeBlock.of('$N', 'n')]))).toString()
-
-        then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { Stream.of(entry) }
-        1 * ctx.isMethod(entry) >> true
-        1 * ctx.isPrivate(entry) >> false
-        1 * entry.simpleName >> nameOf('builder')
-        1 * entry.parameters >> []
-        1 * ctx.isStatic(entry) >> true
-        1 * entry.returnType >> builderType
-        1 * ctx.asTypeElement(builderType) >> Optional.of(builderElement)
-        1 * ctx.isPrivate(builderElement) >> false
-        2 * ctx.membersOf(builderElement) >> { Stream.of(build, withName) }
-        2 * ctx.isMethod(build) >> true
-        2 * ctx.isPrivate(build) >> false
-        2 * build.simpleName >> nameOf('build')
-        1 * build.parameters >> []
-        1 * build.returnType >> targetType
-        2 * ctx.erasure(targetType) >> targetType
-        1 * ctx.isAssignable(targetType, targetType) >> true
-        1 * ctx.isMethod(withName) >> true
-        1 * ctx.isPrivate(withName) >> false
-        2 * withName.simpleName >> nameOf('withName')
-        2 * withName.parameters >> [nameParam]
-        1 * withName.returnType >> builderType
-        2 * ctx.erasure(builderType) >> builderType
-        1 * builderElement.asType() >> builderType
-        1 * ctx.isAssignable(builderType, builderType) >> true
-        1 * nameParam.asType() >> nameType
-        1 * ctx.typeUse(nameType, nameParam) >> TypeUse.nonNull(nameType)
-        2 * targetElement.simpleName >> nameOf('Person')
-        1 * targetElement.enclosingElement >> enclosing
-        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Person')
-        1 * nameType.kind
-        1 * nameType.toString() >> 'String'
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        0 * _
-
-        expect:
-        spec.kind == Rule.Kind.BUILD
-        spec.premises*.name == ['name']
-        rendered.contains('com.example.Person.builder()')
-        rendered.contains('.withName(n)')
-        rendered.contains('.build()')
     }
 
     private static IncomingValues byName(final Map<String, CodeBlock> slots) {

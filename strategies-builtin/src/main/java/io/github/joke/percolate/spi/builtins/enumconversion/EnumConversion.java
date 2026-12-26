@@ -14,6 +14,8 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SwitchStyle;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +39,6 @@ import static io.github.joke.percolate.spi.builtins.Labels.simple;
 import static java.lang.String.join;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // Converts an enum to an enum with a switch over the constants of the source (design D1/D3/D4/D6 of change
 // add-enum-mapping). A constant goes to the constant of the same name, and an @MapEnum entry wins over the name. A
@@ -52,7 +53,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 @NoArgsConstructor
 public final class EnumConversion implements ExpansionStrategy {
 
-    static final String ENUM_KEY = "enum";
+    static final String ENUM_KEY = "@MapEnum";
     private static final String SOURCE_PART = "source";
     private static final String TARGET_PART = "target";
 
@@ -74,8 +75,60 @@ public final class EnumConversion implements ExpansionStrategy {
         final var overrides = goal.options(ENUM_KEY);
         return goal.source().stream()
                 .map(source -> source.withNullness(NON_NULL))
-                .map(source -> refusalOf(source.getType(), ctx, target, overrides)
-                        .orElseGet(() -> conversion(source, target, overrides, ctx)));
+                .flatMap(source -> answers(source, target, overrides, ctx));
+    }
+
+    // Each override that names no constant, or a source constant for the second time, is refused at its own place.
+    @VisibleForTesting
+    Stream<Answer> answers(
+            final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
+        // Only an enum has this conversion; for a different source there is nothing to say.
+        if (!ctx.isEnum(source.getType())) {
+            return Stream.empty();
+        }
+        final var wrong = wrongOverrides(source.getType(), target, overrides, ctx);
+        return wrong.isEmpty()
+                ? Stream.of(refusalOf(source.getType(), ctx, target, overrides)
+                        .orElseGet(() -> conversion(source, target, overrides, ctx)))
+                : wrong.stream();
+    }
+
+    @VisibleForTesting
+    List<Answer> wrongOverrides(
+            final TypeMirror source,
+            final TypeMirror target,
+            final List<DirectiveInput> overrides,
+            final ResolveCtx ctx) {
+        if (overrides.isEmpty()) {
+            return List.of();
+        }
+        final var sourceConstants = enumConstantNames(ctx, source);
+        final var targetConstants = enumConstantNames(ctx, target);
+        final var seen = new HashSet<String>();
+        final var refusals = new ArrayList<Answer>();
+        overrides.forEach(override -> {
+            final var from = override.member(SOURCE_PART).orElseThrow();
+            final var to = override.member(TARGET_PART).orElseThrow();
+            unknown(override, from, ctx.simpleName(source), sourceConstants).ifPresent(refusals::add);
+            unknown(override, to, ctx.simpleName(target), targetConstants).ifPresent(refusals::add);
+            if (!seen.add(from)) {
+                refusals.add(Refusal.of(
+                        override.getSubject(),
+                        "@MapEnum declares the source constant " + from + " two times. Remove one of them"));
+            }
+        });
+        return refusals;
+    }
+
+    @VisibleForTesting
+    Optional<Answer> unknown(
+            final DirectiveInput override, final String name, final String type, final List<String> constants) {
+        return constants.contains(name)
+                ? Optional.empty()
+                : Optional.of(Refusal.of(
+                        override.getSubject(),
+                        "@MapEnum names " + name + ", and " + type + " has no such constant. It has "
+                                + join(", ", constants)));
     }
 
     @VisibleForTesting
@@ -85,23 +138,7 @@ public final class EnumConversion implements ExpansionStrategy {
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
         final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
         return statements(CONVERT, "enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
-                .withConsumed(effectiveOverrides(target, overrides, ctx));
-    }
-
-    // The overrides that name a real target constant — the rail (design D3 of change decouple-engine-from-strategy-
-    // semantics) reports any other @MapEnum entry as declared but having had no effect, replacing
-    // ValidateEnumOverridesStage's target-side check.
-    @VisibleForTesting
-    Set<DirectiveInput> effectiveOverrides(
-            final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
-        if (overrides.isEmpty()) {
-            return Set.of();
-        }
-        final var targetConstants = Set.copyOf(enumConstantNames(ctx, target));
-        return overrides.stream()
-                .filter(override ->
-                        targetConstants.contains(override.member(TARGET_PART).orElseThrow()))
-                .collect(toUnmodifiableSet());
+                .withConsumed(Set.copyOf(overrides));
     }
 
     // Why source has no conversion to target, or empty if each constant of source has a target.
@@ -111,9 +148,6 @@ public final class EnumConversion implements ExpansionStrategy {
             final ResolveCtx ctx,
             final TypeMirror target,
             final List<DirectiveInput> overrides) {
-        if (!ctx.isEnum(source)) {
-            return Optional.of(Refusal.of(none(), "enum conversion requires an enum source, found " + source));
-        }
         final var sourceConstants = enumConstantNames(ctx, source);
         final var mapping = buildMapping(sourceConstants, enumConstantNames(ctx, target), overrides);
         final var uncovered = sourceConstants.stream()
@@ -122,7 +156,9 @@ public final class EnumConversion implements ExpansionStrategy {
         return uncovered.isEmpty()
                 ? Optional.empty()
                 : Optional.of(Refusal.of(
-                        none(), "no @MapEnum or same-name match covers source constant(s): " + join(", ", uncovered)));
+                        none(),
+                        "no constant of " + ctx.simpleName(target) + " for the source constant(s) "
+                                + join(", ", uncovered) + ". Add a @MapEnum for each"));
     }
 
     // Renders the whole method body: a switch over the source enum, form chosen by the effective style.

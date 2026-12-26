@@ -1,14 +1,18 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -17,22 +21,24 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.join;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toMap;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
-// if
-// there is no other one. The error is transient, because a later round can add members.
+// if there is no other one. The error is transient, because a later round can add members.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RealisationDiagnosticsStage implements Stage {
 
     private final UnreachedGoals unreachedGoals;
 
+    // A method with a wrong declaration is not searched, and it has no effect on the other ones. An error of the mapper
+    // itself can be the reason why a method has no plan, so it stands alone.
     @Override
     public void run(final MapperContext ctx) {
-        if (ctx.hasErrors()) {
+        if (ctx.isMapperError()) {
             return;
         }
         ctx.getPlans().stream().filter(plan -> !plan.getRoot().isReached()).forEach(plan -> report(ctx, plan));
@@ -42,7 +48,9 @@ public final class RealisationDiagnosticsStage implements Stage {
     void report(final MapperContext ctx, final MethodPlan plan) {
         undeclaredSource(plan)
                 .ifPresentOrElse(
-                        text -> ctx.report(error(Subjects.of(plan.getMethod().getMethod(), null, null), text)),
+                        text -> ctx.report(
+                                plan.getMethod().getMethod(),
+                                error(Subjects.of(plan.getMethod().getMethod(), null, null), text)),
                         () -> explain(ctx, plan));
     }
 
@@ -73,9 +81,34 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var miss = unreachedGoals.closest(plan.getRoot(), root);
         final var reasons = reasons(plan.getRoot(), root, miss);
         if (reasons.isEmpty()) {
-            ctx.report(error(none(), genericMessage(root, miss)));
+            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), noConversion(plan, miss));
         }
-        reasons.forEach((text, refusal) -> ctx.report(error(refusal.getSubject(), text)));
+        reasons.forEach((text, refusal) -> {
+            final var subject =
+                    none().equals(refusal.getSubject()) ? placeOf(ctx, plan, miss.getSpot()) : refusal.getSubject();
+            report(ctx, plan, subject, text);
+        });
+    }
+
+    @VisibleForTesting
+    void report(final MapperContext ctx, final MethodPlan plan, final Subject subject, final String text) {
+        // Each error names the method; a text that names it already is not changed.
+        final var named = text.contains(plan.signature()) ? text : plan.signature() + ": " + text;
+        ctx.report(plan.getMethod().getMethod(), error(subject, named));
+    }
+
+    // The declaration of the target at the spot or of a part above it, else the method.
+    @VisibleForTesting
+    Subject placeOf(final MapperContext ctx, final MethodPlan plan, final Spot spot) {
+        final var element = plan.getMethod().getMethod();
+        return Optional.ofNullable(ctx.getMethodDirectives()).stream()
+                .flatMap(List::stream)
+                .filter(directives -> directives.getMethod().getMethod().equals(element))
+                .flatMap(directives -> directives.getBinds().stream())
+                .filter(bind -> bind.getTargetPath().equals(spot.getPath()))
+                .map(Bind::getSubject)
+                .findFirst()
+                .orElseGet(() -> Subjects.of(element, null, null));
     }
 
     @VisibleForTesting
@@ -83,11 +116,15 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var unreached = unreachedGoals.below(root, spot);
         return nearest(unreached.entrySet().stream(), not(Refusal::isFallback))
                 .or(() -> nearest(
-                        unreached.entrySet().stream().filter(entry -> entry.getValue()
-                                .getPath()
-                                .equals(miss.getSpot().getPath())),
+                        unreached.entrySet().stream().filter(entry -> isAt(entry.getValue(), miss.getSpot())),
                         Refusal::isFallback))
                 .orElseGet(Map::of);
+    }
+
+    // The same place: a reason about a list says nothing about a missing conversion of its elements.
+    @VisibleForTesting
+    boolean isAt(final Spot spot, final Spot other) {
+        return spot.getPath().equals(other.getPath()) && spot.getElements() == other.getElements();
     }
 
     // The texts of the first goal that has one.
@@ -107,10 +144,43 @@ public final class RealisationDiagnosticsStage implements Stage {
                 .collect(toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
     }
 
+    // The conversion that is missing, with the types and the declaration that lead to it.
     @VisibleForTesting
-    String genericMessage(final Spot root, final UnreachedGoals.Miss miss) {
-        return "no plan for " + root.label() + ": " + miss.getSpot().label()
-                + " has no producer in the graph. Likely missing: a @Map-annotated method whose source produces "
-                + miss.getGoal().getGoal().target().getType();
+    String noConversion(final MethodPlan plan, final UnreachedGoals.Miss miss) {
+        final var goal = miss.getGoal().getGoal();
+        final var spot = miss.getSpot();
+        final var target = goal.target().text();
+        final var from = goal.source().map(source -> " from " + source.text()).orElse("");
+        final var parameter =
+                goal.source().map(source -> source.text() + " source").orElse("");
+        return "no conversion" + from + " to " + target + " for " + what(spot)
+                + sourceOf(plan.getBinding(), spot)
+                + ". Add a method such as '" + target + " convert(" + parameter + ")'";
+    }
+
+    @VisibleForTesting
+    String what(final Spot spot) {
+        final var target =
+                spot.getTarget().isEmpty() ? "the return value" : "the target '" + join(".", spot.getTarget()) + "'";
+        return "an element of ".repeat(spot.getElements()) + target;
+    }
+
+    // The source path that the author declared for the target of the spot, if it has one.
+    @VisibleForTesting
+    String sourceOf(final Binding binding, final Spot spot) {
+        if (spot.isElement()) {
+            return "";
+        }
+        var found = Optional.of(binding);
+        for (final var name : spot.getPath()) {
+            found = found.flatMap(parent -> parent.member(name));
+        }
+        return found.map(member -> member.getMembers().containsKey(ARGUMENT)
+                        ? member.getMembers().get(ARGUMENT)
+                        : member)
+                .map(Binding::getSourcePath)
+                .filter(path -> !path.isEmpty())
+                .map(path -> " (source '" + join(".", path) + "')")
+                .orElse("");
     }
 }

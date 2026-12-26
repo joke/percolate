@@ -2,15 +2,17 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
@@ -20,54 +22,36 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
-import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.BUILDER;
-import static io.github.joke.percolate.spi.builtins.assembly.ConstructionPreference.weightOf;
-import static java.lang.Character.toUpperCase;
+import static io.github.joke.percolate.spi.Weights.STEP;
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
 /**
- * The shape every builder convention shares, extracted from the four shipped ones once their duplication was real
- * (the way {@code Accessor} was extracted from the three path resolvers). It lives in
- * {@code percolate-strategies-builtin}, <b>not</b> in {@code percolate-spi}: a third party adds a convention by
- * shipping its own {@code @AutoService(ExpansionStrategy.class)} implementation, so the SPI gains no builder-named
- * type.
+ * The shape every builder convention shares. It lives in {@code percolate-strategies-builtin}, <b>not</b> in
+ * {@code percolate-spi}: a third party adds a convention by shipping its own
+ * {@code @AutoService(ExpansionStrategy.class)} implementation, so the SPI gains no builder-named type.
  *
- * <p>It emits <b>one</b> n-ary {@link Rule} with a {@link Premise#member} per declared child, never a chain
- * of per-setter operations. That is load-bearing: totality is enforced only by member premises on a single
- * operation — an unsatisfied premise makes the plan partial, and partials dominate the lexicographic cost — so
- * decomposing the setters into chained steps would let the minimum-cost fold silently drop a declared mapping by
- * taking a shorter, cheaper chain. From the engine's point of view a builder is indistinguishable from a
- * constructor call.
+ * <p>A class has this form if the convention finds its builder, the builder has a {@code build()} method that gives the
+ * class, and the names of its one-argument methods follow the convention. Each such method is one optional property.
  *
- * <p>The gate is <b>containment</b>, not the equality {@code ConstructorCall} uses: builder setters are optional, so
- * the goal's members need only be a subset of the setters the builder offers. The empty-declaration bail
- * is kept, so an empty declaration never vacuously assembles a goal without members.
+ * <p>It emits <b>one</b> n-ary {@link Rule} with a {@link Premise#member} for each supplied property, never a chain of
+ * per-setter operations: totality is enforced only by member premises on a single operation.
  *
  * <p>A subclass supplies only its convention: where the builder comes from ({@link #builderFor}), how the chain opens
- * ({@link #entryCall}), how that reads in a debug label ({@link #labelHead}), and how a declared child's name maps to
- * a builder method ({@link #setterName}). Its {@link #rank} separates it from the other conventions.
+ * ({@link #entryCall}), how that reads in a debug label ({@link #labelHead}), which property a method name gives
+ * ({@link #property}), and whether the names follow the convention ({@link #follows}). Its {@link #rank} separates it
+ * from the other conventions.
  */
 public abstract class BuilderAssembly implements ExpansionStrategy {
 
     private static final String BUILD = "build";
 
     @Override
-    public final Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var targetType = goal.target();
-        final var targetElement = ctx.asTypeElement(targetType.getType()).orElse(null);
-        if (targetElement == null) {
-            return Stream.empty();
-        }
-        final var declared = List.copyOf(goal.members());
-        if (declared.isEmpty()) {
-            // A goal without members (no declared children) is never assembled: an empty declaration must not vacuously
-            // satisfy it through a builder that happens to exist.
-            return Stream.empty();
-        }
-        return offer(targetType, targetElement, declared, ctx).stream();
+    public final Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
+        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target.getType(), element, ctx)).stream();
     }
 
     /** The builder type this convention finds for {@code targetElement}, or empty when it does not apply. */
@@ -82,36 +66,75 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     @OverrideOnly
     protected abstract String labelHead(TypeElement targetElement, TypeElement builderElement);
 
-    /** The builder method feeding {@code child}. Defaults to the child's own name, as fluent builders use. */
+    /** The property that the builder method {@code method} sets. By default the name of the method, as fluent builders use. */
     @OverrideOnly
-    protected String setterName(final String child) {
-        return child;
+    protected Optional<String> property(final String method) {
+        return Optional.of(method);
     }
+
+    /** Whether a builder whose one-argument methods have the names {@code methods} follows this convention. */
+    @OverrideOnly
+    protected abstract boolean follows(List<String> methods);
 
     /**
      * The place of this convention if a target offers more than one of them; the lowest one wins. Two conventions with
-     * the same rank make such a target ambiguous.
+     * the same rank make such a target an error.
      */
     @OverrideOnly
     protected abstract int rank();
 
-    /** {@code prefix} applied to {@code child} in camel case — the shared half of every prefix convention. */
+    /** The property that {@code method} sets if its name is {@code prefix} and then a name that starts upper case. */
     @VisibleForTesting
-    protected String prefixed(final String prefix, final String child) {
-        return child.isEmpty() ? prefix : prefix + toUpperCase(child.charAt(0)) + child.substring(1);
+    protected Optional<String> prefixed(final String prefix, final String method) {
+        return Setters.property(method, prefix);
     }
 
-    // The whole match in one place: the convention's builder, its terminal build(), then the containment gate.
     @VisibleForTesting
-    protected Optional<Rule> offer(
-            final TypeUse targetType,
-            final TypeElement targetElement,
-            final List<String> declared,
-            final ResolveCtx ctx) {
+    protected Optional<Shape> shapeOf(
+            final TypeMirror targetType, final TypeElement targetElement, final ResolveCtx ctx) {
         return builderFor(targetElement, ctx)
-                .filter(builder -> hasBuild(builder, targetType.getType(), ctx))
-                .flatMap(builder -> setters(builder, declared, ctx)
-                        .map(matched -> buildSpec(targetType, targetElement, builder, declared, matched, ctx)));
+                .filter(builder -> hasBuild(builder, targetType, ctx))
+                .flatMap(builder -> shapeWith(targetElement, builder, setters(builder, ctx), ctx));
+    }
+
+    @VisibleForTesting
+    protected Optional<Shape> shapeWith(
+            final TypeElement targetElement,
+            final TypeElement builder,
+            final List<ExecutableElement> setters,
+            final ResolveCtx ctx) {
+        final var names = setters.stream()
+                .map(setter -> setter.getSimpleName().toString())
+                .collect(toUnmodifiableList());
+        if (!follows(names)) {
+            return Optional.empty();
+        }
+        final var byProperty = byProperty(setters);
+        final var properties = byProperty.entrySet().stream()
+                .map(entry -> Setters.propertyOf(entry.getKey(), entry.getValue(), ctx))
+                .collect(toUnmodifiableList());
+        return Optional.of(Shape.of(
+                Shape.BUILDER + rank(),
+                properties,
+                supplied -> rule(targetElement, builder, byProperty, supplied, ctx)));
+    }
+
+    // The builder's non-private, single-argument, self-returning methods.
+    @VisibleForTesting
+    protected List<ExecutableElement> setters(final TypeElement builder, final ResolveCtx ctx) {
+        return ctx.membersOf(builder)
+                .flatMap(member -> Setters.oneArgument(member, ctx))
+                .filter(method -> returnsBuilder(method, builder, ctx))
+                .collect(toUnmodifiableList());
+    }
+
+    // The methods by their property, the first one of a name.
+    @VisibleForTesting
+    protected Map<String, ExecutableElement> byProperty(final List<ExecutableElement> setters) {
+        return setters.stream()
+                .flatMap(setter ->
+                        property(setter.getSimpleName().toString()).stream().map(name -> Map.entry(name, setter)))
+                .collect(toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
     }
 
     // Whether builder carries a non-private, no-argument build() producing the wanted target.
@@ -120,27 +143,6 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
         return ctx.membersOf(builder)
                 .flatMap(member -> noArgMethodNamed(member, BUILD, ctx).stream())
                 .anyMatch(build -> ctx.isAssignable(ctx.erasure(build.getReturnType()), ctx.erasure(targetType)));
-    }
-
-    // The containment gate: every declared child matched to a setter, in declared order, or empty when any child
-    // has none. Order is the goal's own iteration order, which is insertion-ordered for determinism.
-    @VisibleForTesting
-    protected Optional<List<ExecutableElement>> setters(
-            final TypeElement builder, final List<String> declared, final ResolveCtx ctx) {
-        final var matched = declared.stream()
-                .flatMap(child -> setter(builder, child, ctx).stream())
-                .collect(toUnmodifiableList());
-        return matched.size() == declared.size() ? Optional.of(matched) : Optional.empty();
-    }
-
-    // The builder's non-private, single-argument, self-returning method feeding child, or empty.
-    @VisibleForTesting
-    protected Optional<ExecutableElement> setter(final TypeElement builder, final String child, final ResolveCtx ctx) {
-        final var wanted = setterName(child);
-        return ctx.membersOf(builder)
-                .flatMap(member -> singleArgMethodNamed(member, wanted, ctx).stream())
-                .filter(method -> returnsBuilder(method, builder, ctx))
-                .findFirst();
     }
 
     // A fluent setter returns the builder itself (erasure-compared, so a self-typed generic builder matches).
@@ -153,25 +155,14 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     @VisibleForTesting
     protected Optional<ExecutableElement> noArgMethodNamed(
             final Element member, final String name, final ResolveCtx ctx) {
-        return methodNamed(member, name, ctx)
-                .filter(method -> method.getParameters().isEmpty());
-    }
-
-    // member as a non-private, single-argument method named exactly name, else empty.
-    @VisibleForTesting
-    protected Optional<ExecutableElement> singleArgMethodNamed(
-            final Element member, final String name, final ResolveCtx ctx) {
-        return methodNamed(member, name, ctx)
-                .filter(method -> method.getParameters().size() == 1);
-    }
-
-    @VisibleForTesting
-    protected Optional<ExecutableElement> methodNamed(final Element member, final String name, final ResolveCtx ctx) {
         if (!ctx.isMethod(member) || ctx.isPrivate(member)) {
             return Optional.empty();
         }
         final var method = (ExecutableElement) member;
-        return method.getSimpleName().contentEquals(name) ? Optional.of(method) : Optional.empty();
+        return method.getSimpleName().contentEquals(name)
+                        && method.getParameters().isEmpty()
+                ? Optional.of(method)
+                : Optional.empty();
     }
 
     // The target's static, non-private, no-argument factory named name — the shared half of every static-factory
@@ -187,50 +178,35 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                 .filter(builder -> !ctx.isPrivate(builder));
     }
 
+    // One member premise per supplied property, named after the property (not the method) and typed from the method's
+    // parameter. The member premise is what forces the value to be produced.
     @VisibleForTesting
-    protected Rule buildSpec(
-            final TypeUse targetType,
+    protected Rule rule(
             final TypeElement targetElement,
             final TypeElement builderElement,
-            final List<String> declared,
-            final List<ExecutableElement> matched,
+            final Map<String, ExecutableElement> byProperty,
+            final List<String> supplied,
             final ResolveCtx ctx) {
-        final var premises = premises(declared, matched, ctx);
-        final var setterNames = matched.stream()
+        final var matched = supplied.stream()
+                .map(name -> requireNonNull(byProperty.get(name)))
+                .collect(toUnmodifiableList());
+        final var premises = range(0, supplied.size())
+                .mapToObj(index -> premise(supplied.get(index), matched.get(index), ctx))
+                .collect(toUnmodifiableList());
+        final var methods = matched.stream()
                 .map(setter -> setter.getSimpleName().toString())
                 .collect(toUnmodifiableList());
         return Rule.of(
                 Rule.Kind.BUILD,
                 label(targetElement, builderElement, premises),
-                weight(ctx),
-                buildCodegen(targetElement, builderElement, setterNames, declared),
+                STEP,
+                buildCodegen(targetElement, builderElement, methods, supplied),
                 premises);
     }
 
-    // One member premise per declared child, named after the CHILD (not the setter) and typed from the setter's
-    // parameter. The member premise is what forces the child to be produced: leave it unsatisfied and the plan is
-    // partial. Pairing by position keeps the child name authoritative, so no convention has to invert its own
-    // setter naming.
     @VisibleForTesting
-    protected List<Premise> premises(
-            final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
-        return range(0, declared.size())
-                .mapToObj(i -> premise(declared.get(i), matched.get(i), ctx))
-                .collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    protected Premise premise(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
-        final var parameter = setter.getParameters().get(0);
-        return Premise.member(child, ctx.typeUse(parameter.asType(), parameter));
-    }
-
-    // Prices this strategy against the author's declared construction preference, inverse to ConstructorCall. The
-    // plan fold is minimum-cost, so the preferred form takes the lower weight. It reads only the option and never
-    // inspects another strategy — myopia holds.
-    @VisibleForTesting
-    protected int weight(final ResolveCtx ctx) {
-        return weightOf(BUILDER, ctx.option(ConstructionPreference.KEY)) + rank() * TIE_BREAK;
+    protected Premise premise(final String name, final ExecutableElement setter, final ResolveCtx ctx) {
+        return Premise.member(name, Setters.propertyOf(name, setter, ctx).getType());
     }
 
     @VisibleForTesting

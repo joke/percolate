@@ -54,7 +54,6 @@ class GoalKeySpec extends Specification {
         expect:
         subject.source() == Optional.of(type('A'))
         subject.target() == type('Target')
-        subject.members() as List == ['name']
         subject.options() == [option]
         subject.structural
     }

@@ -8,8 +8,7 @@ import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
  * Each form of construction with all properties, with a forgotten property and with {@code @Unset}. The class decides
- * how it is built: {@code b} has a default of its own where the form permits one. {@code today} is filled only where
- * percolate behaves differently.
+ * how it is built: {@code b} has a default of its own where the form permits one.
  */
 @Tag('integration')
 class ConstructionMatrixSpec extends Specification {
@@ -48,73 +47,67 @@ class ConstructionMatrixSpec extends Specification {
                     'String text = a + "," + b; return new Face() { public String toString() { return text; } }; } } }',
     ]
 
-    def 'all properties of #type give #expected#difference'() {
+    def 'all properties of #type give #expected'() {
         expect:
-        run(type, '@Map(target = "a", source = "s.a") @Map(target = "b", source = "s.b")') == (today ?: expected)
+        run(type, '@Map(target = "a", source = "s.a") @Map(target = "b", source = "s.b")') == expected
 
         where:
-        type       || expected | today
-        'Rec'      || '1,2'    | null
-        'Rec2'     || '1,2'    | null
-        'OneCtor'  || '1,2'    | null
-        'TwoCtors' || REFUSED  | '1,2'
-        'Mixed'    || '1,2'    | REFUSED
-        'Bean'     || '1,2'    | null
-        'Chained'  || '1,2'    | null
-        'Fluent'   || '1,2'    | null
-        'Proto'    || '1,2'    | null
-        'With'     || '1,2'    | null
-        'Side'     || '1,2'    | null
-        'Lomboked' || '1,2'    | null
-        'Face'     || '1,2'    | null
-
-        difference = today ? ", today ${today}" : ''
+        type       || expected
+        'Rec'      || '1,2'
+        'Rec2'     || '1,2'
+        'OneCtor'  || '1,2'
+        'TwoCtors' || REFUSED
+        'Mixed'    || '1,2'
+        'Bean'     || '1,2'
+        'Chained'  || '1,2'
+        'Fluent'   || '1,2'
+        'Proto'    || '1,2'
+        'With'     || '1,2'
+        'Side'     || '1,2'
+        'Lomboked' || '1,2'
+        'Face'     || '1,2'
     }
 
-    def 'a forgotten property of #type gives #expected#difference'() {
+    def 'a forgotten property of #type gives #expected'() {
         expect:
-        run(type, '@Map(target = "a", source = "s.a")') == (today ?: expected)
+        run(type, '@Map(target = "a", source = "s.a")') == expected
 
         where:
-        type       || expected | today
-        'Rec'      || REFUSED  | null
-        'Rec2'     || REFUSED  | '1,d'
-        'OneCtor'  || REFUSED  | null
-        'TwoCtors' || REFUSED  | '1,d'
-        'Mixed'    || REFUSED  | '1,-'
-        'Bean'     || REFUSED  | '1,-'
-        'Chained'  || REFUSED  | '1,-'
-        'Fluent'   || REFUSED  | '1,-'
-        'Proto'    || REFUSED  | '1,-'
-        'With'     || REFUSED  | '1,-'
-        'Side'     || REFUSED  | '1,-'
-        'Lomboked' || REFUSED  | '1,-'
-        'Face'     || REFUSED  | '1,-'
-
-        difference = today ? ", today ${today}" : ''
+        type       || expected
+        'Rec'      || REFUSED
+        'Rec2'     || REFUSED
+        'OneCtor'  || REFUSED
+        'TwoCtors' || REFUSED
+        'Mixed'    || REFUSED
+        'Bean'     || REFUSED
+        'Chained'  || REFUSED
+        'Fluent'   || REFUSED
+        'Proto'    || REFUSED
+        'With'     || REFUSED
+        'Side'     || REFUSED
+        'Lomboked' || REFUSED
+        'Face'     || REFUSED
     }
 
-    def 'an unset b of #type gives #expected#difference'() {
+    def 'an unset b of #type gives #expected'() {
         expect:
-        run(type, '@Map(target = "a", source = "s.a") @Unset("b")') == (today ?: expected)
+        run(type, '@Map(target = "a", source = "s.a") @Unset("b")') == expected
 
         where:
-        type       || expected | today
-        'Rec'      || REFUSED  | null
-        'Rec2'     || REFUSED  | '1,d'
-        'OneCtor'  || REFUSED  | null
-        'TwoCtors' || REFUSED  | '1,d'
-        'Mixed'    || '1,-'    | null
-        'Bean'     || '1,-'    | null
-        'Chained'  || '1,-'    | null
-        'Fluent'   || '1,-'    | null
-        'Proto'    || '1,-'    | null
-        'With'     || '1,-'    | null
-        'Side'     || '1,-'    | null
-        'Lomboked' || '1,-'    | null
-        'Face'     || '1,-'    | null
-
-        difference = today ? ", today ${today}" : ''
+        type       || expected
+        'Rec'      || REFUSED
+        'Rec2'     || REFUSED
+        'OneCtor'  || REFUSED
+        'TwoCtors' || REFUSED
+        'Mixed'    || '1,-'
+        'Bean'     || '1,-'
+        'Chained'  || '1,-'
+        'Fluent'   || '1,-'
+        'Proto'    || '1,-'
+        'With'     || '1,-'
+        'Side'     || '1,-'
+        'Lomboked' || '1,-'
+        'Face'     || '1,-'
     }
 
     private static String run(String type, String declarations) {

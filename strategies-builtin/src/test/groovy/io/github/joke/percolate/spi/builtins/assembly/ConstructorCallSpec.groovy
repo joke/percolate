@@ -1,375 +1,313 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Weights
-import io.github.joke.percolate.spi.builtins.test.Goals
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.Element
-import javax.lang.model.element.ElementVisitor
+import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Modifier
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
-/**
- * {@link ConstructorCall} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): member reflection is stubbed on a mocked {@code ResolveCtx} over opaque
- * {@link ExecutableElement}/{@link VariableElement} member tokens. No javac, no {@code ResolveCtxBuilder}, no shape
- * fixtures.
- */
+/** The forms of a record and of a class with one constructor that has parameters. */
 @Tag('unit')
 class ConstructorCallSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    ConstructorCall constructorCall = new ConstructorCall()
+    TypeElement element = Mock()
     TypeMirror targetType = Mock()
-    TypeElement typeElement = Mock()
+    ConstructorCall subject = Spy()
 
-    def 'emits no operation when the target type is not DECLARED'() {
+    def 'a type that is not declared has no shape'() {
         when:
-        def specs = constructorCall.rules(Goals.assembling(targetType, ['number'] as Set), ctx).toList()
+        def shapes = subject.shapes(TypeUse.nonNull(targetType), ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        1 * subject.shapes(TypeUse.nonNull(targetType), ctx)
         0 * _
 
         expect:
-        specs.empty
+        shapes.empty
     }
 
-    def 'emits a multi-premise assembly operation over the constructor parameters, in declaration order, when the goal spec matches'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
-        VariableElement streetParam = Mock()
-        TypeMirror numberType = Mock()
-        TypeMirror streetType = Mock()
-        Element enclosing = Mock()
-        def declared = ['number', 'street'] as Set
+    def 'the shape of a declared type is the one of its class'() {
+        def shape = Shape.refused(Shape.RECORD, 'x')
 
         when:
-        def specs = constructorCall.rules(Goals.assembling(targetType, declared, Nullability.NULLABLE), ctx).toList()
-        def rendered = specs[0].codegen.render(byName([number: CodeBlock.of('$N', 'n'), street: CodeBlock.of('$N', 's')]))
-                .toString()
+        def shapes = subject.shapes(TypeUse.nonNull(targetType), ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        2 * ctor.parameters >> [numberParam, streetParam]
-        2 * numberParam.simpleName >> nameOf('number')
-        2 * streetParam.simpleName >> nameOf('street')
-        1 * numberParam.asType() >> numberType
-        1 * ctx.typeUse(numberType, numberParam) >> TypeUse.nonNull(numberType)
-        1 * streetParam.asType() >> streetType
-        1 * ctx.typeUse(streetType, streetParam) >> TypeUse.nonNull(streetType)
-        1 * numberType.kind
-        1 * numberType.toString() >> 'int'
-        1 * streetType.kind
-        1 * streetType.toString() >> 'String'
-        2 * typeElement.simpleName >> nameOf('Address')
-        1 * typeElement.enclosingElement >> enclosing
-        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'Address')
+        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
+        1 * subject.shapeOf(TypeUse.nonNull(targetType), element, ctx) >> Optional.of(shape)
+        1 * subject.shapes(TypeUse.nonNull(targetType), ctx)
         0 * _
 
         expect:
-        specs.size() == 1
-        def spec = specs[0]
-        spec.codegen instanceof OperationCodegen
-        spec.kind == Rule.Kind.BUILD
-        spec.weight == Weights.STEP
-        spec.premises.size() == 2
-        (spec.premises*.name as Set) == declared
-        spec.premises.every { it.kind == Premise.Kind.MEMBER }
-        spec.premises[0].type.type.is(numberType)
-        spec.premises[1].type.type.is(streetType)
-        spec.premises.every { it.type.nullness == Nullability.NON_NULL }
-        spec.label == 'new Address(int, String)'
-
-        and: 'the codegen names the target type and feeds each premise by name, in parameter order'
-        rendered == 'new com.example.Address(n, s)'
+        shapes == [shape]
     }
 
-    def 'rejects a constructor whose parameters do not match the declared-children goal spec'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
-        VariableElement streetParam = Mock()
+    def 'a record has the form of its canonical constructor, without setters'() {
+        ExecutableElement constructor = Mock()
+        def shape = Shape.refused(Shape.RECORD, 'x')
+        def target = TypeUse.nonNull(targetType)
 
         when:
-        def specs = constructorCall.rules(Goals.assembling(targetType, ['nonexistent'] as Set), ctx).toList()
+        def found = subject.shapeOf(target, element, ctx)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        1 * ctor.parameters >> [numberParam, streetParam]
-        1 * numberParam.simpleName >> nameOf('number')
-        1 * streetParam.simpleName >> nameOf('street')
+        1 * subject.isRecord(element) >> true
+        1 * subject.canonical(element, ctx) >> Optional.of(constructor)
+        1 * subject.shape(Shape.RECORD, target, element, constructor, [:], ctx) >> shape
+        1 * subject.shapeOf(target, element, ctx)
         0 * _
 
         expect:
-        specs.empty
+        found == Optional.of(shape)
     }
 
-    def 'rejects a private constructor'() {
-        ExecutableElement ctor = Mock()
+    def 'a class that can be instantiated has the form of its constructors'() {
+        ExecutableElement constructor = Mock()
+        def shape = Shape.refused(Shape.CONSTRUCTOR, 'x')
+        def target = TypeUse.nonNull(targetType)
 
         when:
-        def specs = constructorCall.rules(Goals.assembling(targetType, ['x'] as Set), ctx).toList()
+        def found = subject.shapeOf(target, element, ctx)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        1 * ctx.membersOf(typeElement) >> Stream.of(ctor)
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> true
+        1 * subject.isRecord(element) >> false
+        1 * subject.isInstantiable(element) >> true
+        1 * subject.constructors(element, ctx) >> [constructor]
+        1 * subject.classShape(target, element, [constructor], ctx) >> Optional.of(shape)
+        1 * subject.shapeOf(target, element, ctx)
         0 * _
 
         expect:
-        specs.empty
+        found == Optional.of(shape)
     }
 
-    def 'a leaf demand (no declared children) is never assembled, even for a declared target'() {
+    def 'an abstract class or an interface has no form of a constructor'() {
+        def target = TypeUse.nonNull(targetType)
+
         when:
-        def specs = constructorCall.rules(Goals.forTarget(targetType), ctx).toList()
+        def found = subject.shapeOf(target, element, ctx)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
+        1 * subject.isRecord(element) >> false
+        1 * subject.isInstantiable(element) >> false
+        1 * subject.shapeOf(target, element, ctx)
         0 * _
 
         expect:
-        specs.empty
+        found.empty
     }
 
-    def 'rejects a non-constructor member'() {
-        Element method = Mock()
+    def 'a record is known by the name of its kind'() {
+        ElementKind kind = ElementKind.CLASS
 
         when:
-        def specs = constructorCall.rules(Goals.assembling(targetType, ['x'] as Set), ctx).toList()
+        def record = subject.isRecord(element)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        1 * ctx.membersOf(typeElement) >> Stream.of(method)
+        1 * element.kind >> kind
+        1 * subject.isRecord(element)
+        0 * _
+
+        expect:
+        !record
+    }
+
+    def '#kind with #modifiers can be instantiated: #result'() {
+        when:
+        def instantiable = subject.isInstantiable(element)
+
+        then:
+        _ * element.kind >> kind
+        _ * element.modifiers >> (modifiers as Set)
+        1 * subject.isInstantiable(element)
+        0 * _
+
+        expect:
+        instantiable == result
+
+        where:
+        kind                  | modifiers           || result
+        ElementKind.CLASS     | []                  || true
+        ElementKind.CLASS     | [Modifier.ABSTRACT] || false
+        ElementKind.INTERFACE | []                  || false
+    }
+
+    def 'a class with a constructor without parameters is left to the form of a bean'() {
+        ExecutableElement none = Mock()
+        ExecutableElement one = Mock()
+
+        when:
+        def found = subject.classShape(TypeUse.nonNull(targetType), element, [one, none], ctx)
+
+        then:
+        1 * one.parameters >> [Mock(VariableElement)]
+        1 * none.parameters >> []
+        1 * subject.classShape(TypeUse.nonNull(targetType), element, [one, none], ctx)
+        0 * _
+
+        expect:
+        found.empty
+    }
+
+    def 'two constructors with parameters are refused'() {
+        ExecutableElement first = Stub { getParameters() >> [Mock(VariableElement)] }
+        ExecutableElement second = Stub { getParameters() >> [Mock(VariableElement)] }
+
+        when:
+        def found = subject.classShape(TypeUse.nonNull(targetType), element, [first, second], ctx)
+
+        then:
+        1 * subject.tooMany(element, [first, second]) >> 'too many'
+        1 * subject.classShape(TypeUse.nonNull(targetType), element, [first, second], ctx)
+        0 * _
+
+        expect:
+        found.get().order == Shape.CONSTRUCTOR
+        found.get().refusal == Optional.of('too many')
+    }
+
+    def 'the only constructor gives a shape with the setters of the class'() {
+        ExecutableElement constructor = Stub { getParameters() >> [Mock(VariableElement)] }
+        ExecutableElement setter = Mock()
+        def shape = Shape.refused(Shape.CONSTRUCTOR, 'x')
+        def target = TypeUse.nonNull(targetType)
+
+        when:
+        def found = subject.classShape(target, element, [constructor], ctx)
+
+        then:
+        1 * ctx.membersOf(element) >> Stream.empty()
+        1 * subject.shape(Shape.CONSTRUCTOR, target, element, constructor, [:], ctx) >> shape
+        1 * subject.classShape(target, element, [constructor], ctx)
+        0 * _
+
+        expect:
+        found == Optional.of(shape)
+    }
+
+    def 'a class without a constructor has no shape'() {
+        when:
+        def found = subject.classShape(TypeUse.nonNull(targetType), element, [], ctx)
+
+        then:
+        1 * subject.classShape(TypeUse.nonNull(targetType), element, [], ctx)
+        0 * _
+
+        expect:
+        found.empty
+    }
+
+    def 'the constructors are those that are not private'() {
+        ExecutableElement open = Mock()
+        ExecutableElement hidden = Mock()
+        ExecutableElement method = Mock()
+
+        when:
+        def found = subject.constructors(element, ctx)
+
+        then:
+        1 * ctx.membersOf(element) >> Stream.of(open, hidden, method)
+        1 * ctx.isConstructor(open) >> true
+        1 * ctx.isPrivate(open) >> false
+        1 * ctx.isConstructor(hidden) >> true
+        1 * ctx.isPrivate(hidden) >> true
         1 * ctx.isConstructor(method) >> false
+        1 * subject.constructors(element, ctx)
         0 * _
 
         expect:
-        specs.empty
+        found == [open]
     }
 
-    // candidateConstructor is the whole gate in one place: each rejection yields an empty stream of its own, never
-    // a null the surrounding flatMap would silently absorb.
-    def 'candidateConstructor yields the constructor itself when it is non-private and its parameters are the declared children'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
+    def 'the canonical constructor has the types of the instance fields in their order'() {
+        TypeMirror first = Mock()
+        TypeMirror second = Mock()
+        VariableElement firstField = Stub { asType() >> first }
+        VariableElement secondField = Stub { asType() >> second }
+        VariableElement constant = Mock()
+        ExecutableElement shorter = Stub { getParameters() >> [Stub(VariableElement) { asType() >> first }] }
+        ExecutableElement swapped = Stub {
+            getParameters() >> [Stub(VariableElement) { asType() >> second }, Stub(VariableElement) { asType() >> first }]
+        }
+        ExecutableElement canonical = Stub {
+            getParameters() >> [Stub(VariableElement) { asType() >> first }, Stub(VariableElement) { asType() >> second }]
+        }
 
         when:
-        def candidates = constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList()
+        def found = subject.canonical(element, ctx)
 
         then:
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        1 * ctor.parameters >> [numberParam]
-        1 * numberParam.simpleName >> nameOf('number')
+        2 * ctx.membersOf(element) >> { Stream.of(firstField, secondField, constant, shorter, swapped, canonical) }
+        _ * ctx.isField(firstField) >> true
+        _ * ctx.isField(secondField) >> true
+        _ * ctx.isField(constant) >> true
+        1 * ctx.isStatic(firstField) >> false
+        1 * ctx.isStatic(secondField) >> false
+        1 * ctx.isStatic(constant) >> true
+        3 * ctx.isField(_ as ExecutableElement) >> false
+        3 * ctx.isConstructor(_ as ExecutableElement) >> true
+        3 * ctx.isConstructor(_ as VariableElement) >> false
+        _ * ctx.isSameType(_ as TypeMirror, _ as TypeMirror) >> { TypeMirror a, TypeMirror b -> a.is(b) }
+        1 * subject.canonical(element, ctx)
         0 * _
 
         expect:
-        candidates == [ctor]
+        found == Optional.of(canonical)
     }
 
-    def 'candidateConstructor yields nothing for a member that is not a constructor'() {
-        Element member = Mock()
+    def 'each parameter of the constructor is a required property'() {
+        TypeMirror type = Mock()
+        VariableElement parameter = Stub {
+            getSimpleName() >> nameOf('id')
+            asType() >> type
+        }
+        ExecutableElement constructor = Stub { getParameters() >> [parameter] }
 
         when:
-        def candidates = constructorCall.candidateConstructor(member, ['number'] as Set, ctx).toList()
+        def shape = subject.shape(Shape.CONSTRUCTOR, TypeUse.nonNull(targetType), element, constructor, [:], ctx)
 
         then:
-        1 * ctx.isConstructor(member) >> false
+        1 * ctx.typeUse(type, parameter) >> TypeUse.nonNull(type)
+        1 * subject.shape(Shape.CONSTRUCTOR, TypeUse.nonNull(targetType), element, constructor, [:], ctx)
         0 * _
 
         expect:
-        candidates.empty
+        shape.order == Shape.CONSTRUCTOR
+        shape.properties == [Property.required('id', TypeUse.nonNull(type))]
+        shape.refusal.empty
     }
 
-    def 'candidateConstructor yields nothing for a private constructor'() {
-        ExecutableElement ctor = Mock()
+    def 'the refusal names each constructor with its parameter types'() {
+        TypeMirror string = Stub { toString() >> 'String' }
+        TypeMirror number = Stub { toString() >> 'int' }
+        ExecutableElement first = Stub { getParameters() >> [Stub(VariableElement) { asType() >> string }] }
+        ExecutableElement second = Stub {
+            getParameters() >> [Stub(VariableElement) { asType() >> string }, Stub(VariableElement) { asType() >> number }]
+        }
 
         when:
-        def candidates = constructorCall.candidateConstructor(ctor, ['number'] as Set, ctx).toList()
+        def text = subject.tooMany(element, [first, second])
 
         then:
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> true
+        1 * element.simpleName >> nameOf('Order')
+        1 * subject.tooMany(element, [first, second])
         0 * _
 
         expect:
-        candidates.empty
-    }
-
-    def 'candidateConstructor yields nothing when the parameter names are not exactly the declared children'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
-
-        when:
-        def candidates = constructorCall.candidateConstructor(ctor, ['street'] as Set, ctx).toList()
-
-        then:
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        1 * ctor.parameters >> [numberParam]
-        1 * numberParam.simpleName >> nameOf('number')
-        0 * _
-
-        expect:
-        candidates.empty
-    }
-
-    def 'parameterNames collects each constructor parameter simple name into an unordered set'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
-        VariableElement streetParam = Mock()
-
-        when:
-        def names = constructorCall.parameterNames(ctor)
-
-        then:
-        1 * ctor.parameters >> [numberParam, streetParam]
-        1 * numberParam.simpleName >> nameOf('number')
-        1 * streetParam.simpleName >> nameOf('street')
-        0 * _
-
-        expect:
-        names == ['number', 'street'] as Set
-    }
-
-    def 'parameterNames is empty for a zero-arg constructor'() {
-        ExecutableElement ctor = Mock()
-
-        when:
-        def names = constructorCall.parameterNames(ctor)
-
-        then:
-        1 * ctor.parameters >> []
-        0 * _
-
-        expect:
-        names.empty
-    }
-
-    def 'constructorLabel composes new TypeName(portType, portType, ...) from the simple names'() {
-        TypeMirror intType = Mock()
-
-        when:
-        def label = constructorCall.constructorLabel(typeElement, [Premise.member('number', TypeUse.nonNull(intType))])
-
-        then:
-        1 * intType.kind
-        1 * intType.toString() >> 'int'
-        1 * typeElement.simpleName >> nameOf('Address')
-        0 * _
-
-        expect:
-        label == 'new Address(int)'
-    }
-
-    // The cast to ExecutableElement is load-bearing: a member the seam reports as a constructor but that is not
-    // executable is a broken ResolveCtx, and it must fail loudly rather than be skipped like an ordinary mismatch.
-    def 'a non-executable member reported as a constructor fails rather than being skipped'() {
-        Element member = Mock()
-
-        when:
-        constructorCall.rules(Goals.assembling(targetType, ['x'] as Set), ctx).toList()
-
-        then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(typeElement)
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        1 * ctx.membersOf(typeElement) >> Stream.of(member)
-        1 * ctx.isConstructor(member) >> true
-        thrown(ClassCastException)
-        0 * _
-    }
-
-    // buildSpec reads each parameter at its own declaration.
-    def 'buildSpec reads the type of each premise at its parameter'() {
-        ExecutableElement ctor = Mock()
-        VariableElement numberParam = Mock()
-        TypeMirror numberType = Mock()
-        TypeElement element = Mock()
-
-        when:
-        def spec = constructorCall.buildSpec(ctor, element, TypeUse.nonNull(targetType), Weights.STEP, ctx)
-
-        then:
-        1 * ctor.parameters >> [numberParam]
-        1 * numberParam.simpleName >> nameOf('number')
-        1 * numberParam.asType() >> numberType
-        1 * ctx.typeUse(numberType, numberParam) >> TypeUse.nullable(numberType)
-        1 * numberType.kind
-        1 * numberType.toString() >> 'int'
-        1 * element.simpleName >> nameOf('Address')
-        0 * _
-
-        expect:
-        spec.premises[0].type.nullness == Nullability.NULLABLE
-    }
-
-    // ---- weight: the strategy prices itself from percolate.construction.preference (design D4) --------------
-
-    def 'weight is STEP when the preference is absent, so the constructor is preferred by default'() {
-        when:
-        def weight = constructorCall.weight(ctx)
-
-        then:
-        1 * ctx.option('percolate.construction.preference') >> Optional.empty()
-        0 * _
-
-        expect:
-        weight == Weights.STEP
-    }
-
-    def 'weight is STEP when the preference names the constructor'() {
-        when:
-        def weight = constructorCall.weight(ctx)
-
-        then:
-        1 * ctx.option('percolate.construction.preference') >> Optional.of('constructor')
-        0 * _
-
-        expect:
-        weight == Weights.STEP
-    }
-
-    def 'weight is EXPENSIVE when the preference names the builder, so a builder outbids it'() {
-        when:
-        def weight = constructorCall.weight(ctx)
-
-        then:
-        1 * ctx.option('percolate.construction.preference') >> Optional.of('builder')
-        0 * _
-
-        expect:
-        weight == Weights.EXPENSIVE
-    }
-
-    /** An {@link IncomingValues} resolving each premise by its slot name, as an assembly operation does. */
-    private static IncomingValues byName(final Map<String, CodeBlock> values) {
-        [byName: { String slot -> values[slot] }] as IncomingValues
+        text == 'Order has more than one constructor: Order(String) and Order(String, int). ' +
+                'Add a method of your own that creates it'
     }
 
     private static Name nameOf(final String value) {

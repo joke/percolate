@@ -1,10 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.CostSettler
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
-import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -38,28 +36,28 @@ class ValidateAmbiguityStageSpec extends Specification {
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> false
+        1 * context.mapperError >> false
         1 * context.plans >> [plan(method('map', null), root), plan(method('map', null), root)]
-        1 * context.report(Diagnostic.error(
-                Subjects.none(),
-                "ambiguous conversion to Target for the return value in map(): 'first' and 'second' have the same cost."
-                        + ' Remove one of them, or add a method that does the whole conversion in one step'))
+        1 * context.report {
+            it.message == ("ambiguous conversion to Target for the return value in map(): 'first' and 'second' have the"
+                    + ' same cost. Remove one of them, or add a method that does the whole conversion in one step')
+        }
         0 * _
     }
 
-    def 'a mapper with errors is not checked'() {
+    def 'a mapper with an error of its own is not checked'() {
         when:
         stage.run(context)
 
         then:
-        1 * context.hasErrors() >> true
+        1 * context.mapperError >> true
         0 * _
     }
 
     def 'one cheapest rule is no error'() {
         def root = node()
         root.settle(land(root, rule('only')))
-        def messages = [] as Set
+        def messages = [:]
 
         when:
         stage.collect(plan(method('map', null), root), messages)
@@ -68,7 +66,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         0 * _
 
         expect:
-        messages.empty
+        messages == [:]
     }
 
     def 'equal names state the strategy'() {

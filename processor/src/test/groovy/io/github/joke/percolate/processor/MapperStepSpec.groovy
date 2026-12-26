@@ -34,8 +34,10 @@ class MapperStepSpec extends Specification {
     Elements elements = Mock()
     HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
     GraphDumpWriter graphDumpWriter = Mock()
+    Locations locations = Mock()
     @Subject
-    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter)
+    MapperStep step =
+            new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -58,10 +60,12 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         expect:
-        deferred == [mapper] as Set
+        deferred == [] as Set
+        step.deferred.keySet() == [PERSON_MAPPER_FQN] as Set
     }
 
     def 'process consumes and flushes a mapper carrying a permanent error, without deferring it'() {
@@ -144,6 +148,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        (ctx.diagnostics.size()) * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -151,6 +156,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
+        (ctx.diagnostics.size()) * locations.find(location()) >> Optional.empty()
         1 * graphDumpWriter.write(relocated, [:]) >> []
         1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
         0 * _
@@ -171,6 +177,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -194,6 +201,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        (ctx.diagnostics.size()) * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -201,6 +209,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
+        (ctx.diagnostics.size()) * locations.find(location()) >> Optional.empty()
         1 * graphDumpWriter.write(relocated, [:]) >> []
         1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
         0 * _
@@ -226,6 +235,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> unsatisfied
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -256,6 +266,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> unsatisfied
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -341,6 +352,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -349,6 +361,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * locations.find(location()) >> Optional.of(Subjects.none())
         1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan for tgt[]'] }
         1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> []
@@ -382,6 +395,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
+        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -389,9 +403,76 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * locations.find(location()) >> Optional.of(Subjects.none())
         1 * graphDumpWriter.write(mapper, ['test.PersonMapper.map.full.dot': 'digraph G {}']) >> []
         1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan'] }
         0 * _
+    }
+
+    def 'a deferred mapper is tried again at the end of a later round, once its type is complete'() {
+        def mapper = mapperType()
+        def unsatisfied = new MapperContext(mapper)
+        unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
+        def realised = new MapperContext(mapper)
+        MapperStep spied = Spy(constructorArgs: [
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations])
+
+        when:
+        spied.processMapper(mapper)
+        spied.retryDeferred()
+
+        then: 'not in the round that deferred it'
+        1 * pipeline.process(mapper) >> unsatisfied
+        1 * locations.of(Subjects.none(), mapper) >> location()
+        1 * spied.processMapper(mapper)
+        1 * spied.retryDeferred()
+        0 * _
+
+        when:
+        spied.retryDeferred()
+
+        then:
+        1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
+        1 * spied.isComplete(mapper) >> true
+        1 * spied.processMapper(mapper)
+        1 * pipeline.process(mapper) >> realised
+        1 * graphDumpWriter.write(mapper, [:]) >> []
+        1 * diagnosticEmitter.flush(mapper, [])
+        1 * spied.retryDeferred()
+        0 * _
+
+        expect:
+        spied.deferred.isEmpty()
+    }
+
+    def 'a deferred mapper whose type is incomplete or gone waits'() {
+        def mapper = mapperType()
+        def unsatisfied = new MapperContext(mapper)
+        unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
+        MapperStep spied = Spy(constructorArgs: [
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations])
+
+        when:
+        spied.processMapper(mapper)
+        spied.retryDeferred()
+        spied.retryDeferred()
+        spied.retryDeferred()
+
+        then:
+        1 * pipeline.process(mapper) >> unsatisfied
+        1 * locations.of(Subjects.none(), mapper) >> location()
+        1 * spied.processMapper(mapper)
+        2 * elements.getTypeElement(PERSON_MAPPER_FQN) >>> [mapper, null]
+        1 * spied.isComplete(mapper) >> false
+        3 * spied.retryDeferred()
+        0 * _
+
+        expect:
+        spied.deferred.keySet() == [PERSON_MAPPER_FQN] as Set
+    }
+
+    private static Location location() {
+        new Location(PERSON_MAPPER_FQN, '', -1, -1, '', -1)
     }
 
     private static TypeElement mapperType() {

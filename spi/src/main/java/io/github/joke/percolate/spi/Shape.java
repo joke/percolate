@@ -1,0 +1,61 @@
+package io.github.joke.percolate.spi;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Value;
+
+/**
+ * How a type is built: its properties and the code that builds it. A strategy gives one for a type that has its form of
+ * construction, without regard to what an author declared.
+ *
+ * <p>The class decides how it is built. Of the shapes of all strategies, the one with the lowest {@link #getOrder()
+ * order} is used for each target of the type. Two shapes with the same lowest order are an error.
+ */
+@Value
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class Shape {
+
+    /** The order of a builder. The built-in conventions use this value and the three that follow it. */
+    public static final int BUILDER = 100;
+
+    /** The order of the canonical constructor of a record. */
+    public static final int RECORD = 200;
+
+    /** The order of the only constructor with parameters, with setters for the other properties. */
+    public static final int CONSTRUCTOR = 300;
+
+    /** The order of a constructor without parameters, with setters. */
+    public static final int SETTERS = 400;
+
+    int order;
+
+    List<Property> properties;
+
+    /**
+     * The step that builds the type from some of the properties. It has one {@link Premise#member member} premise for
+     * each name that it gets. The names are those of {@link #properties}, and they contain each required one.
+     */
+    Function<List<String>, Rule> assembly;
+
+    /** Why the type cannot be built although it has this form, such as two constructors. */
+    Optional<String> refusal;
+
+    public static Shape of(
+            final int order, final List<Property> properties, final Function<List<String>, Rule> assembly) {
+        return new Shape(order, List.copyOf(properties), assembly, Optional.empty());
+    }
+
+    /** A type that this form cannot build. The {@code reason} names what an author can do. */
+    public static Shape refused(final int order, final String reason) {
+        return new Shape(
+                order,
+                List.of(),
+                names -> {
+                    throw new IllegalStateException(reason);
+                },
+                Optional.of(reason));
+    }
+}

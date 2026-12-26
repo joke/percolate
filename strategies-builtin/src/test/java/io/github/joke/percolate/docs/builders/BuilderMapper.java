@@ -2,6 +2,7 @@ package io.github.joke.percolate.docs.builders;
 
 import io.github.joke.percolate.Map;
 import io.github.joke.percolate.Mapper;
+import io.github.joke.percolate.Unset;
 
 // tag::mapper[]
 @Mapper
@@ -11,6 +12,7 @@ public interface BuilderMapper {
     // Person.builder().name(…).age(…).build()
     @Map(target = "name", source = "dto.name")
     @Map(target = "age", source = "dto.age")
+    @Unset("nickname")
     Person toPerson(PersonDto dto);
 
     // Protobuf: Message.newBuilder().setSubject(…).build()
@@ -26,9 +28,9 @@ public interface BuilderMapper {
     @Map(target = "label", source = "dto.label")
     Widget toWidget(WidgetDto dto);
 
-    // Containment: Person's builder also offers nickname() and email(), which this mapping never
-    // declares. Only the declared children become setter calls — the rest are simply not called.
+    // Each property needs a supply. @Unset names the ones that keep the default of the builder.
     @Map(target = "name", source = "dto.name")
+    @Unset({"age", "nickname"})
     Person toNameOnlyPerson(PersonDto dto);
 }
 // end::mapper[]
@@ -165,8 +167,7 @@ final class Widget {
 
     private final String label;
 
-    // Constructed only through its sibling builder: no constructor takes a `label`, so the
-    // declared-children gate rules constructor assembly out and the side-located builder is the way in.
+    // Constructed only through its sibling builder.
     Widget(WidgetBuilder builder) {
         this.label = builder.label;
     }

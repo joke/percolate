@@ -40,7 +40,7 @@ class Graphs {
     }
 
     static Binding binding(final Map values = [:]) {
-        new Binding(values.options ?: [], values.members ?: [:], values.path ?: [], values.bound ?: false)
+        new Binding(values.options ?: [], values.members ?: [:], values.path ?: [], values.bound ?: false, (values.unset ?: []) as Set)
     }
 
     static Input input(final String parameter, final TypeUse type, final boolean ambient = false) {

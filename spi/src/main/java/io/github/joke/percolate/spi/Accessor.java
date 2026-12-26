@@ -24,6 +24,21 @@ public abstract class Accessor implements ExpansionStrategy {
     @OverrideOnly
     protected abstract Optional<Step> accessor(TypeElement parent, String segment, ResolveCtx ctx);
 
+    /**
+     * The segment that {@code member} answers to, or empty. It only serves the text of an error about an unknown name.
+     */
+    @OverrideOnly
+    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
+        return Optional.empty();
+    }
+
+    @Override
+    public final Stream<String> properties(final TypeUse parent, final ResolveCtx ctx) {
+        return ctx.asTypeElement(parent.getType()).stream()
+                .flatMap(ctx::membersOf)
+                .flatMap(member -> segment(member, ctx).stream());
+    }
+
     @Override
     public final Stream<Read> reads(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return ctx
