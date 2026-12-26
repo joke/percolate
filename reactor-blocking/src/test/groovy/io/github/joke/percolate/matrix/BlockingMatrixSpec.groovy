@@ -60,7 +60,8 @@ class BlockingMatrixSpec extends Specification {
         'Mono<List<A>>'     | 'List<C>'           | 'Mono.empty()'                                      || REFUSED                     | null
         'Mono<List<A>>'     | '@Nullable List<C>' | 'Mono.empty()'                                      || 'null'                      | null
         'Mono<A[]>'         | 'C[]'               | 'Mono.empty()'                                      || REFUSED                     | null
-        'Mono<A[]>'         | '@Nullable C[]'     | 'Mono.just(new A[] {new A(1)})'                     || REFUSED                     | null
+        'Mono<A[]>'         | 'C @Nullable []'    | 'Mono.just(new A[] {new A(1)})'                     || '[C1]'                      | null
+        'Mono<A[]>'         | 'C @Nullable []'    | 'Mono.empty()'                                      || 'null'                      | null
         'List<Mono<A>>'     | 'List<C>'           | 'List.of(Mono.empty())'                             || REFUSED                     | null
         'List<Mono<A>>'     | 'List<@Nullable C>' | 'List.of(Mono.just(new A(1)), Mono.empty())'        || '[C1, null]'                | null
         'List<Mono<A>>'     | 'List<Optional<C>>' | 'List.of(Mono.just(new A(1)), Mono.empty())'        || '[Optional[C1], Optional.empty]' | null
