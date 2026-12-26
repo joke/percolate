@@ -72,7 +72,8 @@ public class ExpandStage implements Stage {
                 goals,
                 structure,
                 admission,
-                new SearchLimits(typeDepth, ctx::report));
+                new SearchLimits(typeDepth, ctx::report),
+                new NamedGoals(goals));
     }
 
     @VisibleForTesting

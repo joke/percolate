@@ -43,7 +43,8 @@ class GoalSearchSpec extends Specification {
     Shapes shapes = Mock()
     SourceReads sourceReads = Mock()
     @Subject
-    GoalSearch search = new GoalSearch([strategy], shapes, sourceReads, ctx, goals, structure, admission, limits)
+    NamedGoals namedGoals = Mock()
+    GoalSearch search = new GoalSearch([strategy], shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 
@@ -256,6 +257,46 @@ class GoalSearchSpec extends Specification {
         expect:
         supplied*.name == ['a', 'b']
         supplied*.type == [type('M'), type('N')]
+    }
+
+    def 'a named call lands with a goal for each value, and one for a result that is not the target: #assignable'() {
+        def root = search.nodeOf(key(source: type('S'), target: type('T')))
+        def call = Rule.of(Rule.Kind.CALL, 'call', 1, CODE, Premise.from(type('P'))).returning(type('R'))
+        def argument = key(target: type('P'))
+        def result = key(target: type('T'), source: type('R'))
+
+        when:
+        search.landNamed(root, FirstStrategy, call)
+
+        then:
+        1 * goals.isPassed(root.goal, call, call.premises[0]) >> false
+        1 * namedGoals.argument(root.goal, type('P')) >> argument
+        1 * ctx.isAssignable(type('R'), type('T')) >> assignable
+        rest * namedGoals.result(root.goal, type('R')) >> result
+        0 * _
+
+        expect:
+        root.rules.first().needs()*.goal == (assignable ? [argument] : [argument, result])
+
+        where:
+        assignable | rest
+        true       | 0
+        false      | 1
+    }
+
+    def 'an argument that the source is needs no goal'() {
+        def goal = key(source: type('P'))
+        def call = Rule.of(Rule.Kind.CALL, 'call', 1, CODE, Premise.from(type('P')))
+
+        when:
+        def needed = search.argument(goal, call, call.premises[0])
+
+        then:
+        1 * goals.isPassed(goal, call, call.premises[0]) >> true
+        0 * _
+
+        expect:
+        needed.empty
     }
 
     private Structure.Offer offer(final Rule rule) {

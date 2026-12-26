@@ -45,6 +45,7 @@ class GoalSearch {
     private final Structure structure;
     private final RuleAdmission admission;
     private final SearchLimits limits;
+    private final NamedGoals namedGoals;
 
     private final ConcurrentMap<GoalKey, GoalNode> table = new ConcurrentHashMap<>();
     private final Deque<GoalNode> open = new ArrayDeque<>();
@@ -175,7 +176,7 @@ class GoalSearch {
                 rule.getPremises().stream().map(premise -> new Operand(premise, argument(goal, rule, premise)));
         final var rest = rule.getResult()
                 .filter(result -> !ctx.isAssignable(result, goal.target()))
-                .map(result -> new Operand(Premise.from(result), Optional.of(nodeOf(goals.result(goal, result)))));
+                .map(result -> new Operand(Premise.from(result), Optional.of(nodeOf(namedGoals.result(goal, result)))));
         land(node, strategy, rule, concat(arguments, rest.stream()).collect(toUnmodifiableList()));
     }
 
@@ -183,7 +184,7 @@ class GoalSearch {
     @VisibleForTesting
     Optional<GoalNode> argument(final GoalKey goal, final Rule rule, final Premise premise) {
         return premise.getKind() == FROM && !goals.isPassed(goal, rule, premise)
-                ? Optional.of(nodeOf(goals.argument(goal, premise.getType())))
+                ? Optional.of(nodeOf(namedGoals.argument(goal, premise.getType())))
                 : Optional.empty();
     }
 

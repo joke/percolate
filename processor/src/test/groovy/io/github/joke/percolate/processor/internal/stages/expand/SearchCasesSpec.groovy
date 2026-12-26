@@ -53,7 +53,7 @@ class SearchCasesSpec extends Specification {
         new GoalSearch(
                 [first, second], new Shapes([first, second]), new SourceReads([first, second]), ctx, goals, structure,
                 admission,
-                new SearchLimits(new TypeDepth(Stub(Types)), report))
+                new SearchLimits(new TypeDepth(Stub(Types)), report), new NamedGoals(goals))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {

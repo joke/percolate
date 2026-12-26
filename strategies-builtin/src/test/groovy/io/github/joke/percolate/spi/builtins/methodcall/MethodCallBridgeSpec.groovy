@@ -3,6 +3,8 @@ package io.github.joke.percolate.spi.builtins.methodcall
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Answer
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MethodCandidate
@@ -356,6 +358,64 @@ class MethodCallBridgeSpec extends Specification {
 
         expect:
         key.get() == 'tenant'
+    }
+
+    def 'a goal with a named method is answered by the methods of that name, not by their result'() {
+        CallableMethods callableMethods = Mock()
+        ExecutableElement method = Mock()
+        VariableElement param = Mock()
+        TypeMirror returnType = Mock()
+        TypeMirror paramType = Mock()
+        Receiver receiver = Mock()
+        def candidate = candidateOf(method, returnType, [paramType], receiver)
+        Goal goal = Mock()
+
+        when:
+        def answers = new MethodCallBridge().rules(goal, ctx).toList()
+
+        then:
+        1 * ctx.callableMethods() >> callableMethods
+        1 * goal.using() >> Optional.of('conv')
+        1 * callableMethods.named('conv') >> Stream.of(candidate)
+        2 * method.parameters >> [param]
+        2 * method.simpleName >> nameOf('conv')
+        1 * param.simpleName >> nameOf('arg')
+        2 * param.getAnnotation(Ambient) >> null
+        1 * receiver.asExpression() >> CodeBlock.of('obj')
+        1 * ctx.typeUse(paramType, param) >> TypeUse.nonNull(paramType)
+        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
+        0 * _
+
+        expect:
+        answers*.result == [Optional.of(TypeUse.nonNull(returnType))]
+    }
+
+    def 'a name of methods with another number of mapped parameters is refused with the number'() {
+        CallableMethods callableMethods = Mock()
+        ExecutableElement method = Mock()
+        VariableElement first = Mock()
+        VariableElement second = Mock()
+        def candidate = candidateOf(method, target, [Mock(TypeMirror), Mock(TypeMirror)], Mock(Receiver))
+
+        when:
+        def answers = new MethodCallBridge().named('conv', callableMethods, ctx).toList()
+
+        then:
+        1 * callableMethods.named('conv') >> Stream.of(candidate)
+        2 * method.parameters >> [first, second]
+        2 * first.getAnnotation(Ambient) >> null
+        2 * second.getAnnotation(Ambient) >> null
+        0 * _
+
+        expect:
+        textOf(answers.first()) == 'using = "conv": the method must have exactly one mapped parameter, and \'' +
+                method + '\' has 2 parameters without @Ambient'
+    }
+
+    private static String textOf(final Answer answer) {
+        def text = null
+        answer.match({ rule -> }) { refusal -> text = refusal.text.apply(null).get() }
+        text
     }
 
     private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {

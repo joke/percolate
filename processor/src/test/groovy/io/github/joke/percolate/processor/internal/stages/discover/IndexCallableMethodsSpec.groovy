@@ -48,7 +48,7 @@ class IndexCallableMethodsSpec extends Specification {
         def found = index.producing(demanded).toList()
 
         then:
-        4 * types.isAssignable(_ as javax.lang.model.type.TypeMirror, demanded) >> { result, target -> result.toString() == 'Integer' }
+        4 * types.isAssignable({ it != null }, demanded) >> { result, target -> result.toString() == 'Integer' }
         0 * _
 
         expect:

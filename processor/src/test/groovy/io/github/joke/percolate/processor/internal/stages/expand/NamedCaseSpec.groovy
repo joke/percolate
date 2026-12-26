@@ -8,8 +8,6 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ThisReceiver
-import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -17,7 +15,6 @@ import spock.lang.Tag
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Types
 import java.util.function.Consumer
-import java.util.stream.Stream
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.resolved
@@ -73,7 +70,7 @@ class NamedCaseSpec extends Specification {
         1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
         1 * named.sourceOf(goal) >> Optional.of(type('S'))
         1 * named.closest(type('S'), [one, two]) >> [one, two]
-        2 * named.preferred([one, two]) >> [one, two]
+        1 * named.preferred([one, two]) >> [one, two]
         1 * named.ambiguity(goal, [one, two]) >> 'two of them'
         1 * named.refuse(refusals, 'two of them') >> {}
         1 * named._
@@ -91,6 +88,7 @@ class NamedCaseSpec extends Specification {
         1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
         1 * named.sourceOf(goal) >> Optional.of(type('S'))
         1 * named.closest(type('S'), [one, two]) >> []
+        1 * named.preferred([]) >> []
         1 * named.preferred([one, two]) >> [one, two]
         1 * shapes.canBeAbsent(type('S')) >> true
         1 * named.absent(goal, [one, two], [one, two], refusals) >> [two]
@@ -110,6 +108,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * picker.of([one], Rule.Kind.CALL) >> [one]
         1 * named.sourceOf(unsourced) >> Optional.empty()
+        1 * named.preferred([]) >> []
         1 * named.preferred([one]) >> [one]
         1 * named.callable(unsourced, [one], refusals) >> [one]
         1 * named._
@@ -124,7 +123,8 @@ class NamedCaseSpec extends Specification {
         def found = named.sourceOf(goal)
 
         then:
-        0 * sourcePaths._
+        1 * named._
+        0 * _
 
         expect:
         found == Optional.of(type('S'))
@@ -140,7 +140,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * sourcePaths.types(['s', 'x'], arguments, ctx) >> [type('X'), type('Y')]
-        1 * named.sourceOf(defaulted)
+        1 * named._
         0 * _
 
         expect:
@@ -155,8 +155,8 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * named.value(source) >> type('V')
-        5 * named.matching([one], { it != null }) >> []
-        1 * named.closest(source, [one])
+        5 * named.matching([one]) { it != null } >> []
+        1 * named._
         0 * _
 
         expect:
@@ -174,7 +174,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * named.value(source) >> value
-        5 * named.matching([one], { it != null }) >> { calls, takes ->
+        5 * named.matching([one]) { it != null } >> { calls, takes ->
             takes.test(type('A'))
             asked << asked.size()
             asked.size() == 5 ? [one] : []
@@ -182,7 +182,7 @@ class NamedCaseSpec extends Specification {
         2 * ctx.fits({ it in [source, value] }, type('A')) >> false
         2 * ctx.isAssignable({ it in [source, value] }, type('A')) >> false
         1 * named.mostSpecific([one]) >> [one]
-        1 * named.closest(source, [one])
+        1 * named._
         0 * _
 
         expect:
@@ -190,26 +190,26 @@ class NamedCaseSpec extends Specification {
     }
 
     def 'the value of a source that can be absent: #source'() {
-        ContainerView view = Stub()
-        view.presence >> presence
-        view.element() >> nullable('E')
+        ContainerView view = Mock()
 
         when:
         def value = named.value(nullable(source))
 
         then:
         1 * ctx.containerOf(type(source)) >> (contained ? Optional.of(view) : Optional.empty())
-        1 * named.value(nullable(source))
+        (contained ? 1 : 0) * view.presence >> presence
+        (presence ? 1 : 0) * view.element() >> nullable('E')
+        1 * named._
         0 * _
 
         expect:
         value == type(expected)
 
         where:
-        source     | contained | presence || expected
-        'S'        | false     | false    || 'S'
-        'Optional' | true      | true     || 'E'
-        'List'     | true      | false    || 'List'
+        source     | contained | presence | expected
+        'S'        | false     | false    | 'S'
+        'Optional' | true      | true     | 'E'
+        'List'     | true      | false    | 'List'
     }
 
     def 'only the methods whose parameter passes the test stay'() {
@@ -219,7 +219,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.parameter(one) >> type('A')
         1 * named.parameter(two) >> type('B')
-        1 * named.matching([one, two], { it != null })
+        1 * named._
         0 * _
 
         expect:
@@ -240,7 +240,7 @@ class NamedCaseSpec extends Specification {
         _ * named.isMoreSpecific(specific.type, general.type) >> true
         _ * named.isMoreSpecific(general.type, specific.type) >> false
         _ * named.isMoreSpecific(specific.type, specific.type) >> false
-        1 * named.mostSpecific([one, two])
+        1 * named._
         0 * _
 
         expect:
@@ -258,17 +258,17 @@ class NamedCaseSpec extends Specification {
         1 * ctx.isSameType(first, second) >> same
         asked * ctx.types() >> types
         asked * types.isSubtype(first, second) >> subtype
-        1 * named.isMoreSpecific(first, second)
+        1 * named._
         0 * _
 
         expect:
         result == expected
 
         where:
-        same  | subtype | asked || expected
-        true  | false   | 0     || false
-        false | true    | 1     || true
-        false | false   | 1     || false
+        same  | subtype | asked | expected
+        true  | false   | 0     | false
+        false | true    | 1     | true
+        false | false   | 1     | false
     }
 
     def 'a method that comes first hides a method with the same parameter type'() {
@@ -280,7 +280,7 @@ class NamedCaseSpec extends Specification {
         1 * named.precedes(two, one) >> false
         1 * named.precedes(one, two) >> true
         (0..1) * named.precedes(two, two) >> false
-        1 * named.preferred([one, two])
+        1 * named._
         0 * _
 
         expect:
@@ -299,18 +299,18 @@ class NamedCaseSpec extends Specification {
         asked * named.parameter(one) >> parameter
         asked * named.parameter(two) >> parameter
         asked * ctx.isSameType(parameter.type, parameter.type) >> same
-        1 * named.precedes(one, two)
+        1 * named._
         0 * _
 
         expect:
         precedes == expected
 
         where:
-        first | second | same  | asked || expected
-        0     | 1      | true  | 1     || true
-        0     | 1      | false | 1     || false
-        1     | 1      | true  | 0     || false
-        2     | 1      | true  | 0     || false
+        first | second | same  | asked | expected
+        0     | 1      | true  | 1     | true
+        0     | 1      | false | 1     | false
+        1     | 1      | true  | 0     | false
+        2     | 1      | true  | 0     | false
     }
 
     def 'the position of a method is that of its used type, or 0 for the mapper itself'() {
@@ -323,8 +323,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.call(one) >> own
         1 * named.call(two) >> used
-        1 * named.position(one)
-        1 * named.position(two)
+        2 * named._
         0 * _
 
         expect:
@@ -345,7 +344,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * callRules.argument(one.rule) >> Optional.of(type('A'))
-        1 * named.parameter(one)
+        1 * named._
         0 * _
 
         expect:
@@ -364,7 +363,7 @@ class NamedCaseSpec extends Specification {
         1 * shapes.canBeAbsent(type('A')) >> false
         1 * shapes.canBeAbsent(nullable('B')) >> true
         1 * named.callable(goal, [two], refusals) >> [two]
-        1 * named.absent(goal, [one, two], all, refusals)
+        1 * named._
         0 * _
 
         expect:
@@ -382,7 +381,7 @@ class NamedCaseSpec extends Specification {
         1 * named.parameter(one) >> type('A')
         1 * shapes.canBeAbsent(type('A')) >> false
         1 * picker.of(all, Rule.Kind.PRESENT) >> [present]
-        1 * named.absent(goal, [one], all, refusals)
+        1 * named._
         0 * _
 
         expect:
@@ -401,7 +400,7 @@ class NamedCaseSpec extends Specification {
         1 * named.call(one) >> candidate
         1 * named.endless(candidate) >> 'endless'
         1 * named.refuse(refusals, 'endless') >> {}
-        1 * named.callable(goal, [one, two], refusals)
+        1 * named._
         0 * _
 
         expect:
@@ -417,16 +416,16 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * named.call(one) >> call(own)
-        1 * named.isItself(calling, one)
+        1 * named._
         0 * _
 
         expect:
         itself == expected
 
         where:
-        caller || expected
-        true   || true
-        false  || false
+        caller | expected
+        true   | true
+        false  | false
     }
 
     def 'the texts name the method'() {
@@ -439,8 +438,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.call(one) >> first
         1 * named.call(two) >> call(method('also', type('R').type))
-        1 * named.endless(first)
-        1 * named.ambiguity(goal, [two, one])
+        2 * named._
         0 * _
 
         expect:
@@ -455,8 +453,8 @@ class NamedCaseSpec extends Specification {
         named.refuse(refusals, 'why')
 
         then:
-        1 * refusals.accept({ Refusal refusal -> refusal.text.apply(null) == Optional.of('why') })
-        1 * named.refuse(refusals, 'why')
+        1 * refusals.accept { Refusal refusal -> refusal.text.apply(null) == Optional.of('why') }
+        1 * named._
         0 * _
     }
 

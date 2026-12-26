@@ -231,6 +231,47 @@ class MapDirectiveReaderSpec extends Specification {
         declined
     }
 
+    def 'declinesShape rejects a using that names no method call, positioned at the using: #message'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        AnnotationValue using = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        def declined = reader.declinesShape(method, mirror, members(using), sink)
+
+        then:
+        (1.._) * using.value >> name
+        1 * sink.reject({ Subject it -> positions(it, method, mirror, using) }, message)
+        0 * _
+
+        expect:
+        declined
+
+        where:
+        name | members                                                  | message
+        ''   | { [source: Mock(AnnotationValue), using: it] }           | "@Map 'using' is empty. Name a method, or remove it"
+        'f'  | { [constant: Mock(AnnotationValue), using: it] }         | '@Map declares \'using\' = "f" and \'constant\'. A constant is not converted by a method; remove one of them'
+        'f'  | { [using: it] }                                          | '@Map \'using\' = "f" requires a \'source\''
+    }
+
+    def 'declinesShape accepts a using with a source'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        AnnotationValue using = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        def declined = reader.declinesShape(method, mirror, [source: Mock(AnnotationValue), using: using], sink)
+
+        then:
+        1 * using.value >> 'f'
+        0 * _
+
+        expect:
+        !declined
+    }
+
     def 'declinesShape accepts a well-shaped entry, rejecting nothing'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
