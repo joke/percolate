@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.model.UnsetPath;
@@ -116,7 +117,9 @@ final class SharedSignatures {
         final var parameters = method.getMethod().getParameters();
         final var declared = concat(
                         concat(
-                                sink.getBinds().stream().map(this::bindText),
+                                concat(
+                                        sink.getBinds().stream().map(this::bindText),
+                                        sink.getFills().stream().map(this::fillText)),
                                 concat(
                                         sink.getUnsets().stream().map(this::unsetText),
                                         sink.getMethods().entrySet().stream().map(this::methodText))),
@@ -139,6 +142,11 @@ final class SharedSignatures {
     @VisibleForTesting
     String bindText(final Bind bind) {
         return "bind " + bind.getTargetPath() + " " + bind.getSourcePath();
+    }
+
+    @VisibleForTesting
+    String fillText(final Fill fill) {
+        return "bindAll " + fill.getTargetPath() + " " + fill.getSourcePath();
     }
 
     @VisibleForTesting

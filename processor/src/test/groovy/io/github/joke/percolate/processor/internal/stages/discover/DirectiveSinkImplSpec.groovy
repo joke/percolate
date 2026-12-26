@@ -32,6 +32,19 @@ class DirectiveSinkImplSpec extends Specification {
         sink.binds[0].sourcePath == ['p', 'street']
     }
 
+    def 'a mapping of equal names is a fill and no bind'() {
+        when:
+        sink.bindAll(['address'], ['p', 'home'], Subjects.none())
+
+        then:
+        0 * _
+
+        expect:
+        sink.binds == []
+        sink.fills*.targetPath == [['address']]
+        sink.fills*.sourcePath == [['p', 'home']]
+    }
+
     def 'input files each input under its dotted target path, in order'() {
         def first = DirectiveInput.scalar('k', '1', Subjects.none())
         def second = DirectiveInput.scalar('k', '2', Subjects.none())
@@ -102,6 +115,7 @@ class DirectiveSinkImplSpec extends Specification {
         declaration      | declare                                                                          | expected
         'nothing'        | { }                                                                              | false
         'a binding'      | { it.bind(['a'], ['b'], Subjects.none()) }                                       | true
+        'a fill'         | { it.bindAll([], [], Subjects.none()) }                                          | true
         'an input'       | { it.input([], DirectiveInput.scalar('k', '1', Subjects.none())) }               | true
         'a named method' | { it.using([], 'convert', Subjects.none()) }                                     | true
         'an unset name'  | { it.unset(['a'], Subjects.none()) }                                             | true

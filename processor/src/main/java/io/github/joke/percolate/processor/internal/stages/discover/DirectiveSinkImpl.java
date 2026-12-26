@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.model.UnsetPath;
@@ -36,10 +37,16 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final List<UnsetPath> unsets = new ArrayList<>();
     private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
     private final List<DirectiveInput> branches = new ArrayList<>();
+    private final List<Fill> fills = new ArrayList<>();
 
     @Override
     public void bind(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
         binds.add(new Bind(List.copyOf(targetPath), List.copyOf(sourcePath), subject));
+    }
+
+    @Override
+    public void bindAll(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
+        fills.add(new Fill(List.copyOf(targetPath), List.copyOf(sourcePath), subject));
     }
 
     @Override
@@ -78,13 +85,18 @@ final class DirectiveSinkImpl implements DirectiveSink {
     // names a parameter.
     @VisibleForTesting
     boolean declaresMapping() {
-        return Stream.of(binds, inputsByTarget.keySet(), methods.keySet(), unsets, branches, rejections)
+        return Stream.of(binds, fills, inputsByTarget.keySet(), methods.keySet(), unsets, branches, rejections)
                 .anyMatch(not(Collection::isEmpty));
     }
 
     @VisibleForTesting
     List<Bind> getBinds() {
         return List.copyOf(binds);
+    }
+
+    @VisibleForTesting
+    List<Fill> getFills() {
+        return List.copyOf(fills);
     }
 
     @VisibleForTesting

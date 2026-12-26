@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.TypeUse;
@@ -55,6 +56,11 @@ public class Binding {
     @With
     List<DirectiveInput> branches;
 
+    // The mappings of equal names for the properties of this target. The resolution of names replaces them by the
+    // members that they supply, so a tree that the search uses has none.
+    @With
+    List<Fill> fills;
+
     public Binding(
             final List<DirectiveInput> options,
             final Map<String, Binding> members,
@@ -82,7 +88,7 @@ public class Binding {
             final Set<String> unset,
             final Map<String, TypeUse> selected,
             final Optional<String> using) {
-        this(options, members, sourcePath, bound, unset, selected, using, List.of());
+        this(options, members, sourcePath, bound, unset, selected, using, List.of(), List.of());
     }
 
     // Whether the target is made from more goals than one, so that there is no one source.
@@ -92,7 +98,7 @@ public class Binding {
 
     // Whether the author declared parts of the target, so that the target is built as its class says.
     public boolean isBuilt() {
-        return !declaredMembers().isEmpty() || !unset.isEmpty();
+        return !declaredMembers().isEmpty() || !unset.isEmpty() || !fills.isEmpty();
     }
 
     public Optional<Binding> member(final String name) {

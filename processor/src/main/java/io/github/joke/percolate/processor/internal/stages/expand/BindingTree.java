@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.UnsetPath;
@@ -25,14 +26,19 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
-// Builds the tree of the declared bindings of a method: a node for each target path that a binding names, and for each
-// of its parents. The first binding of a path wins; a second one is a different error.
+// Builds the tree of the declared bindings of a method: a node for each target path that a declaration names, and for
+// each of its parents. The first binding of a path wins; a second one is a different error.
 @NoArgsConstructor(onConstructor_ = @Inject)
 public class BindingTree {
 
     @VisibleForTesting
     public Binding of(final MethodDirectives directives) {
-        final var tree = node(List.of(), directives.getBinds(), directives.getUnsets(), directives.getInputsByTarget());
+        final var tree = node(
+                List.of(),
+                directives.getBinds(),
+                directives.getUnsets(),
+                directives.getFills(),
+                directives.getInputsByTarget());
         return named(tree, "", directives.getMethods()).withBranches(directives.getBranches());
     }
 
@@ -44,31 +50,41 @@ public class BindingTree {
                 .forEach((name, member) ->
                         members.put(name, named(member, path.isEmpty() ? name : path + "." + name, methods)));
         return new Binding(
-                binding.getOptions(),
-                unmodifiableMap(members),
-                binding.getSourcePath(),
-                binding.isBound(),
-                binding.getUnset(),
-                binding.getSelected(),
-                Optional.ofNullable(methods.get(path)).map(NamedMethod::getName));
+                        binding.getOptions(),
+                        unmodifiableMap(members),
+                        binding.getSourcePath(),
+                        binding.isBound(),
+                        binding.getUnset(),
+                        binding.getSelected(),
+                        Optional.ofNullable(methods.get(path)).map(NamedMethod::getName))
+                .withFills(binding.getFills());
     }
 
-    // The binding of the target at path, from the bindings and the unset paths at and below it.
+    // The binding of the target at path, from the declarations at and below it.
     @VisibleForTesting
     Binding node(
             final List<String> path,
             final List<Bind> below,
             final List<UnsetPath> unsets,
+            final List<Fill> fills,
             final Map<String, List<DirectiveInput>> inputs) {
         final var own = below.stream()
                 .filter(bind -> bind.getTargetPath().size() == path.size())
                 .findFirst();
         return new Binding(
-                inputs.getOrDefault(join(".", path), List.of()),
-                members(path, below, unsets, inputs),
-                own.map(Bind::getSourcePath).orElseGet(List::of),
-                own.isPresent(),
-                unsetAt(path, unsets));
+                        inputs.getOrDefault(join(".", path), List.of()),
+                        members(path, below, unsets, fills, inputs),
+                        own.map(Bind::getSourcePath).orElseGet(List::of),
+                        own.isPresent(),
+                        unsetAt(path, unsets))
+                .withFills(fillsAt(path, fills));
+    }
+
+    @VisibleForTesting
+    List<Fill> fillsAt(final List<String> path, final List<Fill> fills) {
+        return fills.stream()
+                .filter(fill -> fill.getTargetPath().size() == path.size())
+                .collect(toUnmodifiableList());
     }
 
     // The names that are unset directly below path.
@@ -82,12 +98,14 @@ public class BindingTree {
         return unmodifiableSet(names);
     }
 
-    // In the order of the declarations. A name exists if a binding or an unset path goes below it.
+    // In the order of the declarations. A name exists if a declaration goes below it, or if a mapping of equal names
+    // has it as its target.
     @VisibleForTesting
     Map<String, Binding> members(
             final List<String> path,
             final List<Bind> below,
             final List<UnsetPath> unsets,
+            final List<Fill> fills,
             final Map<String, List<DirectiveInput>> inputs) {
         final var binds = below.stream()
                 .filter(bind -> bind.getTargetPath().size() > path.size())
@@ -95,14 +113,19 @@ public class BindingTree {
         final var unset = unsets.stream()
                 .filter(entry -> entry.getTargetPath().size() > path.size() + 1)
                 .collect(groupingBy(entry -> entry.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
+        final var filled = fills.stream()
+                .filter(fill -> fill.getTargetPath().size() > path.size())
+                .collect(groupingBy(fill -> fill.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
         final var members = new LinkedHashMap<String, Binding>();
-        concat(binds.keySet().stream(), unset.keySet().stream())
+        Stream.of(binds.keySet(), unset.keySet(), filled.keySet())
+                .flatMap(Set::stream)
                 .forEach(name -> members.computeIfAbsent(
                         name,
                         member -> node(
                                 longer(path, member),
                                 binds.getOrDefault(member, List.of()),
                                 unset.getOrDefault(member, List.of()),
+                                filled.getOrDefault(member, List.of()),
                                 inputs)));
         return unmodifiableMap(members);
     }
