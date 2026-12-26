@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.Rule
@@ -39,6 +40,7 @@ class BranchCaseSpec extends Specification {
         def selected = branches.select(goal, [present, covered], refusals)
 
         then:
+        1 * branches.isValue(goal.binding) >> false
         1 * shapes.canBeAbsent(type('S')) >> true
         1 * picker.of([present, covered], Rule.Kind.PRESENT) >> [present]
         1 * branches._
@@ -53,6 +55,7 @@ class BranchCaseSpec extends Specification {
         def selected = branches.select(goal, [present, covered], refusals)
 
         then:
+        1 * branches.isValue(goal.binding) >> false
         1 * shapes.canBeAbsent(type('S')) >> false
         1 * branches.dispatch(goal, [present, covered], refusals) >> [covered]
         1 * branches._
@@ -63,16 +66,48 @@ class BranchCaseSpec extends Specification {
     }
 
     def 'a goal without a source is refused'() {
+        def open = key(binding: binding().withBranches([BRANCH]))
+
         when:
-        def selected = branches.select(key(binding: binding().withBranches([BRANCH])), [covered], refusals)
+        def selected = branches.select(open, [covered], refusals)
 
         then:
+        1 * branches.isValue(open.binding) >> false
         1 * branches.refuse(refusals) { it.startsWith('the branches need one source') } >> {}
         1 * branches._
         0 * _
 
         expect:
         selected == []
+    }
+
+    def 'a default or a constant for the return value is refused'() {
+        def fallback = key(binding: binding(path: [], bound: true).withBranches([BRANCH]))
+
+        when:
+        def selected = branches.select(fallback, [covered], refusals)
+
+        then:
+        1 * branches.isValue(fallback.binding) >> true
+        1 * branches.refuse(refusals) { it.contains('defaultValue or constant for the return value') } >> {}
+        1 * branches._
+        0 * _
+
+        expect:
+        selected == []
+    }
+
+    def 'a default and a constant stand for a value, and a source or parts do not: #expected'() {
+        expect:
+        branches.isValue(declared) == expected
+
+        where:
+        declared                                       | expected
+        binding(members: [(Goal.ARGUMENT): binding()]) | true
+        binding(bound: true)                           | true
+        binding(path: ['a'], bound: true)              | false
+        binding(members: [a: binding()])               | false
+        binding()                                      | false
     }
 
     def 'without a declaration for other values each rule of branches is used'() {

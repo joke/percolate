@@ -80,7 +80,7 @@ If the source type of one branch is a subtype of that of a different branch, the
 
 ### Requirement: A value without a branch needs a declaration
 
-If a value can arrive that no branch covers, the method SHALL declare what happens with it: with `@Map` or `@Unset` for the parts of the target, or with a `@Map` for the return value itself. These declarations SHALL then apply only to values without a branch. If the method has none, the compilation SHALL fail. Percolate SHALL NOT select a rule for such a value itself.
+If a value can arrive that no branch covers, the method SHALL declare what happens with it: with `@Map` or `@Unset` for the parts of the target, or with a `@Map` for the return value itself. These declarations SHALL then apply only to values without a branch. A `defaultValue` or a `constant` for the return value SHALL be an error on a method with branches. If the method has none, the compilation SHALL fail. Percolate SHALL NOT select a rule for such a value itself.
 
 #### Scenario: A concrete target
 - **WHEN** a method from `Animal` to `AnimalView` declares a branch for `Dog` and a `@Map` for each property of `AnimalView`
@@ -89,6 +89,10 @@ If a value can arrive that no branch covers, the method SHALL declare what happe
 #### Scenario: A method of the author
 - **WHEN** a method declares branches and `@Map(source = "pet", using = "unknown")`
 - **THEN** a value without a branch goes to `unknown`
+
+#### Scenario: A default or a constant for the return value
+- **WHEN** a method declares branches and `defaultValue` or `constant` for its return value
+- **THEN** the compilation fails, and the error says that they cannot be used with `@MapSubtype`
 
 #### Scenario: Nothing is declared
 - **WHEN** `PetDto` is an interface that is not sealed, and the method declares only branches
