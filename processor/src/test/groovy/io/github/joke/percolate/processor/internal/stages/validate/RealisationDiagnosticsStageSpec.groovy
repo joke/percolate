@@ -12,6 +12,7 @@ import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.ResolveCtx
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Name
 import javax.lang.model.type.TypeMirror
 import spock.lang.Specification
 import spock.lang.Subject
@@ -213,6 +214,42 @@ class RealisationDiagnosticsStageSpec extends Specification {
         [PRIVATE] as Set     | 'is private'
         [STATIC] as Set      | 'is static'
         [] as Set            | 'is not visible to the generated class'
+    }
+
+    def 'a missing conversion names the first unusable method that would give it: #found'() {
+        MapperContext context = Mock()
+        ResolveCtx resolveCtx = Mock()
+        ResolvedMethod other = Mock()
+        ResolvedMethod hidden = Mock()
+        ExecutableElement element = Mock()
+        Name name = Mock()
+        def source = type('A')
+        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
+        RealisationDiagnosticsStage subject = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+
+        when:
+        def text = subject.unusable(context, miss)
+
+        then:
+        1 * context.unusableMethods >> [other, hidden]
+        (1.._) * context.resolveCtx >> resolveCtx
+        1 * subject.converts(other, source, miss.goal.goal.target, resolveCtx) >> false
+        1 * subject.converts(hidden, source, miss.goal.goal.target, resolveCtx) >> found
+        asked * subject.whyUnusable(hidden) >> 'is private'
+        asked * hidden.method >> element
+        asked * hidden.parameterTypes >> []
+        asked * element.simpleName >> name
+        asked * name.toString() >> 'conv'
+        1 * subject._
+        0 * _
+
+        expect:
+        text == expected
+
+        where:
+        found | asked | expected
+        true  | 1     | ". The method 'conv()' is private, so percolate does not call it"
+        false | 0     | ''
     }
 
     def 'a method converts if it takes the source and gives the target: #takes, #gives'() {
