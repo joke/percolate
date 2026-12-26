@@ -57,7 +57,34 @@ class MemberReader {
     // The members of the class that wanted accepts, without those of java.lang.Object.
     @VisibleForTesting
     Stream<Member> members(final TypeUse use, final TypeElement type, final Predicate<Element> wanted) {
-        return read(use, type, elements.getAllMembers(type).stream().filter(wanted));
+        return read(
+                use,
+                type,
+                elements.getAllMembers(type).stream().filter(member -> !isHidden(member, type) && wanted.test(member)));
+    }
+
+    // Java reads the field of the class that is nearest to type, so a field of a superclass with the same name cannot
+    // be
+    // read through type, whatever the access or the static modifier of the nearer one. getAllMembers lists both.
+    @VisibleForTesting
+    boolean isHidden(final Element member, final TypeElement type) {
+        return member.getKind() == FIELD && isDeclaredBelow(member, type);
+    }
+
+    @VisibleForTesting
+    boolean isDeclaredBelow(final Element field, final TypeElement type) {
+        return !type.equals(field.getEnclosingElement())
+                && (declaresField(type, field)
+                        || superclassOf(type)
+                                .filter(parent -> isDeclaredBelow(field, parent))
+                                .isPresent());
+    }
+
+    @VisibleForTesting
+    boolean declaresField(final TypeElement type, final Element field) {
+        return type.getEnclosedElements().stream()
+                .anyMatch(member ->
+                        member.getKind() == FIELD && member.getSimpleName().equals(field.getSimpleName()));
     }
 
     // As members, and the private fields of the superclasses, which Java does not count as members.
@@ -85,21 +112,8 @@ class MemberReader {
 
     @VisibleForTesting
     Stream<Member> read(final TypeUse use, final TypeElement type, final Stream<? extends Element> found) {
-        final var site = siteOf(use);
         return found.filter(member -> kindOf(member).isPresent() && !isOfObject(member))
-                .map(member -> member(use, type, site, member));
-    }
-
-    // A wildcard is captured, so that the compiler can tell what the value of a type variable is.
-    @VisibleForTesting
-    DeclaredType siteOf(final TypeUse use) {
-        final var declared = (DeclaredType) use.getType();
-        return (DeclaredType) (hasWildcard(use) ? types.capture(declared) : declared);
-    }
-
-    @VisibleForTesting
-    boolean hasWildcard(final TypeUse use) {
-        return use.getArguments().stream().anyMatch(argument -> argument.getType() instanceof WildcardType);
+                .map(member -> member(use, type, member));
     }
 
     @VisibleForTesting
@@ -116,9 +130,10 @@ class MemberReader {
     }
 
     @VisibleForTesting
-    Member member(final TypeUse use, final TypeElement type, final DeclaredType site, final Element member) {
+    Member member(final TypeUse use, final TypeElement type, final Element member) {
         final var declaring = (TypeElement) requireNonNull(member.getEnclosingElement());
-        final var arguments = argumentsOf(use, declaring);
+        final var site = siteOf(use);
+        final var arguments = argumentsOf(captured(use, site), declaring);
         final var signature = types.asMemberOf(site, member);
         final var kind = kindOf(member).orElseThrow();
         return new Member(
@@ -126,34 +141,68 @@ class MemberReader {
                 member.getSimpleName().toString(),
                 typeOf(use, member, signature, arguments),
                 parameters(use, member, signature, arguments),
+                typeVariables(member),
                 member.getModifiers(),
                 !declaring.equals(type),
                 member);
     }
 
-    // The type argument for each type variable of the class that declares a member. A wildcard with an upper bound
-    // gives its bound, which is what a read gives. Each other wildcard is left to the captured type.
+    @VisibleForTesting
+    List<TypeMirror> typeVariables(final Element member) {
+        return member instanceof ExecutableElement
+                ? ((ExecutableElement) member)
+                        .getTypeParameters().stream().map(Element::asType).collect(toUnmodifiableList())
+                : List.of();
+    }
+
+    // A type with wildcards has its members only when it is captured.
+    @VisibleForTesting
+    DeclaredType siteOf(final TypeUse use) {
+        final var declared = (DeclaredType) use.getType();
+        return (DeclaredType) (hasWildcard(use) ? types.capture(declared) : declared);
+    }
+
+    @VisibleForTesting
+    boolean hasWildcard(final TypeUse use) {
+        return use.getArguments().stream().anyMatch(argument -> argument.getType() instanceof WildcardType);
+    }
+
+    // The use of the captured type: each wildcard is replaced by its captured type, as javac sees the value. Its
+    // nullness is that of an upper bound. The description must not name the bound itself, because a List of the
+    // captured
+    // type is no List of the bound.
+    @VisibleForTesting
+    TypeUse captured(final TypeUse use, final DeclaredType site) {
+        if (!hasWildcard(use)) {
+            return use;
+        }
+        final var arguments = range(0, use.getArguments().size())
+                .mapToObj(index ->
+                        captured(use.argument(index), site.getTypeArguments().get(index)))
+                .collect(toUnmodifiableList());
+        return new TypeUse(site, use.getNullness(), arguments);
+    }
+
+    @VisibleForTesting
+    TypeUse captured(final TypeUse argument, final TypeMirror captured) {
+        final var type = argument.getType();
+        if (!(type instanceof WildcardType)) {
+            return argument;
+        }
+        final var nullness = ((WildcardType) type).getExtendsBound() == null
+                ? argument.getNullness()
+                : argument.argument(0).getNullness();
+        return new TypeUse(captured, nullness, List.of());
+    }
+
+    // The type argument for each type variable of the class that declares a member. A raw type has none.
     @VisibleForTesting
     Map<Element, TypeUse> argumentsOf(final TypeUse use, final TypeElement declaring) {
         final var described = supertypes.asSuper(use, declaring).orElse(use);
         final var parameters = declaring.getTypeParameters();
         return range(0, Math.min(parameters.size(), described.getArguments().size()))
                 .boxed()
-                .flatMap(index -> bounded(described.argument(index))
-                        .map(argument -> Map.entry((Element) parameters.get(index), argument))
-                        .stream())
-                .collect(toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-    }
-
-    @VisibleForTesting
-    Optional<TypeUse> bounded(final TypeUse argument) {
-        final var type = argument.getType();
-        if (!(type instanceof WildcardType)) {
-            return Optional.of(argument);
-        }
-        return ((WildcardType) type).getExtendsBound() == null
-                ? Optional.empty()
-                : argument.getArguments().stream().findFirst();
+                .collect(toUnmodifiableMap(parameters::get, described::argument));
     }
 
     @VisibleForTesting
@@ -209,7 +258,7 @@ class MemberReader {
         return hasWildcard(use) && result.getType().getKind() == TYPEVAR ? upperBound(result, scope) : result;
     }
 
-    // A captured type variable has no name that code can write, so the value has the type of its bound.
+    // A captured type variable has no name that code can write, so a value of it has the type of its bound.
     @VisibleForTesting
     TypeUse upperBound(final TypeUse captured, final Element scope) {
         final var bound = ((TypeVariable) captured.getType()).getUpperBound();
