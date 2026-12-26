@@ -438,4 +438,27 @@ class ProcessorModuleSpec extends Specification {
                 .raw([:])
                 .build()
     }
+
+    def 'the component builds the whole pipeline from the environment'() {
+        ProcessingEnvironment environment = Mock()
+        Elements elements = Mock()
+        Types types = Mock()
+        Messager messager = Mock()
+        Filer filer = Mock()
+
+        when:
+        def step = DaggerProcessorComponent.factory().create(new ProcessorModule(environment)).mapperStep()
+
+        then:
+        _ * environment.getOptions() >> [:]
+        _ * environment.getSourceVersion() >> SourceVersion.RELEASE_11
+        _ * environment.getElementUtils() >> elements
+        _ * environment.getTypeUtils() >> types
+        _ * environment.getMessager() >> messager
+        _ * environment.getFiler() >> filer
+        0 * _
+
+        expect:
+        step.annotations() == ['io.github.joke.percolate.Mapper'] as Set
+    }
 }
