@@ -27,6 +27,9 @@ class DeclarationMatrixSpec extends Specification {
                     'public String toString() { return "" + names; } }',
             'public enum Kind { ONE }',
             'public enum Other { ONE }',
+            'public class Moment { public java.time.OffsetDateTime getAt() { return java.time.OffsetDateTime.parse("1970-01-01T00:00Z"); } }',
+            'public class Day { final java.time.LocalDate day; public Day(java.time.LocalDate day) { this.day = day; } ' +
+                    'public String toString() { return "" + day; } }',
     ]
 
     def 'the declarations of #method with #argument give #expected#difference'() {
@@ -48,6 +51,8 @@ class DeclarationMatrixSpec extends Specification {
         '@Map(target = "names", source = "a.labels") Names map(Basket a);'                                   | 'new Basket()'            || '[fruit]' | null
         '@Map(target = "name", constant = "7") Item map(Point a);'                                          | 'new Point(1, 2)'         || '7'       | null
         '@MapEnum(source = "ONE", target = "ONE") Other map(Kind a);'                                       | 'Kind.ONE'                || 'ONE'     | null
+
+        '@Map(target = "day", source = "a.at", format = "dd.MM.yy") Day map(Moment a);'                      | 'new Moment()'            || REFUSED   | '2070-01-01'
 
         difference = today ? ", today ${today}" : ''
     }

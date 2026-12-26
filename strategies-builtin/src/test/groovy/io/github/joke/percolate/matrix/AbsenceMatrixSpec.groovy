@@ -59,14 +59,25 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<List<A>>>' | '@Nullable List<List<C>>' | 'Optional.empty()'                                                     || 'null'                           | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.of(List.of(List.of(new A(1)), List.of(new A(2), new A(3))))' || 'Optional[[[C1], [C2, C3]]]'     | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.empty()'                                                     || 'Optional.empty'                 | null
-        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || '[C1]'                           | null
-        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || '[]'                             | null
+        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                          | '[C1]'
+        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                          | '[]'
         'List<@Nullable A>'       | 'List<C>'                 | 'Arrays.asList(new A(1), null)'                                        || REFUSED                          | null
         'List<@Nullable A>'       | 'List<@Nullable C>'       | 'Arrays.asList(new A(1), null)'                                        || '[C1, null]'                     | null
         'List<@Nullable A>'       | 'List<Optional<C>>'       | 'Arrays.asList(new A(1), null)'                                        || '[Optional[C1], Optional.empty]' | null
         'List<Optional<A>>'       | 'List<@Nullable C>'       | 'List.of(Optional.of(new A(1)), Optional.empty())'                     || '[C1, null]'                     | null
         'List<@Nullable List<A>>' | 'List<List<C>>'           | 'Arrays.asList(List.of(new A(1)), null)'                               || REFUSED                          | null
         'List<@Nullable List<A>>' | 'List<@Nullable List<C>>' | 'Arrays.asList(List.of(new A(1)), null)'                               || '[[C1], null]'                   | null
+        'Optional<Optional<A>>'   | 'C'                       | 'Optional.of(Optional.of(new A(1)))'                                   || REFUSED                          | null
+        'Optional<Optional<A>>'   | 'Optional<C>'             | 'Optional.of(Optional.of(new A(1)))'                                   || 'Optional[C1]'                   | null
+        'Optional<Optional<A>>'   | 'Optional<C>'             | 'Optional.of(Optional.empty())'                                        || 'Optional.empty'                 | null
+        'Optional<Optional<A>>'   | 'Optional<Optional<C>>'   | 'Optional.of(Optional.empty())'                                        || 'Optional[Optional.empty]'       | null
+        'Optional<Optional<A>>'   | '@Nullable C'             | 'Optional.of(Optional.of(new A(1)))'                                   || 'C1'                             | null
+        '@Nullable Optional<A>'   | 'C'                       | 'Optional.of(new A(1))'                                                || REFUSED                          | null
+        '@Nullable Optional<A>'   | 'Optional<C>'             | 'Optional.of(new A(1))'                                                || 'Optional[C1]'                   | null
+        '@Nullable Optional<A>'   | 'Optional<C>'             | 'null'                                                                 || 'Optional.empty'                 | null
+        '@Nullable Optional<A>'   | 'Optional<C>'             | 'Optional.empty()'                                                     || 'Optional.empty'                 | null
+        '@Nullable Optional<A>'   | '@Nullable C'             | 'Optional.of(new A(1))'                                                || 'C1'                             | null
+        '@Nullable Optional<A>'   | '@Nullable C'             | 'null'                                                                 || 'null'                           | null
 
         difference = today ? ", today ${today}" : ''
     }
@@ -93,8 +104,8 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<List<A>>>' | '@Nullable List<List<C>>' | 'Optional.empty()'                                                     || 'null'                       | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.of(List.of(List.of(new A(1)), List.of(new A(2), new A(3))))' || 'Optional[[[C1], [C2, C3]]]' | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.empty()'                                                     || 'Optional.empty'             | null
-        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || '[C1]'                       | null
-        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || '[]'                         | null
+        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                      | '[C1]'
+        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                      | '[]'
 
         difference = today ? ", today ${today}" : ''
     }

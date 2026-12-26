@@ -13,6 +13,9 @@ import java.util.stream.BaseStream
  * <p>Each declaration is one top-level type in the package {@code m}. The first declaration is the mapper. The runner
  * adds the imports and marks the package {@code @NullMarked}, so a declaration never names the generated class.
  *
+ * <p>A reactive value is written by what it emits: a {@code Flux} as a list, a {@code Mono} as {@code Mono[…]} or
+ * {@code Mono.empty}.
+ *
  * <p>The outcome is the text of the returned value, {@code throws <exception>}, {@link #REFUSED},
  * {@link #INVALID_CODE} or {@link #CRASH}. An error in the declarations or in the arguments is not an outcome: the
  * runner throws an {@link IllegalArgumentException} with the text of javac.
@@ -88,6 +91,9 @@ class MapperRunner {
             text(accessible(target).invoke(constructor.newInstance(), values))
         } catch (java.lang.reflect.InvocationTargetException e) {
             "throws ${e.cause.class.simpleName}"
+        } catch (RuntimeException e) {
+            // A reactive value fails only when it is read.
+            "throws ${e.class.simpleName}"
         }
     }
 
@@ -95,6 +101,14 @@ class MapperRunner {
     String text(Object value) {
         if (value != null && value.class.array) {
             return text((0..<java.lang.reflect.Array.getLength(value)).collect { java.lang.reflect.Array.get(value, it) })
+        }
+        // The reactive types are recognised by their methods, so that the runner needs no dependency on their library.
+        if (value != null && value.metaClass.respondsTo(value, 'blockOptional')) {
+            def content = value.blockOptional()
+            return content.present ? "Mono[${text(content.get())}]" : 'Mono.empty'
+        }
+        if (value != null && value.metaClass.respondsTo(value, 'collectList')) {
+            return text(value.collectList().block())
         }
         switch (value) {
             case BaseStream:
