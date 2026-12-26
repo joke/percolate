@@ -308,6 +308,32 @@ class StructureSpec extends Specification {
         !allowed
     }
 
+    def 'the text of a generated call is left out for #source into #target: #said'() {
+        def goal = key(source: type(source), target: type(target))
+        def candidate = io.github.joke.percolate.processor.test.Graphs.call(
+                io.github.joke.percolate.processor.test.FakeElements.method('m', null))
+        def rule = offer(Rule.Kind.CALL).rule.calling(candidate)
+
+        when:
+        def result = structure.isSaidForSequences(goal, rule)
+
+        then:
+        1 * callRules.isGenerated(candidate) >> generated
+        _ * ctx.viewOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
+        _ * ctx.containerOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
+        0 * _
+
+        expect:
+        result == said
+
+        where:
+        source    | target    | generated | said
+        'List<A>' | 'List<B>' | true      | true
+        'List<A>' | 'List<B>' | false     | false
+        'A'       | 'List<B>' | true      | false
+        'List<A>' | 'B'       | true      | false
+    }
+
     def 'inside of a chain, #kind is allowed: #expected'() {
         def goal = key(chain: chain)
         def candidate = io.github.joke.percolate.processor.test.Graphs.call(

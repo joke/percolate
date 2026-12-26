@@ -78,8 +78,16 @@ class Structure {
     @VisibleForTesting
     boolean isEndless(final GoalKey goal, final Rule rule, final Consumer<Refusal> refuse) {
         final var endless = callRules.refusalOf(goal, rule);
-        endless.ifPresent(refuse);
+        endless.filter(refusal -> !isSaidForSequences(goal, rule)).ifPresent(refuse);
         return endless.isPresent();
+    }
+
+    // Two sequences have a reason of their own (case 6), and the text of the call would say the same a second time.
+    @VisibleForTesting
+    boolean isSaidForSequences(final GoalKey goal, final Rule rule) {
+        return rule.getCall().filter(callRules::isGenerated).isPresent()
+                && goal.source().filter(shapes::isSequence).isPresent()
+                && shapes.isSequenceItself(goal.target());
     }
 
     @VisibleForTesting
