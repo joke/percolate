@@ -18,6 +18,15 @@ The SPI SHALL have two explicit kinds of container. A sequence SHALL state how i
 - **WHEN** `Maybe` is on the processor path, and a mapper maps `List<@Nullable Integer>` to `List<Long>`
 - **THEN** the compilation fails as without `Maybe`
 
+### Requirement: Built-in containers use the public kinds
+
+The built-in `List`, `Set`, array and `Stream` containers SHALL be sequences, and the built-in `Optional` container SHALL be a presence type. They SHALL use only the SPI that a developer uses, and they SHALL be discovered in the same way.
+
+#### Scenario: The same service
+- **WHEN** the containers are loaded through `ServiceLoader`
+- **THEN** the built-in containers and the containers of a developer are in one list
+
+
 ## REMOVED Requirements
 
 ### Requirement: Container-codegen handle family
@@ -27,3 +36,7 @@ The SPI SHALL have two explicit kinds of container. A sequence SHALL state how i
 ### Requirement: A single Container base; kind is emergent
 **Reason**: A presence type could be opened as a sequence and lose empty elements.
 **Migration**: See "A container is a sequence or a presence type".
+
+### Requirement: Built-in containers are the first customers of the SPI
+**Reason**: The base class `Container` does not exist.
+**Migration**: See "Built-in containers use the public kinds".

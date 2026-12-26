@@ -85,7 +85,7 @@ Only the `reactor-blocking` module SHALL map a `Flux` to a sequence of the JDK, 
 **Reason**: A container states its kind, and an empty `Mono` does not become an empty `Flux`.
 **Migration**: See "Flux is a sequence and Mono is a presence type". Write a method with `mono.flux()`.
 
-### Requirement: kind-equals-intermediate composition for Flux
+### Requirement: Flux is its own intermediate
 **Reason**: There is no projection that could form a loop.
 **Migration**: See "Flux is a sequence and Mono is a presence type".
 
@@ -93,6 +93,22 @@ Only the `reactor-blocking` module SHALL map a `Flux` to a sequence of the JDK, 
 **Reason**: A `null` value is refused for a non-null `Flux`.
 **Migration**: See "A value enters a reactive type without a blocking call".
 
-### Requirement: Opt-in blocking module ships (upward async-to-sync crossings)
+### Requirement: The opt-in blocking module provides the upward crossings
 **Reason**: `SourceProjection` does not exist, and a `Flux` is not reduced to one value.
 **Migration**: See "An additional module permits blocking calls".
+
+## MODIFIED Requirements
+
+### Requirement: Boundary-direction rule — upward crossings are never auto-invented
+
+With only the `reactor` module on the annotation-processor classpath, the engine SHALL NOT auto-generate any async-to-sync (blocking) crossing of the JDK/reactive paradigm boundary. A demand that requires extracting a synchronous value from a reactive source SHALL be a compile error, never silently satisfied with `.block()`, `collectList().block()`, or `toStream()`.
+
+#### Scenario: Mono field to scalar field reports no producer (negative)
+
+- **WHEN** a `Mono<DTO>` field is mapped to a plain `DAO` field and only the `reactor` module is present
+- **THEN** the compilation fails, and the generated output contains no `.block()`
+
+#### Scenario: Flux field to synchronous collection field reports no producer (negative)
+
+- **WHEN** a `Flux<DTO>` field is mapped to a `List<DAO>` field and only the `reactor` module is present
+- **THEN** the compilation fails, and the generated output contains no `collectList().block()` or `toStream()`
