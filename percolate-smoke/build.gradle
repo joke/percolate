@@ -7,6 +7,9 @@ plugins {
 dependencies {
     annotationProcessor platform(project(':dependencies'))
     annotationProcessor project(':percolate')
+    // The reactive modules are not part of the starter; a consumer adds them beside it.
+    annotationProcessor project(':reactor')
+    annotationProcessor project(':reactor-blocking')
     annotationProcessor 'io.github.joke.jspecify:processor'
 
     testAnnotationProcessor platform(project(':dependencies'))
@@ -15,8 +18,11 @@ dependencies {
     compileOnly platform(project(':dependencies'))
     compileOnly project(':annotations')
     compileOnly 'org.jspecify:jspecify'
+    // A peer dependency of the reactive modules, as in a consumer's own build.
+    compileOnly 'io.projectreactor:reactor-core'
 
     testImplementation platform(project(':dependencies'))
+    testImplementation 'io.projectreactor:reactor-core'
     testImplementation 'org.spockframework:spock-core'
     testImplementation 'org.apache.groovy:groovy'
 
