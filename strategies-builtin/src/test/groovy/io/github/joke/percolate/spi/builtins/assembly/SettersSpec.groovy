@@ -11,6 +11,7 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+import java.lang.reflect.InvocationTargetException
 import java.util.stream.Stream
 
 /** The methods that put one property each into an object. */
@@ -30,9 +31,15 @@ class SettersSpec extends Specification {
 
         then:
         1 * ctx.membersOf(type) >> Stream.of(first, second, other)
-        3 * ctx.isMethod(_ as ExecutableElement) >> true
-        3 * ctx.isPrivate(_ as ExecutableElement) >> false
-        3 * ctx.isStatic(_ as ExecutableElement) >> false
+        1 * ctx.isMethod(first) >> true
+        1 * ctx.isMethod(second) >> true
+        1 * ctx.isMethod(other) >> true
+        1 * ctx.isPrivate(first) >> false
+        1 * ctx.isPrivate(second) >> false
+        1 * ctx.isPrivate(other) >> false
+        1 * ctx.isStatic(first) >> false
+        1 * ctx.isStatic(second) >> false
+        1 * ctx.isStatic(other) >> false
         0 * _
 
         expect:
@@ -40,25 +47,21 @@ class SettersSpec extends Specification {
     }
 
     def 'a method with one parameter counts: method #method, private #hidden, static #shared, parameters #count'() {
-        ExecutableElement member = Stub {
-            getParameters() >> (0..<count).collect { Mock(VariableElement) }
-        }
-        ResolveCtx answers = Stub {
-            isMethod(member) >> method
-            isPrivate(member) >> hidden
-            isStatic(member) >> shared
-        }
+        def parameters = (0..<count).collect { Mock(VariableElement) }
+        def member = [getParameters: { parameters }] as ExecutableElement
+        def answers = [isMethod: { found -> method }, isPrivate: { found -> hidden }, isStatic: { found -> shared }]
+                as ResolveCtx
 
         expect:
         Setters.oneArgument(member, answers).toList().size() == result
 
         where:
-        method   | hidden | shared | count || result
-        true     | false  | false  | 1     || 1
-        false    | false  | false  | 1     || 0
-        true     | true   | false  | 1     || 0
-        true     | false  | true   | 1     || 0
-        true     | false  | false  | 2     || 0
+        method   | hidden | shared | count | result
+        true     | false  | false  | 1     | 1
+        false    | false  | false  | 1     | 0
+        true     | true   | false  | 1     | 0
+        true     | false  | true   | 1     | 0
+        true     | false  | false  | 2     | 0
     }
 
     def 'the property of #name with the prefix "#prefix" is #property'() {
@@ -66,20 +69,20 @@ class SettersSpec extends Specification {
         Setters.property(name, prefix) == Optional.ofNullable(property)
 
         where:
-        name       | prefix || property
-        'name'     | ''     || 'name'
-        'setName'  | 'set'  || 'name'
-        'setURL'   | 'set'  || 'URL'
-        'setX'     | 'set'  || 'x'
-        'set'      | 'set'  || null
-        'settle'   | 'set'  || null
-        'getName'  | 'set'  || null
+        name       | prefix | property
+        'name'     | ''     | 'name'
+        'setName'  | 'set'  | 'name'
+        'setURL'   | 'set'  | 'URL'
+        'setX'     | 'set'  | 'x'
+        'set'      | 'set'  | null
+        'settle'   | 'set'  | null
+        'getName'  | 'set'  | null
     }
 
     def 'a property is optional and has the type of the parameter'() {
         VariableElement parameter = Mock()
         TypeMirror type = Mock()
-        ExecutableElement setter = Stub { getParameters() >> [parameter] }
+        def setter = [getParameters: { [parameter] }] as ExecutableElement
 
         when:
         def property = Setters.propertyOf('name', setter, ctx)
@@ -93,11 +96,25 @@ class SettersSpec extends Specification {
         property == Property.optional('name', TypeUse.nonNull(type))
     }
 
+    // No production code calls the constructor: the holder is a namespace.
+    def 'the holder cannot be constructed'() {
+        def constructor = Setters.declaredConstructors.first()
+        constructor.accessible = true
+
+        when:
+        constructor.newInstance()
+
+        then:
+        def error = thrown(InvocationTargetException)
+        0 * _
+
+        expect:
+        error.cause instanceof UnsupportedOperationException
+    }
+
     private ExecutableElement setter(final String name) {
         def simpleName = [toString: { name }] as Name
-        Stub(ExecutableElement) {
-            getSimpleName() >> simpleName
-            getParameters() >> [Stub(VariableElement)]
-        }
+        def parameters = [Mock(VariableElement)]
+        [getSimpleName: { simpleName }, getParameters: { parameters }] as ExecutableElement
     }
 }

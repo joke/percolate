@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
@@ -59,13 +58,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.report(context, subject)
 
         then:
-        1 * context.report(mapping, {
+        1 * context.report(mapping) {
             verifyAll(it) {
                 message == ('the source of the return value of map(A) is not declared. Name one of its parameters'
                         + ' (a, b), for example with @Map(source = "a")')
                 position != Subjects.none()
             }
-        })
+        }
         0 * _
     }
 
@@ -91,9 +90,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         then:
         1 * context.methodDirectives >> null
-        1 * context.report(mapping, {
+        1 * context.report(mapping) {
             it.message == "map(A): no conversion from B to C for the target 'x'. Add a method such as 'C convert(B source)'"
-        })
+        }
         0 * _
     }
 
@@ -109,8 +108,8 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         then:
         2 * context.methodDirectives >> null
-        1 * context.report(mapping, { it.message == 'map(A): real' })
-        1 * context.report(mapping, { it.message == 'map(A): other' })
+        1 * context.report(mapping) { it.message == 'map(A): real' }
+        1 * context.report(mapping) { it.message == 'map(A): other' }
         0 * _
     }
 
@@ -126,7 +125,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         then:
         1 * context.methodDirectives >> null
-        1 * context.report(mapping, { it.message == 'at the miss in map(A)' })
+        1 * context.report(mapping) { it.message == 'at the miss in map(A)' }
         0 * _
     }
 

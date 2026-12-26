@@ -1,0 +1,153 @@
+package io.github.joke.percolate.processor.internal.stages.resolve
+
+import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
+import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory
+import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.processor.model.MethodTree
+import io.github.joke.percolate.processor.model.ScopeInputOverride
+import io.github.joke.percolate.processor.model.UnsetPath
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.spi.Visibility
+import spock.lang.Specification
+import spock.lang.Tag
+
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.FakeElements.param
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
+import static io.github.joke.percolate.processor.test.Graphs.binding
+import static io.github.joke.percolate.processor.test.Graphs.input
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/** All names of each method are resolved before the search. */
+@Tag('unit')
+class ResolveNamesStageSpec extends Specification {
+
+    ResolveCtxFactory factory = Mock()
+    BindingTree bindingTree = Mock()
+    SourcePathCheck sourcePaths = Mock()
+    TargetCheck targets = Mock()
+    ResolveCtx resolveCtx = Mock()
+    MapperContext context = Mock()
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets)
+
+    def parameter = param('person', type('Person').type)
+    def mapping = method('map', type('T').type, parameter)
+
+    MethodDirectives directives(final Map values = [:]) {
+        new MethodDirectives(resolved(mapping), values.binds ?: [], [:], values.overrides ?: [], values.unsets ?: [])
+    }
+
+    def 'nothing is resolved without directives'() {
+        when:
+        stage.run(context)
+
+        then:
+        1 * context.methodDirectives >> null
+        0 * _
+    }
+
+    def 'the context gets the ResolveCtx and the tree of each method without an error'() {
+        def good = directives()
+        def bad = directives()
+        def tree = new MethodTree(resolved(mapping), binding(), inputs())
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets])
+
+        when:
+        spied.run(context)
+
+        then:
+        1 * context.methodDirectives >> [good, bad]
+        1 * factory.of(context) >> resolveCtx
+        1 * context.setResolveCtx(resolveCtx)
+        1 * spied.resolve(context, good, resolveCtx) >> Optional.of(tree)
+        1 * spied.resolve(context, bad, resolveCtx) >> Optional.empty()
+        1 * context.setTrees([tree])
+        1 * spied._
+        0 * _
+    }
+
+    def 'a method with a correct declaration gets its tree'() {
+        def published = inputs(input('person', type('Person')))
+        def declared = directives(binds: [new Bind(['a'], ['person'], Stub(Subject))])
+        def tree = binding(members: [a: binding(bound: true)])
+        def checked = binding(members: [b: binding(bound: true)])
+
+        when:
+        def result = stage.resolve(context, declared, resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * sourcePaths.check(declared.binds[0], published, resolveCtx) >> Optional.empty()
+        1 * bindingTree.of(declared) >> tree
+        2 * context.isBroken(mapping) >> false
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * targets.check({ it.ctx.is(resolveCtx) }, tree, type('T'), []) >> checked
+        0 * _
+
+        expect:
+        result.get().binding.is(checked)
+        result.get().inputs.all*.name == ['person']
+    }
+
+    def 'each error is reported with the signature, and the method gets no tree'() {
+        def published = inputs(input('person', type('Person')))
+        def declared = directives(binds: [new Bind(['a'], ['nope'], Stub(Subject))])
+        def error = new NameError(Stub(Subject), 'wrong')
+
+        when:
+        def result = stage.resolve(context, declared, resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * sourcePaths.check(declared.binds[0], published, resolveCtx) >> Optional.of(error)
+        1 * bindingTree.of(declared) >> binding()
+        2 * context.isBroken(mapping) >>> [true, true]
+        1 * context.report(mapping) {
+            verifyAll(it) {
+                position.is(error.subject)
+                message == 'map(Person): wrong'
+                !permanent
+            }
+        }
+        0 * _
+
+        expect:
+        result.empty
+    }
+
+    def 'the first declaration of each target is its place'() {
+        Subject first = Stub()
+        Subject second = Stub()
+        Subject unset = Stub()
+
+        expect:
+        stage.subjectsOf(directives(
+                binds: [new Bind(['a', 'b'], [], first), new Bind(['a', 'b'], [], second)],
+                unsets: [new UnsetPath(['c'], unset), new UnsetPath(['a', 'b'], unset)])) == ['a.b': first, c: unset]
+    }
+
+    def 'an input has its published name, and is ambient if it is inherited'() {
+        def declared = directives(overrides: [new ScopeInputOverride(parameter, 'who', visibility)])
+
+        when:
+        def input = stage.inputOf(declared, parameter, 0, resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        0 * _
+
+        expect:
+        input.parameter == 'person'
+        input.name == 'who'
+        input.ambient == ambient
+
+        where:
+        visibility           || ambient
+        Visibility.INHERITED | true
+        Visibility.LOCAL     | false
+    }
+}

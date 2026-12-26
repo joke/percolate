@@ -34,10 +34,8 @@ class MapperStepSpec extends Specification {
     Elements elements = Mock()
     HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
     GraphDumpWriter graphDumpWriter = Mock()
-    Locations locations = Mock()
     @Subject
-    MapperStep step =
-            new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations)
+    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -60,12 +58,11 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         expect:
         deferred == [] as Set
-        step.deferred.keySet() == [PERSON_MAPPER_FQN] as Set
+        step.deferred == [PERSON_MAPPER_FQN] as Set
     }
 
     def 'process consumes and flushes a mapper carrying a permanent error, without deferring it'() {
@@ -134,39 +131,35 @@ class MapperStepSpec extends Specification {
         deferred == [] as Set
     }
 
-    def 'flushDeferredDiagnostics re-resolves each deferred location by name and flushes its retained messages'() {
+    def 'flushDeferredDiagnostics runs each deferred mapper again and flushes what it records then'() {
         def mapper = mapperType()
         def fqn = mapper.qualifiedName.toString()
         def ctx = new MapperContext(mapper)
         ctx.report(Diagnostic.error(Subjects.none(), 'no plan A'))
-        ctx.report(Diagnostic.error(Subjects.none(), 'no plan B'))
         TypeElement relocated = FakeElements.simpleElement('test.Person')
-        def emitted = []
+        def again = new MapperContext(relocated)
+        again.report(Diagnostic.error(Subjects.none(), 'no plan B'))
 
         when:
         step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
 
         then:
         1 * pipeline.process(mapper) >> ctx
-        (ctx.diagnostics.size()) * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
         step.flushDeferredDiagnostics()
+        step.flushDeferredDiagnostics()
 
         then:
         1 * elements.getTypeElement(fqn) >> relocated
-        (ctx.diagnostics.size()) * locations.find(location()) >> Optional.empty()
+        1 * pipeline.process(relocated) >> again
         1 * graphDumpWriter.write(relocated, [:]) >> []
-        1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
+        1 * diagnosticEmitter.flush(relocated, again.diagnostics)
         0 * _
-
-        expect:
-        emitted*.message == ['no plan A', 'no plan B']
-        emitted.every { !it.permanent }
     }
 
-    def 'flushDeferredDiagnostics skips a deferred mapper whose location no longer resolves'() {
+    def 'flushDeferredDiagnostics skips a deferred mapper whose name no longer resolves'() {
         def mapper = mapperType()
         def fqn = mapper.qualifiedName.toString()
         def ctx = new MapperContext(mapper)
@@ -177,7 +170,6 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -186,42 +178,6 @@ class MapperStepSpec extends Specification {
         then:
         1 * elements.getTypeElement(fqn) >> null
         0 * _
-    }
-
-    def 'flushDeferredDiagnostics empties the deferred set so a second flush emits nothing'() {
-        def mapper = mapperType()
-        def fqn = mapper.qualifiedName.toString()
-        def ctx = new MapperContext(mapper)
-        ctx.report(Diagnostic.error(Subjects.none(), 'no plan'))
-        TypeElement relocated = FakeElements.simpleElement('test.Person')
-        def emitted = []
-
-        when:
-        step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
-
-        then:
-        1 * pipeline.process(mapper) >> ctx
-        (ctx.diagnostics.size()) * locations.of(Subjects.none(), mapper) >> location()
-        0 * _
-
-        when:
-        step.flushDeferredDiagnostics()
-
-        then:
-        1 * elements.getTypeElement(fqn) >> relocated
-        (ctx.diagnostics.size()) * locations.find(location()) >> Optional.empty()
-        1 * graphDumpWriter.write(relocated, [:]) >> []
-        1 * diagnosticEmitter.flush(relocated) { emitted.addAll(it); true }
-        0 * _
-
-        when:
-        step.flushDeferredDiagnostics()
-
-        then:
-        0 * _
-
-        expect:
-        emitted*.message == ['no plan']
     }
 
     def 'a mapper that becomes realised in a later round is dropped from the deferred set'() {
@@ -235,7 +191,6 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> unsatisfied
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -266,7 +221,6 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> unsatisfied
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -352,7 +306,6 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -361,7 +314,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
-        1 * locations.find(location()) >> Optional.of(Subjects.none())
+        1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan for tgt[]'] }
         1 * hiddenAnnotationCheck.errors(['com.acme.Person'] as Set, [] as Set) >> []
@@ -395,7 +348,6 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> ctx
-        1 * locations.of(Subjects.none(), mapper) >> location()
         0 * _
 
         when:
@@ -403,7 +355,7 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
-        1 * locations.find(location()) >> Optional.of(Subjects.none())
+        1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, ['test.PersonMapper.map.full.dot': 'digraph G {}']) >> []
         1 * diagnosticEmitter.flush(mapper) { it*.message == ['no plan'] }
         0 * _
@@ -415,7 +367,7 @@ class MapperStepSpec extends Specification {
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         def realised = new MapperContext(mapper)
         MapperStep spied = Spy(constructorArgs: [
-                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations])
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter])
 
         when:
         spied.processMapper(mapper)
@@ -423,9 +375,8 @@ class MapperStepSpec extends Specification {
 
         then: 'not in the round that deferred it'
         1 * pipeline.process(mapper) >> unsatisfied
-        1 * locations.of(Subjects.none(), mapper) >> location()
-        1 * spied.processMapper(mapper)
-        1 * spied.retryDeferred()
+        1 * spied.run(mapper) >> { callRealMethod() }
+        2 * spied._
         0 * _
 
         when:
@@ -434,15 +385,17 @@ class MapperStepSpec extends Specification {
         then:
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * spied.isComplete(mapper) >> true
-        1 * spied.processMapper(mapper)
+        1 * spied.processMapper(mapper) >> { callRealMethod() }
+        1 * spied.run(mapper) >> { callRealMethod() }
         1 * pipeline.process(mapper) >> realised
+        1 * spied.emit(mapper, realised) >> { callRealMethod() }
         1 * graphDumpWriter.write(mapper, [:]) >> []
         1 * diagnosticEmitter.flush(mapper, [])
-        1 * spied.retryDeferred()
+        1 * spied._
         0 * _
 
         expect:
-        spied.deferred.isEmpty()
+        spied.deferred.empty
     }
 
     def 'a deferred mapper whose type is incomplete or gone waits'() {
@@ -450,7 +403,7 @@ class MapperStepSpec extends Specification {
         def unsatisfied = new MapperContext(mapper)
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         MapperStep spied = Spy(constructorArgs: [
-                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, locations])
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter])
 
         when:
         spied.processMapper(mapper)
@@ -460,19 +413,14 @@ class MapperStepSpec extends Specification {
 
         then:
         1 * pipeline.process(mapper) >> unsatisfied
-        1 * locations.of(Subjects.none(), mapper) >> location()
-        1 * spied.processMapper(mapper)
+        1 * spied.run(mapper) >> { callRealMethod() }
         2 * elements.getTypeElement(PERSON_MAPPER_FQN) >>> [mapper, null]
         1 * spied.isComplete(mapper) >> false
-        3 * spied.retryDeferred()
+        4 * spied._
         0 * _
 
         expect:
-        spied.deferred.keySet() == [PERSON_MAPPER_FQN] as Set
-    }
-
-    private static Location location() {
-        new Location(PERSON_MAPPER_FQN, '', -1, -1, '', -1)
+        spied.deferred == [PERSON_MAPPER_FQN] as Set
     }
 
     private static TypeElement mapperType() {

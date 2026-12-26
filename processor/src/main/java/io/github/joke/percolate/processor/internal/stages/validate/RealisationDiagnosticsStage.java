@@ -83,11 +83,14 @@ public final class RealisationDiagnosticsStage implements Stage {
         if (reasons.isEmpty()) {
             report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), noConversion(plan, miss));
         }
-        reasons.forEach((text, refusal) -> {
-            final var subject =
-                    none().equals(refusal.getSubject()) ? placeOf(ctx, plan, miss.getSpot()) : refusal.getSubject();
-            report(ctx, plan, subject, text);
-        });
+        reasons.forEach((text, refusal) -> report(ctx, plan, subjectOf(ctx, plan, miss, refusal), text));
+    }
+
+    // The place of the refusal, or else the one of the miss.
+    @VisibleForTesting
+    Subject subjectOf(
+            final MapperContext ctx, final MethodPlan plan, final UnreachedGoals.Miss miss, final Refusal refusal) {
+        return none().equals(refusal.getSubject()) ? placeOf(ctx, plan, miss.getSpot()) : refusal.getSubject();
     }
 
     @VisibleForTesting

@@ -1,0 +1,134 @@
+package io.github.joke.percolate.processor.internal.stages.resolve
+
+import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
+import spock.lang.Specification
+import spock.lang.Tag
+
+import java.util.stream.Stream
+
+import static io.github.joke.percolate.processor.test.Graphs.input
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/** Each segment of a declared source path must exist. */
+@Tag('unit')
+class SourcePathCheckSpec extends Specification {
+
+    ResolveCtx ctx = Mock()
+    SourceReads reads = Mock()
+    Suggestions suggestions = Mock()
+    SourcePathCheck check = new SourcePathCheck(reads, suggestions)
+
+    def people = inputs(input('person', type('Person')), input('pet', type('Pet')))
+
+    static SourceReads.Found found(final String result) {
+        new SourceReads.Found(null, new Read('x', 1, null, type(result)))
+    }
+
+    def 'a binding without a source has no error'() {
+        expect:
+        check.check(new Bind(['a'], [], Subjects.none()), people, ctx).empty
+    }
+
+    def 'the error of a path stands at its binding'() {
+        when:
+        def error = check.check(new Bind(['a'], ['', 'b'], Subjects.none()), people, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        error.get().subject == Subjects.none()
+        error.get().message == "the source '.b' is not a path. A path is names with a dot between them"
+    }
+
+    def 'a path whose segments all exist has no error'() {
+        when:
+        def text = check.text(['person', 'address', 'city'], people, ctx)
+
+        then:
+        1 * reads.isSequence(type('Person'), ctx) >> false
+        1 * reads.reads(type('Person'), 'address', ctx) >> Stream.of(found('Address'), found('Address'))
+        1 * reads.isSequence(type('Address'), ctx) >> false
+        1 * reads.reads(type('Address'), 'city', ctx) >> Stream.of(found('String'))
+        0 * _
+
+        expect:
+        text.empty
+    }
+
+    def 'a path cannot go into a sequence'() {
+        when:
+        def text = check.walk(['person', 'pets', 'name'], [type('List')], 2, ctx)
+
+        then:
+        1 * reads.isSequence(type('List'), ctx) >> true
+        0 * _
+
+        expect:
+        text.get() == ("the source 'person.pets.name' continues after 'person.pets', which is a " + type('List').text()
+                + ". A path cannot go into a sequence. Read 'person.pets', and add a method that converts one element")
+    }
+
+    def 'an unknown segment names the type, its properties and a similar one'() {
+        def parent = type('Person')
+
+        when:
+        def text = check.walk(['person', 'nmae'], [parent], 1, ctx)
+
+        then:
+        1 * reads.isSequence(parent, ctx) >> false
+        1 * reads.reads(parent, 'nmae', ctx) >> Stream.empty()
+        1 * reads.properties(parent, ctx) >> ['name']
+        1 * ctx.simpleName(parent.type) >> 'Person'
+        1 * suggestions.properties('Person', ['name']) >> 'Person has name.'
+        1 * suggestions.proposal('person.', 'nmae', ['name']) >> ' Did you mean?'
+        0 * _
+
+        expect:
+        text.get() == "the source 'person.nmae' does not exist. Person has name. Did you mean?"
+    }
+
+    def 'a first segment that is a property of a parameter proposes the whole path'() {
+        when:
+        def text = check.text(['name'], people, ctx)
+
+        then:
+        1 * reads.reads(type('Person'), 'name', ctx) >> Stream.empty()
+        1 * reads.reads(type('Pet'), 'name', ctx) >> Stream.of(found('String'))
+        0 * _
+
+        expect:
+        text.get() == ("the source 'name' does not exist. A source starts with a parameter: person, pet."
+                + " Did you mean 'pet.name'?")
+    }
+
+    def 'a first segment that no parameter has is compared with the parameter names'() {
+        when:
+        def text = check.unknownRoot(['persn'], people, ctx)
+
+        then:
+        1 * reads.reads(type('Person'), 'persn', ctx) >> Stream.empty()
+        1 * reads.reads(type('Pet'), 'persn', ctx) >> Stream.empty()
+        1 * suggestions.proposal('', 'persn', ['person', 'pet']) >> ' Did you mean?'
+        0 * _
+
+        expect:
+        text == "the source 'persn' does not exist. A source starts with a parameter: person, pet. Did you mean?"
+    }
+
+    def 'a method without parameters says so'() {
+        when:
+        def text = check.unknownRoot(['a'], inputs(), ctx)
+
+        then:
+        1 * suggestions.proposal('', 'a', []) >> ''
+        0 * _
+
+        expect:
+        text == "the source 'a' does not exist. A source starts with a parameter, and the method has none."
+    }
+}

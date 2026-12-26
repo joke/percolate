@@ -10,7 +10,7 @@ public class Property {
     TypeUse type;
 
     /** Whether the object cannot be made without it. An author cannot leave such a property out. */
-    boolean required;
+    boolean mandatory;
 
     public static Property required(final String name, final TypeUse type) {
         return new Property(name, type, true);

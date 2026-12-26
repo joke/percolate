@@ -10,17 +10,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Shape.CONSTRUCTOR;
+import static io.github.joke.percolate.spi.Shape.refused;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static javax.lang.model.element.ElementKind.CLASS;
+import static javax.lang.model.element.Modifier.ABSTRACT;
 
 // The two forms with a constructor that has parameters: the canonical constructor of a record, and the only accessible
 // constructor of a class, with setters for the other properties. A class with more than one constructor and none
@@ -56,7 +58,7 @@ public final class ConstructorCall implements ExpansionStrategy {
 
     @VisibleForTesting
     boolean isInstantiable(final TypeElement element) {
-        return element.getKind() == ElementKind.CLASS && !element.getModifiers().contains(Modifier.ABSTRACT);
+        return element.getKind() == CLASS && !element.getModifiers().contains(ABSTRACT);
     }
 
     // A class with a constructor without parameters has the form of a bean instead.
@@ -70,21 +72,20 @@ public final class ConstructorCall implements ExpansionStrategy {
                 .anyMatch(constructor -> constructor.getParameters().isEmpty())) {
             return Optional.empty();
         }
-        if (constructors.size() > 1) {
-            return Optional.of(Shape.refused(Shape.CONSTRUCTOR, tooMany(element, constructors)));
+        if (constructors.stream().skip(1).findAny().isPresent()) {
+            return Optional.of(refused(CONSTRUCTOR, tooMany(element, constructors)));
         }
         return constructors.stream()
                 .findFirst()
-                .map(constructor ->
-                        shape(Shape.CONSTRUCTOR, target, element, constructor, Setters.of(element, ctx), ctx));
+                .map(constructor -> shape(CONSTRUCTOR, target, element, constructor, Setters.of(element, ctx), ctx));
     }
 
     @VisibleForTesting
     List<ExecutableElement> constructors(final TypeElement element, final ResolveCtx ctx) {
         return ctx.membersOf(element)
                 .filter(ctx::isConstructor)
-                .filter(member -> !ctx.isPrivate(member))
-                .map(ExecutableElement.class::cast)
+                .flatMap(member ->
+                        Stream.of((ExecutableElement) member).filter(constructor -> !ctx.isPrivate(constructor)))
                 .collect(toUnmodifiableList());
     }
 
@@ -98,8 +99,8 @@ public final class ConstructorCall implements ExpansionStrategy {
                 .collect(toUnmodifiableList());
         return ctx.membersOf(element)
                 .filter(ctx::isConstructor)
-                .map(ExecutableElement.class::cast)
-                .filter(constructor -> constructor.getParameters().size() == components.size())
+                .flatMap(member -> Stream.of((ExecutableElement) member)
+                        .filter(constructor -> constructor.getParameters().size() == components.size()))
                 .filter(constructor -> range(0, components.size())
                         .allMatch(index -> ctx.isSameType(
                                 constructor.getParameters().get(index).asType(), components.get(index))))
@@ -118,7 +119,7 @@ public final class ConstructorCall implements ExpansionStrategy {
                 .map(parameter -> Property.required(
                         parameter.getSimpleName().toString(), ctx.typeUse(parameter.asType(), parameter)))
                 .collect(toUnmodifiableList());
-        final var assembly = new ObjectAssembly(target.getType(), element, parameters, setters, ctx);
+        final var assembly = new ObjectAssembly(target, element, parameters, setters, ctx);
         return Shape.of(order, assembly.properties(), assembly::rule);
     }
 

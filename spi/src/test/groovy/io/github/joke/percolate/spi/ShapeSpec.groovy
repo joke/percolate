@@ -1,0 +1,54 @@
+package io.github.joke.percolate.spi
+
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.lang.model.type.TypeMirror
+
+@Tag('unit')
+class ShapeSpec extends Specification {
+
+    def 'a form has its order, a copy of its properties and the rule for the supplied names'() {
+        def property = Property.optional('name', TypeUse.nonNull(Mock(TypeMirror)))
+        def properties = [property]
+        def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, Mock(OperationCodegen), [])
+
+        when:
+        def shape = Shape.of(Shape.BUILDER, properties) { names -> rule }
+        properties.clear()
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(shape) {
+            order == 100
+            it.properties == [property]
+            it.rule(['name']).is(rule)
+            refusal.empty
+        }
+    }
+
+    def 'a refused form has its reason, and no rule can be taken from it'() {
+        def shape = Shape.refused(Shape.CONSTRUCTOR, 'two constructors')
+
+        when:
+        shape.rule([])
+
+        then:
+        def error = thrown(NullPointerException)
+        0 * _
+
+        expect:
+        error.message == 'two constructors'
+        shape.order == 300
+        shape.properties.empty
+        shape.refusal == Optional.of('two constructors')
+    }
+
+    def 'two forms with the same content are equal'() {
+        expect:
+        Shape.refused(1, 'x') == Shape.refused(1, 'x')
+        Shape.refused(1, 'x') != Shape.refused(2, 'x')
+    }
+}

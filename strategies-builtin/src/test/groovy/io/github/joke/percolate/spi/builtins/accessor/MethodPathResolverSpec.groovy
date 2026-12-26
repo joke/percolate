@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
+import javax.lang.model.type.TypeKind
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -175,6 +176,39 @@ class MethodPathResolverSpec extends Specification {
 
         expect:
         matched.get().is(method)
+    }
+
+    def 'the method #name with a #kind result, static: #isStatic, is listed as #listed'() {
+        ExecutableElement method = Mock()
+        TypeElement enclosing = Mock()
+        TypeMirror returnType = Mock()
+
+        when:
+        def segment = methodPathResolver.segment(method, ctx)
+
+        then:
+        1 * ctx.isMethod(method) >> true
+        1 * method.enclosingElement >> enclosing
+        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
+        1 * method.parameters >> []
+        1 * ctx.isStatic(method) >> isStatic
+        results * method.returnType >> returnType
+        results * returnType.kind >> kind
+        names * method.simpleName >> nameOf(name)
+        0 * _
+
+        expect:
+        segment == listed
+
+        where:
+        name      | kind              | isStatic | results | names | listed
+        'street'  | TypeKind.DECLARED | false    | 1       | 1     | Optional.of('street')
+        'getName' | TypeKind.DECLARED | false    | 1       | 1     | Optional.empty()
+        'isOpen'  | TypeKind.DECLARED | false    | 1       | 1     | Optional.empty()
+        'island'  | TypeKind.DECLARED | false    | 1       | 1     | Optional.of('island')
+        'hashCode' | TypeKind.INT     | false    | 1       | 1     | Optional.empty()
+        'run'     | TypeKind.VOID     | false    | 1       | 0     | Optional.empty()
+        'of'      | TypeKind.DECLARED | true     | 0       | 0     | Optional.empty()
     }
 
     def 'step renders a zero-arg method call named after the segment and carries the STEP_METHOD weight'() {

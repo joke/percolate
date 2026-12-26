@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.processor.Diagnostic.Severity.ERROR;
 import static java.util.Collections.unmodifiableMap;
 import static java.util.Collections.unmodifiableSet;
 import static lombok.AccessLevel.NONE;
@@ -91,7 +92,7 @@ public final class MapperContext {
 
     // Records diagnostic, collected rather than emitted. An error that no one method causes is an error of the mapper.
     public void report(final Diagnostic diagnostic) {
-        mapperError = mapperError || diagnostic.getSeverity() == Diagnostic.Severity.ERROR;
+        mapperError = mapperError || diagnostic.getSeverity() == ERROR;
         diagnostics.add(diagnostic);
     }
 
@@ -112,6 +113,6 @@ public final class MapperContext {
 
     // Whether any recorded diagnostic is an error (a warning never counts).
     public boolean hasErrors() {
-        return diagnostics.stream().anyMatch(diagnostic -> diagnostic.getSeverity() == Diagnostic.Severity.ERROR);
+        return diagnostics.stream().anyMatch(diagnostic -> diagnostic.getSeverity() == ERROR);
     }
 }

@@ -18,6 +18,7 @@ public class Suggestions {
     private static final int MOST_EDITS = 2;
 
     // The name among candidates that differs only in case, or else by the fewest characters.
+    @VisibleForTesting
     Optional<String> similar(final String name, final Collection<String> candidates) {
         return candidates.stream().filter(name::equalsIgnoreCase).findFirst().or(() -> candidates.stream()
                 .filter(candidate -> distance(name, candidate) <= MOST_EDITS)
@@ -44,10 +45,16 @@ public class Suggestions {
         final var cost = new int[from.length() + 1][to.length() + 1];
         for (var i = 0; i <= from.length(); i++) {
             for (var j = 0; j <= to.length(); j++) {
-                cost[i][j] = i == 0 || j == 0 ? i + j : step(cost, from, to, i, j);
+                cost[i][j] = cell(cost, from, to, i, j);
             }
         }
         return cost[from.length()][to.length()];
+    }
+
+    // The cost up to i and j: from an empty text it is the length of the other one.
+    @VisibleForTesting
+    int cell(final int[][] cost, final String from, final String to, final int i, final int j) {
+        return i == 0 || j == 0 ? i + j : step(cost, from, to, i, j);
     }
 
     @VisibleForTesting

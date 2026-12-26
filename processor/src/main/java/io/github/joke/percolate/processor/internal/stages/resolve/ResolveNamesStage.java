@@ -17,6 +17,7 @@ import io.github.joke.percolate.spi.Visibility;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.lang.model.element.VariableElement;
@@ -69,7 +70,7 @@ public final class ResolveNamesStage implements Stage {
             final var scope =
                     new TargetCheck.Scope(resolveCtx, subjectsOf(directives), Subjects.of(element, null, null), errors);
             final var target = resolveCtx.typeUse(method.getReturnType(), element);
-            binding = targets.check(scope, binding, target, java.util.List.of());
+            binding = targets.check(scope, binding, target, List.of());
         }
         errors.forEach(found ->
                 ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));

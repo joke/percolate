@@ -165,6 +165,56 @@ class GetterPathResolverSpec extends Specification {
         specs.empty
     }
 
+    def 'a member that is a method without parameters is listed by the name of its property'() {
+        ExecutableElement member = Mock()
+        TypeElement enclosing = Mock()
+
+        when:
+        def segment = getterPathResolver.segment(member, ctx)
+
+        then:
+        1 * ctx.isMethod(member) >> true
+        1 * member.enclosingElement >> enclosing
+        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
+        1 * member.parameters >> []
+        1 * member.simpleName >> nameOf('getName')
+        0 * _
+
+        expect:
+        segment == Optional.of('name')
+    }
+
+    def 'the getter #name of a #kind result is the property #property'() {
+        ExecutableElement method = Mock()
+        TypeMirror returnType = Mock()
+
+        when:
+        def segment = getterPathResolver.getterSegment(method, ctx)
+
+        then:
+        1 * method.simpleName >> nameOf(name)
+        booleans * method.returnType >> returnType
+        booleans * ctx.kind(returnType) >> kind
+        others * ctx.qualifiedName(returnType) >> 'int'
+        0 * _
+
+        expect:
+        segment == property
+
+        where:
+        name       | kind             | booleans | others | property
+        'getName'  | TypeKind.DECLARED | 0       | 0      | Optional.of('name')
+        'getURL'   | TypeKind.DECLARED | 0       | 0      | Optional.of('URL')
+        'getX'     | TypeKind.DECLARED | 0       | 0      | Optional.of('x')
+        'isOpen'   | TypeKind.BOOLEAN  | 1       | 0      | Optional.of('open')
+        'isNumber' | TypeKind.INT      | 1       | 1      | Optional.empty()
+        'get'      | TypeKind.DECLARED | 0       | 0      | Optional.empty()
+        'getaway'  | TypeKind.DECLARED | 0       | 0      | Optional.empty()
+        'island'   | TypeKind.BOOLEAN  | 0       | 0      | Optional.empty()
+        'name'     | TypeKind.DECLARED | 0       | 0      | Optional.empty()
+        'setName'  | TypeKind.DECLARED | 0       | 0      | Optional.empty()
+    }
+
     def 'capitalize upper-cases the first character and leaves the rest, empty stays empty'() {
         when:
         def capitalized = getterPathResolver.capitalize('name')

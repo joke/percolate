@@ -22,7 +22,9 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Shape.BUILDER;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
@@ -111,12 +113,10 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
         }
         final var byProperty = byProperty(setters);
         final var properties = byProperty.entrySet().stream()
-                .map(entry -> Setters.propertyOf(entry.getKey(), entry.getValue(), ctx))
+                .map(entry -> propertyOf(entry.getKey(), entry.getValue(), ctx))
                 .collect(toUnmodifiableList());
         return Optional.of(Shape.of(
-                Shape.BUILDER + rank(),
-                properties,
-                supplied -> rule(targetElement, builder, byProperty, supplied, ctx)));
+                BUILDER + rank(), properties, supplied -> rule(targetElement, builder, byProperty, supplied, ctx)));
     }
 
     // The builder's non-private, single-argument, self-returning methods.
@@ -155,14 +155,12 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     @VisibleForTesting
     protected Optional<ExecutableElement> noArgMethodNamed(
             final Element member, final String name, final ResolveCtx ctx) {
-        if (!ctx.isMethod(member) || ctx.isPrivate(member)) {
-            return Optional.empty();
-        }
-        final var method = (ExecutableElement) member;
-        return method.getSimpleName().contentEquals(name)
-                        && method.getParameters().isEmpty()
-                ? Optional.of(method)
-                : Optional.empty();
+        return Optional.of(member)
+                .filter(ctx::isMethod)
+                .filter(method -> !ctx.isPrivate(method))
+                .flatMap(found -> Optional.of((ExecutableElement) found)
+                        .filter(method -> method.getSimpleName().contentEquals(name))
+                        .filter(method -> method.getParameters().isEmpty()));
     }
 
     // The target's static, non-private, no-argument factory named name — the shared half of every static-factory
@@ -187,9 +185,8 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
             final Map<String, ExecutableElement> byProperty,
             final List<String> supplied,
             final ResolveCtx ctx) {
-        final var matched = supplied.stream()
-                .map(name -> requireNonNull(byProperty.get(name)))
-                .collect(toUnmodifiableList());
+        final var matched =
+                supplied.stream().map(name -> setterOf(byProperty, name)).collect(toUnmodifiableList());
         final var premises = range(0, supplied.size())
                 .mapToObj(index -> premise(supplied.get(index), matched.get(index), ctx))
                 .collect(toUnmodifiableList());
@@ -205,8 +202,13 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     }
 
     @VisibleForTesting
+    protected ExecutableElement setterOf(final Map<String, ExecutableElement> byProperty, final String name) {
+        return requireNonNull(byProperty.get(name));
+    }
+
+    @VisibleForTesting
     protected Premise premise(final String name, final ExecutableElement setter, final ResolveCtx ctx) {
-        return Premise.member(name, Setters.propertyOf(name, setter, ctx).getType());
+        return Premise.member(name, propertyOf(name, setter, ctx).getType());
     }
 
     @VisibleForTesting
