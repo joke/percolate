@@ -36,11 +36,12 @@ class MethodInputsSpec extends Specification {
         subject.named('person').empty
     }
 
-    def 'a source path finds an input by its published name'() {
+    def 'a source path names a parameter, and not the key of an ambient one'() {
         expect:
         subject.published('person') == Optional.of(person)
-        subject.published('lang') == Optional.of(locale)
-        subject.published('locale').empty
+        subject.published('locale') == Optional.of(locale)
+        subject.published('lang').empty
+        subject.named('lang') == Optional.of(locale)
     }
 
     def 'a retyped input keeps the others'() {

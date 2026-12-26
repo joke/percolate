@@ -52,6 +52,8 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 - **1.2 (to D6).** Three forms were wrong. `Flux.just(array)` took an array as its elements, so it has a type argument now. An array of a generic type was made raw (`new Optional[] {..}`), which Java does not compile, so it is made with wildcards and cast: `(Optional<String>[]) new Optional<?>[] {v}`. No Java code creates a generic array without an unchecked cast, so a method of the generated class with such a value has `@SuppressWarnings("unchecked")`.
 - **1.3 (to D1).** The names of the helpers do not take the name of a method of the mapper (also an inherited one). This also protects the helpers of the setter assembly. A mapper bean needs no new option: the helper follows `percolate.helpers.*`.
 - **2.1.** Both declarations were generated, and both were conversion candidates. One component (`SharedSignatures`) groups the declarations of one signature and takes the one that satisfies all: its result fits each declared result by type and nullness, and it takes each value that a declaration takes. Discovery asks it for the abstract and for the callable methods, so both keep the same declaration (a different one would hide a call of the method itself). If no declaration satisfies all, this is an error at the mapper. Percolate does not build a new signature from parts.
+- **2.3.** As planned (D3). This is a change of the name of a generated class, so the commit is marked as breaking.
+- **3.1.** A source path reads an `@Ambient` parameter by its parameter name. The keys of a method must still be unique and must not be the name of another parameter (`Duplicate ambient keys SHALL be rejected` stays).
 
 ## Changed tests
 
@@ -69,3 +71,4 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 | `CallableMethodFilterSpec` | One method is one candidate by name and parameter types; the declaration is chosen by `SharedSignatures` | announced (defect 2.1) |
 | `DiscoverAbstractMethodsStageSpec` | The stage takes one declaration of each method | same meaning |
 | `MapperTypeDecisionsSpec` | The name is made from the mapper type, not from its simple name | announced (defect 2.3) |
+| `MethodInputsSpec`, source path of an ambient input | The path uses the parameter name, not the key | announced (defect 3.1) |
