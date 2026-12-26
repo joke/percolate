@@ -1,0 +1,470 @@
+package io.github.joke.percolate.processor.internal.stages.expand
+
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.processor.model.FieldReceiver
+import io.github.joke.percolate.spi.ContainerView
+import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.TypeUse
+import spock.lang.Specification
+import spock.lang.Subject
+import spock.lang.Tag
+
+import javax.lang.model.type.TypeMirror
+import javax.lang.model.util.Types
+import java.util.function.Consumer
+import java.util.stream.Stream
+
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
+import static io.github.joke.percolate.processor.test.Graphs.CODE
+import static io.github.joke.percolate.processor.test.Graphs.binding
+import static io.github.joke.percolate.processor.test.Graphs.call
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.key
+import static io.github.joke.percolate.processor.test.Graphs.nullable
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/** Which methods of the named name a goal can call. The types select, and cost never does. */
+@Tag('unit')
+class NamedCaseSpec extends Specification {
+
+    ResolveCtx ctx = Mock()
+    CallRules callRules = Mock()
+    Offers picker = Mock()
+    TypeShapes shapes = Mock()
+    SourcePathCheck sourcePaths = Mock()
+    Consumer<Refusal> refusals = Mock()
+    Types types = Mock()
+    @Subject
+    NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths])
+
+    def one = offer('A', 'R')
+    def two = offer('B', 'R')
+    def goal = key(source: type('S'), binding: binding().withUsing(Optional.of('conv')))
+
+    def 'the most specific method that takes the source is called'() {
+        when:
+        def selected = named.select(goal, [one, two], refusals)
+
+        then:
+        1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
+        1 * named.sourceOf(goal) >> Optional.of(type('S'))
+        1 * named.closest(type('S'), [one, two]) >> [one]
+        1 * named.preferred([one]) >> [one]
+        1 * shapes.canBeAbsent(type('S')) >> false
+        1 * named.callable(goal, [one], refusals) >> [one]
+        1 * named._
+        0 * _
+
+        expect:
+        selected == [one]
+    }
+
+    def 'two methods that are equally close are an ambiguity'() {
+        when:
+        def selected = named.select(goal, [one, two], refusals)
+
+        then:
+        1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
+        1 * named.sourceOf(goal) >> Optional.of(type('S'))
+        1 * named.closest(type('S'), [one, two]) >> [one, two]
+        2 * named.preferred([one, two]) >> [one, two]
+        1 * named.ambiguity(goal, [one, two]) >> 'two of them'
+        1 * named.refuse(refusals, 'two of them') >> {}
+        1 * named._
+        0 * _
+
+        expect:
+        selected == []
+    }
+
+    def 'each method is offered if none takes the source, also for a source that can be absent'() {
+        when:
+        def selected = named.select(goal, [one, two], refusals)
+
+        then:
+        1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
+        1 * named.sourceOf(goal) >> Optional.of(type('S'))
+        1 * named.closest(type('S'), [one, two]) >> []
+        1 * named.preferred([one, two]) >> [one, two]
+        1 * shapes.canBeAbsent(type('S')) >> true
+        1 * named.absent(goal, [one, two], [one, two], refusals) >> [two]
+        1 * named._
+        0 * _
+
+        expect:
+        selected == [two]
+    }
+
+    def 'a goal without a source and without a default has each method'() {
+        def unsourced = key(binding: binding().withUsing(Optional.of('conv')))
+
+        when:
+        def selected = named.select(unsourced, [one], refusals)
+
+        then:
+        1 * picker.of([one], Rule.Kind.CALL) >> [one]
+        1 * named.sourceOf(unsourced) >> Optional.empty()
+        1 * named.preferred([one]) >> [one]
+        1 * named.callable(unsourced, [one], refusals) >> [one]
+        1 * named._
+        0 * _
+
+        expect:
+        selected == [one]
+    }
+
+    def 'the source of a goal is its own one'() {
+        when:
+        def found = named.sourceOf(goal)
+
+        then:
+        0 * sourcePaths._
+
+        expect:
+        found == Optional.of(type('S'))
+    }
+
+    def 'with a default, the source stands below the target'() {
+        def arguments = inputs()
+        def defaulted = key(inputs: arguments,
+                binding: binding(members: [(Goal.ARGUMENT): binding(path: ['s', 'x'])]))
+
+        when:
+        def found = named.sourceOf(defaulted)
+
+        then:
+        1 * sourcePaths.types(['s', 'x'], arguments, ctx) >> [type('X'), type('Y')]
+        1 * named.sourceOf(defaulted)
+        0 * _
+
+        expect:
+        found == Optional.of(type('X'))
+    }
+
+    def 'no method is close if no tier has one'() {
+        def source = nullable('S')
+
+        when:
+        def found = named.closest(source, [one])
+
+        then:
+        1 * named.value(source) >> type('V')
+        5 * named.matching([one], { it != null }) >> []
+        1 * named.closest(source, [one])
+        0 * _
+
+        expect:
+        found == []
+    }
+
+    def 'the tiers ask for the source itself, then what takes it, then what takes its value'() {
+        def source = nullable('S')
+        def value = type('V')
+        def asked = []
+        one = offer('A', 'R')
+
+        when:
+        def found = named.closest(source, [one])
+
+        then:
+        1 * named.value(source) >> value
+        5 * named.matching([one], { it != null }) >> { calls, takes ->
+            takes.test(type('A'))
+            asked << asked.size()
+            asked.size() == 5 ? [one] : []
+        }
+        2 * ctx.fits({ it in [source, value] }, type('A')) >> false
+        2 * ctx.isAssignable({ it in [source, value] }, type('A')) >> false
+        1 * named.mostSpecific([one]) >> [one]
+        1 * named.closest(source, [one])
+        0 * _
+
+        expect:
+        found == [one]
+    }
+
+    def 'the value of a source that can be absent: #source'() {
+        ContainerView view = Stub()
+        view.presence >> presence
+        view.element() >> nullable('E')
+
+        when:
+        def value = named.value(nullable(source))
+
+        then:
+        1 * ctx.containerOf(type(source)) >> (contained ? Optional.of(view) : Optional.empty())
+        1 * named.value(nullable(source))
+        0 * _
+
+        expect:
+        value == type(expected)
+
+        where:
+        source     | contained | presence || expected
+        'S'        | false     | false    || 'S'
+        'Optional' | true      | true     || 'E'
+        'List'     | true      | false    || 'List'
+    }
+
+    def 'only the methods whose parameter passes the test stay'() {
+        when:
+        def found = named.matching([one, two]) { it == type('B') }
+
+        then:
+        1 * named.parameter(one) >> type('A')
+        1 * named.parameter(two) >> type('B')
+        1 * named.matching([one, two], { it != null })
+        0 * _
+
+        expect:
+        found == [two]
+    }
+
+    def 'a method with a more specific parameter hides the others'() {
+        def general = type('A')
+        def specific = type('B')
+
+        when:
+        def found = named.mostSpecific([one, two])
+
+        then:
+        _ * named.parameter(one) >> general
+        _ * named.parameter(two) >> specific
+        _ * named.isMoreSpecific(general.type, general.type) >> false
+        _ * named.isMoreSpecific(specific.type, general.type) >> true
+        _ * named.isMoreSpecific(general.type, specific.type) >> false
+        _ * named.isMoreSpecific(specific.type, specific.type) >> false
+        1 * named.mostSpecific([one, two])
+        0 * _
+
+        expect:
+        found == [two]
+    }
+
+    def 'a type is more specific than another one if it is a subtype that differs: #same, #subtype'() {
+        TypeMirror first = Mock()
+        TypeMirror second = Mock()
+
+        when:
+        def result = named.isMoreSpecific(first, second)
+
+        then:
+        1 * ctx.isSameType(first, second) >> same
+        asked * ctx.types() >> types
+        asked * types.isSubtype(first, second) >> subtype
+        1 * named.isMoreSpecific(first, second)
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        same  | subtype | asked || expected
+        true  | false   | 0     || false
+        false | true    | 1     || true
+        false | false   | 1     || false
+    }
+
+    def 'a method that comes first hides a method with the same parameter type'() {
+        when:
+        def found = named.preferred([one, two])
+
+        then:
+        1 * named.precedes(one, one) >> false
+        1 * named.precedes(two, one) >> false
+        1 * named.precedes(one, two) >> true
+        (0..1) * named.precedes(two, two) >> false
+        1 * named.preferred([one, two])
+        0 * _
+
+        expect:
+        found == [one]
+    }
+
+    def 'a method precedes another one by its position, if their parameter types are equal: #first, #second, #same'() {
+        def parameter = type('A')
+
+        when:
+        def precedes = named.precedes(one, two)
+
+        then:
+        1 * named.position(one) >> first
+        1 * named.position(two) >> second
+        asked * named.parameter(one) >> parameter
+        asked * named.parameter(two) >> parameter
+        asked * ctx.isSameType(parameter.type, parameter.type) >> same
+        1 * named.precedes(one, two)
+        0 * _
+
+        expect:
+        precedes == expected
+
+        where:
+        first | second | same  | asked || expected
+        0     | 1      | true  | 1     || true
+        0     | 1      | false | 1     || false
+        1     | 1      | true  | 0     || false
+        2     | 1      | true  | 0     || false
+    }
+
+    def 'the position of a method is that of its used type, or 0 for the mapper itself'() {
+        def own = call(method('conv', type('R').type))
+        def used = call(method('conv', type('R').type), new FieldReceiver('texts', 2))
+
+        when:
+        def positions = [named.position(one), named.position(two)]
+
+        then:
+        1 * named.call(one) >> own
+        1 * named.call(two) >> used
+        1 * named.position(one)
+        1 * named.position(two)
+        0 * _
+
+        expect:
+        positions == [0, 2]
+    }
+
+    def 'the call of an offer is the one of its rule'() {
+        def candidate = call(method('conv', type('R').type))
+        def offered = new Structure.Offer(Specification, rule('A', 'R').calling(candidate))
+
+        expect:
+        named.call(offered) == candidate
+    }
+
+    def 'the parameter of an offer is the argument of its rule'() {
+        when:
+        def parameter = named.parameter(one)
+
+        then:
+        1 * callRules.argument(one.rule) >> Optional.of(type('A'))
+        1 * named.parameter(one)
+        0 * _
+
+        expect:
+        parameter == type('A')
+    }
+
+    def 'a source that can be absent goes to the methods that accept this'() {
+        def all = [one, two]
+
+        when:
+        def selected = named.absent(goal, [one, two], all, refusals)
+
+        then:
+        1 * named.parameter(one) >> type('A')
+        1 * named.parameter(two) >> nullable('B')
+        1 * shapes.canBeAbsent(type('A')) >> false
+        1 * shapes.canBeAbsent(nullable('B')) >> true
+        1 * named.callable(goal, [two], refusals) >> [two]
+        1 * named.absent(goal, [one, two], all, refusals)
+        0 * _
+
+        expect:
+        selected == [two]
+    }
+
+    def 'the present value is mapped if no method accepts an absent source'() {
+        def present = offer('P', 'R')
+        def all = [one, present]
+
+        when:
+        def selected = named.absent(goal, [one], all, refusals)
+
+        then:
+        1 * named.parameter(one) >> type('A')
+        1 * shapes.canBeAbsent(type('A')) >> false
+        1 * picker.of(all, Rule.Kind.PRESENT) >> [present]
+        1 * named.absent(goal, [one], all, refusals)
+        0 * _
+
+        expect:
+        selected == [present]
+    }
+
+    def 'a method that would call itself is refused'() {
+        def candidate = call(method('conv', type('R').type))
+
+        when:
+        def callable = named.callable(goal, [one, two], refusals)
+
+        then:
+        2 * named.isItself(goal, one) >> true
+        2 * named.isItself(goal, two) >> false
+        1 * named.call(one) >> candidate
+        1 * named.endless(candidate) >> 'endless'
+        1 * named.refuse(refusals, 'endless') >> {}
+        1 * named.callable(goal, [one, two], refusals)
+        0 * _
+
+        expect:
+        callable == [two]
+    }
+
+    def 'a call is one of the method itself if it calls the caller of the goal: #expected'() {
+        def own = method('conv', type('R').type)
+        def calling = key(caller: resolved(caller ? own : method('other', type('R').type)))
+
+        when:
+        def itself = named.isItself(calling, one)
+
+        then:
+        1 * named.call(one) >> call(own)
+        1 * named.isItself(calling, one)
+        0 * _
+
+        expect:
+        itself == expected
+
+        where:
+        caller || expected
+        true   || true
+        false  || false
+    }
+
+    def 'the texts name the method'() {
+        def first = call(method('conv', type('R').type))
+
+        when:
+        def endless = named.endless(first)
+        def ambiguity = named.ambiguity(goal, [two, one])
+
+        then:
+        1 * named.call(one) >> first
+        1 * named.call(two) >> call(method('also', type('R').type))
+        1 * named.endless(first)
+        1 * named.ambiguity(goal, [two, one])
+        0 * _
+
+        expect:
+        endless == 'using = "conv" calls the method itself with its complete source, so the call never ends. ' +
+                'Give it a part of the source, or name a different method'
+        ambiguity == 'ambiguous method: using = "conv" names \'also()\' and \'conv()\', and neither is more specific. ' +
+                'Give the methods different names'
+    }
+
+    def 'a refusal has its text at each place'() {
+        when:
+        named.refuse(refusals, 'why')
+
+        then:
+        1 * refusals.accept({ Refusal refusal -> refusal.text.apply(null) == Optional.of('why') })
+        1 * named.refuse(refusals, 'why')
+        0 * _
+    }
+
+    private static Rule rule(final String parameter, final String result) {
+        Rule.of(Rule.Kind.CALL, parameter, 1, CODE, Premise.from(type(parameter))).returning(type(result))
+    }
+
+    private Structure.Offer offer(final String parameter, final String result) {
+        new Structure.Offer(Specification, rule(parameter, result))
+    }
+}

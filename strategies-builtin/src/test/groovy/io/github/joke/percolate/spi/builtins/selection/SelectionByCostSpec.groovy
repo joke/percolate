@@ -25,6 +25,8 @@ class SelectionByCostSpec extends Specification {
     private static final String FROM_ID = 'default Item own(UUID id) { return null; }'
     private static final String HINT =
             ' have the same cost. Remove one of them, or add a method that does the whole conversion in one step'
+    private static final String NAMING_HINT = ' have the same cost. Remove one of them, ' +
+            'name one of the methods with using in @Map, or add a method that does the whole conversion in one step'
     private static final String BOTH = "'t.M.a(java.util.UUID)' and 't.M.b(java.util.UUID)'"
 
     def 'equal routes for #rule are one error that names both'() {
@@ -35,7 +37,7 @@ class SelectionByCostSpec extends Specification {
         0 * _
 
         expect:
-        errors(compilation) == ["ambiguous conversion to ${place}: ${routes}${HINT}".toString()]
+        errors(compilation) == ["ambiguous conversion to ${place}: ${routes}${hint}".toString()]
 
         where:
         rule                       | uses          | members              | routes
@@ -56,6 +58,9 @@ class SelectionByCostSpec extends Specification {
                 'java.lang.String for an element of the return value in all(java.util.Set<java.util.UUID>)',
                 "t.Item for the target 'item' in view(java.lang.String)",
         ]
+
+        and:
+        hint << [NAMING_HINT, NAMING_HINT, NAMING_HINT, NAMING_HINT, HINT, NAMING_HINT]
     }
 
     def 'the types decide between two structures: each element gets its own list'() {

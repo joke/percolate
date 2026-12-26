@@ -1,0 +1,66 @@
+package io.github.joke.percolate.processor.internal.stages.discover
+
+import io.github.joke.percolate.processor.model.FieldReceiver
+import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.ThisReceiver
+import spock.lang.Specification
+import spock.lang.Tag
+
+import javax.lang.model.element.ElementKind
+import javax.lang.model.util.Types
+
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/** The two queries over the callable methods: by the return type and by the name. */
+@Tag('unit')
+class IndexCallableMethodsSpec extends Specification {
+
+    Types types = Mock()
+
+    def own = descriptor('text', ThisReceiver.INSTANCE, 'String')
+    def overload = descriptor('text', ThisReceiver.INSTANCE, 'Integer')
+    def used = descriptor('text', new FieldReceiver('texts', 1), 'String')
+    def other = descriptor('other', ThisReceiver.INSTANCE, 'String')
+    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], types)
+
+    def 'named returns overloads and used methods'() {
+        when:
+        def found = index.named('text').toList()
+
+        then:
+        0 * _
+
+        expect:
+        found == [candidate(own), candidate(overload), candidate(used)]
+    }
+
+    def 'named returns nothing for an unknown name'() {
+        expect:
+        index.named('missing').toList() == []
+    }
+
+    def 'producing returns each method whose result is assignable'() {
+        def demanded = type('Text').type
+
+        when:
+        def found = index.producing(demanded).toList()
+
+        then:
+        4 * types.isAssignable(_ as javax.lang.model.type.TypeMirror, demanded) >> { result, target -> result.toString() == 'Integer' }
+        0 * _
+
+        expect:
+        found == [candidate(overload)]
+    }
+
+    private static MethodCandidate candidate(final CandidateDescriptor descriptor) {
+        new MethodCandidate(descriptor.method, descriptor.receiver)
+    }
+
+    private static CandidateDescriptor descriptor(final String name, final Object receiver, final String result) {
+        def element = method(name, type(result).type)
+        new CandidateDescriptor(ElementKind.METHOD, name, 1, false, element.returnType, resolved(element), receiver, [] as Set, true)
+    }
+}
