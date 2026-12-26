@@ -47,14 +47,31 @@ target.
 == When the mapper blocks
 
 Percolate blocks where the generated code needs the value. For a target such as a `List` or an `Optional`, this is when
-you call the mapper method. In the elements of a `Flux`, this is while the `Flux` is subscribed.
+you call the mapper method. In the elements of a `Flux` and in the value of a `Mono`, this is while it is subscribed.
+
+A `Flux<A>` for a `Flux<B>`, a `Mono<A>` for a `Mono<B>`, and a `Flux<A>` for a `Mono<List<B>>` do not block when you
+call the mapper method, also not as properties. This is true if the elements of the `List` are not `@Nullable`.
 
 [WARNING]
 ====
-A `Mono` target can also block when you call the mapper method. This happens if no operator of Reactor gives the
-target, so that percolate makes the value first and wraps it with `Mono.just`. Examples are a `Flux<A>` for a
-`Mono<Optional<List<B>>>` and a `List<Flux<A>>` for a `Mono<List<List<B>>>`. To avoid this, write a method for the
-pair, such as `Mono<Optional<List<B>>> collect(Flux<A> source)`.
+A `Mono` or `Flux` target can also block when you call the mapper method. This happens if no operator of Reactor gives
+the target, so that Percolate makes the value first and then wraps it. Without this module, each of these pairs is a
+compile error. Examples:
+
+[cols="1,1"]
+|===
+| Source | Target
+
+| `Flux<A>` | `Mono<Optional<List<B>>>`
+| `Flux<A>` | `Mono<List<@Nullable B>>`, because a `Flux` cannot contain `null`
+| `List<Flux<A>>` | `Mono<List<List<B>>>`
+| `List<Mono<A>>` | `Mono<List<@Nullable B>>`
+| `Optional<Mono<A>>` | `Mono<Optional<B>>`
+| `Mono<A>` | `@Nullable Flux<B>`
+|===
+
+A `@Nullable Flux<A>` for a `Mono<List<B>>` blocks while the `Mono` is subscribed. To avoid blocking, write a method
+for the pair, such as `Mono<Optional<List<B>>> collect(Flux<A> source)`.
 ====
 
 == Where to next

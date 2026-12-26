@@ -4,7 +4,7 @@
 
 ## Why
 
-The reactor modules have defects that only appear at run time or with a different build. `structure-by-type` already removes the reduction to one value and the blocking call while a `Mono` is built. The defects below stay.
+The reactor modules have defects that only appear at run time or with a different build. `structure-by-type` already removes the reduction to one value. With only the `reactor` module, no mapper blocks. With `reactor-blocking`, a mapper can block when its method is called, also for a `Mono` or `Flux` target, and the manual warns about it. The defects below stay.
 
 ## What Changes
 
@@ -14,12 +14,13 @@ The reactor modules have defects that only appear at run time or with a differen
 - A `Mono<Optional<A>>` for an `Optional<B>` is flattened with `reactor-blocking`. Before, it was refused.
 - An `Optional<Mono<A>>` for a `Mono<B>` gives code that compiles.
 - A sequence of the SPI can read a source sequence itself (`Sequence.read`).
+- The manual and the specs state which targets block with `reactor-blocking`. The behaviour does not change.
 
 ## Capabilities
 
 ### Modified Capabilities
 
-- `reactor-containers`: subscriptions, absence of a blocking result, and the processor path.
+- `reactor-containers`: subscriptions, absence of a blocking result, the targets that block, and the processor path.
 - `container-codegen-spi`: a target sequence can read a source itself.
 
 ## Impact
