@@ -4,11 +4,11 @@ import java.text.SimpleDateFormat;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.Locale.ROOT;
 import static java.util.Objects.requireNonNull;
 
 // Whether a text that an author wrote is a zone or a pattern. The generated code would only find out when it runs, so
@@ -38,7 +38,7 @@ public final class TemporalValues {
     // Why java.text.SimpleDateFormat does not take pattern, or empty if it does.
     public Optional<String> dateFormatProblem(final String pattern) {
         try {
-            new SimpleDateFormat(pattern, Locale.ROOT).setLenient(false);
+            new SimpleDateFormat(pattern, ROOT).setLenient(false);
             return Optional.empty();
         } catch (final IllegalArgumentException wrong) {
             return Optional.of(problem(pattern, "java.text.SimpleDateFormat", wrong));

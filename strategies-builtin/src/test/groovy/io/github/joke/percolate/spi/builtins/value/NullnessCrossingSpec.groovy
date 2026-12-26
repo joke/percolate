@@ -371,7 +371,7 @@ class NullnessCrossingSpec extends Specification {
         _ * integerType.kind >> TypeKind.DECLARED
         _ * integerType.asElement() >> integerElement
         _ * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        1 * ctx.containerOf({ it.type.is(integerType) }) >> Optional.empty()
+        1 * ctx.containerOf { it.type.is(integerType) } >> Optional.empty()
         1 * ctx.isPrimitive(integerType) >> false
         1 * ctx.simpleName(integerType) >> 'Integer'
         0 * _
@@ -504,22 +504,6 @@ class NullnessCrossingSpec extends Specification {
         offers[0].premises[0].type == TypeUse.nullable(boxed)
     }
 
-    private static DirectiveInput defaultInput() {
-        DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())
-    }
-
-    private static Name nameOf(final String value) {
-        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
-    }
-
-    private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
-        [byName: { String name -> values[name] }] as IncomingValues
-    }
-
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
-    }
-
     def 'a presence type that cannot give a value if empty refuses the default'() {
         Presence presence = Mock()
         TypeMirror type = Mock()
@@ -584,5 +568,21 @@ class NullnessCrossingSpec extends Specification {
         rules[0].premises[0] == argument
         rules[0].premises[1].type == content
         code.toString() == 'filled'
+    }
+
+    private static DirectiveInput defaultInput() {
+        DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())
+    }
+
+    private static Name nameOf(final String value) {
+        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
+    }
+
+    private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
+        [byName: { String name -> values[name] }] as IncomingValues
+    }
+
+    private static IncomingValues singleInput(final CodeBlock value) {
+        [single: { -> value }] as IncomingValues
     }
 }

@@ -23,7 +23,9 @@ import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
+import static io.github.joke.percolate.spi.CompilerOption.oneOf;
 import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.Stream.concat;
 import static javax.tools.Diagnostic.Kind.ERROR;
 
 // The values of the options, checked once for each compilation: a value that an option does not take is an error, so
@@ -43,7 +45,7 @@ class OptionCheck {
 
     @VisibleForTesting
     void check(final Map<String, String> options) {
-        Stream.concat(own(), declared())
+        concat(own(), declared())
                 .filter(option -> options.containsKey(option.getName()))
                 .filter(option -> !option.accepts(options.get(option.getName())))
                 .map(option -> problem(option, options.get(option.getName())))
@@ -65,7 +67,7 @@ class OptionCheck {
     // The options that the engine reads itself. An unknown component model is an error where the class is made.
     @VisibleForTesting
     Stream<CompilerOption> own() {
-        return Stream.concat(
+        return concat(
                 Stream.of(
                                 DEBUG_GRAPHS,
                                 LOCALS_FINAL,
@@ -77,8 +79,8 @@ class OptionCheck {
                                 HELPERS_STATIC)
                         .map(CompilerOption::flag),
                 Stream.of(
-                        CompilerOption.oneOf(NULLNESS_DEFAULT, "nonnull", "nullable"),
-                        CompilerOption.oneOf(NULLNESS_UNREADABLE, "error", "ignore"),
-                        CompilerOption.oneOf(HELPERS_VISIBILITY, "private", "package", "protected", "public")));
+                        oneOf(NULLNESS_DEFAULT, "nonnull", "nullable"),
+                        oneOf(NULLNESS_UNREADABLE, "error", "ignore"),
+                        oneOf(HELPERS_VISIBILITY, "private", "package", "protected", "public")));
     }
 }

@@ -194,27 +194,25 @@ class RealisationDiagnosticsStageSpec extends Specification {
     }
 
     def 'a method that the generated class cannot call is named if it converts the source to the target: #modifiers'() {
-        ResolveCtx resolveCtx = Mock()
         ResolvedMethod unusable = Mock()
-        ExecutableElement element = Stub() {
-            getModifiers() >> modifiers
-        }
+        ExecutableElement element = Mock()
 
         when:
         def reason = stage.whyUnusable(unusable)
 
         then:
         1 * unusable.method >> element
+        1 * element.modifiers >> modifiers
         0 * _
 
         expect:
         reason == expected
 
         where:
-        modifiers            || expected
-        [PRIVATE] as Set     || 'is private'
-        [STATIC] as Set      || 'is static'
-        [] as Set            || 'is not visible to the generated class'
+        modifiers            | expected
+        [PRIVATE] as Set     | 'is private'
+        [STATIC] as Set      | 'is static'
+        [] as Set            | 'is not visible to the generated class'
     }
 
     def 'a method converts if it takes the source and gives the target: #takes, #gives'() {

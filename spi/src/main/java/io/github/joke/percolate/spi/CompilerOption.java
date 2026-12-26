@@ -2,11 +2,14 @@ package io.github.joke.percolate.spi;
 
 import java.util.List;
 import java.util.function.Predicate;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
+
+import static java.lang.String.join;
+import static lombok.AccessLevel.NONE;
+import static lombok.AccessLevel.PRIVATE;
 
 /**
  * A compiler option ({@code -Aname=value}) and the values that it takes. A strategy declares each option that it reads
@@ -14,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * error of the compilation.
  */
 @Value
-@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@RequiredArgsConstructor(access = PRIVATE)
 public class CompilerOption {
 
     String name;
@@ -22,7 +25,7 @@ public class CompilerOption {
     /** The values that the option takes, as a sentence says them: {@code true or false}. */
     String values;
 
-    @Getter(AccessLevel.NONE)
+    @Getter(NONE)
     Predicate<String> accepted;
 
     /** An option that takes each text. */
@@ -42,7 +45,7 @@ public class CompilerOption {
         final var last = listed.size() - 1;
         return new CompilerOption(
                 name,
-                String.join(", ", listed.subList(0, last)) + " or " + listed.get(last),
+                join(", ", listed.subList(0, last)) + " or " + listed.get(last),
                 value -> value.isEmpty() || listed.stream().anyMatch(value::equalsIgnoreCase));
     }
 

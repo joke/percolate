@@ -91,6 +91,7 @@ class SharedSignaturesSpec extends Specification {
         1 * signatures.satisfies(first, second) >> true
         1 * signatures.satisfies(first, first) >> true
         1 * signatures._
+        0 * _
 
         expect:
         chosen == Optional.of(first)
@@ -140,6 +141,12 @@ class SharedSignaturesSpec extends Specification {
         asked * nullness.resolve(result, candidate.method) >> mine
         asked * nullness.resolve(parameter, other.method) >> theirs
         asked * relation.fits(mine, theirs) >> fits
+        asked * signatures.result(candidate) >> { callRealMethod() }
+        asked * signatures.use(result, candidate) >> { callRealMethod() }
+        asked * signatures.result(other) >> { callRealMethod() }
+        asked * signatures.use(parameter, other) >> { callRealMethod() }
+        1 * signatures._
+        0 * _
 
         expect:
         actual == expected
@@ -170,6 +177,10 @@ class SharedSignaturesSpec extends Specification {
         1 * nullness.resolve(parameter, theirs) >> nullable
         1 * nullness.resolve(parameter, mine) >> nonNull
         1 * relation.fits(nullable, nonNull) >> false
+        1 * signatures.parameter(candidate, 0) >> { callRealMethod() }
+        1 * signatures.parameter(other, 0) >> { callRealMethod() }
+        1 * signatures._
+        0 * _
 
         expect:
         !actual
@@ -181,12 +192,10 @@ class SharedSignaturesSpec extends Specification {
     }
 
     private ResolvedMethod named(final String name, final TypeMirror... parameters) {
-        Name simple = Stub() {
-            toString() >> name
-        }
-        ExecutableElement element = Stub() {
-            getSimpleName() >> simple
-        }
+        Name simple = Stub()
+        simple.toString() >> name
+        ExecutableElement element = Stub()
+        element.simpleName >> simple
         new ResolvedMethod(element, result, parameters.toList(), [])
     }
 }

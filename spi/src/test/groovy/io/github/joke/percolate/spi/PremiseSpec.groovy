@@ -59,8 +59,8 @@ class PremiseSpec extends Specification {
         def premise = Premise.from(TypeUse.nonNull(Mock(TypeMirror)))
 
         expect:
-        !premise.deferred
-        premise.deferred().deferred
+        !premise.inLambda
+        premise.deferred().inLambda
         premise.deferred().type == premise.type
         premise.deferred().kind == premise.kind
     }

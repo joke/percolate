@@ -25,9 +25,9 @@ class CompilerOptionSpec extends Specification {
         'a list'  | CompilerOption.oneOf('o', 'a', 'b')                     | 'B'     | true
         'a list'  | CompilerOption.oneOf('o', 'a', 'b')                     | null    | true
         'a list'  | CompilerOption.oneOf('o', 'a', 'b')                     | 'c'     | false
-        'a check' | CompilerOption.checked('o', 'x', { it == 'x' })         | 'x'     | true
-        'a check' | CompilerOption.checked('o', 'x', { it == 'x' })         | ''      | true
-        'a check' | CompilerOption.checked('o', 'x', { it == 'x' })         | 'y'     | false
+        'a check' | CompilerOption.checked('o', 'x') { it == 'x' }         | 'x'     | true
+        'a check' | CompilerOption.checked('o', 'x') { it == 'x' }         | ''      | true
+        'a check' | CompilerOption.checked('o', 'x') { it == 'x' }         | 'y'     | false
     }
 
     def 'it says its values as a sentence does'() {
@@ -40,6 +40,6 @@ class CompilerOptionSpec extends Specification {
         CompilerOption.anyValue('o')                      | 'each text'
         CompilerOption.flag('o')                          | 'true or false'
         CompilerOption.oneOf('o', 'a', 'b', 'c')          | 'a, b or c'
-        CompilerOption.checked('o', 'a zone', { true })   | 'a zone'
+        CompilerOption.checked('o', 'a zone') { true }   | 'a zone'
     }
 }

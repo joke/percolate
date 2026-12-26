@@ -20,7 +20,7 @@ class AmbientSourceMatrixSpec extends Specification {
     ]
 
     def 'a source reads the parameter of an #ambient'() {
-        def method = "@Map(target = \"id\", source = \"ctx.id\") @Map(target = \"item\", source = \"item\")" +
+        def method = '@Map(target = "id", source = "ctx.id") @Map(target = "item", source = "item")' +
                 " Both map(${ambient} Context ctx, Item item);"
         def conversion = "default Named named(Item i, ${ambient} Context ctx) { return new Named(i.getName() + ctx.getId()); }"
 

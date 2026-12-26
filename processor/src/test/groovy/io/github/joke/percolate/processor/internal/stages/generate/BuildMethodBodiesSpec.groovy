@@ -68,12 +68,12 @@ class BuildMethodBodiesSpec extends Specification {
         bodies.hasGenericArray(new Expr(use, 'value', Optional.empty())) == unchecked
 
         where:
-        name                    | use                                             || unchecked
-        'a declared type'       | type('List', type('A'))                         || false
-        'an array of a class'   | FakeType.use(FakeType.array(type('A').type))    || false
-        'an array of a generic' | array(type('List', type('A')))                  || true
-        'a nested such array'   | array(array(type('List', type('A'))))           || true
-        'a nested plain array'  | array(array(type('A')))                         || false
+        name                    | use                                             | unchecked
+        'a declared type'       | type('List', type('A'))                         | false
+        'an array of a class'   | FakeType.use(FakeType.array(type('A').type))    | false
+        'an array of a generic' | array(type('List', type('A')))                  | true
+        'a nested such array'   | array(array(type('List', type('A'))))           | true
+        'a nested plain array'  | array(array(type('A')))                         | false
     }
 
     private static array(final TypeUse component) {

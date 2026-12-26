@@ -342,7 +342,8 @@ class TemporalFormatSpec extends Specification {
 
         then:
         1 * ctx.isType(intType, 'java.time.Instant') >> false
-        4 * ctx.isType(intType, { it.startsWith('java.time.') }) >> false
+        4 * ctx.isType(intType) { it.startsWith('java.time.') } >> false
+        0 * _
 
         expect:
         answers.empty

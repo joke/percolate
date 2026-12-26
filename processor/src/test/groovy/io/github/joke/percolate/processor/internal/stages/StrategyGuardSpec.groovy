@@ -35,7 +35,7 @@ class StrategyGuardSpec extends Specification {
         ResolvedMethod method = Mock()
 
         when:
-        def result = guard.guard(ctx, method, { 'made' })
+        def result = guard.guard(ctx, method) { 'made' }
 
         then:
         0 * _
@@ -48,19 +48,20 @@ class StrategyGuardSpec extends Specification {
         MapperContext ctx = Mock()
         ResolvedMethod method = Mock()
         ExecutableElement element = Mock()
-        Name name = Stub() { toString() >> 'map' }
+        Name name = Mock()
         def failure = thrownIn(strategy.getClass().name + nested)
 
         when:
-        def result = guard.guard(ctx, method, { throw failure })
+        def result = guard.guard(ctx, method) { throw failure }
 
         then:
         (1.._) * method.method >> element
         1 * method.parameterTypes >> []
         1 * element.simpleName >> name
-        1 * ctx.report(element, {
+        (1.._) * name.toString() >> 'map'
+        1 * ctx.report(element) {
             it.message == "map(): the strategy ${strategy.getClass().name} failed: java.lang.IllegalStateException: broken"
-        })
+        }
         0 * _
 
         expect:
@@ -75,7 +76,7 @@ class StrategyGuardSpec extends Specification {
         ResolvedMethod method = Mock()
 
         when:
-        guard.guard(ctx, method, { throw thrownIn('some.Other') })
+        guard.guard(ctx, method) { throw thrownIn('some.Other') }
 
         then:
         thrown(IllegalStateException)

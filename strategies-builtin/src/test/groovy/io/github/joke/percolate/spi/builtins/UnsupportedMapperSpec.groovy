@@ -27,12 +27,12 @@ class UnsupportedMapperSpec extends Specification {
         compilation.errors()*.getMessage(Locale.ROOT) == [error]
 
         where:
-        name               | mapper | method                       || error
-        'a generic method' | 'M'    | '<X> List<X> copy(List<X> s);' ||
+        name               | mapper | method                       | error
+        'a generic method' | 'M'    | '<X> List<X> copy(List<X> s);' |
                 "'copy': a mapper method cannot have type parameters. Declare a method with the types that you need"
-        'a void method'    | 'M'    | 'void update(String s);'     ||
+        'a void method'    | 'M'    | 'void update(String s);'     |
                 "'update': a mapper method cannot return void. Declare a method that returns the result"
-        'a generic mapper' | 'M<X>' | 'List<X> copy(List<X> s);'   ||
+        'a generic mapper' | 'M<X>' | 'List<X> copy(List<X> s);'   |
                 'a mapper cannot have type parameters. Declare a mapper with the types that you need'
     }
 }

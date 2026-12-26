@@ -18,16 +18,16 @@ class NestedCopyMatrixSpec extends Specification {
         new MapperRunner().run([mapper], 'map', argument) == expected
 
         where:
-        source                              | target                                                     | argument                           || expected
-        'List<List<Integer>>'               | 'List<@Nullable List<Integer>>'                            | 'List.of(List.of(1))'              || '[[1]]'
-        '@Nullable List<List<Integer>>'     | '@Nullable List<@Nullable List<@Nullable Integer>>'        | 'List.of(List.of(1))'              || '[[1]]'
-        'List<List<List<Integer>>>'         | 'List<List<@Nullable List<Integer>>>'                      | 'List.of(List.of(List.of(1)))'     || '[[[1]]]'
-        'Set<Set<Integer>>'                 | 'Set<@Nullable Set<@Nullable Integer>>'                    | 'Set.of(Set.of(1))'                || '[[1]]'
-        '@Nullable List<List<@Nullable Integer>>' | '@Nullable List<@Nullable List<@Nullable Integer>>'  | 'List.of(List.of(1))'              || '[[1]]'
-        'List<Set<@Nullable Integer>>'      | 'List<@Nullable Set<@Nullable Integer>>'                   | 'List.of(Set.of(1))'               || '[[1]]'
-        '@Nullable List<List<Integer>>'     | 'Optional<List<@Nullable List<Integer>>>'                  | 'List.of(List.of(1))'              || 'Optional[[[1]]]'
-        'Optional<List<Integer>>'           | 'Optional<List<@Nullable Integer>>'                        | 'Optional.of(List.of(1))'          || 'Optional[[1]]'
-        'List<Optional<List<Integer>>>'     | 'List<Optional<List<@Nullable Integer>>>'                  | 'List.of(Optional.of(List.of(1)))' || '[Optional[[1]]]'
+        source                              | target                                                     | argument                           | expected
+        'List<List<Integer>>'               | 'List<@Nullable List<Integer>>'                            | 'List.of(List.of(1))'              | '[[1]]'
+        '@Nullable List<List<Integer>>'     | '@Nullable List<@Nullable List<@Nullable Integer>>'        | 'List.of(List.of(1))'              | '[[1]]'
+        'List<List<List<Integer>>>'         | 'List<List<@Nullable List<Integer>>>'                      | 'List.of(List.of(List.of(1)))'     | '[[[1]]]'
+        'Set<Set<Integer>>'                 | 'Set<@Nullable Set<@Nullable Integer>>'                    | 'Set.of(Set.of(1))'                | '[[1]]'
+        '@Nullable List<List<@Nullable Integer>>' | '@Nullable List<@Nullable List<@Nullable Integer>>'  | 'List.of(List.of(1))'              | '[[1]]'
+        'List<Set<@Nullable Integer>>'      | 'List<@Nullable Set<@Nullable Integer>>'                   | 'List.of(Set.of(1))'               | '[[1]]'
+        '@Nullable List<List<Integer>>'     | 'Optional<List<@Nullable List<Integer>>>'                  | 'List.of(List.of(1))'              | 'Optional[[[1]]]'
+        'Optional<List<Integer>>'           | 'Optional<List<@Nullable Integer>>'                        | 'Optional.of(List.of(1))'          | 'Optional[[1]]'
+        'List<Optional<List<Integer>>>'     | 'List<Optional<List<@Nullable Integer>>>'                  | 'List.of(Optional.of(List.of(1)))' | '[Optional[[1]]]'
     }
 
     def 'a copy in a local variable with var keeps its type: #target'() {
@@ -41,8 +41,8 @@ class NestedCopyMatrixSpec extends Specification {
         new MapperRunner(compiler).run([mapper], 'map', argument) == expected
 
         where:
-        source                    | target                                  | argument                       || expected
-        'List<List<Integer>>'     | 'List<@Nullable List<Integer>>'         | 'List.of(List.of(1))'          || '[[1]]'
-        'List<List<List<Integer>>>' | 'List<List<@Nullable List<Integer>>>' | 'List.of(List.of(List.of(1)))' || '[[[1]]]'
+        source                    | target                                  | argument                       | expected
+        'List<List<Integer>>'     | 'List<@Nullable List<Integer>>'         | 'List.of(List.of(1))'          | '[[1]]'
+        'List<List<List<Integer>>>' | 'List<List<@Nullable List<Integer>>>' | 'List.of(List.of(List.of(1)))' | '[[[1]]]'
     }
 }

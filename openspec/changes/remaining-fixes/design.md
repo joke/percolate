@@ -64,6 +64,8 @@ The member query keeps the methods that the generated class cannot call. `Realis
 
 - 7.6 (A6): a small change of the build, so it is done: two `annotationProcessor` entries, reactor-core as a peer dependency, and one reactive mapper with its spec.
 
+- 6.2: the full check found PMD and CodeNarc violations of the code and the specs of this change; they are corrected without a suppression. `StrategyGuard` keeps what a strategy threw in a `CompletableFuture` that runs on the same thread: PMD forbids a `catch` of `RuntimeException`, and a guard around code of a third party must see each exception.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.

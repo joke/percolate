@@ -9,6 +9,8 @@ import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+
 /**
  * Test-only presence type of a third party whose value cannot be read: {@code m.Latch}. It is inert for each other
  * type.
@@ -30,7 +32,7 @@ public final class LatchContainer implements Presence {
 
     @Override
     public Nullability contentNullness() {
-        return Nullability.NON_NULL;
+        return NON_NULL;
     }
 
     @Override

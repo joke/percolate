@@ -32,8 +32,8 @@ class FailingStrategySpec extends Specification {
 
         expect:
         compilation.errors()*.getMessage(Locale.ROOT) == [
-                "map(java.lang.String): the strategy io.github.joke.percolate.spi.builtins.failing.FailingFixtureStrategy " +
-                        "failed: java.lang.IllegalStateException: $message".toString(),
+                'map(java.lang.String): the strategy io.github.joke.percolate.spi.builtins.failing.FailingFixtureStrategy ' +
+                        "failed: java.lang.IllegalStateException: $message" as String,
         ]
 
         where:

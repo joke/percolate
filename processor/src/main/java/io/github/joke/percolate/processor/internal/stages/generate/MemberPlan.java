@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.methodBuilder;
+import static io.github.joke.percolate.spi.MemberRequest.method;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -45,7 +46,7 @@ final class MemberPlan {
             final List<MemberRequest.Parameter> parameters,
             final CodeBlock body) {
         final var key = "body " + returnType + parameters + body;
-        requestByDedupKey.put(key, MemberRequest.method(nameHint, returnType, parameters, body, key));
+        requestByDedupKey.put(key, method(nameHint, returnType, parameters, body, key));
         return namesByDedupKey.computeIfAbsent(key, ignored -> names.newName(nameHint));
     }
 

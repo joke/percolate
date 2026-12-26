@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
@@ -32,9 +33,8 @@ public final class FailingFixtureStrategy implements ExpansionStrategy {
                 CONVERT,
                 "fizz",
                 STEP,
-                inputs -> {
-                    throw new IllegalStateException("broken code " + CodeBlock.of("x"));
-                },
+                inputs -> Optional.<CodeBlock>empty()
+                        .orElseThrow(() -> new IllegalStateException("broken code " + CodeBlock.of("x"))),
                 Premise.from(nonNull(text.asType()))));
     }
 }

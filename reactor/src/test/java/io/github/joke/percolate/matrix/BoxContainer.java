@@ -9,6 +9,8 @@ import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+
 /**
  * Test-only presence type of a third party: {@code m.Box}, whose value can be read, and which cannot be given as an
  * {@code Optional}. It is inert for each other type.
@@ -30,7 +32,7 @@ public final class BoxContainer implements Presence {
 
     @Override
     public Nullability contentNullness() {
-        return Nullability.NON_NULL;
+        return NON_NULL;
     }
 
     @Override

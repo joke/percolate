@@ -29,6 +29,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.CompilerOption.oneOf;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Rule.statements;
@@ -38,6 +39,7 @@ import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.EXPENSIVE;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
+import static java.lang.Integer.parseInt;
 import static java.lang.String.join;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -82,7 +84,7 @@ public final class EnumConversion implements ExpansionStrategy {
     // Each override that names no constant, or a source constant for the second time, is refused at its own place.
     @Override
     public Stream<CompilerOption> options() {
-        return Stream.of(CompilerOption.oneOf(SWITCH_STYLE_OPTION, "AUTO", "CLASSIC", "ARROW"));
+        return Stream.of(oneOf(SWITCH_STYLE_OPTION, "AUTO", "CLASSIC", "ARROW"));
     }
 
     @VisibleForTesting
@@ -201,7 +203,7 @@ public final class EnumConversion implements ExpansionStrategy {
         if (style != AUTO) {
             return style;
         }
-        final var number = Integer.parseInt(sourceVersion.name().substring("RELEASE_".length()));
+        final var number = parseInt(sourceVersion.name().substring("RELEASE_".length()));
         return number >= SWITCH_EXPRESSIONS ? SwitchStyle.ARROW : CLASSIC;
     }
 

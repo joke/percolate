@@ -33,6 +33,7 @@ import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.Stream.concat;
 import static javax.lang.model.SourceVersion.latestSupported;
 import static javax.lang.model.util.ElementFilter.typesIn;
 
@@ -79,7 +80,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
         // The compiler asks after init, so the component and with it the strategies are there.
         final var declared = Optional.ofNullable(component).stream()
                 .flatMap(built -> built.optionCheck().strategyOptions().stream());
-        return Stream.concat(own, declared).collect(toUnmodifiableSet());
+        return concat(own, declared).collect(toUnmodifiableSet());
     }
 
     @Override

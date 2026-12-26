@@ -94,9 +94,12 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         then:
         1 * signatures.satisfyingAll([declared, again]) >> Optional.empty()
         1 * method.toString() >> 'map()'
-        1 * ctx.report({ Diagnostic diagnostic ->
-            diagnostic.permanent && diagnostic.message.startsWith("'map()' is declared by two supertypes")
-        })
+        1 * ctx.report { Diagnostic diagnostic ->
+            verifyAll(diagnostic) {
+                permanent
+                message.startsWith("'map()' is declared by two supertypes")
+            }
+        }
         0 * _
 
         expect:
@@ -114,7 +117,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         then:
         1 * ctx.mapperType >> mapperType
         1 * mapperType.typeParameters >> [parameter]
-        1 * ctx.report({ Diagnostic diagnostic -> diagnostic.message.startsWith('a mapper cannot have type parameters') })
+        1 * ctx.report { Diagnostic diagnostic -> diagnostic.message.startsWith('a mapper cannot have type parameters') }
         0 * _
 
         expect:
@@ -156,7 +159,8 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * element.typeParameters >> [Mock(TypeParameterElement)]
         1 * element.simpleName >> name
         1 * name.toString() >> 'copy'
-        1 * ctx.report({ Diagnostic diagnostic -> diagnostic.message.startsWith("'copy': a mapper method cannot") })
+        1 * ctx.report { Diagnostic diagnostic -> diagnostic.message.startsWith("'copy': a mapper method cannot") }
+        0 * _
 
         expect:
         !supported

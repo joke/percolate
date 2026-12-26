@@ -10,6 +10,8 @@ import java.util.Optional;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.CompilerOption.checked;
+
 // The zone of a conversion between an instant and a wall-clock reading, for each strategy that needs one. The
 // precedence
 // is fixed (design D4 of change add-temporal-type-mapping): a present @Map(zone = …) wins, frozen as ZoneId.of("…");
@@ -31,7 +33,7 @@ final class MappingZone {
     // The option of the zone, for each strategy that reads it.
     @VisibleForTesting
     CompilerOption option() {
-        return CompilerOption.checked(TIME_ZONE_OPTION, "a zone such as Europe/Berlin or +01:00", values::isZone);
+        return checked(TIME_ZONE_OPTION, "a zone such as Europe/Berlin or +01:00", values::isZone);
     }
 
     // The declared zone of the binding. A strategy that uses the zone must stamp this input as consumed.

@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.lang.model.type.TypeKind.VOID;
 
@@ -34,10 +35,9 @@ public final class DiscoverAbstractMethodsStage implements Stage {
     MapperShape apply(final MapperContext ctx) {
         final var typeElement = ctx.getMapperType();
         if (!typeElement.getTypeParameters().isEmpty()) {
-            ctx.report(error(
-                            Subjects.none(),
-                            "a mapper cannot have type parameters. Declare a mapper with the types that you need")
-                    .asPermanent());
+            ctx.report(
+                    error(none(), "a mapper cannot have type parameters. Declare a mapper with the types that you need")
+                            .asPermanent());
             return new MapperShape(typeElement, List.of());
         }
         final var methods = signatures.groups(filter.abstractMethods(reader.readMethods(typeElement))).stream()
@@ -73,14 +73,17 @@ public final class DiscoverAbstractMethodsStage implements Stage {
     // satisfies both.
     @VisibleForTesting
     ResolvedMethod declarationOf(final MapperContext ctx, final List<ResolvedMethod> declarations) {
-        return signatures.satisfyingAll(declarations).orElseGet(() -> {
-            final var method = declarations.get(0).getMethod();
-            ctx.report(error(
-                            Subjects.none(),
-                            "'" + method + "' is declared by two supertypes with different nullness, and neither"
-                                    + " declaration satisfies both. Declare the method in the mapper")
-                    .asPermanent());
-            return declarations.get(0);
-        });
+        return signatures.satisfyingAll(declarations).orElseGet(() -> conflicting(ctx, declarations));
+    }
+
+    @VisibleForTesting
+    ResolvedMethod conflicting(final MapperContext ctx, final List<ResolvedMethod> declarations) {
+        final var method = declarations.get(0).getMethod();
+        ctx.report(error(
+                        none(),
+                        "'" + method + "' is declared by two supertypes with different nullness, and neither"
+                                + " declaration satisfies both. Declare the method in the mapper")
+                .asPermanent());
+        return declarations.get(0);
     }
 }
