@@ -11,6 +11,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
+import javax.lang.model.element.Modifier
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -311,6 +312,24 @@ class CompileResolveCtxSpec extends Specification {
         ElementKind.METHOD      | false     | true
         ElementKind.CONSTRUCTOR | false     | false
         ElementKind.CONSTRUCTOR | true      | true
+    }
+
+    def 'the rules of access decide if a class can be created and if a member can be used'() {
+        TypeElement type = Mock()
+        Element member = Mock()
+
+        when:
+        def creatable = ctx.isCreatable(type)
+        def usable = ctx.isUsable(member, type)
+
+        then:
+        1 * type.kind >> ElementKind.INTERFACE
+        1 * type.modifiers >> ([Modifier.PRIVATE] as Set)
+        0 * _
+
+        expect:
+        !creatable
+        !usable
     }
 
     def 'a context that reveals gives the member that its rule accepts, and else is the same'() {

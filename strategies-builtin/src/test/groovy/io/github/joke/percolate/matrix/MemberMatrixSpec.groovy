@@ -335,6 +335,25 @@ class MemberMatrixSpec extends Specification {
         run([mapper, base, target, 'public class Source { public String getName() { return "n"; } }'], 'new Source()') == 'n'
     }
 
+    def 'a source path does not read #kind'() {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"x\", source = \"a.${path}\") T map(S a); }"
+        def target = 'public class T { private final String x; public T(Object x) { this.x = String.valueOf(x); } }'
+
+        expect:
+        run([mapper, "public class S { ${member} }", target], 'new S()') == REFUSED
+
+        where:
+        kind                         | path     | member
+        'a method of Object'         | 'class'  | ''
+        'the text of the object'     | 'string' | ''
+        'a static field'             | 'x'      | 'public static String x = "1";'
+        'a private field'            | 'x'      | 'private String x = "1";'
+        'a static method'            | 'x'      | 'public static String x() { return "1"; }'
+        'a static getter'            | 'x'      | 'public static String getX() { return "1"; }'
+        'a method with a parameter'  | 'x'      | 'public String getX(int at) { return "1"; }'
+        'a part of a primitive type' | 'x.y'    | 'public int getX() { return 1; }'
+    }
+
     private static String run(List<String> declarations, String argument) {
         new MapperRunner().run(declarations, 'map', argument)
     }

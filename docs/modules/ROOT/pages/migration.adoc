@@ -376,6 +376,10 @@ xref:mapper-structure.adoc#_which_members_percolate_uses[Which members percolate
 | the generated class did not compile
 | the member is not used. A public field is read if its getter is not accessible
 
+| A source path that names a `static` method
+| the generated code called it through the instance
+| it is not a property. Name an instance method, or add a method of your own
+
 | A getter, setter or constructor with a checked exception
 | the generated class did not compile
 | the member is not used

@@ -36,7 +36,7 @@ public final class MethodPathResolver extends Accessor {
     @VisibleForTesting
     protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return noArgMethods(parent, ctx)
-                .filter(method -> method.getName().equals(segment))
+                .filter(method -> !method.isStatic() && method.getName().equals(segment))
                 .findFirst()
                 .map(this::step);
     }

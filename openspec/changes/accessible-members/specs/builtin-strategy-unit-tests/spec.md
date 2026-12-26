@@ -26,24 +26,24 @@ Every `javax.lang.model.type.TypeMirror` and `javax.lang.model.element.Element` 
 
 Each `<ResolverClassSimpleName>Spec.groovy` SHALL cover, at minimum, the scenarios required by the corresponding `Requirement` in the `source-path-resolution` capability — specifically the resolver's positive-match scenarios and rejection scenarios. The spec SHALL exercise the resolver against a **mocked `ResolveCtx`** seam, stubbing the member-reflection questions (`members`, `kind`, `qualifiedName`, …) with plain `Member` values; it SHALL use no javac, `TypeUniverse`, or `ResolveCtxBuilder`.
 
-For `GetterPathResolverSpec`, scenarios SHALL include: a positive match on a JavaBean `getX()` accessor, a positive match on an `isX()` accessor with boolean return, rejection of parameterized overloads, rejection of methods inherited from `java.lang.Object`, and rejection of non-declared parent types. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_GETTER`.
+For `GetterPathResolverSpec`, scenarios SHALL include: a positive match on a JavaBean `getX()` accessor, a positive match on an `isX()` accessor with boolean return, and rejection of parameterized overloads. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_GETTER`.
 
-For `MethodPathResolverSpec`, scenarios SHALL include: a positive match on a canonical record component accessor, a positive match on a non-record fluent-style accessor, rejection of parameterized methods, rejection of methods inherited from `java.lang.Object`, and rejection of non-declared parent types. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_METHOD`. The spec SHALL NOT gate behaviour on `ElementKind.RECORD`.
+For `MethodPathResolverSpec`, scenarios SHALL include: a positive match on a canonical record component accessor, a positive match on a non-record fluent-style accessor, and rejection of parameterized methods. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_METHOD`. The spec SHALL NOT gate behaviour on `ElementKind.RECORD`.
 
-For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a public field, rejection of private fields, and rejection of static fields. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_FIELD`.
+For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a field and rejection of static fields. Which members the query gives (none that is private or of `java.lang.Object`, and none for a type that is not declared) is a matter of the query, and the compile tests of `member-access` SHALL cover it. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_FIELD`.
 
 #### Scenario: GetterPathResolverSpec covers JavaBean and boolean accessors
 - **WHEN** `GetterPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least five feature methods covering: `getX` match, `isX` match, parameterized-overload rejection, Object-method rejection, non-declared-parent rejection
+- **THEN** the spec contains feature methods covering: `getX` match, `isX` match, parameterized-overload rejection
 - **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_GETTER`
 - **AND** the resolver is driven against a mocked `ResolveCtx`, not a real type hierarchy
 
 #### Scenario: MethodPathResolverSpec covers record and non-record parents
 - **WHEN** `MethodPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least five feature methods covering: canonical record accessor match, non-record fluent method match, parameterized-method rejection, Object-method rejection, non-declared-parent rejection
+- **THEN** the spec contains feature methods covering: canonical record accessor match, non-record fluent method match, parameterized-method rejection
 - **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_METHOD`
 
 #### Scenario: FieldPathResolverSpec covers visibility and modifiers
 - **WHEN** `FieldPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least three feature methods covering: public-field match, private-field rejection, static-field rejection
+- **THEN** the spec contains feature methods covering: field match and static-field rejection
 - **AND** the positive-match feature method asserts the returned `Read`'s `weight` equals `Weights.STEP_FIELD`

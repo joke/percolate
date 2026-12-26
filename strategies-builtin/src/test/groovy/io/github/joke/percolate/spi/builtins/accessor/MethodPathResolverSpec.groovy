@@ -63,6 +63,7 @@ class MethodPathResolverSpec extends Specification {
         'a parameter' | { TypeUse it -> TestMembers.method('street', it, [TestMembers.parameter('at', it)]) }
         'a field'     | { TypeUse it -> TestMembers.field('street', it) }
         'other name'  | { TypeUse it -> TestMembers.method('other', it) }
+        'static'      | { TypeUse it -> TestMembers.method('street', it, [], [Modifier.STATIC]) }
     }
 
     def 'the method #name with a #kind result, modifiers #modifiers, is listed as #listed'() {

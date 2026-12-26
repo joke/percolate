@@ -15,7 +15,7 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 3. If neither matches, give nothing.
 4. On match, return one `Step`: label `<methodName>()`, weight `Weights.STEP_GETTER`, result the type that the member has for this use of the parent (see `member-access`), and codegen rendering `<parent>.<methodName>()`.
 
-`GetterPathResolver` SHALL ignore methods declared on `java.lang.Object`.
+`GetterPathResolver` SHALL ignore methods declared on `java.lang.Object`. It SHALL NOT read a static method.
 
 #### Scenario: GetterPathResolver matches a JavaBean getter
 - **WHEN** `GetterPathResolver` resolves the segment `lastName` against a `Person` candidate that has `String getLastName()`
@@ -51,7 +51,7 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 `MethodPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
 1. Read the members of the parent with `ctx.members`, and give nothing when none matches.
-2. Probe for a zero-arg method named exactly the segment on the parent type, ignoring methods declared on `java.lang.Object`.
+2. Probe for a zero-arg method that is not static and is named exactly the segment on the parent type, ignoring methods declared on `java.lang.Object`.
 3. If not matched, give nothing.
 4. On match, return one `Step`: label `<segment>()`, weight `Weights.STEP_METHOD`, result the type that the member has for this use of the parent (see `member-access`), and codegen rendering `<parent>.<segment>()`.
 
