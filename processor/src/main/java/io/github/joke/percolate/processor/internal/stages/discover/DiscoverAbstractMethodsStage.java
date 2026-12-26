@@ -70,19 +70,28 @@ public final class DiscoverAbstractMethodsStage implements Stage {
     }
 
     // The one declaration that the mapper implements. A method that two supertypes declare needs one declaration that
-    // satisfies both.
+    // satisfies both, and the declarations must say the same to percolate.
     @VisibleForTesting
     ResolvedMethod declarationOf(final MapperContext ctx, final List<ResolvedMethod> declarations) {
-        return signatures.satisfyingAll(declarations).orElseGet(() -> conflicting(ctx, declarations));
+        if (!signatures.haveEqualAnnotations(declarations)) {
+            return conflicting(ctx, declarations, "with different annotations of percolate");
+        }
+        return signatures
+                .satisfyingAll(declarations)
+                .orElseGet(() -> conflicting(
+                        ctx,
+                        declarations,
+                        "with different nullness or checked exceptions, and neither declaration satisfies both"));
     }
 
     @VisibleForTesting
-    ResolvedMethod conflicting(final MapperContext ctx, final List<ResolvedMethod> declarations) {
+    ResolvedMethod conflicting(
+            final MapperContext ctx, final List<ResolvedMethod> declarations, final String difference) {
         final var method = declarations.get(0).getMethod();
         ctx.report(error(
                         none(),
-                        "'" + method + "' is declared by two supertypes with different nullness, and neither"
-                                + " declaration satisfies both. Declare the method in the mapper")
+                        "'" + method + "' is declared by two supertypes " + difference
+                                + ". Declare the method in the mapper")
                 .asPermanent());
         return declarations.get(0);
     }
