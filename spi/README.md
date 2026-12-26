@@ -29,8 +29,7 @@ if `ResolveCtx.isAssignable` accepts it. `NULLABLE` does not fit `NON_NULL`, and
 nullness.
 
 - Read a type at the element that declares it, with `ResolveCtx.typeUse(type, declaration)`.
-- The source can be a subtype of the type that you need. `ResolveCtx.asSuper` reads it as its supertype, and `Widening`
-  gives the additional weight.
+- The source can be a subtype of the type that you need. `ResolveCtx.asSuper` reads it as its supertype.
 - If the content of your container is never null, declare its type with a service `NonNullContent`.
 - Declare a result that can be null as `NULLABLE`. Do not generate a check that throws.
 - `ProduceDemand.source()` gives the `TypeUse` of the one source of the demand. Use it to decide what to offer. The

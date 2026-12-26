@@ -28,9 +28,7 @@ import java.util.stream.Stream
  * {@link MethodCallBridge} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
  * {@code cutover-strategies-to-mock-seam}, extended by {@code decouple-engine-from-strategy-semantics}):
  * candidate filtering and spec assembly are driven by a mocked {@code CallableMethods}/{@code ResolveCtx} over
- * opaque tokens. No javac. The subtype-distance walk it delegates to is covered on its own in
- * {@link SubtypeDistanceSpec}; here the seam supplies just enough (same-type, distance 0) for the real
- * {@link SubtypeDistance} collaborator to resolve without further stubbing. The strategy reads {@code @Ambient}
+ * opaque tokens. No javac. The strategy reads {@code @Ambient}
  * itself — an unstubbed {@code param.getAnnotation(Ambient)} on a plain (non-{@code @Ambient}) mocked parameter
  * returns {@code null}, so a plain parameter needs no explicit stubbing.
  */
