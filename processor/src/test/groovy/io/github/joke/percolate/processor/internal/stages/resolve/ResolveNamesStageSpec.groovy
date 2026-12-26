@@ -85,7 +85,7 @@ class ResolveNamesStageSpec extends Specification {
         1 * bindingTree.of(declared) >> tree
         2 * context.isBroken(mapping) >> false
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
-        1 * targets.check({ it.ctx.is(resolveCtx) }, tree, type('T'), []) >> checked
+        1 * targets.check({ it.ctx.is(resolveCtx) && !it.rejected }, tree, type('T'), []) >> checked
         0 * _
 
         expect:
@@ -105,7 +105,9 @@ class ResolveNamesStageSpec extends Specification {
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * sourcePaths.check(declared.binds[0], published, resolveCtx) >> Optional.of(error)
         1 * bindingTree.of(declared) >> binding()
-        2 * context.isBroken(mapping) >>> [true, true]
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * targets.check({ it.rejected }, binding(), type('T'), []) >> binding()
+        2 * context.isBroken(mapping) >> true
         1 * context.report(mapping) {
             verifyAll(it) {
                 position.is(error.subject)
@@ -117,6 +119,33 @@ class ResolveNamesStageSpec extends Specification {
 
         expect:
         result.empty
+    }
+
+    def 'the source of a binding into a sequence is not checked, and the errors of the sources come first'() {
+        def declared = directives(binds: [new Bind(['a', 'x'], ['p'], Stub(Subject)), new Bind(['b'], ['q'], Stub(Subject))])
+        def source = new NameError(Stub(Subject), 'source')
+        def target = new NameError(Stub(Subject), 'target')
+        def reported = []
+
+        when:
+        def result = stage.resolve(context, declared, resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * bindingTree.of(declared) >> binding()
+        1 * targets.check({ TargetCheck.Scope scope ->
+            scope.sequences.add('a')
+            scope.errors.add(target)
+        }, binding(), type('T'), []) >> binding()
+        1 * sourcePaths.check(declared.binds[1], { it.all*.name == ['person'] }, resolveCtx) >> Optional.of(source)
+        2 * context.isBroken(mapping) >>> [false, true]
+        2 * context.report(mapping, { reported.add(it.message) })
+        0 * _
+
+        expect:
+        result.empty
+        reported == ['map(Person): source', 'map(Person): target']
     }
 
     def 'the first declaration of each target is its place'() {

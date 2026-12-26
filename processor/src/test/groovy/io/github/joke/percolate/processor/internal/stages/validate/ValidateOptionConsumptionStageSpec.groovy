@@ -42,12 +42,14 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     def 'an unused option of a plan is a permanent error at its subject'() {
         def bindings = binding(options: [used, unused], bound: true)
 
+        def mapping = method('map', null)
+
         when:
         stage.run(context)
 
         then:
-        1 * context.plans >> [plan(method('map', null), root(), [binding: bindings])]
-        1 * context.report(Diagnostic.error(
+        1 * context.plans >> [plan(mapping, root(), [binding: bindings])]
+        1 * context.report(mapping, Diagnostic.error(
                 Subjects.none(),
                 "map(): 'format' has no effect on the return value. Remove it")
                 .asPermanent())
@@ -64,11 +66,13 @@ class ValidateOptionConsumptionStageSpec extends Specification {
     }
 
     def 'a member is named by its path'() {
+        def mapping = method('map', null)
+
         when:
-        stage.report(context, plan(method('map', null), node()), 'a.b', [unused].stream())
+        stage.report(context, plan(mapping, node()), 'a.b', [unused].stream())
 
         then:
-        1 * context.report { it.message == "map(): 'format' has no effect on 'a.b'. Remove it" }
+        1 * context.report(mapping, { it.message == "map(): 'format' has no effect on 'a.b'. Remove it" })
         0 * _
     }
 

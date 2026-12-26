@@ -108,16 +108,17 @@ class SourcePathCheckSpec extends Specification {
 
     def 'a first segment that no parameter has is compared with the parameter names'() {
         when:
-        def text = check.unknownRoot(['persn'], people, ctx)
+        def text = check.unknownRoot(['persn', 'age'], people, ctx)
 
         then:
         1 * reads.reads(type('Person'), 'persn', ctx) >> Stream.empty()
         1 * reads.reads(type('Pet'), 'persn', ctx) >> Stream.empty()
-        1 * suggestions.proposal('', 'persn', ['person', 'pet']) >> ' Did you mean?'
+        1 * suggestions.similar('persn', ['person', 'pet']) >> Optional.of('person')
         0 * _
 
         expect:
-        text == "the source 'persn' does not exist. A source starts with a parameter: person, pet. Did you mean?"
+        text == ("the source 'persn.age' does not exist. A source starts with a parameter: person, pet. Did you mean"
+                + " 'person.age'?")
     }
 
     def 'a method without parameters says so'() {
@@ -125,7 +126,7 @@ class SourcePathCheckSpec extends Specification {
         def text = check.unknownRoot(['a'], inputs(), ctx)
 
         then:
-        1 * suggestions.proposal('', 'a', []) >> ''
+        1 * suggestions.similar('a', []) >> Optional.empty()
         0 * _
 
         expect:

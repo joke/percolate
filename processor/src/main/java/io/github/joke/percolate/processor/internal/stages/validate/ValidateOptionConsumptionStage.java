@@ -53,9 +53,13 @@ public final class ValidateOptionConsumptionStage implements Stage {
     void report(
             final MapperContext ctx, final MethodPlan plan, final String path, final Stream<DirectiveInput> unused) {
         final var target = path.isEmpty() ? "the return value" : "'" + path + "'";
-        unused.forEach(option -> ctx.report(error(
-                        option.getSubject(),
-                        plan.signature() + ": '" + option.getKey() + "' has no effect on " + target + ". Remove it")
-                .asPermanent()));
+        // An error of the method only: the other methods are still checked.
+        unused.forEach(option -> ctx.report(
+                plan.getMethod().getMethod(),
+                error(
+                                option.getSubject(),
+                                plan.signature() + ": '" + option.getKey() + "' has no effect on " + target
+                                        + ". Remove it")
+                        .asPermanent()));
     }
 }

@@ -81,6 +81,7 @@ public class TargetCheck {
                 .map(name -> dotted(path, name))
                 .orElse("");
         if (reads.isSequence(type, ctx)) {
+            scope.getSequences().add(join(".", path));
             scope.report(path, intoSequence(type, first));
             return binding;
         }
@@ -113,8 +114,11 @@ public class TargetCheck {
         final var unset = new LinkedHashSet<String>();
         binding.getUnset().forEach(name -> unset(scope, members.keySet(), name, properties, type, path)
                 .ifPresent(unset::add));
-        final var named = named(concat(binding.declaredMembers().stream(), binding.getUnset().stream()), properties);
-        missing(scope, named, properties, type, path);
+        // A rejected declaration is missing from the tree, so its target would look like one without a supply.
+        if (!scope.isRejected()) {
+            final var names = concat(binding.declaredMembers().stream(), binding.getUnset().stream());
+            missing(scope, named(names, properties), properties, type, path);
+        }
         return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset);
     }
 
@@ -176,9 +180,13 @@ public class TargetCheck {
     String unknown(final String name, final List<Property> properties, final String type, final List<String> path) {
         final var names = properties.stream().map(Property::getName).collect(toUnmodifiableList());
         final var prefix = path.isEmpty() ? "" : join(".", path) + ".";
-        return "the target '" + prefix + name + "' does not exist: " + type + " has no property '" + name + "'. "
-                + suggestions.properties(type, names)
-                + suggestions.proposal(prefix, name, names);
+        if (name.isEmpty()) {
+            return "the target '" + prefix + "' is not a path. A path is names with a dot between them";
+        }
+        final var text = "the target '" + prefix + name + "' does not exist: " + type + " has no property '" + name + "'.";
+        return names.isEmpty()
+                ? text
+                : text + " " + suggestions.properties(type, names) + suggestions.proposal(prefix, name, names);
     }
 
     // The canonical name of an unset property, or empty if it cannot be left out.
@@ -233,7 +241,7 @@ public class TargetCheck {
             final String type,
             final List<String> path) {
         final var missing = properties.stream()
-                .filter(property -> !named.contains(property.getName()))
+                .filter(property -> property.isDemanded() && !named.contains(property.getName()))
                 .collect(toUnmodifiableList());
         if (!missing.isEmpty()) {
             scope.report(path, nothingSets(missing, type, path));
@@ -277,6 +285,20 @@ public class TargetCheck {
         Map<String, Subject> subjects;
         Subject method;
         List<NameError> errors;
+
+        // Whether a declaration of the method is rejected, so that the tree does not have each of them.
+        boolean rejected;
+
+        // The paths of the sequences that a target path goes into.
+        Set<String> sequences = new LinkedHashSet<>();
+
+        // Whether the target lies in an element of a sequence, so that its source belongs to a method for one element.
+        @VisibleForTesting
+        boolean isInSequence(final List<String> target) {
+            final var full = join(".", target);
+            return sequences.stream()
+                    .anyMatch(sequence -> sequence.isEmpty() || full.startsWith(sequence + "."));
+        }
 
         // The error stands at the first declaration at or below path, else at the method.
         @VisibleForTesting

@@ -60,18 +60,20 @@ public final class ResolveNamesStage implements Stage {
         final var method = directives.getMethod();
         final var element = method.getMethod();
         final var inputs = inputsOf(directives, resolveCtx);
+        final var targetErrors = new ArrayList<NameError>();
+        final var scope = new TargetCheck.Scope(
+                resolveCtx,
+                subjectsOf(directives),
+                Subjects.of(element, null, null),
+                targetErrors,
+                ctx.isBroken(element));
+        final var target = resolveCtx.typeUse(method.getReturnType(), element);
+        final var binding = targets.check(scope, bindingTree.of(directives), target, List.of());
         final var errors = new ArrayList<NameError>();
-        directives
-                .getBinds()
+        directives.getBinds().stream()
+                .filter(bind -> !scope.isInSequence(bind.getTargetPath()))
                 .forEach(bind -> sourcePaths.check(bind, inputs, resolveCtx).ifPresent(errors::add));
-        var binding = bindingTree.of(directives);
-        // A rejected declaration is missing from the tree, so its target would look like one without a supply.
-        if (!ctx.isBroken(element)) {
-            final var scope =
-                    new TargetCheck.Scope(resolveCtx, subjectsOf(directives), Subjects.of(element, null, null), errors);
-            final var target = resolveCtx.typeUse(method.getReturnType(), element);
-            binding = targets.check(scope, binding, target, List.of());
-        }
+        errors.addAll(targetErrors);
         errors.forEach(found ->
                 ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));
         return ctx.isBroken(element) ? Optional.empty() : Optional.of(new MethodTree(method, binding, inputs));
