@@ -91,6 +91,26 @@ class PlanBuilderSpec extends Specification {
         given.is(person)
     }
 
+    def 'the text of the author is a value of the text type, and the rest is built from it'() {
+        def needed = node(number: 1)
+        settle(needed, [Premise.source(type('String'))] as Premise[])
+        def premise = Premise.text('value', type('String'), type('Money'), '7')
+
+        when:
+        def value = builder.operand(node(), new Operand(premise, Optional.of(needed)), scope())
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(value.step.get().operands[0]) {
+            type == type('String')
+            name == 'text'
+            step.get().operands == []
+            step.get().rule.codegen.render(null).toString() == '"7"'
+        }
+    }
+
     def 'a member has its declared source, and the argument of a default keeps the name'() {
         def other = new Expr(type('Other'), 'other', Optional.empty())
         def root = node(binding: binding(members: [name: binding(path: ['other']), (Goal.ARGUMENT): binding()]))
