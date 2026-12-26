@@ -301,11 +301,6 @@ include::example$extending/LiteralMapper.java[tag=mapper]
 include::example$extending/LiteralMapperImpl.java[indent=0]
 ----
 
-== New in 2.0.0: a named method
-
-`CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the method `using(...)`. Only a class
-that implements one of these interfaces must add them.
-
 == Migrating from the demand-based SPI
 
 Version 2.0.0 replaces the question "what can produce a value of this type here" with "how does `S` become `T`".

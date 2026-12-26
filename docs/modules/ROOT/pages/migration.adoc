@@ -467,6 +467,14 @@ neither declaration allows
 | A mapper that is nested in a class, such as `Outer.In`
 | the generated class was `InImpl`
 | it is `Outer_InImpl`. Change each reference to the old name
+
+| A mapping whose only plan calls a method again with its complete source
+| it compiled, and the call ended in a `StackOverflowError`
+| a compile error
+
+| A declared source that cannot be converted to the type of the target
+| percolate could use a different source of the same type
+| a compile error. A target uses only the source that its own `@Map` declares
 |===
 
 === Renamed option
@@ -499,18 +507,19 @@ that the generated class can use, with their types. `everyMember(TypeUse)` gives
 type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, `isMethod`, `isConstructor`,
 `isPrivate` and `isStatic` are removed. Also:
 
-* `Sequence.read` is new and has a default. A sequence that is read more than one time uses it to read a source
-  itself.
-* `Accessor.accessor` takes the `TypeUse` of the parent, and `Accessor.segment` takes a `Member`;
-* `Accessor.Step` holds a `TypeUse` in place of a type and an element;
-* `Shape.rule` takes the supplied properties (`List<Property>`), and a `Property` can accept more than one type.
+* `Accessor.accessor` takes the `TypeUse` of the parent, and `Accessor.Step` holds a `TypeUse` in place of a type and
+  an element.
+* A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
+  `candidate.getMethod().getMethod()` gives the element.
+* `CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the methods `using` and `unset`.
+  Only a class that implements one of these interfaces must add them.
 
 The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
 written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the
 demand-based SPI] shows each type that changes, with examples. In addition:
 
-* `Goal.members()` no longer exists. A form of construction is a `Shape` now, and the strategy gives its properties
-  without regard to the declarations, see xref:extending.adoc#_a_form_of_construction[A form of construction].
+* A form of construction is a `Shape` now, and the strategy gives its properties without regard to the declarations,
+  see xref:extending.adoc#_a_form_of_construction[A form of construction].
 * `ExpansionStrategy.priority()` no longer exists. State a preference with the weight of the `Rule`. The order of the
   strategies has no effect on the generated code.
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number. A

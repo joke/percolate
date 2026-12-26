@@ -26,8 +26,9 @@ include::example$conversion/CustomerMapperImpl.java[tag=toView,indent=0]
 * The method must take **exactly one non-`@Ambient` argument** and return a type assignable to what is
   demanded.
 * Methods are discovered across the whole mapper interface, including inherited ones.
-* **The lowest cost wins.** Each conversion step has a cost. Percolate compares all routes from the source to the
-  target and uses the cheapest one.
+* The types first decide which kind of step applies, see xref:structure.adoc[How percolate decides].
+* **Then the lowest cost wins.** Each conversion step has a cost. Of the routes that remain, percolate uses the cheapest
+  one.
 * A route that can throw, for example because of a `null` check, costs more than each route that cannot throw.
 * A call of your method costs less than one built-in step. Thus your method wins if a built-in conversion does the
   same, and declaring a conversion method is enough to make nested mappings reuse it.
@@ -139,12 +140,16 @@ include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
   after the conversion.
 * If the source can be absent and the parameter does not accept `null`, an absent value gives an absent target without a
   call, or an error if the target cannot be absent. A method with a `@Nullable` parameter is called also for `null`.
+  A method with a `@Nullable` result needs a target that accepts the absence.
+* A `Mono` source cannot have a `defaultValue` with `using`, because percolate does not block to read it. Name a
+  method that takes the `Mono`, or convert it with a method of your own.
 * `using` names a method for the complete value, not for each element. To convert each element with a certain method,
   write a method for the list.
 * A list method that you write for one binding is also selected automatically for other bindings with the same source
   and target types. If these two types are equal, this does not happen, because percolate uses or copies the value.
 * A method can name itself for a part of its source, such as the next node of a list. With its complete source the call
-  never ends, and the mapper does not compile.
+  never ends, and the mapper does not compile. The same is true for a call that would convert the result of the named
+  method with the method itself.
 
 `using` needs a `source`. It is an error together with `constant`, with an empty name, or for a target that also has
 nested targets.
