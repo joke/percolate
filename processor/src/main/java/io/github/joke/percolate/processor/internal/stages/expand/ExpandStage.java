@@ -35,7 +35,7 @@ public class ExpandStage implements Stage {
         if (resolveCtx == null) {
             return;
         }
-        final var goals = new GoalFactory(resolveCtx, typeDepth);
+        final var goals = new GoalFactory(resolveCtx, typeDepth, new TypeShapes(resolveCtx));
         final var search = search(ctx, resolveCtx, goals);
         final var plans = ctx.getTrees().stream()
                 .map(tree -> strategyGuard.guard(ctx, tree.getMethod(), () -> planOf(tree, search, goals, resolveCtx)))

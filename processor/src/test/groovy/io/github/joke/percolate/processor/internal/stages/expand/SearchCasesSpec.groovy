@@ -41,7 +41,7 @@ class SearchCasesSpec extends Specification {
     Consumer<Diagnostic> report = Mock()
 
     GoalSearch search() {
-        def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
+        def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)), new TypeShapes(ctx))
         def callRules = new CallRules(ctx)
         def resultCheck = new ResultCheck(ctx)
         def shapes = new TypeShapes(ctx)

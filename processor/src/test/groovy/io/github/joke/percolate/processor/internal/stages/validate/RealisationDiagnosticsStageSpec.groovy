@@ -580,8 +580,8 @@ class RealisationDiagnosticsStageSpec extends Specification {
         spied.explain(context, subject)
 
         then:
-        1 * unreached.closest(subject.root, _ as Spot) >> new UnreachedGoals.Miss(subject.root, spot)
-        1 * spied.nullResult(subject.root, _ as Spot) >> Optional.of(Map.entry('why', spot))
+        1 * unreached.closest(subject.root, Spot.root(subject.signature())) >> new UnreachedGoals.Miss(subject.root, spot)
+        1 * spied.nullResult(subject.root, Spot.root(subject.signature())) >> Optional.of(Map.entry('why', spot))
         1 * spied.placeOf(context, subject, spot) >> place
         1 * spied.report(context, subject, place, 'why') >> {}
         1 * spied._
@@ -598,9 +598,9 @@ class RealisationDiagnosticsStageSpec extends Specification {
         spied.explain(context, subject)
 
         then:
-        1 * unreached.closest(subject.root, _ as Spot) >> miss
-        1 * spied.nullResult(subject.root, _ as Spot) >> Optional.empty()
-        1 * spied.explain(context, subject, _ as Spot, miss) >> {}
+        1 * unreached.closest(subject.root, Spot.root(subject.signature())) >> miss
+        1 * spied.nullResult(subject.root, Spot.root(subject.signature())) >> Optional.empty()
+        1 * spied.explain(context, subject, Spot.root(subject.signature()), miss) >> {}
         1 * spied._
         0 * _
     }
