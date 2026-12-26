@@ -21,6 +21,10 @@ class StructureMatrixSpec extends Specification {
     private static final String ALL = 'List<C> all(List<A> a);'
     private static final String OTHER = 'Set<Long> other(List<Integer> a);'
     private static final String LENGTH = 'default int length(String s) { return s.length(); }'
+    private static final String REVERSED = 'default List<A> reversed(List<A> a) { ' +
+            'var r = new java.util.ArrayList<A>(a); java.util.Collections.reverse(r); return r; }'
+    private static final String NEXT = 'default A next(A a) { return new A(a.id + 1); }'
+    private static final String DEEP = 'List.of(List.of(List.of(new A(1))), List.of(List.of(new A(2)), List.of(new A(3))))'
 
     private static final String JOIN_ARRAY = 'default C join(A[] a) { return new C("j" + a.length); }'
     private static final String JOIN_STREAM = 'default C join(Stream<A> a) { return new C("j" + a.count()); }'
@@ -103,6 +107,12 @@ class StructureMatrixSpec extends Specification {
         'Set<Integer>'            | 'List<Long>'        | ''     | 'Set.of(1)'                    || '[1]'                              | null
         'String'                  | 'Object'            | ''     | '"abc"'                        || 'abc'                              | null
         'A[][]'                   | 'C[]'               | ''     | NESTED_ARRAY                   || REFUSED                            | '[C1, C2, C3]'
+
+        'A'                       | 'A'                 | NEXT   | ONE                            || 'A1'                               | null
+        'List<A>'                 | 'List<A>'           | REVERSED | FLAT                         || '[A1, A2]'                         | '[A2, A1]'
+        'List<List<List<A>>>'     | 'List<List<List<C>>>' | ''   | DEEP                           || '[[[C1]], [[C2], [C3]]]'           | null
+        'List<List<List<A>>>'     | 'List<List<C>>'     | ''     | DEEP                           || REFUSED                            | null
+        'List<List<List<A>>>'     | 'List<C>'           | ''     | DEEP                           || REFUSED                            | '[C1, C2, C3]'
 
         difference = today ? ", today ${today}" : ''
     }

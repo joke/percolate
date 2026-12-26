@@ -21,19 +21,24 @@ class GrowthMatrixSpec extends Specification {
             C,
             'public class Q { final String name; public Q(String name) { this.name = name; } public String getName() { return name; } }',
             'public class P { final String name; public P(String name) { this.name = name; } public String toString() { return name; } }',
+            'public class R extends Q { public R(String name) { super(name); } }',
     ]
 
     private static final List<String> CONTAINERS = ['List<Long> a(Set<Integer> s);', 'Set<Long> b(List<Integer> s);']
     private static final List<String> NUMBERS = ['long a(Integer v);', 'Long b(int v);']
     private static final List<String> DATES = ['Instant a(OffsetDateTime d);', 'OffsetDateTime b(Instant i);']
     private static final List<String> ZONES = ['ZonedDateTime a(Instant i);', 'Instant b(ZonedDateTime d);']
-    private static final List<String> BEANS = ['C one(A a);', 'List<C> toList(List<A> a);', 'Set<C> toSet(List<A> a);']
+    private static final List<String> BEANS = ['List<C> toList(List<A> a);', 'Set<C> toSet(List<A> a);']
+    private static final List<String> SUPERTYPES = [
+            '@Map(target = "name", source = "q.name") P one(Q q);',
+            'P two(R r);',
+    ]
     private static final List<String> TWINS = [
             '@Map(target = "name", source = "q.name") P plain(Q q);',
             '@Map(target = "name", source = "q.name") @Nullable P optional(@Nullable Q q);',
     ]
 
-    private static final List<String> CONVERTED = ['C one(A a);', '@Nullable C maybe(@Nullable A a);']
+    private static final List<String> CONVERTED = ['@Nullable C maybe(@Nullable A a);']
 
     private static final String BUILDER = '@Map(target = "name", source = "q.name") P one(Q q);'
 
@@ -56,13 +61,12 @@ class GrowthMatrixSpec extends Specification {
         DATES      | 'b'        | EPOCH                             || '1970-01-01T00:00Z'             | null
         ZONES      | 'a'        | EPOCH                             || '1970-01-01T00:00Z'             | null
         ZONES      | 'b'        | ZONED                             || '1970-01-01T00:00:00Z'          | null
-        BEANS      | 'one'      | 'new A(1)'                        || 'C1'                            | REFUSED
         BEANS      | 'toList'   | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
         BEANS      | 'toSet'    | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
         TWINS      | 'plain'    | 'new Q("x")'                      || 'x'                             | null
         TWINS      | 'optional' | 'new Q("x")'                      || 'x'                             | null
         TWINS      | 'optional' | 'null'                            || 'null'                          | null
-        CONVERTED  | 'one'      | 'new A(1)'                        || 'C1'                            | null
+        SUPERTYPES | 'one'      | 'new Q("x")'                      || 'x'                             | null
         CONVERTED  | 'maybe'    | 'new A(1)'                        || 'C1'                            | null
         CONVERTED  | 'maybe'    | 'null'                            || 'null'                          | null
 
@@ -82,6 +86,16 @@ class GrowthMatrixSpec extends Specification {
         'Set<P> toSet(List<Q> q);'   | 'toSet'  | 'List.of(new Q("x"))'  || '[x]'    | REFUSED
 
         difference = today ? ", today ${today}" : ''
+    }
+
+    def 'a generated method beside the default method of its pair gives an ambiguity'() {
+        expect:
+        run(['C one(A a);', 'List<C> toList(List<A> a);'], 'toList', 'List.of(new A(1))') == REFUSED
+    }
+
+    def 'a generated method calls a generated method for a supertype'() {
+        expect:
+        run(SUPERTYPES, 'two', 'new R("y")') == 'y'
     }
 
     // Alone, the nullable method has no way to build a P, so it is not a row of the table above.

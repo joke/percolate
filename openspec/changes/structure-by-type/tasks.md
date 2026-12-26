@@ -4,10 +4,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The matrix first
 
-- [ ] 1.1 Change the expected outcome of `@Nullable A` to `List<C>` to "refused" in all four rows of `AbsenceMatrixSpec` (return value and property, with a present and with a `null` value). State the present outcomes `[C1]` and `[]`. Verify that the matrix passes.
-- [ ] 1.2 Add rows for: equal types with a method for a container and for a plain value; `Optional<Optional<A>>`; `@Nullable Optional<A>`; an abstract method that takes a supertype; a chain through `String` (`OffsetDateTime` to `LocalDate` with a `format`); nested lists with three levels. Verify that each expected outcome follows from design D1.
-- [ ] 1.3 Correct the rows of `GrowthMatrixSpec` in which a mapper has the default method `C c(A)` and a generated method with the same types, for example `C one(A)`. By design D1 this is an ambiguity in each other method that converts an `A`. Use a pair without a second method for these rows, and add one row that expects the ambiguity. Add a row for a non-null method with a `@Map` and a `@Nullable` twin without one, if it does not exist. Its expected outcome is the call of the non-null method, and today it is refused (review, B29). Verify that the matrix passes.
-- [ ] 1.4 Add a matrix with the same runner to `reactor` and `reactor-blocking`, for `Flux` and `Mono` with each other and with `List`, `Set` and `Optional`. Verify that the rows with a present outcome are recorded.
+- [x] 1.1 Change the expected outcome of `@Nullable A` to `List<C>` to "refused" in all four rows of `AbsenceMatrixSpec` (return value and property, with a present and with a `null` value). State the present outcomes `[C1]` and `[]`. Verify that the matrix passes.
+- [x] 1.2 Add rows for: equal types with a method for a container and for a plain value; `Optional<Optional<A>>`; `@Nullable Optional<A>`; an abstract method that takes a supertype; a chain through `String` (`OffsetDateTime` to `LocalDate` with a `format`); nested lists with three levels. Verify that each expected outcome follows from design D1.
+- [x] 1.3 Correct the rows of `GrowthMatrixSpec` in which a mapper has the default method `C c(A)` and a generated method with the same types, for example `C one(A)`. By design D1 this is an ambiguity in each other method that converts an `A`. Use a pair without a second method for these rows, and add one row that expects the ambiguity. Add a row for a non-null method with a `@Map` and a `@Nullable` twin without one, if it does not exist. Its expected outcome is the call of the non-null method, and today it is refused (review, B29). Verify that the matrix passes.
+- [x] 1.4 Add a matrix with the same runner to `reactor` and `reactor-blocking`, for `Flux` and `Mono` with each other and with `List`, `Set` and `Optional`. Verify that the rows with a present outcome are recorded.
 
 ## 2. The kinds
 
