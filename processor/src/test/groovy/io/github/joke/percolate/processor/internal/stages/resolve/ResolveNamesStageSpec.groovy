@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.processor.internal.stages.StrategyGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory
@@ -32,7 +33,7 @@ class ResolveNamesStageSpec extends Specification {
     TargetCheck targets = Mock()
     ResolveCtx resolveCtx = Mock()
     MapperContext context = Mock()
-    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets)
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]))
 
     def parameter = param('person', type('Person').type)
     def mapping = method('map', type('T').type, parameter)
@@ -54,7 +55,7 @@ class ResolveNamesStageSpec extends Specification {
         def good = directives()
         def bad = directives()
         def tree = new MethodTree(resolved(mapping), binding(), inputs())
-        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets])
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([])])
 
         when:
         spied.run(context)

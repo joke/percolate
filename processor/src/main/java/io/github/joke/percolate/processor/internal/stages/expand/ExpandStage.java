@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.processor.model.MethodTree;
@@ -10,6 +11,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -23,6 +25,7 @@ public class ExpandStage implements Stage {
     private final Shapes shapes;
     private final SourceReads sourceReads;
     private final TypeDepth typeDepth;
+    private final StrategyGuard strategyGuard;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -33,7 +36,10 @@ public class ExpandStage implements Stage {
         final var goals = new GoalFactory(resolveCtx, typeDepth);
         final var search = search(ctx, resolveCtx, goals);
         final var plans = ctx.getTrees().stream()
-                .map(tree -> planOf(tree, search, goals, resolveCtx))
+                .map(tree -> strategyGuard.guard(ctx, tree.getMethod(), () -> planOf(tree, search, goals, resolveCtx)))
+                // After the failure of a strategy the search is incomplete, so no further method uses it.
+                .takeWhile(Optional::isPresent)
+                .map(Optional::orElseThrow)
                 .collect(toUnmodifiableList());
         ctx.setPlans(plans);
         ctx.setGoals(search.nodes());

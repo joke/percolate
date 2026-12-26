@@ -35,6 +35,10 @@ public final class GenerateStage implements Stage {
                 return;
             }
             final var methodBodies = buildMethodBodies.build(ctx);
+            // A method without a body: a strategy failed while it rendered.
+            if (ctx.hasErrors()) {
+                return;
+            }
             assembleMapperType.assemble(ctx, methodBodies, model.get());
         } catch (final Throwable t) {
             ctx.report(
