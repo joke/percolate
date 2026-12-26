@@ -35,7 +35,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 7.4 Refuse a call of a method with a checked exception where the generated code does not compile (design D9, defect A4). Verify with compile tests at the return value, at a property and in a lambda.
 - [x] 7.5 Name a private or static method that would be the only conversion (design D10, defect A5). Verify with compile tests.
 - [x] 7.6 Add `reactor` and `reactor-blocking` to `percolate-smoke` (defect A6).
-- [ ] 7.7 Correct the scenario of `plan-extraction` that uses a blocking `Mono<T>` to `T` (delta spec, defect A7).
+- [x] 7.7 Correct the scenario of `plan-extraction` that uses a blocking `Mono<T>` to `T` (delta spec, defect A7).
 
 ## 5. Documentation
 
