@@ -29,11 +29,13 @@ public final class UnsetDirectiveReader implements DirectiveReader {
     }
 
     @VisibleForTesting
-    @SuppressWarnings("unchecked")
     void readEntry(final ExecutableElement method, final AnnotationMirror mirror, final DirectiveSink sink) {
         final var value = requireNonNull(writtenMembers(mirror).get("value"));
-        ((List<AnnotationValue>) value.getValue())
-                .forEach(path -> sink.unset(
-                        List.of(path.getValue().toString().split("\\.", -1)), Subjects.of(method, mirror, path)));
+        ((List<?>) value.getValue())
+                .stream()
+                        .map(AnnotationValue.class::cast)
+                        .forEach(path -> sink.unset(
+                                List.of(path.getValue().toString().split("\\.", -1)),
+                                Subjects.of(method, mirror, path)));
     }
 }
