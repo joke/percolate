@@ -64,9 +64,9 @@ class BlockingMatrixSpec extends Specification {
         'List<Mono<A>>'     | 'List<C>'           | 'List.of(Mono.empty())'                             || REFUSED                     | null
         'List<Mono<A>>'     | 'List<@Nullable C>' | 'List.of(Mono.just(new A(1)), Mono.empty())'        || '[C1, null]'                | null
         'List<Mono<A>>'     | 'List<Optional<C>>' | 'List.of(Mono.just(new A(1)), Mono.empty())'        || '[Optional[C1], Optional.empty]' | null
-        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.just(Optional.of(new A(1)))'                  || 'Optional[C1]'              | REFUSED
-        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.just(Optional.empty())'                       || 'Optional.empty'            | REFUSED
-        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.empty()'                                      || 'Optional.empty'            | REFUSED
+        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.just(Optional.of(new A(1)))'                  || 'Optional[C1]'              | null
+        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.just(Optional.empty())'                       || 'Optional.empty'            | null
+        'Mono<Optional<A>>' | 'Optional<C>'       | 'Mono.empty()'                                      || 'Optional.empty'            | null
         'Mono<Optional<A>>' | '@Nullable C'       | 'Mono.just(Optional.of(new A(1)))'                  || 'C1'                        | null
         'Mono<Optional<A>>' | '@Nullable C'       | 'Mono.empty()'                                      || 'null'                      | null
         'Optional<Mono<A>>' | 'Optional<C>'       | 'Optional.of(Mono.empty())'                         || 'Optional.empty'            | null
