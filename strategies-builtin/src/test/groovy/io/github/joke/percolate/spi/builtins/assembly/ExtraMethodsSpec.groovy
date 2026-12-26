@@ -13,12 +13,15 @@ import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
+import java.lang.reflect.InvocationTargetException
 
 /** The methods of a builder that are no property of the class that it builds. */
 @Tag('unit')
 class ExtraMethodsSpec extends Specification {
 
     @Shared TypeMirror builderType = type(TypeKind.DECLARED)
+    @Shared TypeMirror toBuilderType = type(TypeKind.DECLARED)
+    @Shared TypeMirror erasedBuilderType = type(TypeKind.DECLARED)
     TypeElement builder = [asType: { builderType }] as TypeElement
 
     def '#title'() {
@@ -30,7 +33,11 @@ class ExtraMethodsSpec extends Specification {
         where:
         title                                                   | members                                          | methods                | extras
         'a method beside a field that is covered is extra'      | [field('tags')]                                  | ['tag', 'tags']        | ['tag']
-        'names are compared without their case'                 | [field('URL')]                                   | ['url', 'add']         | ['add']
+        'names of fields are compared without their case'       | [field('URL')]                                   | ['url', 'add']         | ['add']
+        'names of methods are compared without their case'      | [field('url')]                                   | ['URL', 'add']         | ['add']
+        'names of abstract accessors are compared without case' | [abstractAccessor('getURL')]                     | ['url', 'add']         | ['add']
+        'a static method reads nothing'                         | [field('name'), accessor('x', TypeKind.DECLARED, false, [Modifier.STATIC])] | ['name', 'x'] | ['x']
+        'a method with a parameter reads nothing'               | [field('name'), withParameter('x')]              | ['name', 'x']          | ['x']
         'a getter names a property'                             | [accessor('getName'), accessor('isDone')]        | ['name', 'done', 'x']  | ['x']
         'an accessor with the name of the method names it'      | [accessor('name')]                               | ['name', 'x']          | ['x']
         'a field without a method of its name keeps all'        | [field('name'), field('zipCode')]                | ['name', 'zip']        | []
@@ -51,9 +58,25 @@ class ExtraMethodsSpec extends Specification {
         ExtraMethods.fields(child, context()).toList() == ['name', 'id']
     }
 
+    // No production code calls the constructor: the holder is a namespace.
+    def 'the holder cannot be constructed'() {
+        def constructor = ExtraMethods.declaredConstructors.first()
+        constructor.accessible = true
+
+        when:
+        constructor.newInstance()
+
+        then:
+        def error = thrown(InvocationTargetException)
+        0 * _
+
+        expect:
+        error.cause instanceof UnsupportedOperationException
+    }
+
     private static TypeElement classOf(final List members, final TypeElement parent = null) {
-        def superclass = new Parent(element: parent)
-        [getEnclosedElements: { members }, asType: { superclass }] as TypeElement
+        def own = new Parent(superclass: parent)
+        [getEnclosedElements: { members }, asType: { own }] as TypeElement
     }
 
     private static VariableElement field(final String name, final Modifier... modifiers) {
@@ -73,12 +96,14 @@ class ExtraMethodsSpec extends Specification {
     private ResolveCtx context() {
         [
                 membersOf    : { TypeElement element -> element.enclosedElements.stream() },
-                superclassOf : { TypeMirror mirror -> mirror },
+                superclassOf : { TypeMirror mirror -> new Parent(element: mirror.superclass) },
                 asTypeElement: { TypeMirror mirror -> Optional.ofNullable(mirror instanceof Parent ? mirror.element : null) },
                 isField      : { member -> member.kind == ElementKind.FIELD },
                 isMethod     : { member -> member.kind == ElementKind.METHOD },
                 isStatic     : { member -> member.modifiers.contains(Modifier.STATIC) },
-                erasure      : { TypeMirror mirror -> mirror },
+                erasure      : { TypeMirror mirror ->
+                    mirror.is(builderType) || mirror.is(toBuilderType) ? erasedBuilderType : mirror
+                },
                 isSameType   : { TypeMirror a, TypeMirror b -> a.is(b) },
         ] as ResolveCtx
     }
@@ -88,11 +113,21 @@ class ExtraMethodsSpec extends Specification {
             final TypeKind result = TypeKind.DECLARED,
             final boolean givesBuilder = false,
             final List<Modifier> modifiers = []) {
-        def returned = givesBuilder ? builderType : type(result)
+        def returned = givesBuilder ? toBuilderType : type(result)
         [getKind      : { ElementKind.METHOD },
          getSimpleName: { nameOf(name) },
          getModifiers : { modifiers as Set },
          getParameters: { [] },
+         getReturnType: { returned }] as ExecutableElement
+    }
+
+    private ExecutableElement withParameter(final String name) {
+        def returned = type(TypeKind.DECLARED)
+        def parameters = [Mock(VariableElement)]
+        [getKind      : { ElementKind.METHOD },
+         getSimpleName: { nameOf(name) },
+         getModifiers : { [] as Set },
+         getParameters: { parameters },
          getReturnType: { returned }] as ExecutableElement
     }
 
@@ -103,6 +138,7 @@ class ExtraMethodsSpec extends Specification {
     // Stands for the type of a class, so that its superclass can be asked for.
     private static final class Parent implements TypeMirror {
         TypeElement element
+        TypeElement superclass
 
         @Override
         TypeKind getKind() {
