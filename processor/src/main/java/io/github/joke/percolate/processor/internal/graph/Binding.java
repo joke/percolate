@@ -2,12 +2,14 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -19,6 +21,7 @@ import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 // a part of the key of a goal (design D2 of change conversion-goals). Two bindings with options of two annotations are
 // never equal, because each input keeps its own position.
 @Value
+@AllArgsConstructor
 @EqualsAndHashCode(cacheStrategy = LAZY)
 public class Binding {
 
@@ -37,6 +40,18 @@ public class Binding {
 
     // The properties that the author leaves to the default of the class.
     Set<String> unset;
+
+    // The type of each member property that accepts more than one, as the type of its source selects it.
+    Map<String, TypeUse> selected;
+
+    public Binding(
+            final List<DirectiveInput> options,
+            final Map<String, Binding> members,
+            final List<String> sourcePath,
+            final boolean bound,
+            final Set<String> unset) {
+        this(options, members, sourcePath, bound, unset, Map.of());
+    }
 
     // Whether the target is made from more goals than one, so that there is no one source.
     public boolean isStructural() {

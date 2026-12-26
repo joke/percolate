@@ -8,13 +8,13 @@ import javax.lang.model.type.TypeMirror
 @Tag('unit')
 class ShapeSpec extends Specification {
 
-    def 'a form has its order, a copy of its properties and the rule for the supplied names'() {
+    def 'a form has its order, a copy of its properties and the rule for the supplied properties'() {
         def property = Property.optional('name', TypeUse.nonNull(Mock(TypeMirror)))
         def properties = [property]
         def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, Mock(OperationCodegen), [])
 
         when:
-        def shape = Shape.of(Shape.BUILDER, properties) { names -> rule }
+        def shape = Shape.of(Shape.BUILDER, properties) { supplied -> rule }
         properties.clear()
 
         then:
@@ -24,7 +24,7 @@ class ShapeSpec extends Specification {
         verifyAll(shape) {
             order == 100
             it.properties == [property]
-            it.rule(['name']).is(rule)
+            it.rule([property]).is(rule)
             refusal.empty
         }
     }

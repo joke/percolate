@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi
 
 import spock.lang.Specification
 import spock.lang.Tag
+import java.util.stream.Stream
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
@@ -9,7 +10,6 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.ArrayType
 import javax.lang.model.type.DeclaredType
-import javax.lang.model.type.NoType
 import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
@@ -409,55 +409,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         result.is(element)
     }
 
-    def 'superclassOf reads the direct superclass of a declared type\'s element'() {
-        DeclaredType declared = Mock()
-        TypeMirror superclass = Mock()
-        TypeElement element = Mock()
-
-        when:
-        def result = ctx.superclassOf(declared)
-
-        then:
-        1 * declared.kind >> TypeKind.DECLARED
-        1 * types.asElement(declared) >> element
-        1 * element.superclass >> superclass
-        0 * _
-
-        expect:
-        result.is(superclass)
-    }
-
-    def 'superclassOf falls back to Types.getNoType(NONE) when there is no backing element'() {
-        TypeMirror type = Mock()
-        NoType none = Mock()
-
-        when:
-        def result = ctx.superclassOf(type)
-
-        then:
-        1 * type.kind >> TypeKind.INT
-        1 * types.getNoType(TypeKind.NONE) >> none
-        0 * _
-
-        expect:
-        result.is(none)
-    }
-
-    def 'membersOf delegates to Elements.getAllMembers'() {
-        TypeElement parent = Mock()
-        Element member = Mock()
-
-        when:
-        def result = ctx.membersOf(parent).toList()
-
-        then:
-        1 * elements.getAllMembers(parent) >> [member]
-        0 * _
-
-        expect:
-        result == [member]
-    }
-
     def 'isEnum is true when the backing element is an enum declaration'() {
         DeclaredType declared = Mock()
         TypeElement element = Mock()
@@ -745,6 +696,16 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         @Override
         Optional<TypeUse> asSuper(final TypeUse use, final TypeElement supertype) {
             Optional.empty()
+        }
+
+        @Override
+        Stream<Member> members(final TypeUse type) {
+            Stream.empty()
+        }
+
+        @Override
+        Stream<Member> everyMember(final TypeUse type) {
+            Stream.empty()
         }
 
         @Override

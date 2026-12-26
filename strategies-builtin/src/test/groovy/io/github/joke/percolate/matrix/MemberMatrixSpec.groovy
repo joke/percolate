@@ -7,7 +7,6 @@ import spock.lang.Tag
 import static io.github.joke.percolate.matrix.Vocabulary.A
 import static io.github.joke.percolate.matrix.Vocabulary.C
 import static io.github.joke.percolate.matrix.Vocabulary.CONVERSION
-import static io.github.joke.percolate.test.MapperRunner.INVALID_CODE
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
@@ -48,9 +47,9 @@ class MemberMatrixSpec extends Specification {
 
         where:
         form      | box         | filled  | expected
-        'bean'    | BEAN_BOX    | BY_FIELD | INVALID_CODE
-        'class'   | CTOR_BOX    | BY_CTOR  | 'A1'
-        'builder' | BUILDER_BOX | BY_FIELD | REFUSED
+        'bean'    | BEAN_BOX    | BY_FIELD | 'C1'
+        'class'   | CTOR_BOX    | BY_CTOR  | 'C1'
+        'builder' | BUILDER_BOX | BY_FIELD | 'C1'
     }
 
     def 'an id of a generic base class of #type as a source gives #expected'() {
@@ -61,8 +60,8 @@ class MemberMatrixSpec extends Specification {
 
         where:
         type    | expected
-        'Order' | REFUSED
-        'Deep'  | REFUSED
+        'Order' | 'id=null'
+        'Deep'  | 'id=null'
     }
 
     def 'an id of a generic base class of #type as a target gives #expected'() {
@@ -73,8 +72,8 @@ class MemberMatrixSpec extends Specification {
 
         where:
         type    | expected
-        'Order' | REFUSED
-        'Deep'  | REFUSED
+        'Order' | 'id=7'
+        'Deep'  | 'id=7'
     }
 
     def 'a package-private #member of a different package gives #expected'() {
@@ -87,9 +86,9 @@ class MemberMatrixSpec extends Specification {
 
         where:
         member   | source                          | expected
-        'getter' | 'String getX() { return "1"; }' | INVALID_CODE
-        'field'  | 'String x = "1";'               | INVALID_CODE
-        'method' | 'String x() { return "1"; }'    | INVALID_CODE
+        'getter' | 'String getX() { return "1"; }' | REFUSED
+        'field'  | 'String x = "1";'               | REFUSED
+        'method' | 'String x() { return "1"; }'    | REFUSED
     }
 
     def 'a package-private #member of a target in a different package gives #expected'() {
@@ -102,11 +101,11 @@ class MemberMatrixSpec extends Specification {
 
         where:
         member        | target                                                                                                  | expected
-        'setter'      | 'void setX(String x) { this.x = x; }'                                                                   | INVALID_CODE
-        'constructor' | 'Far(String x) { this.x = x; }'                                                                         | INVALID_CODE
-        'no-argument constructor' | 'Far() {} public void setX(String x) { this.x = x; }'                                       | INVALID_CODE
-        'builder'     | 'public static Builder builder() { return new Builder(); } public static class Builder { final Far made = new Far(); Builder x(String x) { made.x = x; return this; } public Far build() { return made; } }' | INVALID_CODE
-        'factory'     | 'static Builder builder() { return new Builder(); } public static class Builder { final Far made = new Far(); public Builder x(String x) { made.x = x; return this; } public Far build() { return made; } }'        | INVALID_CODE
+        'setter'      | 'void setX(String x) { this.x = x; }'                                                                   | REFUSED
+        'constructor' | 'Far(String x) { this.x = x; }'                                                                         | REFUSED
+        'no-argument constructor' | 'Far() {} public void setX(String x) { this.x = x; }'                                       | REFUSED
+        'builder'     | 'public static Builder builder() { return new Builder(); } public static class Builder { final Far made = new Far(); Builder x(String x) { made.x = x; return this; } public Far build() { return made; } }' | REFUSED
+        'factory'     | 'static Builder builder() { return new Builder(); } public static class Builder { final Far made = new Far(); public Builder x(String x) { made.x = x; return this; } public Far build() { return made; } }'        | REFUSED
     }
 
     def 'a builder of a different package beside a package-private constructor gives #expected'() {
@@ -131,7 +130,7 @@ class MemberMatrixSpec extends Specification {
 
         where:
         order          | setters                                                                                             | expected
-        'String, int'  | 'public void setAge(String a) { seen = "String"; } public void setAge(int a) { seen = "int"; }'      | REFUSED
+        'String, int'  | 'public void setAge(String a) { seen = "String"; } public void setAge(int a) { seen = "int"; }'      | 'int'
         'int, String'  | 'public void setAge(int a) { seen = "int"; } public void setAge(String a) { seen = "String"; }'      | 'int'
     }
 
@@ -146,8 +145,8 @@ class MemberMatrixSpec extends Specification {
 
         where:
         modifier  | method                                              | expected
-        'private' | 'private C other(A a) { return new C("private"); }' | REFUSED
-        'static'  | 'static C other(A a) { return new C("static"); }'   | REFUSED
+        'private' | 'private C other(A a) { return new C("private"); }' | 'Cdefault'
+        'static'  | 'static C other(A a) { return new C("static"); }'   | 'Cdefault'
     }
 
     def 'only a #modifier method of the mapper gives #expected'() {
@@ -158,8 +157,8 @@ class MemberMatrixSpec extends Specification {
 
         where:
         modifier  | method                                              | expected
-        'private' | 'private C other(A a) { return new C("private"); }' | INVALID_CODE
-        'static'  | 'static C other(A a) { return new C("static"); }'   | INVALID_CODE
+        'private' | 'private C other(A a) { return new C("private"); }' | REFUSED
+        'static'  | 'static C other(A a) { return new C("static"); }'   | REFUSED
     }
 
     def 'a target that is #kind gives #expected'() {
@@ -175,8 +174,8 @@ class MemberMatrixSpec extends Specification {
         'an abstract class'      | 'public static abstract class Target { public Target(String x) {} }'                | REFUSED
         'an abstract bean'       | 'public static abstract class Target { public void setX(String x) {} }'             | REFUSED
         'an interface'           | 'public interface Target {}'                                                       | REFUSED
-        'an inner class'         | 'public class Target { public Target(String x) {} }'                                | INVALID_CODE
-        'an inner bean'          | 'public class Target { public void setX(String x) {} }'                             | INVALID_CODE
+        'an inner class'         | 'public class Target { public Target(String x) {} }'                                | REFUSED
+        'an inner bean'          | 'public class Target { public void setX(String x) {} }'                             | REFUSED
     }
 
     def 'a checked exception of a #member gives #expected'() {
@@ -187,9 +186,153 @@ class MemberMatrixSpec extends Specification {
 
         where:
         member        | source                                                               | target                                                             | expected
-        'getter'      | 'public String getX() throws java.io.IOException { return "1"; }'     | 'public Target(String x) {}'                                       | INVALID_CODE
-        'constructor' | 'public String getX() { return "1"; }'                               | 'public Target(String x) throws Exception {}'                      | INVALID_CODE
-        'setter'      | 'public String getX() { return "1"; }'                               | 'public void setX(String x) throws Exception {}'                   | INVALID_CODE
+        'getter'      | 'public String getX() throws java.io.IOException { return "1"; }'     | 'public Target(String x) {}'                                       | REFUSED
+        'constructor' | 'public String getX() { return "1"; }'                               | 'public Target(String x) throws Exception {}'                      | REFUSED
+        'setter'      | 'public String getX() { return "1"; }'                               | 'public void setX(String x) throws Exception {}'                   | REFUSED
+    }
+
+    def 'a package-private #member of the same package is used'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") Target map(Source a); }'
+        def target = "public class Target { String x; ${write} public String toString() { return x; } }"
+
+        expect:
+        run([mapper, "public class Source { ${read} }", target], 'new Source()') == '1'
+
+        where:
+        member        | read                             | write
+        'getter'      | 'String getX() { return "1"; }'  | 'Target(String x) { this.x = x; }'
+        'field'       | 'String x = "1";'                | 'void setX(String x) { this.x = x; }'
+        'constructor' | 'String x() { return "1"; }'     | 'protected Target(String x) { this.x = x; }'
+    }
+
+    def 'a protected #member of a different package gives refused'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") Near map(Far a); }'
+        def near = 'public class Near { String x; public void setX(String x) { this.x = x; } }'
+
+        expect:
+        run([mapper, near, "package dto; public class Far { ${source} }"], 'new Far()') == REFUSED
+
+        where:
+        member   | source
+        'getter' | 'protected String getX() { return "1"; }'
+        'field'  | 'protected String x = "1";'
+    }
+
+    def 'an element that may be null into #result gives #expected'() {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"value\", source = \"a.value\") ${result} map(Box<@Nullable A> a); " +
+                'default @Nullable C one(@Nullable A a) { return a == null ? null : new C("" + a.id); } }'
+
+        expect:
+        run([mapper, BEAN_BOX, A, C], 'new Box<A>()') == expected
+
+        where:
+        result             | expected
+        'Box<C>'           | REFUSED
+        'Box<@Nullable C>' | 'null'
+    }
+
+    def 'a raw generic source gives #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "value", source = "a.value") Holder map(Box a); }'
+        def holder = 'public class Holder { Object value; public void setValue(Object value) { this.value = value; } ' +
+                'public String toString() { return String.valueOf(value); } }'
+
+        expect:
+        run([mapper, holder, BEAN_BOX], 'new Box<String>()') == expected
+
+        where:
+        expected << ['null']
+    }
+
+    def 'a source with the wildcard #wildcard gives #expected'() {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"value\", source = \"a.value\") Holder map(Box<${wildcard}> a); }"
+        def holder = 'public class Holder { Number value; public void setValue(Number value) { this.value = value; } ' +
+                'public String toString() { return String.valueOf(value); } }'
+
+        expect:
+        run([mapper, holder, BEAN_BOX], 'new Box<Integer>()') == expected
+
+        where:
+        wildcard           | expected
+        '? extends Number' | 'null'
+        '?'                | REFUSED
+    }
+
+    def 'a target with a wildcard gives refused'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "value", source = "a.value") Box<?> map(Box<A> a); }'
+
+        expect:
+        run([mapper, BEAN_BOX, A], 'new Box<A>()') == REFUSED
+    }
+
+    def 'a generic builder of the #kind convention gives #expected'() {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"value\", source = \"a.value\") Box<C> map(Box<A> a); ${CONVERSION} }"
+
+        expect:
+        run([mapper, *declarations, A, C], 'new Box<A>(new A(1))') == expected
+
+        where:
+        kind           | declarations | expected
+        'side-located' | [
+                'public class Box<T> { final T value; public Box(T value) { this.value = value; } public T getValue() { return value; } ' + TEXT + '}',
+                'public class BoxBuilder<T> { T value; public BoxBuilder<T> value(T value) { this.value = value; return this; } public Box<T> build() { return new Box<T>(value); } }'] | 'C1'
+    }
+
+    def 'setters of #types with a source of #source give #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", source = "a.v") Target map(Source a); }'
+        def setters = types.collect { "public void setV(${it} v) { seen = \"${it}\"; }" }.join(' ')
+
+        expect:
+        run([mapper, "public class Target { String seen; ${setters} public String toString() { return seen; } }",
+             "public class Source { public ${source} getV() { return ${value}; } }"], 'new Source()') == expected
+
+        where:
+        types                                  | source   | value  | expected
+        ['Object', 'CharSequence']             | 'String' | '"x"'  | 'CharSequence'
+        ['long', 'Object']                     | 'Long'   | '1L'   | 'Object'
+        ['Integer', 'String']                  | 'int'    | '1'    | 'Integer'
+        ['Comparable<String>', 'CharSequence'] | 'String' | '"x"'  | REFUSED
+        ['Integer', 'Long']                    | 'String' | '"x"'  | REFUSED
+    }
+
+    def 'setters with a constant give refused'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", constant = "1") Target map(Source a); }'
+
+        expect:
+        run([mapper, 'public class Target { public void setV(int v) {} public void setV(String v) {} }',
+             'public class Source {}'], 'new Source()') == REFUSED
+    }
+
+    def 'setters with a source that a method converts give #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", source = "a.v") Target map(Source a); ' +
+                'default C c(A a) { return new C("" + a.id); } }'
+        def target = 'public class Target { String seen; public void setV(C v) { seen = v.toString(); } ' +
+                'public void setV(Integer v) { seen = "Integer"; } public String toString() { return seen; } }'
+
+        expect:
+        run([mapper, target, 'public class Source { public A getV() { return new A(1); } }', A, C], 'new Source()') == expected
+
+        where:
+        expected << ['C1']
+    }
+
+    def 'a mapper with a static method in its interface gives refused'() {
+        def mapper = '@Mapper public interface TheMapper { C map(A a); static C other(A a) { return new C("static"); } }'
+
+        expect:
+        run([mapper, A, C], 'new A(1)') == REFUSED
+    }
+
+    def 'a private field of a superclass is data of a builder, so another method needs no value'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "name", source = "a.name") Target map(Source a); }'
+        def base = 'public class Base { private String name; public void name(String name) { this.name = name; } ' +
+                'public String toString() { return name; } }'
+        def target = 'public class Target extends Base { public static Builder builder() { return new Builder(); } ' +
+                'public static class Builder { final Target made = new Target(); ' +
+                'public Builder name(String v) { made.name(v); return this; } ' +
+                'public Builder extra(String v) { return this; } public Target build() { return made; } } }'
+
+        expect:
+        run([mapper, base, target, 'public class Source { public String getName() { return "n"; } }'], 'new Source()') == 'n'
     }
 
     private static String run(List<String> declarations, String argument) {

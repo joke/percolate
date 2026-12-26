@@ -1,164 +1,80 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
-/**
- * {@link GetterPathResolver} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
- * {@code cutover-strategies-to-mock-seam}): member reflection is stubbed on a mocked {@code ResolveCtx} over opaque
- * {@link ExecutableElement} member tokens. No javac, no {@code ResolveCtxBuilder}, no shape fixtures.
- */
+/** {@link GetterPathResolver} unit-tested mock-only over the members that the {@link ResolveCtx} query gives. */
 @Tag('unit')
 class GetterPathResolverSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     GetterPathResolver getterPathResolver = new GetterPathResolver()
-    TypeMirror parentType = Mock()
-    TypeElement parent = Mock()
+    TypeUse parent = TypeUse.nonNull(Mock(TypeMirror))
+    TypeMirror returnType = Mock()
+    TypeUse result = TypeUse.nonNull(returnType)
 
-    def 'matches a getX accessor as a unary operation typed to the return type'() {
-        ExecutableElement getter = Mock()
-        TypeMirror returnType = Mock()
-        TypeElement declaring = Mock()
-
+    def 'matches a getX accessor as a unary access with the type of the member'() {
         when:
-        def specs = getterPathResolver.reads(TypeUse.nonNull(parentType), 'name', ctx).toList()
+        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
-        1 * ctx.membersOf(parent) >> Stream.of(getter)
-        1 * ctx.isMethod(getter) >> true
-        1 * getter.enclosingElement >> declaring
-        1 * declaring.qualifiedName >> nameOf('io.example.Person')
-        1 * getter.parameters >> []
-        2 * getter.simpleName >> nameOf('getName')
-        1 * getter.returnType >> returnType
-        1 * ctx.typeUse(returnType, getter) >> TypeUse.nonNull(returnType)
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', result))
         0 * _
 
         expect:
         specs.size() == 1
-        def spec = specs[0]
-        spec.codegen instanceof OperationCodegen
-        spec.weight == Weights.STEP_GETTER
-        spec.result.type.is(returnType)
-        spec.result.nullness == Nullability.NON_NULL
+        specs[0].codegen instanceof OperationCodegen
+        specs[0].weight == Weights.STEP_GETTER
+        specs[0].result == result
     }
 
-    def 'reads the produced value at its member'() {
-        ExecutableElement getter = Mock()
-        TypeElement declaring = Mock()
-        TypeMirror returnType = Mock()
-
+    def 'reads the value with the nullness of the member'() {
         when:
-        def specs = getterPathResolver
-                .reads(TypeUse.nonNull(parentType), 'name', ctx).toList()
+        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
-        1 * ctx.membersOf(parent) >> Stream.of(getter)
-        1 * ctx.isMethod(getter) >> true
-        1 * getter.enclosingElement >> declaring
-        1 * declaring.qualifiedName >> nameOf('io.example.Person')
-        1 * getter.parameters >> []
-        2 * getter.simpleName >> nameOf('getName')
-        1 * getter.returnType >> returnType
-        1 * ctx.typeUse(returnType, getter) >> TypeUse.nullable(returnType)
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', TypeUse.nullable(returnType)))
         0 * _
 
         expect:
-        specs.size() == 1
         specs[0].result.nullness == Nullability.NULLABLE
     }
 
     def 'matches an isX accessor for a boolean-returning method'() {
-        ExecutableElement getter = Mock()
-        TypeElement declaring = Mock()
-        TypeMirror returnType = Mock()
-
         when:
-        def specs = getterPathResolver.reads(TypeUse.nonNull(parentType), 'flag', ctx).toList()
+        def specs = getterPathResolver.reads(parent, 'flag', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
-        1 * ctx.membersOf(parent) >> Stream.of(getter)
-        2 * ctx.isMethod(getter) >> true
-        2 * getter.enclosingElement >> declaring
-        2 * declaring.qualifiedName >> nameOf('io.example.Person')
-        2 * getter.parameters >> []
-        3 * getter.simpleName >> nameOf('isFlag')
-        2 * getter.returnType >> returnType
-        1 * ctx.typeUse(returnType, getter) >> TypeUse.nonNull(returnType)
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('isFlag', result))
         1 * ctx.kind(returnType) >> TypeKind.BOOLEAN
         0 * _
 
         expect:
         specs.size() == 1
-        specs[0].result.type.is(returnType)
+        specs[0].result == result
         specs[0].weight == Weights.STEP_GETTER
     }
 
     def 'rejects parameterized overloads when no zero-arg getter exists'() {
-        ExecutableElement getter = Mock()
-        TypeElement declaring = Mock()
-        VariableElement param = Mock()
+        def overload = TestMembers.method('getName', result, [TestMembers.parameter('at', result)])
 
         when:
-        def specs = getterPathResolver.reads(TypeUse.nonNull(parentType), 'name', ctx).toList()
+        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
-        1 * ctx.membersOf(parent) >> Stream.of(getter)
-        2 * ctx.isMethod(getter) >> true
-        2 * getter.enclosingElement >> declaring
-        2 * declaring.qualifiedName >> nameOf('io.example.Person')
-        2 * getter.parameters >> [param]
-        0 * _
-
-        expect:
-        specs.empty
-    }
-
-    def 'ignores methods declared on java.lang.Object'() {
-        ExecutableElement getter = Mock()
-        TypeElement objectElement = Mock()
-
-        when:
-        def specs = getterPathResolver.reads(TypeUse.nonNull(parentType), 'name', ctx).toList()
-
-        then:
-        1 * ctx.asTypeElement(parentType) >> Optional.of(parent)
-        1 * ctx.membersOf(parent) >> Stream.of(getter)
-        2 * ctx.isMethod(getter) >> true
-        2 * getter.enclosingElement >> objectElement
-        2 * objectElement.qualifiedName >> nameOf('java.lang.Object')
-        0 * _
-
-        expect:
-        specs.empty
-    }
-
-    def 'returns empty for non-declared parent types'() {
-        when:
-        def specs = getterPathResolver.reads(TypeUse.nonNull(parentType), 'length', ctx).toList()
-
-        then:
-        1 * ctx.asTypeElement(parentType) >> Optional.empty()
+        1 * ctx.members(parent) >> Stream.of(overload)
         0 * _
 
         expect:
@@ -166,34 +82,37 @@ class GetterPathResolverSpec extends Specification {
     }
 
     def 'a member that is a method without parameters is listed by the name of its property'() {
-        ExecutableElement member = Mock()
-        TypeElement enclosing = Mock()
-
         when:
-        def segment = getterPathResolver.segment(member, ctx)
+        def segment = getterPathResolver.segment(TestMembers.method('getName', result), ctx)
 
         then:
-        1 * ctx.isMethod(member) >> true
-        1 * member.enclosingElement >> enclosing
-        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
-        1 * member.parameters >> []
-        1 * member.simpleName >> nameOf('getName')
         0 * _
 
         expect:
         segment == Optional.of('name')
     }
 
-    def 'the getter #name of a #kind result is the property #property'() {
-        ExecutableElement method = Mock()
-        TypeMirror returnType = Mock()
-
+    def 'a member that is no method without parameters has no property: #reason'() {
         when:
-        def segment = getterPathResolver.getterSegment(method, ctx)
+        def segment = getterPathResolver.segment(member.call(result), ctx)
 
         then:
-        1 * method.simpleName >> nameOf(name)
-        booleans * method.returnType >> returnType
+        0 * _
+
+        expect:
+        segment.empty
+
+        where:
+        reason        | member
+        'a field'     | { TypeUse it -> TestMembers.field('getName', it) }
+        'a parameter' | { TypeUse it -> TestMembers.method('getName', it, [TestMembers.parameter('at', it)]) }
+    }
+
+    def 'the getter #name of a #kind result is the property #property'() {
+        when:
+        def segment = getterPathResolver.getterSegment(TestMembers.method(name, result), ctx)
+
+        then:
         booleans * ctx.kind(returnType) >> kind
         others * ctx.qualifiedName(returnType) >> 'int'
         0 * _
@@ -202,17 +121,17 @@ class GetterPathResolverSpec extends Specification {
         segment == property
 
         where:
-        name       | kind             | booleans | others | property
-        'getName'  | TypeKind.DECLARED | 0       | 0      | Optional.of('name')
-        'getURL'   | TypeKind.DECLARED | 0       | 0      | Optional.of('URL')
-        'getX'     | TypeKind.DECLARED | 0       | 0      | Optional.of('x')
-        'isOpen'   | TypeKind.BOOLEAN  | 1       | 0      | Optional.of('open')
-        'isNumber' | TypeKind.INT      | 1       | 1      | Optional.empty()
-        'get'      | TypeKind.DECLARED | 0       | 0      | Optional.empty()
-        'getaway'  | TypeKind.DECLARED | 0       | 0      | Optional.empty()
-        'island'   | TypeKind.BOOLEAN  | 0       | 0      | Optional.empty()
-        'name'     | TypeKind.DECLARED | 0       | 0      | Optional.empty()
-        'setName'  | TypeKind.DECLARED | 0       | 0      | Optional.empty()
+        name       | kind              | booleans | others | property
+        'getName'  | TypeKind.DECLARED | 0        | 0      | Optional.of('name')
+        'getURL'   | TypeKind.DECLARED | 0        | 0      | Optional.of('URL')
+        'getX'     | TypeKind.DECLARED | 0        | 0      | Optional.of('x')
+        'isOpen'   | TypeKind.BOOLEAN  | 1        | 0      | Optional.of('open')
+        'isNumber' | TypeKind.INT      | 1        | 1      | Optional.empty()
+        'get'      | TypeKind.DECLARED | 0        | 0      | Optional.empty()
+        'getaway'  | TypeKind.DECLARED | 0        | 0      | Optional.empty()
+        'island'   | TypeKind.BOOLEAN  | 0        | 0      | Optional.empty()
+        'name'     | TypeKind.DECLARED | 0        | 0      | Optional.empty()
+        'setName'  | TypeKind.DECLARED | 0        | 0      | Optional.empty()
     }
 
     def 'capitalize upper-cases the first character and leaves the rest, empty stays empty'() {
@@ -230,127 +149,68 @@ class GetterPathResolverSpec extends Specification {
         empty == ''
     }
 
-    def 'matchGetter delegates to a zero-arg method named exactly getterName'() {
-        ExecutableElement member = Mock()
-        TypeElement enclosing = Mock()
+    def 'a method matches by its getter name, or by its is name if it gives a boolean: #name'() {
+        def method = TestMembers.method(name, result)
+        GetterPathResolver resolver = Spy()
 
         when:
-        def matched = getterPathResolver.matchGetter(member, 'getName', ctx)
+        def matched = resolver.matches(method, 'getFlag', 'isFlag', ctx)
 
         then:
-        1 * ctx.isMethod(member) >> true
-        1 * member.enclosingElement >> enclosing
-        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
-        1 * member.parameters >> []
-        1 * member.simpleName >> nameOf('getName')
+        asked * resolver.isBooleanReturn(method, ctx) >> bool
+        1 * resolver._
         0 * _
 
         expect:
-        matched.get().is(member)
-    }
+        matched == expected
 
-    def 'matchBooleanIs rejects a no-arg isX method whose return type is not boolean'() {
-        ExecutableElement member = Mock()
-        TypeElement enclosing = Mock()
-        TypeMirror returnType = Mock()
-
-        when:
-        def matched = getterPathResolver.matchBooleanIs(member, 'isName', ctx)
-
-        then:
-        1 * ctx.isMethod(member) >> true
-        1 * member.enclosingElement >> enclosing
-        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
-        1 * member.parameters >> []
-        1 * member.simpleName >> nameOf('isName')
-        1 * member.returnType >> returnType
-        1 * ctx.kind(returnType) >> TypeKind.INT
-        1 * ctx.qualifiedName(returnType) >> 'int'
-        0 * _
-
-        expect:
-        matched.empty
-    }
-
-    def 'matchBooleanIs matches a no-arg isX method returning primitive boolean'() {
-        ExecutableElement member = Mock()
-        TypeElement enclosing = Mock()
-        TypeMirror returnType = Mock()
-
-        when:
-        def matched = getterPathResolver.matchBooleanIs(member, 'isFlag', ctx)
-
-        then:
-        1 * ctx.isMethod(member) >> true
-        1 * member.enclosingElement >> enclosing
-        1 * enclosing.qualifiedName >> nameOf('io.example.Person')
-        1 * member.parameters >> []
-        1 * member.simpleName >> nameOf('isFlag')
-        1 * member.returnType >> returnType
-        1 * ctx.kind(returnType) >> TypeKind.BOOLEAN
-        0 * _
-
-        expect:
-        matched.get().is(member)
+        where:
+        name      | bool  | asked | expected
+        'getFlag' | false | 0     | true
+        'isFlag'  | true  | 1     | true
+        'isFlag'  | false | 1     | false
+        'other'   | true  | 0     | false
     }
 
     def 'isBooleanReturn is true for the java.lang.Boolean wrapper return type'() {
-        ExecutableElement method = Mock()
-        TypeMirror returnType = Mock()
-
         when:
-        def boolean_ = getterPathResolver.isBooleanReturn(method, ctx)
+        def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
 
         then:
-        1 * method.returnType >> returnType
         1 * ctx.kind(returnType) >> TypeKind.DECLARED
         1 * ctx.qualifiedName(returnType) >> 'java.lang.Boolean'
         0 * _
 
         expect:
-        boolean_
+        found
     }
 
     def 'isBooleanReturn is false for a non-boolean declared return type'() {
-        ExecutableElement method = Mock()
-        TypeMirror returnType = Mock()
-
         when:
-        def boolean_ = getterPathResolver.isBooleanReturn(method, ctx)
+        def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
 
         then:
-        1 * method.returnType >> returnType
         1 * ctx.kind(returnType) >> TypeKind.DECLARED
         1 * ctx.qualifiedName(returnType) >> 'java.lang.String'
         0 * _
 
         expect:
-        !boolean_
+        !found
     }
 
     def 'step renders a zero-arg method call named after the method, weighted STEP_GETTER'() {
-        ExecutableElement method = Mock()
-        TypeMirror returnType = Mock()
-
         when:
-        def step = getterPathResolver.step(method)
+        def step = getterPathResolver.step(TestMembers.method('getName', result))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
-        1 * method.simpleName >> nameOf('getName')
-        1 * method.returnType >> returnType
         0 * _
 
         expect:
-        step.outputType.is(returnType)
-        step.member.is(method)
+        step.type == result
         step.label == 'getName()'
         step.weight == Weights.STEP_GETTER
         rendered.contains('p.getName()')
-    }
-
-    private static Name nameOf(final String value) {
-        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
     private static IncomingValues singleInput(final CodeBlock value) {

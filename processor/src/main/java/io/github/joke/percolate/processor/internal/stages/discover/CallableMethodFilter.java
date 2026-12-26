@@ -13,6 +13,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static javax.lang.model.element.ElementKind.METHOD;
 import static javax.lang.model.element.Modifier.PRIVATE;
+import static javax.lang.model.element.Modifier.PROTECTED;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
@@ -36,23 +37,23 @@ final class CallableMethodFilter {
 
     @VisibleForTesting
     boolean isCallable(final CandidateDescriptor descriptor) {
-        return descriptor.getKind() == METHOD
-                && !descriptor.isEnclosingIsObject()
-                && (isOwn(descriptor) || isAccessible(descriptor));
+        return descriptor.getKind() == METHOD && !descriptor.isEnclosingIsObject() && isAccessible(descriptor);
     }
 
-    @VisibleForTesting
-    boolean isOwn(final CandidateDescriptor descriptor) {
-        return descriptor.getReceiver() instanceof ThisReceiver;
-    }
-
-    // Whether the generated class can call this instance method of a used type.
+    // Whether the generated class can call this instance method. It extends the mapper, so it can also call a protected
+    // method of the mapper itself.
     @VisibleForTesting
     boolean isAccessible(final CandidateDescriptor descriptor) {
         final var modifiers = descriptor.getModifiers();
         return !modifiers.contains(STATIC)
                 && !modifiers.contains(PRIVATE)
-                && (modifiers.contains(PUBLIC) || descriptor.isSamePackage());
+                && (modifiers.contains(PUBLIC) || descriptor.isSamePackage() || isOwnProtected(descriptor));
+    }
+
+    @VisibleForTesting
+    boolean isOwnProtected(final CandidateDescriptor descriptor) {
+        return descriptor.getReceiver() instanceof ThisReceiver
+                && descriptor.getModifiers().contains(PROTECTED);
     }
 
     // A type can inherit one method through two interfaces. A call has only one form then, so the method is one

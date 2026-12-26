@@ -90,8 +90,7 @@ public final class Supertypes {
     }
 
     // declared and actual are the same type; only actual has the type arguments instead of the type variables.
-    @VisibleForTesting
-    TypeUse substitute(final TypeUse declared, final TypeUse actual, final Map<Element, TypeUse> arguments) {
+    public TypeUse substitute(final TypeUse declared, final TypeUse actual, final Map<Element, TypeUse> arguments) {
         return Optional.ofNullable(types.asElement(declared.getType()))
                 .map(arguments::get)
                 .map(argument -> annotated(argument, declared))

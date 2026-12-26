@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Operand;
@@ -8,9 +9,11 @@ import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.Shape;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
@@ -94,12 +97,29 @@ class GoalSearch {
             return offers;
         }
         final var others = offers.stream().filter(offer -> offer.getRule().getKind() != Rule.Kind.BUILD);
-        final var supplied = List.copyOf(goal.getBinding().declaredMembers());
         final var assembly = shapes.of(goal.target(), ctx).stream()
                 .filter(form -> form.getShape().getRefusal().isEmpty())
-                .map(form ->
-                        new Structure.Offer(form.getStrategy(), form.getShape().rule(supplied)));
+                .map(form -> new Structure.Offer(
+                        form.getStrategy(), form.getShape().rule(supplied(goal.getBinding(), form.getShape()))));
         return concat(others, assembly).collect(toUnmodifiableList());
+    }
+
+    // The declared members as properties of the shape, each with the type that is selected for it.
+    @VisibleForTesting
+    List<Property> supplied(final Binding binding, final Shape shape) {
+        return binding.declaredMembers().stream()
+                .map(name -> property(shape, name))
+                .map(property ->
+                        property.as(binding.getSelected().getOrDefault(property.getName(), property.getType())))
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    Property property(final Shape shape, final String name) {
+        return shape.getProperties().stream()
+                .filter(property -> property.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
     }
 
     // The rules that one strategy offers. Its refusals belong to the goal, whatever rule is used.

@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.Member
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
@@ -40,7 +41,7 @@ class FakeResolveCtx implements ResolveCtx {
     private final List<List<TypeMirror>> assignableFacts = []
     private final Map<String, TypeElement> namedElements = [:]
     private final Map<TypeElement, String> elementNames = [:]
-    private final Map<TypeElement, List<? extends Element>> memberFacts = [:]
+    private final Map<TypeElement, List<Member>> memberFacts = [:]
     private final Map<String, String> optionFacts = [:]
 
     @Override
@@ -109,8 +110,8 @@ class FakeResolveCtx implements ResolveCtx {
         elementNames[element] = fqn
     }
 
-    /** Declares {@code parent}'s members, as returned by {@link #membersOf}. */
-    void members(final TypeElement parent, final List<? extends Element> parentMembers) {
+    /** Declares {@code parent}'s members, as returned by {@link #members(TypeUse)}. */
+    void members(final TypeElement parent, final List<Member> parentMembers) {
         memberFacts[parent] = parentMembers
     }
 
@@ -213,12 +214,12 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    TypeMirror superclassOf(final TypeMirror type) {
-        asTypeElement(type).map { it.superclass }.orElse(FakeType.marker(TypeKind.NONE))
+    Stream<Member> members(final TypeUse type) {
+        asTypeElement(type.type).map { memberFacts[it] ?: [] }.orElse([]).stream()
     }
 
     @Override
-    Stream<? extends Element> membersOf(final TypeElement parent) {
-        (memberFacts[parent] ?: []).stream()
+    Stream<Member> everyMember(final TypeUse type) {
+        members(type)
     }
 }

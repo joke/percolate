@@ -14,11 +14,6 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jspecify.annotations.Nullable;
 
-import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
-import static javax.lang.model.element.ElementKind.FIELD;
-import static javax.lang.model.element.ElementKind.METHOD;
-import static javax.lang.model.element.Modifier.PRIVATE;
-import static javax.lang.model.element.Modifier.STATIC;
 import static javax.lang.model.type.TypeKind.ARRAY;
 import static javax.lang.model.type.TypeKind.DECLARED;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
@@ -203,11 +198,6 @@ public interface ResolveCtx {
         return elements().getTypeElement(fqn);
     }
 
-    /** The direct superclass of the declared type {@code type} (a {@code NONE}-kind type when there is none). */
-    default TypeMirror superclassOf(final TypeMirror type) {
-        return asTypeElement(type).map(TypeElement::getSuperclass).orElseGet(() -> types().getNoType(TypeKind.NONE));
-    }
-
     // ---- higher-level type predicates (for strategies) -------------------------------------
 
     /** Whether {@code type}'s erasure is {@code java.util.List}. */
@@ -264,35 +254,19 @@ public interface ResolveCtx {
         return named != null && isAssignable(erasure(type), erasure(named.asType()));
     }
 
-    // ---- member reflection -----------------------------------------------------------------------------------
+    // ---- members ---------------------------------------------------------------------------------------------
 
-    /** All members of {@code parent} — inherited and declared, including constructors. */
-    default Stream<? extends Element> membersOf(final TypeElement parent) {
-        return elements().getAllMembers(parent).stream();
-    }
+    /**
+     * The members of {@code type} that the generated code can use, with the types of this use: its own and the
+     * inherited ones, without those of {@code java.lang.Object}. A member is left out if the generated class cannot
+     * access it or its class, or if it declares a checked exception. The constructors of a class that cannot be created
+     * are left out, too. A type that is no class or interface has no members.
+     */
+    Stream<Member> members(TypeUse type);
 
-    /** Whether {@code member} is a field. */
-    default boolean isField(final Element member) {
-        return member.getKind() == FIELD;
-    }
-
-    /** Whether {@code member} is a method. */
-    default boolean isMethod(final Element member) {
-        return member.getKind() == METHOD;
-    }
-
-    /** Whether {@code member} is a constructor. */
-    default boolean isConstructor(final Element member) {
-        return member.getKind() == CONSTRUCTOR;
-    }
-
-    /** Whether {@code member} is declared {@code private}. */
-    default boolean isPrivate(final Element member) {
-        return member.getModifiers().contains(PRIVATE);
-    }
-
-    /** Whether {@code member} is declared {@code static}. */
-    default boolean isStatic(final Element member) {
-        return member.getModifiers().contains(STATIC);
-    }
+    /**
+     * Each member of {@code type}, also the ones that the generated code cannot use and the private fields of its
+     * superclasses. It answers questions about the data that a class holds. Never write code that uses such a member.
+     */
+    Stream<Member> everyMember(TypeUse type);
 }

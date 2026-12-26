@@ -1,8 +1,11 @@
 package io.github.joke.percolate.spi.builtins.assembly;
 
+import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.IncomingValues;
+import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
@@ -11,30 +14,29 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Property.extra;
 import static io.github.joke.percolate.spi.Shape.BUILDER;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.builtins.assembly.Setters.accepting;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
 import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
-import static javax.lang.model.type.TypeKind.TYPEVAR;
 
 /**
  * The shape every builder convention shares. It lives in {@code percolate-strategies-builtin}, <b>not</b> in
@@ -59,20 +61,20 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @Override
     public final Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
-        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target.getType(), element, ctx)).stream();
+        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 
-    /** The builder type this convention finds for {@code targetElement}, or empty when it does not apply. */
+    /** The builder type this convention finds for {@code target}, or empty when it does not apply. */
     @OverrideOnly
-    protected abstract Optional<TypeElement> builderFor(TypeElement targetElement, ResolveCtx ctx);
+    protected abstract Optional<TypeUse> builderFor(TypeUse target, TypeElement targetElement, ResolveCtx ctx);
 
     /** Renders the call that opens the chain — a static factory on the target, or a builder construction. */
     @OverrideOnly
-    protected abstract CodeBlock entryCall(TypeElement targetElement, TypeElement builderElement);
+    protected abstract CodeBlock entryCall(TypeUse target, TypeElement targetElement, TypeUse builder);
 
     /** How the chain opener reads in a debug label, e.g. {@code Person.builder}. */
     @OverrideOnly
-    protected abstract String labelHead(TypeElement targetElement, TypeElement builderElement);
+    protected abstract String labelHead(TypeElement targetElement, TypeUse builder);
 
     /** The property that the builder method {@code method} sets. By default the name of the method, as fluent builders use. */
     @OverrideOnly
@@ -98,181 +100,189 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    protected Optional<Shape> shapeOf(
-            final TypeMirror targetType, final TypeElement targetElement, final ResolveCtx ctx) {
-        return builderFor(targetElement, ctx)
-                .filter(builder -> hasBuild(builder, targetType, ctx))
-                .flatMap(builder -> shapeWith(targetElement, builder, setters(builder, ctx), ctx));
+    protected Optional<Shape> shapeOf(final TypeUse target, final TypeElement targetElement, final ResolveCtx ctx) {
+        return builderFor(target, targetElement, ctx)
+                .filter(builder -> hasBuild(builder, target, ctx))
+                .flatMap(builder -> shapeWith(target, targetElement, builder, setters(builder, ctx), ctx));
     }
 
     @VisibleForTesting
     protected Optional<Shape> shapeWith(
+            final TypeUse target,
             final TypeElement targetElement,
-            final TypeElement builder,
-            final List<ExecutableElement> setters,
+            final TypeUse builder,
+            final List<Member> setters,
             final ResolveCtx ctx) {
-        final var names = setters.stream()
-                .map(setter -> setter.getSimpleName().toString())
-                .collect(toUnmodifiableList());
+        final var names = setters.stream().map(Member::getName).collect(toUnmodifiableList());
         if (!follows(names)) {
             return Optional.empty();
         }
-        final var byProperty = byProperty(setters);
-        final var extras = ExtraMethods.of(targetElement, builder, byProperty.keySet(), ctx);
+        final var byProperty = Setters.byProperty(setters.stream(), this::property);
+        final var extras = ExtraMethods.of(target, builder, byProperty.keySet(), ctx);
         final var properties = byProperty.entrySet().stream()
-                .map(entry -> builderProperty(entry.getKey(), entry.getValue(), extras, ctx))
+                .map(entry -> builderProperty(entry.getKey(), entry.getValue(), extras))
                 .collect(toUnmodifiableList());
         return Optional.of(Shape.of(
-                BUILDER + rank(), properties, supplied -> rule(targetElement, builder, byProperty, supplied, ctx)));
+                BUILDER + rank(), properties, supplied -> rule(target, targetElement, builder, byProperty, supplied)));
     }
 
     @VisibleForTesting
-    protected Property builderProperty(
-            final String name, final ExecutableElement setter, final Set<String> extras, final ResolveCtx ctx) {
-        final var property = propertyOf(name, setter, ctx);
-        return extras.contains(name) ? extra(name, property.getType()) : property;
+    protected Property builderProperty(final String name, final List<Member> setters, final Set<String> extras) {
+        final var property = propertyOf(name, setters);
+        return extras.contains(name) ? extra(name, property.getType()).overloaded(property.getOverloads()) : property;
     }
 
-    // The builder's non-private, single-argument, self-returning methods. Lombok names its own helpers with a '$'.
+    // The builder's single-argument, self-returning methods. Lombok names its own helpers with a '$'.
     @VisibleForTesting
-    protected List<ExecutableElement> setters(final TypeElement builder, final ResolveCtx ctx) {
-        return ctx.membersOf(builder)
-                .flatMap(member -> Setters.oneArgument(member, ctx))
-                .filter(method -> method.getSimpleName().toString().indexOf('$') < 0)
-                .filter(method -> returnsBuilder(method, builder, ctx))
+    protected List<Member> setters(final TypeUse builder, final ResolveCtx ctx) {
+        return ctx.members(builder)
+                .filter(Setters::takesOne)
+                .filter(method -> method.getName().indexOf('$') < 0)
+                .filter(method -> returns(method, builder, ctx))
                 .collect(toUnmodifiableList());
     }
 
-    // The methods by their property, the first one of a name.
+    // Whether builder carries a no-argument build() producing the wanted target.
     @VisibleForTesting
-    protected Map<String, ExecutableElement> byProperty(final List<ExecutableElement> setters) {
-        return setters.stream()
-                .flatMap(setter ->
-                        property(setter.getSimpleName().toString()).stream().map(name -> Map.entry(name, setter)))
-                .collect(toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new));
+    protected boolean hasBuild(final TypeUse builder, final TypeUse target, final ResolveCtx ctx) {
+        return noArgMethods(builder, BUILD, ctx).anyMatch(build -> returns(build, target, ctx));
     }
 
-    // Whether builder carries a non-private, no-argument build() producing the wanted target.
+    // Whether the method gives the class of type, compared without type arguments.
     @VisibleForTesting
-    protected boolean hasBuild(final TypeElement builder, final TypeMirror targetType, final ResolveCtx ctx) {
-        return ctx.membersOf(builder)
-                .flatMap(member -> noArgMethodNamed(member, BUILD, ctx).stream())
-                .anyMatch(build -> ctx.isAssignable(ctx.erasure(build.getReturnType()), ctx.erasure(targetType)));
+    protected boolean returns(final Member method, final TypeUse type, final ResolveCtx ctx) {
+        return ctx.isAssignable(ctx.erasure(method.getType().getType()), ctx.erasure(type.getType()));
     }
 
-    // A fluent setter returns the builder itself (erasure-compared, so a self-typed generic builder matches).
     @VisibleForTesting
-    protected boolean returnsBuilder(final ExecutableElement method, final TypeElement builder, final ResolveCtx ctx) {
-        return ctx.isAssignable(ctx.erasure(method.getReturnType()), ctx.erasure(builder.asType()))
-                || returnsSelfType(method, builder, ctx);
+    protected Stream<Member> noArgMethods(final TypeUse type, final String name, final ResolveCtx ctx) {
+        return ctx.members(type)
+                .filter(member -> member.isMethod() && member.getParameters().isEmpty())
+                .filter(member -> member.getName().equals(name));
     }
 
-    // A base class of builders declares B extends Base<B> and returns B, which stands for the builder itself.
+    // The builder of the target's static, no-argument factory named name, the shared half of every static-factory
+    // convention (builder(), newBuilder()). The factory of the target itself hides one of a superclass.
     @VisibleForTesting
-    protected boolean returnsSelfType(final ExecutableElement method, final TypeElement builder, final ResolveCtx ctx) {
-        final var returned = method.getReturnType();
-        if (ctx.kind(returned) != TYPEVAR) {
-            return false;
+    protected Optional<TypeUse> staticFactoryBuilder(final TypeUse target, final String name, final ResolveCtx ctx) {
+        return noArgMethods(target, name, ctx)
+                .filter(Member::isStatic)
+                .min(comparing(Member::isInherited))
+                .flatMap(factory -> builderOf(factory, target, ctx));
+    }
+
+    // The type that the factory gives for the target: a type variable of the factory gets the type argument of the
+    // target at its place, as Lombok declares them. A factory with a different number of type variables cannot be
+    // called
+    // for this target.
+    @VisibleForTesting
+    protected Optional<TypeUse> builderOf(final Member factory, final TypeUse target, final ResolveCtx ctx) {
+        final var variables = ((ExecutableElement) factory.getElement()).getTypeParameters();
+        final var declared = factory.getType();
+        if (variables.isEmpty() || target.getArguments().isEmpty()) {
+            return Optional.of(declared);
         }
-        final var bound = ctx.erasure(returned);
-        return ctx.isAssignable(ctx.erasure(builder.asType()), bound)
-                && Optional.ofNullable(method.getEnclosingElement())
-                        .filter(declaring -> ctx.isAssignable(bound, ctx.erasure(declaring.asType())))
-                        .isPresent();
+        return variables.size() == target.getArguments().size()
+                ? ctx.asTypeElement(declared.getType())
+                        .map(element -> substituted(element, declared, variables, target, ctx))
+                : Optional.empty();
     }
 
-    // member as a non-private, no-argument method named exactly name, else empty.
     @VisibleForTesting
-    protected Optional<ExecutableElement> noArgMethodNamed(
-            final Element member, final String name, final ResolveCtx ctx) {
-        return Optional.of(member)
-                .filter(ctx::isMethod)
-                .filter(method -> !ctx.isPrivate(method))
-                .flatMap(found -> Optional.of((ExecutableElement) found)
-                        .filter(method -> method.getSimpleName().contentEquals(name))
-                        .filter(method -> method.getParameters().isEmpty()));
+    protected TypeUse substituted(
+            final TypeElement builder,
+            final TypeUse declared,
+            final List<? extends TypeParameterElement> variables,
+            final TypeUse target,
+            final ResolveCtx ctx) {
+        final var arguments = declared.getArguments().stream()
+                .map(argument -> argumentOf(argument, variables, target))
+                .collect(toUnmodifiableList());
+        final var mirrors = arguments.stream().map(TypeUse::getType).toArray(TypeMirror[]::new);
+        return new TypeUse(ctx.declaredType(builder, mirrors), NON_NULL, arguments);
     }
 
-    // The target's static, non-private, no-argument factory named name — the shared half of every static-factory
-    // convention (builder(), newBuilder()).
     @VisibleForTesting
-    protected Optional<TypeElement> staticFactoryBuilder(
-            final TypeElement targetElement, final String name, final ResolveCtx ctx) {
-        // The factory of the target itself hides one of a superclass, which javac lists too.
-        return ctx.membersOf(targetElement)
-                .flatMap(member -> noArgMethodNamed(member, name, ctx).stream())
-                .filter(ctx::isStatic)
-                .min(comparing(factory -> !targetElement.equals(factory.getEnclosingElement())))
-                .flatMap(entry -> ctx.asTypeElement(entry.getReturnType()))
-                .filter(builder -> !ctx.isPrivate(builder));
+    protected TypeUse argumentOf(
+            final TypeUse argument, final List<? extends TypeParameterElement> variables, final TypeUse target) {
+        final var name = argument.getType().toString();
+        return range(0, variables.size())
+                .filter(index -> variables.get(index).getSimpleName().contentEquals(name))
+                .mapToObj(target::argument)
+                .findFirst()
+                .orElse(argument);
     }
 
-    // One member premise per supplied property, named after the property (not the method) and typed from the method's
-    // parameter. The member premise is what forces the value to be produced.
+    // One member premise per supplied property, named after the property (not the method). The member premise is what
+    // forces the value to be produced.
     @VisibleForTesting
     protected Rule rule(
+            final TypeUse target,
             final TypeElement targetElement,
-            final TypeElement builderElement,
-            final Map<String, ExecutableElement> byProperty,
-            final List<String> supplied,
-            final ResolveCtx ctx) {
-        final var matched =
-                supplied.stream().map(name -> setterOf(byProperty, name)).collect(toUnmodifiableList());
-        final var premises = range(0, supplied.size())
-                .mapToObj(index -> premise(supplied.get(index), matched.get(index), ctx))
+            final TypeUse builder,
+            final Map<String, List<Member>> byProperty,
+            final List<Property> supplied) {
+        final var premises = supplied.stream()
+                .map(property -> Premise.member(property.getName(), property.getType()))
                 .collect(toUnmodifiableList());
-        final var methods = matched.stream()
-                .map(setter -> setter.getSimpleName().toString())
+        final var methods = supplied.stream()
+                .map(property -> accepting(requireNonNull(byProperty.get(property.getName())), property.getType())
+                        .getName())
                 .collect(toUnmodifiableList());
+        final var names = supplied.stream().map(Property::getName).collect(toUnmodifiableList());
         return Rule.of(
                 Rule.Kind.BUILD,
-                label(targetElement, builderElement, premises),
+                label(targetElement, builder, premises),
                 STEP,
-                buildCodegen(targetElement, builderElement, methods, supplied),
+                buildCodegen(target, targetElement, builder, methods, names),
                 premises);
     }
 
     @VisibleForTesting
-    protected ExecutableElement setterOf(final Map<String, ExecutableElement> byProperty, final String name) {
-        return requireNonNull(byProperty.get(name));
-    }
-
-    @VisibleForTesting
-    protected Premise premise(final String name, final ExecutableElement setter, final ResolveCtx ctx) {
-        return Premise.member(name, propertyOf(name, setter, ctx).getType());
-    }
-
-    @VisibleForTesting
-    protected String label(
-            final TypeElement targetElement, final TypeElement builderElement, final List<Premise> premises) {
+    protected String label(final TypeElement targetElement, final TypeUse builder, final List<Premise> premises) {
         final var params = premises.stream()
                 .map(premise -> Labels.simple(premise.getType().getType()))
                 .collect(joining(", "));
-        return labelHead(targetElement, builderElement) + "(" + params + ").build()";
+        return labelHead(targetElement, builder) + "(" + params + ").build()";
     }
 
     @VisibleForTesting
     protected OperationCodegen buildCodegen(
+            final TypeUse target,
             final TypeElement targetElement,
-            final TypeElement builderElement,
+            final TypeUse builder,
             final List<String> setterNames,
             final List<String> declared) {
-        return inputs -> renderChain(targetElement, builderElement, setterNames, declared, inputs);
+        return inputs -> renderChain(target, targetElement, builder, setterNames, declared, inputs);
     }
 
     // The whole assembly as ONE expression. Every chain continuation carries a $Z wrap marker so a long generated
     // chain wraps at its call boundaries.
     @VisibleForTesting
     protected CodeBlock renderChain(
+            final TypeUse target,
             final TypeElement targetElement,
-            final TypeElement builderElement,
+            final TypeUse builder,
             final List<String> setterNames,
             final List<String> declared,
             final IncomingValues inputs) {
-        final var chain = CodeBlock.builder().add(entryCall(targetElement, builderElement));
+        final var chain = CodeBlock.builder().add(entryCall(target, targetElement, builder));
         for (var i = 0; i < setterNames.size(); i++) {
             chain.add("$Z.$N($L)", setterNames.get(i), inputs.byName(declared.get(i)));
         }
         return chain.add("$Z.$N()", BUILD).build();
+    }
+
+    // The static factory of the target. A generic target states its type arguments, which javac cannot infer for the
+    // start of a chain.
+    @VisibleForTesting
+    protected CodeBlock factoryCall(final TypeUse target, final TypeElement targetElement, final String name) {
+        if (target.getArguments().isEmpty()) {
+            return CodeBlock.of("$T.$N()", ClassName.get(targetElement), name);
+        }
+        final var witness = target.getArguments().stream()
+                .map(argument -> CodeBlock.of("$T", TypeName.get(argument.getType())))
+                .collect(CodeBlock.joining(", "));
+        return CodeBlock.of("$T.<$L>$N()", ClassName.get(targetElement), witness, name);
     }
 }

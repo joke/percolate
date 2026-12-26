@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey
+import io.github.joke.percolate.processor.internal.graph.Binding
+import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
@@ -205,7 +207,8 @@ class GoalSearchSpec extends Specification {
         def other = offer(Rule.of(Rule.Kind.USE, 'use', 1, CODE))
         def assembly = Rule.of(Rule.Kind.BUILD, 'assembly', 1, CODE)
         def supplied = []
-        def shape = Shape.of(Shape.SETTERS, []) { supplied.addAll(it); assembly }
+        def properties = [Property.optional('a', type('N')), Property.optional('b', type('N'))]
+        def shape = Shape.of(Shape.SETTERS, properties) { supplied.addAll(it); assembly }
 
         when:
         def built = search.built(goal, [offer(Rule.of(Rule.Kind.BUILD, 'x', 1, CODE)), other])
@@ -216,7 +219,7 @@ class GoalSearchSpec extends Specification {
 
         expect:
         built == [other, new Structure.Offer(SecondStrategy, assembly)]
-        supplied == ['b', 'a']
+        supplied*.name == ['b', 'a']
     }
 
     def 'a type without a shape, or with a refused one, gets no assembly'() {
@@ -234,6 +237,22 @@ class GoalSearchSpec extends Specification {
         expect:
         without == []
         refused == []
+    }
+
+    def 'a supplied property has the type that its source selects, else its first type'() {
+        def shape = Shape.of(Shape.SETTERS, [
+                Property.optional('a', type('N')).overloaded([type('M')]), Property.optional('b', type('N'))]) { null }
+        def declared = new Binding([], [a: binding(), b: binding()], [], false, [] as Set, [a: type('M')])
+
+        when:
+        def supplied = search.supplied(declared, shape)
+
+        then:
+        0 * _
+
+        expect:
+        supplied*.name == ['a', 'b']
+        supplied*.type == [type('M'), type('N')]
     }
 
     private Structure.Offer offer(final Rule rule) {

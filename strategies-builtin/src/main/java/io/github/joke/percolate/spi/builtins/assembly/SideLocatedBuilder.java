@@ -1,17 +1,20 @@
 package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
 import java.util.Optional;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // The side-located convention: the builder is a separate type named <Target>Builder sitting beside the target
 // rather than nested in it, constructed directly (new MyClassBuilder()), with setters named after the declared
@@ -29,9 +32,10 @@ public final class SideLocatedBuilder extends BuilderAssembly {
 
     @Override
     @VisibleForTesting
-    protected Optional<TypeElement> builderFor(final TypeElement targetElement, final ResolveCtx ctx) {
+    protected Optional<TypeUse> builderFor(
+            final TypeUse target, final TypeElement targetElement, final ResolveCtx ctx) {
         return Optional.ofNullable(ctx.typeElementNamed(builderName(targetElement)))
-                .filter(builder -> !ctx.isPrivate(builder))
+                .flatMap(builder -> builderOf(builder, target, ctx))
                 .filter(builder -> hasNoArgConstructor(builder, ctx));
     }
 
@@ -42,28 +46,38 @@ public final class SideLocatedBuilder extends BuilderAssembly {
         return targetElement.getQualifiedName() + SUFFIX;
     }
 
+    // The builder with the type arguments of the target, if it declares as many type parameters.
     @VisibleForTesting
-    boolean hasNoArgConstructor(final TypeElement builderElement, final ResolveCtx ctx) {
-        return ctx.membersOf(builderElement).anyMatch(member -> isNoArgConstructor(member, ctx));
+    Optional<TypeUse> builderOf(final TypeElement builder, final TypeUse target, final ResolveCtx ctx) {
+        final var parameters = builder.getTypeParameters().size();
+        if (parameters == 0) {
+            return Optional.of(nonNull(builder.asType()));
+        }
+        if (parameters != target.getArguments().size()) {
+            return Optional.empty();
+        }
+        final var arguments = target.getArguments().toArray(TypeUse[]::new);
+        final var mirrors = target.getArguments().stream().map(TypeUse::getType).toArray(TypeMirror[]::new);
+        return Optional.of(nonNull(ctx.declaredType(builder, mirrors), arguments));
     }
 
     @VisibleForTesting
-    boolean isNoArgConstructor(final Element member, final ResolveCtx ctx) {
-        return ctx.isConstructor(member)
-                && !ctx.isPrivate(member)
-                && ((ExecutableElement) member).getParameters().isEmpty();
+    boolean hasNoArgConstructor(final TypeUse builder, final ResolveCtx ctx) {
+        return ctx.members(builder)
+                .anyMatch(member ->
+                        member.isConstructor() && member.getParameters().isEmpty());
     }
 
     @Override
     @VisibleForTesting
-    protected CodeBlock entryCall(final TypeElement targetElement, final TypeElement builderElement) {
-        return CodeBlock.of("new $T()", ClassName.get(builderElement));
+    protected CodeBlock entryCall(final TypeUse target, final TypeElement targetElement, final TypeUse builder) {
+        return CodeBlock.of("new $T()", TypeName.get(builder.getType()));
     }
 
     @Override
     @VisibleForTesting
-    protected String labelHead(final TypeElement targetElement, final TypeElement builderElement) {
-        return "new " + builderElement.getSimpleName();
+    protected String labelHead(final TypeElement targetElement, final TypeUse builder) {
+        return "new " + Labels.simple(builder.getType());
     }
 
     @Override

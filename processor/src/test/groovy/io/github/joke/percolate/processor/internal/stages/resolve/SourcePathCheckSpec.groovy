@@ -20,7 +20,8 @@ class SourcePathCheckSpec extends Specification {
     ResolveCtx ctx = Mock()
     SourceReads reads = Mock()
     Suggestions suggestions = Mock()
-    SourcePathCheck check = new SourcePathCheck(reads, suggestions)
+    HiddenMembers hidden = Mock()
+    SourcePathCheck check = new SourcePathCheck(reads, suggestions, hidden)
 
     def people = inputs(input('person', type('Person')), input('pet', type('Pet')))
 
@@ -82,6 +83,7 @@ class SourcePathCheckSpec extends Specification {
         then:
         1 * reads.isSequence(parent, ctx) >> false
         1 * reads.reads(parent, 'nmae', ctx) >> Stream.empty()
+        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
         1 * reads.properties(parent, ctx) >> ['name']
         1 * ctx.simpleName(parent.type) >> 'Person'
         1 * suggestions.properties('Person', ['name']) >> 'Person has name.'
@@ -131,5 +133,55 @@ class SourcePathCheckSpec extends Specification {
 
         expect:
         text == "the source 'a' does not exist. A source starts with a parameter, and the method has none."
+    }
+
+    def 'a segment that only an unusable member answers to says why it cannot be read'() {
+        def parent = type('Person')
+
+        when:
+        def text = check.unknown(['person', 'name'], parent, 1, ctx)
+
+        then:
+        1 * hidden.reason(ctx, { it != null }) >> Optional.of('getName() is not accessible')
+        0 * _
+
+        expect:
+        text == "the source 'person.name' cannot be read: getName() is not accessible"
+    }
+
+    def 'the question for a hidden segment is whether a read finds it'() {
+        def parent = type('Person')
+        ResolveCtx revealed = Mock()
+        def questions = []
+
+        when:
+        check.unknown(['person', 'name'], parent, 1, ctx)
+        def answer = questions.first().test(revealed)
+
+        then:
+        1 * hidden.reason(ctx, { questions.add(it) }) >> Optional.of('hidden')
+        1 * reads.reads(parent, 'name', revealed) >> Stream.of(found('String'))
+        0 * _
+
+        expect:
+        answer
+    }
+
+    def 'the types at the end of a path are those of each read on the way'() {
+        when:
+        def types = check.types(['person', 'name'], people, ctx)
+
+        then:
+        1 * reads.reads(type('Person'), 'name', ctx) >> Stream.of(found('String'), found('String'), found('Text'))
+        0 * _
+
+        expect:
+        types == [type('String'), type('Text')]
+    }
+
+    def 'a path without a parameter has no type'() {
+        expect:
+        check.types(['nobody'], people, ctx) == []
+        check.types([], people, ctx) == []
     }
 }

@@ -10,12 +10,16 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.Element
+import javax.lang.model.element.ElementKind
+import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 /**
  * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected javac utilities and callable methods
@@ -30,9 +34,10 @@ class CompileResolveCtxSpec extends Specification {
     CallableMethods callableMethods = Mock()
     NullabilityResolver resolver = Mock()
     Consumer<TypeElement> incomplete = Mock()
+    PackageElement from = Mock()
 
     @Subject
-    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], incomplete)
+    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], from, incomplete)
 
     def 'exposes the injected types, elements and callable methods unchanged'() {
         when:
@@ -51,7 +56,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'the containers are the injected ones'() {
         Container container = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], incomplete)
+        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], from, incomplete)
 
         when:
         def containers = with.containers()
@@ -64,7 +69,7 @@ class CompileResolveCtxSpec extends Specification {
     }
 
     def 'callable methods are absent when none were injected'() {
-        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], incomplete)
+        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], from, incomplete)
 
         when:
         def resolved = bare.callableMethods()
@@ -193,74 +198,113 @@ class CompileResolveCtxSpec extends Specification {
         answer.get().is(use)
     }
 
-    def 'the members of a type are all of them, and a type that lacks a supertype is reported'() {
+    def 'the class of a use with a missing supertype is reported one time: complete #complete'() {
+        DeclaredType mirror = Mock()
         TypeElement type = Mock()
-        Element member = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+        TypeMirror superclass = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+        def use = TypeUse.nonNull(mirror)
 
         when:
-        def members = spied.membersOf(type).toList()
+        def found = [spied.classOf(use), spied.classOf(use)]
 
         then:
-        1 * spied.hasAllSupertypes(type) >> complete
+        2 * spied.asTypeElement(mirror) >> Optional.of(type)
+        2 * type.superclass >> superclass
+        2 * type.interfaces >> []
+        2 * superclass.kind >> (complete ? TypeKind.NONE : TypeKind.ERROR)
         (complete ? 0 : 1) * incomplete.accept(type)
-        1 * spied.elements() >> elements
-        1 * elements.getAllMembers(type) >> [member]
-        1 * spied._
+        2 * spied._
         0 * _
 
         expect:
-        members == [member]
+        found == [Optional.of(type), Optional.of(type)]
 
         where:
         complete << [true, false]
     }
 
-    def 'a type that lacks a supertype is reported one time'() {
-        TypeElement type = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+    def 'a type that is no class has no member'() {
+        TypeMirror type = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+        def use = TypeUse.nonNull(type)
 
         when:
-        spied.membersOf(type)
-        spied.membersOf(type)
+        def members = spied.members(use).toList()
+        def all = spied.everyMember(use).toList()
 
         then:
-        2 * spied.hasAllSupertypes(type) >> false
-        1 * incomplete.accept(type)
-        2 * spied.elements() >> elements
-        2 * elements.getAllMembers(type) >> []
+        2 * spied.classOf(use) >> Optional.empty()
         2 * spied._
         0 * _
+
+        expect:
+        members == []
+        all == []
     }
 
-    def 'a type has all supertypes if none of them, at any depth, is missing'() {
+    def 'a member is given if it is usable or revealed: usable #usable, revealed #shown'() {
+        Element member = Mock()
         TypeElement type = Mock()
-        TypeElement parent = Mock()
-        TypeMirror superclass = Mock()
-        TypeMirror contract = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
 
         when:
-        def complete = spied.hasAllSupertypes(type)
+        def given = spied.isGiven(member, type)
 
         then:
-        1 * type.superclass >> superclass
-        1 * type.interfaces >> [contract]
-        1 * superclass.kind >> TypeKind.DECLARED
-        1 * spied.asTypeElement(superclass) >> Optional.of(parent)
-        1 * spied.hasAllSupertypes(parent) >> parentComplete
-        (parentComplete ? 1 : 0) * contract.kind >> contractKind
-        (parentComplete && contractKind != TypeKind.ERROR ? 1 : 0) * spied.asTypeElement(contract) >> Optional.empty()
+        1 * member.kind >> ElementKind.METHOD
+        1 * spied.isUsable(member, type) >> usable
+        (usable ? 0 : 1) * spied.isRevealed(member) >> shown
         1 * spied._
         0 * _
 
         expect:
-        complete == expected
+        given == expected
 
         where:
-        parentComplete | contractKind      | expected
-        true           | TypeKind.DECLARED | true
-        true           | TypeKind.ERROR    | false
-        false          | TypeKind.DECLARED | false
+        usable | shown | expected
+        true   | false | true
+        false  | true  | true
+        false  | false | false
+    }
+
+    def 'a constructor of a class that cannot be created is never given: creatable #creatable'() {
+        Element member = Mock()
+        TypeElement type = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+
+        when:
+        def given = spied.isGiven(member, type)
+
+        then:
+        1 * member.kind >> ElementKind.CONSTRUCTOR
+        1 * spied.isCreatable(type) >> creatable
+        (creatable ? 1 : 0) * spied.isUsable(member, type) >> true
+        1 * spied._
+        0 * _
+
+        expect:
+        given == creatable
+
+        where:
+        creatable << [true, false]
+    }
+
+    def 'a context that reveals gives the member that its rule accepts, and else is the same'() {
+        Element member = Mock()
+        TypeElement type = Mock()
+
+        when:
+        def revealing = ctx.revealing({ it.is(member) } as Predicate)
+
+        then:
+        0 * _
+
+        expect:
+        revealing.isRevealed(member)
+        !revealing.isRevealed(type)
+        !ctx.isRevealed(member)
+        revealing.types().is(types)
+        revealing.callableMethods().is(callableMethods)
     }
 }

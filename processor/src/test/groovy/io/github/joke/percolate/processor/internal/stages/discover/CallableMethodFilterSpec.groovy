@@ -155,6 +155,32 @@ class CallableMethodFilterSpec extends Specification {
         [PUBLIC, STATIC]    | true        | false
     }
 
+    def 'a protected method of a different package is callable only as a method of the mapper itself: #own'() {
+        def method = signature(Mock(TypeMirror))
+        def receiver = own ? ThisReceiver.INSTANCE : new FieldReceiver('helper', 1)
+        def descriptor = new CandidateDescriptor(
+                METHOD, 'map', 0, false, method.returnType, method, receiver, [PROTECTED] as Set, false)
+
+        expect:
+        filter.isOwnProtected(descriptor) == own
+        filter.isCallable(descriptor) == own
+
+        where:
+        own << [true, false]
+    }
+
+    def 'a #modifier method of the mapper itself is not callable'() {
+        def method = signature(Mock(TypeMirror))
+        def descriptor = new CandidateDescriptor(
+                METHOD, 'map', 0, false, method.returnType, method, ThisReceiver.INSTANCE, [modifier] as Set, true)
+
+        expect:
+        !filter.isCallable(descriptor)
+
+        where:
+        modifier << [PRIVATE, STATIC]
+    }
+
     def 'one method that a type inherits two times is one candidate'() {
         TypeMirror view = Mock()
         TypeMirror customer = Mock()

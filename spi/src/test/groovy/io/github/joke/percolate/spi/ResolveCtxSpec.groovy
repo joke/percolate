@@ -6,19 +6,17 @@ import io.github.joke.percolate.spi.test.FakeType
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
-import javax.lang.model.element.Modifier
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 /**
  * Pins the {@link ResolveCtx} type-query seam's own default-method composition (change {@code type-query-seam}):
- * {@code isType}/{@code isList}/{@code isCollection}/{@code isEnum}/{@code membersOf}-consumers and the rest are
+ * {@code isType}/{@code isList}/{@code isCollection}/{@code isEnum} and the rest are
  * real production logic, not just pass-through — this is the one spec that exercises them directly rather than
  * stubbing them away. Driven by a {@link FakeResolveCtx} over {@link FakeType}: the ~13 leaf type-algebra and
- * member-reflection methods are answered structurally (never by a compiler), while the higher-level defaults under
+ * type-shape methods are answered structurally (never by a compiler), while the higher-level defaults under
  * test run for real. No javac, no shared static substrate.
  */
 @Tag('unit')
@@ -36,16 +34,7 @@ class ResolveCtxSpec extends Specification {
     TypeElement collectionElement = standIn(TypeElement, [asType: { -> FakeType.declared(collectionElement) }])
     TypeElement iterableElement = standIn(TypeElement, [asType: { -> FakeType.declared(iterableElement) }])
     TypeElement objectElement = standIn(TypeElement, [getSuperclass: { -> FakeType.marker(TypeKind.NONE) }])
-    TypeElement memberFixtureBaseElement = standIn(TypeElement, [:])
-    TypeElement memberFixtureElement = standIn(TypeElement, [getSuperclass: { -> memberFixtureBase }])
     TypeElement dayOfWeekElement = standIn(TypeElement, [getKind: { -> ElementKind.ENUM }])
-
-    Element fieldMember = member('field', ElementKind.FIELD, [])
-    Element privateFieldMember = member('privateField', ElementKind.FIELD, [Modifier.PRIVATE])
-    Element staticFieldMember = member('staticField', ElementKind.FIELD, [Modifier.STATIC])
-    Element methodMember = member('method', ElementKind.METHOD, [])
-    Element toStringMember = member('toString', ElementKind.METHOD, [])
-    Element ctorMember = standIn(Element, [getKind: { -> ElementKind.CONSTRUCTOR }, getModifiers: { -> [] as Set }])
 
     FakeResolveCtx ctx = new FakeResolveCtx().tap {
         named('java.lang.String', stringElement)
@@ -58,8 +47,6 @@ class ResolveCtxSpec extends Specification {
         named('java.lang.Iterable', iterableElement)
         assignable(FakeType.declared(listElement), FakeType.declared(collectionElement))
         assignable(FakeType.declared(listElement), FakeType.declared(iterableElement))
-        members(memberFixtureElement,
-                [fieldMember, privateFieldMember, staticFieldMember, methodMember, toStringMember, ctorMember])
     }
 
     TypeMirror STRING = FakeType.declared(stringElement)
@@ -71,8 +58,6 @@ class ResolveCtxSpec extends Specification {
     TypeMirror setOfString = FakeType.declared(setElement, STRING)
     TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
     TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
-    TypeMirror memberFixture = FakeType.declared(memberFixtureElement)
-    TypeMirror memberFixtureBase = FakeType.declared(memberFixtureBaseElement)
     TypeMirror objectType = FakeType.declared(objectElement)
     TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
 
@@ -266,21 +251,6 @@ class ResolveCtxSpec extends Specification {
         missing == null
     }
 
-    def 'superclassOf reads the direct superclass, and NONE when there is none'() {
-        when:
-        def superOfMember = ctx.superclassOf(memberFixture)
-        def superOfString = ctx.superclassOf(STRING)
-        def superOfObject = ctx.superclassOf(objectType)
-
-        then:
-        0 * _
-
-        expect:
-        ctx.isSameType(superOfMember, memberFixtureBase)
-        superOfString.kind != TypeKind.NONE
-        superOfObject.kind == TypeKind.NONE
-    }
-
     def 'isList/isSet/isOptional/isStream/isCollection classify container kinds'() {
         when:
         def list = ctx.isList(listOfString)
@@ -363,55 +333,8 @@ class ResolveCtxSpec extends Specification {
         }
     }
 
-    def 'membersOf lists a type\'s members, including inherited ones'() {
-        when:
-        def members = ctx.membersOf(memberFixtureElement).toList()
-
-        then:
-        0 * _
-
-        expect:
-        members.any { it.simpleName.contentEquals('field') }
-        members.any { it.simpleName.contentEquals('toString') }
-    }
-
-    def 'isField/isMethod/isConstructor/isPrivate/isStatic classify a member'() {
-        when:
-        def field = ctx.isField(fieldMember)
-        def methodIsField = ctx.isField(methodMember)
-        def method = ctx.isMethod(methodMember)
-        def fieldIsMethod = ctx.isMethod(fieldMember)
-        def constructor = ctx.isConstructor(ctorMember)
-        def fieldIsConstructor = ctx.isConstructor(fieldMember)
-        def privateMember = ctx.isPrivate(privateFieldMember)
-        def fieldIsPrivate = ctx.isPrivate(fieldMember)
-        def staticMember = ctx.isStatic(staticFieldMember)
-        def fieldIsStatic = ctx.isStatic(fieldMember)
-
-        then:
-        0 * _
-
-        expect:
-        verifyAll {
-            field
-            !methodIsField
-            method
-            !fieldIsMethod
-            constructor
-            !fieldIsConstructor
-            privateMember
-            !fieldIsPrivate
-            staticMember
-            !fieldIsStatic
-        }
-    }
-
     /** A coerced stand-in: only the members listed are answered; the fake seam compares these by identity. */
     private static <T> T standIn(final Class<T> type, final Map<String, Closure> members) {
         members.asType(type)
-    }
-
-    private static Element member(final String name, final ElementKind kind, final List<Modifier> modifiers) {
-        standIn(Element, [getSimpleName: { -> new FakeName(name) }, getKind: { -> kind }, getModifiers: { -> modifiers as Set }])
     }
 }

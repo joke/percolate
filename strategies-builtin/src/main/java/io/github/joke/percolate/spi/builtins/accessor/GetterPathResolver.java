@@ -4,19 +4,16 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Weights.STEP_GETTER;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.asNoArgMethod;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
+import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethods;
 import static java.lang.Character.isUpperCase;
 import static java.lang.Character.toLowerCase;
 import static java.lang.Character.toUpperCase;
@@ -31,26 +28,25 @@ public final class GetterPathResolver extends Accessor {
 
     @Override
     @VisibleForTesting
-    protected Optional<Step> accessor(final TypeElement parent, final String segment, final ResolveCtx ctx) {
+    protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         final var getterName = "get" + capitalize(segment);
         final var isName = "is" + capitalize(segment);
-        return declaredMembersOf(parent, ctx)
-                .flatMap(member ->
-                        matchGetter(member, getterName, ctx).or(() -> matchBooleanIs(member, isName, ctx)).stream())
+        return noArgMethods(parent, ctx)
+                .filter(method -> matches(method, getterName, isName, ctx))
                 .findFirst()
                 .map(this::step);
     }
 
     @Override
     @VisibleForTesting
-    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
-        return asNoArgMethod(member, ctx).flatMap(method -> getterSegment(method, ctx));
+    protected Optional<String> segment(final Member member, final ResolveCtx ctx) {
+        return member.isMethod() && member.getParameters().isEmpty() ? getterSegment(member, ctx) : Optional.empty();
     }
 
     // The name of the property that the method reads, if it is a getter.
     @VisibleForTesting
-    Optional<String> getterSegment(final ExecutableElement method, final ResolveCtx ctx) {
-        final var name = method.getSimpleName().toString();
+    Optional<String> getterSegment(final Member method, final ResolveCtx ctx) {
+        final var name = method.getName();
         if (hasPrefix(name, "get")) {
             return Optional.of(decapitalize(name.substring("get".length())));
         }
@@ -72,25 +68,20 @@ public final class GetterPathResolver extends Accessor {
     }
 
     @VisibleForTesting
-    Step step(final ExecutableElement method) {
-        final var methodName = method.getSimpleName().toString();
+    Step step(final Member method) {
+        final var methodName = method.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), methodName);
-        return new Step(method.getReturnType(), method, methodName + "()", STEP_GETTER, codegen);
+        return new Step(method.getType(), methodName + "()", STEP_GETTER, codegen);
     }
 
     @VisibleForTesting
-    Optional<ExecutableElement> matchGetter(final Element member, final String getterName, final ResolveCtx ctx) {
-        return noArgMethodNamed(member, getterName, ctx);
+    boolean matches(final Member method, final String getterName, final String isName, final ResolveCtx ctx) {
+        return method.getName().equals(getterName) || (method.getName().equals(isName) && isBooleanReturn(method, ctx));
     }
 
     @VisibleForTesting
-    Optional<ExecutableElement> matchBooleanIs(final Element member, final String isName, final ResolveCtx ctx) {
-        return noArgMethodNamed(member, isName, ctx).filter(method -> isBooleanReturn(method, ctx));
-    }
-
-    @VisibleForTesting
-    boolean isBooleanReturn(final ExecutableElement method, final ResolveCtx ctx) {
-        final var returnType = method.getReturnType();
+    boolean isBooleanReturn(final Member method, final ResolveCtx ctx) {
+        final var returnType = method.getType().getType();
         return ctx.kind(returnType) == BOOLEAN || "java.lang.Boolean".equals(ctx.qualifiedName(returnType));
     }
 
