@@ -85,7 +85,12 @@ class ResolveNamesStageSpec extends Specification {
         1 * bindingTree.of(declared) >> tree
         2 * context.isBroken(mapping) >> false
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
-        1 * targets.check({ it.ctx.is(resolveCtx) && !it.rejected }, tree, type('T'), []) >> checked
+        1 * targets.check({ TargetCheck.Scope scope ->
+            verifyAll(scope) {
+                ctx.is(resolveCtx)
+                !rejected
+            }
+        }, tree, type('T'), []) >> checked
         0 * _
 
         expect:
@@ -140,7 +145,7 @@ class ResolveNamesStageSpec extends Specification {
         }, binding(), type('T'), []) >> binding()
         1 * sourcePaths.check(declared.binds[1], { it.all*.name == ['person'] }, resolveCtx) >> Optional.of(source)
         2 * context.isBroken(mapping) >>> [false, true]
-        2 * context.report(mapping, { reported.add(it.message) })
+        2 * context.report(mapping) { reported.add(it.message) }
         0 * _
 
         expect:

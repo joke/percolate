@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Shape;
@@ -14,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
@@ -22,14 +24,17 @@ import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Property.extra;
 import static io.github.joke.percolate.spi.Shape.BUILDER;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
+import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static javax.lang.model.type.TypeKind.TYPEVAR;
 
 /**
  * The shape every builder convention shares. It lives in {@code percolate-strategies-builtin}, <b>not</b> in
@@ -37,7 +42,8 @@ import static java.util.stream.IntStream.range;
  * {@code @AutoService(ExpansionStrategy.class)} implementation, so the SPI gains no builder-named type.
  *
  * <p>A class has this form if the convention finds its builder, the builder has a {@code build()} method that gives the
- * class, and the names of its one-argument methods follow the convention. Each such method is one optional property.
+ * class, and the names of its one-argument methods follow the convention. Each such method is one optional property. A
+ * method that is no property of the class, see {@code ExtraMethods}, can be supplied, and nothing asks for it.
  *
  * <p>It emits <b>one</b> n-ary {@link Rule} with a {@link Premise#member} for each supplied property, never a chain of
  * per-setter operations: totality is enforced only by member premises on a single operation.
@@ -112,18 +118,27 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
             return Optional.empty();
         }
         final var byProperty = byProperty(setters);
+        final var extras = ExtraMethods.of(targetElement, builder, byProperty.keySet(), ctx);
         final var properties = byProperty.entrySet().stream()
-                .map(entry -> propertyOf(entry.getKey(), entry.getValue(), ctx))
+                .map(entry -> builderProperty(entry.getKey(), entry.getValue(), extras, ctx))
                 .collect(toUnmodifiableList());
         return Optional.of(Shape.of(
                 BUILDER + rank(), properties, supplied -> rule(targetElement, builder, byProperty, supplied, ctx)));
     }
 
-    // The builder's non-private, single-argument, self-returning methods.
+    @VisibleForTesting
+    protected Property builderProperty(
+            final String name, final ExecutableElement setter, final Set<String> extras, final ResolveCtx ctx) {
+        final var property = propertyOf(name, setter, ctx);
+        return extras.contains(name) ? extra(name, property.getType()) : property;
+    }
+
+    // The builder's non-private, single-argument, self-returning methods. Lombok names its own helpers with a '$'.
     @VisibleForTesting
     protected List<ExecutableElement> setters(final TypeElement builder, final ResolveCtx ctx) {
         return ctx.membersOf(builder)
                 .flatMap(member -> Setters.oneArgument(member, ctx))
+                .filter(method -> method.getSimpleName().toString().indexOf('$') < 0)
                 .filter(method -> returnsBuilder(method, builder, ctx))
                 .collect(toUnmodifiableList());
     }
@@ -148,7 +163,21 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // A fluent setter returns the builder itself (erasure-compared, so a self-typed generic builder matches).
     @VisibleForTesting
     protected boolean returnsBuilder(final ExecutableElement method, final TypeElement builder, final ResolveCtx ctx) {
-        return ctx.isAssignable(ctx.erasure(method.getReturnType()), ctx.erasure(builder.asType()));
+        return ctx.isAssignable(ctx.erasure(method.getReturnType()), ctx.erasure(builder.asType()))
+                || returnsSelfType(method, builder, ctx);
+    }
+
+    // A base class of builders declares B extends Base<B> and returns B, which stands for the builder itself.
+    @VisibleForTesting
+    protected boolean returnsSelfType(final ExecutableElement method, final TypeElement builder, final ResolveCtx ctx) {
+        final var returned = method.getReturnType();
+        if (ctx.kind(returned) != TYPEVAR) {
+            return false;
+        }
+        final var bound = ctx.erasure(returned);
+        final var declaring = requireNonNull(method.getEnclosingElement());
+        return ctx.isAssignable(ctx.erasure(builder.asType()), bound)
+                && ctx.isAssignable(bound, ctx.erasure(declaring.asType()));
     }
 
     // member as a non-private, no-argument method named exactly name, else empty.
@@ -168,10 +197,11 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     @VisibleForTesting
     protected Optional<TypeElement> staticFactoryBuilder(
             final TypeElement targetElement, final String name, final ResolveCtx ctx) {
+        // The factory of the target itself hides one of a superclass, which javac lists too.
         return ctx.membersOf(targetElement)
                 .flatMap(member -> noArgMethodNamed(member, name, ctx).stream())
                 .filter(ctx::isStatic)
-                .findFirst()
+                .min(comparing(factory -> !targetElement.equals(factory.getEnclosingElement())))
                 .flatMap(entry -> ctx.asTypeElement(entry.getReturnType()))
                 .filter(builder -> !ctx.isPrivate(builder));
     }

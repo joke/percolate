@@ -14,8 +14,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.String.join;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Stream.concat;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
 // Resolves each segment of a declared source path against the properties of its type, before anything is converted.
 @RequiredArgsConstructor(onConstructor_ = @Inject)

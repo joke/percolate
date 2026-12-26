@@ -221,6 +221,17 @@ class TargetCheckSpec extends Specification {
                 + ' with @Unset("b")']
     }
 
+    def 'nothing asks for a supply of an extra property'() {
+        when:
+        check.missing(scope(), [] as Set, [Property.extra('tag', type('String'))], 'T', [])
+
+        then:
+        0 * _
+
+        expect:
+        errors.empty
+    }
+
     def 'the text for missing properties proposes a way for each'() {
         expect:
         check.nothingSets([required('a')], 'T', ['x']) == "nothing sets 'x.a' of T. Add @Map(target = \"x.a\", ...)"
@@ -237,11 +248,11 @@ class TargetCheckSpec extends Specification {
         target.isInSequence(path) == inside
 
         where:
-        sequence | path            || inside
-        ''       | ['a']           || true
-        'items'  | ['items', 'a']  || true
-        'items'  | ['items']       || false
-        'items'  | ['itemsCount']  || false
+        sequence | path           | inside
+        ''       | ['a']          | true
+        'items'  | ['items', 'a'] | true
+        'items'  | ['items']      | false
+        'items'  | ['itemsCount'] | false
     }
 
     def 'a rejected declaration is missing from the tree, so nothing is said about a missing supply'() {
