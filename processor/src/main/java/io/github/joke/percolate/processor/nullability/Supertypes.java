@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.nullability;
 
 import io.github.joke.percolate.spi.TypeUse;
+import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,7 +25,7 @@ import static java.util.stream.Stream.concat;
 // arguments. So the types come from the compiler, and the nullness from the declaration of the supertype: the nullness
 // of a type variable is the one of the type argument that replaces it, and the class that has the extends clause says
 // the nullness of all other parts.
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class Supertypes {
 
     private final Types types;

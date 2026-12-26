@@ -3,14 +3,16 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ThisReceiver;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.IntStream.range;
+import static java.util.stream.Collectors.toUnmodifiableMap;
 import static javax.lang.model.element.ElementKind.METHOD;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PROTECTED;
@@ -27,6 +29,7 @@ import static javax.lang.model.element.Modifier.STATIC;
 final class CallableMethodFilter {
 
     private final Types types;
+    private final SharedSignatures signatures;
 
     @VisibleForTesting
     CallableMethods filter(final List<CandidateDescriptor> descriptors) {
@@ -60,30 +63,28 @@ final class CallableMethodFilter {
     }
 
     // A type can inherit one method through two interfaces. A call has only one form then, so the method is one
-    // candidate. Methods with different names or receivers all stay: only the cost selects between them.
+    // candidate, and of its declarations the one that the mapper implements. Methods with different names or receivers
+    // all stay: only the cost selects between them.
     @VisibleForTesting
     List<CandidateDescriptor> withoutRepetition(final List<CandidateDescriptor> candidates) {
-        final var kept = new ArrayList<CandidateDescriptor>();
-        candidates.stream()
-                .filter(candidate -> kept.stream().noneMatch(earlier -> isSameCall(earlier, candidate)))
-                .forEach(kept::add);
-        return List.copyOf(kept);
+        return candidates.stream()
+                .collect(groupingBy(CandidateDescriptor::getReceiver, LinkedHashMap::new, toUnmodifiableList()))
+                .values()
+                .stream()
+                .flatMap(this::oneOfEach)
+                .collect(toUnmodifiableList());
     }
 
+    // The candidates of one receiver.
     @VisibleForTesting
-    boolean isSameCall(final CandidateDescriptor first, final CandidateDescriptor second) {
-        return first.getReceiver().equals(second.getReceiver())
-                && first.getName().equals(second.getName())
-                && isSameSignature(first, second);
-    }
-
-    @VisibleForTesting
-    boolean isSameSignature(final CandidateDescriptor first, final CandidateDescriptor second) {
-        final var firstParameters = first.getMethod().getParameterTypes();
-        final var secondParameters = second.getMethod().getParameterTypes();
-        return firstParameters.size() == secondParameters.size()
-                && types.isSameType(first.getReturnType(), second.getReturnType())
-                && range(0, firstParameters.size())
-                        .allMatch(i -> types.isSameType(firstParameters.get(i), secondParameters.get(i)));
+    Stream<CandidateDescriptor> oneOfEach(final List<CandidateDescriptor> candidates) {
+        final var byMethod =
+                candidates.stream().collect(toUnmodifiableMap(CandidateDescriptor::getMethod, candidate -> candidate));
+        final var methods =
+                candidates.stream().map(CandidateDescriptor::getMethod).collect(toUnmodifiableList());
+        return signatures.groups(methods).stream()
+                .flatMap(declarations ->
+                        signatures.satisfyingAll(declarations).map(List::of).orElse(declarations).stream())
+                .map(byMethod::get);
     }
 }

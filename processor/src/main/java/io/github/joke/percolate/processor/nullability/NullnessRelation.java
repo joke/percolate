@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.nullability;
 
 import io.github.joke.percolate.spi.TypeUse;
+import jakarta.inject.Inject;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.ArrayType;
@@ -20,7 +21,7 @@ import static java.util.stream.IntStream.range;
 //   wildcard                                ? extends X accepts what fits X, ? super X is the reverse, ? accepts all
 //
 // A raw type has no type arguments, so there is nothing to compare.
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class NullnessRelation {
 
     private final Types types;
