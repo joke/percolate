@@ -344,6 +344,28 @@ include::example$switches/switch-style-arrow/EnumSwitchMapperImpl.java[tag=toOrd
 Left unset (`AUTO`), the choice instead follows the compilation's own target `SourceVersion`: the modern
 expression on Java 14+, the classic statement on Java 11.
 
+The option also has an effect on xref:subtype-mapping.adoc[subtype mapping]:
+
+[source,java]
+----
+include::example$switches/SubtypeSwitchMapper.java[tag=mapper]
+----
+
+With `AUTO` or `ARROW`, a source level of Java 21 or later gives a switch over the types:
+
+[source,java]
+----
+include::example$switches/subtype-switch/SubtypeSwitchMapperImpl.java[tag=map,indent=0]
+----
+
+With `CLASSIC`, or with a source level before Java 21, the method tests the type with `instanceof`. `ARROW` has no
+effect for subtypes before Java 21:
+
+[source,java]
+----
+include::example$switches/subtype-instanceof/SubtypeSwitchMapperImpl.java[tag=map,indent=0]
+----
+
 == `percolate.helpers.visibility` and `percolate.helpers.static`
 
 Some mappings need percolate to put a member on the generated mapper — a shared `DateTimeFormatter` for

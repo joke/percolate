@@ -45,7 +45,8 @@ declared `branches()` for subtypes of the source. It
 does not tell what the author declared for the parts of the target. If the author named a method with `using`,
 `using()` gives the name. Such a goal has no options, and only a call of a method with that name is permitted.
 `ResolveCtx.callableMethods()` has two queries: `producing(type)` for each method whose result is assignable to the type,
-and `named(name)` for each method with the name.
+and `named(name)` for each method with the name. For a rule with branches, `ResolveCtx.permittedSubtypes(type)` gives the
+subtypes that a sealed type permits, and `ResolveCtx.isNameable(type)` says if the generated class can use a type.
 
 A `Rule` has a kind, a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
 before it can generate its code. The strategy writes concrete types, because it knows the source:
