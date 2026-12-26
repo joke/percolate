@@ -16,13 +16,13 @@ class UnusableMethodSpec extends Specification {
                 'package examples;',
                 '@io.github.joke.percolate.Mapper',
                 'public abstract class M {',
-                '    public abstract String map(Integer a);',
-                "    ${modifiers} String conv(Integer a) { return \"\" + a; }",
+                '    public abstract String map(java.util.Date a);',
+                "    ${modifiers} String conv(java.util.Date a) { return \"\" + a; }",
                 '}'))
 
         expect:
         compilation.errors()*.getMessage(Locale.ROOT).every {
-            it.contains("The method 'conv(java.lang.Integer)' is ${kind}, so percolate does not call it")
+            it.contains("The method 'conv(java.util.Date)' is ${kind}, so percolate does not call it")
         }
         !compilation.errors().empty
 

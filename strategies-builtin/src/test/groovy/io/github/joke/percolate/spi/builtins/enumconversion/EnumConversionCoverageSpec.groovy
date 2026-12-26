@@ -47,7 +47,7 @@ class EnumConversionCoverageSpec extends Specification {
     def 'a non-enum source fails the compile via a positioned diagnostic naming both types, rather than a processor crash'() {
         when:
         Compilation compilation = PercolateCompiler.compile(ORDER_STATUS, TAG_STATUS_MAPPER)
-        def error = compilation.errors().find { it.getMessage(null).contains(': no conversion from java.lang.String to examples.enumcoverage.OrderStatus') }
+        def error = compilation.errors().find { it.getMessage(null).contains(': no conversion from int to examples.enumcoverage.OrderStatus') }
 
         then:
         0 * _
@@ -102,7 +102,7 @@ class EnumConversionCoverageSpec extends Specification {
             'import io.github.joke.percolate.Mapper;',
             '@Mapper',
             'public interface TagStatusMapper {',
-            '    OrderStatus map(String tag);',
+            '    OrderStatus map(int code);',
             '}')
 
     private static Compilation compile(final List<String> options, final JavaFileObject myStatus) {

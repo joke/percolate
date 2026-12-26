@@ -50,7 +50,7 @@ class SeveralAccessorsSpec extends Specification {
 
     def 'no accessor with a conversion gives one error for the target'() {
         when:
-        def compilation = compile('public String getX() { return ""; } public int x;', 'java.util.UUID', 's.x', '')
+        def compilation = compile('public String getX() { return ""; } public int x;', 'java.util.Date', 's.x', '')
 
         then:
         0 * _
@@ -58,7 +58,7 @@ class SeveralAccessorsSpec extends Specification {
         expect:
         def messages = compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
         messages.size() == 1
-        messages[0].contains("the target 'x'") || messages[0].contains('java.util.UUID')
+        messages[0].contains("the target 'x'") || messages[0].contains('java.util.Date')
     }
 
     private static Compilation compile(

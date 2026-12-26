@@ -41,13 +41,13 @@ class ElementContradictionSpec extends Specification {
     def 'a method whose result has the wrong nullness is named'() {
         when:
         def messages = messages(
-                'default List<@Nullable String> names(Integer i) { return List.of(); }', 'List<String> t(Integer s);')
+                'default List<@Nullable String> names(java.util.Date d) { return List.of(); }', 'List<String> t(java.util.Date s);')
 
         then:
         0 * _
 
         expect:
-        messages.contains("'names(…)' cannot produce the return value in t(Integer), because its result has the type" +
+        messages.contains("'names(…)' cannot produce the return value in t(Date), because its result has the type" +
                 " java.util.List<@Nullable java.lang.String> and java.util.List<java.lang.String> is necessary. $SOLUTION")
     }
 

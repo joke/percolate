@@ -53,7 +53,7 @@ class DeclarationNullnessSpec extends Specification {
                         'import java.util.List;',
                         'import org.jspecify.annotations.NullMarked;',
                         "${targetMark} public final class Target {",
-                        '    public Target(List<Integer> items) {}',
+                        '    public Target(List<java.util.Date> items) {}',
                         '}'),
                 PercolateCompiler.source(
                         'examples.Source',
@@ -74,7 +74,7 @@ class DeclarationNullnessSpec extends Specification {
                         "@Mapper ${mapperMark} public interface TestMapper {",
                         '    @Map(target = "items", source = "source.items")',
                         '    Target map(Source source);',
-                        '    default @Nullable Integer parse(String text) { return null; }',
+                        '    default java.util.@Nullable Date parse(String text) { return null; }',
                         '}'))
     }
 }

@@ -47,7 +47,7 @@ class OneValueToStreamSpec extends Specification {
 
     def 'a nullable conversion result of #method gives no empty stream, so no element can disappear'() {
         when:
-        Compilation compilation = compile(method, 'default @Nullable String maybe(Long number) { return null; }')
+        Compilation compilation = compile(method, 'default @Nullable String maybe(java.util.Date date) { return null; }')
 
         then:
         0 * _
@@ -57,10 +57,10 @@ class OneValueToStreamSpec extends Specification {
 
         where:
         method << [
-                'Stream<String> map(Long source);',
-                'List<String> map(Long source);',
-                'Stream<String> map(Stream<Long> source);',
-                'List<String> map(List<Long> source);',
+                'Stream<String> map(java.util.Date source);',
+                'List<String> map(java.util.Date source);',
+                'Stream<String> map(Stream<java.util.Date> source);',
+                'List<String> map(List<java.util.Date> source);',
         ]
     }
 

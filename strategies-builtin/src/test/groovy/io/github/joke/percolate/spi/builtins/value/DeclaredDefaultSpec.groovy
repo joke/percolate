@@ -154,7 +154,7 @@ class DeclaredDefaultSpec extends Specification {
         where:
         problem                         | members                             | expected
         'a default that is no literal'  | [ONE, 'Integer t(Integer s);']      | "cannot coerce \'x\' to Integer"
-        'a missing conversion'          | [ONE, 'String t(UUID s);']          | 'no conversion from java.util.UUID to java.lang.String'
+        'a missing conversion'          | [ONE, 'String t(java.util.Date s);'] | 'no conversion from java.util.Date to java.lang.String'
         'two directives for one member' | [MEMBER, MEMBER, VIEW_METHOD, VIEW] | "duplicate target 'a'"
         'two directives for one result' | [ONE, ONE, 'String t(String s);']   | 'duplicate target: the return value'
         'a format without an effect'    | [FORMAT, 'String t(String s);']     | "'format' has no effect on the return value"

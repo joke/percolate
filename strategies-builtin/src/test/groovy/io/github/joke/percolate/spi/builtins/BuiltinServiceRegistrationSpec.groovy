@@ -30,6 +30,9 @@ class BuiltinServiceRegistrationSpec extends Specification {
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.WidenPrimitive')
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.PrimitiveWrapperConversion')
 
+        // A simple type to a text and from a text
+        discovered.contains('io.github.joke.percolate.spi.builtins.text.TextConversion')
+
         // Constants, the default for an absent value, and the null-safe mapping
         discovered.contains('io.github.joke.percolate.spi.builtins.value.ConstantValue')
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
