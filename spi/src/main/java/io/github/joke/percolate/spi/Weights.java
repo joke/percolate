@@ -27,4 +27,11 @@ public class Weights {
     public static final int STEP_METHOD = 2 * STEP;
     public static final int STEP_FIELD = 3 * STEP;
     public static final int EXPENSIVE = 3 * STEP;
+
+    /**
+     * A conversion that is used only if no route through methods of the author exists. It weighs more than every usual
+     * chain: thirty steps. {@link #EXPENSIVE} is not enough for this, because a chain of two methods and an unboxing
+     * costs as much.
+     */
+    public static final int LAST_RESORT = 30 * STEP;
 }

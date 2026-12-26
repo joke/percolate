@@ -36,6 +36,17 @@ class WeightsSpec extends Specification {
         method < field
     }
 
+    def 'the last resort costs thirty steps'() {
+        when:
+        def lastResort = Weights.LAST_RESORT
+
+        then:
+        0 * _
+
+        expect:
+        lastResort == 30 * Weights.STEP
+    }
+
     def 'many tie breaks together never outweigh one STEP'() {
         when:
         def tieBreak = Weights.TIE_BREAK

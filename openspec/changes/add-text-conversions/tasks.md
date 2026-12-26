@@ -4,10 +4,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The SPI
 
-- [ ] 1.1 Add `TextForm` with Javadoc for the contract of each answer (design D1). Verify with a unit spec that both directions are empty if the author does not write them.
-- [ ] 1.2 Add `ResolveCtx.textForms()` and `textFormsOf(type)`, load the forms in `ProcessorModule`, and carry them through `CompileResolveCtx` and the fake contexts of the tests. Verify with unit specs for no form, one form and two forms.
-- [ ] 1.3 Add `partial` to `Conversion.Step`, and keep the present constructor. Verify with a spec that a step is total by default, and that its rule is partial if the step says so.
-- [ ] 1.4 Add `Weights.LAST_RESORT` with Javadoc (design D5). Verify with a test of the engine that a chain of three methods and an unboxing wins over it.
+- [x] 1.1 Add `TextForm` with Javadoc for the contract of each answer (design D1). Verify with a unit spec that both directions are empty if the author does not write them.
+- [x] 1.2 Add `ResolveCtx.textForms()` and `textFormsOf(type)`, load the forms in `ProcessorModule`, and carry them through `CompileResolveCtx` and the fake contexts of the tests. Verify with unit specs for no form, one form and two forms.
+- [x] 1.3 Add `partial` to `Conversion.Step`, and keep the present constructor. Verify with a spec that a step is total by default, and that its rule is partial if the step says so.
+- [x] 1.4 Add `Weights.LAST_RESORT` with Javadoc (design D5). Verify with a test of the engine that a chain of three methods and an unboxing wins over it.
 
 ## 2. The literals
 
