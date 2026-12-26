@@ -9,8 +9,8 @@ a **generated helper method** on the mapper, and the mapping itself is one call 
 assembly a single operation, which is what makes an undeliverable member fail the compile rather than silently
 disappear.
 
-The ordinary rules apply: percolate never auto-maps by name, so each property needs a `@Map`, or `@Unset` names
-it. xref:target-construction.adoc[Building the target] describes the forms and their order.
+The ordinary rules apply: each property needs a `@Map`, or `@Unset` names it. Percolate maps equal names only with
+xref:map-all-annotation.adoc[`@MapAll`]. xref:target-construction.adoc[Building the target] describes the forms and their order.
 
 [source,java]
 ----

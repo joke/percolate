@@ -53,7 +53,8 @@ include::example$construction/ConstructionMapperImpl.java[tag=toProfile,indent=0
 == Each property needs a supply
 
 A property of the form is a parameter of the constructor, a method of the builder or a setter. Each one needs a
-`@Map`, or `@Unset` names it. This is the same for each form. An error names all properties without a supply.
+`@Map`, or `@Unset` names it, or a xref:map-all-annotation.adoc[`@MapAll`] supplies it from the property with the same
+name. This is the same for each form. An error names all properties without a supply.
 
 `@Unset` states that the default of the class stays:
 
@@ -81,7 +82,7 @@ field, such as `zip(...)` for a field `zipCode`.
 
 === Errors of `@Unset`
 
-It is an error if a name does not exist, if a property has a `@Map` too, or if the class cannot be created without
+It is an error if a name does not exist, if a property has a `@Map` or a `@MapAll` too, or if the class cannot be created without
 it. A parameter of a constructor cannot be left out.
 
 A conversion method of your own creates its result itself, so percolate checks nothing there.

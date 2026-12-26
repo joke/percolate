@@ -26,7 +26,8 @@ include::example$construction/TasteMapper.java[tag=mapper]
 ----
 
 Percolate generates a `TasteMapperImpl` that reads the declared properties of the source and builds the target with
-them. A name connects a source to a target, so each property needs a `@Map`. From here the manual shows how to control
+them. A name connects a source to a target, so each property needs a `@Map`, or a
+xref:map-all-annotation.adoc[`@MapAll`] for the properties with equal names. From here the manual shows how to control
 that mapping, map nested paths and collections, and plug in conversion methods.
 
 == Where to next

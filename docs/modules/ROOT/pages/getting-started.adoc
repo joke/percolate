@@ -109,13 +109,15 @@ include::example$gettingstarted/PersonMapperImpl.java[tag=map,indent=0]
 
 [IMPORTANT]
 ====
-Percolate does not auto-map fields by name. Each property of the target needs a `@Map` directive, or `@Unset` names
-it. A property without both is a compile error. See xref:map-annotation.adoc[The @Map annotation].
+Each property of the target needs a supply: a `@Map` directive, or a xref:map-all-annotation.adoc[`@MapAll`] that
+maps the property with the same name. Or `@Unset` names it. A property without any of them is a compile error. See
+xref:map-annotation.adoc[The @Map annotation].
 ====
 
 == Where to next
 
 * xref:mapper-structure.adoc[Mapper structure] — what percolate discovers on a `@Mapper` type.
 * xref:map-annotation.adoc[The `@Map` annotation] — `source`, `constant`, and `defaultValue`.
+* xref:map-all-annotation.adoc[The `@MapAll` annotation] — all properties with equal names.
 * xref:nested-paths.adoc[Nested paths] — reach into and build nested objects.
 * xref:collections.adoc[Collections] — map `List`, `Set`, and `Optional`.
