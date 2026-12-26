@@ -4,6 +4,8 @@
 
 `binding-tree` reads the properties of sources and targets at one place. The accessors, the forms of construction and the index of conversion methods still ask javac directly. Methods of generic super-types of a mapper are resolved correctly already; `ResolvedMethod` is the model for this change.
 
+`binding-tree` added three places that the query replaces too: `Setters` (the `set` methods of a class), `BuilderAssembly` (the methods of a builder, also an inherited one that returns its self type, and the static factory) and `ExtraMethods` (the fields and accessors that decide whether a builder method is a property). `CompileResolveCtx.membersOf` defers a mapper if a supertype does not exist yet; the new query must keep this.
+
 ## Goals / Non-Goals
 
 **Goals:**
