@@ -10,4 +10,7 @@ public interface RevealingResolveCtx extends ResolveCtx {
 
     // The same context, which also gives each unusable member whose declaration revealed accepts.
     ResolveCtx revealing(Predicate<Element> revealed);
+
+    // Why the member cannot be used.
+    String reason(Element member);
 }

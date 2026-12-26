@@ -11,7 +11,10 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.NestingKind
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.type.ArrayType
+import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.WildcardType
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
 
@@ -193,17 +196,20 @@ class MemberAccessSpec extends Specification {
     }
 
     def 'the reason names the member, its class and what prevents its use: #kind, #thrown'() {
+        TypeElement owner = Mock()
         ExecutableElement member = [
-                getEnclosingElement: { [getQualifiedName: { name('dto.Far') }] as TypeElement },
+                getEnclosingElement: { owner },
                 getKind            : { kind },
                 toString           : { 'x()' }] as ExecutableElement
         MemberAccess spied = Spy(constructorArgs: [elements, types])
 
         when:
-        def reason = spied.reason(member)
+        def reason = spied.reason(member, from)
 
         then:
+        1 * owner.qualifiedName >> name('dto.Far')
         1 * spied.checked(member) >> thrown.collect { text -> [toString: { text }] as TypeMirror }
+        asked * spied.inaccessibility(member, from) >> ' is not'
         1 * spied._
         0 * _
 
@@ -211,10 +217,139 @@ class MemberAccessSpec extends Specification {
         reason == expected
 
         where:
-        kind                    | thrown                | expected
-        ElementKind.METHOD      | []                    | 'x() of dto.Far is not accessible from the generated class'
-        ElementKind.CONSTRUCTOR | []                    | 'the constructor x() of dto.Far is not accessible from the generated class'
-        ElementKind.METHOD      | ['a.Boom', 'b.Bang']  | 'x() of dto.Far declares throws a.Boom, b.Bang'
+        kind                    | thrown               | asked | expected
+        ElementKind.METHOD      | []                   | 1     | 'x() of dto.Far is not accessible from the generated class'
+        ElementKind.CONSTRUCTOR | []                   | 1     | 'the constructor x() of dto.Far is not accessible from the generated class'
+        ElementKind.METHOD      | ['a.Boom', 'b.Bang'] | 0     | 'x() of dto.Far declares throws a.Boom, b.Bang'
+    }
+
+    def 'a member that the generated class can call is left out for its types: #visible, #accessible'() {
+        Element member = Mock()
+        TypeElement owner = Mock()
+        MemberAccess spied = Spy(constructorArgs: [elements, types])
+
+        when:
+        def found = spied.inaccessibility(member, from)
+
+        then:
+        1 * spied.isVisible(member, from) >> visible
+        (visible ? 1 : 0) * member.enclosingElement >> owner
+        (visible ? 1 : 0) * spied.isAccessibleClass(owner, from) >> accessible
+        1 * spied._
+        0 * _
+
+        expect:
+        found == expected
+
+        where:
+        visible | accessible | expected
+        true    | true       | ' has a type that is not'
+        true    | false      | ' is not'
+        false   | true       | ' is not'
+    }
+
+    def 'a declared type can be written if its class and each of its arguments can: #accessible, #argument'() {
+        Element element = Mock()
+        TypeMirror nested = Mock()
+        DeclaredType type = Mock()
+        MemberAccess spied = Spy(constructorArgs: [elements, types])
+
+        when:
+        def found = spied.isNameableClass(type, from)
+
+        then:
+        1 * type.asElement() >> element
+        1 * spied.isAccessibleClass(element, from) >> accessible
+        (accessible ? 1 : 0) * type.typeArguments >> [nested]
+        (accessible ? 1 : 0) * spied.isNameable(nested, from) >> argument
+        1 * spied._
+        0 * _
+
+        expect:
+        found == (accessible && argument)
+
+        where:
+        accessible | argument
+        true       | true
+        true       | false
+        false      | true
+    }
+
+    def 'an array asks its component, a wildcard its bounds and a declared type its class: #answer'() {
+        TypeMirror component = Mock()
+        def array = [getComponentType: { component }] as ArrayType
+        WildcardType wildcard = Mock()
+        DeclaredType declared = Mock()
+        def type = [array: array, wildcard: wildcard, declared: declared][kind]
+        MemberAccess spied = Spy(constructorArgs: [elements, types])
+
+        when:
+        def found = spied.isNameable(type, from)
+
+        then:
+        (kind == 'array' ? 1 : 0) * spied.isNameable(component, from) >> answer
+        (kind == 'wildcard' ? 1 : 0) * spied.isNameableBound(wildcard, from) >> answer
+        (kind == 'declared' ? 1 : 0) * spied.isNameableClass(declared, from) >> answer
+        1 * spied._
+        0 * _
+
+        expect:
+        found == answer
+
+        where:
+        kind       | answer
+        'array'    | true
+        'array'    | false
+        'wildcard' | true
+        'wildcard' | false
+        'declared' | true
+        'declared' | false
+    }
+
+    def 'a type that names no class can be written'() {
+        expect:
+        access.isNameable(Mock(TypeMirror), from)
+    }
+
+    def 'each bound of a wildcard must be writable: #nameable'() {
+        TypeMirror bound = Mock()
+        WildcardType wildcard = Mock()
+        MemberAccess spied = Spy(constructorArgs: [elements, types])
+
+        when:
+        def found = spied.isNameableBound(wildcard, from)
+
+        then:
+        1 * wildcard.extendsBound >> bound
+        1 * wildcard.superBound >> null
+        1 * spied.isNameable(bound, from) >> nameable
+        1 * spied._
+        0 * _
+
+        expect:
+        found == nameable
+
+        where:
+        nameable << [true, false]
+    }
+
+
+    def 'a type that is no subtype of the named type is none'() {
+        TypeMirror type = Mock()
+        TypeElement supertype = Mock()
+        TypeMirror mirror = Mock()
+
+        when:
+        def found = access.isSubtype(type, 'java.lang.Error')
+
+        then:
+        1 * elements.getTypeElement('java.lang.Error') >> supertype
+        1 * supertype.asType() >> mirror
+        1 * types.isSubtype(type, mirror) >> false
+        0 * _
+
+        expect:
+        !found
     }
 
     private static Name name(final String value) {
