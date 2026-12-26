@@ -24,6 +24,10 @@ class StructureMatrixSpec extends Specification {
     private static final String REVERSED = 'default List<A> reversed(List<A> a) { ' +
             'var r = new java.util.ArrayList<A>(a); java.util.Collections.reverse(r); return r; }'
     private static final String NEXT = 'default A next(A a) { return new A(a.id + 1); }'
+    private static final String TEXT_OF = 'default String text(A a) { return "t" + a.id; }'
+    private static final String NUMBER_OF = 'default int number(A a) { return a.id; }'
+    private static final String SORTED = 'default List<A> sorted(@Nullable List<A> a) { return List.of(); }'
+    private static final String SORTED_PRESENT = 'default List<A> sorted(List<A> a) { return List.of(); }'
     private static final String DEEP = 'List.of(List.of(List.of(new A(1))), List.of(List.of(new A(2)), List.of(new A(3))))'
 
     private static final String JOIN_ARRAY = 'default C join(A[] a) { return new C("j" + a.length); }'
@@ -113,6 +117,25 @@ class StructureMatrixSpec extends Specification {
         'List<List<List<A>>>'     | 'List<List<List<C>>>' | ''   | DEEP                           || '[[[C1]], [[C2], [C3]]]'           | null
         'List<List<List<A>>>'     | 'List<List<C>>'     | ''     | DEEP                           || REFUSED                            | null
         'List<List<List<A>>>'     | 'List<C>'           | ''     | DEEP                           || REFUSED                            | null
+
+        // The content of a wrapper in a lambda has the declared type, also if the value has a subtype of it.
+        '@Nullable A'             | '@Nullable List<Object>'         | '' | ONE                       || '[A1]'                             | null
+        '@Nullable A'             | '@Nullable Set<Object>'          | '' | ONE                       || '[A1]'                             | null
+        '@Nullable A'             | '@Nullable Stream<Object>'       | '' | ONE                       || '[A1]'                             | null
+        '@Nullable A'             | '@Nullable Optional<Object>'     | '' | ONE                       || 'Optional[A1]'                     | null
+        'Optional<A>'             | '@Nullable List<Object>'         | '' | OPTIONAL                  || '[A1]'                             | null
+        '@Nullable A'             | '@Nullable List<List<Object>>'   | '' | ONE                       || '[[A1]]'                           | null
+        '@Nullable A'             | '@Nullable List<CharSequence>'   | TEXT_OF   | ONE                || '[t1]'                             | null
+        '@Nullable A'             | '@Nullable List<List<CharSequence>>' | TEXT_OF | ONE              || '[[t1]]'                           | null
+        '@Nullable A'             | '@Nullable List<Number>'         | NUMBER_OF | ONE                || '[1]'                              | null
+        '@Nullable Integer'       | '@Nullable List<Number>'         | '' | '1'                       || '[1]'                              | null
+
+        // Equal types: no method is called, also not for a copy that a value can be absent for.
+        '@Nullable List<A>'       | '@Nullable List<A>' | SORTED         | FLAT                        || '[A1, A2]'                         | null
+        '@Nullable List<A>'       | '@Nullable List<A>' | SORTED         | 'null'                      || 'null'                             | null
+        '@Nullable List<A>'       | '@Nullable List<A>' | SORTED_PRESENT | FLAT                        || '[A1, A2]'                         | null
+        'List<A>'                 | '@Nullable List<A>' | SORTED_PRESENT | FLAT                        || '[A1, A2]'                         | null
+        '@Nullable A[]'           | '@Nullable A[]'     | ''             | ARRAY                       || '[A1, A2]'                         | null
 
         difference = today ? ", today ${today}" : ''
     }

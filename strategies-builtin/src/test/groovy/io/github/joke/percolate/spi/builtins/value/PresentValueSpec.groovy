@@ -76,6 +76,21 @@ class PresentValueSpec extends Specification {
         'a changed one'    | true  | 'g(v)' | 'java.util.Optional.ofNullable(x).map(v -> g(v)).orElse(null)'
     }
 
+    def 'the present value of equal types is mapped as a value of equal types'() {
+        def source = TypeUse.nullable(value)
+
+        when:
+        def rule = strategy.mapping(source, source, ctx).get()
+
+        then:
+        2 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * ctx.isSameType(value, value) >> true
+        0 * _
+
+        expect:
+        rule.premises == [Premise.source(source), Premise.present(TypeUse.nonNull(value), TypeUse.nonNull(value))]
+    }
+
     def 'a nullable value into an Optional: #name'() {
         def source = TypeUse.nullable(value)
         def target = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))

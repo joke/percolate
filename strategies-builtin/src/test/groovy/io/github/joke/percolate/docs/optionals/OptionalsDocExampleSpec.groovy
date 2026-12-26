@@ -57,25 +57,25 @@ class OptionalsDocExampleSpec extends Specification {
         handle == 'anonymous'
     }
 
-    def 'unwrapNickname collapses a present Optional into its value'() {
+    def 'unwrapAge collapses a present Optional into its value'() {
         when:
-        def nickname = mapper.unwrapNickname(Optional.of('grace'))
+        def age = mapper.unwrapAge(Optional.of(36))
 
         then:
         0 * _
 
         expect:
-        nickname == 'grace'
+        age == 36
     }
 
-    def 'unwrapNickname collapses an absent Optional into null, via orElse(null)'() {
+    def 'unwrapAge collapses an absent Optional into null, via orElse(null)'() {
         when:
-        def nickname = mapper.unwrapNickname(Optional.empty())
+        def age = mapper.unwrapAge(Optional.empty())
 
         then:
         0 * _
 
         expect:
-        nickname == null
+        age == null
     }
 }

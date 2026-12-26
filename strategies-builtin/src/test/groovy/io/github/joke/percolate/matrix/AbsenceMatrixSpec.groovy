@@ -22,6 +22,13 @@ class AbsenceMatrixSpec extends Specification {
             'default String show(java.math.BigDecimal b) { return b.setScale(2, java.math.RoundingMode.DOWN).toString(); }'
     private static final String PARSE = 'default int parse(String s) { return Integer.parseInt(s) + 100; }'
 
+    // Methods whose author accepts null, and one whose author does not.
+    private static final String ACCEPTS = 'default C conv(@Nullable A a) { return new C(a == null ? "-" : "+" + a.id); }'
+    private static final String EXACT = ACCEPTS + ' default @Nullable C exact(@Nullable A a) { return new C(a == null ? "x-" : "x+"); }'
+    private static final String TWICE = ACCEPTS + ' default C again(@Nullable A a) { return new C("again"); }'
+    private static final String WIDE = 'default C wide(@Nullable Object a) { return new C("wide"); }'
+    private static final String TEXT = 'default C parse(String s) { return new C("p" + s); }'
+
     def '#source to #target of #argument gives #expected#difference'() {
         expect:
         Vocabulary.run(source, target, '', argument) == (today ?: expected)
@@ -133,5 +140,37 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<Integer>'     | 'int'                  | FIVE             | ''         | 'Optional.empty()'                || '5'          | null
 
         difference = today ? ", today ${today}" : ''
+    }
+
+    // The method is called with null: a @Nullable target takes its result, which is never null.
+    def 'a method maps #source to #target of #argument with [#methods] to #expected'() {
+        expect:
+        Vocabulary.run(source, target, methods, argument) == expected
+
+        where:
+        source              | target                    | methods      | argument                        || expected
+        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'null'                          || 'C-'
+        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'new A(1)'                      || 'C+1'
+        '@Nullable A'       | '@Nullable C'             | EXACT        | 'null'                          || 'Cx-'
+        '@Nullable A'       | '@Nullable C'             | TWICE        | 'null'                          || REFUSED
+        '@Nullable A'       | '@Nullable C'             | ''           | 'null'                          || 'null'
+        '@Nullable A'       | '@Nullable C'             | ''           | 'new A(1)'                      || 'C1'
+        '@Nullable A'       | '@Nullable C'             | WIDE         | 'null'                          || 'null'
+        '@Nullable A'       | 'C'                       | ACCEPTS      | 'null'                          || 'C-'
+        'List<@Nullable A>' | 'List<@Nullable C>'       | ACCEPTS      | 'Arrays.asList(new A(1), null)' || '[C+1, C-]'
+        'List<List<@Nullable A>>' | 'List<List<@Nullable C>>' | ACCEPTS | 'List.of(Arrays.asList((A) null))' || '[[C-]]'
+        '@Nullable A[]'     | '@Nullable C[]'           | ACCEPTS      | '(Object) new A[] {null}'       || '[C-]'
+        '@Nullable A'       | 'Optional<C>'             | ACCEPTS      | 'null'                          || 'Optional.empty'
+    }
+
+    // With a default, an absent value takes the default, and the method with a non-null result is not called with it.
+    def 'a default beside a method that accepts null gives #expected for #argument'() {
+        expect:
+        Vocabulary.runProperty('@Nullable A', 'C', argument, 'defaultValue = "d"', "${ACCEPTS} ${TEXT}") == expected
+
+        where:
+        argument   || expected
+        'null'     || 'Cpd'
+        'new A(1)' || 'C1'
     }
 }

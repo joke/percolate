@@ -21,6 +21,7 @@ import static io.github.joke.percolate.processor.internal.graph.Binding.NONE;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
@@ -116,6 +117,12 @@ class GoalFactory {
                 .build();
     }
 
+    // The value of the argument of a default is replaced by it when it is absent.
+    @VisibleForTesting
+    GoalKey fed(final GoalKey member, final String name) {
+        return ARGUMENT.equals(name) ? member.toBuilder().defaulted(true).build() : member;
+    }
+
     @VisibleForTesting
     GoalKey element(final GoalKey goal, final TypeUse item, final TypeUse type) {
         return goal.toBuilder()
@@ -126,6 +133,7 @@ class GoalFactory {
                 .inputs(goal.getInputs().ambient())
                 .chain(NO_STEP)
                 .caller(Optional.empty())
+                .defaulted(false)
                 .build();
     }
 
@@ -210,7 +218,10 @@ class GoalFactory {
     @VisibleForTesting
     Optional<GoalKey> unscopedGoal(final GoalKey goal, final Rule rule, final Premise premise) {
         if (premise.getKind() == MEMBER) {
-            return goal.getBinding().member(premise.getName()).map(member -> member(goal, member, premise.getType()));
+            return goal.getBinding()
+                    .member(premise.getName())
+                    .map(member -> member(goal, member, premise.getType()))
+                    .map(key -> fed(key, premise.getName()));
         }
         return premise.getKind() == FROM && !isPassed(goal, rule, premise)
                 ? Optional.of(step(goal, rule, premise.getType()))
