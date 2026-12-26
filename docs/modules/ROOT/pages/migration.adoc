@@ -37,10 +37,23 @@ Examine these mappings first.
 | the default could replace the converted value
 | the default applies only to an absent value
 
-| A `@Nullable String` for a `@Nullable` target, with a method `conv(@Nullable String)` with a different result type
-| `conv` got `null`
-| `null` stays `null`, and `conv` is called only for a value. If `null` must have a different result, return the
-  target type from a method for exactly this pair, such as `@Nullable Integer conv(@Nullable String text)`
+| A source that is a subtype of the target, such as an `Order` for an `Object`, with a method that accepts it and
+gives a subtype of the target
+| the method was called
+| the value itself is used. A method is called only if it returns exactly the target type
+
+| A `null` or an empty `Optional` for a `@Nullable` container, such as `@Nullable Optional<B>` or `@Nullable Set<B>`
+| an empty container
+| `null`
+
+| A `@Nullable A` for an `Optional<B>`, or for an element of `List<Optional<B>>`, with a method `conv(@Nullable A)`
+| `conv` got `null`, and its result was in the `Optional`
+| an empty `Optional`
+
+| A `@Nullable` source for a `@Nullable` target, with a method that accepts `null` but has a different pair, such as
+`long size(@Nullable Integer)` for a `@Nullable Long`
+| the method could get `null`
+| `null` stays `null`, and the method is called only for a value
 |===
 
 === The compiler refuses a route with a different meaning
@@ -64,8 +77,8 @@ compile error now, and the error names a method that solves it.
 | `flux()`
 | a method that returns `mono.flux()`
 
-| A `@Nullable` value for a non-null sequence
-| an empty sequence
+| A `@Nullable` value or an `Optional` for a non-null sequence
+| an empty sequence, or the result of a method that accepts `null` in a sequence
 | a method such as `orEmpty` that returns the target type, or a `@Nullable` target
 
 | A method for equal types, such as `List<String> sorted(List<String>)`
@@ -274,6 +287,16 @@ An unmodifiable list, a sorted set or a set without a defined order of the sourc
 table, so the target can now be changed. Percolate calls no method for equal types, so a method cannot keep the object
 of the source.
 ====
+
+=== A method that accepts `null`
+
+For a `@Nullable` target, a method such as `Total total(@Nullable Order order)` belongs to the pair of
+`@Nullable Order` and `@Nullable Total`: percolate calls it, also for `null`. A method that returns `@Nullable Total`
+wins over it. This is also true for an `Optional` source with a method that accepts the `Optional`. A method with a
+non-null parameter does not get `null`: `null` stays `null`.
+
+The rule also applies to an abstract method of the mapper. A `@Nullable` method beside an abstract method with the same
+source calls it, with its `@Map` annotations.
 
 === A method with a general parameter
 

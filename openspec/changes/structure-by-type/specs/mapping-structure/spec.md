@@ -6,6 +6,22 @@ Defines how the types of a source and a target decide the structure of a mapping
 
 ## ADDED Requirements
 
+### Requirement: Generated methods cannot call each other without an end
+
+A call of a generated method that passes its complete input on SHALL NOT close a cycle of generated methods. Such a mapper SHALL fail to compile.
+
+#### Scenario: Two methods that pass the same value on
+- **WHEN** a mapper declares `@Nullable C f(A a)` and `@Nullable C g(@Nullable A a)`, and no other method converts an `A`
+- **THEN** the compilation fails, and the error names both methods
+
+### Requirement: The content of a wrapper has its declared type
+
+The generated code SHALL compile if the value that percolate puts into a container has a subtype of the element type of the target.
+
+#### Scenario: A wrapper for a supertype in a lambda
+- **WHEN** a `@Nullable A` feeds a `@Nullable List<Object>`
+- **THEN** the generated code compiles, and the result has one element
+
 ### Requirement: The types decide the structure
 
 For a source and a target without declared children, percolate SHALL take the first of these cases that applies: the same type; a method for exactly this pair; a source that can be absent; a supertype; a method that fits; two sequences; a target container; a source sequence; two plain values. If this case has no solution, the compilation SHALL fail. Percolate SHALL NOT try a later case.
@@ -24,7 +40,7 @@ For a source and a target without declared children, percolate SHALL take the fi
 
 ### Requirement: A value of the same type is used
 
-If source and target have the same type, including the nullness at each depth, percolate SHALL use the value. It SHALL copy a `List`, `Set`, `Collection`, `Map` or array. It SHALL NOT call a method for this pair unless the binding names it.
+If source and target have the same type, including the nullness at each depth, percolate SHALL use the value. It SHALL copy a `List`, `Set`, `Collection`, `Map` or array. It SHALL NOT call a method for this pair unless the binding names it, also not for the present value of a value that can be `null`.
 
 #### Scenario: A method for equal types
 - **WHEN** a mapper has `String trim(String s)`, and a `String` feeds a `String`
@@ -34,9 +50,13 @@ If source and target have the same type, including the nullness at each depth, p
 - **WHEN** a mapper has `List<String> sorted(List<String> s)`, and a `List<String>` feeds a `List<String>`
 - **THEN** the generated code copies the list and does not call `sorted`
 
+#### Scenario: A method for equal lists that can be null
+- **WHEN** a mapper has `@Nullable List<String> sorted(@Nullable List<String> s)`, and a `@Nullable List<String>` feeds a `@Nullable List<String>`
+- **THEN** `null` gives `null`, each other list is copied, and `sorted` is not called
+
 ### Requirement: A method for exactly this pair is called
 
-If a method of the mapper or of a used type takes the type of the source and returns the type of the target, including the nullness, percolate SHALL call it. More than one such method SHALL be an ambiguity, also if percolate generates one of them. A method SHALL NOT be a candidate for its own complete source.
+If a method of the mapper or of a used type takes the type of the source and returns the type of the target, including the nullness, percolate SHALL call it. If the target is `@Nullable` and no such method exists, a method that takes the type of the source and returns the type of the target without `@Nullable` at the top SHALL be called in the same way, unless the source and the target without `@Nullable` are the same type. More than one method of the same rank SHALL be an ambiguity, also if percolate generates one of them. A method SHALL NOT be a candidate for its own complete source.
 
 #### Scenario: A method for two lists
 - **WHEN** a mapper has `List<C> all(List<A> a)` and `C one(A a)`, and a `List<A>` feeds a `List<C>`
@@ -45,6 +65,18 @@ If a method of the mapper or of a used type takes the type of the source and ret
 #### Scenario: A method that handles null
 - **WHEN** a mapper has `String text(@Nullable String s)`, and a `@Nullable String` feeds a `String`
 - **THEN** the generated code calls `text`, also for `null`
+
+#### Scenario: A method that accepts null for a target that can be null
+- **WHEN** a mapper has `C conv(@Nullable A a)`, and a `@Nullable A` feeds a `@Nullable C`
+- **THEN** the generated code calls `conv`, also for `null`
+
+#### Scenario: The exact result wins
+- **WHEN** a mapper has `C conv(@Nullable A a)` and `@Nullable C exact(@Nullable A a)`, and a `@Nullable A` feeds a `@Nullable C`
+- **THEN** the generated code calls `exact`
+
+#### Scenario: Two methods with a result that is never null
+- **WHEN** a mapper has `C one(@Nullable A a)` and `C two(@Nullable A a)`, and a `@Nullable A` feeds a `@Nullable C`
+- **THEN** the compilation fails with an ambiguity that names both methods
 
 #### Scenario: A method with a different nullness
 - **WHEN** a mapper has `C one(A a)`, and a `@Nullable A` feeds a `@Nullable C`
@@ -160,7 +192,7 @@ If source and target are plain values, the cheapest chain of conversions SHALL w
 
 ### Requirement: Methods do not change each other
 
-A generated method SHALL have the same result in each mapper in which it compiles alone, independent of the other generated methods, unless one of them has exactly the types of a part of its mapping.
+A generated method SHALL have the same result in each mapper in which it compiles alone, independent of the other generated methods, unless one of them is a method for the pair of a part of its mapping.
 
 #### Scenario: Two container methods
 - **WHEN** a mapper declares `List<Long> a(Set<Integer> s)` and `Set<Long> b(List<Integer> s)`
