@@ -1,14 +1,23 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.ScopeInputOverride
+import io.github.joke.percolate.processor.model.UnsetPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullnessRelation
+import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.Visibility
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.AnnotationMirror
+import java.util.stream.Stream
+
 import javax.lang.model.element.Element
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
@@ -28,7 +37,8 @@ class SharedSignaturesSpec extends Specification {
     NullabilityResolver nullness = Mock()
     NullnessRelation relation = Mock()
     Elements elements = Mock()
-    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation, elements])
+    DirectiveReader reader = Mock()
+    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation, elements, [reader]])
 
     TypeMirror result = Mock()
     TypeMirror parameter = Mock()
@@ -247,16 +257,16 @@ class SharedSignaturesSpec extends Specification {
         false   | 1     | false
     }
 
-    def 'the annotations of percolate of all declarations are equal: #expected'() {
+    def 'what all declarations declare is equal: #expected'() {
         def first = method('a')
         def second = method('b')
 
         when:
-        def actual = signatures.haveEqualAnnotations([first, second])
+        def actual = signatures.haveEqualDirectives([first, second])
 
         then:
-        1 * signatures.annotations(first) >> 'x'
-        1 * signatures.annotations(second) >> other
+        1 * signatures.directives(first) >> 'x'
+        1 * signatures.directives(second) >> other
         1 * signatures._
         0 * _
 
@@ -269,53 +279,74 @@ class SharedSignaturesSpec extends Specification {
         'y'   | false
     }
 
-    def 'the annotations of a method and its parameters are read with the parameter names: #expected'() {
-        VariableElement parameter = Mock()
-        Name name = Mock()
+    def 'a declaration without a directive declares nothing'() {
         ExecutableElement element = Mock()
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.annotations(method)
+        def actual = signatures.directives(method)
 
         then:
-        1 * element.parameters >> [parameter]
-        1 * signatures.percolateAnnotations(element) >> onMethod
-        1 * signatures.percolateAnnotations(parameter) >> onParameter
-        named * parameter.simpleName >> name
-        named * name.toString() >> 'source'
+        1 * reader.read(element) { it instanceof DirectiveSinkImpl }
+        1 * element.parameters >> []
         1 * signatures._
         0 * _
 
         expect:
-        actual == expected
-
-        where:
-        onMethod | onParameter | named | expected
-        []       | []          | 0     | ''
-        ['@Map'] | []          | 1     | '[[@Map], []] [source]'
-        []       | ['@A']      | 1     | '[[], [@A]] [source]'
+        actual == ''
     }
 
-    def 'only the annotations of percolate are read, in a fixed order'() {
-        Element element = Mock()
-        AnnotationMirror map = Mock()
-        AnnotationMirror ambient = Mock()
-        AnnotationMirror other = Mock()
+    def 'what the readers find is written in a fixed order, with the parameter names'() {
+        ExecutableElement element = Mock()
+        VariableElement parameter = Mock()
+        Name name = Mock()
+        Subject subject = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def read = signatures.percolateAnnotations(element)
+        def actual = signatures.directives(method)
 
         then:
-        1 * element.annotationMirrors >> [map, other, ambient]
-        1 * map.toString() >> '@io.github.joke.percolate.Map(target="a")'
-        1 * ambient.toString() >> '@io.github.joke.percolate.Ambient'
-        1 * other.toString() >> '@java.lang.Deprecated'
+        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+            sink.unset(['u'], subject)
+            sink.bind(['t'], ['s'], subject)
+            sink.input(['t'], DirectiveInput.scalar('format', 'yy', subject))
+            sink.scopeInput(parameter, 'tenant', Visibility.INHERITED)
+        }
+        1 * element.parameters >> [parameter]
+        1 * signatures.bindText { Bind bind -> bind.targetPath == ['t'] } >> 'c'
+        1 * signatures.unsetText { UnsetPath unset -> unset.targetPath == ['u'] } >> 'd'
+        1 * signatures.texts { Map.Entry entry -> entry.key == 't' } >> Stream.of('a')
+        1 * signatures.parameterText({ ScopeInputOverride override -> override.name == 'tenant' }, [parameter]) >> 'b'
+        1 * parameter.simpleName >> name
+        1 * name.toString() >> 'source'
         1 * signatures._
         0 * _
 
         expect:
-        read == ['@io.github.joke.percolate.Ambient', '@io.github.joke.percolate.Map(target="a")']
+        actual == '[a, b, c, d] [source]'
+    }
+
+    def 'a bind, an unset path, an input and a parameter are written without their position'() {
+        VariableElement parameter = Mock()
+        Subject subject = Mock()
+        def structured = DirectiveInput.structured('enum', [target: 'B', source: 'A'], subject)
+
+        when:
+        def bind = signatures.bindText(new Bind(['a'], ['b'], subject))
+        def unset = signatures.unsetText(new UnsetPath(['c'], subject))
+        def inputs = signatures.texts(Map.entry('t', [structured])).toList()
+        def override = signatures.parameterText(new ScopeInputOverride(parameter, 'n', Visibility.INHERITED), [parameter])
+
+        then:
+        4 * signatures._
+        0 * _
+
+        expect:
+        bind == 'bind [a] [b]'
+        unset == 'unset [c]'
+        inputs == ['input t enum Optional.empty {source=A, target=B}']
+        override == 'parameter 0 n INHERITED'
     }
 
     private ResolvedMethod method(final String name) {

@@ -455,7 +455,7 @@ and `setX(Long)`
 | the key was the name of the parameter in a path
 | a compile error. Use the parameter name
 
-| A method that two supertypes declare with different percolate annotations, or with checked exceptions that
+| A method that two supertypes declare with different mapping annotations, or with checked exceptions that
 neither declaration allows
 | one declaration had an effect, or the generated class did not compile
 | a compile error. Declare the method in the mapper

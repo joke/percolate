@@ -68,10 +68,6 @@ class DeclarationMatrixSpec extends Specification {
         '@Map(target = "id", source = "a.name") @Unset("note") Parcel map(Item a);'                          | 'new Item("x")'           | 'x,-'
     }
 
-    private static String mapper(String method) {
-        "@Mapper public interface TheMapper { ${method} }"
-    }
-
     def 'a nested mapper whose class name is taken is refused'() {
         expect:
         new MapperRunner().run(
@@ -79,5 +75,9 @@ class DeclarationMatrixSpec extends Specification {
                          ' default String text(Integer i) { return "" + i; } } }',
                  'public class Outer_InnerImpl { }'],
                 'map', '1') == REFUSED
+    }
+
+    private static String mapper(String method) {
+        "@Mapper public interface TheMapper { ${method} }"
     }
 }

@@ -189,7 +189,7 @@ class MethodBodySpec extends Specification {
     def 'a lambda that gives its operand back as a copy is not cast, another one is: given back #givesBack'() {
         def copy = step('r', Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A)), [leaf('x')])
         def operand = leaf('o', T)
-        def body = Spy(MethodBody, constructorArgs: [
+        MethodBody body = Spy(constructorArgs: [
                 new Locals(copy, []), members, new LocalStyle(false, false), typeNames, ctx,
                 SourceVersion.RELEASE_11])
 
@@ -202,7 +202,9 @@ class MethodBodySpec extends Specification {
         results * body.result(copy) >> CodeBlock.of('cast')
         1 * body.statements(copy) >> Optional.empty()
         1 * body.declarations(copy) >> CodeBlock.builder()
-        1 * body.returned({ CodeBlock.Builder declarations -> declarations.isEmpty() }, CodeBlock.of(expected))
+        1 * body.returned({ CodeBlock.Builder declarations -> declarations.empty }, CodeBlock.of(expected)) >> {
+            callRealMethod()
+        }
         1 * body._
         0 * _
 
