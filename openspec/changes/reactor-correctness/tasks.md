@@ -4,7 +4,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The matrix first
 
-- [ ] 1.1 Add rows for two subscriptions to a `Flux` from a `List`, a `Set` and an array, with and without a conversion. Add rows for an empty `Mono` and a blocking target: a value, a list, an array, an element and the argument of a method. Verify that the present outcomes are recorded.
+- [x] 1.1 Add rows for two subscriptions to a `Flux` from a `List`, a `Set` and an array, with and without a conversion. Add rows for an empty `Mono` and a blocking target: a value, a list, an array, an element and the argument of a method. Verify that the present outcomes are recorded.
 - [ ] 1.2 Add a compile test for each module with a processor path without reactor-core. Verify that it fails with the present code.
 
 ## 2. The corrections

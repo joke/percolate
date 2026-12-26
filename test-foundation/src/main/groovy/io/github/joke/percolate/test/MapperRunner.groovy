@@ -18,6 +18,8 @@ import java.util.stream.BaseStream
  * <p>A reactive value is written by what it emits: a {@code Flux} as a list, a {@code Mono} as {@code Mono[…]} or
  * {@code Mono.empty}.
  *
+ * <p>The method that is run is one of the implementation, or a {@code default} method of the mapper.
+ *
  * <p>The outcome is the text of the returned value, {@code throws <exception>}, {@link #REFUSED},
  * {@link #INVALID_CODE} or {@link #CRASH}. An error in the declarations or in the arguments is not an outcome: the
  * runner throws an {@link IllegalArgumentException} with the text of javac.
@@ -93,7 +95,9 @@ class MapperRunner {
         def values = accessible(loader.loadClass('m.Arguments').declaredMethods.find { it.name == 'values' })
                 .invoke(null) as Object[]
         def type = loader.loadClass(implementation)
-        def target = type.declaredMethods.find { it.name == method && it.parameterCount == values.length && !it.bridge }
+        // The methods of the implementation, then the default methods that it inherits from the mapper.
+        def methods = type.declaredMethods.toList() + type.methods.toList()
+        def target = methods.find { it.name == method && it.parameterCount == values.length && !it.bridge }
         if (target == null) {
             throw new IllegalArgumentException("error in the row: no method ${method} with ${values.length} parameters")
         }

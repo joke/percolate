@@ -4,6 +4,7 @@ import io.github.joke.percolate.test.MapperRunner
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.MapperRunner.INVALID_CODE
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
@@ -21,6 +22,9 @@ class ReactorMatrixSpec extends Specification {
     private static final String FLUX = 'Flux.just(new A(1), new A(2))'
     private static final String LIST = 'List.of(new A(1), new A(2))'
     private static final String MONO = 'Mono.just(new A(1))'
+    private static final String THROWN = 'throws IllegalStateException'
+    private static final String CONVERSION = 'default C c(A a) { return new C("" + a.id); }'
+    private static final String THROWING = 'default C c(A a) { throw new IllegalStateException(); }'
 
     def '#source to #target of #argument gives #expected#difference'() {
         expect:
@@ -66,16 +70,77 @@ class ReactorMatrixSpec extends Specification {
         'A'                 | 'Flux<C>'           | 'new A(1)'                                           || '[C1]'                   | null
         'Flux<Optional<A>>' | 'Flux<Mono<A>>'     | 'Flux.just(Optional.of(new A(1)), Optional.empty())' || '[Mono[A1], Mono.empty]' | null
 
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.just(new A(1)))'                   || 'Mono[C1]'               | INVALID_CODE
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.empty())'                          || 'Mono.empty'             | INVALID_CODE
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.empty()'                                   || 'Mono.empty'             | INVALID_CODE
+        'Optional<Mono<A>>' | 'Mono<Optional<C>>' | 'Optional.of(Mono.just(new A(1)))'                   || REFUSED                  | null
+        'Mono<Optional<A>>' | 'Mono<C>'           | 'Mono.just(Optional.of(new A(1)))'                   || 'Mono[C1]'               | null
+        'Mono<List<A>>'     | 'Mono<List<C>>'     | 'Mono.just(List.of(new A(1)))'                       || 'Mono[[C1]]'             | null
+        'Flux<List<A>>'     | 'Flux<List<C>>'     | 'Flux.just(List.of(new A(1)))'                       || '[[C1]]'                 | null
+        '@Nullable Mono<A>' | 'Mono<C>'           | 'null'                                               || 'Mono.empty'             | null
+
         difference = today ? ", today ${today}" : ''
     }
 
-    private static String run(String source, String target, String argument) {
-        def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a); " +
-                'default C c(A a) { return new C("" + a.id); } }'
-        new MapperRunner().run([qualified(mapper), A, C], 'map', qualified(argument))
+    def '#source to #target gives each subscriber #expected#difference'() {
+        expect:
+        subscribedTwice(source, target, argument) == (today ?: expected)
+
+        where:
+        source              | target                    | argument                             || expected                           | today
+        'List<A>'           | 'Flux<C>'                 | LIST                                 || '[[C1, C2], [C1, C2]]'             | THROWN
+        'List<A>'           | 'Flux<A>'                 | LIST                                 || '[[A1, A2], [A1, A2]]'             | THROWN
+        'Set<A>'            | 'Flux<C>'                 | 'Set.of(new A(1))'                   || '[[C1], [C1]]'                     | THROWN
+        'Set<A>'            | 'Flux<A>'                 | 'Set.of(new A(1))'                   || '[[A1], [A1]]'                     | THROWN
+        'A[]'               | 'Flux<C>'                 | 'new A[] {new A(1)}'                 || '[[C1], [C1]]'                     | THROWN
+        'A[]'               | 'Flux<A>'                 | 'new A[] {new A(1)}'                 || '[[A1], [A1]]'                     | THROWN
+        'List<List<A>>'     | 'Flux<List<C>>'           | 'List.of(List.of(new A(1)))'         || '[[[C1]], [[C1]]]'                 | THROWN
+        '@Nullable List<A>' | '@Nullable Flux<C>'       | 'List.of(new A(1))'                  || '[[C1], [C1]]'                     | THROWN
+        'A'                 | 'Flux<C>'                 | 'new A(1)'                           || '[[C1], [C1]]'                     | null
+        'Stream<A>'         | 'Flux<C>'                 | 'Stream.of(new A(1))'                || THROWN                             | null
+
+        difference = today ? ", today ${today}" : ''
     }
 
+    def 'a #target from #source is built without a subscription, and its subscriber gets #expected'() {
+        expect:
+        run(source, target, argument, 'built', THROWING) == 'built'
+        run(source, target, argument, 'read', THROWING) == expected
+
+        where:
+        source    | target          | argument                                  || expected
+        'List<A>' | 'Flux<C>'       | LIST                                      || THROWN
+        'List<A>' | 'Flux<A>'       | LIST                                      || '[A1, A2]'
+        'Flux<A>' | 'Flux<C>'       | 'Flux.error(new ArithmeticException())'   || 'throws ArithmeticException'
+        'Flux<A>' | 'Mono<List<C>>' | 'Flux.error(new ArithmeticException())'   || 'throws ArithmeticException'
+        'Mono<A>' | 'Mono<C>'       | 'Mono.error(new ArithmeticException())'   || 'throws ArithmeticException'
+    }
+
+    // Two calls of collectList().block() are two subscriptions.
+    private static String subscribedTwice(String source, String target, String argument) {
+        def twice = "default List<Object> twice(${source} a) { ${target} result = map(a); " +
+                'return List.of(result.collectList().block(), result.collectList().block()); } '
+        compileAndRun(source, target, argument, 'twice', twice + CONVERSION)
+    }
+
+    private static String run(String source, String target, String argument) {
+        compileAndRun(source, target, argument, 'map', CONVERSION)
+    }
+
+    // The method built only calls map, and the method read also reads what map gives.
+    private static String run(String source, String target, String argument, String method, String conversion) {
+        def built = "default String built(${source} a) { map(a); return \"built\"; } "
+        def read = "default Object read(${source} a) { return map(a); } "
+        compileAndRun(source, target, argument, method, built + read + conversion)
+    }
+
+    private static String compileAndRun(String source, String target, String argument, String method, String members) {
+        def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a); ${members} }"
+        new MapperRunner().run([qualified(mapper), A, C], method, qualified(argument))
+    }
+
+    // A type annotation stands between the package and the name.
     private static String qualified(String text) {
-        text.replaceAll(/\b(Flux|Mono)\b/, 'reactor.core.publisher.$1')
+        text.replaceAll(/(@Nullable )?\b(Flux|Mono)\b/, 'reactor.core.publisher.$1$2')
     }
 }
