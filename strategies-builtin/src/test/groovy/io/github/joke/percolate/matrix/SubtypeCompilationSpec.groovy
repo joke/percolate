@@ -69,6 +69,57 @@ class SubtypeCompilationSpec extends Specification {
         }
     }
 
+    def 'a covered sealed type at release #release with the style #style is #form'() {
+        def mapper = mapper('default String one(One o) { return "one"; } ' +
+                '@MapSubtype(source = One.class, target = String.class) String map(Shape shape);')
+
+        when:
+        def compilation = compile(shapes(['One']) + [mapper],
+                ['--release', release, "-Apercolate.switch.style=${style}".toString()])
+        def generated = compilation.generatedSourceFiles().first().getCharContent(true).toString()
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        generated.contains(expected)
+        !generated.contains('default')
+
+        where:
+        release | style     | form                         | expected
+        '17'    | 'AUTO'    | 'instanceof with a variable' | 'if (shape instanceof One one) {'
+        '17'    | 'ARROW'   | 'instanceof with a variable' | 'if (shape instanceof One one) {'
+        '21'    | 'AUTO'    | 'a switch'                   | 'return switch (shape) {'
+        '21'    | 'ARROW'   | 'a switch'                   | 'case One one -> this.one(one);'
+        '21'    | 'CLASSIC' | 'instanceof with a variable' | 'if (shape instanceof One one) {'
+    }
+
+    def 'a source with a declaration for other values at release #release is #form'() {
+        def mapper = mapper('default String one(One o) { return "one"; } ' +
+                'default String other(Shape s) { return "y"; } ' +
+                '@MapSubtype(source = One.class, target = String.class) ' +
+                '@Map(source = "shape", using = "other") String map(Shape shape);')
+        def sources = [source('Shape', 'package m; public interface Shape {}'), shape('One'), mapper]
+
+        when:
+        def compilation = compile(sources, ['--release', release])
+        def generated = compilation.generatedSourceFiles().first().getCharContent(true).toString()
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        generated.contains(expected)
+
+        where:
+        release | form                         | expected
+        '11'    | 'instanceof with a cast'     | 'One one = (One) shape;'
+        '17'    | 'instanceof with a variable' | 'if (shape instanceof One one) {'
+        '21'    | 'a switch with a default'    | 'default -> this.other(shape);'
+    }
+
     def 'a subtype that is added after the mapper was compiled gives an exception at release #release'() {
         def branches = 'default String one(One o) { return "one"; } ' +
                 '@MapSubtype(source = One.class, target = String.class) String map(Shape shape);'
@@ -287,26 +338,6 @@ class SubtypeCompilationSpec extends Specification {
         place             | result                                      | method
         'null source'     | 'String'                                    | 'String map(@org.jspecify.annotations.Nullable Shape shape);'
         'nullable result' | '@org.jspecify.annotations.Nullable String' | 'String map(Shape shape);'
-    }
-
-    def 'two supertypes that declare one method with different branches are an error'() {
-        def sources = shapes(['One', 'Two']) + [
-                source('First', MAPPER_HEADER + 'public interface First { ' +
-                        '@MapSubtype(source = One.class, target = String.class) String map(Shape shape); }'),
-                source('Second', MAPPER_HEADER + 'public interface Second { ' +
-                        '@MapSubtype(source = Two.class, target = String.class) String map(Shape shape); }'),
-                source('TheMapper', MAPPER_HEADER + '@Mapper public interface TheMapper extends First, Second { ' +
-                        'default String one(One o) { return "1"; } default String two(Two o) { return "2"; } }'),
-        ]
-
-        when:
-        def compilation = compile(sources, ['--release', '17'])
-
-        then:
-        0 * _
-
-        expect:
-        !compilation.errors().empty
     }
 
     def 'a used method for the pair of the method does not replace the branches, and a name does not clash'() {

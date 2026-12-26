@@ -91,7 +91,7 @@ class SubtypeMatrixSpec extends Specification {
         runner(release).run([mapper] + ANIMALS, 'map', 'new Dog()') == (expected == 'refused' ? 'refused' : 'dog dog3')
 
         where:
-        [release, row] << [[11, 21], [
+        [release, row] << [[11, 17, 21], [
                 ['a using method',
                  '@Map(source = "a", using = "other") AnimalDto map(Animal a); ' +
                          'default AnimalDto other(Animal a) { return new AnimalDto("other"); }',
@@ -114,7 +114,7 @@ class SubtypeMatrixSpec extends Specification {
         runner(release).run([mapper] + ANIMALS, 'map', 'new Cat()') == 'cat cat'
 
         where:
-        release << [11, 21]
+        release << [11, 17, 21]
     }
 
     def 'the branches apply to each element and to a property at release #release with the style #style'() {
@@ -253,5 +253,52 @@ class SubtypeMatrixSpec extends Specification {
 
         where:
         release << [11, 21]
+    }
+
+    def 'a value that only the other values need is not read for a branch at release #release'() {
+        def nodes = ['public class Node { public String getName() { return "node"; } }',
+                     'public class Leaf extends Node { public String getName() { throw new IllegalStateException(); } }']
+        def parts = '@Mapper public interface TheMapper { ' +
+                'default Label leaf(Leaf leaf) { return new Label("leaf"); } ' +
+                '@MapSubtype(source = Leaf.class, target = Label.class) ' +
+                '@Map(target = "text", source = "node.name") Label map(Node node); }'
+        def label = 'public class Label { private final String text; public Label(String text) { this.text = text; } ' +
+                'public String toString() { return text; } }'
+
+        expect:
+        runner(release).run([parts, label] + nodes, 'map', 'new Leaf()') == 'leaf'
+        runner(release).run([parts, label] + nodes, 'map', 'new Node()') == 'node'
+
+        where:
+        release << [11, 21]
+    }
+
+    def 'a branch to the target of the method calls the method for its pair at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' +
+                'default AnimalDto dog(Dog dog) { return new AnimalDto("own"); } ' +
+                '@MapSubtype(source = Dog.class, target = AnimalDto.class) ' +
+                '@Map(target = "name", source = "a.name") AnimalDto map(Animal a); }'
+
+        expect:
+        runner(release).run([mapper] + ANIMALS, 'map', 'new Dog()') == 'animal own'
+
+        where:
+        release << [11, 21]
+    }
+
+    def 'a source without using only says which value the branches read at release #release'() {
+        def mapper = '@Mapper public interface TheMapper { ' +
+                '@Map(target = "size", source = "circle.size") Figure circle(Circle circle); ' +
+                '@MapSubtype(source = Circle.class, target = Figure.class) ' +
+                '@MapSubtype(source = Square.class, target = Figure.class) ' +
+                '@Map(source = "holder.shape") Figure map(Holder holder); ' +
+                '@Map(target = "size", source = "square.size") Figure square(Square square); }'
+        def holder = 'public class Holder { public Shape getShape() { return new Square(); } }'
+
+        expect:
+        runner(release).run([mapper, holder] + SHAPES, 'map', 'new Holder()') == 'figure 2'
+
+        where:
+        release << [17, 21]
     }
 }
