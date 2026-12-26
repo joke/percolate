@@ -114,8 +114,8 @@ public class ProcessorOptionsReader {
         return wanted.isEmpty() ? "default" : wanted;
     }
 
-    // The helper-member visibility, degrading to private when absent, empty or unrecognised — the same
-    // never-fail-the-round rule every other value-typed option follows.
+    // The helper-member visibility, private when absent or empty. The validation of the options reports an unknown
+    // value, so the fallback only lets the round continue.
     @VisibleForTesting
     MemberVisibility helpersVisibility(final Map<String, String> options) {
         final var wanted =
