@@ -83,7 +83,7 @@ A reactive target blocks when the mapper method is called if only a value that i
 
 A `@Nullable Flux<A>` for a `Mono<List<B>>` blocks while the `Mono` is subscribed, in the function of `map`.
 
-Each of these mappers gives the same code as before this change.
+Each of these mappers blocked in the same way before this change. The code differs only where a `Flux` now reads a collection with `fromIterable` (D2).
 
 ## Known defects that this change does not touch
 
