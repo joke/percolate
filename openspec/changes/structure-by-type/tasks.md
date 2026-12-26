@@ -44,4 +44,4 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 7.1 Search `openspec/specs` for requirements that contradict `mapping-structure`, and add them to the delta. Verify with `openspec validate structure-by-type`.
 - [x] 7.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 7.3 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer.
+- [x] 7.3 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer.
