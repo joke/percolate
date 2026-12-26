@@ -5,8 +5,10 @@ import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
+import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
+import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public final class BuildMethodBodies {
     private final SourceVersion sourceVersion;
     private final MemberPlanFactory memberPlanFactory;
     private final PlanBuilder planBuilder;
+    private final StrategyGuard strategyGuard;
 
     @VisibleForTesting
     MethodBodies build(final MapperContext ctx) {
@@ -32,7 +35,11 @@ public final class BuildMethodBodies {
         final var results = plans.stream().map(planBuilder::build).collect(toUnmodifiableList());
         final var members = memberPlanFactory.forMapper(results, ctx);
         final var bodies = range(0, plans.size())
-                .mapToObj(index -> renderMethod(ctx, plans.get(index), results.get(index), members))
+                .mapToObj(index -> strategyGuard.guard(
+                        ctx,
+                        plans.get(index).getMethod(),
+                        () -> renderMethod(ctx, plans.get(index), results.get(index), members)))
+                .flatMap(Optional::stream)
                 .collect(toUnmodifiableList());
         return new MethodBodies(bodies, members.fields(), members.methods());
     }

@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree;
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory;
 import io.github.joke.percolate.processor.model.MethodDirectives;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import javax.lang.model.element.VariableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -39,6 +41,7 @@ public final class ResolveNamesStage implements Stage {
     private final BindingTree bindingTree;
     private final SourcePathCheck sourcePaths;
     private final TargetCheck targets;
+    private final StrategyGuard strategyGuard;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -49,7 +52,10 @@ public final class ResolveNamesStage implements Stage {
         final var resolveCtx = resolveCtxFactory.of(ctx);
         ctx.setResolveCtx(resolveCtx);
         ctx.setTrees(directives.stream()
-                .flatMap(method -> resolve(ctx, method, resolveCtx).stream())
+                .flatMap(method -> strategyGuard
+                        .guard(ctx, method.getMethod(), () -> resolve(ctx, method, resolveCtx))
+                        .flatMap(Function.identity())
+                        .stream())
                 .collect(toUnmodifiableList()));
     }
 

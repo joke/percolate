@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.StrategyGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
@@ -34,7 +35,7 @@ class ExpandStageSpec extends Specification {
     GoalFactory goals = Mock()
     MapperContext context = Mock()
     @Subject
-    ExpandStage stage = Spy(constructorArgs: [[], shapes, sourceReads, new TypeDepth(types)])
+    ExpandStage stage = Spy(constructorArgs: [[], shapes, sourceReads, new TypeDepth(types), new StrategyGuard([])])
 
     def parameterType = FakeType.declared('Person')
     def parameter = FakeElements.param('person', parameterType)

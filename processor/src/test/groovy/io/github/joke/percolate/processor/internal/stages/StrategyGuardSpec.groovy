@@ -1,0 +1,84 @@
+package io.github.joke.percolate.processor.internal.stages
+
+import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.ResolvedMethod
+import spock.lang.Specification
+import spock.lang.Subject
+import spock.lang.Tag
+
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Name
+
+/**
+ * An exception of a strategy becomes an error of the method that names the strategy.
+ */
+@Tag('unit')
+class StrategyGuardSpec extends Specification {
+
+    ExpansionStrategy strategy = new ExpansionStrategy() {}
+
+    @Subject
+    StrategyGuard guard = new StrategyGuard([strategy])
+
+    static RuntimeException thrownIn(final String frame) {
+        def failure = new IllegalStateException('broken')
+        failure.stackTrace = [
+                new StackTraceElement('java.util.Objects', 'requireNonNull', 'Objects.java', 1),
+                new StackTraceElement(frame, 'rules', 'S.java', 2),
+        ] as StackTraceElement[]
+        failure
+    }
+
+    def 'what the work gives is given on'() {
+        MapperContext ctx = Mock()
+        ResolvedMethod method = Mock()
+
+        when:
+        def result = guard.guard(ctx, method, { 'made' })
+
+        then:
+        0 * _
+
+        expect:
+        result == Optional.of('made')
+    }
+
+    def 'a failure of a strategy is an error of the method: #nested'() {
+        MapperContext ctx = Mock()
+        ResolvedMethod method = Mock()
+        ExecutableElement element = Mock()
+        Name name = Stub() { toString() >> 'map' }
+        def failure = thrownIn(strategy.getClass().name + nested)
+
+        when:
+        def result = guard.guard(ctx, method, { throw failure })
+
+        then:
+        (1.._) * method.method >> element
+        1 * method.parameterTypes >> []
+        1 * element.simpleName >> name
+        1 * ctx.report(element, {
+            it.message == "map(): the strategy ${strategy.getClass().name} failed: java.lang.IllegalStateException: broken"
+        })
+        0 * _
+
+        expect:
+        result == Optional.empty()
+
+        where:
+        nested << ['', '$1']
+    }
+
+    def 'a failure without a frame of a strategy goes on'() {
+        MapperContext ctx = Mock()
+        ResolvedMethod method = Mock()
+
+        when:
+        guard.guard(ctx, method, { throw thrownIn('some.Other') })
+
+        then:
+        thrown(IllegalStateException)
+        0 * _
+    }
+}
