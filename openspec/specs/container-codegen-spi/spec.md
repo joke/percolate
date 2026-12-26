@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The container-codegen SPI is the strategy-supplied seam through which a developer adds container support (`List`/`Set`/array/`Optional`, and developer `Flux`/`Mono`/custom) by writing **one class per container**: its `ExpansionStrategy` rules and its code snippets. The composer owns only structure (the recursive walk of the plan) and obtains every container `CodeBlock` from the handle of the rule. A rule with a scoped premise weaves its handle around the rendered lambda, and a wrap or unwrap handle renders inline. So adding a container needs no engine or composer change. Code generation is a pure function of the plan.
+The container SPI is the seam through which a developer adds a container type, with one class that implements `Sequence` or `Presence`. The strategies make the rules and take each container `CodeBlock` from the container. So adding a container needs no change of the engine or of a strategy.
 
 ## Requirements
 

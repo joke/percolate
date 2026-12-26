@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines container expansion: the one-class-per-container strategies (`Optional` / `List` / `Set` / `Array`) that compose container conversions through each container's **own author-declared intermediate** (JDK containers over `Stream<E>`; a reactive container over its own type — no privileged universal intermediate). Each container gives kind-local `iterate` / `collect` / `wrap` / `unwrap` rules for its own kind only, plus a same-kind presence mapping; an `Optional` is presence and has no `iterate`, so no conversion leaves out an empty element; a generic, kind-free stream strategy gives the `map` / `flatMap` rules over streams. Cross-kind and flatten conversions emerge from composing over shared intermediates — each container's `SourceProjection` views its own kind as its intermediate, and no rule knows two kinds. The engine invents no cross-paradigm bridge.
+This spec defines what percolate does with the content of a container: the copy, the elements and their nullness. The built-in containers are data for the built-in strategies (see `container-codegen-spi`), and `mapping-structure` decides which case applies to a source and a target. The engine invents no bridge between container paradigms.
 
 ## Requirements
 
