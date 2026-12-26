@@ -18,12 +18,12 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 class ExprAndMethodPlanSpec extends Specification {
 
     def 'the steps of a value are its own and each step below it, also in a lambda'() {
-        def first = new Expr.Step(rule('first'), [], Optional.empty())
-        def second = new Expr.Step(rule('second'), [], Optional.empty())
+        def first = new Expr.Step(rule('first'), [], [])
+        def second = new Expr.Step(rule('second'), [], [])
         def operand = new Expr(type('A'), 'a', Optional.of(first))
         def body = new Expr.Body(
-                new Expr(type('B'), 'b', Optional.empty()), new Expr(type('C'), 'c', Optional.of(second)))
-        def top = new Expr.Step(rule('top', 1, Premise.from(type('A'))), [operand], Optional.of(body))
+                Optional.of(new Expr(type('B'), 'b', Optional.empty())), new Expr(type('C'), 'c', Optional.of(second)))
+        def top = new Expr.Step(rule('top', 1, Premise.from(type('A'))), [operand], [body])
 
         expect:
         new Expr(type('D'), 'd', Optional.of(top)).steps().collect() == [top, first, second]
@@ -35,7 +35,7 @@ class ExprAndMethodPlanSpec extends Specification {
         def variable = new Expr(type('B'), 'b', Optional.empty())
         def result = new Expr(type('C'), 'c', Optional.empty())
         def top = new Expr.Step(
-                rule('top', 1, Premise.from(type('A'))), [operand], Optional.of(new Expr.Body(variable, result)))
+                rule('top', 1, Premise.from(type('A'))), [operand], [new Expr.Body(Optional.of(variable), result)])
         def value = new Expr(type('D'), 'd', Optional.of(top))
 
         expect:

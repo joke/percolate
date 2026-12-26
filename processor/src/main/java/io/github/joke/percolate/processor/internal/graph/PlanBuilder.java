@@ -18,6 +18,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
@@ -75,11 +76,11 @@ public class PlanBuilder {
                 .filter(operand -> !operand.getPremise().isScoped())
                 .map(operand -> operand(goal, operand, scope))
                 .collect(toUnmodifiableList());
-        final var body = rule.getOperands().stream()
+        final var bodies = rule.getOperands().stream()
                 .filter(operand -> operand.getPremise().isScoped())
-                .findFirst()
-                .map(operand -> body(goal, operand, scope));
-        return new Expr(type, scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, body)));
+                .map(operand -> body(goal, operand, scope))
+                .collect(toUnmodifiableList());
+        return new Expr(type, scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, bodies)));
     }
 
     // One read of a member of one value, for all targets that need it.
@@ -93,7 +94,7 @@ public class PlanBuilder {
                         key -> new Expr(
                                 accessor.getOperands().get(1).getPremise().getType(),
                                 segment,
-                                Optional.of(new Expr.Step(accessor.getRule(), List.of(parent), Optional.empty()))));
+                                Optional.of(new Expr.Step(accessor.getRule(), List.of(parent), List.of()))));
     }
 
     @VisibleForTesting
@@ -119,7 +120,7 @@ public class PlanBuilder {
         return new Expr(
                 premise.getVariable().orElseThrow(),
                 "text",
-                Optional.of(new Expr.Step(rule, List.of(), Optional.empty())));
+                Optional.of(new Expr.Step(rule, List.of(), List.of())));
     }
 
     // The value of a premise that needs no goal: an ambient input, or the source itself.
@@ -145,17 +146,26 @@ public class PlanBuilder {
         return scope.withSource(source).withName(name);
     }
 
-    // The content of a lambda: its variable is the source, and also the input that it stands for.
+    // The content of a lambda or of a branch. Each body reads the source for itself, so a value that only one branch
+    // needs is read only there.
     @VisibleForTesting
     Expr.Body body(final GoalNode goal, final Operand operand, final Scope scope) {
-        final var variable = new Expr(operand.getPremise().getVariable().orElseThrow(), "element", Optional.empty());
+        final var premise = operand.getPremise();
+        final var variable = premise.getVariable().map(type -> new Expr(type, "element", Optional.empty()));
+        final var inner = variable.map(value -> withVariable(goal, premise.getKind(), value, scope))
+                .orElseGet(() -> scope.withReads(new IdentityHashMap<>()));
+        return new Expr.Body(variable, build(operand.getGoal().orElseThrow(), inner));
+    }
+
+    // The variable is the source of its body. The content of an absent source also stands for the parameter.
+    @VisibleForTesting
+    Scope withVariable(final GoalNode goal, final Premise.Kind kind, final Expr variable, final Scope scope) {
         final var inputs = new LinkedHashMap<>(scope.getInputs());
-        final var isContent = operand.getPremise().getKind() == PRESENT;
-        if (isContent) {
+        if (kind == PRESENT) {
             goal.getGoal().getInputs().implicit().ifPresent(input -> inputs.put(input.getParameter(), variable));
         }
-        final var inner = new Scope(variable, isContent ? scope.getName() : "", inputs, new IdentityHashMap<>());
-        return new Expr.Body(variable, build(operand.getGoal().orElseThrow(), inner));
+        final var name = kind == EACH ? "" : scope.getName();
+        return new Scope(variable, name, inputs, new IdentityHashMap<>());
     }
 
     // The values that are visible at one place of the method.

@@ -184,10 +184,9 @@ final class MethodBody {
     @VisibleForTesting
     boolean makesCopy(final Expr value, final Step step) {
         return step.getRule().getKind() == COPY
-                || step.getBody()
+                || step.getBodies().stream()
                         .filter(body -> givesBack(value, step))
-                        .filter(body -> isCopyOf(step.getOperands().get(0), body.getResult()))
-                        .isPresent();
+                        .anyMatch(body -> isCopyOf(step.getOperands().get(0), body.getResult()));
     }
 
     // Whether the step gives the type of its operand back. A step to an Optional or a Mono of the copy does not.
@@ -249,12 +248,12 @@ final class MethodBody {
 
     @VisibleForTesting
     CodeBlock render(final Expr value, final Step step) {
-        if (step.getBody().isEmpty()) {
+        if (step.getBodies().isEmpty()) {
             return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
         }
         final var operand = operand(step.getOperands().get(0));
-        final var body = step.getBody().get();
-        final var variable = locals.declareElement(body.getVariable());
+        final var body = step.getBodies().get(0);
+        final var variable = locals.declareElement(body.getVariable().orElseThrow());
         return ((ScopeCodegen) step.getRule().getCodegen())
                 .weave(
                         operand,

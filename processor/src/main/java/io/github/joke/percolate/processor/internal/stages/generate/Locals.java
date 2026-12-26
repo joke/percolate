@@ -38,7 +38,7 @@ final class Locals {
         for (var index = 0; index < step.getOperands().size(); index++) {
             countOperand(step.getOperands().get(index), weight(step, index));
         }
-        step.getBody().ifPresent(body -> count(body.getResult()));
+        step.getBodies().forEach(body -> count(body.getResult()));
     }
 
     @VisibleForTesting

@@ -13,7 +13,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Stream.concat;
 
-// One value of the generated code: the result of a step, a parameter, or the variable of a lambda. Equality is
+// One value of the generated code: the result of a step, a parameter, or the variable of a body. Equality is
 // identity: a value that two steps use is one local variable.
 @Getter
 @RequiredArgsConstructor
@@ -26,29 +26,31 @@ public final class Expr {
 
     private final Optional<Step> step;
 
-    // This value and each value that it needs, also in a lambda.
+    // This value and each value that it needs, also in a body.
     public Stream<Expr> values() {
         return concat(Stream.of(this), step.stream().flatMap(used -> concat(
                         used.getOperands().stream(),
-                        used.getBody().stream().flatMap(body -> Stream.of(body.getVariable(), body.getResult())))
+                        used.getBodies().stream()
+                                .flatMap(body -> concat(body.getVariable().stream(), Stream.of(body.getResult()))))
                 .flatMap(Expr::values)));
     }
 
-    // Each step that this value needs, also in a lambda.
+    // Each step that this value needs, also in a body.
     public Stream<Step> steps() {
         return step.stream().flatMap(used -> concat(Stream.of(used), used.inner()));
     }
 
-    // One rule of the plan with its values. The body is the content of its lambda.
+    // One rule of the plan with its values. A body is the content of a lambda or of a branch, one for each premise
+    // that has a body of its own, in the order of the premises.
     @Value
     public static class Step {
         Rule rule;
         List<Expr> operands;
-        Optional<Body> body;
+        List<Body> bodies;
 
         @VisibleForTesting
         Stream<Step> inner() {
-            return concat(operands.stream(), body.stream().map(Body::getResult))
+            return concat(operands.stream(), bodies.stream().map(Body::getResult))
                     .flatMap(Expr::steps)
                     .collect(Collectors.toUnmodifiableList())
                     .stream();
@@ -57,7 +59,8 @@ public final class Expr {
 
     @Value
     public static class Body {
-        Expr variable;
+        // The body of a value without a branch has none: it reads the source itself.
+        Optional<Expr> variable;
         Expr result;
     }
 }

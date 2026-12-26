@@ -41,7 +41,7 @@ class MemberPlanSpec extends Specification {
             'build', TypeName.INT, [new MemberRequest.Parameter(TypeName.LONG, 'x')], CodeBlock.of('return 1;\n'), 'm')
 
     static Expr using(final String label, final MemberRequest... requests) {
-        def step = new Expr.Step(rule(label).withMemberRequests(requests.toList()), [], Optional.empty())
+        def step = new Expr.Step(rule(label).withMemberRequests(requests.toList()), [], [])
         new Expr(type('A'), 'a', Optional.of(step))
     }
 

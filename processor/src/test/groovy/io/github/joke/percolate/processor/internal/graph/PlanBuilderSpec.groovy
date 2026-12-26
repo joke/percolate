@@ -139,9 +139,9 @@ class PlanBuilderSpec extends Specification {
         0 * _
 
         expect:
-        body.variable.type == type('A')
+        body.variable.get().type == type('A')
         body.result.name == ''
-        body.result.step.get().operands[0].is(body.variable)
+        body.result.step.get().operands[0].is(body.variable.get())
     }
 
     def 'the content of a source that can be absent keeps the name and replaces the parameter'() {
@@ -160,7 +160,7 @@ class PlanBuilderSpec extends Specification {
 
         expect:
         body.result.name == 'target'
-        body.result.step.get().operands[0].is(body.variable)
+        body.result.step.get().operands[0].is(body.variable.get())
     }
 
     def 'a step has its plain operands and at most one lambda'() {
@@ -180,7 +180,7 @@ class PlanBuilderSpec extends Specification {
         verifyAll(value) {
             name == 'target'
             step.get().operands == [person]
-            step.get().body.present
+            step.get().bodies.size() == 1
         }
     }
 

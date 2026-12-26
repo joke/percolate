@@ -50,7 +50,7 @@ class MethodBodySpec extends Specification {
     }
 
     static Expr step(final String name, final Rule rule, final List<Expr> operands, final Expr.Body body = null) {
-        new Expr(T, name, Optional.of(new Expr.Step(rule, operands, Optional.ofNullable(body))))
+        new Expr(T, name, Optional.of(new Expr.Step(rule, operands, body == null ? [] : [body])))
     }
 
     static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
@@ -309,8 +309,8 @@ class MethodBodySpec extends Specification {
 
     def 'a step passes its input on only if it has one input of the same type'() {
         def operand = leaf('x', type('Sub'))
-        def single = new Expr.Step(unary(JOIN, T), [operand], Optional.empty())
-        def two = new Expr.Step(binary(), [operand, operand], Optional.empty())
+        def single = new Expr.Step(unary(JOIN, T), [operand], [])
+        def two = new Expr.Step(binary(), [operand, operand], [])
         def result = T.type
 
         when:
@@ -334,7 +334,7 @@ class MethodBodySpec extends Specification {
         def rule = Rule.mapping(Rule.Kind.EACH, 
                 'm', 1, weave, Premise.from(A), Premise.each(type('Person'), A))
         def inner = new Expr(A, '', Optional.empty())
-        def result = step('r', rule, [leaf('list')], new Expr.Body(variable, inner))
+        def result = step('r', rule, [leaf('list')], new Expr.Body(Optional.of(variable), inner))
 
         when:
         def code = body(result).render(result, result.step.get()).toString()
@@ -387,7 +387,7 @@ class MethodBodySpec extends Specification {
     def 'a step that maps a value to a copy of itself makes a copy, too: #same'() {
         def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
         def copy = step('c', rule, [leaf('element')])
-        def outer = step('r', unary(), [leaf('x')], new Expr.Body(leaf('element'), copy))
+        def outer = step('r', unary(), [leaf('x')], new Expr.Body(Optional.of(leaf('element')), copy))
 
         when:
         def result = body(outer).makesCopy(outer, outer.step.get())
@@ -407,7 +407,7 @@ class MethodBodySpec extends Specification {
 
     def 'the incoming values of a step have the members that its rule requests'() {
         def request = MemberRequest.field(ClassName.get('p', 'F'), CodeBlock.of('null'), 'key')
-        def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], Optional.empty())
+        def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], [])
 
         when:
         def incoming = body(leaf('r')).incoming(step)
