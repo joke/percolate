@@ -26,6 +26,8 @@ manual.
 - **Optionals** — `Optional` sources and targets are unwrapped and rewrapped automatically.
 - **Temporal mapping** — conversions between `Instant`, `LocalDateTime`, and related date/time types,
   including time zone handling.
+- **Subtype mapping** — `@MapSubtype` declares a different mapping for each subtype of a source; a sealed source
+  is checked for completeness.
 - **Enum mapping** — identically-named constants map automatically, with `@MapEnum` overrides for the
   ones that don't line up.
 - **Conversion methods** — plug in your own conversion methods, including default methods, for types

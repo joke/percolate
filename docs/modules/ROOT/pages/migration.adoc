@@ -511,8 +511,10 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   an element.
 * A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
   `candidate.getMethod().getMethod()` gives the element.
-* `CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the methods `using` and `unset`.
-  Only a class that implements one of these interfaces must add them.
+* `CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the methods `using`, `unset` and
+  `branch`. Only a class that implements one of these interfaces must add them.
+* `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
+  `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].
 
 The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
 written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the

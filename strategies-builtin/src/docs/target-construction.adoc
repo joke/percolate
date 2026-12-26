@@ -95,7 +95,9 @@ percolate cannot create these classes, and the error gives the reason:
 * a class whose constructors and builders are not accessible from the package of the mapper, or declare a checked
   exception.
 
-Write a method on the mapper that creates the object, and give it the source of the target:
+If the source has one subtype for each class of the result, declare the branches with
+xref:subtype-mapping.adoc[`@MapSubtype`]. Else write a method on the mapper that creates the object, and give it the
+source of the target:
 
 [source,java]
 ----

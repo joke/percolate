@@ -1,0 +1,88 @@
+= Subtype mapping
+:navtitle: Subtype mapping
+
+A source can have subtypes that need different mappings. `@MapSubtype(source = …, target = …)` on a mapper method
+declares a branch: a value of the type `source` is mapped to the type `target`.
+
+[source,java]
+----
+include::example$subtype/PetMapper.java[tag=mapper]
+----
+
+The generated method tests the type of the value, and maps each branch:
+
+[source,java]
+----
+include::example$subtype/PetMapperImpl.java[tag=map,indent=0]
+----
+
+== A branch is a usual mapping
+
+Percolate maps the source type of a branch to its target type with the same rules as each other pair of types (see
+xref:structure.adoc[How percolate decides]). Thus you usually declare a method for each pair. The `@Map` lines and
+the options of the method with the branches do not apply to a branch. Its xref:ambient-parameters.adoc[`@Ambient`
+values] are available in it.
+
+The source of a branch must be a real subtype of the source of the method, and its target must be the target or a
+subtype of it. Both must be classes or interfaces without type parameters. Each source can occur one time.
+
+== The order of the branches
+
+A subtype is tested before its supertype, independent of the order of the annotations. For unrelated types, such as
+two interfaces that one class implements, the first declared branch applies. A subtype without a branch of its own
+takes the branch of its supertype.
+
+== A value without a branch
+
+A sealed type that cannot have an object of its own is complete if each permitted subtype has a branch, as
+`PetDto` above. In each other case a value without a branch can arrive, and you have to declare what happens with
+it. Else the compilation fails. You can declare one of these:
+
+* `@Map(source = "…", using = "…")` for the return value, which names a method for such a value
+* `@Map` or `@Unset` lines for the parts of the target, which then apply only to such a value
+
+[source,java]
+----
+include::example$subtype/VehicleMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$subtype/VehicleMapperImpl.java[tag=map,indent=0]
+----
+
+[source,java]
+----
+include::example$subtype/VehicleMapperImpl.java[tag=describe,indent=0]
+----
+
+A declaration for other values has no effect if the branches cover each value, and is then an error. A
+`@Map(source = "…")` without `using` is not an error: it says which value the branches read.
+
+A method with a `@Nullable` or `Optional` source handles absence first, as each other mapping does. The branches
+apply only to a present value. A method for a container, such as `List<Pet> all(List<PetDto>)`, cannot declare
+branches: declare them on the method for one element.
+
+== The generated form
+
+The source level of the mapper selects the form:
+
+[cols="1,3"]
+|===
+|Source level |Form
+
+|11 to 15
+|`instanceof` with a cast
+
+|16 to 20
+|`instanceof` with a variable
+
+|21 and later
+|a `switch` over the types
+|===
+
+The option `-Apercolate.switch.style=classic` selects `instanceof` also from Java 21 (see
+xref:compile-time-switches.adoc[Compile-time switches]).
+
+Percolate checks a sealed source only if the source level knows sealed types, which is Java 17. If a subtype is
+added to a sealed type and the mapper is not compiled again, the generated code throws an exception for it.

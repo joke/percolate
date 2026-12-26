@@ -288,4 +288,44 @@ class SubtypeCompilationSpec extends Specification {
         'null source'     | 'String'                                    | 'String map(@org.jspecify.annotations.Nullable Shape shape);'
         'nullable result' | '@org.jspecify.annotations.Nullable String' | 'String map(Shape shape);'
     }
+
+    def 'two supertypes that declare one method with different branches are an error'() {
+        def sources = shapes(['One', 'Two']) + [
+                source('First', MAPPER_HEADER + 'public interface First { ' +
+                        '@MapSubtype(source = One.class, target = String.class) String map(Shape shape); }'),
+                source('Second', MAPPER_HEADER + 'public interface Second { ' +
+                        '@MapSubtype(source = Two.class, target = String.class) String map(Shape shape); }'),
+                source('TheMapper', MAPPER_HEADER + '@Mapper public interface TheMapper extends First, Second { ' +
+                        'default String one(One o) { return "1"; } default String two(Two o) { return "2"; } }'),
+        ]
+
+        when:
+        def compilation = compile(sources, ['--release', '17'])
+
+        then:
+        0 * _
+
+        expect:
+        !compilation.errors().empty
+    }
+
+    def 'a used method for the pair of the method does not replace the branches, and a name does not clash'() {
+        def sources = shapes(['One']) + [
+                source('Shared', 'package m; public class Shared { public String map(Shape shape) { return "no"; } }'),
+                source('TheMapper', MAPPER_HEADER + '@Mapper(uses = Shared.class) public interface TheMapper { ' +
+                        'default String one(One o, @Ambient String one) { return one; } ' +
+                        '@MapSubtype(source = One.class, target = String.class) ' +
+                        'String map(Shape shape, @Ambient String one); }'),
+        ]
+
+        when:
+        def compilation = compile(sources, ['--release', '17'])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        compilation.generatedSourceFiles().first().getCharContent(true).toString().contains('instanceof One one_')
+    }
 }

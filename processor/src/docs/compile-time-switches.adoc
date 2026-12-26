@@ -67,6 +67,8 @@ and `percolate.component.model` decides how a DI framework sees the mapper. This
 | Chooses the switch form xref:enum-mapping.adoc[enum mapping] generates: a classic switch statement or a
   modern, `default`-free switch expression. `AUTO` picks the modern expression on a Java 14+ target, else the
   classic statement; `CLASSIC`/`ARROW` force one or the other regardless of target.
+  xref:subtype-mapping.adoc[Subtype mapping] uses a switch over types only from Java 21, also with `ARROW`, and
+  `CLASSIC` selects `instanceof` tests.
 
 | `percolate.helpers.visibility`
 | `private`
@@ -76,7 +78,8 @@ and `percolate.component.model` decides how a DI framework sees the mapper. This
 | `percolate.helpers.static`
 | `true`
 | Whether every member percolate generates on a mapper is `static`. A generated field stays `final` under
-  every setting.
+  every setting. A helper method for a mapping with xref:subtype-mapping.adoc[branches] is never `static`, because
+  it calls methods of the mapper.
 
 | `percolate.component.model`
 | `default`

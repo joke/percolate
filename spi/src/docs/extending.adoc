@@ -40,7 +40,8 @@ the ones that it can answer:
 | How is the member `segment` of a `parent` read? The answer is a `Read` for each accessor.
 |===
 
-A `Goal` has a `target()`, a `source()` if the value has one, and the `options()` of the author's annotations. It
+A `Goal` has a `target()`, a `source()` if the value has one, the `options()` of the author's annotations, and the
+declared `branches()` for subtypes of the source. It
 does not tell what the author declared for the parts of the target. If the author named a method with `using`,
 `using()` gives the name. Such a goal has no options, and only a call of a method with that name is permitted.
 `ResolveCtx.callableMethods()` has two queries: `producing(type)` for each method whose result is assignable to the type,
@@ -61,10 +62,13 @@ before it can generate its code. The strategy writes concrete types, because it 
 | `Premise.member(name, type)` | the declared member `name` of the target, with its own source
 | `Premise.text(name, string, target, text)` | a value of `target` that is made from a text that the author wrote, such as a
   default
+| `Premise.branch(subtype, target)` | the body of a branch that turns the source as `subtype` into `target`
+| `Premise.otherwise(target, reason)` | the body for a source without a branch, which the author must declare
 |===
 
-`Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, and `Rule.statements` a rule whose
-code is a complete method body.
+`Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, `Rule.statements` a rule whose
+code is a complete method body, and `Rule.branching` a rule that selects one of its branches. The code of the last one
+is a `BranchCodegen`: percolate gives it the source expression, the source level and the body of each branch.
 
 === The kind of a rule
 
@@ -77,6 +81,7 @@ rules of the same case. A strategy states the kind and does not know the order.
 | Kind | The step
 
 | `BUILD` | makes the target from its declaration: an assembly or a default
+| `BRANCH` | selects the mapping by the subtype of the value
 | `USE` | uses the value as it is
 | `COPY` | copies a container with its content
 | `CALL` | calls a method of the mapper or of a used type
@@ -160,6 +165,7 @@ Producing a value and reading an annotation are two different jobs, so they are 
   `bind` (a target is produced, optionally from a source path), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
   `unset` (a property keeps the default of its class),
+  `branch` (a subtype of the source has a mapping of its own),
   `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
   malformed on your annotation's own terms). Percolate's own `@Map`, `@MapEnum` and `@Ambient` readers ship in
