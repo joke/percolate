@@ -143,34 +143,38 @@ class AbsenceMatrixSpec extends Specification {
     }
 
     // The method is called with null: a @Nullable target takes its result, which is never null.
-    def 'a method maps #source to #target of #argument with [#methods] to #expected'() {
+    def 'a method maps #source to #target of #argument with [#methods] to #expected#difference'() {
         expect:
-        Vocabulary.run(source, target, methods, argument) == expected
+        Vocabulary.run(source, target, methods, argument) == (today ?: expected)
 
         where:
-        source              | target                    | methods      | argument                        || expected
-        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'null'                          || 'C-'
-        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'new A(1)'                      || 'C+1'
-        '@Nullable A'       | '@Nullable C'             | EXACT        | 'null'                          || 'Cx-'
-        '@Nullable A'       | '@Nullable C'             | TWICE        | 'null'                          || REFUSED
-        '@Nullable A'       | '@Nullable C'             | ''           | 'null'                          || 'null'
-        '@Nullable A'       | '@Nullable C'             | ''           | 'new A(1)'                      || 'C1'
-        '@Nullable A'       | '@Nullable C'             | WIDE         | 'null'                          || 'null'
-        '@Nullable A'       | 'C'                       | ACCEPTS      | 'null'                          || 'C-'
-        'List<@Nullable A>' | 'List<@Nullable C>'       | ACCEPTS      | 'Arrays.asList(new A(1), null)' || '[C+1, C-]'
-        'List<List<@Nullable A>>' | 'List<List<@Nullable C>>' | ACCEPTS | 'List.of(Arrays.asList((A) null))' || '[[C-]]'
-        '@Nullable A[]'     | '@Nullable C[]'           | ACCEPTS      | '(Object) new A[] {null}'       || '[C-]'
-        '@Nullable A'       | 'Optional<C>'             | ACCEPTS      | 'null'                          || 'Optional.empty'
+        source              | target                    | methods      | argument                        || expected | today
+        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'null'                          || 'C-' | null
+        '@Nullable A'       | '@Nullable C'             | ACCEPTS      | 'new A(1)'                      || 'C+1' | null
+        '@Nullable A'       | '@Nullable C'             | EXACT        | 'null'                          || 'Cx-' | null
+        '@Nullable A'       | '@Nullable C'             | TWICE        | 'null'                          || REFUSED | null
+        '@Nullable A'       | '@Nullable C'             | ''           | 'null'                          || 'null' | null
+        '@Nullable A'       | '@Nullable C'             | ''           | 'new A(1)'                      || 'C1' | null
+        '@Nullable A'       | '@Nullable C'             | WIDE         | 'null'                          || 'null' | null
+        '@Nullable A'       | 'C'                       | ACCEPTS      | 'null'                          || 'C-' | null
+        'List<@Nullable A>' | 'List<@Nullable C>'       | ACCEPTS      | 'Arrays.asList(new A(1), null)' || '[C+1, C-]' | null
+        'List<List<@Nullable A>>' | 'List<List<@Nullable C>>' | ACCEPTS | 'List.of(Arrays.asList((A) null))' || '[[C-]]' | null
+        '@Nullable A[]'     | '@Nullable C[]'           | ACCEPTS      | '(Object) new A[] {null}'       || '[C-]' | null
+        '@Nullable A'       | 'Optional<C>'             | ACCEPTS      | 'null'                          || 'Optional.empty' | null
+
+        difference = today ? ", today ${today}" : ''
     }
 
     // With a default, an absent value takes the default, and the method with a non-null result is not called with it.
-    def 'a default beside a method that accepts null gives #expected for #argument'() {
+    def 'a default beside a method that accepts null maps #source to #target of #argument to #expected#difference'() {
         expect:
-        Vocabulary.runProperty('@Nullable A', 'C', argument, 'defaultValue = "d"', "${ACCEPTS} ${TEXT}") == expected
+        Vocabulary.runProperty(source, target, argument, 'defaultValue = "d"', "${ACCEPTS} ${TEXT}") == (today ?: expected)
 
         where:
-        argument   || expected
-        'null'     || 'Cpd'
-        'new A(1)' || 'C1'
+        source        | target | argument   || expected | today
+        '@Nullable A' | 'C'    | 'null'     || 'Cpd'    | null
+        '@Nullable A' | 'C'    | 'new A(1)' || 'C1'     | null
+
+        difference = today ? ", today ${today}" : ''
     }
 }
