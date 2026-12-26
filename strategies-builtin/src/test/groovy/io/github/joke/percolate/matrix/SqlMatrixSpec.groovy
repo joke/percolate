@@ -41,6 +41,21 @@ class SqlMatrixSpec extends Specification {
         'java.sql.Timestamp' | 'java.util.Date'           | STAMP    | 'a'
     }
 
+    // Each SQL type is a Date, so more than one formatter must not answer for it.
+    def '#source is formatted with a pattern as #expected'() {
+        def method = '@Map(source = "a", format = "yyyy-MM-dd") String map(' + source + ' a);'
+
+        expect:
+        new MapperRunner().run([mapper(method)], 'map', argument) == expected
+
+        where:
+        source               | argument | expected
+        'java.util.Date'     | STAMP    | '2020-01-01'
+        'java.sql.Date'      | DATE     | '2020-01-01'
+        'java.sql.Time'      | TIME     | '1970-01-01'
+        'java.sql.Timestamp' | STAMP    | '2020-01-01'
+    }
+
     def 'a mapper of temporal types compiles without the module java.sql'() {
         def source = PercolateCompiler.source(
                 'examples.DateMapper',

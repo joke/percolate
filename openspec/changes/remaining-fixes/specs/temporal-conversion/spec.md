@@ -14,6 +14,10 @@ A `java.sql.Date` SHALL convert as a `LocalDate`, a `java.sql.Time` as a `LocalT
 - **WHEN** a `java.sql.Timestamp` feeds an `Instant`
 - **THEN** the mapper compiles without an ambiguity, and the target is the same point in time
 
+#### Scenario: A SQL timestamp with a format
+- **WHEN** a `java.sql.Timestamp` feeds a `String` with `format = "yyyy-MM-dd"`
+- **THEN** the mapper compiles without an ambiguity
+
 ### Requirement: A format and a zone are checked by the compiler
 
 An invalid pattern in `format` and an unknown zone in `zone` or in `percolate.time.zone` SHALL be compile errors at the declaration.
