@@ -216,4 +216,22 @@ class CallRulesSpec extends Specification {
         rules.suffix(mine) == ''
         rules.suffix(rule('label')) == ''
     }
+    def 'the refusal of a call on what a named method returns says why percolate does not call it'() {
+        def candidate = call(generated)
+        def source = type('A')
+        def goal = key(source: source).toBuilder().returnedBy(Optional.of('conv')).build()
+
+        when:
+        def text = rules.endless(goal, candidate, source, caller).text.apply(null)
+
+        then:
+        1 * ctx.isAssignable(source.type, source.type) >> true
+        0 * _
+
+        expect:
+        text == Optional.of('no conversion from A to B: percolate does not call \'map(…)\' again on the result of'
+                + ' using = "conv", because \'conv\' takes the complete source and can return it, so that the calls'
+                + ' would never end. Name a part of the source, or add a method with a body that converts A')
+    }
+
 }

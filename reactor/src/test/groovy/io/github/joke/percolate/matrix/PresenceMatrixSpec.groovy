@@ -65,6 +65,25 @@ class PresenceMatrixSpec extends Specification {
         'new Box<>(null)'             | 'null'
     }
 
+    def '#source using a method that accepts null, to Mono, of #argument gives #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "value", source = "in.value", ' +
+                'using = "show") Out map(In in); default String show(@Nullable String s) { return "[" + s + "]"; } }'
+        def in_ = "public class In { private final ${source} value; public In(${source} value) { this.value = value; } " +
+                "public ${source} getValue() { return value; } }"
+
+        expect:
+        new MapperRunner().run([qualified(mapper), qualified(in_), outOf(qualified('Mono<String>'))], 'map',
+                qualified("new In(${argument})")) == expected
+
+        where:
+        source                   | argument         | expected
+        'Mono<String>'           | 'Mono.just("a")' | 'Mono[[a]]'
+        'Mono<String>'           | 'Mono.empty()'   | 'Mono[null]'
+        '@Nullable Mono<String>' | 'null'           | 'Mono[null]'
+        '@Nullable String'       | 'null'           | 'Mono[[null]]'
+        'Optional<String>'       | 'Optional.empty()' | 'Mono[[null]]'
+    }
+
     private static String boxDeclaration(String type) {
         "public class ${type}<T> { private final T value; public ${type}(T value) { this.value = value; } " +
                 "public static <T> ${type}<T> of(T value) { return new ${type}<>(value); } " +

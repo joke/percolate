@@ -25,7 +25,7 @@ class NamedGoals {
     }
 
     // The target from the result of the named method of goal, which has no declarations. It keeps the caller, because
-    // a result can contain the complete source.
+    // a method that takes the complete source can return it again.
     @VisibleForTesting
     GoalKey result(final GoalKey goal, final TypeUse result) {
         return goals.raised(goal, result).toBuilder()
@@ -34,6 +34,7 @@ class NamedGoals {
                 .binding(NONE)
                 .inputs(goal.getInputs().ambient())
                 .chain(NO_STEP)
+                .returnedBy(goal.using())
                 .build();
     }
 }

@@ -13,6 +13,7 @@ import io.github.joke.percolate.spi.ThisReceiver;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -52,7 +53,12 @@ class CallRules {
 
     @VisibleForTesting
     Refusal endless(final GoalKey goal, final MethodCandidate call, final TypeUse type, final ResolvedMethod caller) {
-        return Refusal.at(place -> Optional.of(message(call, type, caller)).filter(text -> readsSource(goal, type)))
+        final Supplier<String> text = () -> goal.getReturnedBy()
+                .map(name -> resultMessage(name, type, caller))
+                .orElseGet(() -> message(call, type, caller));
+        return Refusal.at(place -> Optional.of(type)
+                        .filter(source -> readsSource(goal, source))
+                        .map(source -> text.get()))
                 .asFallback(true);
     }
 
@@ -82,6 +88,17 @@ class CallRules {
                         + "(…)' of a used type has the same types, and percolate does not delegate an abstract method"
                         + " to it. Remove one of the two methods, or add" + advice
                 : missing + ". Add" + advice;
+    }
+
+    // The source is what a named method returns. That method took the complete source, so it can return it again. The
+    // text names the generated method, so that each method that it could call gives the same text.
+    @VisibleForTesting
+    String resultMessage(final String name, final TypeUse source, final ResolvedMethod caller) {
+        return "no conversion from " + source.getType() + " to " + caller.getReturnType()
+                + ": percolate does not call '"
+                + caller.getMethod().getSimpleName() + "(…)' again on the result of using = \"" + name + "\", because '"
+                + name + "' takes the complete source and can return it, so that the calls would never end. Name a part"
+                + " of the source, or add a method with a body that converts " + source.getType();
     }
 
     @VisibleForTesting

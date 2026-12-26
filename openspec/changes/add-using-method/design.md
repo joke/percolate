@@ -117,3 +117,25 @@ The plan was written before the changes `conversion-goals`, `structure-by-type`,
 | `PlanBuilderSpec` | `step` gets the type of its result | same meaning |
 | `PropertyTypesSpec` | `undecided` gets the optional name | same meaning |
 | `FakeResolveCtx` (spi) | implements `named` | same meaning |
+
+## Corrections after the verification
+
+- D2: `NamedCase` separates the two phases of Java. A method that takes the source as a subtype, or that widens a
+  primitive value, hides one that needs boxing or unboxing. Before, `f(long)` and `f(Object)` were an ambiguity for an
+  `int`, although a mapping without `using` calls `f(long)`.
+- D3: the content of an absent source is nullable for a named method if the target takes a null content (`@Nullable`, or
+  a presence type whose `map` accepts `null`, as `Optional`). A result that is `null` or an `Optional` then feeds an
+  `Optional` target. A mapping without `using` is not changed.
+- D3: a source that can only be read by blocking, as a `Mono`, gives no `null` to a parameter that accepts it. The case
+  for absence applies: an empty source gives an empty target without a call.
+- D3: a `defaultValue` for such a source cannot reach the argument without blocking, so it is a compile error. A mapping
+  without `using` allows it, because there the default applies to the target. This limitation stays.
+- D5: the result goal keeps the caller. A method that takes the complete source can return it, and a conversion of the
+  result that calls the generated method again would then never end, for example `using = "self"` with `Node self(Node n)`.
+  A valid method such as `Node next(Node n)` is refused too, because percolate cannot see the difference. A part of the
+  source (`source = "n.next"`) or a method with a body that converts the result is the way. An element of a result is a
+  part, as an element of a getter result is.
+- D7: a goal remembers the named method whose result is its source (`GoalKey.returnedBy`). The error for the refused
+  call names `using`, and a result that can be `null` where no `null` can stand is reported as such. Before, both errors
+  blamed the source or asked for a method that the author already has. The error for a method with type parameters says
+  that percolate does not fill them in.

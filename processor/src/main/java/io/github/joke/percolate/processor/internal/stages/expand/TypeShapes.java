@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
+import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import javax.lang.model.type.TypeMirror;
@@ -19,6 +21,17 @@ class TypeShapes {
     @VisibleForTesting
     boolean canBeAbsent(final TypeUse type) {
         return type.canBeAbsent(ctx);
+    }
+
+    // Whether the value of a type that can be absent can be read without blocking.
+    @VisibleForTesting
+    boolean isReadable(final TypeUse type) {
+        return ctx.containerOf(type.withNullness(NON_NULL))
+                .map(ContainerView::getContainer)
+                .filter(Presence.class::isInstance)
+                .map(Presence.class::cast)
+                .map(presence -> presence.valueOrNull(CodeBlock.of("")).isPresent())
+                .orElse(true);
     }
 
     // A primitive value also feeds each supertype of its wrapper type. An array of a different component is mapped

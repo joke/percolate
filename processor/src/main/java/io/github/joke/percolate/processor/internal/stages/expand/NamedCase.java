@@ -75,15 +75,28 @@ class NamedCase {
         final var value = value(source);
         return Stream.<Supplier<List<Structure.Offer>>>of(
                         () -> matching(calls, source::equals),
-                        () -> matching(calls, parameter -> ctx.fits(source, parameter)),
+                        () -> matching(calls, parameter -> isSubtype(source, parameter)),
                         () -> matching(calls, parameter -> ctx.isAssignable(source, parameter)),
-                        () -> matching(calls, parameter -> ctx.fits(value, parameter)),
+                        () -> matching(calls, parameter -> isSubtype(value, parameter)),
                         () -> matching(calls, parameter -> ctx.isAssignable(value, parameter)))
                 .map(Supplier::get)
                 .filter(found -> !found.isEmpty())
                 .findFirst()
                 .map(this::mostSpecific)
                 .orElseGet(List::of);
+    }
+
+    // Whether Java takes the value without boxing or unboxing. A primitive value is also a subtype of a wider one.
+    @VisibleForTesting
+    boolean isSubtype(final TypeUse value, final TypeUse parameter) {
+        return ctx.fits(value, parameter) || isWidened(value.getType(), parameter.getType());
+    }
+
+    @VisibleForTesting
+    boolean isWidened(final TypeMirror value, final TypeMirror parameter) {
+        return ctx.isPrimitive(value)
+                && ctx.isPrimitive(parameter)
+                && ctx.types().isSubtype(value, parameter);
     }
 
     // The value of a source that is present.
@@ -153,10 +166,19 @@ class NamedCase {
             final List<Structure.Offer> candidates,
             final List<Structure.Offer> all,
             final Consumer<Refusal> refuse) {
+        final var source = goal.source().orElseThrow();
         final var accepting = candidates.stream()
-                .filter(offer -> shapes.canBeAbsent(parameter(offer)))
+                .filter(offer -> acceptsAbsent(source, parameter(offer)))
                 .collect(toUnmodifiableList());
         return accepting.isEmpty() ? offers.of(all, PRESENT) : callable(goal, accepting, refuse);
+    }
+
+    // A method takes an absent source if its parameter can be absent, and the source reaches it as such a value. A
+    // source that can only be read by blocking, such as a Mono, reaches only a parameter that takes it as it is.
+    @VisibleForTesting
+    boolean acceptsAbsent(final TypeUse source, final TypeUse parameter) {
+        return shapes.canBeAbsent(parameter)
+                && (ctx.isAssignable(source.getType(), parameter.getType()) || shapes.isReadable(source));
     }
 
     // A method that would call itself with its complete source never ends. Each other cycle is found after the search.

@@ -46,6 +46,10 @@ public class GoalKey implements Goal {
     // never ends then.
     Optional<ResolvedMethod> caller;
 
+    // The named method whose result is the source, or empty. It only says why the goal has no plan.
+    @Builder.Default
+    Optional<String> returnedBy = Optional.empty();
+
     // Whether the value feeds a default. An absent value then takes the default.
     boolean defaulted;
 

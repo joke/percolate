@@ -28,6 +28,8 @@ import static io.github.joke.percolate.processor.test.Graphs.node
 import static io.github.joke.percolate.processor.test.Graphs.plan
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
+import static io.github.joke.percolate.processor.test.Graphs.nullable
+import static io.github.joke.percolate.processor.test.Graphs.key
 
 import static javax.lang.model.element.Modifier.PRIVATE
 
@@ -314,4 +316,107 @@ class RealisationDiagnosticsStageSpec extends Specification {
         'other'               | 'other named'
         'using = "f" is this' | 'using = "f" is this'
     }
+    def 'a null result of a named method is a problem only where no null can stand: #name, #source, #target'() {
+        def goal = key(source: source, target: target).toBuilder().returnedBy(Optional.ofNullable(name)).build()
+
+        expect:
+        stage.isNullResult(goal) == expected
+
+        where:
+        name   | source        | target        | expected
+        'conv' | nullable('R') | type('T')     | true
+        null   | nullable('R') | type('T')     | false
+        'conv' | type('R')     | type('T')     | false
+        'conv' | null          | type('T')     | false
+        'conv' | nullable('R') | nullable('T') | false
+    }
+
+    def 'the text of a null result names the method and the target'() {
+        def goal = key().toBuilder().returnedBy(Optional.of('conv')).build()
+
+        expect:
+        stage.nullResultText(goal, new Spot('map', 0, ['v'], ['v'], false)) ==
+                'using = "conv": the method can return null, and the target \'v\' does not accept null here. Name a ' +
+                'method whose result is not @Nullable, or let the target accept null'
+    }
+
+    def 'the first goal with a null result of a named method is reported'() {
+        def spot = new Spot('map', 0, ['v'], ['v'], false)
+        def plain = node(source: type('A'))
+        def rest = node(number: 1, source: nullable('R'))
+        UnreachedGoals unreached = Mock()
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+
+        when:
+        def found = spied.nullResult(plain, spot)
+
+        then:
+        1 * unreached.below(plain, spot) >> [(plain): spot, (rest): spot]
+        1 * spied.isNullResult(plain.goal) >> false
+        1 * spied.isNullResult(rest.goal) >> true
+        1 * spied.nullResultText(rest.goal, spot) >> 'why'
+        1 * spied._
+        0 * _
+
+        expect:
+        found == Optional.of(Map.entry('why', spot))
+    }
+
+    def 'a null result is reported instead of the reasons of the goals'() {
+        def subject = plan(mapping, node())
+        def spot = new Spot('map', 0, ['v'], ['v'], false)
+        UnreachedGoals unreached = Mock()
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+        io.github.joke.percolate.spi.Subject place = Mock()
+
+        when:
+        spied.explain(context, subject)
+
+        then:
+        1 * unreached.closest(subject.root, _ as Spot) >> new UnreachedGoals.Miss(subject.root, spot)
+        1 * spied.nullResult(subject.root, _ as Spot) >> Optional.of(Map.entry('why', spot))
+        1 * spied.placeOf(context, subject, spot) >> place
+        1 * spied.report(context, subject, place, 'why') >> {}
+        1 * spied._
+        0 * _
+    }
+
+    def 'without a null result, the goals say why the method has no plan'() {
+        def subject = plan(mapping, node())
+        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], false))
+        UnreachedGoals unreached = Mock()
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+
+        when:
+        spied.explain(context, subject)
+
+        then:
+        1 * unreached.closest(subject.root, _ as Spot) >> miss
+        1 * spied.nullResult(subject.root, _ as Spot) >> Optional.empty()
+        1 * spied.explain(context, subject, _ as Spot, miss) >> {}
+        1 * spied._
+        0 * _
+    }
+
+    def 'a method with type parameters says that percolate does not fill them in: #parameters'() {
+        ResolvedMethod candidate = Mock()
+        ExecutableElement element = Mock()
+
+        when:
+        def text = stage.typeParameters(candidate)
+
+        then:
+        1 * candidate.method >> element
+        1 * element.typeParameters >> parameters
+        0 * _
+
+        expect:
+        text == expected
+
+        where:
+        parameters                                        | expected
+        []                                                | ''
+        [Stub(javax.lang.model.element.TypeParameterElement)] | ' and has type parameters, which percolate does not fill in'
+    }
+
 }

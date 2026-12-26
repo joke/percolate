@@ -5,7 +5,9 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalKey.Chain;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
+import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
@@ -24,6 +26,7 @@ import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.ST
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
@@ -140,6 +143,7 @@ class GoalFactory {
                 .chain(NO_STEP)
                 .caller(Optional.empty())
                 .defaulted(false)
+                .returnedBy(Optional.empty())
                 .build();
     }
 
@@ -158,14 +162,29 @@ class GoalFactory {
                 .build();
     }
 
-    // The content of equal types is mapped as equal types. A named method is called for it all the same, and its result
-    // can then be null if the target accepts that.
+    // The result of a named method can be null for a present value too, so the content is nullable if the target takes
+    // that. Without a name, the content of equal types is mapped as equal types.
     @VisibleForTesting
     TypeUse contentTarget(final GoalKey goal, final TypeUse type) {
-        final var target = goal.target();
-        return goal.using().isPresent() && target.isNullable() && type.equals(target.withNullness(NON_NULL))
-                ? target
-                : type;
+        return goal.using().isPresent() && takesNull(goal.target(), type) ? type.withNullness(NULLABLE) : type;
+    }
+
+    // Whether a null content gives an absent target: the target itself is nullable, or it is a presence type that takes
+    // null as its content.
+    @VisibleForTesting
+    boolean takesNull(final TypeUse target, final TypeUse content) {
+        return content.equals(target.withNullness(NON_NULL)) ? target.isNullable() : isNullableContent(target, content);
+    }
+
+    @VisibleForTesting
+    boolean isNullableContent(final TypeUse target, final TypeUse content) {
+        return ctx.containerOf(target.withNullness(NON_NULL))
+                .filter(view -> view.element().withNullness(NON_NULL).equals(content))
+                .map(ContainerView::getContainer)
+                .filter(Presence.class::isInstance)
+                .map(Presence.class::cast)
+                .filter(presence -> presence.contentNullness() == NULLABLE)
+                .isPresent();
     }
 
     // Whether the source itself can be used as type.
