@@ -3,8 +3,12 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
+import io.github.joke.percolate.processor.model.Bind
+import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
@@ -136,5 +140,48 @@ class RealisationDiagnosticsStageSpec extends Specification {
         expect:
         stage.texts(root, Spot.root('m')) { true } == [:]
         stage.nearest([Map.entry(root, Spot.root('m'))].stream()) { true }.empty
+    }
+
+    def 'the text names the declared source of the target: #path'() {
+        def declared = binding(members: [x: binding(path: ['a', 'b']), y: binding(members: [(Goal.ARGUMENT): binding(path: ['c'])]), z: binding()])
+
+        expect:
+        stage.sourceOf(declared, new Spot('m', 0, path, path, true)) == text
+
+        where:
+        path          | text
+        ['x']         | " (source 'a.b')"
+        ['y']         | " (source 'c')"
+        ['z']         | ''
+        ['no']        | ''
+        ['x', 'deep'] | ''
+    }
+
+    def 'an element of a target has no declared source'() {
+        def declared = binding(members: [x: binding(path: ['a'])])
+
+        expect:
+        stage.sourceOf(declared, new Spot('m', 1, ['x'], ['x'], true)) == ''
+    }
+
+    def 'the place of a spot is the declaration of its target in the same method'() {
+        io.github.joke.percolate.spi.Subject wanted = Mock()
+        io.github.joke.percolate.spi.Subject other = Mock()
+        def another = method('other', type('T').type, param('a', type('A').type))
+        def directives = [
+                new MethodDirectives(new ResolvedMethod(another, type('T').type, [], []), [new Bind(['x'], [], other)], [:], [], []),
+                new MethodDirectives(
+                        new ResolvedMethod(mapping, type('T').type, [], []),
+                        [new Bind(['y'], [], other), new Bind(['x'], [], wanted)], [:], [], [])]
+
+        when:
+        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+
+        then:
+        1 * context.methodDirectives >> directives
+        0 * _
+
+        expect:
+        found.is(wanted)
     }
 }
