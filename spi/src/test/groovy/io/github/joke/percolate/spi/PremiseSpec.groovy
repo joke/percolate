@@ -54,4 +54,14 @@ class PremiseSpec extends Specification {
             !scoped
         }
     }
+
+    def 'a deferred premise is the same premise, made in a lambda'() {
+        def premise = Premise.from(TypeUse.nonNull(Mock(TypeMirror)))
+
+        expect:
+        !premise.deferred
+        premise.deferred().deferred
+        premise.deferred().type == premise.type
+        premise.deferred().kind == premise.kind
+    }
 }

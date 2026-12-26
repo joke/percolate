@@ -48,37 +48,48 @@ public class Premise {
     /** The name of the ambient value for {@code NAMED}, or the text for {@code TEXT}. */
     String key;
 
+    /** Whether the code of the rule makes the value only later, in a lambda of its own. */
+    boolean deferred;
+
     public static Premise from(final TypeUse type) {
         return from("value", type);
     }
 
     public static Premise from(final String name, final TypeUse type) {
-        return new Premise(FROM, name, type, Optional.empty(), "");
+        return new Premise(FROM, name, type, Optional.empty(), "", false);
     }
 
     public static Premise source(final TypeUse type) {
-        return new Premise(SOURCE, "source", type, Optional.empty(), "");
+        return new Premise(SOURCE, "source", type, Optional.empty(), "", false);
     }
 
     public static Premise each(final TypeUse element, final TypeUse target) {
-        return new Premise(EACH, "element", target, Optional.of(element), "");
+        return new Premise(EACH, "element", target, Optional.of(element), "", false);
     }
 
     public static Premise present(final TypeUse content, final TypeUse target) {
-        return new Premise(PRESENT, "content", target, Optional.of(content), "");
+        return new Premise(PRESENT, "content", target, Optional.of(content), "", false);
     }
 
     public static Premise named(final String name, final TypeUse type, final String key) {
-        return new Premise(NAMED, name, type, Optional.empty(), key);
+        return new Premise(NAMED, name, type, Optional.empty(), key, false);
     }
 
     public static Premise member(final String name, final TypeUse type) {
-        return new Premise(MEMBER, name, type, Optional.empty(), "");
+        return new Premise(MEMBER, name, type, Optional.empty(), "", false);
     }
 
     /** A value of the type {@code target} that is made from {@code text}, a text of the type {@code string}. */
     public static Premise text(final String name, final TypeUse string, final TypeUse target, final String text) {
-        return new Premise(TEXT, name, target, Optional.of(string), text);
+        return new Premise(TEXT, name, target, Optional.of(string), text, false);
+    }
+
+    /**
+     * This premise for code that evaluates the value in a lambda. A method with a checked exception cannot give such a
+     * value.
+     */
+    public Premise deferred() {
+        return new Premise(kind, name, type, variable, key, true);
     }
 
     /** Whether the value is made under a lambda. */

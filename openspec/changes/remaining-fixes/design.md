@@ -52,6 +52,12 @@ A `Mono` that takes the value of a presence type of a third party reads it throu
 
 A copy is made with the diamond (`new ArrayList<>(list)`). As the result of a lambda, Java has no target type for it, and a `Stream<ArrayList<A>>` does not collect into a `List<List<A>>`. The generated code casts such a result to the declared type. No cast is necessary where the step only maps a value to a copy of itself (`Optional.ofNullable(list).map(copy).orElse(null)`); if that whole expression is the result of a lambda, the cast stands around it. Where an array is made from the stream, the cast is not necessary but is there: one rule for all lambdas.
 
+### D9. A method with a checked exception (defect A4)
+
+The generated method already copies the `throws` clause of the mapper method, so a call directly in its body compiles if the exception is declared there. A call in a lambda never compiles. A validation stage (`ValidateCheckedExceptionsStage`) walks the plan and refuses the other calls, so it concerns only the method that would be used; the search does not change, and no other method takes the place of the refused one. A strategy whose code makes a value in a lambda of its own says so with `Premise.deferred()`; the default text of `NullnessCrossing` is the only such case in the built-in strategies.
+
+Alternative: refuse each method with a checked exception. Rejected: it breaks mappers that compile today.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
@@ -93,3 +99,4 @@ A copy is made with the diamond (`new ArrayList<>(list)`). As the result of a la
 | `MonoContainerSpec`, another presence type | The value goes through `Optional.ofNullable` | announced (defect A3) |
 | `CopiedSourceSpec`, array of a generic type | The copy in the lambda has a cast | announced (defect A2) |
 | `MethodBodySpec`, `lambdaBody` | It gets the operand of the lambda | same meaning |
+| `MapperRunnerSpec`, invalid code | The row used a checked exception, which percolate refuses now; a compiler with a broken source gives the outcome | same meaning |

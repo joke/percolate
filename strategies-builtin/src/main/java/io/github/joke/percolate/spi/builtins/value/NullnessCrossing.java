@@ -111,7 +111,8 @@ public final class NullnessCrossing implements ExpansionStrategy {
             final ResolveCtx ctx) {
         final var string =
                 Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
-        final var text = text("fallback", nonNull(string.asType()), content, raw);
+        final var text =
+                text("fallback", nonNull(string.asType()), content, raw).deferred();
         return Stream.of(coalesceRule(
                 TIE_BREAK,
                 inputs -> filled(presence, inputs.byName(ARGUMENT), inputs.byName("fallback")),
@@ -248,7 +249,8 @@ public final class NullnessCrossing implements ExpansionStrategy {
             final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
         final var string =
                 Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
-        final var text = text("fallback", nonNull(string.asType()), target, raw);
+        // The code makes the fallback only if it needs it.
+        final var text = text("fallback", nonNull(string.asType()), target, raw).deferred();
         final var nullable = coalesceRule(
                 TIE_BREAK,
                 inputs -> CodeBlock.of(

@@ -1,6 +1,8 @@
 package io.github.joke.percolate.matrix
 
 import io.github.joke.percolate.test.MapperRunner
+import com.google.testing.compile.JavaFileObjects
+import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -32,12 +34,14 @@ class MapperRunnerSpec extends Specification {
         new MapperRunner().run([mapper('C map(List<A> a);'), A, C], 'map', TWO) == MapperRunner.REFUSED
     }
 
-    // Percolate calls a method that throws a checked exception, so javac rejects the call.
-    def 'generated code that javac rejects is invalid code'() {
-        def mapper = '@Mapper public interface TheMapper { String map(A a); default String text(A a) throws Exception { return ""; } }'
+    // A compiler that also gets a source that javac rejects: the error is not one of percolate.
+    def 'code that javac rejects is invalid code'() {
+        def mapper = '@Mapper public interface TheMapper { C map(A a); default C c(A a) { return new C(1); } }'
+        def broken = JavaFileObjects.forSourceString('m.Broken', 'package m; class Broken { int x = ""; }')
+        def runner = new MapperRunner({ sources -> PercolateCompiler.compileAll(sources + broken) })
 
         expect:
-        new MapperRunner().run([mapper, A], 'map', 'new A(1)') == MapperRunner.INVALID_CODE
+        runner.run([mapper, A, C], 'map', 'new A(1)') == MapperRunner.INVALID_CODE
     }
 
     // The class of the implementation exists already, so percolate cannot write it.
