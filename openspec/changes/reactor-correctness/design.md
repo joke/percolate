@@ -75,3 +75,7 @@ A `Mono` target can block when the mapper method is called, with `reactor-blocki
 Without `reactor-blocking`, each of them is refused. A strategy is myopic: the rule that blocks cannot see that a `Mono` wraps its result. The plan does not contain this case, so it is not changed. The page of the module states it.
 
 A `defaultValue` has no effect on a target that is a presence type, such as an `Optional` for an `Optional` or for a `Mono`, and no error. This is as before and applies to each presence type.
+
+## Result
+
+`./gradlew check --no-configuration-cache` passes. PIT: `reactor`, `reactor-blocking`, `spi` and `strategies-builtin` have 100 % line coverage, mutation coverage and test strength; `processor`, which this change does not touch, has 99 %, 95 % and 96 %.
