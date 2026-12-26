@@ -8,7 +8,10 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.TypeParameterElement
+import javax.lang.model.type.TypeKind
 
 /**
  * {@link DiscoverAbstractMethodsStage} glue, unit-tested mock-only: the stage reads the mapper type's members through
@@ -27,7 +30,9 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
     def 'apply reduces the type members to a shape of the filter-kept abstract methods'() {
         TypeElement mapperType = Mock()
-        def kept = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        ExecutableElement element = Mock()
+        TypeMirror returnType = Mock()
+        def kept = new ResolvedMethod(element, returnType, [], [])
         AbstractMethodDescriptor descriptor = Mock()
         MapperContext ctx = Mock()
 
@@ -36,10 +41,13 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
         then:
         1 * ctx.mapperType >> mapperType
+        1 * mapperType.typeParameters >> []
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
+        1 * element.typeParameters >> []
+        1 * returnType.kind >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -49,7 +57,9 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
     def 'run installs the discovered shape on the context'() {
         TypeElement mapperType = Mock()
-        def kept = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        ExecutableElement element = Mock()
+        TypeMirror returnType = Mock()
+        def kept = new ResolvedMethod(element, returnType, [], [])
         AbstractMethodDescriptor descriptor = Mock()
         def ctx = new MapperContext(mapperType)
 
@@ -57,10 +67,13 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        1 * mapperType.typeParameters >> []
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
+        1 * element.typeParameters >> []
+        1 * returnType.kind >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -88,5 +101,64 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
         expect:
         chosen == declared
+    }
+
+    def 'a mapper with type parameters has no method to implement'() {
+        TypeElement mapperType = Mock()
+        TypeParameterElement parameter = Mock()
+        MapperContext ctx = Mock()
+
+        when:
+        def shape = stage.apply(ctx)
+
+        then:
+        1 * ctx.mapperType >> mapperType
+        1 * mapperType.typeParameters >> [parameter]
+        1 * ctx.report({ Diagnostic diagnostic -> diagnostic.message.startsWith('a mapper cannot have type parameters') })
+        0 * _
+
+        expect:
+        shape.abstractMethods.empty
+    }
+
+    def 'a method with #parameters type parameters that returns #kind is supported: #supported'() {
+        ExecutableElement element = Mock()
+        TypeMirror returnType = Mock()
+
+        when:
+        def reason = stage.unsupported(new ResolvedMethod(element, returnType, [], []))
+
+        then:
+        1 * element.typeParameters >> (1..<parameters + 1).collect { Mock(TypeParameterElement) }
+        asked * returnType.kind >> kind
+        0 * _
+
+        expect:
+        reason.empty == supported
+
+        where:
+        parameters | kind              | asked | supported
+        0          | TypeKind.DECLARED | 1     | true
+        0          | TypeKind.VOID     | 1     | false
+        1          | TypeKind.DECLARED | 0     | false
+    }
+
+    def 'a method without support is reported and left out'() {
+        ExecutableElement element = Mock()
+        Name name = Mock()
+        MapperContext ctx = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
+
+        when:
+        def supported = stage.isSupported(ctx, method)
+
+        then:
+        1 * element.typeParameters >> [Mock(TypeParameterElement)]
+        1 * element.simpleName >> name
+        1 * name.toString() >> 'copy'
+        1 * ctx.report({ Diagnostic diagnostic -> diagnostic.message.startsWith("'copy': a mapper method cannot") })
+
+        expect:
+        !supported
     }
 }
