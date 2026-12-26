@@ -22,6 +22,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -91,15 +92,18 @@ final class MethodBody {
     }
 
     @VisibleForTesting
-    CodeBlock lambdaBody(final Expr result) {
+    CodeBlock lambdaBody(final Expr result, final Expr operand) {
         final var statements = statements(result);
         if (statements.isPresent()) {
             return block(statements.get());
         }
         final var declarations = declarations(result);
+        // A copy that stays the value itself, as in Optional.ofNullable(list).map(copy).orElse(null), needs no cast
+        // here. If it stands inside of a lambda itself, the whole value is cast there.
+        final var value = isCopyOf(operand, result) ? operand(result) : result(result);
         return declarations.isEmpty()
-                ? result(result)
-                : block(declarations.addStatement("return $L", result(result)).build());
+                ? value
+                : block(declarations.addStatement("return $L", value).build());
     }
 
     // A lambda body stands inside a statement, and JavaPoet does not nest statements: $] suspends the outer one and $[
@@ -127,7 +131,7 @@ final class MethodBody {
                 .filter(step -> step.getRule().getKind() == WRAP)
                 .map(this::wrapped)
                 .orElseGet(() -> inline(value));
-        return isOtherType(actualType(value), declared)
+        return isOtherType(actualType(value), declared) || isCopy(value, declared)
                 ? CodeBlock.of("($T) $L", typeNames.render(declared), expression)
                 : expression;
     }
@@ -153,6 +157,28 @@ final class MethodBody {
                         .map(call -> call.getMethod().getReturnType())
                         .or(() -> passedOn(step, type)))
                 .orElse(type);
+    }
+
+    // A copy of a container is made with the diamond. Without a target type, its type is the class of the copy, for
+    // example ArrayList for a List, and a container of such values is no container of the declared type. An array is
+    // copied as its own type. A step that maps a value to a copy of itself gives the type of that copy, too.
+    @VisibleForTesting
+    boolean isCopy(final Expr value, final TypeMirror declared) {
+        return value.getStep().filter(this::makesCopy).isPresent() && ctx.isDeclared(declared);
+    }
+
+    @VisibleForTesting
+    boolean makesCopy(final Step step) {
+        return step.getRule().getKind() == COPY
+                || step.getBody()
+                        .filter(body -> isCopyOf(step.getOperands().get(0), body.getResult()))
+                        .isPresent();
+    }
+
+    // Whether result is a copy of the value of operand, with the same Java type.
+    @VisibleForTesting
+    boolean isCopyOf(final Expr operand, final Expr result) {
+        return isCopy(result, typeOf(result)) && ctx.isSameType(typeOf(operand), typeOf(result));
     }
 
     @VisibleForTesting
@@ -207,7 +233,11 @@ final class MethodBody {
         final var operand = operand(step.getOperands().get(0));
         final var body = step.getBody().get();
         final var variable = locals.declareElement(body.getVariable());
-        return ((ScopeCodegen) step.getRule().getCodegen()).weave(operand, variable, lambdaBody(body.getResult()));
+        return ((ScopeCodegen) step.getRule().getCodegen())
+                .weave(
+                        operand,
+                        variable,
+                        lambdaBody(body.getResult(), step.getOperands().get(0)));
     }
 
     // Statements can only be a complete body. Where an expression is necessary, they become the body of a helper

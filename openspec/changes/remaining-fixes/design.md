@@ -48,6 +48,10 @@ A declared default was obeyed for a `null` source only, because `Optional` and `
 
 A `Mono` that takes the value of a presence type of a third party reads it through an `Optional` (defect A3): `Mono.justOrEmpty` unwraps an `Optional` argument, so an `Optional` content lost its wrapper.
 
+### D8. The static type of a copy (defect A2)
+
+A copy is made with the diamond (`new ArrayList<>(list)`). As the result of a lambda, Java has no target type for it, and a `Stream<ArrayList<A>>` does not collect into a `List<List<A>>`. The generated code casts such a result to the declared type. No cast is necessary where the step only maps a value to a copy of itself (`Optional.ofNullable(list).map(copy).orElse(null)`); if that whole expression is the result of a lambda, the cast stands around it. Where an array is made from the stream, the cast is not necessary but is there: one rule for all lambdas.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
@@ -87,3 +91,5 @@ A `Mono` that takes the value of a presence type of a third party reads it throu
 | `ResolveNamesStageSpec`, `ExpandStageSpec`, `BuildMethodBodiesSpec` | The constructors take a `StrategyGuard` | same meaning |
 | `NullnessCrossingSpec`, rules with a default | The strategy asks whether the target is a presence type | same meaning |
 | `MonoContainerSpec`, another presence type | The value goes through `Optional.ofNullable` | announced (defect A3) |
+| `CopiedSourceSpec`, array of a generic type | The copy in the lambda has a cast | announced (defect A2) |
+| `MethodBodySpec`, `lambdaBody` | It gets the operand of the lambda | same meaning |
