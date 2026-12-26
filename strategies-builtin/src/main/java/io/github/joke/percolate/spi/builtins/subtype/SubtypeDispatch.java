@@ -35,7 +35,6 @@ import static io.github.joke.percolate.spi.builtins.subtype.MapSubtypeDirectiveR
 import static io.github.joke.percolate.spi.builtins.subtype.MapSubtypeDirectiveReader.SUBTYPE_KEY;
 import static io.github.joke.percolate.spi.builtins.subtype.MapSubtypeDirectiveReader.TARGET;
 import static java.lang.String.join;
-import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -111,16 +110,31 @@ public final class SubtypeDispatch implements ExpansionStrategy {
         final var problems = Stream.of(unusable(sourceName, subtype, ctx), unusable(targetName, narrowed, ctx))
                 .flatMap(Optional::stream)
                 .collect(toList());
+        final var from = Optional.ofNullable(subtype).map(TypeElement::asType);
+        final var to = Optional.ofNullable(narrowed).map(TypeElement::asType);
         if (problems.isEmpty()) {
-            final var from = requireNonNull(subtype).asType();
-            final var to = requireNonNull(narrowed).asType();
-            problems.addAll(wrong(from, to, source, target, ctx));
-            declare(problems, new Declared(branch, from, declared(to, target, ctx)), found);
+            from.ifPresent(below ->
+                    to.ifPresent(result -> accept(branch, below, result, source, target, ctx, problems, found)));
         }
         if (!seen.add(sourceName)) {
             problems.add("@MapSubtype declares the source " + sourceName + " two times. Remove one of them");
         }
         problems.forEach(problem -> refusals.add(Refusal.of(branch.getSubject(), problem)));
+    }
+
+    // Both classes can be used. The branch is found if they also fit the types of the method.
+    @VisibleForTesting
+    void accept(
+            final DirectiveInput branch,
+            final TypeMirror subtype,
+            final TypeMirror narrowed,
+            final TypeUse source,
+            final TypeUse target,
+            final ResolveCtx ctx,
+            final List<String> problems,
+            final List<Declared> found) {
+        problems.addAll(wrong(subtype, narrowed, source, target, ctx));
+        declare(problems, new Declared(branch, subtype, declared(narrowed, target, ctx)), found);
     }
 
     // Why the two classes do not fit the types of the method.

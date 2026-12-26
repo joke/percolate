@@ -6,6 +6,7 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.SourceVersion
+import java.lang.reflect.InvocationTargetException
 
 @Tag('unit')
 class SwitchStylesSpec extends Specification {
@@ -88,5 +89,21 @@ class SwitchStylesSpec extends Specification {
 
         expect:
         style == SwitchStyle.AUTO
+    }
+
+    // Lombok gives the holder a private constructor that refuses instantiation.
+    def 'the holder refuses instantiation'() {
+        def constructor = SwitchStyles.declaredConstructors.first()
+        constructor.accessible = true
+
+        when:
+        constructor.newInstance()
+
+        then:
+        def error = thrown(InvocationTargetException)
+        0 * _
+
+        expect:
+        error.cause instanceof UnsupportedOperationException
     }
 }

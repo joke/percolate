@@ -75,16 +75,19 @@ class SubtypeRenderingSpec extends Specification {
         def other = body('b()')
 
         when:
-        spy.typeSwitch(context)
+        def code = spy.typeSwitch(context)
 
         then:
         1 * context.source() >> CodeBlock.of('pet')
         1 * context.branches() >> [branch]
         1 * context.otherwise() >> Optional.of(other)
-        1 * spy.arm({ CodeBlock label -> label.toString() == 'case p.Dog dog' }, branch.body) >> EMPTY
-        1 * spy.arm({ CodeBlock label -> label.toString() == 'default' }, other) >> EMPTY
+        1 * spy.arm({ CodeBlock label -> label.toString() == 'case p.Dog dog' }, branch.body) >> CodeBlock.of('dog;\n')
+        1 * spy.arm({ CodeBlock label -> label.toString() == 'default' }, other) >> CodeBlock.of('other;\n')
         1 * spy._
         0 * _
+
+        expect:
+        code.toString() == 'return switch (pet) {\n  dog;\n  other;\n};\n'
     }
 
     def 'an arm without local variables is one expression, else a block that yields'() {
