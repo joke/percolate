@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess;
 import io.github.joke.percolate.processor.internal.stages.expand.RevealingResolveCtx;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
@@ -10,7 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import javax.lang.model.element.Element;
-import lombok.RequiredArgsConstructor;
+import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Collectors.joining;
@@ -18,10 +17,8 @@ import static java.util.stream.Collectors.joining;
 // Why a name that is not found would exist if the generated code could use each member. It asks the strategies again
 // with the unusable members shown, so it needs no naming convention of its own, and it names the members without which
 // the strategies do not find the name.
-@RequiredArgsConstructor(onConstructor_ = @Inject)
+@NoArgsConstructor(onConstructor_ = @Inject)
 public class HiddenMembers {
-
-    private final MemberAccess access;
 
     @VisibleForTesting
     Optional<String> reason(final ResolveCtx ctx, final Predicate<ResolveCtx> finds) {
@@ -34,7 +31,7 @@ public class HiddenMembers {
             return Optional.empty();
         }
         return Optional.of(needed(revealing, finds, asked).stream()
-                        .map(access::reason)
+                        .map(revealing::reason)
                         .collect(joining(" and ")))
                 .filter(reason -> !reason.isEmpty());
     }

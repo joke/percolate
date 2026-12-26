@@ -2,12 +2,17 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
@@ -98,14 +103,49 @@ public class MemberAccess {
         return types.isSubtype(type, elements.getTypeElement(supertype).asType());
     }
 
-    // Why a member that is not usable is not.
-    public String reason(final Element member) {
+    // Whether code of the package from can write the type: each class that it names is accessible.
+    @VisibleForTesting
+    boolean isNameable(final TypeMirror type, final PackageElement from) {
+        if (type instanceof DeclaredType) {
+            return isNameableClass((DeclaredType) type, from);
+        }
+        if (type instanceof ArrayType) {
+            return isNameable(((ArrayType) type).getComponentType(), from);
+        }
+        return !(type instanceof WildcardType) || isNameableBound((WildcardType) type, from);
+    }
+
+    @VisibleForTesting
+    boolean isNameableClass(final DeclaredType type, final PackageElement from) {
+        return isAccessibleClass(type.asElement(), from)
+                && type.getTypeArguments().stream().allMatch(argument -> isNameable(argument, from));
+    }
+
+    @VisibleForTesting
+    boolean isNameableBound(final WildcardType type, final PackageElement from) {
+        return Stream.of(type.getExtendsBound(), type.getSuperBound())
+                .filter(Objects::nonNull)
+                .allMatch(bound -> isNameable(bound, from));
+    }
+
+    // Why a member that is not usable is not. A member that Java lets the generated class call, and that declares no
+    // checked exception, is left out for its types.
+    @VisibleForTesting
+    String reason(final Element member, final PackageElement from) {
         final var owner = ((TypeElement) requireNonNull(member.getEnclosingElement())).getQualifiedName();
         final var name = (member.getKind() == CONSTRUCTOR ? "the constructor " : "") + member + " of " + owner;
         final var thrown = checked(member);
         return thrown.isEmpty()
-                ? name + " is not accessible from the generated class"
+                ? name + inaccessibility(member, from) + " accessible from the generated class"
                 : name + " declares throws "
                         + thrown.stream().map(TypeMirror::toString).collect(joining(", "));
+    }
+
+    // A member that Java lets the generated class call is left out for its types.
+    @VisibleForTesting
+    String inaccessibility(final Element member, final PackageElement from) {
+        return isVisible(member, from) && isAccessibleClass(requireNonNull(member.getEnclosingElement()), from)
+                ? " has a type that is not"
+                : " is not";
     }
 }

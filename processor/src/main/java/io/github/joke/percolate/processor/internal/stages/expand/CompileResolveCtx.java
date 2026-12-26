@@ -26,6 +26,7 @@ import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.stream.Stream.concat;
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
 
 // The per-mapper ResolveCtx that the expansion hands to strategies. It is constructed once per mapper inside
@@ -119,13 +120,44 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public Stream<Member> members(final TypeUse type) {
         return classOf(type)
-                .map(element -> reader.members(type, element, member -> isGiven(member, element)))
-                .orElseGet(Stream::empty);
+                .map(element -> read(type, element))
+                .orElseGet(Stream::empty)
+                .filter(member -> isWritable(member) || isRevealed(member.getElement()));
+    }
+
+    @VisibleForTesting
+    Stream<Member> read(final TypeUse type, final TypeElement element) {
+        return reader.members(type, element, member -> isGiven(member, element));
+    }
+
+    // A member whose types the generated code cannot write is not usable: it would not compile where it declares a
+    // variable, a parameter or a lambda for the value.
+    @VisibleForTesting
+    boolean isWritable(final Member member) {
+        return concat(
+                        Stream.of(member.getType()),
+                        member.getParameters().stream().map(Member.Parameter::getType))
+                .allMatch(this::isNameable);
+    }
+
+    @VisibleForTesting
+    boolean isNameable(final TypeUse use) {
+        return access.isNameable(use.getType(), from);
+    }
+
+    @Override
+    public String reason(final Element member) {
+        return access.reason(member, from);
     }
 
     @Override
     public Stream<Member> everyMember(final TypeUse type) {
-        return classOf(type).map(element -> reader.everyMember(type, element)).orElseGet(Stream::empty);
+        return classOf(type).map(element -> readEvery(type, element)).orElseGet(Stream::empty);
+    }
+
+    @VisibleForTesting
+    Stream<Member> readEvery(final TypeUse type, final TypeElement element) {
+        return reader.everyMember(type, element);
     }
 
     // A type with a supertype that does not exist yet lacks its inherited members, without any error of its own. Such a

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.Member
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.CallableMethods
@@ -12,6 +13,8 @@ import spock.lang.Tag
 import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.Modifier
+import javax.lang.model.element.Name
+import javax.lang.model.element.NestingKind
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -21,6 +24,7 @@ import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
 import java.util.function.Consumer
 import java.util.function.Predicate
+import java.util.stream.Stream
 
 /**
  * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected javac utilities and callable methods
@@ -348,5 +352,118 @@ class CompileResolveCtxSpec extends Specification {
         !ctx.isRevealed(member)
         revealing.types().is(types)
         revealing.callableMethods().is(callableMethods)
+    }
+
+    def 'a member is writable if the generated class can write its type and those of its parameters: #refused'() {
+        def result = TypeUse.nonNull(Mock(TypeMirror))
+        def argument = TypeUse.nullable(Mock(TypeMirror))
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+        def member = new Member(
+                Member.Kind.METHOD, 'x', result, [new Member.Parameter('a', argument)], [], [] as Set, false, Mock(Element))
+
+        when:
+        def writable = spied.isWritable(member)
+
+        then:
+        _ * spied.isNameable(result) >> (refused != 'result')
+        _ * spied.isNameable(argument) >> (refused != 'parameter')
+        1 * spied._
+        0 * _
+
+        expect:
+        writable == (refused == 'nothing')
+
+        where:
+        refused << ['nothing', 'result', 'parameter']
+    }
+
+    def 'a type that names no class can be written, and the reason of a member is asked from the package of the mapper'() {
+        Element member = Mock()
+        TypeElement owner = Mock()
+        Name ownerName = [toString: { 'a.B' }] as Name
+
+        when:
+        def reason = ctx.reason(member)
+        def nameable = ctx.isNameable(TypeUse.nonNull(Mock(TypeMirror)))
+
+        then:
+        _ * member.enclosingElement >> owner
+        _ * member.modifiers >> ([Modifier.PRIVATE] as Set)
+        _ * member.kind >> ElementKind.FIELD
+        _ * owner.qualifiedName >> ownerName
+        0 * _
+
+        expect:
+        nameable
+        reason.endsWith('of a.B is not accessible from the generated class')
+    }
+
+    def 'the members are those read whose types can be written, or that are revealed: #writable, #shown'() {
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        TypeElement element = Mock()
+        Element declaration = Mock()
+        def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, declaration)
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+
+        when:
+        def found = spied.members(use).toList()
+
+        then:
+        1 * spied.classOf(use) >> Optional.of(element)
+        1 * spied.read(use, element) >> Stream.of(member)
+        1 * spied.isWritable(member) >> writable
+        (writable ? 0 : 1) * spied.isRevealed(declaration) >> shown
+        1 * spied._
+        0 * _
+
+        expect:
+        found == (writable || shown ? [member] : [])
+
+        where:
+        writable | shown
+        true     | false
+        false    | true
+        false    | false
+    }
+
+    def 'every member is each one that is read'() {
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        TypeElement element = Mock()
+        def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, Mock(Element))
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], from, incomplete])
+
+        when:
+        def found = spied.everyMember(use).toList()
+
+        then:
+        1 * spied.classOf(use) >> Optional.of(element)
+        1 * spied.readEvery(use, element) >> Stream.of(member)
+        1 * spied._
+        0 * _
+
+        expect:
+        found == [member]
+    }
+
+    def 'a public top-level class can be created, and its public member used'() {
+        Element member = Mock()
+        TypeElement type = Mock()
+        PackageElement pkg = Mock()
+
+        when:
+        def creatable = ctx.isCreatable(type)
+        def usable = ctx.isUsable(member, type)
+
+        then:
+        _ * type.kind >> ElementKind.CLASS
+        _ * type.modifiers >> ([Modifier.PUBLIC] as Set)
+        _ * type.nestingKind >> NestingKind.TOP_LEVEL
+        _ * type.enclosingElement >> pkg
+        _ * member.modifiers >> ([Modifier.PUBLIC] as Set)
+        0 * _
+
+        expect:
+        creatable
+        usable
     }
 }

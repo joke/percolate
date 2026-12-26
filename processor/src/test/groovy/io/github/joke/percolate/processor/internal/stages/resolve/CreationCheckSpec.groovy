@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
@@ -16,6 +17,7 @@ import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.WildcardType
 
+import static io.github.joke.percolate.processor.test.Graphs.nullable
 import static io.github.joke.percolate.processor.test.Graphs.type
 
 /** A target with declared parts creates one object, and says why it cannot. */
@@ -113,5 +115,38 @@ class CreationCheckSpec extends Specification {
 
         expect:
         found
+    }
+
+    def 'a target that may be null, and one with a container that is no presence, stay as they are'() {
+        def list = nullable('List')
+        Sequence sequence = Mock()
+
+        when:
+        def peeled = check.peeled(list, ctx)
+
+        then:
+        1 * ctx.containerOf(type('List')) >> Optional.of(new ContainerView(sequence, type('T')))
+        0 * _
+
+        expect:
+        peeled.is(list)
+    }
+
+    def 'a shape that is refused, or none, is no hidden form'() {
+        ResolveCtx revealed = Mock()
+        def questions = []
+
+        when:
+        check.noForm(type('T'), ctx)
+        def found = [questions.first().test(revealed), questions.first().test(revealed)]
+
+        then:
+        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
+        1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
+        2 * shapes.of(type('T'), revealed) >>> [Optional.empty(), Optional.of(new Shapes.Form(null, Shape.refused(1, 'no')))]
+        0 * _
+
+        expect:
+        found == [false, false]
     }
 }

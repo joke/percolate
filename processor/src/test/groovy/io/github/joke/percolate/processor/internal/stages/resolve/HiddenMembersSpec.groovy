@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess
 import io.github.joke.percolate.processor.internal.stages.expand.RevealingResolveCtx
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -13,8 +12,7 @@ import java.util.function.Predicate
 @Tag('unit')
 class HiddenMembersSpec extends Specification {
 
-    MemberAccess access = Mock()
-    HiddenMembers hidden = new HiddenMembers(access)
+    HiddenMembers hidden = new HiddenMembers()
     RevealingResolveCtx ctx = Mock()
     Element getter = Mock()
     Element other = Mock()
@@ -40,14 +38,15 @@ class HiddenMembersSpec extends Specification {
 
     def 'the reason names each member without which the name is not found'() {
         Predicate shown = null
-        def context = [revealing: { Predicate accepted -> shown = accepted; Mock(ResolveCtx) }] as RevealingResolveCtx
+        def context = [
+                revealing: { Predicate accepted -> shown = accepted; Mock(ResolveCtx) },
+                reason   : { Element member -> member.is(getter) ? 'getX() is not accessible' : 'other' }] as RevealingResolveCtx
         def finds = { ResolveCtx it -> [getter, other].findAll { shown.test(it) }.contains(getter) } as Predicate
 
         when:
         def reason = hidden.reason(context, finds)
 
         then:
-        1 * access.reason(getter) >> 'getX() is not accessible'
         0 * _
 
         expect:
