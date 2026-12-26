@@ -10,16 +10,16 @@ This spec defines source-path-segment resolution: the `ExpansionStrategy` implem
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.GetterPathResolver` extending `Accessor` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`GetterPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type element of its parent:
+`GetterPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
-1. Give nothing when no member matches. The base class `Accessor` asks only for a parent that has a type element.
+1. Read the members of the parent with `ctx.members`, and give nothing when none matches.
 2. Probe for a JavaBean accessor method on the parent type, in this order:
    - `get<Segment>()` where `<Segment>` is the segment with its first character upper-cased (zero parameters, non-Object-class).
    - `is<Segment>()` where `<Segment>` is as above (zero parameters, return type is `boolean` / `java.lang.Boolean`, non-Object-class).
 3. If neither matches, give nothing.
-4. On match, return one `Step`: label `<methodName>()`, weight `Weights.STEP_GETTER`, result the accessor's return type with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<methodName>()`.
+4. On match, return one `Step`: label `<methodName>()`, weight `Weights.STEP_GETTER`, result the type that the member has for this use of the parent (see `member-access`), and codegen rendering `<parent>.<methodName>()`.
 
-`GetterPathResolver` SHALL ignore methods declared on `java.lang.Object`.
+`GetterPathResolver` SHALL ignore methods declared on `java.lang.Object`. It SHALL NOT read a static method.
 
 #### Scenario: GetterPathResolver matches a JavaBean getter
 - **WHEN** `GetterPathResolver` resolves the segment `lastName` against a `Person` candidate that has `String getLastName()`
@@ -52,12 +52,12 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.MethodPathResolver` extending `Accessor` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`MethodPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type element of its parent:
+`MethodPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
-1. Give nothing when no member matches. The base class `Accessor` asks only for a parent that has a type element.
-2. Probe for a zero-arg method named exactly the segment on the parent type, ignoring methods declared on `java.lang.Object`.
+1. Read the members of the parent with `ctx.members`, and give nothing when none matches.
+2. Probe for a zero-arg method that is not static and is named exactly the segment on the parent type, ignoring methods declared on `java.lang.Object`.
 3. If not matched, give nothing.
-4. On match, return one `Step`: label `<segment>()`, weight `Weights.STEP_METHOD`, result the method's return type with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<segment>()`.
+4. On match, return one `Step`: label `<segment>()`, weight `Weights.STEP_METHOD`, result the type that the member has for this use of the parent (see `member-access`), and codegen rendering `<parent>.<segment>()`.
 
 `MethodPathResolver` SHALL apply uniformly to any `DECLARED` parent type — records, plain classes, interfaces, abstract classes. It SHALL NOT gate on `ElementKind.RECORD`. Records continue to work because their canonical accessors fit the `no-arg method whose simple name equals segment` predicate.
 
@@ -91,12 +91,12 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.FieldPathResolver` extending `Accessor` and annotated `@AutoService(ExpansionStrategy.class)`.
 
-`FieldPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type element of its parent:
+`FieldPathResolver.accessor(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
-1. Give nothing when no member matches. The base class `Accessor` asks only for a parent that has a type element.
-2. Probe for a `VariableElement` on the parent type whose `simpleName` equals the segment, whose `ElementKind` is `FIELD`, and whose modifiers contain neither `PRIVATE` nor `STATIC`.
+1. Read the members of the parent with `ctx.members`, which gives only the members that the generated class can use, and give nothing when none matches.
+2. Probe for a field on the parent type whose name equals the segment and that is not static.
 3. If not matched, give nothing.
-4. On match, return one `Step`: label `.<segment>` (a leading-dot field-read label, e.g. `.value`), weight `Weights.STEP_FIELD`, result the field's type (`field.asType()`) with the nullness that `ctx.typeUse` reads at the accessor, and codegen rendering `<parent>.<segment>` (a field read with no parentheses).
+4. On match, return one `Step`: label `.<segment>` (a leading-dot field-read label, e.g. `.value`), weight `Weights.STEP_FIELD`, result the type that the field has for this use of the parent, and codegen rendering `<parent>.<segment>` (a field read with no parentheses).
 
 #### Scenario: FieldPathResolver matches a public field
 - **WHEN** `FieldPathResolver` resolves the segment `value` against a `Box` candidate that has `public String value`

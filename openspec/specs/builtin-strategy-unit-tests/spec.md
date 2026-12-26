@@ -38,7 +38,7 @@ The superseded per-operation container specs (`IterableUnwrapSpec`, `OptionalUnw
 
 ### Requirement: Builtin unit specs are mock-based over the ResolveCtx seam
 
-Every per-strategy **unit** spec directly under `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/` (excluding the `e2e/` subpackage) SHALL exercise its strategy against a **Spock-mocked** `io.github.joke.percolate.spi.ResolveCtx`, stubbing the seam questions the strategy asks (`isList`/`isSet`/`isOptional`/`isAssignable`/`isSameType`/`membersOf`/`superclassOf`/`callableMethods`/…) per scenario. No unit spec SHALL construct a `com.sun.source.util.JavacTask`, a `com.google.testing.compile.Compiler`, or any `Types`/`Elements` pair — there SHALL be **no javac** on the unit path. The former javac fixtures `TypeUniverse` and `PrivateTypeUniverse` are both deleted (see the `expansion-test-harness` capability); no unit spec SHALL reintroduce them or any equivalent shared type substrate.
+Every per-strategy **unit** spec directly under `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/` (excluding the `e2e/` subpackage) SHALL exercise its strategy against a **Spock-mocked** `io.github.joke.percolate.spi.ResolveCtx`, stubbing the seam questions the strategy asks (`isList`/`isSet`/`isOptional`/`isAssignable`/`isSameType`/`members`/`everyMember`/`callableMethods`/…) per scenario. No unit spec SHALL construct a `com.sun.source.util.JavacTask`, a `com.google.testing.compile.Compiler`, or any `Types`/`Elements` pair — there SHALL be **no javac** on the unit path. The former javac fixtures `TypeUniverse` and `PrivateTypeUniverse` are both deleted (see the `expansion-test-harness` capability); no unit spec SHALL reintroduce them or any equivalent shared type substrate.
 
 Every `javax.lang.model.type.TypeMirror` and `javax.lang.model.element.Element` a unit spec passes SHALL be an **opaque, never-stubbed token** (a bare `Mock()` or a distinct object identity): the spec SHALL NOT stub a `TypeMirror`/`Element` method to return type-internal behaviour, because the seam — not the mirror — answers every type question.
 
@@ -55,19 +55,6 @@ Every `javax.lang.model.type.TypeMirror` and `javax.lang.model.element.Element` 
 - **WHEN** a builtin unit spec passes a `TypeMirror` or `Element` to its strategy
 - **THEN** that value is a bare `Mock()` (or a distinct identity) with no stubbed `TypeMirror`/`Element` method
 - **AND** the type answers the strategy needs come from the mocked `ResolveCtx`, not from the mirror
-
-### Requirement: Builtin strategies with hidden logic are decomposed into individually testable units
-
-A built-in strategy that fuses a sub-algorithm or a matching decision behind a `private` member SHALL have that logic extracted into a package-private collaborator that is individually unit-testable over the mocked `ResolveCtx` seam. Specifically: `MethodCallBridge`'s subtype-distance walk SHALL be extracted to a `SubtypeDistance` collaborator whose surface is the seam (`isSameType`/`isAssignable`/`superclassOf`/`isDeclared`); `GetterPathResolver`'s getter / boolean-`is` matching predicates SHALL be extracted to an individually-testable form. Each extracted collaborator SHALL have its own `@Tag('unit')` mock-based spec. The extraction SHALL satisfy the `decompose-engine-stages` litmus (every method describable in one sentence without "and"; no `private` methods).
-
-#### Scenario: SubtypeDistance is a separate collaborator unit-tested mock-only
-- **WHEN** the `strategies-builtin` test tree is inspected
-- **THEN** a `SubtypeDistanceSpec` exists that drives `SubtypeDistance` against a mocked `ResolveCtx`, with no javac
-- **AND** `MethodCallBridge` no longer declares the `bfsDistance`/`subtypeDistance` private walk
-
-#### Scenario: A matching predicate is isolable
-- **WHEN** `GetterPathResolver`'s getter / boolean-`is` matching is unit-tested
-- **THEN** it is asserted through a mocked seam over an opaque member token, without a real type hierarchy
 
 ### Requirement: The builtin unit suite is mutation-tested under threaded pitest, sharing the uniform threshold
 
@@ -97,41 +84,30 @@ The strategy under test (`DirectAssign`, `WidenPrimitive`, `OptionalContainer`, 
 - **WHEN** any strategy spec invokes the strategy under test
 - **THEN** the invocation site reads `new <StrategyClass>().<method>(...)` or holds a reference produced by such a call — no `Spy()`, `Mock()`, or `Stub()` wrapping the strategy itself
 
-### Requirement: Pinning policy for current-behaviour findings
-
-Where a unit spec discovers behaviour that is unintentional or worth questioning but lies outside the scope of the current change to fix, the spec SHALL pin the current behaviour with a feature method whose name signals the pinning intent. Adjacent to the feature method's `then:` block, the spec SHALL place a single-line source comment of the form `// FOLLOW-UP: <one-line summary>` so that the audit trail is discoverable by the next maintainer reading the test.
-
-The `MethodCallBridge.subtypeDistance` finding — that `subtypeDistance` returns `0` for **both** same-type and non-assignable inputs — SHALL be carried forward unchanged, now pinned **mock-only** in `SubtypeDistanceSpec` (against a stubbed `ResolveCtx`) rather than driven through a real type hierarchy in `MethodCallBridgeSpec`. (Findings tied to the retired per-operation container strategies are not carried forward.)
-
-#### Scenario: The subtype-distance finding is pinned mock-only
-- **WHEN** `SubtypeDistanceSpec` is inspected
-- **THEN** at least one feature method demonstrates that the distance is `0` for both same-type and non-assignable inputs, stubbing those answers on a mocked `ResolveCtx`, and pins the resulting `weight` on the `Rule` built by `MethodCallBridge`
-- **AND** a `// FOLLOW-UP:` source comment appears within twenty lines of that feature method
-
 ### Requirement: Per-resolver scenario coverage
 
-Each `<ResolverClassSimpleName>Spec.groovy` SHALL cover, at minimum, the scenarios required by the corresponding `Requirement` in the `source-path-resolution` capability — specifically the resolver's positive-match scenarios and rejection scenarios. The spec SHALL exercise the resolver against a **mocked `ResolveCtx`** seam, stubbing the member-reflection questions (`membersOf`, `isMethod`, `isField`, `kind`, `qualifiedName`, …) over opaque member tokens; it SHALL use no javac, `TypeUniverse`, or `ResolveCtxBuilder`.
+Each `<ResolverClassSimpleName>Spec.groovy` SHALL cover, at minimum, the scenarios required by the corresponding `Requirement` in the `source-path-resolution` capability — specifically the resolver's positive-match scenarios and rejection scenarios. The spec SHALL exercise the resolver against a **mocked `ResolveCtx`** seam, stubbing the member-reflection questions (`members`, `kind`, `qualifiedName`, …) with plain `Member` values; it SHALL use no javac, `TypeUniverse`, or `ResolveCtxBuilder`.
 
-For `GetterPathResolverSpec`, scenarios SHALL include: a positive match on a JavaBean `getX()` accessor, a positive match on an `isX()` accessor with boolean return, rejection of parameterized overloads, rejection of methods inherited from `java.lang.Object`, and rejection of non-declared parent types. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_GETTER`.
+For `GetterPathResolverSpec`, scenarios SHALL include: a positive match on a JavaBean `getX()` accessor, a positive match on an `isX()` accessor with boolean return, and rejection of parameterized overloads. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_GETTER`.
 
-For `MethodPathResolverSpec`, scenarios SHALL include: a positive match on a canonical record component accessor, a positive match on a non-record fluent-style accessor, rejection of parameterized methods, rejection of methods inherited from `java.lang.Object`, and rejection of non-declared parent types. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_METHOD`. The spec SHALL NOT gate behaviour on `ElementKind.RECORD`.
+For `MethodPathResolverSpec`, scenarios SHALL include: a positive match on a canonical record component accessor, a positive match on a non-record fluent-style accessor, and rejection of parameterized methods. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_METHOD`. The spec SHALL NOT gate behaviour on `ElementKind.RECORD`.
 
-For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a public field, rejection of private fields, and rejection of static fields. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_FIELD`.
+For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a field and rejection of static fields. Which members the query gives (none that is private or of `java.lang.Object`, and none for a type that is not declared) is a matter of the query, and the compile tests of `member-access` SHALL cover it. The positive-match assertions SHALL pin `weight` equal to `Weights.STEP_FIELD`.
 
 #### Scenario: GetterPathResolverSpec covers JavaBean and boolean accessors
 - **WHEN** `GetterPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least five feature methods covering: `getX` match, `isX` match, parameterized-overload rejection, Object-method rejection, non-declared-parent rejection
+- **THEN** the spec contains feature methods covering: `getX` match, `isX` match, parameterized-overload rejection
 - **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_GETTER`
 - **AND** the resolver is driven against a mocked `ResolveCtx`, not a real type hierarchy
 
 #### Scenario: MethodPathResolverSpec covers record and non-record parents
 - **WHEN** `MethodPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least five feature methods covering: canonical record accessor match, non-record fluent method match, parameterized-method rejection, Object-method rejection, non-declared-parent rejection
+- **THEN** the spec contains feature methods covering: canonical record accessor match, non-record fluent method match, parameterized-method rejection
 - **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_METHOD`
 
 #### Scenario: FieldPathResolverSpec covers visibility and modifiers
 - **WHEN** `FieldPathResolverSpec.groovy` is inspected
-- **THEN** the spec contains at least three feature methods covering: public-field match, private-field rejection, static-field rejection
+- **THEN** the spec contains feature methods covering: field match and static-field rejection
 - **AND** the positive-match feature method asserts the returned `Read`'s `weight` equals `Weights.STEP_FIELD`
 
 ### Requirement: Conversion strategy unit spec presence and coverage
@@ -238,3 +214,19 @@ The unit spec of each form of construction SHALL cover a class with this form, e
 #### Scenario: Required properties
 - **WHEN** the spec for constructors asks for a class with one constructor and one additional setter
 - **THEN** it asserts that the parameters are required and that the property of the setter is optional
+
+### Requirement: The logic of a strategy is individually testable
+
+A built-in strategy that fuses a sub-algorithm or a matching decision into one method SHALL have that logic in methods, or in package-private collaborators, that are individually unit-testable over the mocked `ResolveCtx` seam, for example the name matching of the accessors. Each extracted collaborator SHALL have its own `@Tag('unit')` mock-based spec. No method of a strategy SHALL be `private`.
+
+#### Scenario: A matching predicate is isolable
+- **WHEN** the getter or boolean-`is` matching of `GetterPathResolver` is unit-tested
+- **THEN** it is asserted with `Member` values of the query, without a real type hierarchy
+
+### Requirement: Questionable behaviour is pinned with a follow-up comment
+
+Where a unit spec discovers behaviour that is unintentional or worth questioning but lies outside the scope of the current change to fix, the spec SHALL pin the current behaviour with a feature method whose name signals the pinning intent. Adjacent to the feature method's `then:` block, the spec SHALL place a single-line source comment of the form `// FOLLOW-UP: <one-line summary>` so that the audit trail is discoverable by the next maintainer reading the test.
+
+#### Scenario: A finding is pinned
+- **WHEN** a unit spec pins behaviour that is worth questioning
+- **THEN** a `// FOLLOW-UP:` source comment appears within twenty lines of that feature method

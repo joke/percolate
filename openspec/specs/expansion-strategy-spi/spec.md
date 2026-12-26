@@ -94,8 +94,10 @@ methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAss
 `isArray`/`isDeclared`/`typeArgument`/`declaredType`/`arrayType`/`boxed`/
 `unboxed`/`simpleName`/`qualifiedName`/…), higher-level container/type predicates (`isList`/`isSet`/
 `isOptional`/`isStream`/`isCollection`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
-and member reflection (`membersOf`/`isField`/`isMethod`/`isConstructor`/`isPrivate`/`isStatic`/
-`superclassOf`) are all counted. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
+and the two queries for members (`members`/`everyMember`, see `member-access`) are all counted. A strategy SHALL read
+the constructors, methods, fields and enum constants of a class only through these queries: each `Member` has the types
+of its use, the type variables that it declares itself, and the declaration that it holds serves only for the position of an
+error. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
 nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to the engine's goal table,
 `MapperStep`, or any other type from `processor.graph` or `processor.stages.*`. It SHALL NOT expose a
 feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.
@@ -127,6 +129,10 @@ opaque token without importing `Types`/`Elements`).
 - **WHEN** a strategy calls `ctx.isSameType(a, b)` or `ctx.typeArgument(t, 0)`
 - **THEN** the seam returns the answer (a `boolean` or another opaque token) without the caller
   needing to call `types()`/`elements()` itself
+
+#### Scenario: A member of a generic class
+- **WHEN** a strategy calls `ctx.members` for a `Box<String>` that declares `T getValue()`
+- **THEN** the member has the type `String`
 
 #### Scenario: types()/elements() remain only as the production-impl delegation seam
 - **WHEN** the `ResolveCtx` interface is inspected
