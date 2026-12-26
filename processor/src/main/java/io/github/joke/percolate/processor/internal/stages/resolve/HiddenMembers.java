@@ -29,7 +29,7 @@ public class HiddenMembers {
             return Optional.empty();
         }
         final var revealing = (RevealingResolveCtx) ctx;
-        final Set<Element> asked = new LinkedHashSet<>();
+        final var asked = new LinkedHashSet<Element>();
         if (!finds.test(revealing.revealing(member -> isShown(member, asked)))) {
             return Optional.empty();
         }
@@ -50,12 +50,19 @@ public class HiddenMembers {
     @VisibleForTesting
     List<Element> needed(final RevealingResolveCtx ctx, final Predicate<ResolveCtx> finds, final Set<Element> asked) {
         final var kept = new LinkedHashSet<>(asked);
-        asked.forEach(member -> {
-            kept.remove(member);
-            if (!finds.test(ctx.revealing(kept::contains))) {
-                kept.add(member);
-            }
-        });
+        asked.forEach(member -> drop(ctx, finds, kept, member));
         return List.copyOf(kept);
+    }
+
+    @VisibleForTesting
+    void drop(
+            final RevealingResolveCtx ctx,
+            final Predicate<ResolveCtx> finds,
+            final Set<Element> kept,
+            final Element member) {
+        kept.remove(member);
+        if (!finds.test(ctx.revealing(kept::contains))) {
+            kept.add(member);
+        }
     }
 }

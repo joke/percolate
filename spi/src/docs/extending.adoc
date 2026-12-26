@@ -355,10 +355,18 @@ Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
         Premise.source(sourceSequence), Premise.each(sourceElement, targetElement));
 ----
 
+=== Members of a class
+
+`ResolveCtx.members(TypeUse)` is the only way to read the members of a class. Each `Member` has its name, its types
+with the type arguments of the use, and its modifiers. It holds the declaration only for the position of an error.
+Do not read a type from it: the declared type has the type variables. The query gives only what the generated class can
+use, so a strategy checks no visibility.
+
 === An accessor
 
-A subclass of `Accessor` does not change: `accessor(parent, segment, ctx)` still returns a `Step`. A strategy that
-implemented the descent itself replaces `descend` by `reads`:
+A subclass of `Accessor` implements `accessor(parent, segment, ctx)`, which gets the `TypeUse` of the parent and
+returns a `Step` with the `TypeUse` of the value. A strategy that implemented the descent itself replaces `descend`
+by `reads`:
 
 [source,java]
 ----

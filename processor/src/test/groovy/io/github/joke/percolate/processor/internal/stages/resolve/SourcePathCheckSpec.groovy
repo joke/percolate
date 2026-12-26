@@ -83,7 +83,7 @@ class SourcePathCheckSpec extends Specification {
         then:
         1 * reads.isSequence(parent, ctx) >> false
         1 * reads.reads(parent, 'nmae', ctx) >> Stream.empty()
-        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
+        1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         1 * reads.properties(parent, ctx) >> ['name']
         1 * ctx.simpleName(parent.type) >> 'Person'
         1 * suggestions.properties('Person', ['name']) >> 'Person has name.'
@@ -142,7 +142,7 @@ class SourcePathCheckSpec extends Specification {
         def text = check.unknown(['person', 'name'], parent, 1, ctx)
 
         then:
-        1 * hidden.reason(ctx, { it != null }) >> Optional.of('getName() is not accessible')
+        1 * hidden.reason(ctx) { it != null } >> Optional.of('getName() is not accessible')
         0 * _
 
         expect:
@@ -159,7 +159,7 @@ class SourcePathCheckSpec extends Specification {
         def answer = questions.first().test(revealed)
 
         then:
-        1 * hidden.reason(ctx, { questions.add(it) }) >> Optional.of('hidden')
+        1 * hidden.reason(ctx) { questions.add(it) } >> Optional.of('hidden')
         1 * reads.reads(parent, 'name', revealed) >> Stream.of(found('String'))
         0 * _
 

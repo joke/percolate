@@ -135,7 +135,7 @@ class MemberMatrixSpec extends Specification {
     }
 
     def 'a #modifier method of the mapper beside a default method gives #expected'() {
-        def mapper = "@Mapper public interface TheMapper { @Map(target = \"x\", source = \"a.x\") T map(S a); " +
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") T map(S a); ' +
                 "default C c(A a) { return new C(\"default\"); } ${method} }"
 
         expect:

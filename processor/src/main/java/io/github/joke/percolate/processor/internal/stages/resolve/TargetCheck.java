@@ -2,8 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess;
-import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
@@ -18,25 +16,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.WildcardType;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static java.lang.Character.toUpperCase;
 import static java.lang.String.join;
-import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
-import static javax.lang.model.element.ElementKind.CLASS;
-import static javax.lang.model.element.ElementKind.INTERFACE;
-import static javax.lang.model.element.Modifier.ABSTRACT;
 
 // Resolves the declared parts of a target against the shape of its class: each name must exist, no declaration can
 // contradict a different one, and each property needs a supply. The result is the tree with the names of the shape.
@@ -48,10 +39,9 @@ public class TargetCheck {
     private final Shapes shapes;
     private final SourceReads reads;
     private final Suggestions suggestions;
-    private final SourcePathCheck sourcePaths;
-    private final Overloads overloads;
+    private final CreationCheck creation;
+    private final PropertyTypes propertyTypes;
     private final HiddenMembers hidden;
-    private final MemberAccess access;
 
     // The tree of binding for a target of the type. Each violation is added to the errors of the scope.
     @VisibleForTesting
@@ -63,16 +53,7 @@ public class TargetCheck {
             scope.report(path, contradiction(binding, path));
             return binding;
         }
-        return built(scope, binding, peeled(type, scope.getCtx()), path);
-    }
-
-    // An Optional or a Mono around the object is not the object: its parts are those of the value.
-    @VisibleForTesting
-    TypeUse peeled(final TypeUse type, final ResolveCtx ctx) {
-        return ctx.containerOf(type.withNullness(NON_NULL))
-                .filter(ContainerView::isPresence)
-                .map(view -> peeled(view.element(), ctx))
-                .orElse(type);
+        return built(scope, binding, creation.peeled(type, scope.getCtx()), path);
     }
 
     @VisibleForTesting
@@ -100,9 +81,9 @@ public class TargetCheck {
             return binding;
         }
         final var form = shapes.of(type, ctx).map(Shapes.Form::getShape);
-        final var refusal = wildcard(type).or(() -> form.map(Shape::getRefusal)
-                .orElseGet(() -> Optional.of(
-                        noForm(type, ctx) + ". Add a method of your own that creates it, and remove '" + first + "'")));
+        final var refusal = creation.wildcard(type).or(() -> form.map(Shape::getRefusal)
+                .orElseGet(() -> Optional.of(creation.noForm(type, ctx)
+                        + ". Add a method of your own that creates it, and remove '" + first + "'")));
         if (refusal.isPresent()) {
             scope.report(path, "percolate cannot create " + type.text() + ": " + refusal.orElseThrow());
             return binding;
@@ -113,41 +94,6 @@ public class TargetCheck {
                 new Built(
                         type, ctx.simpleName(type.getType()), form.orElseThrow().getProperties()),
                 path);
-    }
-
-    // No object has a wildcard as its type argument.
-    @VisibleForTesting
-    Optional<String> wildcard(final TypeUse type) {
-        return type.getArguments().stream()
-                .filter(argument -> argument.getType() instanceof WildcardType)
-                .map(argument -> "a type with a wildcard cannot be created. Write a type argument instead")
-                .findFirst();
-    }
-
-    // Why no strategy knows how the type is built.
-    @VisibleForTesting
-    String noForm(final TypeUse type, final ResolveCtx ctx) {
-        return ctx.asTypeElement(type.getType())
-                .flatMap(this::uncreatable)
-                .or(() -> hidden.reason(ctx, shown -> shapes.of(type, shown)
-                        .filter(form -> form.getShape().getRefusal().isEmpty())
-                        .isPresent()))
-                .orElse("it has no builder, it is no record, and it has no accessible constructor");
-    }
-
-    // Why no constructor of the class can be called, if it is the class itself that prevents it.
-    @VisibleForTesting
-    Optional<String> uncreatable(final TypeElement element) {
-        if (element.getKind() == INTERFACE) {
-            return Optional.of("it is an interface without a builder");
-        }
-        if (element.getKind() == CLASS && element.getModifiers().contains(ABSTRACT)) {
-            return Optional.of("it is an abstract class without a builder");
-        }
-        return access.isInner(element)
-                ? Optional.of("it is an inner class, so it needs an instance of "
-                        + requireNonNull(element.getEnclosingElement()).getSimpleName())
-                : Optional.empty();
     }
 
     @VisibleForTesting
@@ -190,58 +136,25 @@ public class TargetCheck {
         }
         match(name, built.getProperties())
                 .ifPresentOrElse(
-                        property -> {
-                            final var type = typeOf(scope, property, member, below);
-                            if (!property.getOverloads().isEmpty()) {
-                                selected.put(property.getName(), type);
-                            }
-                            add(scope, members, property, check(scope, member, type, below), path);
-                        },
+                        property -> supply(scope, members, selected, property, member, path),
                         () -> scope.report(below, unknown(scope, name, built, path)));
     }
 
-    // The type of the property that takes the supply of the member. A wrong source path is reported on its own, so it
-    // selects nothing here.
+    // Checks the parts of the member against the type that the property takes for its supply.
     @VisibleForTesting
-    TypeUse typeOf(final Scope scope, final Property property, final Binding member, final List<String> path) {
-        if (property.getOverloads().isEmpty()) {
-            return property.getType();
+    void supply(
+            final Scope scope,
+            final Map<String, Binding> members,
+            final Map<String, TypeUse> selected,
+            final Property property,
+            final Binding member,
+            final List<String> path) {
+        final var below = concat(path.stream(), Stream.of(property.getName())).collect(toUnmodifiableList());
+        final var type = propertyTypes.typeOf(scope, property, member, below);
+        if (!property.getOverloads().isEmpty()) {
+            selected.put(property.getName(), type);
         }
-        final var ctx = scope.getCtx();
-        final var candidates = property.types();
-        final var sources = sourcePaths.types(member.getSourcePath(), scope.getInputs(), ctx).stream()
-                .map(source -> peeled(source, ctx))
-                .collect(toUnmodifiableList());
-        if (!member.getSourcePath().isEmpty() && sources.isEmpty()) {
-            return property.getType();
-        }
-        final var left =
-                sources.isEmpty() ? unsourced(member, candidates, ctx) : overloads.select(candidates, sources, ctx);
-        if (left.size() != 1) {
-            scope.report(path, undecided(path, candidates, sources));
-        }
-        return left.stream().findFirst().orElse(property.getType());
-    }
-
-    // Without a source, only a target with declared parts tells the types apart: it can only be one that has a form.
-    @VisibleForTesting
-    List<TypeUse> unsourced(final Binding member, final List<TypeUse> candidates, final ResolveCtx ctx) {
-        return member.isBuilt()
-                ? candidates.stream()
-                        .filter(candidate -> shapes.of(candidate, ctx).isPresent())
-                        .collect(toUnmodifiableList())
-                : candidates;
-    }
-
-    @VisibleForTesting
-    String undecided(final List<String> path, final List<TypeUse> candidates, final List<TypeUse> sources) {
-        final var from = sources.isEmpty()
-                ? "nothing tells which one is meant"
-                : "the source type " + sources.get(0).text() + " does not select one of them";
-        return TARGET + join(".", path) + "' accepts "
-                + candidates.stream().map(TypeUse::text).sorted().collect(joining(" and "))
-                + ", and " + from + ". Add a method of your own that gives one of these types, or one that creates "
-                + "the object";
+        add(scope, members, property, check(scope, member, type, below), path);
     }
 
     // Two names that stand for one property are one target.

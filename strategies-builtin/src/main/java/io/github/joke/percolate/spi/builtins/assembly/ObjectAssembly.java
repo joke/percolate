@@ -26,7 +26,6 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.accepting;
 import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
 import static java.lang.String.join;
-import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -87,8 +86,7 @@ class ObjectAssembly {
     // The setter that accepts the type of the property.
     @VisibleForTesting
     String setterName(final Property property) {
-        return accepting(requireNonNull(setters.get(property.getName())), property.getType())
-                .getName();
+        return accepting(setters, property).getName();
     }
 
     @VisibleForTesting

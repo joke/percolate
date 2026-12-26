@@ -1,23 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.Subject
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ElementKind
-import javax.lang.model.element.Modifier
-import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
-import javax.lang.model.type.TypeMirror
-import javax.lang.model.type.WildcardType
 
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.inputs
@@ -31,11 +21,10 @@ class TargetCheckSpec extends Specification {
     Shapes shapes = Mock()
     SourceReads reads = Mock()
     Suggestions suggestions = new Suggestions()
-    SourcePathCheck sourcePaths = Mock()
-    Overloads overloads = Mock()
+    CreationCheck creation = Mock()
+    PropertyTypes propertyTypes = Mock()
     HiddenMembers hidden = Mock()
-    MemberAccess access = Mock()
-    TargetCheck check = new TargetCheck(shapes, reads, suggestions, sourcePaths, overloads, hidden, access)
+    TargetCheck check = new TargetCheck(shapes, reads, suggestions, creation, propertyTypes, hidden)
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -53,12 +42,12 @@ class TargetCheckSpec extends Specification {
         new Shapes.Form(null, shape)
     }
 
-    TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
-        new TargetCheck.Scope(ctx, subjects, method, errors, rejected, inputs())
-    }
-
     static TargetCheck.Built target(final List<Property> properties) {
         new TargetCheck.Built(type('T'), 'T', properties)
+    }
+
+    TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
+        new TargetCheck.Scope(ctx, subjects, method, errors, rejected, inputs())
     }
 
     def 'a binding that declares no part is not checked'() {
@@ -92,22 +81,6 @@ class TargetCheckSpec extends Specification {
                 == "the target 'x.y' and its part 'x.y.a' are both declared. Remove one of them"
     }
 
-    def 'the parts of a presence target are those of its value'() {
-        def optional = type('Optional', type('T'))
-        Presence presence = Mock()
-
-        when:
-        def peeled = check.peeled(optional, ctx)
-
-        then:
-        1 * ctx.containerOf(optional) >> Optional.of(new ContainerView(presence, optional))
-        1 * ctx.containerOf(type('T')) >> Optional.empty()
-        0 * _
-
-        expect:
-        peeled == type('T')
-    }
-
     def 'a path cannot go into a sequence'() {
         def parts = binding(members: [a: binding(bound: true)])
         def target = scope()
@@ -135,16 +108,28 @@ class TargetCheckSpec extends Specification {
 
         then:
         2 * reads.isSequence(type('T'), ctx) >> false
+        2 * creation.wildcard(type('T')) >> Optional.empty()
         2 * shapes.of(type('T'), ctx) >>> [Optional.empty(), Optional.of(form(Shape.refused(1, 'because')))]
-        1 * ctx.asTypeElement({ it.toString() == 'T' }) >> Optional.empty()
-        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
+        1 * creation.noForm(type('T'), ctx) >> 'no way'
         0 * _
 
         expect:
         errors*.message == [
-                'percolate cannot create ' + type('T').text() + ': it has no builder, it is no record, and it has no'
-                        + " accessible constructor. Add a method of your own that creates it, and remove 'a'",
+                'percolate cannot create ' + type('T').text()
+                        + ": no way. Add a method of your own that creates it, and remove 'a'",
                 'percolate cannot create ' + type('T').text() + ': because']
+    }
+
+    def 'the parts of a built target are those inside its presence'() {
+        def parts = binding(members: [a: binding(bound: true)])
+
+        when:
+        check.check(scope(), parts, type('Optional'), [])
+
+        then:
+        1 * creation.peeled(type('Optional'), ctx) >> type('T')
+        1 * reads.isSequence(type('T'), ctx) >> true
+        0 * _
     }
 
     def 'the tree gets the names of the shape'() {
@@ -158,8 +143,10 @@ class TargetCheckSpec extends Specification {
 
         then:
         1 * reads.isSequence(target, ctx) >> false
+        1 * creation.wildcard(target) >> Optional.empty()
         1 * shapes.of(target, ctx) >> Optional.of(form(shape))
         1 * ctx.simpleName(target.type) >> 'T'
+        1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> type('String')
         0 * _
 
         expect:
@@ -180,7 +167,8 @@ class TargetCheckSpec extends Specification {
         check.member(scope(), members, [:], 'zip', part, named, ['in'])
 
         then:
-        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
+        2 * propertyTypes.typeOf({ it.method.is(method) }, optional('name'), part) { it.last() == 'name' } >> type('String')
+        1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         0 * _
 
         expect:
@@ -213,7 +201,7 @@ class TargetCheckSpec extends Specification {
                 check.unset(scope(), [] as Set, 'zip', named, [])]
 
         then:
-        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
+        1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         0 * _
 
         expect:
@@ -287,6 +275,7 @@ class TargetCheckSpec extends Specification {
         def result = check.properties(scope([:], true), parts, named, [])
 
         then:
+        1 * propertyTypes.typeOf({ it.rejected }, optional('name'), parts.members.name) { it == ['name'] } >> type('String')
         0 * _
 
         expect:
@@ -334,7 +323,7 @@ class TargetCheckSpec extends Specification {
         def result = check.properties(scope(), parts, named, [])
 
         then:
-        1 * hidden.reason(ctx, { it != null }) >> Optional.empty()
+        1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         0 * _
 
         expect:
@@ -345,150 +334,38 @@ class TargetCheckSpec extends Specification {
         errors[1].message.startsWith("nothing sets 'age' of T")
     }
 
-    def 'a target with a wildcard cannot be created'() {
-        def wildcard = [:] as WildcardType
-
-        expect:
-        check.wildcard(TypeUse.nonNull(Mock(TypeMirror), TypeUse.nonNull(wildcard))).get()
-                == 'a type with a wildcard cannot be created. Write a type argument instead'
-        check.wildcard(type('Box', type('T'))).empty
-    }
-
-    def 'a class that cannot be created names its own reason: #kind, abstract #modifiers, inner #inner'() {
-        TypeElement element = Mock()
-        TypeElement outer = Mock()
-
-        when:
-        def reason = check.uncreatable(element)
-
-        then:
-        _ * element.kind >> kind
-        _ * element.modifiers >> (modifiers as Set)
-        _ * access.isInner(element) >> inner
-        _ * element.enclosingElement >> outer
-        _ * outer.simpleName >> ([toString: { 'Outer' }] as Name)
-        0 * _
-
-        expect:
-        reason == Optional.ofNullable(expected)
-
-        where:
-        kind                  | modifiers           | inner | expected
-        ElementKind.INTERFACE | []                  | false | 'it is an interface without a builder'
-        ElementKind.CLASS     | [Modifier.ABSTRACT] | false | 'it is an abstract class without a builder'
-        ElementKind.CLASS     | []                  | true  | 'it is an inner class, so it needs an instance of Outer'
-        ElementKind.CLASS     | []                  | false | null
-    }
-
-    def 'a type without a form says which member hides it'() {
-        TypeElement element = Mock()
-
-        when:
-        def reason = check.noForm(type('T'), ctx)
-
-        then:
-        1 * ctx.asTypeElement({ it.toString() == 'T' }) >> Optional.of(element)
-        2 * element.kind >> ElementKind.CLASS
-        1 * element.modifiers >> ([] as Set)
-        1 * access.isInner(element) >> false
-        1 * hidden.reason(ctx, { it != null }) >> Optional.of('the constructor is not accessible')
-        0 * _
-
-        expect:
-        reason == 'the constructor is not accessible'
-    }
-
-    def 'the question for a hidden form or property asks the shapes of the revealed context'() {
+    def 'the question for a hidden property asks the shapes of the revealed context'() {
         ResolveCtx revealed = Mock()
-        def forms = []
-        def properties = []
-        def built = target([])
+        def questions = []
 
         when:
-        check.noForm(type('T'), ctx)
-        def formFound = forms.first().test(revealed)
-        check.unknown(scope(), 'name', built, [])
-        def propertyFound = properties.first().test(revealed)
+        check.unknown(scope(), 'name', target([]), [])
+        def found = questions.first().test(revealed)
 
         then:
-        1 * ctx.asTypeElement({ it.toString() == 'T' }) >> Optional.empty()
-        1 * hidden.reason(ctx, { forms.add(it) }) >> Optional.empty()
-        1 * hidden.reason(ctx, { properties.add(it) }) >> Optional.of('setName is not accessible')
-        2 * shapes.of(type('T'), revealed) >> Optional.of(form(Shape.of(1, [optional('name')]) { null }))
+        1 * hidden.reason(ctx) { questions.add(it) } >> Optional.of('setName is not accessible')
+        1 * shapes.of(type('T'), revealed) >> Optional.of(form(Shape.of(1, [optional('name')]) { null }))
         0 * _
 
         expect:
-        formFound
-        propertyFound
+        found
     }
 
-    def 'a property with one type takes it, without a look at the source'() {
-        expect:
-        check.typeOf(scope(), optional('a'), binding(path: ['x']), ['a']) == type('String')
-    }
-
-    def 'the type of an overloaded property is the one that the source selects'() {
+    def 'an overloaded property records the type that was selected'() {
         def property = optional('a').overloaded([type('int')])
-        def member = binding(path: ['x', 'y'])
+        def members = [:]
+        def selected = [:]
+        def part = binding(bound: true)
 
         when:
-        def selected = check.typeOf(scope(), property, member, ['a'])
+        check.supply(scope(), members, selected, property, part, [])
 
         then:
-        1 * sourcePaths.types(['x', 'y'], inputs(), ctx) >> [type('int')]
-        1 * ctx.containerOf(type('int')) >> Optional.empty()
-        1 * overloads.select([type('String'), type('int')], [type('int')], ctx) >> left
+        1 * propertyTypes.typeOf({ it.method.is(method) }, property, part) { it == ['a'] } >> type('int')
         0 * _
 
         expect:
-        selected == expected
-        errors.size() == failures
-
-        where:
-        left                          | expected       | failures
-        [type('int')]                 | type('int')    | 0
-        []                            | type('String') | 1
-        [type('String'), type('int')] | type('String') | 1
-    }
-
-    def 'a source path that does not exist selects nothing and is not reported here'() {
-        def property = optional('a').overloaded([type('int')])
-
-        when:
-        def selected = check.typeOf(scope(), property, binding(path: ['x']), ['a'])
-
-        then:
-        1 * sourcePaths.types(['x'], inputs(), ctx) >> []
-        0 * _
-
-        expect:
-        selected == type('String')
-        errors.empty
-    }
-
-    def 'without a source, declared parts select the types that have a form'() {
-        def built = binding(members: [b: binding()])
-
-        when:
-        def left = check.unsourced(built, [type('String'), type('T')], ctx)
-
-        then:
-        1 * shapes.of(type('String'), ctx) >> Optional.empty()
-        1 * shapes.of(type('T'), ctx) >> Optional.of(form(Shape.of(1, []) { null }))
-        0 * _
-
-        expect:
-        left == [type('T')]
-        check.unsourced(binding(), [type('String'), type('T')], ctx) == [type('String'), type('T')]
-    }
-
-    def 'a property that nothing tells apart names its types and the source'() {
-        def candidates = [type('b'), type('a')]
-
-        expect:
-        check.undecided(['x'], candidates, [type('c')]) == (
-                "the target 'x' accepts a and b, and the source type c does not select one of them. Add a method of"
-                + ' your own that gives one of these types, or one that creates the object')
-        check.undecided(['x'], candidates, []).contains('accepts a and b, and nothing tells which one is meant.')
+        members == [a: part]
+        selected == [a: type('int')]
     }
 }

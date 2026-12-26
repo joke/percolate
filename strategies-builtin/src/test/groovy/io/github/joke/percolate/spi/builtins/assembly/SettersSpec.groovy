@@ -25,12 +25,14 @@ class SettersSpec extends Specification {
         def overload = setter('setName', number)
         def again = setter('setName', string)
         def other = setter('configure', string)
+        def pair = TestMembers.method('setPair', target,
+                [TestMembers.parameter('left', string), TestMembers.parameter('right', string)])
 
         when:
         def found = Setters.of(target, ctx)
 
         then:
-        1 * ctx.members(target) >> Stream.of(first, overload, again, other)
+        1 * ctx.members(target) >> Stream.of(first, overload, again, other, pair)
         0 * _
 
         expect:
@@ -55,7 +57,7 @@ class SettersSpec extends Specification {
         def count = setter('setAge', number)
 
         expect:
-        Setters.accepting([text, count], number).is(count)
+        Setters.accepting([name: [text, count], other: [text]], Property.optional('name', number)).is(count)
     }
 
     def 'the property of #name with the prefix "#prefix" is #property'() {

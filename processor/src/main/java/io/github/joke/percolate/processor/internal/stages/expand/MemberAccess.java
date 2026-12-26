@@ -16,6 +16,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static javax.lang.model.element.ElementKind.CLASS;
+import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
 import static javax.lang.model.element.Modifier.ABSTRACT;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -61,10 +63,12 @@ public class MemberAccess {
     // Whether an instance of the class can be created with a constructor of it.
     @VisibleForTesting
     boolean isCreatable(final TypeElement type) {
-        final var kind = type.getKind();
-        return (kind == ElementKind.CLASS || RECORD_KIND.equals(kind.name()))
-                && !type.getModifiers().contains(ABSTRACT)
-                && !isInner(type);
+        return isClassOrRecord(type.getKind()) && !type.getModifiers().contains(ABSTRACT) && !isInner(type);
+    }
+
+    @VisibleForTesting
+    boolean isClassOrRecord(final ElementKind kind) {
+        return kind == CLASS || RECORD_KIND.equals(kind.name());
     }
 
     // A class that needs an instance of the class around it.
@@ -97,8 +101,7 @@ public class MemberAccess {
     // Why a member that is not usable is not.
     public String reason(final Element member) {
         final var owner = ((TypeElement) requireNonNull(member.getEnclosingElement())).getQualifiedName();
-        final var name =
-                (member.getKind() == ElementKind.CONSTRUCTOR ? "the constructor " : "") + member + " of " + owner;
+        final var name = (member.getKind() == CONSTRUCTOR ? "the constructor " : "") + member + " of " + owner;
         final var thrown = checked(member);
         return thrown.isEmpty()
                 ? name + " is not accessible from the generated class"

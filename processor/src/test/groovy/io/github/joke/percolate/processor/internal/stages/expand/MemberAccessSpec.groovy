@@ -63,7 +63,9 @@ class MemberAccessSpec extends Specification {
         (innerVisible ? 1 : 0) * inner.enclosingElement >> outer
         (innerVisible ? 1 : 0) * spied.isVisible(outer, from) >> outerVisible
         (innerVisible && outerVisible ? 1 : 0) * outer.enclosingElement >> pkg
-        _ * spied.isAccessibleClass({ it != null }, from) >> { callRealMethod() }
+        (innerVisible ? 1 : 0) * spied.isAccessibleClass(outer, from) >> { callRealMethod() }
+        (innerVisible && outerVisible ? 1 : 0) * spied.isAccessibleClass(pkg, from) >> { callRealMethod() }
+        1 * spied._
         0 * _
 
         expect:

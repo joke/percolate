@@ -82,7 +82,9 @@ include::example$setters/SetterMapper.java[tag=fluentsetter]
 include::example$setters/SetterMapperImpl.java[tag=toAccount,indent=0]
 ----
 
-A setter must also be non-private and take exactly one argument. The target itself must be a concrete class
+A setter must also be accessible from the package of the mapper, declare no checked exception and take exactly one
+argument. A property can have more than one setter, see xref:mapper-structure.adoc#_which_members_percolate_uses[Which
+members percolate uses]. The target itself must be a concrete class
 with a non-private no-argument constructor — an interface, an abstract class, or a bean whose only no-argument
 constructor is private cannot be assembled this way.
 

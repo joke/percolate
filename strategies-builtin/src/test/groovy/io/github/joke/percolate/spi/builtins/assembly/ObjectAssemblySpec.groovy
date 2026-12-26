@@ -81,7 +81,7 @@ class ObjectAssemblySpec extends Specification {
         def code = rule.codegen.render(inputs)
 
         then:
-        1 * inputs.member({ it.startsWith('setter:test.Order:') }) >> CodeBlock.of('assembleOrder')
+        1 * inputs.member { it.startsWith('setter:test.Order:') } >> CodeBlock.of('assembleOrder')
         1 * inputs.byName('id') >> CodeBlock.of('x')
         1 * inputs.byName('note') >> CodeBlock.of('y')
         0 * _
@@ -108,6 +108,7 @@ return result;
         assembly.setterName(Property.optional('age', number)) == 'setYears'
         assembly.setterName(Property.optional('age', text)) == 'setAge'
         assembly.key(Premise.member('age', text)) != assembly.key(Premise.member('age', number))
+        assembly.key(Premise.member('age', text)) == "age ${text}"
     }
 
     def 'a property without a setter is a defect'() {
@@ -115,7 +116,7 @@ return result;
         assembly([], [:]).setterName(Property.optional('x', text))
 
         then:
-        thrown(NullPointerException)
+        thrown(NoSuchElementException)
         0 * _
     }
 

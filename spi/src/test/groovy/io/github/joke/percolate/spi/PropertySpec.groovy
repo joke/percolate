@@ -23,6 +23,7 @@ class PropertySpec extends Specification {
         [required.name, required.type, required.mandatory, required.demanded] == ['id', type, true, true]
         [optional.name, optional.type, optional.mandatory, optional.demanded] == ['note', type, false, true]
         [extra.name, extra.type, extra.mandatory, extra.demanded] == ['tag', type, false, false]
+        [required, optional, extra]*.overloads == [[], [], []]
     }
 
     def 'a property can accept more types than its first one'() {
@@ -40,6 +41,9 @@ class PropertySpec extends Specification {
         property.overloads == [second]
         property.as(second).type.is(second)
         property.as(second).name == 'age'
+        property.as(second).overloads == []
+        property.as(second) == Property.optional('age', second)
+        property.as(second).hashCode() == Property.optional('age', second).hashCode()
         !property.as(second).mandatory
     }
 }

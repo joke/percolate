@@ -36,4 +36,22 @@ class MemberSpec extends Specification {
         [Modifier.PUBLIC]                  | false
         [Modifier.PUBLIC, Modifier.STATIC] | true
     }
+
+    def 'a member keeps what the query gave'() {
+        def type = TypeUse.nonNull(Mock(TypeMirror))
+        Element element = Mock()
+        def parameter = new Member.Parameter('value', type)
+        def member = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [] as Set, true, element)
+        def same = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [] as Set, true, element)
+
+        expect:
+        [member.kind, member.name, member.type] == [Member.Kind.METHOD, 'setName', type]
+        member.parameters*.name == ['value']
+        member.parameters*.type == [type]
+        member.modifiers.empty
+        member.inherited
+        member.element.is(element)
+        member == same
+        member.hashCode() == same.hashCode()
+    }
 }

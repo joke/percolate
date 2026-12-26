@@ -31,7 +31,7 @@ class HiddenMembersSpec extends Specification {
         def reason = hidden.reason(ctx, { false } as Predicate)
 
         then:
-        1 * ctx.revealing({ it != null }) >> shown
+        1 * ctx.revealing { it != null } >> shown
         0 * _
 
         expect:
@@ -61,7 +61,7 @@ class HiddenMembersSpec extends Specification {
         def reason = hidden.reason(ctx, { true } as Predicate)
 
         then:
-        1 * ctx.revealing({ it != null }) >> shown
+        1 * ctx.revealing { it != null } >> shown
         0 * _
 
         expect:

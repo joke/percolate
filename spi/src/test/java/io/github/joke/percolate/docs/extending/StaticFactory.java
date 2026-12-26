@@ -29,7 +29,7 @@ public final class StaticFactory implements ExpansionStrategy {
     public Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
         return ctx.asTypeElement(target.getType()).stream().flatMap(type -> ctx.members(target)
                 .filter(member -> member.isMethod() && member.isStatic())
-                .filter(member -> member.getName().equals("of"))
+                .filter(member -> "of".equals(member.getName()))
                 .map(factory -> shape(type, factory)));
     }
 
