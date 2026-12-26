@@ -7,9 +7,13 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
+import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,8 +28,11 @@ import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.join;
+import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toMap;
+import static javax.lang.model.element.Modifier.PRIVATE;
+import static javax.lang.model.element.Modifier.STATIC;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
 // if there is no other one. The error is transient, because a later round can add members.
@@ -81,9 +88,14 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var miss = unreachedGoals.closest(plan.getRoot(), root);
         final var reasons = reasons(plan.getRoot(), root, miss);
         if (reasons.isEmpty()) {
-            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), noConversion(plan, miss));
+            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), noConversion(plan, miss) + unusable(ctx, miss));
         }
-        reasons.forEach((text, refusal) -> report(ctx, plan, subjectOf(ctx, plan, miss, refusal), text));
+        // A fallback says only that a conversion is missing.
+        reasons.forEach((text, refusal) -> report(
+                ctx,
+                plan,
+                subjectOf(ctx, plan, miss, refusal),
+                refusal.isFallback() ? text + unusable(ctx, miss) : text));
     }
 
     // The place of the refusal, or else the one of the miss.
@@ -159,6 +171,37 @@ public final class RealisationDiagnosticsStage implements Stage {
         return "no conversion" + from + " to " + target + " for " + what(spot)
                 + sourceOf(plan.getBinding(), spot)
                 + ". Add a method such as '" + target + " convert(" + parameter + ")'";
+    }
+
+    // The method that would give the missing conversion, if the generated class could call it.
+    @VisibleForTesting
+    String unusable(final MapperContext ctx, final UnreachedGoals.Miss miss) {
+        final var goal = miss.getGoal().getGoal();
+        return goal.source()
+                .flatMap(source -> ctx.getUnusableMethods().stream()
+                        .filter(method -> converts(method, source, goal.target(), requireNonNull(ctx.getResolveCtx())))
+                        .findFirst())
+                .map(method -> ". The method '" + Signatures.of(method) + "' " + whyUnusable(method)
+                        + ", so percolate does not call it")
+                .orElse("");
+    }
+
+    @VisibleForTesting
+    boolean converts(
+            final ResolvedMethod method, final TypeUse source, final TypeUse target, final ResolveCtx resolveCtx) {
+        final var parameters = method.getParameterTypes();
+        return parameters.size() == 1
+                && resolveCtx.isAssignable(source.getType(), parameters.get(0))
+                && resolveCtx.isAssignable(method.getReturnType(), target.getType());
+    }
+
+    @VisibleForTesting
+    String whyUnusable(final ResolvedMethod method) {
+        final var modifiers = method.getMethod().getModifiers();
+        if (modifiers.contains(PRIVATE)) {
+            return "is private";
+        }
+        return modifiers.contains(STATIC) ? "is static" : "is not visible to the generated class";
     }
 
     @VisibleForTesting

@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.processor.model.UsedType;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -58,6 +59,9 @@ public final class MapperContext {
     private final ConcurrentMap<String, String> debugFiles = new ConcurrentSkipListMap<>();
 
     private @Nullable CallableMethods callableMethods;
+
+    // The methods that the generated class cannot call, for the reason of a missing conversion.
+    private List<ResolvedMethod> unusableMethods = List.of();
 
     // The usable types of the uses declaration, in declaration order.
     private List<UsedType> usedTypes = List.of();

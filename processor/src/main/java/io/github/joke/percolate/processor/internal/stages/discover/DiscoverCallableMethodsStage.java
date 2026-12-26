@@ -28,6 +28,8 @@ public final class DiscoverCallableMethodsStage implements Stage {
         concat(Stream.of(mapperType), ctx.getUsedTypes().stream().map(UsedType::getType))
                 .filter(type -> !completeTypes.hasAllSupertypes(type))
                 .forEach(type -> ctx.report(completeTypes.incomplete(type)));
-        ctx.setCallableMethods(filter.filter(indexer.index(mapperType, ctx.getUsedTypes())));
+        final var methods = indexer.index(mapperType, ctx.getUsedTypes());
+        ctx.setCallableMethods(filter.filter(methods));
+        ctx.setUnusableMethods(filter.unusable(methods));
     }
 }
