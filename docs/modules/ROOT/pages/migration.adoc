@@ -42,6 +42,10 @@ gives a subtype of the target
 | the method was called
 | the value itself is used. A method is called only if it returns exactly the target type
 
+| A `java.sql.Timestamp` for a `java.util.Date`
+| a new `Date` with the same milliseconds
+| the `Timestamp` itself, as it is a `Date`
+
 | A `null` or an empty `Optional` for a `@Nullable` container, such as `@Nullable Optional<B>` or `@Nullable Set<B>`
 | an empty container
 | `null`
@@ -439,9 +443,22 @@ and `setX(Long)`
 | most options ignored it
 | a compile error
 
-| A generic mapper, a generic or a `void` abstract method
+| A generic mapper
+| it compiled, with a raw type, if no method used the type variable, and else gave invalid code
+| a compile error. Declare a mapper without type parameters
+
+| A generic or a `void` abstract method
 | invalid code, or an unclear error
 | a compile error with the reason
+
+| A source path that names an `@Ambient("key")` parameter by its key, such as `source = "tenant"`
+| the key was the name of the parameter in a path
+| a compile error. Use the parameter name
+
+| A method that two supertypes declare with different percolate annotations, or with checked exceptions that
+neither declaration allows
+| one declaration had an effect, or the generated class did not compile
+| a compile error. Declare the method in the mapper
 
 | A conversion method with a checked exception that the generated code cannot throw
 | the generated class did not compile
