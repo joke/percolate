@@ -11,9 +11,8 @@ nothing. A bean assembly is several statements rather than one expression, so th
 class member the rule requests, and the rule itself still renders a single call. That keeps the assembly one
 n-ary `Rule` per target, carrying one `member` premise per declared child, which is what makes totality
 enforceable: an unsatisfied premise makes the plan partial, and partials dominate weight in the cost, so a
-declared mapping can never be silently optimised away. No setter-specific SPI type exists, and the ranked,
-priced preference the `builder-assembly` capability defines is what settles a target that admits more than one
-assembly form.
+declared mapping can never be silently optimised away. No setter-specific SPI type exists. The class of a target decides which
+form builds it: see the `target-construction` capability.
 
 ## Requirements
 

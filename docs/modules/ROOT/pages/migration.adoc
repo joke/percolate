@@ -315,6 +315,48 @@ because `@Nullable` has its effect. See
 xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations]
 for Gradle, for Maven and for the option that accepts the risk.
 
+=== The class decides how it is built
+
+Before 2.0.0, the `@Map` annotations selected the form of construction: one more `@Map` could change a builder into a
+constructor call, and with it the values of other properties. Now the class decides, see
+xref:target-construction.adoc[Building the target]. A class with a builder, such as a Lombok `@Builder` type, is built
+with its builder, also if it has a constructor for all properties. Thus a default of the builder can appear in a result
+where the constructor got a value before. Only a property that `@Unset` names gets such a default.
+
+The option `percolate.construction.preference` no longer exists, and the compiler warns that no processor recognises
+it. To use a different form, write a method on the mapper that creates the object.
+
+A class with more than one constructor with parameters and without a constructor without parameters is now an error,
+also if only one of them fits the declarations.
+
+=== Each property needs a supply
+
+A property without `@Map` is now an error for each class, also for a bean and for a builder. Before 2.0.0, percolate
+left it out without a message. Add a `@Map`, or keep the default of the class with `@Unset`:
+
+[source,java]
+----
+@Map(target = "name", source = "dto.name")
+@Unset("version")
+Person toPerson(PersonDto dto);
+----
+
+A method of a builder with one parameter is a property too, such as the `addTag` of a Lombok `@Singular` field, or the
+additional setters of a protobuf builder. Name each one that you do not set.
+
+=== Declarations without an effect are errors
+
+These declarations compiled before 2.0.0, or gave an unclear error:
+
+* a target together with a part of it;
+* a path that continues into a sequence;
+* a `@MapEnum` on a method whose source or target is not an enum, a `@MapEnum` that names a constant that does not
+  exist, and two `@MapEnum` for one source constant;
+* an option that no step of the mapping uses.
+
+All errors of a mapper appear in one compilation. Each error starts with the method and uses only the names and types
+that you wrote.
+
 === Renamed option
 
 `-Apercolate.nullable.annotations` is now `-Apercolate.nullness.annotations.nullable`. The old name has no effect, and
@@ -344,6 +386,8 @@ The strategy SPI is new. A strategy answers how the source of a goal becomes its
 written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the
 demand-based SPI] shows each type that changes, with examples. In addition:
 
+* `Goal.members()` no longer exists. A form of construction is a `Shape` now, and the strategy gives its properties
+  without regard to the declarations, see xref:extending.adoc#_a_form_of_construction[A form of construction].
 * `ExpansionStrategy.priority()` no longer exists. State a preference with the weight of the `Rule`. The order of the
   strategies has no effect on the generated code.
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number. A

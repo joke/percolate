@@ -59,9 +59,11 @@ A target path or a source path that continues after a sequence is an error. The 
 
 ### D5. Positions and rounds
 
-An error keeps the signature of the method and the index of the annotation, and not the element. After a repeated round, the position can be found again. An error for a name in an incomplete type can disappear in the next round, so it stays transient.
+A mapper that is deferred keeps only its name. When processing ends, the pipeline runs for it one more time, so each error gets the position of the declaration from live elements. An error for a name in an incomplete type can disappear in the next round, so it stays transient.
 
-If percolate reports the reason, the generic second error of the base processor ("was unable to process this interface") must not appear. If the library does not permit this, stop and ask.
+The first plan kept the signature of the method and the index of the annotation. It was rejected during the implementation: to find an annotation again, a class of the processor must read raw annotations, which the architecture rule `engine-reads-no-raw-annotation` forbids. A second run for a mapper that fails costs time only in a compilation that fails.
+
+If percolate reports the reason, the generic second error of the base processor ("was unable to process this interface") must not appear. `BasicAnnotationProcessor` reports it for each element that a step gives back. The step thus gives back nothing, and keeps and repeats its deferred mappers itself, with `SuperficialValidation` for completeness. No subclass or reflection is needed.
 
 ### D6. All errors at one time
 
@@ -72,3 +74,39 @@ An error in one method does not stop the check of a different method. A method w
 - [Mappers with many optional properties need long `@Unset` lists] → This is the intended information. `@MapAll` can reduce the other lines later.
 - [A Lombok builder is preferred to the constructor now, so defaults of the builder can appear in a result] → The migration page names this. Each property needs a supply, so only a property with `@Unset` can get such a default.
 - [An own form of construction needs the new question] → The page for authors shows a static factory as an example.
+
+## Corrections during the implementation
+
+The plan was written before `conversion-goals` and `structure-by-type`. These points are different in the code of today:
+
+- The search uses goals (`GoalKey`, `GoalSearch`) and the cases of `Structure`. The case "declared parts" is `DeclaredCase`.
+- The tree is `Binding`, built by `BindingTree`. The new stage `ResolveNamesStage` runs before the expansion. It resolves all names, checks each tree against the shape, and gives the trees to `ExpandStage`.
+- `@MapEnum` is checked by the strategy (unknown constants, a second override) and by the check for unused options (a method without an enum). The processor knows no enum.
+
+## Decisions during the implementation
+
+- D2: the SPI gets `ExpansionStrategy.shapes` and `properties`, `Shape` with a fixed order for each form, and `Property`. `Goal.members()` is removed: no strategy needs the declarations.
+- D4: `SourceReads` reads through a presence that can be read without blocking, so no strategy knows paths through an `Optional`.
+- Each error of a method starts with its signature. A refusal that has no conversion names the missing conversion for the element, not the self-call of the method.
+- A source that is not an enum gets no answer from the enum strategy (before: a refusal), because the refusal hid the true reason.
+- A misspelled target name stands for the property that it looks like, so one wrong name gives one error.
+- A nearly equal name is matched without the case of its first letter.
+- A generated signature in a text shows type annotations as the compiler prints them.
+- `Shape` has `rule(names)` and no getter for the function, so a refused form has no function that only throws.
+- The list of properties in an error leaves out `clone`, `hashCode` and `toString`, also if a class declares them again, as each Lombok `@Value` class does. A path can still read them.
+- The words "port", "scope", "graph", "producer", "plan" and "tgt" were searched in all string literals of the main sources. They occur only in the files of the debug graphs, which the option for debugging writes, and in the warning that such a file cannot be written.
+
+## Changed integration tests
+
+| Spec | Change | Class |
+|---|---|---|
+| `ConstructionMatrixSpec`, `DeclarationMatrixSpec` | the column `today` is removed, the targets are reached | announced |
+| `AuthorDiagnosticsSpec` | new: one compile test for each text | new |
+| `SameModuleLombokSpec` | new: a mapper of a Lombok class of the same compilation, in both orders of the processors | new |
+| `ReactorSelfCallSpec`, `NullableElementSpec`, `SelfCallSpec`, `ReturnValueSourceSpec` | the message names the missing conversion, also for elements | announced |
+| `NullContradictionSpec`, `ElementContradictionSpec`, `SelectionByCostSpec` | the signature before the message is removed in the comparison | same meaning |
+| `DeclaredSourceSpec`, `DeclaredDefaultSpec`, `FormatAgainstMethodSpec`, `AmbientDiagnosticsNegativeSpec` | new texts | same meaning |
+| `EnumConversionCoverageSpec` | a source that is not an enum gives "no conversion" | announced |
+| `RejectedRouteOptionSpec` | two constructors are an error now, so the spec uses a mapper method against a built-in conversion with `format` | announced |
+| `SetterOptionDocExampleSpec`, `ConstructionPreferenceDocExampleSpec` | the features of the removed option are deleted | announced |
+| docs examples `BuilderMapper`, `SetterMapper` | `@Unset` for the properties that keep the default | announced |

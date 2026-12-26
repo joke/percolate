@@ -1,0 +1,85 @@
+= Building the target
+:navtitle: Building the target
+
+The class of the target decides how percolate builds it. The `@Map` annotations of a method have no effect on this:
+one more `@Map` never changes the form.
+
+== The forms
+
+percolate takes the first form of this list that the class has:
+
+. a xref:builder-assembly.adoc[builder], in the order fluent, protobuf, side-located, with-style;
+. the canonical constructor of a record;
+. the only accessible constructor with parameters, and a setter for each other property;
+. a constructor without parameters, and xref:setter-assembly.adoc[setters].
+
+A class with more than one accessible constructor with parameters and none without is an error.
+
+[source,java]
+----
+include::example$construction/ConstructionMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapper.java[tag=record]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapperImpl.java[tag=toSummary,indent=0]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapper.java[tag=constructor]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapperImpl.java[tag=toTicket,indent=0]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapper.java[tag=bean]
+----
+
+[source,java]
+----
+include::example$construction/ConstructionMapperImpl.java[tag=toProfile,indent=0]
+----
+
+== Each property needs a supply
+
+A property of the form is a parameter of the constructor, a method of the builder or a setter. Each one needs a
+`@Map`, or `@Unset` names it. This is the same for each form. An error names all properties without a supply.
+
+`@Unset` states that the default of the class stays:
+
+[source,java]
+----
+@Unset("version")
+@Unset({"createdAt", "updatedAt"})
+@Unset("address.zip")
+----
+
+It is an error if a name does not exist, if a property has a `@Map` too, or if the class cannot be created without
+it. A parameter of a constructor cannot be left out.
+
+A conversion method of your own creates its result itself, so percolate checks nothing there.
+
+== A class that percolate cannot create
+
+Write a method on the mapper that creates the object, and give it the source of the target:
+
+[source,java]
+----
+include::example$construction/FactoryMapper.java[tag=mapper]
+----
+
+== Where to next
+
+* xref:map-annotation.adoc[The `@Map` annotation]
+* xref:nested-paths.adoc[Nested paths]
+* xref:migration.adoc[Migration]
