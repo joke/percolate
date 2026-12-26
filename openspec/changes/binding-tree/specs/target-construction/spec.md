@@ -32,7 +32,7 @@ If a class has no builder and no constructor without parameters, and has more th
 
 ### Requirement: Each property of a target has a supply
 
-Each property of the form of a target class SHALL have a binding or SHALL be named in `@Unset`. A property without both SHALL be an error, for each form of construction.
+Each property of the form of a target class that is no extra SHALL have a binding or SHALL be named in `@Unset`. A property without both SHALL be an error, for each form of construction.
 
 #### Scenario: A forgotten property of a bean
 - **WHEN** a bean has `setName` and `setVersion`, and the method declares only `name`
@@ -41,6 +41,38 @@ Each property of the form of a target class SHALL have a binding or SHALL be nam
 #### Scenario: More than one forgotten property
 - **WHEN** a method forgets three properties
 - **THEN** one error names all three
+
+### Requirement: A method of a builder can be no property
+
+A method of a builder with one parameter SHALL be an extra of the form, and not a property of the class, if the class has no field and no accessor of its name and the other methods of the builder cover the data of the class: each instance field and each abstract accessor has a method of its name. Names are compared without their case. A binding MAY name an extra, and completeness SHALL NOT demand it.
+
+#### Scenario: The method for one element of a Lombok @Singular field
+- **WHEN** a builder has `tags(Collection)` and `tag(String)`, the class has the field `tags`, and a method declares only `tags`
+- **THEN** the mapping compiles
+
+#### Scenario: A forgotten property of a class without getters
+- **WHEN** a builder has `tags` and `name` for the fields of a class without getters, and a method declares only `tags`
+- **THEN** the compilation fails, and the error names `name`
+
+#### Scenario: A method with a different name than its field
+- **WHEN** a builder has `name` and `zip`, the class has the fields `name` and `zipCode`, and a method declares only `name`
+- **THEN** the compilation fails, and the error names `zip`
+
+### Requirement: An inherited method of a builder is a property
+
+A method that a builder inherits and that returns its self type SHALL count as a method of the builder. A static factory of the target SHALL win over one that the target inherits.
+
+#### Scenario: A Lombok @SuperBuilder with a parent
+- **WHEN** a class and its parent have `@SuperBuilder`, and a method declares only the property of the class
+- **THEN** the compilation fails, and the error names the property of the parent
+
+### Requirement: A type is complete before its members count
+
+If a supertype of a type does not exist yet, percolate SHALL NOT generate a mapper that reads the members of the type, and SHALL try again in a later round.
+
+#### Scenario: A superclass of a different annotation processor
+- **WHEN** a target extends a class that an annotation processor generates, and a method does not declare an inherited property
+- **THEN** the compilation fails, and the error names the inherited property
 
 ### Requirement: An author can leave out a property
 

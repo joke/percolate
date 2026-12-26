@@ -10,6 +10,8 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -17,6 +19,9 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
+
+import static java.util.stream.Stream.concat;
+import static javax.lang.model.type.TypeKind.ERROR;
 
 // The per-mapper ResolveCtx that the expansion hands to strategies. It is constructed once per mapper inside
 // ExpandStage.run from the injected Types/Elements and the mapper's discovered CallableMethods, so there is no
@@ -35,6 +40,7 @@ final class CompileResolveCtx implements ResolveCtx {
     private final List<Container> elemContainers;
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
+    private final Consumer<TypeElement> incomplete;
 
     CompileResolveCtx(
             final Elements elemElements,
@@ -42,7 +48,8 @@ final class CompileResolveCtx implements ResolveCtx {
             final @Nullable CallableMethods elemCallableMethods,
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
-            final List<Container> containers) {
+            final List<Container> containers,
+            final Consumer<TypeElement> incomplete) {
         this.elemElements = elemElements;
         this.elemTypes = elemTypes;
         this.elemCallableMethods = elemCallableMethods;
@@ -51,6 +58,24 @@ final class CompileResolveCtx implements ResolveCtx {
         this.elemContainers = containers;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
+        this.incomplete = incomplete;
+    }
+
+    // A type with a supertype that does not exist yet lacks its inherited members, without any error of its own. Such a
+    // type is reported, so that a later round asks again.
+    @Override
+    public Stream<? extends Element> membersOf(final TypeElement parent) {
+        if (!hasAllSupertypes(parent)) {
+            incomplete.accept(parent);
+        }
+        return ResolveCtx.super.membersOf(parent);
+    }
+
+    @VisibleForTesting
+    boolean hasAllSupertypes(final TypeElement type) {
+        return concat(Stream.of(type.getSuperclass()), type.getInterfaces().stream())
+                .allMatch(supertype -> supertype.getKind() != ERROR
+                        && asTypeElement(supertype).map(this::hasAllSupertypes).orElse(true));
     }
 
     @Override

@@ -35,6 +35,8 @@ import static java.util.stream.Stream.concat;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class TargetCheck {
 
+    private static final String TARGET = "the target '";
+
     private final Shapes shapes;
     private final SourceReads reads;
     private final Suggestions suggestions;
@@ -68,7 +70,7 @@ public class TargetCheck {
                 .orElse("");
         return (path.isEmpty()
                         ? "the return value has a source or a constant, and its part '" + part + "' is declared too"
-                        : "the target '" + join(".", path) + "' and its part '" + join(".", path) + "." + part
+                        : TARGET + join(".", path) + "' and its part '" + join(".", path) + "." + part
                                 + "' are both declared")
                 + ". Remove one of them";
     }
@@ -98,7 +100,7 @@ public class TargetCheck {
 
     @VisibleForTesting
     String intoSequence(final TypeUse type, final String part) {
-        return "the target '" + part + "' is a property of one element of " + type.text()
+        return TARGET + part + "' is a property of one element of " + type.text()
                 + ", and a path cannot go into a sequence. Declare this @Map on a method that creates one element";
     }
 
@@ -178,15 +180,21 @@ public class TargetCheck {
 
     @VisibleForTesting
     String unknown(final String name, final List<Property> properties, final String type, final List<String> path) {
-        final var names = properties.stream().map(Property::getName).collect(toUnmodifiableList());
         final var prefix = path.isEmpty() ? "" : join(".", path) + ".";
         if (name.isEmpty()) {
-            return "the target '" + prefix + "' is not a path. A path is names with a dot between them";
+            return TARGET + prefix + "' is not a path. A path is names with a dot between them";
         }
-        final var text = "the target '" + prefix + name + "' does not exist: " + type + " has no property '" + name + "'.";
+        final var names = properties.stream().map(Property::getName).collect(toUnmodifiableList());
+        return TARGET + prefix + name + "' does not exist: " + type + " has no property '" + name + "'."
+                + existing(name, names, type, prefix);
+    }
+
+    // The properties that do exist and the one that the author probably meant, or nothing for a type without any.
+    @VisibleForTesting
+    String existing(final String name, final List<String> names, final String type, final String prefix) {
         return names.isEmpty()
-                ? text
-                : text + " " + suggestions.properties(type, names) + suggestions.proposal(prefix, name, names);
+                ? ""
+                : " " + suggestions.properties(type, names) + suggestions.proposal(prefix, name, names);
     }
 
     // The canonical name of an unset property, or empty if it cannot be left out.
@@ -296,8 +304,7 @@ public class TargetCheck {
         @VisibleForTesting
         boolean isInSequence(final List<String> target) {
             final var full = join(".", target);
-            return sequences.stream()
-                    .anyMatch(sequence -> sequence.isEmpty() || full.startsWith(sequence + "."));
+            return sequences.stream().anyMatch(sequence -> sequence.isEmpty() || full.startsWith(sequence + "."));
         }
 
         // The error stands at the first declaration at or below path, else at the method.

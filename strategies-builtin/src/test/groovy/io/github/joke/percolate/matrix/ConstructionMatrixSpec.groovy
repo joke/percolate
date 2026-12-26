@@ -45,6 +45,22 @@ class ConstructionMatrixSpec extends Specification {
                     "class Builder { ${FIELDS}public Builder a(String a) { this.a = a; return this; } " +
                     'public Builder b(String b) { this.b = b; return this; } public Face build() { ' +
                     'String text = a + "," + b; return new Face() { public String toString() { return text; } }; } } }',
+            // c is no field of Extra, and the other methods cover its fields.
+            "public class Extra { String a; String b; public static Builder builder() { return new Builder(); } ${TEXT}" +
+                    'public static class Builder { final Extra made = new Extra(); ' +
+                    'public Builder a(String a) { made.a = a; return this; } public Builder b(String b) { made.b = b; return this; } ' +
+                    'public Builder c(String c) { return this; } public Extra build() { return made; } } }',
+            // The method c is the only one that can set the field b.
+            "public class Renamed { String a; String b; public static Builder builder() { return new Builder(); } ${TEXT}" +
+                    'public static class Builder { final Renamed made = new Renamed(); ' +
+                    'public Builder a(String a) { made.a = a; return this; } public Builder c(String c) { made.b = c; return this; } ' +
+                    'public Renamed build() { return made; } } }',
+            'public class BaseBuilder<B extends BaseBuilder<B>> { String a = "-"; ' +
+                    '@SuppressWarnings("unchecked") public B a(String a) { this.a = a; return (B) this; } }',
+            "public class Inherited { String a; String b; public static Builder builder() { return new Builder(); } ${TEXT}" +
+                    'public static class Builder extends BaseBuilder<Builder> { String b; ' +
+                    'public Builder b(String b) { this.b = b; return this; } public Inherited build() { ' +
+                    'Inherited made = new Inherited(); made.a = a; made.b = b; return made; } } }',
     ]
 
     def 'all properties of #type give #expected'() {
@@ -108,6 +124,22 @@ class ConstructionMatrixSpec extends Specification {
         'Side'     | '1,-'
         'Lomboked' | '1,-'
         'Face'     | '1,-'
+    }
+
+    def 'a method of a builder that is no property of #type gives #expected'() {
+        expect:
+        run(type, '@Map(target = "a", source = "s.a") @Map(target = "b", source = "s.b")') == expected
+
+        where:
+        type        | expected
+        'Extra'     | '1,2'
+        'Renamed'   | REFUSED
+        'Inherited' | '1,2'
+    }
+
+    def 'an inherited method of a self-typed builder is a property'() {
+        expect:
+        run('Inherited', '@Map(target = "b", source = "s.b")') == REFUSED
     }
 
     private static String run(String type, String declarations) {

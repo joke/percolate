@@ -47,6 +47,56 @@ class SameModuleLombokSpec extends Specification {
         first << ['lombok', 'percolate']
     }
 
+    def 'the method of a @Singular field that adds one element is no property, with getters=#getters'() {
+        expect:
+        errorsOf(['tags'], "@lombok.Builder ${getters} public class Target { @lombok.Singular java.util.List<String> tags; }") == []
+
+        where:
+        getters << ['@lombok.Value', '']
+    }
+
+    def 'a forgotten property of a builder without getters is still an error'() {
+        expect:
+        errorsOf(['tags'], '@lombok.Builder public class Target { ' +
+                '@lombok.Singular java.util.List<String> tags; String name; }') == [
+                'map(test.Source): nothing sets \'name\' of Target. Add @Map(target = "name", ...), or keep the default of '
+                        + 'the class with @Unset("name")']
+    }
+
+    def 'an inherited property of a @SuperBuilder needs a supply too'() {
+        expect:
+        errorsOf(declared,
+                '@lombok.experimental.SuperBuilder public class Target extends Base { String name; }',
+                '@lombok.experimental.SuperBuilder public class Base { java.util.List<String> tags; }') == errors
+
+        where:
+        declared         | errors
+        ['name', 'tags'] | []
+        ['name']         | [
+                'map(test.Source): nothing sets \'tags\' of Target. Add @Map(target = "tags", ...), or keep the default of '
+                        + 'the class with @Unset("tags")']
+    }
+
+    private static List<String> errorsOf(final List<String> targets, final String... types) {
+        def maps = targets.collect { "@io.github.joke.percolate.Map(target = \"${it}\", source = \"source.${it}\")" }
+        def sources = [
+                JavaFileObjects.forSourceLines('test.Source',
+                        'package test;',
+                        '@lombok.Value public class Source { java.util.List<String> tags; String name; }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        *maps,
+                        '    Target map(Source source);',
+                        '}')]
+        types.each { type ->
+            def name = (type =~ /class (\w+)/)[0][1]
+            sources << JavaFileObjects.forSourceLines("test.${name}", 'package test;', type)
+        }
+        Compiler.javac().withProcessors(lombok(), new PercolateProcessor()).compile(sources).errors()*.getMessage(null)
+    }
+
     private static Compilation compile(final String first, final String source) {
         def lombok = lombok()
         def percolate = new PercolateProcessor()

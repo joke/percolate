@@ -341,8 +341,10 @@ left it out without a message. Add a `@Map`, or keep the default of the class wi
 Person toPerson(PersonDto dto);
 ----
 
-A method of a builder with one parameter is a property too, such as the `addTag` of a Lombok `@Singular` field, or the
-additional setters of a protobuf builder. Name each one that you do not set.
+A method of a builder with one parameter is a property too, such as the additional setters of a protobuf builder.
+Name each one that you do not set. A method that is no property of the class, such as the `tag` of a Lombok
+`@Singular` field `tags`, is not asked for, see
+xref:target-construction.adoc#_methods_of_a_builder_that_are_no_property[Methods of a builder that are no property].
 
 === Declarations without an effect are errors
 

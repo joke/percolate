@@ -18,6 +18,7 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
@@ -43,7 +44,7 @@ class BuilderAssemblySpec extends Specification {
         property == Optional.of('name')
     }
 
-    def 'a method that returns a different type is not a setter'() {
+    def 'a method that returns a different type, which is no self type, is not a setter'() {
         ExecutableElement method = Mock()
         TypeMirror result = Mock()
         TypeMirror erased = Mock()
@@ -59,11 +60,117 @@ class BuilderAssemblySpec extends Specification {
         1 * ctx.erasure(result) >> erased
         1 * ctx.erasure(builderType) >> builderErased
         1 * ctx.isAssignable(erased, builderErased) >> false
+        1 * builder.returnsSelfType(method, builderElement, ctx) >> false
         1 * builder._
         0 * _
 
         expect:
         !returns
+    }
+
+    def 'a type variable stands for the builder if the builder is one and it is bounded by the declaring class'() {
+        ExecutableElement method = Mock()
+        TypeElement declaring = Mock()
+        TypeMirror returned = Mock()
+        TypeMirror bound = Mock()
+        TypeMirror builderType = Mock()
+        TypeMirror builderErased = Mock()
+        TypeMirror declaringType = Mock()
+        TypeMirror declaringErased = Mock()
+
+        when:
+        def self = builder.returnsSelfType(method, builderElement, ctx)
+
+        then:
+        1 * method.returnType >> returned
+        1 * ctx.kind(returned) >> TypeKind.TYPEVAR
+        1 * ctx.erasure(returned) >> bound
+        1 * method.enclosingElement >> declaring
+        1 * builderElement.asType() >> builderType
+        1 * ctx.erasure(builderType) >> builderErased
+        1 * ctx.isAssignable(builderErased, bound) >> isBuilder
+        (isBuilder ? 1 : 0) * declaring.asType() >> declaringType
+        (isBuilder ? 1 : 0) * ctx.erasure(declaringType) >> declaringErased
+        (isBuilder ? 1 : 0) * ctx.isAssignable(bound, declaringErased) >> isBounded
+        1 * builder._
+        0 * _
+
+        expect:
+        self == expected
+
+        where:
+        isBuilder | isBounded | expected
+        true      | true      | true
+        true      | false     | false
+        false     | true      | false
+    }
+
+    def 'a return type that is no type variable is no self type'() {
+        ExecutableElement method = Mock()
+        TypeMirror returned = Mock()
+
+        when:
+        def self = builder.returnsSelfType(method, builderElement, ctx)
+
+        then:
+        1 * method.returnType >> returned
+        1 * ctx.kind(returned) >> TypeKind.DECLARED
+        1 * builder._
+        0 * _
+
+        expect:
+        !self
+    }
+
+    def 'a property that is extra is not demanded'() {
+        ExecutableElement setter = method('name')
+        def type = TypeUse.nonNull(Mock(TypeMirror))
+
+        SpyStatic(Setters)
+
+        when:
+        def property = builder.builderProperty('name', setter, extras as Set, ctx)
+
+        then:
+        1 * Setters.propertyOf('name', setter, ctx) >> Property.optional('name', type)
+        1 * builder._
+        0 * _
+
+        expect:
+        property == expected(type)
+
+        where:
+        extras   | expected
+        []       | { TypeUse it -> Property.optional('name', it) }
+        ['name'] | { TypeUse it -> Property.extra('name', it) }
+    }
+
+    def 'the factory of the target wins over one that it inherits'() {
+        TypeElement base = Mock()
+        ExecutableElement inherited = Mock()
+        ExecutableElement own = Mock()
+        TypeElement found = Mock()
+        TypeMirror result = Mock()
+
+        when:
+        def factory = builder.staticFactoryBuilder(targetElement, 'builder', ctx)
+
+        then:
+        1 * ctx.membersOf(targetElement) >> Stream.of(inherited, own)
+        1 * builder.noArgMethodNamed(inherited, 'builder', ctx) >> Optional.of(inherited)
+        1 * builder.noArgMethodNamed(own, 'builder', ctx) >> Optional.of(own)
+        1 * ctx.isStatic(inherited) >> true
+        1 * ctx.isStatic(own) >> true
+        _ * inherited.enclosingElement >> base
+        _ * own.enclosingElement >> targetElement
+        1 * own.returnType >> result
+        1 * ctx.asTypeElement(result) >> Optional.of(found)
+        1 * ctx.isPrivate(found) >> false
+        1 * builder._
+        0 * _
+
+        expect:
+        factory == Optional.of(found)
     }
 
     def 'the setter of a supplied name is the method of that name'() {
@@ -158,6 +265,8 @@ class BuilderAssemblySpec extends Specification {
         TypeMirror type = Mock()
         def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, { CodeBlock.of('x') }, [])
 
+        SpyStatic(ExtraMethods)
+
         when:
         def shape = builder.shapeWith(targetElement, builderElement, [setter], ctx).get()
         def built = shape.rule(['name'])
@@ -165,6 +274,8 @@ class BuilderAssemblySpec extends Specification {
         then:
         1 * builder.follows(['name']) >> true
         1 * builder.byProperty([setter]) >> [name: setter]
+        1 * ExtraMethods.of(targetElement, builderElement, ['name'] as Set, ctx) >> ([] as Set)
+        1 * builder.builderProperty('name', setter, [] as Set, ctx) >> { callRealMethod() }
         1 * builder.rank() >> 2
         1 * parameter.asType() >> type
         1 * ctx.typeUse(type, parameter) >> TypeUse.nonNull(type)
@@ -194,16 +305,24 @@ class BuilderAssemblySpec extends Specification {
         shape.empty
     }
 
-    def 'the setters are the methods with one argument that return the builder'() {
+    def 'the setters are the methods with one argument that return the builder, without the helpers of Lombok'() {
         Element member = Mock()
         ExecutableElement fluent = Mock()
         ExecutableElement other = Mock()
+        ExecutableElement helper = Mock()
 
         when:
         def setters = builder.setters(builderElement, ctx)
 
         then:
-        1 * ctx.membersOf(builderElement) >> Stream.of(fluent, other, member)
+        1 * ctx.membersOf(builderElement) >> Stream.of(fluent, other, helper, member)
+        1 * fluent.simpleName >> nameOf('name')
+        1 * other.simpleName >> nameOf('other')
+        1 * helper.simpleName >> nameOf('$fillValuesFrom')
+        1 * ctx.isMethod(helper) >> true
+        1 * ctx.isPrivate(helper) >> false
+        1 * ctx.isStatic(helper) >> false
+        1 * helper.parameters >> [Mock(VariableElement)]
         1 * ctx.isMethod(fluent) >> true
         1 * ctx.isPrivate(fluent) >> false
         1 * ctx.isStatic(fluent) >> false

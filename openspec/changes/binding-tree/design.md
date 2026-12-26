@@ -97,6 +97,15 @@ The plan was written before `conversion-goals` and `structure-by-type`. These po
 - The list of properties in an error leaves out `clone`, `hashCode` and `toString`, also if a class declares them again, as each Lombok `@Value` class does. A path can still read them.
 - The words "port", "scope", "graph", "producer", "plan" and "tgt" were searched in all string literals of the main sources. They occur only in the files of the debug graphs, which the option for debugging writes, and in the warning that such a file cannot be written.
 
+## Decisions of the verification
+
+- A method of a builder can be no property (`Property.extra`, `ExtraMethods`), decided by the author on 2026-12-26: `tag(String)` of a Lombok `@Singular` field is not demanded. The rule of the author is "the name corresponds to nothing on the class". It alone would silently drop a property whose method has a different name than its field (`zip` for `zipCode`, or the parameters of a `@Builder` constructor that computes one field). So it applies only if the other methods cover the data of the class: each instance field that is not transient, and each abstract accessor. The cost: a class with a field that the builder does not set, such as an initialized `final` field, still demands each method; the author names them in `@Unset`. The rule is safe in one direction only: it never hides a field.
+- A method of a builder that returns a type variable bounded by its declaring class returns the builder (`B extends Base<B>`). Without this, each inherited method of a generic base builder or of a `@SuperBuilder` parent was silently no property. The `builder()` of the target wins over the inherited one. Both are a small part of the members query of `accessible-members`. Methods with `$` in their name are helpers of Lombok.
+- An error of one method (an option without an effect) marks only this method. Before, it hid the missing conversions and the `@MapEnum` errors of the mapper.
+- The names are also checked for a method with a rejected declaration; only the missing supplies are left out, because the tree does not have each declaration.
+- A type with a supertype that does not exist yet has no inherited members and no error of its own. `CompileResolveCtx.membersOf` reports such a type with a transient error, so the mapper is deferred. Without this, a mapper was generated that silently left the inherited properties out. It happened for a Lombok `@SuperBuilder` with a parent in 13 of 30 compilations of the same sources, and for a superclass of a different processor.
+- A binding into an element of a sequence is reported one time: its source is not checked, because both belong to a method for one element.
+
 ## Changed integration tests
 
 | Spec | Change | Class |

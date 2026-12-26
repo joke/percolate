@@ -15,6 +15,7 @@ import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
+import java.util.function.Consumer
 
 /**
  * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected javac utilities and callable methods
@@ -28,9 +29,10 @@ class CompileResolveCtxSpec extends Specification {
     Types types = Mock()
     CallableMethods callableMethods = Mock()
     NullabilityResolver resolver = Mock()
+    Consumer<TypeElement> incomplete = Mock()
 
     @Subject
-    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [])
+    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], incomplete)
 
     def 'exposes the injected types, elements and callable methods unchanged'() {
         when:
@@ -49,7 +51,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'the containers are the injected ones'() {
         Container container = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container])
+        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], incomplete)
 
         when:
         def containers = with.containers()
@@ -62,7 +64,7 @@ class CompileResolveCtxSpec extends Specification {
     }
 
     def 'callable methods are absent when none were injected'() {
-        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [])
+        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], incomplete)
 
         when:
         def resolved = bare.callableMethods()
@@ -189,5 +191,59 @@ class CompileResolveCtxSpec extends Specification {
 
         expect:
         answer.get().is(use)
+    }
+
+    def 'the members of a type are all of them, and a type that lacks a supertype is reported'() {
+        TypeElement type = Mock()
+        Element member = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+
+        when:
+        def members = spied.membersOf(type).toList()
+
+        then:
+        1 * spied.hasAllSupertypes(type) >> complete
+        (complete ? 0 : 1) * incomplete.accept(type)
+        1 * spied.elements() >> elements
+        1 * elements.getAllMembers(type) >> [member]
+        1 * spied._
+        0 * _
+
+        expect:
+        members == [member]
+
+        where:
+        complete << [true, false]
+    }
+
+    def 'a type has all supertypes if none of them, at any depth, is missing'() {
+        TypeElement type = Mock()
+        TypeElement parent = Mock()
+        TypeMirror superclass = Mock()
+        TypeMirror contract = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+
+        when:
+        def complete = spied.hasAllSupertypes(type)
+
+        then:
+        1 * type.superclass >> superclass
+        1 * type.interfaces >> [contract]
+        1 * superclass.kind >> TypeKind.DECLARED
+        1 * spied.asTypeElement(superclass) >> Optional.of(parent)
+        1 * spied.hasAllSupertypes(parent) >> parentComplete
+        (parentComplete ? 1 : 0) * contract.kind >> contractKind
+        (parentComplete && contractKind != TypeKind.ERROR ? 1 : 0) * spied.asTypeElement(contract) >> Optional.empty()
+        1 * spied._
+        0 * _
+
+        expect:
+        complete == expected
+
+        where:
+        parentComplete | contractKind      | expected
+        true           | TypeKind.DECLARED | true
+        true           | TypeKind.ERROR    | false
+        false          | TypeKind.DECLARED | false
     }
 }

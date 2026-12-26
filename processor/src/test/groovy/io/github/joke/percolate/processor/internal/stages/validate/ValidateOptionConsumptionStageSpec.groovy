@@ -72,7 +72,7 @@ class ValidateOptionConsumptionStageSpec extends Specification {
         stage.report(context, plan(mapping, node()), 'a.b', [unused].stream())
 
         then:
-        1 * context.report(mapping, { it.message == "map(): 'format' has no effect on 'a.b'. Remove it" })
+        1 * context.report(mapping) { it.message == "map(): 'format' has no effect on 'a.b'. Remove it" }
         0 * _
     }
 
