@@ -35,7 +35,7 @@ include::example$conversion/CustomerMapperImpl.java[tag=toView,indent=0]
   (see xref:used-mappers.adoc#_which_method_wins[Which method wins]).
 * If more than one method accepts the source, the method with the more specific parameter wins
   (see <<_subtypes>>).
-* The method name and the order of the declarations have no effect.
+* Without `using`, the method name and the order of the declarations have no effect (see <<_using>>).
 
 A method with a checked exception compiles only where the generated code can throw it: directly in a method that
 declares the exception, not in a lambda, such as the one for each element of a list. Elsewhere percolate refuses the
@@ -102,12 +102,52 @@ same cost. Remove one of them, or add a method that does the whole conversion in
 
 To solve this, do one of these steps:
 
+* Name one of the methods for this binding, for example `using = "shortId"` (see <<_using>>).
 * Move one of the methods to a class that is not in `uses`.
 * Give one of the methods a different parameter or return type, for example a type `ShortId`.
 
 Nested containers can cause the same error, because the types do not contain the answer. A `Set<UUID>` can become a
 `List<List<String>>` with one list for each element, or with one list for all elements. Write a `default` method for
 the pair of types, and it wins.
+
+[#_using]
+== Name the method: `using`
+
+`@Map(using = "...")` names the conversion method of one binding. The target gets its value from a method with this
+name, whatever it costs. Use it to select one of two equal methods, to call a method for equal source and target types,
+or to convert a list with a method for the complete list:
+
+[source,java]
+----
+include::example$conversion/ProductMapper.java[tag=mapper]
+
+include::example$conversion/ProductMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
+----
+
+* Percolate can convert the source before the call and the result after the call. No other route goes around the
+  method. Other bindings are not affected.
+* Each method with the name that percolate can call is a candidate: methods of your mapper, inherited methods and
+  methods of used types. The method must have exactly one parameter without `@Ambient`. Of two methods with the same
+  parameter type, the method of your mapper wins, then the order of `uses`. Of several overloads, the exact parameter
+  type wins, then the most specific one that fits. If none is clearly best, the mapper does not compile.
+* A `defaultValue`, a `format` and a `zone` apply to the argument, before the call. Without `using`, a default applies
+  after the conversion.
+* If the source can be absent and the parameter does not accept `null`, an absent value gives an absent target without a
+  call, or an error if the target cannot be absent. A method with a `@Nullable` parameter is called also for `null`.
+* `using` names a method for the complete value, not for each element. To convert each element with a certain method,
+  write a method for the list.
+* A list method that you write for one binding is also selected automatically for other bindings with the same source
+  and target types. If these two types are equal, this does not happen, because percolate uses or copies the value.
+* A method can name itself for a part of its source, such as the next node of a list. With its complete source the call
+  never ends, and the mapper does not compile.
+
+`using` needs a `source`. It is an error together with `constant`, with an empty name, or for a target that also has
+nested targets.
 
 [TIP]
 ====

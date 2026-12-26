@@ -65,3 +65,55 @@ The binding tree resolves the name of the method before the search, as each othe
 - [A list method that is written for one binding is also selected automatically for other bindings with the same list types] → The manual states this. For equal types it cannot happen.
 - [A renamed method breaks the binding] → This is a compile error at the declaration.
 - [The place of the default differs with and without `using`] → The manual shows both.
+
+## Corrections after the earlier changes
+
+The plan was written before the changes `conversion-goals`, `structure-by-type`, `binding-tree`, `accessible-members`,
+`reactor-correctness` and `remaining-fixes`. These points differ from the plan.
+
+- D1: the engine divides the mapping in `GoalSearch`, not in the binding tree. The binding holds only the name. A rule
+  of the named method gets an argument goal (the binding without the name, with its default, format and zone) and, only
+  if the result is not already assignable to the target, a result goal. A result is thus not copied.
+- D2: `MethodCallBridge` offers the methods of `named(...)`, and `NamedCase` selects. The number of mapped parameters is
+  checked by the strategy, because the processor reads no annotation. The error is thus a refusal of the search and
+  not an error of the binding tree (this changes D7 for this one case).
+- D2: "two equal candidates" follows the automatic selection: the mapper wins over a used type, and `uses` in order.
+  Two candidates with unrelated, equally specific parameter types are an ambiguity. If no candidate accepts the source
+  directly, each one is offered, and more than one with a plan is an ambiguity independent of cost
+  (`ValidateAmbiguityStage`, with `CostSettler.reached`).
+- D3: an absent source goes to each candidate whose parameter can be absent (`@Nullable` or a presence type). Else the
+  case for a present value applies. With a default, the selection reads the source of the argument.
+- D5: only a call of the method itself with its complete source is refused. Two abstract methods with the same types can
+  name each other; each cycle is found by the check for cycles. The result goal keeps the caller, so a conversion of the
+  result cannot call the method on its complete parameter.
+- D7: the reader rejects `using` without a source, with a constant and empty. The nested target is rejected by the check
+  of the targets. The other texts come from `NamedMethodCheck` (unknown, unusable), the strategy (parameter count), and
+  `RealisationDiagnosticsStage` (types do not fit: the text names each method with its parameter and result type).
+
+## Further decisions
+
+- A goal with a name has no options, so no strategy checks a format or a default against the complete mapping.
+- The type of an overloaded setter is chosen from the result types of the named methods: those that take the source
+  directly, else all.
+- The ambiguity error proposes `using` only if the method names tell the routes apart and the target is not an element.
+- SPI additions beyond the proposal: `Goal.using()` (default method) and `DirectiveSink.using(...)` (abstract, so it
+  breaks an implementor of `DirectiveSink`). `CallableMethods.named(...)` is abstract, as planned.
+
+## Changes of behaviour that the proposal does not name
+
+- The text of the ambiguity error for two equal routes can now contain "name one of the methods with using in @Map".
+- An implementor of `DirectiveSink` must add `using(...)`.
+
+## Changes of existing tests
+
+| spec | change | class |
+|---|---|---|
+| `SelectionByCostSpec` | the expected hint of the ambiguity error names `using`, except for an element | announced (task 2.3) |
+| `StructureSpec`, `SearchCasesSpec` | a mock `NamedCase` in the constructor | same meaning |
+| `ExpandStageSpec` | a mock `SourcePathCheck` in the constructor | same meaning |
+| `ResolveNamesStageSpec` | a mock `NamedMethodCheck` in the constructor | same meaning |
+| `GoalSearchSpec` | declares the new question `admission.isNamedCall` | same meaning |
+| `DiscoverCallableMethodsStageSpec` | declares the new call `filter.names` | same meaning |
+| `PlanBuilderSpec` | `step` gets the type of its result | same meaning |
+| `PropertyTypesSpec` | `undecided` gets the optional name | same meaning |
+| `FakeResolveCtx` (spi) | implements `named` | same meaning |

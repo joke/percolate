@@ -19,6 +19,12 @@ order in which strategies are asked has no effect, and two equal routes are a co
 - Add `TIE_BREAK` to the worse one of two routes that need the same number of steps. It never makes a longer route win.
 - A strategy does not know if a method belongs to the mapper or to a used type. The engine adds this preference.
 
+## Named methods
+
+With `@Map(using = "...")` the author names the conversion method. `Goal.using()` gives the name, and
+`CallableMethods.named(name)` gives each method with it. A `DirectiveReader` publishes the name with
+`DirectiveSink.using(...)`.
+
 ## Nullness
 
 A `TypeUse` is a type with its nullness, and with a `TypeUse` for each type argument or array component. `Nullability`

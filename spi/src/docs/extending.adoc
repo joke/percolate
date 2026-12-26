@@ -41,7 +41,10 @@ the one that it can answer:
 |===
 
 A `Goal` has a `target()`, a `source()` if the value has one, and the `options()` of the author's annotations. It
-does not tell what the author declared for the parts of the target.
+does not tell what the author declared for the parts of the target. If the author named a method with `using`,
+`using()` gives the name. Such a goal has no options, and only a call of a method with that name is permitted.
+`ResolveCtx.callableMethods()` has two queries: `producing(type)` for each method whose result is assignable to the type,
+and `named(name)` for each method with the name.
 
 A `Rule` has a kind, a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
 before it can generate its code. The strategy writes concrete types, because it knows the source:
@@ -153,7 +156,8 @@ Producing a value and reading an annotation are two different jobs, so they are 
 | `DirectiveReader`
 | Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
   `bind` (a target is produced, optionally from a source path), `input` (an author-declared configuration
-  value, keyed by a name the engine never interprets), `scopeInput` (a mapper-method parameter becomes a
+  value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
+  `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
   malformed on your annotation's own terms). Percolate's own `@Map`, `@MapEnum` and `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
@@ -293,6 +297,11 @@ include::example$extending/LiteralMapper.java[tag=mapper]
 ----
 include::example$extending/LiteralMapperImpl.java[indent=0]
 ----
+
+== New in 2.0.0: a named method
+
+`CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the method `using(...)`. Only a class
+that implements one of these interfaces must add them.
 
 == Migrating from the demand-based SPI
 
