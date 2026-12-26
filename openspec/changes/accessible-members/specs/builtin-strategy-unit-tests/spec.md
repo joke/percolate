@@ -47,3 +47,35 @@ For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a fiel
 - **WHEN** `FieldPathResolverSpec.groovy` is inspected
 - **THEN** the spec contains feature methods covering: field match and static-field rejection
 - **AND** the positive-match feature method asserts the returned `Read`'s `weight` equals `Weights.STEP_FIELD`
+
+## ADDED Requirements
+
+### Requirement: The logic of a strategy is individually testable
+
+A built-in strategy that fuses a sub-algorithm or a matching decision into one method SHALL have that logic in methods, or in package-private collaborators, that are individually unit-testable over the mocked `ResolveCtx` seam, for example the name matching of the accessors. Each extracted collaborator SHALL have its own `@Tag('unit')` mock-based spec. No method of a strategy SHALL be `private`.
+
+#### Scenario: A matching predicate is isolable
+- **WHEN** the getter or boolean-`is` matching of `GetterPathResolver` is unit-tested
+- **THEN** it is asserted with `Member` values of the query, without a real type hierarchy
+
+### Requirement: Questionable behaviour is pinned with a follow-up comment
+
+Where a unit spec discovers behaviour that is unintentional or worth questioning but lies outside the scope of the current change to fix, the spec SHALL pin the current behaviour with a feature method whose name signals the pinning intent. Adjacent to the feature method's `then:` block, the spec SHALL place a single-line source comment of the form `// FOLLOW-UP: <one-line summary>` so that the audit trail is discoverable by the next maintainer reading the test.
+
+#### Scenario: A finding is pinned
+- **WHEN** a unit spec pins behaviour that is worth questioning
+- **THEN** a `// FOLLOW-UP:` source comment appears within twenty lines of that feature method
+
+## REMOVED Requirements
+
+### Requirement: Builtin strategies with hidden logic are decomposed into individually testable units
+
+**Reason**: It names the collaborator `SubtypeDistance` and the query `superclassOf`, which do not exist.
+
+**Migration**: See "The logic of a strategy is individually testable".
+
+### Requirement: Pinning policy for current-behaviour findings
+
+**Reason**: Its only finding is that of `SubtypeDistance`, which does not exist.
+
+**Migration**: See "Questionable behaviour is pinned with a follow-up comment".

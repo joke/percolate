@@ -13,8 +13,8 @@ methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAss
 `isOptional`/`isStream`/`isCollection`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
 and the two queries for members (`members`/`everyMember`, see `member-access`) are all counted. A strategy SHALL read
 the constructors, methods, fields and enum constants of a class only through these queries: each `Member` has the types
-of its use, and the declaration that it holds serves only for the position of an error and for the type parameters that
-it declares. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
+of its use, the type variables that it declares itself, and the declaration that it holds serves only for the position of an
+error. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
 nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to the engine's goal table,
 `MapperStep`, or any other type from `processor.graph` or `processor.stages.*`. It SHALL NOT expose a
 feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.

@@ -262,23 +262,34 @@ include::example$genericbean/OrderMapper.java[tag=mapper]
 include::example$genericbean/OrderMapper.java[tag=model]
 ----
 
-A type argument can also be a wildcard in a source: a `Box<? extends Number>` gives a `Number`. A target with a
-wildcard cannot be created. A raw type has the types that Java gives it, which are the erasures.
+A type argument can also be a wildcard in a source: a `Box<? extends Number>` gives a `Number`, and the elements of
+its `List<T>` are numbers. A target with a wildcard cannot be created. A `List<? extends Number>` that a class declares
+itself is not mapped element by element. A raw type has the types that Java gives it, which are the erasures.
 
 == Which members percolate uses
 
 The generated class is in the package of the mapper. Percolate uses a member only if code in this package can use it:
-the member and its class are `public`, or they are not `private` and they are in the same package. It reads and calls
-no member that declares a checked exception. If a name exists only as such a member, the error says so:
+the member and its class are `public`, or they are not `private` and they are in the same package. The same must hold
+for each class that the types of the member name, also as a type argument or an array component. Percolate reads and
+calls no member that declares a checked exception. It reads no `static` member, and no field that a class below hides.
+If a name exists only as a member that code in this package cannot use, the error says so:
 
 [source,text]
 ----
 the source 'a.secret' cannot be read: getSecret() of other.Account is not accessible from the generated class
 ----
 
-If a property has more than one setter or builder method, the type of the source selects one: the method with exactly
-this type, or else the most specific one that accepts it, or else the one that a conversion method can supply. The
-order of the methods has no effect. More than one result is an error.
+If a property has more than one setter or builder method, the type of the source selects one:
+
+. the method with exactly the type of the source;
+. or else, if the source is an `Optional`, the method with exactly the type of its value;
+. or else the most specific method that accepts the value;
+. or else the method whose type a conversion method gives from the source.
+
+If the source can be `null` or empty and the `@Map` has no `defaultValue`, a method that accepts this comes first. The
+order of the methods has no effect. More than one result is an error, and so is no result. A `constant` has no type, so
+it selects no method. If the target has parts, such as `address.street`, and no source, the type must be one that has
+these properties.
 
 == Where to next
 
