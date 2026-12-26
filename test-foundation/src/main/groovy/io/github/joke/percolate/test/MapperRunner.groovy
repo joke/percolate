@@ -5,13 +5,15 @@ import com.google.testing.compile.JavaFileObjects
 
 import javax.tools.Diagnostic
 import javax.tools.JavaFileObject
+import java.util.regex.Pattern
 import java.util.stream.BaseStream
 
 /**
  * Compiles one small mapper with the real processor, runs one of its methods and gives the outcome as text.
  *
  * <p>Each declaration is one top-level type in the package {@code m}. The first declaration is the mapper. The runner
- * adds the imports and marks the package {@code @NullMarked}, so a declaration never names the generated class.
+ * adds the imports and marks the package {@code @NullMarked}, so a declaration never names the generated class. A
+ * declaration that starts with {@code package p;} goes into that package instead; the types of {@code m} import it.
  *
  * <p>A reactive value is written by what it emits: a {@code Flux} as a list, a {@code Mono} as {@code Mono[…]} or
  * {@code Mono.empty}.
@@ -26,7 +28,9 @@ class MapperRunner {
     static final String INVALID_CODE = 'invalid code'
     static final String CRASH = 'crash'
 
-    private static final String HEADER = '''package m;
+    private static final Pattern SECOND_PACKAGE = ~/^package (\w+);\s*/
+
+    private static final String HEADER = '''
         |import io.github.joke.percolate.*;
         |import io.github.joke.percolate.Map;
         |import java.time.*;
@@ -38,11 +42,29 @@ class MapperRunner {
     private static final String PROCESSOR_DIAGNOSTIC = 'compiler.err.proc.messager'
 
     String run(List<String> declarations, String method, String arguments) {
-        def sources = declarations.collect { source(typeName(it), HEADER + it) }
-        sources << source('package-info', '@org.jspecify.annotations.NullMarked\npackage m;\n')
-        sources << source('Arguments', "${HEADER}final class Arguments { static Object[] values() { return new Object[] {${arguments}}; } }")
+        def others = declarations.collect { packageOf(it) }.findAll { it != 'm' }.unique()
+        def imports = others.collect { "import ${it}.*;\n" }.join()
+        def sources = declarations.collect { declarationSource(it, imports) }
+        (['m'] + others).each { sources << packageInfo(it) }
+        sources << source('m.Arguments',
+                "package m;${HEADER}${imports}final class Arguments { static Object[] values() { return new Object[] {${arguments}}; } }")
         rejectRowErrors(sources)
         outcome(sources, typeName(declarations.first()), method)
+    }
+
+    String packageOf(String declaration) {
+        def match = declaration =~ SECOND_PACKAGE
+        match.find() ? match.group(1) : 'm'
+    }
+
+    private JavaFileObject declarationSource(String declaration, String imports) {
+        def name = packageOf(declaration)
+        def body = declaration.replaceFirst(SECOND_PACKAGE, '')
+        source("${name}.${typeName(body)}", "package ${name};${HEADER}${name == 'm' ? imports : ''}${body}")
+    }
+
+    private static JavaFileObject packageInfo(String name) {
+        source("${name}.package-info", "@org.jspecify.annotations.NullMarked\npackage ${name};\n")
     }
 
     // The sources of a row must compile without percolate; javac hides some of their errors once a processor fails.
@@ -143,8 +165,8 @@ class MapperRunner {
         match.group(1)
     }
 
-    private static JavaFileObject source(String name, String text) {
-        JavaFileObjects.forSourceString(name == 'package-info' ? 'm.package-info' : "m.${name}", text)
+    private static JavaFileObject source(String qualifiedName, String text) {
+        JavaFileObjects.forSourceString(qualifiedName, text)
     }
 
     private static java.lang.reflect.Method accessible(java.lang.reflect.Method method) {
