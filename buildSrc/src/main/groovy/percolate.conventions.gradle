@@ -36,10 +36,11 @@ pluginManager.withPlugin('com.diffplug.spotless') {
         }
     }
     // Spotless closes the class loaders of its formatters when the first clean of a build runs. With parallel
-    // execution, a formatter then fails with a NoClassDefFoundError, so each of its tasks waits for the clean of its
-    // project.
+    // execution, a formatter then fails with a NoClassDefFoundError, so each of its tasks waits for the clean of every
+    // project. A project with child projects only groups them and has no clean.
+    def cleanTasks = rootProject.subprojects.findAll { it.childProjects.isEmpty() }.collect { "${it.path}:clean" }
     tasks.withType(com.diffplug.gradle.spotless.SpotlessTask).configureEach {
-        mustRunAfter tasks.matching { it.name == 'clean' }
+        mustRunAfter cleanTasks
     }
 }
 
