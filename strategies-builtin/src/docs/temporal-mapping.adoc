@@ -119,6 +119,12 @@ at run time. Map such a text to a `LocalDate` instead.
 For `java.util.Date`/`java.sql.*` targets, `@Map(format = …)` instead constructs a fresh
 `new SimpleDateFormat(pattern)` per call site — `SimpleDateFormat` is not thread-safe, so it is never shared.
 
+The compiler checks each pattern and each zone. A pattern that the formatter does not accept, or an unknown zone in
+`@Map(zone = …)` or `percolate.time.zone`, is a compile error.
+
+`java.sql.Date` and `java.sql.Time` hold only a date and only a time. Percolate converts them to and from `LocalDate`
+and `LocalTime`, without a zone.
+
 A parse with a `format` is a normal conversion, so its cost decides. If the mapper has a method for the complete
 conversion, for example `LocalDate parse(String text)`, percolate calls the method. The compiler then reports that the
 `format` has no effect. A text that does not match the pattern throws an exception at run time.

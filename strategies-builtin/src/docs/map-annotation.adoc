@@ -104,6 +104,9 @@ If the source can never be absent, for example a primitive, the default has no e
 
 == Presence and the empty string
 
+A target that is itself an `Optional` or a `Mono` gets the default as its content if the source is `null` or empty:
+`Optional.of(default)`, or `defaultIfEmpty(default)` on the `Mono`, which does not block.
+
 `source`, `constant`, and `defaultValue` are considered **present** whenever they are *written* on the
 annotation — *including when written as the empty string* `""`. Percolate reads only the annotation members a
 mapper method actually wrote, so an unwritten member carries no value at all and a written empty string is a

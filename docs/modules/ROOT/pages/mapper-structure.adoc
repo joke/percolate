@@ -117,6 +117,12 @@ include::example$multiparameter/NamedSourceMapperImpl.java[tag=names,indent=0]
 
 Without this `@Map`, the mapper does not compile, and the error names the parameters that you can use.
 
+== What percolate refuses
+
+A generic mapper, a generic abstract method and an abstract method that returns `void` are compile errors with a
+reason. The class for a nested mapper has the names of the outer classes in its name: `Outer.In` gives
+`Outer_InImpl`.
+
 == Recursion
 
 A generated method can call itself, or another generated method, on a **part** of its source. Thus you can map a

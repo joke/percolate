@@ -37,6 +37,10 @@ include::example$conversion/CustomerMapperImpl.java[tag=toView,indent=0]
   (see <<_subtypes>>).
 * The method name and the order of the declarations have no effect.
 
+A method with a checked exception compiles only where the generated code can throw it: directly in a method that
+declares the exception, not in a lambda, such as the one for each element of a list. Elsewhere percolate refuses the
+mapper. It does not take another method with a higher cost.
+
 This is the mechanism behind element conversions in xref:collections.adoc[Collections]: the per-element
 `map(...)` step calls the same kind of method.
 
