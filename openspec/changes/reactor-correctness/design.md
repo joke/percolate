@@ -33,3 +33,45 @@ If a conversion of elements is necessary, it runs in the `Flux`, after the sourc
 ## Risks / Trade-offs
 
 - [The present blocking mappers do not compile] → The error names the solutions, and the migration page has one row for it.
+
+## Corrections during the implementation
+
+The plan was written before `conversion-goals`, `structure-by-type`, `binding-tree` and `accessible-members`.
+
+| Plan | State of the code before this change | Proof |
+|---|---|---|
+| D1 (class names) | Done in `structure-by-type`: no class literal of Reactor in the production code. | `ProcessorPathSpec` and `BlockingProcessorPathSpec` compile and run mappers with a processor path without reactor-core. With `ClassName.get(Flux.class)` put back in `FluxContainer`, `ProcessorPathSpec` fails. |
+| D2 (a collection is read again) | Open: each collection and array gave a `Flux.fromStream`. | The rows "gives each subscriber" of `ReactorMatrixSpec`. |
+| D3 (a blocked `Mono` can be absent) | Done in `structure-by-type` as the rule of the case "present" of `BlockingMono`, not as `Presence.valueOrNull`: that method belongs to the container of the module `reactor`, which must not block. | The rows of an empty `Mono` of `BlockingMatrixSpec`. |
+
+## Decisions during the implementation
+
+- D2: the SPI gets `Sequence.read(sequence, type, ctx)`: a target sequence can read a source into its own intermediate type. `Flux` reads an array with `fromArray` and each `Iterable`, thus also each collection, with `fromIterable`. `SequenceMapping` stays the only strategy, and it knows no reactive type. A `Stream` and a third-party sequence that is not `Iterable` are opened with their own `open`, so their `Flux` permits one subscription. Alternative: `Flux.fromStream` with a supplier for them. Rejected: no built-in type needs it.
+- D3: a presence inside a `Mono` is flattened into an `Optional` in `BlockingMono`, as `PresentValue` does it for an `Optional`. Before, `Mono<Optional<A>>` for `Optional<B>` was refused, against "each case applies without an exception".
+- A flattened presence value of a different presence type is adopted before the mapping. Before, `Optional<Mono<A>>` for `Mono<B>` gave code that did not compile. This also occurs without Reactor for a third-party presence type, so the correction is in `PresentValue`.
+- `MapperRunner` also runs a `default` method of the mapper, and it can be given its compiler. `PercolateCompiler.compileIsolated` runs the processor in a class loader of its own.
+- The workaround of `spi/build.gradle`, reactor-core on the processor path of its tests, is removed.
+
+## Changed tests
+
+| Spec | Change | Class |
+|---|---|---|
+| `ElementNullnessSpec` of `reactor` | three expected texts are `Flux.fromIterable(s)` with `map` on the `Flux` | announced (D2) |
+| `ReactorContainerEndToEndSpec` | a `List` enters a `Flux` with `fromIterable` | announced (D2) |
+| `SequenceMappingSpec` | the mapping asks the target to read; the code gets an `Opening` | same meaning |
+| `BlockingMonoSpec` | one more question about the value of the `Mono` | same meaning |
+
+No matrix row has an outcome for today.
+
+## Open
+
+A `Mono` target can block when the mapper method is called, with `reactor-blocking`. The `Mono` wraps a value, and only a blocking call gives that value. Known cases:
+
+- `Flux<A>` for `Mono<Optional<List<B>>>`
+- `List<Flux<A>>` for `Mono<List<List<B>>>`
+- `List<Mono<A>>` for `Mono<List<@Nullable B>>`
+- `Optional<Mono<A>>` for `Mono<Optional<B>>`
+
+Without `reactor-blocking`, each of them is refused. A strategy is myopic: the rule that blocks cannot see that a `Mono` wraps its result. The plan does not contain this case, so it is not changed. The page of the module states it.
+
+A `defaultValue` has no effect on a target that is a presence type, such as an `Optional` for an `Optional` or for a `Mono`, and no error. This is as before and applies to each presence type.

@@ -28,13 +28,32 @@ include::example$reactive/FeedMapperImpl.java[tag=map,indent=0]
 Percolate composes a `flux.map(...)` over the element method: the `Flux<Article>` is mapped element-wise
 through `toView`, and the result is still a `Flux<ArticleView>` — nothing is blocked or buffered, so
 backpressure and laziness are preserved. The same holds for `Mono`, and for bridges between the container
-kinds (a `List` enters a `Flux` via `fromStream`, and a `Flux` is collected into a `Mono<List<B>>` via
+kinds (a `List` enters a `Flux` via `fromIterable`, and a `Flux` is collected into a `Mono<List<B>>` via
 `collectList()`) — always without leaving the reactive world.
 
 A `Flux` is a sequence and a `Mono` is a value that can be absent, and the cases of
 xref:structure.adoc[the structure of a mapping] apply to them without an exception. A `Flux` never becomes one value
 of a `Mono<B>`, and a `Mono<A>` does not feed a `Flux<B>`. To do one of these, write a method such as
 `Mono<B> first(Flux<A> source)` or `Flux<B> many(Mono<A> source)`.
+
+== More than one subscriber
+
+A `Flux` that percolate creates from a collection or an array gives the same elements to each subscriber. The elements
+are converted on the `Flux`, so a conversion runs again for each subscriber:
+
+[cols="1,1,2"]
+|===
+| Source | Target | Generated code
+
+| `List<A>`, `Set<A>` | `Flux<B>` | `Flux.fromIterable(s).map(a -> convert(a))`
+| `A[]` | `Flux<B>` | `Flux.fromArray(s).map(a -> convert(a))`
+| `Stream<A>` | `Flux<B>` | `Flux.fromStream(s.map(a -> convert(a)))`
+|===
+
+The `Flux` reads the collection or the array when it is subscribed, not when the mapper method is called, so a later
+change of the source is visible. A `Stream` can be read only one time. A `Flux` from a `Stream` thus permits only one
+subscription, and a second one fails with an `IllegalStateException`. The same is true for a sequence type of a
+third-party module that is not `Iterable`.
 
 == Values that can be absent
 
@@ -64,6 +83,9 @@ if a `null` element can reach it. To leave out elements, write a method that doe
 `reactor` is an optional add-on: put it on the `annotationProcessor` classpath alongside the
 `percolate` starter and the `Flux`/`Mono` strategies join the builtins. See
 xref:getting-started.adoc[Getting started] for the BOM and starter setup.
+
+The module does not bring `io.projectreactor:reactor-core`. Your project declares it as a normal dependency, and the
+processor path does not need it.
 
 == Where to next
 

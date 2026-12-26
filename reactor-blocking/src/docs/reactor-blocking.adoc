@@ -29,11 +29,33 @@ it exactly like any other xref:conversion-methods.adoc[conversion method].
 | `Mono<A>` | `@Nullable B` | `block()`, or `blockOptional().map(...).orElse(null)`
 | `Flux<A>` | `List<B>`, `Set<B>`, `B[]` | `toStream()`, each element is converted, and the result is collected
 | `Flux<A>` | `Stream<B>` | `toStream()`, and each element is converted
-| `Mono<A>` | `B` | A compile error, because the `Mono` can be empty
+| `Mono<A>` | `B` | A compile error, because the `Mono` can be empty. A `defaultValue` in `@Map` solves this
+| `Mono<Optional<A>>` | `Optional<B>` | `blockOptional().flatMap(...)`
 | `Flux<A>` | `B`, `Optional<B>` | A compile error, because a sequence never becomes one value
 |===
 
 A route that does not block wins, if it exists. A `Flux<A>` for a `Mono<List<B>>` thus uses `collectList`.
+
+== Values that can be absent
+
+`block()` gives `null` for an empty `Mono`. A blocking call is thus a value that can be absent, and the rules of
+xref:defaults-and-nullness.adoc[Defaults and nullness] apply to it, as to an `Optional`. This is true for a property, an
+element, the content of an array and the argument of a method. The target is `@Nullable` or an `Optional`, or the
+binding has a `defaultValue`, which then also replaces an empty `Mono`. A `defaultValue` has no effect on an `Optional`
+target.
+
+== When the mapper blocks
+
+Percolate blocks where the generated code needs the value. For a target such as a `List` or an `Optional`, this is when
+you call the mapper method. In the elements of a `Flux`, this is while the `Flux` is subscribed.
+
+[WARNING]
+====
+A `Mono` target can also block when you call the mapper method. This happens if no operator of Reactor gives the
+target, so that percolate makes the value first and wraps it with `Mono.just`. Examples are a `Flux<A>` for a
+`Mono<Optional<List<B>>>` and a `List<Flux<A>>` for a `Mono<List<List<B>>>`. To avoid this, write a method for the
+pair, such as `Mono<Optional<List<B>>> collect(Flux<A> source)`.
+====
 
 == Where to next
 

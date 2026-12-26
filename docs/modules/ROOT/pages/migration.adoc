@@ -50,6 +50,11 @@ gives a subtype of the target
 | `conv` got `null`, and its result was in the `Optional`
 | an empty `Optional`
 
+| A `Flux` from a `List`, a `Set` or an array
+| a second subscription threw an `IllegalStateException`
+| each subscriber gets all elements. The source is read, and each element is converted, for each subscription. See
+xref:reactive.adoc#_more_than_one_subscriber[More than one subscriber]
+
 | A `@Nullable` source for a `@Nullable` target, with a method that accepts `null` but has a different pair, such as
 `long size(@Nullable Integer)` for a `@Nullable Long`
 | the method could get `null`
@@ -175,6 +180,17 @@ xref:defaults-and-nullness.adoc[Defaults and nullness] for the rules. These mapp
 | A conversion method with a `@Nullable` result for the elements of a collection
 | `null` results were left out
 | `knownGroups`
+|===
+
+With `reactor-blocking`, the same rules apply to a `Mono`, because a blocking call gives `null` for an empty one:
+
+[cols="2,2,1"]
+|===
+| Source and target | Before 2.0.0 | Replacement
+
+| A `Mono<T>` for a non-null `T`, also a `Mono<List<T>>` for a `List<T>` or a `List<Mono<T>>` for a `List<T>`
+| `block()`, so the target got `null` for an empty `Mono`, or the code threw a `NullPointerException`
+| a `defaultValue`, a `@Nullable` or an `Optional` target, or a method such as `String required(Mono<String>)`
 |===
 
 A `defaultValue` or a `@Nullable` target is usually the better solution. To keep the behaviour from before 2.0.0, add
@@ -435,6 +451,8 @@ that the generated class can use, with their types. `everyMember(TypeUse)` gives
 type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, `isMethod`, `isConstructor`,
 `isPrivate` and `isStatic` are removed. Also:
 
+* `Sequence.read` is new and has a default. A sequence that is read more than one time uses it to read a source
+  itself.
 * `Accessor.accessor` takes the `TypeUse` of the parent, and `Accessor.segment` takes a `Member`;
 * `Accessor.Step` holds a `TypeUse` in place of a type and an element;
 * `Shape.rule` takes the supplied properties (`List<Property>`), and a `Property` can accept more than one type.
