@@ -65,8 +65,8 @@ class ValidateMethodCyclesStageSpec extends Specification {
         then:
         1 * context.hasErrors() >> false
         3 * context.plans >> plans
-        1 * context.report({ Diagnostic it -> it.message.startsWith('one(A), two(B) call each other') })
-        1 * context.report({ Diagnostic it -> it.message.startsWith('four(D), three(C) call each other') })
+        1 * context.report { Diagnostic it -> it.message.startsWith('one(A), two(B) call each other') }
+        1 * context.report { Diagnostic it -> it.message.startsWith('four(D), three(C) call each other') }
         0 * _
     }
 
