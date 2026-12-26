@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method; they publish bindings, directive inputs, scope inputs, constraints and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Three built-in readers (`@Map`/`@MapList`, `@MapEnum`/`@MapEnumList`, `@Ambient`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
+Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method; they publish bindings, directive inputs, named methods, unset properties, branches for subtypes, scope inputs and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Five built-in readers (`@Map`/`@MapList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Unset`, `@Ambient`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
 
 ## Requirements
 
@@ -28,15 +28,15 @@ decides **what to generate** rather than how a mapping behaves.
 - **WHEN** no `DirectiveReader` is on the processor path
 - **THEN** a `@Map`-annotated method declares no bindings, and the mapper's realisation outcome reflects that — no core stage interprets the annotation
 
-### Requirement: Three built-in readers cover the built-in vocabulary
+### Requirement: One built-in reader for each annotation
 
-`strategies-builtin` SHALL ship exactly three readers, one per annotation: a `@Map`/`@MapList` reader, a
-`@MapEnum`/`@MapEnumList` reader, and an `@Ambient` reader. Each SHALL live in the feature package of the
+`strategies-builtin` SHALL ship exactly five readers, one per annotation: a `@Map`/`@MapList` reader, a
+`@MapEnum`/`@MapEnumList` reader, a `@MapSubtype`/`@MapSubtypeList` reader, an `@Unset` reader, and an `@Ambient` reader. Each SHALL live in the feature package of the
 strategies it serves.
 
 #### Scenario: One reader per annotation
 - **WHEN** the built-in readers are enumerated
-- **THEN** exactly three are registered, reading `@Map`, `@MapEnum`, and `@Ambient` respectively
+- **THEN** exactly five are registered, reading `@Map`, `@MapEnum`, `@MapSubtype`, `@Unset`, and `@Ambient` respectively
 
 #### Scenario: A reader ships beside its strategies
 - **WHEN** the `@MapEnum` reader is located
@@ -123,9 +123,9 @@ would see only a generic "no plan" line, or an unrelated refusal at a shallower 
 - **WHEN** a violated shape rule leaves no strategy able to offer any candidate for that target path
 - **THEN** the rule's own message is still reported, rather than only the generic no-plan diagnostic
 
-### Requirement: The sink of a reader has four entries
+### Requirement: The entries of the sink of a reader
 
-A reader SHALL be able to declare a binding, an option of a binding, a named input of the method, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
+A reader SHALL be able to declare a binding, an option of a binding, the named method of a binding, a property that is not set, a branch of the return value for a subtype, a named input of the method, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
 
 #### Scenario: A rejection
 - **WHEN** a reader rejects a declaration
@@ -134,3 +134,11 @@ A reader SHALL be able to declare a binding, an option of a binding, a named inp
 #### Scenario: Children of a target
 - **WHEN** a reader binds `address.zip` and `address.city`
 - **THEN** the target `address` has the children `zip` and `city`
+
+#### Scenario: A branch beside a named method
+- **WHEN** a reader declares a branch, and a different reader names the method of the return value
+- **THEN** the branch is no option of the named method, and both have an effect
+
+#### Scenario: Two inherited declarations with different branches
+- **WHEN** two supertypes declare the same method with different branches
+- **THEN** the compilation fails
