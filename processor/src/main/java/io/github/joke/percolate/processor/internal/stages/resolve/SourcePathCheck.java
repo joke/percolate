@@ -115,7 +115,7 @@ public class SourcePathCheck {
     // The first segment names no parameter. A property of a parameter with this name is the most likely meaning.
     @VisibleForTesting
     String unknownRoot(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
-        final var names = inputs.getAll().stream().map(Input::getName).collect(toUnmodifiableList());
+        final var names = inputs.getAll().stream().map(Input::sourceName).collect(toUnmodifiableList());
         final var text = SOURCE + join(".", path) + "' does not exist. A source starts with a parameter"
                 + (names.isEmpty() ? ", and the method has none." : ": " + join(", ", names) + ".");
         return text
@@ -138,7 +138,7 @@ public class SourcePathCheck {
         return inputs.getAll().stream()
                 .filter(input ->
                         reads.reads(input.getType(), property, ctx).findAny().isPresent())
-                .map(Input::getName)
+                .map(Input::sourceName)
                 .findFirst();
     }
 }

@@ -16,7 +16,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. Declarations and options
 
-- [ ] 3.1 Let a source path use the name of an `@Ambient` parameter, and its key for the conversion methods. Verify with compile tests for a parameter with and without a key.
+- [x] 3.1 Let a source path use the name of an `@Ambient` parameter, and its key for the conversion methods. Verify with compile tests for a parameter with and without a key.
 - [ ] 3.2 Check `format` and `zone` in the processor. Verify with compile tests for an invalid pattern, an unknown zone, the option `percolate.time.zone`, and a valid value.
 - [ ] 3.3 Refuse unknown values of options (design D5). Verify with one compile test for each option with a fixed list of values.
 - [ ] 3.4 Report a value other than `true` or `false` for an option with these two values. Verify with one compile test.
