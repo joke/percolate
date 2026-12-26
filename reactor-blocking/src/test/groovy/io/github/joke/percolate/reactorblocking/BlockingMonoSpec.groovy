@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.ScopeCodegen
+import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
@@ -51,6 +52,7 @@ class BlockingMonoSpec extends Specification {
         1 * ctx.isType(mono, MONO) >> true
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
         1 * ctx.isOptional(optional) >> true
+        1 * ctx.containerOf(TypeUse.nonNull(item)) >> Optional.empty()
         1 * ctx.isSameType(item, other) >> false
         0 * _
 
@@ -62,6 +64,56 @@ class BlockingMonoSpec extends Specification {
             weight == Weights.STEP
             premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), TypeUse.nonNull(other))]
         }
+    }
+
+    def 'a Mono of a presence value is flattened into an Optional of a plain value'() {
+        def inner = TypeUse.nonNull(optional, TypeUse.nonNull(item))
+        def monoOfOptional = new ContainerView(presence, TypeUse.nonNull(mono, inner))
+        def view = new ContainerView(presence, optionalType)
+
+        when:
+        def rule = strategy.optionalRule(monoOfOptional, view, ctx)
+        def code = (rule.codegen as ScopeCodegen).weave(CodeBlock.of('m'), 'v', CodeBlock.of('g(v)'))
+
+        then:
+        1 * ctx.containerOf(inner) >> Optional.of(new ContainerView(presence, inner))
+        1 * ctx.containerOf(TypeUse.nonNull(other)) >> Optional.empty()
+        0 * _
+
+        expect:
+        rule.premises == [Premise.source(monoOfOptional.type), Premise.present(inner, optionalType)]
+        CodeBlock.of('$L\n', code).toString() == 'm.blockOptional().flatMap(v -> g(v))\n'
+    }
+
+    def 'an Optional of presence values keeps the value of the Mono'() {
+        def inner = TypeUse.nonNull(optional, TypeUse.nonNull(item))
+        def monoOfOptional = new ContainerView(presence, TypeUse.nonNull(mono, inner))
+        def view = new ContainerView(presence, TypeUse.nonNull(optional, inner))
+
+        when:
+        def rule = strategy.optionalRule(monoOfOptional, view, ctx)
+
+        then:
+        2 * ctx.containerOf(inner) >> Optional.of(new ContainerView(presence, inner))
+        1 * ctx.isSameType(optional, optional) >> true
+        0 * _
+
+        expect:
+        rule.premises == [Premise.source(monoOfOptional.type), Premise.present(inner, inner)]
+    }
+
+    def 'a sequence is no presence value'() {
+        def type = TypeUse.nonNull(item)
+
+        when:
+        def result = strategy.isPresence(type, ctx)
+
+        then:
+        1 * ctx.containerOf(type) >> Optional.of(new ContainerView(Mock(Sequence), type))
+        0 * _
+
+        expect:
+        !result
     }
 
     def 'a nullable target takes the value or null'() {

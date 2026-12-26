@@ -23,8 +23,7 @@ import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Blocks for the value of a Mono: into an Optional, or into a @Nullable target. An empty Mono gives an empty Optional
-// or
-// null.
+// or null.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class BlockingMono implements ExpansionStrategy {
@@ -51,11 +50,32 @@ public final class BlockingMono implements ExpansionStrategy {
         final var optional = ctx.containerOf(target.withNullness(NON_NULL))
                 .filter(view -> ctx.isOptional(view.getType().getType()));
         if (optional.isPresent()) {
-            return optional.map(view -> rule(mono, view.element(), intoOptional(isSame(mono, view.element(), ctx))));
+            return optional.map(view -> optionalRule(mono, view, ctx));
         }
         return target.isNullable()
                 ? Optional.of(rule(mono, target, intoNullable(isSame(mono, target, ctx))))
                 : Optional.empty();
+    }
+
+    // A presence inside of a Mono is flattened, unless the elements of the Optional are presence types too.
+    @VisibleForTesting
+    Rule optionalRule(final ContainerView mono, final ContainerView optional, final ResolveCtx ctx) {
+        final var element = optional.element();
+        if (isPresence(mono.element(), ctx) && !isPresence(element, ctx)) {
+            return rule(mono, optional.getType(), flattened());
+        }
+        return rule(mono, element, intoOptional(isSame(mono, element, ctx)));
+    }
+
+    @VisibleForTesting
+    boolean isPresence(final TypeUse type, final ResolveCtx ctx) {
+        return ctx.containerOf(type).filter(ContainerView::isPresence).isPresent();
+    }
+
+    @VisibleForTesting
+    ScopeCodegen flattened() {
+        return (operand, variable, body) ->
+                CodeBlock.of("$L$Z.blockOptional()$Z.flatMap($N -> $L)", operand, variable, body);
     }
 
     @VisibleForTesting

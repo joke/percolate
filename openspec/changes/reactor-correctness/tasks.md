@@ -11,7 +11,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 2.1 Replace the class literals (design D1). Verify with the test of 1.2, and with a search for `Flux.class` and `Mono.class` in the production code.
 - [x] 2.2 Open collections and arrays as in design D2. Verify with the rows for two subscriptions.
-- [ ] 2.3 Declare how a `Mono` gives its value (design D3). Verify with the rows for an empty `Mono`.
+- [x] 2.3 Declare how a `Mono` gives its value (design D3). Verify with the rows for an empty `Mono`.
 - [ ] 2.4 Verify that no row of the matrices of both modules states a present outcome.
 
 ## 3. Documentation
