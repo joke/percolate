@@ -253,8 +253,8 @@ core stage.
 A strategy or codegen that needs an option value SHALL read it through this lookup. Adding a feature that consumes a processor option SHALL NOT widen the seam.
 
 #### Scenario: A strategy reads its own option by key
-- **WHEN** a strategy calls `ctx.option("percolate.construction.preference")` and the option is set to `builder`
-- **THEN** the seam returns `Optional.of("builder")`
+- **WHEN** a strategy calls `ctx.option("percolate.time.zone")` and the option is set to `UTC`
+- **THEN** the seam returns `Optional.of("UTC")`
 
 #### Scenario: An unset option yields empty
 - **WHEN** a strategy calls `ctx.option(key)` for a key absent from the compiler options
@@ -456,3 +456,17 @@ A weight SHALL compare only conversions of plain values and accessors. `Weights.
 #### Scenario: Two direct conversions
 - **WHEN** two strategies convert `Instant` to `String` in one step, and one of them adds the tie-break
 - **THEN** the other one is selected without an ambiguity
+
+### Requirement: A strategy states the form of a type
+
+An `ExpansionStrategy` SHALL be able to answer how a type is built with a `Shape`: the order of its form, its properties with their names, types, whether each is required and whether a complete mapping demands it, and the rule for the properties that are supplied. A shape SHALL NOT depend on the declarations of a mapper. A `Goal` SHALL NOT tell a strategy which parts of the target an author declared.
+
+A strategy that reads segments of a source path SHALL be able to list the segments of a type, for the text of an error.
+
+#### Scenario: A form of a third party
+- **WHEN** a strategy of a third party gives a shape with an order below that of each built-in form
+- **THEN** its form builds the type, without a change of the processor
+
+#### Scenario: Two forms of the same order
+- **WHEN** two strategies give a shape of the same lowest order for one type
+- **THEN** the compilation fails, and the error names both strategies

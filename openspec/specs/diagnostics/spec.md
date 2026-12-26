@@ -99,4 +99,4 @@ of their flag.
 
 #### Scenario: A mapper still deferred at the end of processing reports
 - **WHEN** processing ends with a mapper still deferred
-- **THEN** its recorded diagnostics are emitted on the final round
+- **THEN** the processor runs it one last time on the final round and emits the diagnostics of that run, each with the position of its declaration
