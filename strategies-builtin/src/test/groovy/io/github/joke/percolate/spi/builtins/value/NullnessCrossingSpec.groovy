@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Answer
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Sequence
@@ -21,6 +22,7 @@ import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
+import java.util.stream.Stream
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -357,6 +359,7 @@ class NullnessCrossingSpec extends Specification {
         rules.size() == 1
         rules[0].premises*.kind == [Premise.Kind.MEMBER, Premise.Kind.TEXT]
         rules[0].premises[1].key == 'x'
+        rules[0].premises[1].inLambda
         code.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> f)'
     }
 
@@ -520,6 +523,7 @@ class NullnessCrossingSpec extends Specification {
         expect:
         answers.size() == 1
         answers[0] instanceof Refusal
+        answers[0].subject.is(Subjects.none())
     }
 
     def 'a literal default of a presence type is its content, from the container of the source'() {
@@ -567,7 +571,119 @@ class NullnessCrossingSpec extends Specification {
         expect:
         rules[0].premises[0] == argument
         rules[0].premises[1].type == content
+        rules[0].premises[1].inLambda
+        rules[0].weight == Weights.TIE_BREAK
         code.toString() == 'filled'
+    }
+
+    def 'a default of a presence target goes to its content'() {
+        Presence presence = Mock()
+        TypeMirror type = Mock()
+        def target = TypeUse.nonNull(type)
+        def view = new ContainerView(presence, target)
+        NullnessCrossing strategy = Spy()
+        Answer answer = Mock()
+
+        when:
+        def answers = strategy.rules(Goals.crossing(type, 'x'), ctx).toList()
+
+        then:
+        _ * type.kind
+        1 * ctx.containerOf(target) >> Optional.of(view)
+        1 * strategy.contentDefaults(target, view, 'x', { it.key == 'defaultValue' }, ctx) >> Stream.of(answer)
+        1 * strategy._
+        0 * _
+
+        expect:
+        answers == [answer]
+    }
+
+    def 'a default of a sequence target is no default of its content'() {
+        Sequence sequence = Mock()
+        TypeMirror type = Mock()
+        def target = TypeUse.nonNull(type)
+        def view = new ContainerView(sequence, target)
+        NullnessCrossing strategy = Spy()
+        Answer answer = Mock()
+
+        when:
+        def answers = strategy.rules(Goals.crossing(type, 'x'), ctx).toList()
+
+        then:
+        _ * type.kind
+        1 * ctx.containerOf(target) >> Optional.of(view)
+        1 * strategy.defaults(target, 'x', { it.key == 'defaultValue' }, ctx) >> Stream.of(answer)
+        1 * strategy._
+        0 * _
+
+        expect:
+        answers == [answer]
+    }
+
+    def 'the content of a presence target takes a literal: #raw'() {
+        Presence presence = Mock()
+        PrimitiveType content = Mock()
+        def target = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(content))
+        def view = new ContainerView(presence, target)
+        NullnessCrossing strategy = Spy()
+        Answer answer = Mock()
+
+        when:
+        def answers = strategy.contentDefaults(target, view, raw, defaultInput(), ctx).toList()
+
+        then:
+        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        _ * content.kind >> TypeKind.INT
+        1 * ctx.simpleName(content) >> 'int'
+        literals * strategy.literalContent(
+                presence, { it.name == Goal.ARGUMENT && it.type.nullable }, CodeBlock.of('7'),
+                defaultInput()) >>
+                Stream.of(answer)
+        1 * strategy._
+        0 * _
+
+        expect:
+        answers.size() == 1
+        (answers[0] instanceof Refusal) == (literals == 0)
+        literals == 1 || answers[0].subject.is(Subjects.none())
+
+        where:
+        raw   | literals
+        '7'   | 1
+        'abc' | 0
+    }
+
+    def 'the content of a presence target without literals is made from the text: reference #reference'() {
+        Presence presence = Mock()
+        TypeMirror content = Mock()
+        def target = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(content))
+        def view = new ContainerView(presence, target)
+        NullnessCrossing strategy = Spy()
+        Answer answer = Mock()
+
+        when:
+        def answers = strategy.contentDefaults(target, view, 'd', defaultInput(), ctx).toList()
+
+        then:
+        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        _ * content.kind >> TypeKind.NONE
+        1 * ctx.simpleName(content) >> 'T'
+        1 * ctx.isReferenceType(content) >> reference
+        texts * strategy.textContent(
+                presence, { it.name == Goal.ARGUMENT }, TypeUse.nonNull(content), 'd', defaultInput(), ctx) >>
+                Stream.of(answer)
+        1 * strategy._
+        0 * _
+
+        expect:
+        answers.size() == texts + 1
+        answers.last() instanceof Refusal
+        answers.last().fallback == reference
+
+        where:
+        reference | texts
+        true      | 1
+        false     | 0
     }
 
     private static DirectiveInput defaultInput() {

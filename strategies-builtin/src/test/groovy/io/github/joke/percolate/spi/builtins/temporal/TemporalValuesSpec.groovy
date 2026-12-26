@@ -39,5 +39,6 @@ class TemporalValuesSpec extends Specification {
         expect:
         values.timeFormatterProblem('{').get().startsWith('format "{" is not a pattern of java.time.format.DateTimeFormatter: ')
         values.dateFormatProblem('b').get().startsWith('format "b" is not a pattern of java.text.SimpleDateFormat: ')
+        values.dateFormatProblem('b').get().endsWith(": Illegal pattern character 'b'")
     }
 }

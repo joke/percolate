@@ -121,6 +121,7 @@ class LocalTemporalConversionSpec extends Specification {
         expect:
         specs.size() == 1
         specs[0].premises[0].type.type.is(sqlTimeType)
+        specs[0].weight == Weights.STEP
         specs[0].label == "${sqlTimeType}${Labels.ARROW}${localTimeType}"
         rendered == 't.toLocalTime()'
     }

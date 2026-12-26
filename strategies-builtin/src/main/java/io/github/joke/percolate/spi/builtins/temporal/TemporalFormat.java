@@ -66,7 +66,7 @@ public final class TemporalFormat implements ExpansionStrategy {
     }
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var formatInput = goal.option(FORMAT_KEY);
         final var pattern = formatInput.flatMap(DirectiveInput::getValue);
         if (pattern.isEmpty()) {
@@ -78,7 +78,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var problem = values.timeFormatterProblem(pattern.get());
         return problem.isPresent()
                 ? refusal(target, toText, input, problem.get(), ctx)
-                : formats(goal, pattern.get(), input, toText, ctx).map(Answer.class::cast);
+                : formats(goal, pattern.get(), input, toText, ctx);
     }
 
     // The reason belongs to a goal that a format could reach.

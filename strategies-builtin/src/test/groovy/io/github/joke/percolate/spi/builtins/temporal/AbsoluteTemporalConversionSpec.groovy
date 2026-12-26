@@ -2,7 +2,9 @@ package io.github.joke.percolate.spi.builtins.temporal
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Conversion
 import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
@@ -15,6 +17,7 @@ import spock.lang.Tag
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVisitor
+import java.util.stream.Stream
 
 /**
  * {@link AbsoluteTemporalConversion} unit-tested mock-only over the {@link ResolveCtx} type-query seam: the four
@@ -427,5 +430,24 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         steps.size() == 1
+    }
+
+    def 'the rules leave out the step to the Instant for a source without one'() {
+        TypeMirror sqlDateType = Mock()
+        def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(sqlDateType))
+        AbsoluteTemporalConversion strategy = Spy()
+        Conversion.Step step = new Conversion.Step(dateType, 'x', 1, Mock(OperationCodegen))
+
+        when:
+        def rules = strategy.rules(goal, ctx).toList()
+
+        then:
+        1 * strategy.conversions(instantType, ctx) >> Stream.of(step)
+        1 * strategy.isWithoutInstant(goal, instantType, ctx) >> true
+        1 * strategy._
+        0 * _
+
+        expect:
+        rules.empty
     }
 }
