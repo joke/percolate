@@ -24,25 +24,30 @@ class OverloadsSpec extends Specification {
     TypeMirror source = Mock(name: 'source')
     TypeMirror first = Mock(name: 'first')
     TypeMirror second = Mock(name: 'second')
+    TypeMirror value = Mock(name: 'value')
 
-    def 'the type of the source wins, then a supertype of it, then a type that Java assigns to'() {
+    def 'the type of the source wins, then its value, a supertype of it and a type that Java assigns to'() {
         Overloads spied = Spy()
         def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]
         def sources = [TypeUse.nonNull(source)]
+        def values = [TypeUse.nonNull(value)]
 
         when:
-        def selected = spied.select(candidates, sources, ctx)
+        def selected = spied.select(candidates, sources, values, ctx)
 
         then:
         _ * ctx.isSameType(source, first) >> false
-        _ * ctx.isSameType(source, second) >> same
+        _ * ctx.isSameType(source, second) >> declared
+        _ * ctx.isSameType(value, first) >> peeled
+        _ * ctx.isSameType(value, second) >> false
         _ * ctx.types() >> types
-        _ * types.isSubtype(source, first) >> subtype
-        _ * types.isSubtype(source, second) >> false
-        _ * ctx.isAssignable(source, first) >> false
-        _ * ctx.isAssignable(source, second) >> assignable
+        _ * types.isSubtype(value, first) >> false
+        _ * types.isSubtype(value, second) >> subtype
+        _ * ctx.isAssignable(value, first) >> assignable
+        _ * ctx.isAssignable(value, second) >> false
         _ * spied.mostSpecific({ it.size() <= 1 }, ctx) >> { List found, ResolveCtx c -> found }
         _ * spied.matching(candidates, sources) { it != null } >> { callRealMethod() }
+        _ * spied.matching(candidates, values) { it != null } >> { callRealMethod() }
         1 * spied._
         0 * _
 
@@ -50,28 +55,37 @@ class OverloadsSpec extends Specification {
         selected*.type == [expected == 1 ? first : second]
 
         where:
-        same  | subtype | assignable | expected
-        true  | true    | true       | 2
-        false | true    | true       | 1
-        false | false   | true       | 2
+        declared | peeled | subtype | assignable | expected
+        true     | true   | false   | false      | 2
+        false    | true   | true    | false      | 1
+        false    | false  | true    | true       | 2
+        false    | false  | false   | true       | 1
     }
 
-    def 'else the candidates that a method gives from the source are left'() {
+    def 'else the candidates that a method gives from the source or its value are left'() {
         Overloads spied = Spy()
         def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]
+        def sources = [TypeUse.nonNull(source)]
+        def values = [TypeUse.nonNull(value)]
 
         when:
-        def selected = spied.select(candidates, [], ctx)
+        def selected = spied.select(candidates, sources, values, ctx)
 
         then:
-        3 * spied.matching(candidates, []) { it != null } >> []
-        3 * spied.mostSpecific([], ctx) >> []
-        1 * spied.matching(candidates, []) { it != null } >> candidates
+        1 * spied.matching(candidates, sources) { it != null } >> []
+        2 * spied.matching(candidates, values) { it != null } >> []
+        1 * spied.matching(candidates, values) { it != null } >> []
+        4 * spied.mostSpecific([], ctx) >> []
+        1 * spied.matching(candidates, sources + values) { it != null } >> { callRealMethod() }
+        1 * spied.converts(source, first, ctx) >> false
+        1 * spied.converts(value, first, ctx) >> false
+        1 * spied.converts(source, second, ctx) >> false
+        1 * spied.converts(value, second, ctx) >> true
         1 * spied._
         0 * _
 
         expect:
-        selected == candidates
+        selected*.type == [second]
     }
 
     def 'a candidate matches if one of the sources fits it'() {
@@ -146,26 +160,5 @@ class OverloadsSpec extends Specification {
     def 'without callable methods nothing converts'() {
         expect:
         !overloads.converts(source, second, ctx)
-    }
-
-    def 'a method that gives the candidate from the source selects it'() {
-        Overloads spied = Spy()
-        def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]
-        def sources = [TypeUse.nonNull(source)]
-
-        when:
-        def selected = spied.select(candidates, sources, ctx)
-
-        then:
-        3 * spied.matching(candidates, sources) { it != null } >> []
-        3 * spied.mostSpecific([], ctx) >> []
-        1 * spied.matching(candidates, sources) { it != null } >> { callRealMethod() }
-        1 * spied.converts(source, first, ctx) >> false
-        1 * spied.converts(source, second, ctx) >> true
-        1 * spied._
-        0 * _
-
-        expect:
-        selected*.type == [second]
     }
 }

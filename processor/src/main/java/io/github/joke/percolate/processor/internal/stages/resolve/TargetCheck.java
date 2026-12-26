@@ -150,7 +150,12 @@ public class TargetCheck {
             final Binding member,
             final List<String> path) {
         final var below = concat(path.stream(), Stream.of(property.getName())).collect(toUnmodifiableList());
-        final var type = propertyTypes.typeOf(scope, property, member, below);
+        // Without a selection, the parts of the member have no type to be checked against.
+        final var chosen = propertyTypes.typeOf(scope, property, member, below);
+        if (chosen.isEmpty()) {
+            return;
+        }
+        final var type = chosen.orElseThrow();
         if (!property.getOverloads().isEmpty()) {
             selected.put(property.getName(), type);
         }

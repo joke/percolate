@@ -146,7 +146,7 @@ class TargetCheckSpec extends Specification {
         1 * creation.wildcard(target) >> Optional.empty()
         1 * shapes.of(target, ctx) >> Optional.of(form(shape))
         1 * ctx.simpleName(target.type) >> 'T'
-        1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> type('String')
+        1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> Optional.of(type('String'))
         0 * _
 
         expect:
@@ -167,7 +167,7 @@ class TargetCheckSpec extends Specification {
         check.member(scope(), members, [:], 'zip', part, named, ['in'])
 
         then:
-        2 * propertyTypes.typeOf({ it.method.is(method) }, optional('name'), part) { it.last() == 'name' } >> type('String')
+        2 * propertyTypes.typeOf({ it.method.is(method) }, optional('name'), part) { it.last() == 'name' } >> Optional.of(type('String'))
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         0 * _
 
@@ -275,7 +275,7 @@ class TargetCheckSpec extends Specification {
         def result = check.properties(scope([:], true), parts, named, [])
 
         then:
-        1 * propertyTypes.typeOf({ it.rejected }, optional('name'), parts.members.name) { it == ['name'] } >> type('String')
+        1 * propertyTypes.typeOf({ it.rejected }, optional('name'), parts.members.name) { it == ['name'] } >> Optional.of(type('String'))
         0 * _
 
         expect:
@@ -361,11 +361,133 @@ class TargetCheckSpec extends Specification {
         check.supply(scope(), members, selected, property, part, [])
 
         then:
-        1 * propertyTypes.typeOf({ it.method.is(method) }, property, part) { it == ['a'] } >> type('int')
+        1 * propertyTypes.typeOf({ it.method.is(method) }, property, part) { it == ['a'] } >> Optional.of(type('int'))
         0 * _
 
         expect:
         members == [a: part]
         selected == [a: type('int')]
+    }
+
+    def 'a member without a selected type is not checked against one'() {
+        def members = [:]
+        def selected = [:]
+        def part = binding(members: [x: binding(bound: true)])
+        def property = optional('a').overloaded([type('int')])
+
+        when:
+        check.supply(scope(), members, selected, property, part, [])
+
+        then:
+        1 * propertyTypes.typeOf({ it.method.is(method) }, property, part) { it == ['a'] } >> Optional.empty()
+        0 * _
+
+        expect:
+        members == [:]
+        selected == [:]
+    }
+
+    def 'a built target gives the checked tree'() {
+        def parts = binding(members: [a: binding(bound: true)])
+        def checked = binding(path: ['done'])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden])
+        def target = scope()
+
+        when:
+        def result = spied.check(target, parts, type('T'), ['p'])
+
+        then:
+        1 * creation.peeled(type('T'), ctx) >> type('T')
+        1 * spied.built(target, parts, type('T'), ['p']) >> checked
+        1 * spied._
+        0 * _
+
+        expect:
+        result.is(checked)
+    }
+
+    def 'a part that is only unset is named by the contradiction'() {
+        expect:
+        check.contradiction(binding(unset: ['z']), []).contains("its part 'z' is declared too")
+    }
+
+    def 'the checked tree keeps the path and the source of the target'() {
+        def parts = binding(path: ['in'], bound: true, members: [:], options: [])
+        def shape = [optional('name')]
+
+        when:
+        def result = check.properties(scope([:], true), parts, target(shape), [])
+
+        then:
+        0 * _
+
+        expect:
+        result.sourcePath == ['in']
+        result.bound
+    }
+
+    def 'a member below another target is named with its whole path'() {
+        def members = [name: binding()]
+
+        when:
+        check.add(scope(['in.name': declared]), members, optional('name'), binding(), ['in'])
+        check.member(scope(['in.zip': declared]), [:], [:], 'zip', binding(), target([]), ['in'])
+        check.unset(scope(['in.zip': declared]), [] as Set, 'zip', target([]), ['in'])
+
+        then:
+        2 * hidden.reason(ctx) { it != null } >> Optional.empty()
+        0 * _
+
+        expect:
+        errors*.message == [
+                "duplicate target 'in.name'",
+                "the target 'in.zip' does not exist: T has no property 'zip'.",
+                "@Unset names 'in.zip': the target 'in.zip' does not exist: T has no property 'zip'."]
+        errors*.subject.every { it.is(declared) }
+    }
+
+    def 'a property with one type records no selection, and its parts are checked against that type'() {
+        def selected = [:]
+        def members = [:]
+        def part = binding(bound: true)
+        def checked = binding(path: ['done'])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden])
+        def target = scope()
+
+        when:
+        spied.supply(target, members, selected, optional('a'), part, ['in'])
+
+        then:
+        1 * propertyTypes.typeOf(target, optional('a'), part, ['in', 'a']) >> Optional.of(type('String'))
+        1 * spied.check(target, part, type('String'), ['in', 'a']) >> checked
+        1 * spied.add(target, members, optional('a'), checked, ['in']) >> {}
+        1 * spied._
+        0 * _
+
+        expect:
+        selected == [:]
+    }
+
+    def 'a hidden property is one only if a form has it: #reason'() {
+        ResolveCtx revealed = Mock()
+        def questions = []
+
+        when:
+        def text = check.unknown(scope(), 'name', target([]), ['in'])
+        def found = questions.first().test(revealed)
+
+        then:
+        1 * hidden.reason(ctx) { questions.add(it) } >> Optional.of(reason)
+        1 * shapes.of(type('T'), revealed) >> form.call()
+        0 * _
+
+        expect:
+        !found
+        text == "the target 'in.name' cannot be set: " + reason
+
+        where:
+        reason      | form
+        'no form'   | { Optional.empty() }
+        'no member' | { Optional.of(new Shapes.Form(null, Shape.of(1, []) { null })) }
     }
 }
