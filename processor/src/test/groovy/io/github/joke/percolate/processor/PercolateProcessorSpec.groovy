@@ -5,8 +5,11 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
+import javax.lang.model.util.Elements
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.ElementKind
+import javax.annotation.processing.Messager
+import javax.annotation.processing.ProcessingEnvironment
 import javax.annotation.processing.RoundEnvironment
 
 /**
@@ -25,14 +28,22 @@ class PercolateProcessorSpec extends Specification {
         ProcessorComponent component = Mock()
         MapperStep step = Mock()
         def built = 0
+        OptionCheck options = Mock()
+        ProcessingEnvironment environment = Mock()
         def seam = new PercolateProcessor({ built++; component })
 
-        when:
+        when: 'init asks for the steps, too'
+        seam.init(environment)
         def first = seam.steps()
         def second = seam.steps()
 
         then:
-        2 * component.mapperStep() >> step
+        1 * component.optionCheck() >> options
+        1 * environment.elementUtils >> Mock(Elements)
+        1 * environment.messager >> Mock(Messager)
+        1 * environment.options >> [:]
+        1 * options.check([:])
+        3 * component.mapperStep() >> step
         0 * _
 
         expect:
@@ -67,6 +78,23 @@ class PercolateProcessorSpec extends Specification {
                 'percolate.helpers.static',
                 'percolate.component.model'
         ] as Set
+    }
+
+    def 'the options of the strategies are supported too, once the component is built'() {
+        ProcessorComponent component = Mock()
+        OptionCheck options = Mock()
+        setField(PercolateProcessor, 'component', component)
+
+        when:
+        def supported = processor.supportedOptions
+
+        then:
+        1 * component.optionCheck() >> options
+        1 * options.strategyOptions() >> ['money.scale']
+        0 * _
+
+        expect:
+        supported.containsAll(['money.scale', 'percolate.debug.graphs'])
     }
 
     def 'postRound on the final round flushes the deferred diagnostics, then ends the round'() {

@@ -53,4 +53,9 @@ class ExpansionStrategySpec extends Specification {
         shapes.toList() == []
         properties.toList() == []
     }
+
+    def 'it declares no option by default'() {
+        expect:
+        strategy.options().toList() == []
+    }
 }

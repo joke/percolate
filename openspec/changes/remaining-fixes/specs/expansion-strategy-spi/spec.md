@@ -12,8 +12,12 @@ If a strategy throws an exception, the processor SHALL report a compile error wi
 
 ### Requirement: A strategy declares its options
 
-A strategy SHALL be able to declare the names of the compiler options that it reads.
+A strategy SHALL be able to declare each compiler option that it reads, with the values that the option takes. A declared option SHALL be a supported option of the processor, and a value that it does not take SHALL be an error of the compilation.
 
 #### Scenario: A declared option
 - **WHEN** a strategy declares `money.scale`
 - **THEN** it can read the value through the type seam
+
+#### Scenario: A value that a declared option does not take
+- **WHEN** a strategy declares `money.scale` with the values `2` and `4`, and the compiler gets `-Amoney.scale=3`
+- **THEN** there is one error that names the option, the value and the values that it takes

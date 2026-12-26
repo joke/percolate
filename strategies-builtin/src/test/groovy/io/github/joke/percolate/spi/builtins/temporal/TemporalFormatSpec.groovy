@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
@@ -287,9 +288,9 @@ class TemporalFormatSpec extends Specification {
 
     def 'a String is parsed into an Instant with the zone, and the step is not partial'() {
         when:
-        def specs = temporalFormat.rules(Goals.withFormat(instantType, 'p', 'Z', Nullability.NULLABLE), ctx).toList()
+        def specs = temporalFormat.rules(Goals.withFormat(instantType, 'HH', 'Z', Nullability.NULLABLE), ctx).toList()
         def rendered = CodeBlock.of('$L\n', specs[0].codegen
-                .render(memberInput(CodeBlock.of('s'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
+                .render(memberInput(CodeBlock.of('s'), 'temporal-format:HH', CodeBlock.of('FMT')))).toString().trim()
 
         then:
         1 * ctx.isType(instantType, 'java.lang.String') >> false
@@ -309,8 +310,47 @@ class TemporalFormatSpec extends Specification {
             premises[0].type.type.is(stringType)
             label == "${stringType}${Labels.ARROW}${instantType}"
             consumed*.key as Set == ['format', 'zone'] as Set
-            memberRequests*.dedupKey == ['temporal-format:p']
+            memberRequests*.dedupKey == ['temporal-format:HH']
         }
+    }
+
+    def 'a pattern that DateTimeFormatter does not take is refused for a text and for a temporal target: #toText'() {
+        def input = formatInput()
+
+        when:
+        def answers = temporalFormat.refusal(TypeUse.nonNull(localDateType), toText, input, 'wrong', ctx).toList()
+
+        then:
+        asked * ctx.isType(localDateType, 'java.time.Instant') >> true
+        0 * _
+
+        expect:
+        answers.size() == 1
+        answers[0] instanceof Refusal
+
+        where:
+        toText | asked
+        true   | 0
+        false  | 1
+    }
+
+    def 'a wrong pattern is no concern of a target that no format reaches'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def answers = temporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx).toList()
+
+        then:
+        1 * ctx.isType(intType, 'java.time.Instant') >> false
+        4 * ctx.isType(intType, { it.startsWith('java.time.') }) >> false
+
+        expect:
+        answers.empty
+    }
+
+    def 'it declares the option of the zone'() {
+        expect:
+        temporalFormat.options()*.name.toList() == ['percolate.time.zone']
     }
 
     def 'formatInstantStep returns empty when Instant is not resolvable'() {

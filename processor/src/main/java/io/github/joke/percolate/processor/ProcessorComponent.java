@@ -9,6 +9,8 @@ interface ProcessorComponent {
 
     MapperStep mapperStep();
 
+    OptionCheck optionCheck();
+
     @Component.Factory
     interface Factory {
         ProcessorComponent create(ProcessorModule processorModule);

@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.builtins.temporal.TemporalValues;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.lang.model.element.AnnotationMirror;
@@ -46,7 +47,11 @@ public final class MapDirectiveReader implements DirectiveReader {
     private static final String SOURCE = "source";
     private static final String CONSTANT = "constant";
     private static final String DEFAULT_VALUE = "defaultValue";
-    private static final List<String> OPTIONAL_MEMBERS = List.of(SOURCE, CONSTANT, DEFAULT_VALUE, "format", "zone");
+    private static final String FORMAT = "format";
+    private static final String ZONE = "zone";
+    private static final List<String> OPTIONAL_MEMBERS = List.of(SOURCE, CONSTANT, DEFAULT_VALUE, FORMAT, ZONE);
+
+    private final TemporalValues values = new TemporalValues();
 
     @Override
     public void read(final ExecutableElement method, final DirectiveSink sink) {
@@ -64,6 +69,7 @@ public final class MapDirectiveReader implements DirectiveReader {
             return;
         }
 
+        rejectUnknownZone(method, mirror, written, sink);
         final var sourcePath = pathOf(written, SOURCE);
         if (written.containsKey(DEFAULT_VALUE)) {
             sink.bind(targetPath, List.of(), targetSubject);
@@ -75,6 +81,22 @@ public final class MapDirectiveReader implements DirectiveReader {
                 .filter(key -> !SOURCE.equals(key) && written.containsKey(key))
                 .map(key -> toInput(method, mirror, key, requireNonNull(written.get(key))))
                 .forEach(input -> attach(targetPath, written.containsKey(DEFAULT_VALUE), input, sink));
+    }
+
+    // A zone that is none is wrong for each mapping, so it is an error at the declaration. What a format means depends
+    // on the types of the mapping, so the strategy that reads it checks it.
+    @VisibleForTesting
+    void rejectUnknownZone(
+            final ExecutableElement method,
+            final AnnotationMirror mirror,
+            final java.util.Map<String, AnnotationValue> written,
+            final DirectiveSink sink) {
+        final var value = written.get(ZONE);
+        if (value != null && !values.isZone(value.getValue().toString())) {
+            sink.reject(
+                    Subjects.of(method, mirror, value),
+                    "zone \"" + value.getValue() + "\" is not a zone that java.time.ZoneId knows");
+        }
     }
 
     // A default applies in each case, so only its argument can read the source (design D4 of change

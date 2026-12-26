@@ -3,12 +3,15 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -55,18 +58,56 @@ public final class TemporalFormat implements ExpansionStrategy {
     private static final String DEDUP_PREFIX = "temporal-format:";
 
     private final MappingZone mappingZone = new MappingZone();
+    private final TemporalValues values = new TemporalValues();
 
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<CompilerOption> options() {
+        return Stream.of(mappingZone.option());
+    }
+
+    @Override
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var formatInput = goal.option(FORMAT_KEY);
         final var pattern = formatInput.flatMap(DirectiveInput::getValue);
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
         final var target = goal.target();
-        final var memberRequest = formatterRequest(pattern.get());
         final var input = formatInput.orElseThrow();
-        if (ctx.isType(target.getType(), STRING)) {
+        final var toText = ctx.isType(target.getType(), STRING);
+        final var problem = values.timeFormatterProblem(pattern.get());
+        return problem.isPresent()
+                ? refusal(target, toText, input, problem.get(), ctx)
+                : formats(goal, pattern.get(), input, toText, ctx).map(Answer.class::cast);
+    }
+
+    // The reason belongs to a goal that a format could reach.
+    @VisibleForTesting
+    Stream<Answer> refusal(
+            final TypeUse target,
+            final boolean toText,
+            final DirectiveInput input,
+            final String problem,
+            final ResolveCtx ctx) {
+        return toText || isTemporal(target, ctx) ? Stream.of(Refusal.of(input.getSubject(), problem)) : Stream.empty();
+    }
+
+    @VisibleForTesting
+    boolean isTemporal(final TypeUse target, final ResolveCtx ctx) {
+        return ctx.isType(target.getType(), INSTANT.canonicalName())
+                || JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target.getType(), fqn));
+    }
+
+    @VisibleForTesting
+    Stream<Rule> formats(
+            final Goal goal,
+            final String pattern,
+            final DirectiveInput input,
+            final boolean toText,
+            final ResolveCtx ctx) {
+        final var target = goal.target();
+        final var memberRequest = formatterRequest(pattern);
+        if (toText) {
             final var fromRoster = JAVA_TIME_ROSTER.stream()
                     .map(fqn -> formatStep(fqn, target, memberRequest, input, ctx))
                     .flatMap(Optional::stream);

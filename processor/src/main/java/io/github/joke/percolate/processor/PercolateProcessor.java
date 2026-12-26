@@ -3,8 +3,10 @@ package io.github.joke.percolate.processor;
 import com.google.auto.common.BasicAnnotationProcessor;
 import com.google.auto.service.AutoService;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.Processor;
 import javax.annotation.processing.RoundEnvironment;
@@ -30,6 +32,7 @@ import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FIN
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 import static javax.lang.model.SourceVersion.latestSupported;
 import static javax.lang.model.util.ElementFilter.typesIn;
 
@@ -56,7 +59,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
 
     @Override
     public Set<String> getSupportedOptions() {
-        return Set.of(
+        final var own = Stream.of(
                 DEBUG_GRAPHS,
                 NULLABLE_ANNOTATIONS,
                 NONNULL_ANNOTATIONS,
@@ -73,6 +76,10 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 HELPERS_VISIBILITY,
                 HELPERS_STATIC,
                 COMPONENT_MODEL);
+        // The compiler asks after init, so the component and with it the strategies are there.
+        final var declared = Optional.ofNullable(component).stream()
+                .flatMap(built -> built.optionCheck().strategyOptions().stream());
+        return Stream.concat(own, declared).collect(toUnmodifiableSet());
     }
 
     @Override
@@ -80,6 +87,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
     protected Iterable<? extends Step> steps() {
         if (component == null) {
             component = componentFactory.apply(processingEnv);
+            component.optionCheck().check(processingEnv.getOptions());
         }
         return List.of(requireNonNull(component).mapperStep());
     }
