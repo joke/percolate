@@ -37,8 +37,19 @@ tasks.named('shadowJar') {
     //  - the builder of TypeSpec asks whether a type has the modifier SEALED, which a compiler of Java 11 does not
     //    have. It asks for NATIVE instead, a modifier that no type has, so the answer stays "no". Percolate generates
     //    no sealed type.
-    // A new JavaPoet version needs this check again, with a run of the processor on JDK 11.
+    // Nothing in the build finds a use of a newer API, so the build accepts only the version that was checked. For a
+    // new version, compile mappers with the built processor on JDK 11, and load and link each class of the jar there
+    // with each reference to a member resolved. jdeps and `jdeprscan --release 11` do not report a member that is
+    // missing. Then change checkedJar.
+    def checkedJar = 'javapoet-0.18.0.jar'
+    def shadedJars = project.provider {
+        configurations.get().collectMany { it.files }.collect { it.name }
+    }
+    inputs.property('shadedJars', shadedJars)
     doLast {
+        if (shadedJars.get() != [checkedJar]) {
+            throw new GradleException("JavaPoet was checked on JDK 11 as ${checkedJar}, and not as ${shadedJars.get()}")
+        }
         def java11 = 55
         // One text of the constant pool: the tag 1, the length 6 and the six characters.
         def constant = { String text -> new String([1, 0, 6] as byte[], 'ISO-8859-1') + text }
