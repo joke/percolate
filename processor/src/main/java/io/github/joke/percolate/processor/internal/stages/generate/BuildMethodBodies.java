@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
+import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static javax.lang.model.type.TypeKind.ARRAY;
 
 // Composes the body of each abstract method from its plan.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -45,6 +47,24 @@ public final class BuildMethodBodies {
                 new TypeNameRenderer(),
                 requireNonNull(ctx.getResolveCtx()),
                 sourceVersion);
-        return new MethodImpl(plan.getMethod(), body.render(result), Set.of());
+        return new MethodImpl(plan.getMethod(), body.render(result), Set.of(), hasGenericArray(result));
+    }
+
+    // Java creates no generic array, so a method with a value of such a type has an unchecked cast.
+    @VisibleForTesting
+    boolean hasGenericArray(final Expr result) {
+        return result.values().anyMatch(value -> isGenericArray(value.getType()));
+    }
+
+    // Only an array, or a type with type arguments, has arguments.
+    @VisibleForTesting
+    boolean isGenericArray(final TypeUse use) {
+        if (use.getType().getKind() != ARRAY) {
+            return false;
+        }
+        final var component = use.argument(0);
+        return component.getType().getKind() == ARRAY
+                ? isGenericArray(component)
+                : !component.getArguments().isEmpty();
     }
 }

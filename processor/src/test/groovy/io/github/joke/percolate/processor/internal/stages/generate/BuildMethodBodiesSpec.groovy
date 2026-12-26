@@ -5,7 +5,9 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ProcessorOptions
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -53,9 +55,27 @@ class BuildMethodBodiesSpec extends Specification {
         expect:
         verifyAll(built) {
             it.bodies*.method == [subject.method]
+            !it.bodies[0].unchecked
             it.bodies[0].body == CodeBlock.builder().addStatement('return $L', CodeBlock.of('$N', 'person')).build()
             it.members == []
             memberMethods == []
         }
+    }
+
+    def 'a method with a value of #name has an unchecked cast: #unchecked'() {
+        expect:
+        bodies.hasGenericArray(new Expr(use, 'value', Optional.empty())) == unchecked
+
+        where:
+        name                    | use                                             || unchecked
+        'a declared type'       | type('List', type('A'))                         || false
+        'an array of a class'   | FakeType.use(FakeType.array(type('A').type))    || false
+        'an array of a generic' | array(type('List', type('A')))                  || true
+        'a nested such array'   | array(array(type('List', type('A'))))           || true
+        'a nested plain array'  | array(array(type('A')))                         || false
+    }
+
+    private static array(final TypeUse component) {
+        FakeType.use(FakeType.array(component.type))
     }
 }

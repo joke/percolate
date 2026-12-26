@@ -158,6 +158,11 @@ public final class AssembleMapperType {
                 // closing brace) so a documentation include renders the complete method. Null off-path ⇒
                 // consumer output byte-for-byte unchanged (change doc-tag-whole-methods).
                 .docTag(options.isDocTags() ? method.getSimpleName().toString() : null);
+        if (impl.isUnchecked()) {
+            builder.addAnnotation(AnnotationSpec.builder(SuppressWarnings.class)
+                    .addMember("value", "$S", "unchecked")
+                    .build());
+        }
         resolved.getThrownTypes().forEach(t -> builder.addException(TypeName.get(t)));
         final var parameters = method.getParameters();
         range(0, parameters.size())

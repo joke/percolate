@@ -5,7 +5,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 1. Values and code
 
 - [x] 1.1 Convert `java.sql.Date`, `java.sql.Time` and `java.sql.Timestamp` (design D2). Verify with rows that run, and with a compile test on a module path without `java.sql`.
-- [ ] 1.2 Generate correct code for an array as an element (design D6). Verify with rows for `List<String[]>`, `Set<String[]>[]` and `List<Optional<String>[]>`, compiled with `-Xlint:all -Werror`.
+- [x] 1.2 Generate correct code for an array as an element (design D6). Verify with rows for `List<String[]>`, `Set<String[]>[]` and `List<Optional<String>[]>`, compiled with `-Xlint:all -Werror`.
 - [ ] 1.3 Put a complete body below the root into a helper method (design D1). Verify with rows for an enum as a property, an element, the content of an `Optional`, a nullable value and the argument of a method, with both values of `switch.style`.
 
 ## 2. Mappers

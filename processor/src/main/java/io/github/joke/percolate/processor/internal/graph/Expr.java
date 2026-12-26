@@ -24,6 +24,14 @@ public final class Expr {
 
     private final Optional<Step> step;
 
+    // This value and each value that it needs, also in a lambda.
+    public Stream<Expr> values() {
+        return Stream.concat(Stream.of(this), step.stream().flatMap(used -> Stream.concat(
+                        used.getOperands().stream(),
+                        used.getBody().stream().flatMap(body -> Stream.of(body.getVariable(), body.getResult())))
+                .flatMap(Expr::values)));
+    }
+
     // Each step that this value needs, also in a lambda.
     public Stream<Step> steps() {
         return step.stream().flatMap(used -> Stream.concat(Stream.of(used), used.inner()));

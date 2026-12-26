@@ -67,6 +67,7 @@ class ReactorMatrixSpec extends Specification {
         '@Nullable A'       | 'Flux<C>'           | 'new A(1)'                                           || REFUSED                  | null
         'A'                 | 'Mono<C>'           | 'new A(1)'                                           || 'Mono[C1]'               | null
         'A'                 | 'Flux<C>'           | 'new A(1)'                                           || '[C1]'                   | null
+        'String'            | 'Flux<String[]>'    | '"a"'                                               || '[[a]]'                  | null
         'Flux<Optional<A>>' | 'Flux<Mono<A>>'     | 'Flux.just(Optional.of(new A(1)), Optional.empty())' || '[Mono[A1], Mono.empty]' | null
 
         'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.just(new A(1)))'                   || 'Mono[C1]'               | null
