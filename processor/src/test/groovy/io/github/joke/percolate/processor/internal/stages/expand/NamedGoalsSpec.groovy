@@ -51,6 +51,6 @@ class NamedGoalsSpec extends Specification {
         0 * _
 
         expect:
-        result == key(source: type('R'), inputs: inputs(zone))
+        result == key(source: type('R'), inputs: inputs(zone)).toBuilder().returnedBy(Optional.of('conv')).build()
     }
 }

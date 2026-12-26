@@ -38,6 +38,9 @@ class NamedMethodMatrixSpec extends Specification {
             'default String near(UUID u) { return "uuid"; }'
     private static final String EITHER = 'default String near(Long l) { return "long"; } ' +
             'default String near(String s) { return "string"; }'
+    private static final String MAYBE_EMPTY = 'default Optional<String> wrapped(String s) { return Optional.of(s + "?"); }'
+    private static final String NOTHING = 'default @Nullable String nothing(String s) { return null; }'
+    private static final String PREFERRED = 'default String box(Object o) { return "object"; } default String box(long l) { return "long"; }'
     private static final String UNRELATED = 'default String both(java.io.Serializable s) { return "s"; } ' +
             'default String both(Comparable<?> c) { return "c"; }'
 
@@ -84,6 +87,11 @@ class NamedMethodMatrixSpec extends Specification {
         '@Nullable String'           | '@Nullable String'           | 'maybe'  | MAYBE     | '"x"'                           |  'x!'
         'String'                     | '@Nullable String'           | 'maybe'  | MAYBE     | '""'                            |  'null'
         'String'                     | 'String'                     | 'maybe'  | MAYBE     | '"x"'                           |  REFUSED
+        'int'                        | 'String'                     | 'box'     | PREFERRED   | '1'                             |  'long'
+        '@Nullable String'           | 'Optional<String>'           | 'wrapped' | MAYBE_EMPTY | '"x"'                           |  'Optional[x?]'
+        '@Nullable String'           | 'Optional<String>'           | 'wrapped' | MAYBE_EMPTY | 'null'                          |  'Optional.empty'
+        '@Nullable String'           | 'Optional<String>'           | 'nothing' | NOTHING     | '"x"'                           |  'Optional.empty'
+        '@Nullable String'           | 'Optional<String>'           | 'nothing' | NOTHING     | 'null'                          |  'Optional.empty'
     }
 
     def 'a default for #source with using #using and #argument gives #expected'() {

@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Binding;
+import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
@@ -86,6 +87,37 @@ public final class RealisationDiagnosticsStage implements Stage {
     void explain(final MapperContext ctx, final MethodPlan plan) {
         final var root = Spot.root(plan.signature());
         final var miss = unreachedGoals.closest(plan.getRoot(), root);
+        nullResult(plan.getRoot(), root)
+                .ifPresentOrElse(
+                        found -> report(ctx, plan, placeOf(ctx, plan, found.getValue()), found.getKey()),
+                        () -> explain(ctx, plan, root, miss));
+    }
+
+    // A named method can return null where no null can stand. The reasons of the other goals would name its source.
+    @VisibleForTesting
+    Optional<Map.Entry<String, Spot>> nullResult(final GoalNode node, final Spot root) {
+        return unreachedGoals.below(node, root).entrySet().stream()
+                .filter(entry -> isNullResult(entry.getKey().getGoal()))
+                .findFirst()
+                .map(entry -> Map.entry(nullResultText(entry.getKey().getGoal(), entry.getValue()), entry.getValue()));
+    }
+
+    @VisibleForTesting
+    boolean isNullResult(final GoalKey goal) {
+        return goal.getReturnedBy().isPresent()
+                && goal.source().filter(TypeUse::isNullable).isPresent()
+                && !goal.target().isNullable();
+    }
+
+    @VisibleForTesting
+    String nullResultText(final GoalKey goal, final Spot spot) {
+        return "using = \"" + goal.getReturnedBy().orElseThrow() + "\": the method can return null, and " + what(spot)
+                + " does not accept null here. Name a method whose result is not @Nullable, or let the target accept"
+                + " null";
+    }
+
+    @VisibleForTesting
+    void explain(final MapperContext ctx, final MethodPlan plan, final Spot root, final UnreachedGoals.Miss miss) {
         final var reasons = reasons(plan.getRoot(), root, miss);
         final var named = named(ctx, plan.getRoot(), root, miss.getSpot());
         if (reasons.isEmpty()) {
@@ -134,9 +166,17 @@ public final class RealisationDiagnosticsStage implements Stage {
                 .map(method -> "'" + Signatures.of(method) + "' returns "
                         + resolveCtx
                                 .typeUse(method.getReturnType(), method.getMethod())
-                                .text())
+                                .text()
+                        + typeParameters(method))
                 .sorted()
                 .collect(joining(" and "));
+    }
+
+    @VisibleForTesting
+    String typeParameters(final ResolvedMethod method) {
+        return method.getMethod().getTypeParameters().isEmpty()
+                ? ""
+                : " and has type parameters, which percolate does not fill in";
     }
 
     // A reason that says what using does is complete.

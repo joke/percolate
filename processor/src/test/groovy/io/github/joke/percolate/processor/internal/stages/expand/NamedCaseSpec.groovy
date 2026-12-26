@@ -179,7 +179,7 @@ class NamedCaseSpec extends Specification {
             asked << asked.size()
             asked.size() == 5 ? [one] : []
         }
-        2 * ctx.fits({ it in [source, value] }, type('A')) >> false
+        2 * named.isSubtype({ it in [source, value] }, type('A')) >> false
         2 * ctx.isAssignable({ it in [source, value] }, type('A')) >> false
         1 * named.mostSpecific([one]) >> [one]
         1 * named._
@@ -360,8 +360,8 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.parameter(one) >> type('A')
         1 * named.parameter(two) >> nullable('B')
-        1 * shapes.canBeAbsent(type('A')) >> false
-        1 * shapes.canBeAbsent(nullable('B')) >> true
+        1 * named.acceptsAbsent(type('S'), type('A')) >> false
+        1 * named.acceptsAbsent(type('S'), nullable('B')) >> true
         1 * named.callable(goal, [two], refusals) >> [two]
         1 * named._
         0 * _
@@ -379,13 +379,87 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * named.parameter(one) >> type('A')
-        1 * shapes.canBeAbsent(type('A')) >> false
+        1 * named.acceptsAbsent(type('S'), type('A')) >> false
         1 * picker.of(all, Rule.Kind.PRESENT) >> [present]
         1 * named._
         0 * _
 
         expect:
         selected == [present]
+    }
+
+    def 'a parameter accepts an absent source: absent #absent, taken as it is #taken, readable #readable'() {
+        def source = type('S')
+        def parameter = type('P')
+
+        when:
+        def accepts = named.acceptsAbsent(source, parameter)
+
+        then:
+        1 * shapes.canBeAbsent(parameter) >> absent
+        askedTaken * ctx.isAssignable(source.type, parameter.type) >> taken
+        askedReadable * shapes.isReadable(source) >> readable
+        1 * named._
+        0 * _
+
+        expect:
+        accepts == expected
+
+        where:
+        absent | taken | readable | askedTaken | askedReadable | expected
+        false  | true  | true     | 0          | 0             | false
+        true   | true  | false    | 1          | 0             | true
+        true   | false | true     | 1          | 1             | true
+        true   | false | false    | 1          | 1             | false
+    }
+
+    def 'Java takes a value without boxing if it fits or is widened: #fits, #widened'() {
+        def source = type('S')
+        def parameter = type('P')
+
+        when:
+        def subtype = named.isSubtype(source, parameter)
+
+        then:
+        1 * ctx.fits(source, parameter) >> fits
+        asked * named.isWidened(source.type, parameter.type) >> widened
+        1 * named._
+        0 * _
+
+        expect:
+        subtype == expected
+
+        where:
+        fits  | widened | asked | expected
+        true  | false   | 0     | true
+        false | true    | 1     | true
+        false | false   | 1     | false
+    }
+
+    def 'only a primitive value is widened to a primitive one: #first, #second, #subtype'() {
+        TypeMirror value = Mock()
+        TypeMirror parameter = Mock()
+
+        when:
+        def widened = named.isWidened(value, parameter)
+
+        then:
+        1 * ctx.isPrimitive(value) >> first
+        askedSecond * ctx.isPrimitive(parameter) >> second
+        asked * ctx.types() >> types
+        asked * types.isSubtype(value, parameter) >> subtype
+        1 * named._
+        0 * _
+
+        expect:
+        widened == expected
+
+        where:
+        first | second | subtype | askedSecond | asked | expected
+        false | true   | true    | 0           | 0     | false
+        true  | false  | true    | 1           | 0     | false
+        true  | true   | false   | 1           | 1     | false
+        true  | true   | true    | 1           | 1     | true
     }
 
     def 'a method that would call itself is refused'() {
