@@ -10,6 +10,9 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.ResolveCtx
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.type.TypeMirror
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -24,6 +27,10 @@ import static io.github.joke.percolate.processor.test.Graphs.node
 import static io.github.joke.percolate.processor.test.Graphs.plan
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
+
+import static javax.lang.model.element.Modifier.PRIVATE
+
+import static javax.lang.model.element.Modifier.STATIC
 
 /**
  * The text of a method without a plan.
@@ -94,6 +101,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         then:
         1 * context.methodDirectives >> null
+        1 * context.unusableMethods >> []
         1 * context.report(mapping) {
             it.message == "map(A): no conversion from B to C for the target 'x'. Add a method such as 'C convert(B source)'"
         }
@@ -183,5 +191,57 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         expect:
         found.is(wanted)
+    }
+
+    def 'a method that the generated class cannot call is named if it converts the source to the target: #modifiers'() {
+        ResolveCtx resolveCtx = Mock()
+        ResolvedMethod unusable = Mock()
+        ExecutableElement element = Stub() {
+            getModifiers() >> modifiers
+        }
+
+        when:
+        def reason = stage.whyUnusable(unusable)
+
+        then:
+        1 * unusable.method >> element
+        0 * _
+
+        expect:
+        reason == expected
+
+        where:
+        modifiers            || expected
+        [PRIVATE] as Set     || 'is private'
+        [STATIC] as Set      || 'is static'
+        [] as Set            || 'is not visible to the generated class'
+    }
+
+    def 'a method converts if it takes the source and gives the target: #takes, #gives'() {
+        ResolveCtx resolveCtx = Mock()
+        ResolvedMethod candidate = Mock()
+        def source = type('A')
+        def target = type('B')
+        TypeMirror parameter = Mock()
+        TypeMirror returned = Mock()
+
+        when:
+        def result = stage.converts(candidate, source, target, resolveCtx)
+
+        then:
+        1 * candidate.parameterTypes >> [parameter]
+        1 * resolveCtx.isAssignable(source.type, parameter) >> takes
+        (0..1) * candidate.returnType >> returned
+        (0..1) * resolveCtx.isAssignable(returned, target.type) >> gives
+        0 * _
+
+        expect:
+        result == (takes && gives)
+
+        where:
+        takes | gives
+        true  | true
+        true  | false
+        false | true
     }
 }

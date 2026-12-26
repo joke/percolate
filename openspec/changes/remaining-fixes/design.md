@@ -58,6 +58,10 @@ The generated method already copies the `throws` clause of the mapper method, so
 
 Alternative: refuse each method with a checked exception. Rejected: it breaks mappers that compile today.
 
+### D10. An unusable method is named (defect A5)
+
+The member query keeps the methods that the generated class cannot call. `RealisationDiagnosticsStage` appends the first one that takes the source of the closest miss and gives its target, to the text for a missing conversion. It does not affect the search.
+
 ## Risks / Trade-offs
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
@@ -100,3 +104,5 @@ Alternative: refuse each method with a checked exception. Rejected: it breaks ma
 | `CopiedSourceSpec`, array of a generic type | The copy in the lambda has a cast | announced (defect A2) |
 | `MethodBodySpec`, `lambdaBody` | It gets the operand of the lambda | same meaning |
 | `MapperRunnerSpec`, invalid code | The row used a checked exception, which percolate refuses now; a compiler with a broken source gives the outcome | same meaning |
+| `RealisationDiagnosticsStageSpec`, `DiscoverCallableMethodsStageSpec` | One more interaction for the unusable methods | same meaning |
+| `ProcessorModuleSpec`, stages | One more stage, for checked exceptions | announced (defect A4) |

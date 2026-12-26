@@ -241,6 +241,15 @@ class CallableMethodFilterSpec extends Specification {
         result*.method == [mine, first]
     }
 
+    def 'the unusable methods are the methods that the generated class cannot call, each one time'() {
+        def hidden = signature(Mock(TypeMirror))
+        def open = signature(Mock(TypeMirror))
+        def descriptor = used('helper', [PRIVATE], true, hidden)
+
+        expect:
+        filter.unusable([descriptor, descriptor, used('helper', [PUBLIC], true, open)]) == [hidden]
+    }
+
     private CandidateDescriptor candidate(
             final ElementKind kind, final int parameterCount, final boolean enclosingIsObject,
             final TypeMirror returnType, final ResolvedMethod method, final String name = 'map') {

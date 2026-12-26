@@ -17,3 +17,11 @@ An abstract method with type parameters, an abstract method that returns `void`,
 #### Scenario: A generic method
 - **WHEN** a mapper declares `<X> List<X> copy(List<X> s)`
 - **THEN** the compilation fails, and the error states that a mapper method cannot have type parameters
+
+### Requirement: A missing conversion names an unusable method
+
+If a conversion is missing and a method of the mapper or of a used type would give it, but the generated class cannot call that method, the error SHALL name the method and the reason (private, static, or not visible).
+
+#### Scenario: A private method
+- **WHEN** `String map(Integer a)` has only `private String conv(Integer a)`
+- **THEN** the error says that `conv` is private

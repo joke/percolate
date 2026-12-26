@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.spi.CallableMethods;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
@@ -38,9 +39,25 @@ final class CallableMethodFilter {
         return new IndexCallableMethods(withoutRepetition(callable), types);
     }
 
+    // The methods with a body or a generated body that the generated class cannot call.
+    @VisibleForTesting
+    List<ResolvedMethod> unusable(final List<CandidateDescriptor> descriptors) {
+        return descriptors.stream()
+                .filter(this::isMethod)
+                .filter(descriptor -> !isAccessible(descriptor))
+                .map(CandidateDescriptor::getMethod)
+                .distinct()
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    boolean isMethod(final CandidateDescriptor descriptor) {
+        return descriptor.getKind() == METHOD && !descriptor.isEnclosingIsObject();
+    }
+
     @VisibleForTesting
     boolean isCallable(final CandidateDescriptor descriptor) {
-        return descriptor.getKind() == METHOD && !descriptor.isEnclosingIsObject() && isAccessible(descriptor);
+        return isMethod(descriptor) && isAccessible(descriptor);
     }
 
     // Whether the generated class can call this instance method. It extends the mapper, so it can also call a protected
