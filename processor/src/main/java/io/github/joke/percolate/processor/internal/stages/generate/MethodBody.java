@@ -65,6 +65,7 @@ final class MethodBody {
         return builder;
     }
 
+    // var takes its type from the value, so the value is then an expression that has the declared type by itself.
     @VisibleForTesting
     void declare(final CodeBlock.Builder builder, final Expr value) {
         final var name = locals.declare(value);
@@ -73,7 +74,7 @@ final class MethodBody {
                 style.isMakeFinal() ? "final " : "",
                 style.isUseVar() ? CodeBlock.of("var") : CodeBlock.of("$T", typeNames.render(typeOf(value))),
                 name,
-                inline(value));
+                style.isUseVar() ? cast(value, typeOf(value)) : inline(value));
     }
 
     // The local variables that step needs, each after the ones that it needs itself.
@@ -93,7 +94,7 @@ final class MethodBody {
     }
 
     @VisibleForTesting
-    CodeBlock lambdaBody(final Expr result, final Expr operand) {
+    CodeBlock lambdaBody(final Expr result, final Expr operand, final boolean givesBack) {
         final var statements = statements(result);
         if (statements.isPresent()) {
             return block(statements.get());
@@ -101,7 +102,7 @@ final class MethodBody {
         final var declarations = declarations(result);
         // A copy that stays the value itself, as in Optional.ofNullable(list).map(copy).orElse(null), needs no cast
         // here. If it stands inside of a lambda itself, the whole value is cast there.
-        final var value = isCopyOf(operand, result) ? operand(result) : result(result);
+        final var value = givesBack && isCopyOf(operand, result) ? operand(result) : result(result);
         return returned(declarations, value);
     }
 
@@ -127,13 +128,16 @@ final class MethodBody {
         return typed(result, typeOf(result));
     }
 
-    // value as an expression that has the declared type also where the compiler expects no type. The content of a
-    // wrapper needs the same: List.of(dog) in a lambda is a List<Dog>, and no List<Animal>.
+    // value as an expression that has the declared type also where the compiler expects no type: its local variable,
+    // or the expression with a cast.
     @VisibleForTesting
     CodeBlock typed(final Expr value, final TypeMirror declared) {
-        if (locals.isLocal(value)) {
-            return locals.reference(value);
-        }
+        return locals.isLocal(value) ? locals.reference(value) : cast(value, declared);
+    }
+
+    // The content of a wrapper needs the same: List.of(dog) in a lambda is a List<Dog>, and no List<Animal>.
+    @VisibleForTesting
+    CodeBlock cast(final Expr value, final TypeMirror declared) {
         final var expression = value.getStep()
                 .filter(step -> step.getRule().getKind() == WRAP)
                 .map(this::wrapped)
@@ -168,18 +172,26 @@ final class MethodBody {
 
     // A copy of a container is made with the diamond. Without a target type, its type is the class of the copy, for
     // example ArrayList for a List, and a container of such values is no container of the declared type. An array is
-    // copied as its own type. A step that maps a value to a copy of itself gives the type of that copy, too.
+    // copied as its own type. A step that maps a value to a copy of itself and gives it back gives the type of that
+    // copy, too.
     @VisibleForTesting
     boolean isCopy(final Expr value, final TypeMirror declared) {
-        return value.getStep().filter(this::makesCopy).isPresent() && ctx.isDeclared(declared);
+        return value.getStep().filter(step -> makesCopy(value, step)).isPresent() && ctx.isDeclared(declared);
     }
 
     @VisibleForTesting
-    boolean makesCopy(final Step step) {
+    boolean makesCopy(final Expr value, final Step step) {
         return step.getRule().getKind() == COPY
                 || step.getBody()
+                        .filter(body -> givesBack(value, step))
                         .filter(body -> isCopyOf(step.getOperands().get(0), body.getResult()))
                         .isPresent();
+    }
+
+    // Whether the step gives the type of its operand back. A step to an Optional or a Mono of the copy does not.
+    @VisibleForTesting
+    boolean givesBack(final Expr value, final Step step) {
+        return ctx.isSameType(typeOf(value), typeOf(step.getOperands().get(0)));
     }
 
     // Whether result is a copy of the value of operand, with the same Java type.
@@ -227,13 +239,14 @@ final class MethodBody {
     @VisibleForTesting
     CodeBlock inline(final Expr value) {
         return value.getStep()
-                .map(step ->
-                        step.getRule().getCodegen() instanceof BodyCodegen ? helperCall(value, step) : render(step))
+                .map(step -> step.getRule().getCodegen() instanceof BodyCodegen
+                        ? helperCall(value, step)
+                        : render(value, step))
                 .orElseGet(() -> locals.reference(value));
     }
 
     @VisibleForTesting
-    CodeBlock render(final Step step) {
+    CodeBlock render(final Expr value, final Step step) {
         if (step.getBody().isEmpty()) {
             return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
         }
@@ -244,7 +257,7 @@ final class MethodBody {
                 .weave(
                         operand,
                         variable,
-                        lambdaBody(body.getResult(), step.getOperands().get(0)));
+                        lambdaBody(body.getResult(), step.getOperands().get(0), givesBack(value, step)));
     }
 
     // Statements can only be a complete body. Where an expression is necessary, they become the body of a helper

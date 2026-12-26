@@ -89,16 +89,17 @@ class MethodBodySpec extends Specification {
 
         then:
         renders * typeNames.render(shared.type.type) >> ClassName.get('p', 'T')
+        (2 * casts) * ctx.isSameType(A.type, shared.type.type) >> true
         0 * _
 
         expect:
         code == "${prefix} name = f(x);\nreturn g(name, name);\n"
 
         where:
-        isFinal | isVar | renders | prefix
-        false   | true  | 0       | 'var'
-        true    | true  | 0       | 'final var'
-        false   | false | 1       | 'p.T'
+        isFinal | isVar | renders | casts | prefix
+        false   | true  | 0       | 1     | 'var'
+        true    | true  | 0       | 1     | 'final var'
+        false   | false | 1       | 0     | 'p.T'
     }
 
     def 'a rule that renders statements is the complete body'() {
@@ -143,7 +144,7 @@ class MethodBodySpec extends Specification {
         def statements = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen), [])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements, leaf('o'))).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements, leaf('o'), true)).build().toString()
 
         then:
         0 * _
@@ -158,9 +159,10 @@ class MethodBodySpec extends Specification {
         def result = step('r', binary(), [shared, shared])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, leaf('o'))).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, leaf('o'), true)).build().toString()
 
         then:
+        2 * ctx.isSameType(A.type, shared.type.type) >> true
         1 * ctx.isSameType(result.type.type, result.type.type) >> true
         0 * _
 
@@ -173,7 +175,7 @@ class MethodBodySpec extends Specification {
         def result = step('r', unary(), [leaf('x')])
 
         when:
-        def code = body(result).lambdaBody(result, leaf('o')).toString()
+        def code = body(result).lambdaBody(result, leaf('o'), true).toString()
 
         then:
         1 * ctx.isSameType(A.type, result.type.type) >> false
@@ -182,6 +184,35 @@ class MethodBodySpec extends Specification {
 
         expect:
         code == 'f(x)'
+    }
+
+    def 'a lambda that gives its operand back as a copy is not cast, another one is: given back #givesBack'() {
+        def copy = step('r', Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A)), [leaf('x')])
+        def operand = leaf('o', T)
+        def body = Spy(MethodBody, constructorArgs: [
+                new Locals(copy, []), members, new LocalStyle(false, false), typeNames, ctx,
+                SourceVersion.RELEASE_11])
+
+        when:
+        def code = body.lambdaBody(copy, operand, givesBack).toString()
+
+        then:
+        asked * body.isCopyOf(operand, copy) >> true
+        operands * body.operand(copy) >> CodeBlock.of('plain')
+        results * body.result(copy) >> CodeBlock.of('cast')
+        1 * body.statements(copy) >> Optional.empty()
+        1 * body.declarations(copy) >> CodeBlock.builder()
+        1 * body.returned({ CodeBlock.Builder declarations -> declarations.isEmpty() }, CodeBlock.of(expected))
+        1 * body._
+        0 * _
+
+        expect:
+        code == expected
+
+        where:
+        givesBack | asked | operands | results | expected
+        true      | 1     | 1        | 0       | 'plain'
+        false     | 0     | 0        | 1       | 'cast'
     }
 
     def 'the result of a lambda is cast if its own type is a subtype'() {
@@ -304,9 +335,10 @@ class MethodBodySpec extends Specification {
         def result = step('r', rule, [leaf('list')], new Expr.Body(variable, inner))
 
         when:
-        def code = body(result).render(result.step.get()).toString()
+        def code = body(result).render(result, result.step.get()).toString()
 
         then:
+        1 * ctx.isSameType(T.type, A.type) >> false
         1 * ctx.isSameType(A.type, A.type) >> true
         0 * _
 
@@ -332,15 +364,34 @@ class MethodBodySpec extends Specification {
         declared << [true, false]
     }
 
+    def 'a step gives its operand back if both have one type: #same'() {
+        def operand = leaf('x')
+        def result = step('r', unary(), [operand])
+
+        when:
+        def givesBack = body(leaf('r')).givesBack(result, result.step.get())
+
+        then:
+        1 * ctx.isSameType(T.type, A.type) >> same
+        0 * _
+
+        expect:
+        givesBack == same
+
+        where:
+        same << [true, false]
+    }
+
     def 'a step that maps a value to a copy of itself makes a copy, too: #same'() {
         def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
         def copy = step('c', rule, [leaf('element')])
         def outer = step('r', unary(), [leaf('x')], new Expr.Body(leaf('element'), copy))
 
         when:
-        def result = body(outer).makesCopy(outer.step.get())
+        def result = body(outer).makesCopy(outer, outer.step.get())
 
         then:
+        1 * ctx.isSameType(T.type, A.type) >> true
         1 * ctx.isDeclared(T.type) >> true
         1 * ctx.isSameType(A.type, T.type) >> same
         0 * _
