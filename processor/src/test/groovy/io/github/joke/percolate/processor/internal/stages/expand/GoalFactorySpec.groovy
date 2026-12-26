@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
+import javax.lang.model.util.Types
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -31,7 +32,7 @@ class GoalFactorySpec extends Specification {
 
     ResolveCtx ctx = Mock()
     @Subject
-    GoalFactory factory = new GoalFactory(ctx, new TypeDepth())
+    GoalFactory factory = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
 
     def person = input('person', type('Person'))
     def zone = input('zone', type('Zone'), true)
