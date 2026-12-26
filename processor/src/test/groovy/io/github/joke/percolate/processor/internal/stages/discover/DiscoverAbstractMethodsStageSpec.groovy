@@ -45,6 +45,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
+        1 * signatures.haveEqualAnnotations([kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -71,6 +72,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
+        1 * signatures.haveEqualAnnotations([kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -92,12 +94,37 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         def chosen = stage.declarationOf(ctx, [declared, again])
 
         then:
+        1 * signatures.haveEqualAnnotations([declared, again]) >> true
         1 * signatures.satisfyingAll([declared, again]) >> Optional.empty()
         1 * method.toString() >> 'map()'
         1 * ctx.report { Diagnostic diagnostic ->
             verifyAll(diagnostic) {
                 permanent
-                message.startsWith("'map()' is declared by two supertypes")
+                message.startsWith("'map()' is declared by two supertypes with different nullness or checked")
+            }
+        }
+        0 * _
+
+        expect:
+        chosen == declared
+    }
+
+    def 'declarations with different annotations of percolate are an error at the mapper'() {
+        ExecutableElement method = Mock()
+        def declared = new ResolvedMethod(method, Mock(TypeMirror), [], [])
+        def again = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        MapperContext ctx = Mock()
+
+        when:
+        def chosen = stage.declarationOf(ctx, [declared, again])
+
+        then:
+        1 * signatures.haveEqualAnnotations([declared, again]) >> false
+        1 * method.toString() >> 'map()'
+        1 * ctx.report { Diagnostic diagnostic ->
+            verifyAll(diagnostic) {
+                permanent
+                message.startsWith("'map()' is declared by two supertypes with different annotations of percolate")
             }
         }
         0 * _

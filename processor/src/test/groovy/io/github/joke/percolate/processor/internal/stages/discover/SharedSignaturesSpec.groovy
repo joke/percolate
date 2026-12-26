@@ -8,11 +8,14 @@ import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.AnnotationMirror
 import javax.lang.model.element.Element
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
+import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
 
 /**
@@ -24,7 +27,8 @@ class SharedSignaturesSpec extends Specification {
     Types types = Mock()
     NullabilityResolver nullness = Mock()
     NullnessRelation relation = Mock()
-    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation])
+    Elements elements = Mock()
+    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation, elements])
 
     TypeMirror result = Mock()
     TypeMirror parameter = Mock()
@@ -97,7 +101,7 @@ class SharedSignaturesSpec extends Specification {
         chosen == Optional.of(first)
     }
 
-    def 'a declaration satisfies itself, and another with a fitting result that takes all: #expected'() {
+    def 'a declaration satisfies itself, and another with a fitting result that takes all and throws less: #expected'() {
         def candidate = method('a')
         def other = method('b')
 
@@ -107,6 +111,7 @@ class SharedSignaturesSpec extends Specification {
         then:
         1 * signatures.hasFittingResult(candidate, other) >> fits
         taken * signatures.takesAllOf(candidate, other) >> takes
+        thrown * signatures.throwsNoMoreThan(candidate, other) >> less
         1 * signatures._
         0 * _
 
@@ -114,10 +119,11 @@ class SharedSignaturesSpec extends Specification {
         actual == expected
 
         where:
-        fits  | taken | takes | expected
-        false | 0     | false | false
-        true  | 1     | false | false
-        true  | 1     | true  | true
+        fits  | taken | takes | thrown | less  | expected
+        false | 0     | false | 0      | false | false
+        true  | 1     | false | 0      | false | false
+        true  | 1     | true  | 1      | false | false
+        true  | 1     | true  | 1      | true  | true
     }
 
     def 'a declaration satisfies itself without a question'() {
@@ -137,7 +143,7 @@ class SharedSignaturesSpec extends Specification {
         def actual = signatures.hasFittingResult(candidate, other)
 
         then:
-        1 * types.isAssignable(result, parameter) >> assignable
+        1 * types.isSubtype(result, parameter) >> assignable
         asked * nullness.resolve(result, candidate.method) >> mine
         asked * nullness.resolve(parameter, other.method) >> theirs
         asked * relation.fits(mine, theirs) >> fits
@@ -184,6 +190,132 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         !actual
+    }
+
+    def 'a declaration throws no more if each checked exception is one of the other: #expected'() {
+        TypeMirror thrown = Mock()
+        TypeMirror declared = Mock()
+        def candidate = new ResolvedMethod(Mock(ExecutableElement), result, [], [thrown])
+        def other = new ResolvedMethod(Mock(ExecutableElement), result, [], [declared])
+
+        when:
+        def actual = signatures.throwsNoMoreThan(candidate, other)
+
+        then:
+        1 * signatures.isUnchecked(thrown) >> unchecked
+        asked * types.isSubtype(thrown, declared) >> covered
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        unchecked | asked | covered | expected
+        true      | 0     | false   | true
+        false     | 1     | true    | true
+        false     | 1     | false   | false
+    }
+
+    def 'runtime exceptions and errors are unchecked: #runtime, #error'() {
+        TypeMirror thrown = Mock()
+        TypeElement runtimeElement = Mock()
+        TypeElement errorElement = Mock()
+        TypeMirror runtimeType = Mock()
+        TypeMirror errorType = Mock()
+
+        when:
+        def actual = signatures.isUnchecked(thrown)
+
+        then:
+        1 * elements.getTypeElement('java.lang.RuntimeException') >> runtimeElement
+        1 * runtimeElement.asType() >> runtimeType
+        1 * types.isSubtype(thrown, runtimeType) >> runtime
+        asked * elements.getTypeElement('java.lang.Error') >> errorElement
+        asked * errorElement.asType() >> errorType
+        asked * types.isSubtype(thrown, errorType) >> error
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == (runtime || error)
+
+        where:
+        runtime | asked | error
+        true    | 0     | false
+        false   | 1     | true
+        false   | 1     | false
+    }
+
+    def 'the annotations of percolate of all declarations are equal: #expected'() {
+        def first = method('a')
+        def second = method('b')
+
+        when:
+        def actual = signatures.haveEqualAnnotations([first, second])
+
+        then:
+        1 * signatures.annotations(first) >> 'x'
+        1 * signatures.annotations(second) >> other
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        other | expected
+        'x'   | true
+        'y'   | false
+    }
+
+    def 'the annotations of a method and its parameters are read with the parameter names: #expected'() {
+        VariableElement parameter = Mock()
+        Name name = Mock()
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.annotations(method)
+
+        then:
+        1 * element.parameters >> [parameter]
+        1 * signatures.percolateAnnotations(element) >> onMethod
+        1 * signatures.percolateAnnotations(parameter) >> onParameter
+        named * parameter.simpleName >> name
+        named * name.toString() >> 'source'
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        onMethod | onParameter | named | expected
+        []       | []          | 0     | ''
+        ['@Map'] | []          | 1     | '[[@Map], []] [source]'
+        []       | ['@A']      | 1     | '[[], [@A]] [source]'
+    }
+
+    def 'only the annotations of percolate are read, in a fixed order'() {
+        Element element = Mock()
+        AnnotationMirror map = Mock()
+        AnnotationMirror ambient = Mock()
+        AnnotationMirror other = Mock()
+
+        when:
+        def read = signatures.percolateAnnotations(element)
+
+        then:
+        1 * element.annotationMirrors >> [map, other, ambient]
+        1 * map.toString() >> '@io.github.joke.percolate.Map(target="a")'
+        1 * ambient.toString() >> '@io.github.joke.percolate.Ambient'
+        1 * other.toString() >> '@java.lang.Deprecated'
+        1 * signatures._
+        0 * _
+
+        expect:
+        read == ['@io.github.joke.percolate.Ambient', '@io.github.joke.percolate.Map(target="a")']
     }
 
     private ResolvedMethod method(final String name) {
