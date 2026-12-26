@@ -14,7 +14,7 @@ The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`
 
 The package SHALL declare `@NullMarked` via `package-info.java`.
 
-Built-in strategies SHALL ship from a separate Gradle module `percolate-strategies-builtin` whose only compile dependency is `percolate-spi`. They SHALL NOT import any class from `io.github.joke.percolate.processor.graph` or `io.github.joke.percolate.processor.stages.expand`. This invariant SHALL be enforced structurally by the module compile graph: `percolate-strategies-builtin`'s `build.gradle` declares no compile dependency on `percolate-processor`.
+Built-in strategies SHALL ship from a separate Gradle module `percolate-strategies-builtin` whose only compile dependency is `percolate-spi`. They SHALL NOT import any class from `io.github.joke.percolate.processor.internal.graph` or `io.github.joke.percolate.processor.internal.stages.expand`. This invariant SHALL be enforced structurally by the module compile graph: `percolate-strategies-builtin`'s `build.gradle` declares no compile dependency on `percolate-processor`.
 
 #### Scenario: spi package has @NullMarked
 - **WHEN** the source of `spi/src/main/java/io/github/joke/percolate/spi/package-info.java` is inspected
@@ -30,7 +30,7 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 
 #### Scenario: Built-in strategies have no forbidden imports
 - **WHEN** the import statements of the built-in strategies are inspected
-- **THEN** none reference any class in `io.github.joke.percolate.processor.graph.*` or `io.github.joke.percolate.processor.stages.expand.*`
+- **THEN** none reference any class in `io.github.joke.percolate.processor.internal.graph.*` or `io.github.joke.percolate.processor.internal.stages.expand.*`
 
 #### Scenario: SPI module has no dependency on annotations or processor
 - **WHEN** `spi/build.gradle` is inspected
@@ -99,7 +99,7 @@ the constructors, methods, fields and enum constants of a class only through the
 of its use, the type variables that it declares itself, and the declaration that it holds serves only for the position of an
 error. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
 nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to the engine's goal table,
-`MapperStep`, or any other type from `processor.graph` or `processor.stages.*`. It SHALL NOT expose a
+`MapperStep`, or any other type from `processor.internal.graph` or `processor.internal.stages.*`. It SHALL NOT expose a
 feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.
 
 `ResolveCtx` SHALL still declare `types()`/`elements()` — this is a **deliberate delegation seam**, not an
@@ -137,7 +137,7 @@ opaque token without importing `Types`/`Elements`).
 #### Scenario: types()/elements() remain only as the production-impl delegation seam
 - **WHEN** the `ResolveCtx` interface is inspected
 - **THEN** it still declares `types()` and `elements()`, and it declares no `typeSpace()`, `mapperType()`,
-  or `currentMethod()` method, and no method returning a `processor.graph` or `processor.stages.*` type
+  or `currentMethod()` method, and no method returning a `processor.internal.graph` or `processor.internal.stages.*` type
 - **AND** no engine or strategy production class other than `CompileResolveCtx` calls `types()`/`elements()`
   directly to answer a type question
 - **AND** no test constructs a `ResolveCtx` over a `Types`/`Elements` pair (`ResolveCtxBuilder` does not exist)

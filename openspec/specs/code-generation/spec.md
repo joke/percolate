@@ -8,7 +8,7 @@
 
 ### Requirement: GenerateStage pipeline stage
 
-The processor SHALL ship a `GenerateStage` class in package `io.github.joke.percolate.processor.stages.generate` implementing `Stage`. It SHALL be `@Inject`-constructed by Dagger via `@RequiredArgsConstructor(onConstructor_ = @Inject)` and provided through `ProcessorModule`'s ordered `List<Stage>` provision such that it runs as the *last* stage in `Pipeline.process(typeElement)`.
+The processor SHALL ship a `GenerateStage` class in package `io.github.joke.percolate.processor.internal.stages.generate` implementing `Stage`. It SHALL be `@Inject`-constructed by Dagger via `@RequiredArgsConstructor(onConstructor_ = @Inject)` and provided through `ProcessorModule`'s ordered `List<Stage>` provision such that it runs as the *last* stage in `Pipeline.process(typeElement)`.
 
 `GenerateStage.run(MapperContext)` SHALL be a read-only consumer of the method plans (`plan-extraction`) produced by earlier stages. It SHALL NOT mutate the goals or any field on `MapperContext` other than (optionally) generate-stage-local state.
 
@@ -201,7 +201,7 @@ Per-mapper isolation SHALL hold: a skipped mapper SHALL NOT cause other mappers 
 
 ### Requirement: IncomingValues runtime implementation
 
-The processor module SHALL ship one package-private `IncomingValuesImpl` under `io.github.joke.percolate.processor.stages.generate`, implementing the SPI `IncomingValues` interface. There SHALL be no `VarNames` implementation (the `VarNames` type has been removed from the codegen surface).
+The processor module SHALL ship one package-private `IncomingValuesImpl` under `io.github.joke.percolate.processor.internal.stages.generate`, implementing the SPI `IncomingValues` interface. There SHALL be no `VarNames` implementation (the `VarNames` type has been removed from the codegen surface).
 
 `IncomingValuesImpl` SHALL be constructed with an indexed `List<CodeBlock>` (for `byGroupPosition(int)`) and a `Map<String, CodeBlock>` (for `byName(String)` and `single()`). `single()` SHALL return the sole positional entry when the list has size 1; it MAY throw `IllegalStateException` if invoked when there is more than one positional entry.
 
