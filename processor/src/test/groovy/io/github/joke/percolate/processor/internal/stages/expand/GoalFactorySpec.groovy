@@ -338,6 +338,55 @@ class GoalFactorySpec extends Specification {
     private static Rule ruleOf(final Rule.Kind kind) {
         Rule.of(kind, 'r', 1, CODE)
     }
+    def 'a goal for another type takes nothing of the place of its parent but what it names: #name'() {
+        def parent = key(source: type('A'), path: ['x'], inputs: parameters, caller: caller, defaulted: true,
+                chain: GoalKey.Chain.STEP, binding: binding(path: ['p']))
+                .toBuilder().returnedBy(Optional.of('conv')).build()
+
+        def child = make(factory, parent)
+
+        expect:
+        child.target() == type('T')
+        child.chain == GoalKey.Chain.NO_STEP
+        child.path == path
+        child.returnedBy == returnedBy
+
+        where:
+        name      | make                                                        | path  | returnedBy
+        'to'      | { f, g -> f.to(g, type('T')) }                              | ['x'] | Optional.of('conv')
+        'element' | { f, g -> f.element(g, type('E'), type('T')) }              | []    | Optional.empty()
+        'content' | { f, g -> f.content(g, type('C'), type('T')) }              | []    | Optional.of('conv')
+    }
+
+    def 'the rest of a path is no step of a chain'() {
+        def goal = key(path: ['a'], chain: GoalKey.Chain.STEP)
+
+        expect:
+        factory.after(goal, new Read('get', 1, CODE, type('A'))).chain == GoalKey.Chain.NO_STEP
+    }
+
+    def 'the text of the author has no path and is no step, whatever its parent is'() {
+        def parent = key(source: type('A'), path: ['x'], chain: GoalKey.Chain.STEP)
+
+        def child = factory.text(parent, rule('r'), Premise.text('fallback', type('String'), type('T'), 'x'))
+
+        expect:
+        child.target() == type('T')
+        child.path == []
+        child.chain == GoalKey.Chain.NO_STEP
+    }
+
+    def 'a declared target has the path below its parameter, no caller and the depth of its type'() {
+        def goal = factory.declared(binding(path: ['person', 'name'], bound: true), type('List', type('T')), parameters)
+
+        expect:
+        goal.path == ['name']
+        goal.caller.empty
+        goal.ceiling == 2
+        goal.chain == GoalKey.Chain.NO_STEP
+        goal.inputs == inputs(zone)
+    }
+
     def 'the content of a named method is nullable if the target takes a null content: #takes'() {
         def goal = key(binding: binding().withUsing(Optional.of('conv')), target: nullable('T'))
         GoalFactory spied = Spy(constructorArgs: [ctx, new TypeDepth(Stub(Types))])

@@ -189,6 +189,54 @@ class NamedCaseSpec extends Specification {
         found == [one]
     }
 
+    def 'the first tier with a method decides: tier #tier'() {
+        def source = nullable('S')
+        def calls = 0
+
+        when:
+        def found = named.closest(source, [one, two])
+
+        then:
+        1 * named.value(source) >> type('V')
+        tier * named.matching([one, two]) { it != null } >> { ++calls == tier ? [two] : [] }
+        1 * named.mostSpecific([two]) >> [two]
+        1 * named._
+        0 * _
+
+        expect:
+        found == [two]
+
+        where:
+        tier << [1, 2, 3, 4, 5]
+    }
+
+    def 'each tier passes what its question accepts: #accepted'() {
+        def source = nullable('S')
+        def value = type('V')
+        def tiers = []
+
+        when:
+        named.closest(source, [one])
+        def passed = tiers.collect { it.test(type('A')) }
+
+        then:
+        1 * named.value(source) >> value
+        5 * named.matching([one]) { it != null } >> { offers, takes ->
+            tiers << takes
+            []
+        }
+        2 * named.isSubtype({ it in [source, value] }, type('A')) >> accepted
+        2 * ctx.isAssignable({ it in [source, value] }, type('A')) >> accepted
+        1 * named._
+        0 * _
+
+        expect:
+        passed == [false, accepted, accepted, accepted, accepted]
+
+        where:
+        accepted << [true, false]
+    }
+
     def 'the value of a source that can be absent: #source'() {
         ContainerView view = Mock()
 
