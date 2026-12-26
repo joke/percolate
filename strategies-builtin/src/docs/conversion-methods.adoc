@@ -141,8 +141,8 @@ include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
 * If the source can be absent and the parameter does not accept `null`, an absent value gives an absent target without a
   call, or an error if the target cannot be absent. A method with a `@Nullable` parameter is called also for `null`.
   A method with a `@Nullable` result needs a target that accepts the absence.
-* A `Mono` source cannot have a `defaultValue` with `using`, because percolate does not block to read it. Name a
-  method that takes the `Mono`, or convert it with a method of your own.
+* A default applies to the argument, so percolate must read the source before the call. For a `Mono` source this blocks,
+  and it compiles only with xref:reactor-blocking.adoc[the blocking bridge].
 * `using` names a method for the complete value, not for each element. To convert each element with a certain method,
   write a method for the list.
 * A list method that you write for one binding is also selected automatically for other bindings with the same source
