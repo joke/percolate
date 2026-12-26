@@ -35,13 +35,16 @@ xref:defaults-and-nullness.adoc[Defaults and nullness] for the other solutions.
 
 == Unwrap into a nullable target: absence becomes `null`
 
-`unwrapNickname` collapses the same `Optional<String>` into a `@Nullable String` instead. The
-target accepts `null`, so percolate emits `orElse(null)`:
+`unwrapAge` collapses an `Optional<Integer>` into a `@Nullable Integer`. The target accepts `null`, so percolate emits
+`orElse(null)`:
 
 [source,java]
 ----
-include::example$optionals/PreferencesMapperImpl.java[tag=unwrapNickname,indent=0]
+include::example$optionals/PreferencesMapperImpl.java[tag=unwrapAge,indent=0]
 ----
+
+For an `Optional<String>` and a `@Nullable String`, percolate would call `unwrapHandle` instead: it is a method for
+this pair, see xref:structure.adoc#_methods_for_a_pair[Methods for a pair].
 
 == An `Optional` is not a sequence
 
