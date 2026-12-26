@@ -18,6 +18,7 @@ import javax.lang.model.element.NestingKind
 import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
+import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
@@ -465,5 +466,42 @@ class CompileResolveCtxSpec extends Specification {
         expect:
         creatable
         usable
+    }
+
+    def 'the permitted subtypes of a type are those of its element'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        TypeMirror permitted = Mock()
+
+        when:
+        def found = ctx.permittedSubtypes(type)
+
+        then:
+        1 * type.kind >> TypeKind.DECLARED
+        1 * types.asElement(type) >> element
+        1 * element.permittedSubclasses >> [permitted]
+        0 * _
+
+        expect:
+        found == [permitted]
+    }
+
+    def 'a type without an element permits no subtype'() {
+        TypeMirror type = Mock()
+
+        when:
+        def found = ctx.permittedSubtypes(type)
+
+        then:
+        1 * type.kind >> TypeKind.INT
+        0 * _
+
+        expect:
+        found == []
+    }
+
+    def 'a primitive type can be named'() {
+        expect:
+        ctx.isNameable(Stub(PrimitiveType))
     }
 }

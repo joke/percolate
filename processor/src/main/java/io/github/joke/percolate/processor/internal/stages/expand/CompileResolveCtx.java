@@ -50,6 +50,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final CompleteTypes completeTypes;
     private final MemberReader reader;
     private final MemberAccess access;
+    private final PermittedSubtypes subtypes = new PermittedSubtypes();
     private final PackageElement from;
     private final Set<TypeElement> reported = new HashSet<>();
 
@@ -194,6 +195,16 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @VisibleForTesting
     boolean isUsable(final Element member, final TypeElement type) {
         return access.isUsable(member, type, from);
+    }
+
+    @Override
+    public List<TypeMirror> permittedSubtypes(final TypeMirror type) {
+        return asTypeElement(type).map(subtypes::of).orElseGet(List::of);
+    }
+
+    @Override
+    public boolean isNameable(final TypeMirror type) {
+        return access.isNameable(type, from);
     }
 
     @Override

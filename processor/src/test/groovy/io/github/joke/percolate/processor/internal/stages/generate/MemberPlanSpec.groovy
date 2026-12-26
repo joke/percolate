@@ -165,4 +165,21 @@ class MemberPlanSpec extends Specification {
         plan.bodyHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 1;\n')) == 'toT'
         plan.bodyHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 2;\n')) == 'toT_'
     }
+
+    def 'a helper that calls methods of the class has no static modifier'() {
+        def plan = new MemberPlan([:], [:], style, new NameAllocator())
+        def parameters = [new MemberRequest.Parameter(TypeName.LONG, 'source')]
+
+        when:
+        def name = plan.instanceHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 1;\n'))
+        def methods = plan.methods()
+
+        then:
+        1 * style.instanceModifiers() >> ([Modifier.PRIVATE] as Modifier[])
+        0 * _
+
+        expect:
+        name == 'toT'
+        methods[0].toString().startsWith('private int toT(long source)')
+    }
 }

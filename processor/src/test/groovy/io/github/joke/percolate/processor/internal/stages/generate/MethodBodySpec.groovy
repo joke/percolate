@@ -7,6 +7,7 @@ import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
+import io.github.joke.percolate.spi.BranchCodegen
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MemberRequest
 import io.github.joke.percolate.spi.OperationCodegen
@@ -187,6 +188,7 @@ class MethodBodySpec extends Specification {
     }
 
     def 'a lambda that gives its operand back as a copy is not cast, another one is: given back #givesBack'() {
+        ExpressionTypes types = Mock()
         def copy = step('r', Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A)), [leaf('x')])
         def operand = leaf('o', T)
         MethodBody body = Spy(constructorArgs: [
@@ -197,7 +199,8 @@ class MethodBodySpec extends Specification {
         def code = body.lambdaBody(copy, operand, givesBack).toString()
 
         then:
-        asked * body.isCopyOf(operand, copy) >> true
+        asked * body.types() >> types
+        asked * types.isCopyOf(operand, copy) >> true
         operands * body.operand(copy) >> CodeBlock.of('plain')
         results * body.result(copy) >> CodeBlock.of('cast')
         1 * body.statements(copy) >> Optional.empty()
@@ -278,54 +281,6 @@ class MethodBodySpec extends Specification {
         code == 'name'
     }
 
-    def 'an expression of the type #actual is cast to a declared type: #expected'() {
-        TypeUse declared = type('T')
-        TypeUse from = type(actual)
-
-        when:
-        def other = body(leaf('r')).isOtherType(from.type, declared.type)
-
-        then:
-        1 * ctx.isSameType(from.type, declared.type) >> same
-        asked * ctx.isDeclared(declared.type) >> isDeclared
-        arrays * ctx.isArray(declared.type) >> isArray
-        primitives * ctx.isPrimitive(from.type) >> isPrimitive
-        boxes * ctx.boxed(from.type) >> declared.type
-        boxes * ctx.isSameType(declared.type, declared.type) >> isBox
-        0 * _
-
-        expect:
-        other == expected
-
-        where:
-        actual | same  | asked | isDeclared | arrays | isArray | primitives | isPrimitive | boxes | isBox | expected
-        'T'    | true  | 0     | false      | 0      | false   | 0          | false       | 0     | false | false
-        'W'    | false | 1     | false      | 1      | false   | 0          | false       | 0     | false | false
-        'Sub'  | false | 1     | true       | 0      | false   | 1          | false       | 0     | false | true
-        'Sub'  | false | 1     | false      | 1      | true    | 1          | false       | 0     | false | true
-        'int'  | false | 1     | true       | 0      | false   | 1          | true        | 1     | true  | false
-        'int'  | false | 1     | true       | 0      | false   | 1          | true        | 1     | false | true
-    }
-
-    def 'a step passes its input on only if it has one input of the same type'() {
-        def operand = leaf('x', type('Sub'))
-        def single = new Expr.Step(unary(JOIN, T), [operand], [])
-        def two = new Expr.Step(binary(), [operand, operand], [])
-        def result = T.type
-
-        when:
-        def passed = body(leaf('r')).passedOn(single, result)
-        def many = body(leaf('r')).passedOn(two, result)
-
-        then:
-        1 * ctx.isSameType(T.type, result) >> true
-        0 * _
-
-        expect:
-        passed == Optional.of(operand.type.type)
-        many.empty
-    }
-
     def 'a lambda is woven around its operand with a variable for the element'() {
         ScopeCodegen weave = { CodeBlock operand, String variable, CodeBlock content ->
             CodeBlock.of('$L.map($L -> $L)', operand, variable, content)
@@ -348,63 +303,6 @@ class MethodBodySpec extends Specification {
         code.startsWith('list.map(person -> ')
     }
 
-    def 'a copy of a value is cast where its type is not the declared one: declared type #declared'() {
-        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
-        def copy = step('r', rule, [leaf('x')])
-
-        when:
-        def result = body(copy).isCopy(copy, A.type)
-
-        then:
-        1 * ctx.isDeclared(A.type) >> declared
-        0 * _
-
-        expect:
-        result == declared
-
-        where:
-        declared << [true, false]
-    }
-
-    def 'a step gives its operand back if both have one type: #same'() {
-        def operand = leaf('x')
-        def result = step('r', unary(), [operand])
-
-        when:
-        def givesBack = body(leaf('r')).givesBack(result, result.step.get())
-
-        then:
-        1 * ctx.isSameType(T.type, A.type) >> same
-        0 * _
-
-        expect:
-        givesBack == same
-
-        where:
-        same << [true, false]
-    }
-
-    def 'a step that maps a value to a copy of itself makes a copy, too: #same'() {
-        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
-        def copy = step('c', rule, [leaf('element')])
-        def outer = step('r', unary(), [leaf('x')], new Expr.Body(Optional.of(leaf('element')), copy))
-
-        when:
-        def result = body(outer).makesCopy(outer, outer.step.get())
-
-        then:
-        1 * ctx.isSameType(T.type, A.type) >> true
-        1 * ctx.isDeclared(T.type) >> true
-        1 * ctx.isSameType(A.type, T.type) >> same
-        0 * _
-
-        expect:
-        result == same
-
-        where:
-        same << [true, false]
-    }
-
     def 'the incoming values of a step have the members that its rule requests'() {
         def request = MemberRequest.field(ClassName.get('p', 'F'), CodeBlock.of('null'), 'key')
         def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], [])
@@ -419,5 +317,50 @@ class MethodBodySpec extends Specification {
         expect:
         incoming.member('key').toString() == 'F'
         incoming.byName('value').toString() == 'x'
+    }
+
+    def 'a step with branches at the root is the complete body, after the variables that it needs'() {
+        BranchStatements branching = Mock()
+        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(A)])
+        def result = step('r', rule, [leaf('pet')])
+        MethodBody body = Spy(constructorArgs: [
+                new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx,
+                SourceVersion.RELEASE_11])
+
+        when:
+        def code = body.render(result).toString()
+
+        then:
+        1 * body.statements(result) >> Optional.empty()
+        1 * body.selection(result) >> { callRealMethod() }
+        1 * body.declarations(result) >> CodeBlock.builder()
+        1 * body.branching() >> branching
+        1 * branching.statements(result.step.get()) >> CodeBlock.of('selection')
+        1 * body._
+        0 * _
+
+        expect:
+        code == 'selection'
+    }
+
+    def 'a step with branches inside of an expression is a call of its helper'() {
+        BranchStatements branching = Mock()
+        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(A)])
+        def result = step('r', rule, [leaf('pet')])
+        MethodBody body = Spy(constructorArgs: [
+                new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx,
+                SourceVersion.RELEASE_11])
+
+        when:
+        def code = body.expression(result, result.step.get()).toString()
+
+        then:
+        1 * body.branching() >> branching
+        1 * branching.call(result, result.step.get()) >> CodeBlock.of('helper()')
+        1 * body._
+        0 * _
+
+        expect:
+        code == 'helper()'
     }
 }

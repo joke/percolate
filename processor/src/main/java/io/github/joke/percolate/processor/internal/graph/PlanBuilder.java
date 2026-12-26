@@ -118,9 +118,7 @@ public class PlanBuilder {
         final var text = premise.getKey();
         final var rule = Rule.of(Rule.Kind.USE, "text", NOOP, inputs -> CodeBlock.of("$S", text), List.of());
         return new Expr(
-                premise.getVariable().orElseThrow(),
-                "text",
-                Optional.of(new Expr.Step(rule, List.of(), List.of())));
+                premise.getVariable().orElseThrow(), "text", Optional.of(new Expr.Step(rule, List.of(), List.of())));
     }
 
     // The value of a premise that needs no goal: an ambient input, or the source itself.

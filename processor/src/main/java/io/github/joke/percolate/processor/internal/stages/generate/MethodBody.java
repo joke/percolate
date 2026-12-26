@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.BodyCodegen;
+import io.github.joke.percolate.spi.BranchCodegen;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -23,13 +24,13 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
-import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
-// result; a chain with one input stays inline, so a fluent pipeline is one expression.
+// result; a chain with one input stays inline, so a fluent pipeline is one expression. A step with branches renders
+// statements, which select one of its bodies.
 @RequiredArgsConstructor
 final class MethodBody {
 
@@ -42,9 +43,24 @@ final class MethodBody {
 
     @VisibleForTesting
     CodeBlock render(final Expr result) {
-        return statements(result).orElseGet(() -> declarations(result)
+        return statements(result).or(() -> selection(result)).orElseGet(() -> declarations(result)
                 .addStatement("return $L", inline(result))
                 .build());
+    }
+
+    // The complete body, if the rule of result selects one of several branches.
+    @VisibleForTesting
+    Optional<CodeBlock> selection(final Expr result) {
+        return result.getStep()
+                .filter(step -> step.getRule().getCodegen() instanceof BranchCodegen)
+                .map(step ->
+                        declarations(result).add(branching().statements(step)).build());
+    }
+
+    // What renders a step with branches, with the variables and the helpers of this method.
+    @VisibleForTesting
+    BranchStatements branching() {
+        return new BranchStatements(this, locals, members, style, typeNames, ctx, sourceVersion);
     }
 
     // The complete body, if the rule of result renders statements and no expression.
@@ -104,7 +120,7 @@ final class MethodBody {
         final var declarations = declarations(result);
         // A copy that stays the value itself, as in Optional.ofNullable(list).map(copy).orElse(null), needs no cast
         // here. If it stands inside of a lambda itself, the whole value is cast there.
-        final var value = givesBack && isCopyOf(operand, result) ? operand(result) : result(result);
+        final var value = givesBack && types().isCopyOf(operand, result) ? operand(result) : result(result);
         return returned(declarations, value);
     }
 
@@ -144,7 +160,8 @@ final class MethodBody {
                 .filter(step -> step.getRule().getKind() == WRAP)
                 .map(this::wrapped)
                 .orElseGet(() -> inline(value));
-        return isOtherType(actualType(value), declared) || isCopy(value, declared)
+        final var types = types();
+        return types.isOtherType(types.actualType(value), declared) || types.isCopy(value, declared)
                 ? CodeBlock.of("($T) $L", typeNames.render(declared), expression)
                 : expression;
     }
@@ -160,71 +177,10 @@ final class MethodBody {
                                 premise(step, index).getType().getType())));
     }
 
-    // The type that the compiler gives to the expression of value.
+    // The questions about the types of the generated expressions.
     @VisibleForTesting
-    TypeMirror actualType(final Expr value) {
-        final var type = typeOf(value);
-        return value.getStep()
-                .flatMap(step -> step.getRule()
-                        .getCall()
-                        .map(call -> call.getMethod().getReturnType())
-                        .or(() -> passedOn(step, type)))
-                .orElse(type);
-    }
-
-    // A copy of a container is made with the diamond. Without a target type, its type is the class of the copy, for
-    // example ArrayList for a List, and a container of such values is no container of the declared type. An array is
-    // copied as its own type. A step that maps a value to a copy of itself and gives it back gives the type of that
-    // copy, too.
-    @VisibleForTesting
-    boolean isCopy(final Expr value, final TypeMirror declared) {
-        return value.getStep().filter(step -> makesCopy(value, step)).isPresent() && ctx.isDeclared(declared);
-    }
-
-    @VisibleForTesting
-    boolean makesCopy(final Expr value, final Step step) {
-        return step.getRule().getKind() == COPY
-                || step.getBodies().stream()
-                        .filter(body -> givesBack(value, step))
-                        .anyMatch(body -> isCopyOf(step.getOperands().get(0), body.getResult()));
-    }
-
-    // Whether the step gives the type of its operand back. A step to an Optional or a Mono of the copy does not.
-    @VisibleForTesting
-    boolean givesBack(final Expr value, final Step step) {
-        return ctx.isSameType(typeOf(value), typeOf(step.getOperands().get(0)));
-    }
-
-    // Whether result is a copy of the value of operand, with the same Java type.
-    @VisibleForTesting
-    boolean isCopyOf(final Expr operand, final Expr result) {
-        return isCopy(result, typeOf(result)) && ctx.isSameType(typeOf(operand), typeOf(result));
-    }
-
-    @VisibleForTesting
-    boolean isOtherType(final TypeMirror actual, final TypeMirror declared) {
-        return !ctx.isSameType(actual, declared) && isReference(declared) && !isBoxedTo(actual, declared);
-    }
-
-    @VisibleForTesting
-    boolean isReference(final TypeMirror type) {
-        return ctx.isDeclared(type) || ctx.isArray(type);
-    }
-
-    // A primitive value is boxed to its own wrapper type without a cast.
-    @VisibleForTesting
-    boolean isBoxedTo(final TypeMirror actual, final TypeMirror declared) {
-        return ctx.isPrimitive(actual) && ctx.isSameType(ctx.boxed(actual), declared);
-    }
-
-    // The type of the source of a step that gives its one input unchanged, or a copy of it. An array is only used or
-    // copied as its own type.
-    @VisibleForTesting
-    Optional<TypeMirror> passedOn(final Step step, final TypeMirror type) {
-        return step.getOperands().size() == 1
-                        && ctx.isSameType(premise(step, 0).getType().getType(), type)
-                ? Optional.of(typeOf(step.getOperands().get(0)))
-                : Optional.empty();
+    ExpressionTypes types() {
+        return new ExpressionTypes(ctx);
     }
 
     @VisibleForTesting
@@ -239,11 +195,16 @@ final class MethodBody {
 
     @VisibleForTesting
     CodeBlock inline(final Expr value) {
-        return value.getStep()
-                .map(step -> step.getRule().getCodegen() instanceof BodyCodegen
-                        ? helperCall(value, step)
-                        : render(value, step))
-                .orElseGet(() -> locals.reference(value));
+        return value.getStep().map(step -> expression(value, step)).orElseGet(() -> locals.reference(value));
+    }
+
+    @VisibleForTesting
+    CodeBlock expression(final Expr value, final Step step) {
+        final var codegen = step.getRule().getCodegen();
+        if (codegen instanceof BodyCodegen) {
+            return helperCall(value, step);
+        }
+        return codegen instanceof BranchCodegen ? branching().call(value, step) : render(value, step);
     }
 
     @VisibleForTesting
@@ -258,7 +219,7 @@ final class MethodBody {
                 .weave(
                         operand,
                         variable,
-                        lambdaBody(body.getResult(), step.getOperands().get(0), givesBack(value, step)));
+                        lambdaBody(body.getResult(), step.getOperands().get(0), types().givesBack(value, step)));
     }
 
     // Statements can only be a complete body. Where an expression is necessary, they become the body of a helper

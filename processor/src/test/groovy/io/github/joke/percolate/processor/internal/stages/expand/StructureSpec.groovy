@@ -37,23 +37,6 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class StructureSpec extends Specification {
 
-    static final Map<String, List<String>> SUPERTYPES = [Dog: ['Animal', 'Object'], Animal: ['Object']]
-
-    ResolveCtx ctx = Mock()
-    CallRules callRules = Mock()
-    ResultCheck resultCheck = Mock()
-    Types types = Mock()
-    Consumer<Refusal> refusals = Mock()
-    TypeShapes shapes = new TypeShapes(ctx)
-    MethodFit fit = new MethodFit(ctx, callRules)
-    Offers picker = new Offers()
-    DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
-    ChainCase chainCase = new ChainCase(shapes, fit, picker)
-    NamedCase namedCase = Mock()
-    BranchCase branchCase = Mock()
-    @Subject
-    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase, namedCase, branchCase)
-
     def 'case 0: declared members build the target'() {
         def goal = key(source: type('A'), target: type('C'), binding: binding(members: [name: binding()]))
         def offers = [offer(Rule.Kind.USE), offer(Rule.Kind.CALL), offer(Rule.Kind.BUILD)]
@@ -617,6 +600,39 @@ class StructureSpec extends Specification {
         !fitting
     }
 
+    def 'declared branches come before the types and before a named method'() {
+        def branch = DirectiveInput.structured('b', [:], Subjects.none())
+        def goal = key(source: type('A'), binding: binding().withUsing(Optional.of('x')).withBranches([branch]))
+        def offers = [offer(Rule.Kind.BRANCH)]
+
+        when:
+        def selected = structure.select(goal, offers, refusals)
+
+        then:
+        1 * branchCase.select(goal, offers, refusals) >> offers
+        0 * _
+
+        expect:
+        selected == offers
+    }
+
+    static final Map<String, List<String>> SUPERTYPES = [Dog: ['Animal', 'Object'], Animal: ['Object']]
+
+    ResolveCtx ctx = Mock()
+    CallRules callRules = Mock()
+    ResultCheck resultCheck = Mock()
+    Types types = Mock()
+    Consumer<Refusal> refusals = Mock()
+    TypeShapes shapes = new TypeShapes(ctx)
+    MethodFit fit = new MethodFit(ctx, callRules)
+    Offers picker = new Offers()
+    DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
+    ChainCase chainCase = new ChainCase(shapes, fit, picker)
+    NamedCase namedCase = Mock()
+    BranchCase branchCase = Mock()
+    @Subject
+    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase, namedCase, branchCase)
+
     private static List<String> labels(final List<Structure.Offer> offers) {
         offers*.rule*.label
     }
@@ -646,21 +662,5 @@ class StructureSpec extends Specification {
         def name = use.type.toString()
         def kind = name.startsWith('List') ? Sequence : name.startsWith('Optional') ? Presence : null
         Optional.ofNullable(kind).map { new ContainerView(Stub(it as Class<Container>), use) }
-    }
-
-    def 'declared branches come before the types and before a named method'() {
-        def branch = DirectiveInput.structured('b', [:], Subjects.none())
-        def goal = key(source: type('A'), binding: binding().withUsing(Optional.of('x')).withBranches([branch]))
-        def offers = [offer(Rule.Kind.BRANCH)]
-
-        when:
-        def selected = structure.select(goal, offers, refusals)
-
-        then:
-        1 * branchCase.select(goal, offers, refusals) >> offers
-        0 * _
-
-        expect:
-        selected == offers
     }
 }

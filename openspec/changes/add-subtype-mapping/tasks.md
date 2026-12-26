@@ -17,17 +17,17 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. The strategy
 
-- [ ] 3.1 Add `ResolveCtx.permittedSubtypes` with reflection in `CompileResolveCtx` (design D5). Verify with specs for a sealed type from source with and without `permits`, a sealed type from a class file, a type that is not sealed, and a compiler without the method.
-- [ ] 3.2 Add `SubtypeDispatch` with the checks of a branch. Verify with a unit spec for each error of the requirement "A wrong branch is an error".
-- [ ] 3.3 Add the order and the coverage. Verify with unit specs for a subtype that is declared last, unrelated types, a sealed type below a sealed type, and a sealed class that is not abstract.
+- [x] 3.1 Add `ResolveCtx.permittedSubtypes` with reflection in `CompileResolveCtx` (design D5). Verify with specs for a sealed type from source with and without `permits`, a sealed type from a class file, a type that is not sealed, and a compiler without the method.
+- [x] 3.2 Add `SubtypeDispatch` with the checks of a branch. Verify with a unit spec for each error of the requirement "A wrong branch is an error".
+- [x] 3.3 Add the order and the coverage. Verify with unit specs for a subtype that is declared last, unrelated types, a sealed type below a sealed type, and a sealed class that is not abstract.
 
 ## 4. The generated code
 
 - [x] 4.1 Change `Expr.Step` to a list of bodies, with an optional variable, in all places of design D6. Verify that all present specs pass, and that the generated code of the present examples does not change.
-- [ ] 4.2 Add `BranchCodegen` and render the bodies in `MethodBody`. Verify with unit specs for a body with and without local variables, one read of the source, and names that do not hide a parameter.
-- [ ] 4.3 Move the parsing of `percolate.switch.style` out of `EnumConversion` into a shared class. Verify that the specs of the enum conversion pass without a change of their expected values.
-- [ ] 4.4 Render the three forms in `SubtypeDispatch`. Verify with compile tests for `--release` 11, 17 and 21, each with the styles `auto`, `classic` and `arrow`, for a covered sealed source and for a source with an "otherwise". A sealed source needs 17 or later.
-- [ ] 4.5 Give a helper method the parameters that its bodies use (design D7). Verify with compile tests for a `@Nullable` source with an `@Ambient` value, and with an "otherwise" that reads the source.
+- [x] 4.2 Add `BranchCodegen` and render the bodies in `MethodBody`. Verify with unit specs for a body with and without local variables, one read of the source, and names that do not hide a parameter.
+- [x] 4.3 Move the parsing of `percolate.switch.style` out of `EnumConversion` into a shared class. Verify that the specs of the enum conversion pass without a change of their expected values.
+- [x] 4.4 Render the three forms in `SubtypeDispatch`. Verify with compile tests for `--release` 11, 17 and 21, each with the styles `auto`, `classic` and `arrow`, for a covered sealed source and for a source with an "otherwise". A sealed source needs 17 or later.
+- [x] 4.5 Give a helper method the parameters that its bodies use (design D7). Verify with compile tests for a `@Nullable` source with an `@Ambient` value, and with an "otherwise" that reads the source.
 - [ ] 4.6 Treat a branch in `ValidateCheckedExceptionsStage` as no lambda. Verify with compile tests for a declared exception, one that is not declared, and one in a null-safe mapping.
 
 ## 5. Behaviour and errors

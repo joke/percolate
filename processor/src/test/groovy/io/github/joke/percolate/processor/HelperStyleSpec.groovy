@@ -66,4 +66,11 @@ class HelperStyleSpec extends Specification {
         expect:
         members == [Modifier.PUBLIC]
     }
+
+    def 'a method that uses the instance has the visibility and is not static'() {
+        def style = new HelperStyle(MemberVisibility.PROTECTED, true)
+
+        expect:
+        style.instanceModifiers() as List == [Modifier.PROTECTED]
+    }
 }

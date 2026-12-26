@@ -79,10 +79,7 @@ public final class ValidateCheckedExceptionsStage implements Stage {
         final var bodies = range(0, step.getBodies().size())
                 .boxed()
                 .flatMap(index -> problems(
-                        step.getBodies().get(index).getResult(),
-                        caller,
-                        isLambda(scoped.get(index)) || deferred,
-                        ctx));
+                        step.getBodies().get(index).getResult(), caller, isLambda(scoped.get(index)) || deferred, ctx));
         return concat(calls, concat(operands, bodies));
     }
 

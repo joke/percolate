@@ -67,7 +67,7 @@ class BranchCaseSpec extends Specification {
         def selected = branches.select(key(binding: binding().withBranches([BRANCH])), [covered], refusals)
 
         then:
-        1 * branches.refuse(refusals, { it.startsWith('the branches need one source') }) >> {}
+        1 * branches.refuse(refusals) { it.startsWith('the branches need one source') } >> {}
         1 * branches._
         0 * _
 
@@ -98,7 +98,7 @@ class BranchCaseSpec extends Specification {
         1 * branches.declaration(goal) >> Optional.of('using = "x"')
         1 * branches.reachesOtherwise(covered) >> false
         1 * branches.reachesOtherwise(rest) >> true
-        1 * branches.refuse(refusals, { it.contains('no value reaches using = "x"') }) >> {}
+        1 * branches.refuse(refusals) { it.contains('no value reaches using = "x"') } >> {}
         1 * branches._
         0 * _
 
@@ -118,11 +118,11 @@ class BranchCaseSpec extends Specification {
 
         where:
         declared                                               || expected
-        binding()                                              || null
-        binding(path: ['a'], bound: true)                      || null
-        binding().withUsing(Optional.of('x'))                  || 'using = "x"'
-        binding(members: [a: binding()])            || 'the declared parts of the target'
-        binding(unset: ['a'])                                  || 'the declared parts of the target'
+        binding()                                              | null
+        binding(path: ['a'], bound: true)                      | null
+        binding().withUsing(Optional.of('x'))                  | 'using = "x"'
+        binding(members: [a: binding()])            | 'the declared parts of the target'
+        binding(unset: ['a'])                                  | 'the declared parts of the target'
     }
 
     private static Structure.Offer offer(final Rule.Kind kind, final Premise... premises) {

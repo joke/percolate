@@ -304,56 +304,6 @@ class EnumConversionSpec extends Specification {
         arrow == SwitchStyle.ARROW
     }
 
-    // ---- parseStyle / toStyle: the strategy parses the raw option value itself -----------------------------------
-
-    def 'parseStyle degrades an absent value to AUTO'() {
-        when:
-        def style = enumConversion.parseStyle(Optional.empty())
-
-        then:
-        0 * _
-
-        expect:
-        style == SwitchStyle.AUTO
-    }
-
-    def 'parseStyle reads a present value through toStyle'() {
-        when:
-        def style = enumConversion.parseStyle(Optional.of('arrow'))
-
-        then:
-        0 * _
-
-        expect:
-        style == SwitchStyle.ARROW
-    }
-
-    def 'toStyle reads a recognised value case-insensitively'() {
-        when:
-        def classic = enumConversion.toStyle('classic')
-        def arrow = enumConversion.toStyle('ARROW')
-        def auto = enumConversion.toStyle('Auto')
-
-        then:
-        0 * _
-
-        expect:
-        classic == SwitchStyle.CLASSIC
-        arrow == SwitchStyle.ARROW
-        auto == SwitchStyle.AUTO
-    }
-
-    def 'toStyle degrades an unrecognised value to AUTO'() {
-        when:
-        def style = enumConversion.toStyle('sideways')
-
-        then:
-        0 * _
-
-        expect:
-        style == SwitchStyle.AUTO
-    }
-
     // ---- buildMapping (task 6.2: name-match, then @MapEnum precedence) --------------------------------------------
 
     def 'buildMapping same-name-matches every source constant with an identically-named target constant'() {

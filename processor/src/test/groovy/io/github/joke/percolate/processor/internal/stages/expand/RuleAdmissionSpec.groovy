@@ -181,11 +181,11 @@ class RuleAdmissionSpec extends Specification {
 
         where:
         declared                                       || text
-        binding()                                      || [Optional.of('declare one')]
-        binding(path: ['a'], bound: true)              || []
-        binding(members: [x: binding()])               || []
-        binding(unset: ['x'])                          || []
-        binding().withUsing(Optional.of('m'))          || []
+        binding()                                      | [Optional.of('declare one')]
+        binding(path: ['a'], bound: true)              | []
+        binding(members: [x: binding()])               | []
+        binding(unset: ['x'])                          | []
+        binding().withUsing(Optional.of('m'))          | []
     }
 
     def 'a rule without a premise for other values needs no declaration'() {

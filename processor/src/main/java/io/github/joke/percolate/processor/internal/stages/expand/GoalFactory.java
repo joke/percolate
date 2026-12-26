@@ -23,11 +23,8 @@ import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
-import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
-import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
@@ -40,7 +37,7 @@ class GoalFactory {
 
     private final ResolveCtx ctx;
     private final TypeDepth typeDepth;
-    private final TypeShapes shapes;
+    private final BodyGoals bodies;
 
     // The goal of the return value. The only mapped parameter is its source if no binding declares one.
     @VisibleForTesting
@@ -85,12 +82,14 @@ class GoalFactory {
     // A binding without options, members, branches and a named method has no effect on the answer.
     @VisibleForTesting
     Binding known(final Binding binding) {
-        return binding.isStructural()
-                        || !binding.getOptions().isEmpty()
-                        || binding.getUsing().isPresent()
-                        || !binding.getBranches().isEmpty()
-                ? binding
-                : NONE;
+        return binding.isStructural() || isDeclaration(binding) ? binding : NONE;
+    }
+
+    @VisibleForTesting
+    boolean isDeclaration(final Binding binding) {
+        return !binding.getOptions().isEmpty()
+                || binding.getUsing().isPresent()
+                || !binding.getBranches().isEmpty();
     }
 
     // The same target from the source as a different type.
@@ -133,43 +132,6 @@ class GoalFactory {
         return ARGUMENT.equals(name) ? member.toBuilder().defaulted(true).build() : member;
     }
 
-    @VisibleForTesting
-    GoalKey element(final GoalKey goal, final TypeUse item, final TypeUse type) {
-        return goal.toBuilder()
-                .source(Optional.of(item))
-                .path(List.of())
-                .target(type)
-                .binding(NONE)
-                .inputs(goal.getInputs().ambient())
-                .chain(NO_STEP)
-                .caller(Optional.empty())
-                .defaulted(false)
-                .returnedBy(Optional.empty())
-                .build();
-    }
-
-    // The same target for the content of a source that can be absent.
-    @VisibleForTesting
-    GoalKey content(final GoalKey goal, final TypeUse content, final TypeUse type) {
-        final var inputs = goal.getInputs();
-        final var changed =
-                inputs.implicit().map(input -> inputs.retyped(input, content)).orElse(inputs);
-        return goal.toBuilder()
-                .source(Optional.of(content))
-                .path(List.of())
-                .target(contentTarget(goal, type))
-                .inputs(changed)
-                .chain(NO_STEP)
-                .build();
-    }
-
-    // The result of a named method can be null for a present value too, so the content is nullable if the target takes
-    // that. Without a name, the content of equal types is mapped as equal types.
-    @VisibleForTesting
-    TypeUse contentTarget(final GoalKey goal, final TypeUse type) {
-        return goal.using().isPresent() && shapes.takesNull(goal.target(), type) ? type.withNullness(NULLABLE) : type;
-    }
-
     // Whether the source itself can be used as type.
     @VisibleForTesting
     boolean passes(final GoalKey goal, final TypeUse type) {
@@ -199,7 +161,7 @@ class GoalFactory {
         if (premise.getKind() == TEXT) {
             return Optional.of(text(parent, rule, premise));
         }
-        return premise.isScoped() ? scopedGoal(parent, premise) : unscopedGoal(parent, rule, premise);
+        return premise.isScoped() ? bodies.goal(this, parent, premise) : unscopedGoal(parent, rule, premise);
     }
 
     // The parameter types of a method are declared types.
@@ -220,50 +182,6 @@ class GoalFactory {
                 .target(premise.getType())
                 .binding(known(new Binding(options, Map.of(), List.of(), false, Set.of())))
                 .inputs(goal.getInputs().ambient())
-                .chain(NO_STEP)
-                .build();
-    }
-
-    // The goal of a body of its own. Only the body for a value without a branch has no variable.
-    @VisibleForTesting
-    Optional<GoalKey> scopedGoal(final GoalKey goal, final Premise premise) {
-        if (premise.getKind() == OTHERWISE) {
-            return Optional.of(otherwise(goal));
-        }
-        return premise.getVariable().map(variable -> variableGoal(goal, premise, variable));
-    }
-
-    @VisibleForTesting
-    GoalKey variableGoal(final GoalKey goal, final Premise premise, final TypeUse variable) {
-        if (premise.getKind() == BRANCH) {
-            return branch(goal, variable, premise.getType());
-        }
-        return premise.getKind() == Premise.Kind.EACH
-                ? element(goal, variable, premise.getType())
-                : content(goal, variable, premise.getType());
-    }
-
-    // The value of a branch is the complete source as its subtype, so it keeps the caller. It has no declarations.
-    @VisibleForTesting
-    GoalKey branch(final GoalKey goal, final TypeUse subtype, final TypeUse target) {
-        final var declared = target.withNullness(goal.target().getNullness());
-        return raised(raised(goal, subtype), declared).toBuilder()
-                .source(Optional.of(subtype))
-                .path(List.of())
-                .target(declared)
-                .binding(NONE)
-                .inputs(goal.getInputs().ambient())
-                .chain(NO_STEP)
-                .defaulted(false)
-                .returnedBy(Optional.empty())
-                .build();
-    }
-
-    // The same goal without its branches.
-    @VisibleForTesting
-    GoalKey otherwise(final GoalKey goal) {
-        return goal.toBuilder()
-                .binding(known(goal.getBinding().withBranches(List.of())))
                 .chain(NO_STEP)
                 .build();
     }

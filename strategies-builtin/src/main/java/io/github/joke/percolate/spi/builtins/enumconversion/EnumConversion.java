@@ -29,7 +29,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.CompilerOption.oneOf;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Rule.statements;
@@ -39,9 +38,11 @@ import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.EXPENSIVE;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
-import static java.lang.Integer.parseInt;
+import static io.github.joke.percolate.spi.builtins.SwitchStyles.configured;
+import static io.github.joke.percolate.spi.builtins.SwitchStyles.level;
+import static io.github.joke.percolate.spi.builtins.SwitchStyles.option;
+import static io.github.joke.percolate.spi.builtins.SwitchStyles.parse;
 import static java.lang.String.join;
-import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Converts an enum to an enum with a switch over the constants of the source (design D1/D3/D4/D6 of change
@@ -61,12 +62,7 @@ public final class EnumConversion implements ExpansionStrategy {
     private static final String SOURCE_PART = "source";
     private static final String TARGET_PART = "target";
 
-    // The processor-option key this strategy reads through the generic ResolveCtx.option(…) seam. Declared here,
-    // in the feature that owns the option's meaning, rather than in a core class.
-    private static final String SWITCH_STYLE_OPTION = "percolate.switch.style";
-
-    // The first Java version with switch expressions. It is a number: SourceVersion has no constant RELEASE_14 on a
-    // compiler of a JDK below 14. The number of SourceVersion.RELEASE_n is the end of its name.
+    // The first Java version with switch expressions.
     private static final int SWITCH_EXPRESSIONS = 14;
 
     @Override
@@ -84,7 +80,7 @@ public final class EnumConversion implements ExpansionStrategy {
     // Each override that names no constant, or a source constant for the second time, is refused at its own place.
     @Override
     public Stream<CompilerOption> options() {
-        return Stream.of(oneOf(SWITCH_STYLE_OPTION, "AUTO", "CLASSIC", "ARROW"));
+        return Stream.of(option());
     }
 
     @VisibleForTesting
@@ -190,36 +186,19 @@ public final class EnumConversion implements ExpansionStrategy {
             final List<String> sourceConstants,
             final Map<String, String> mapping,
             final ResolveCtx ctx) {
-        return resolveStyle(ctx.option(SWITCH_STYLE_OPTION), context.sourceVersion()) == SwitchStyle.ARROW
+        return resolveStyle(configured(ctx), context.sourceVersion()) == SwitchStyle.ARROW
                 ? renderArrow(context.single(), target, sourceConstants, mapping)
                 : renderClassic(context.single(), target, sourceConstants, mapping);
     }
 
-    // AUTO resolves against the target SourceVersion: arrow for Java 14+, else classic. The raw option value is
-    // parsed here, in the strategy that owns the option's meaning — the seam hands over a plain String.
+    // AUTO resolves against the target SourceVersion: arrow for Java 14+, else classic.
     @VisibleForTesting
     SwitchStyle resolveStyle(final Optional<String> configured, final SourceVersion sourceVersion) {
-        final var style = parseStyle(configured);
+        final var style = parse(configured);
         if (style != AUTO) {
             return style;
         }
-        final var number = parseInt(sourceVersion.name().substring("RELEASE_".length()));
-        return number >= SWITCH_EXPRESSIONS ? SwitchStyle.ARROW : CLASSIC;
-    }
-
-    // An absent switch.style is AUTO. The processor refuses a value that this strategy does not declare.
-    @VisibleForTesting
-    SwitchStyle parseStyle(final Optional<String> configured) {
-        return configured.map(this::toStyle).orElse(AUTO);
-    }
-
-    @VisibleForTesting
-    SwitchStyle toStyle(final String raw) {
-        try {
-            return SwitchStyle.valueOf(raw.toUpperCase(ROOT));
-        } catch (final IllegalArgumentException e) {
-            return AUTO;
-        }
+        return level(sourceVersion) >= SWITCH_EXPRESSIONS ? SwitchStyle.ARROW : CLASSIC;
     }
 
     // Same-name matches first, then @MapEnum overrides — which take precedence over a coincidental match.
