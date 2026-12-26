@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
@@ -38,7 +39,9 @@ class SingleOptionalSpec extends Specification {
 
     def 'a Mono gives a Mono of an Optional by a mapping of its value'() {
         when:
-        def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
+        def rules = strategy.rules(Goals.demanding(TypeUse.nullable(wanted, optionalType), sourceType), ctx).toList()
+        def code = (rules.first().codegen as ScopeCodegen)
+                .weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * ctx.isType(wanted, MONO) >> true
@@ -50,6 +53,7 @@ class SingleOptionalSpec extends Specification {
         0 * _
 
         expect:
+        CodeBlock.of('$L\n', code).toString() == 'm.map(item -> item).singleOptional()\n'
         verifyAll((Rule) rules.first()) {
             kind == Rule.Kind.PRESENT
             label == 'singleOptional'

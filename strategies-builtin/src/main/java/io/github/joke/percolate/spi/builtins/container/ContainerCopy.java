@@ -12,6 +12,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
 
@@ -36,8 +37,8 @@ public final class ContainerCopy implements ExpansionStrategy {
                 .filter(source -> isCopyable(source, target, ctx))
                 .stream()
                 .flatMap(source -> copyCode(target.getType(), ctx).or(() -> copyCode(source.getType(), ctx)).stream()
-                        .map(copy -> Rule.of(
-                                Rule.Kind.COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
+                        .map(copy ->
+                                Rule.of(COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
     }
 
     @VisibleForTesting

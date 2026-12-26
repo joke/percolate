@@ -118,6 +118,9 @@ Each decision follows rule A of D1. None of them adds a case or changes the orde
 | Flux target | `reactor-blocking` offers no rule for a `Flux` target. |
 | Processor path | `reactor` names `Flux` and `Mono` by name, so the processor path needs no `reactor-core`. |
 | A nullable value for a method that accepts `null` | With a `@Nullable` target, `null` stays `null` and `conv(@Nullable String)` is not called with it (case 3 is before case 5, and an exact pair includes the nullness). With a non-null wrapper target the mapping is refused. This changes a result without an error and was not named in the proposal. The migration page names it. |
+| SPI that lost its last caller | `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` are removed. |
+| Passing values on | The test "the body only reads its variable" is inside the named constructor `ScopeCodegen.passingOn`, because each element mapping and each presence mapping uses it. |
+| The units of the selection | `Structure` takes the order of the cases. `DeclaredCase` (case 0 and a goal without a source), `ChainCase` (case 9), `MethodFit` (cases 2 and 5), `TypeShapes` and `Offers` answer its questions. |
 
 ### Consequences for errors
 

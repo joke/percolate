@@ -47,7 +47,6 @@ import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
-import java.util.stream.Stream
 
 /**
  * {@link ProcessorModule} seam, unit-tested directly: the Dagger bindings are exercised as plain methods. The

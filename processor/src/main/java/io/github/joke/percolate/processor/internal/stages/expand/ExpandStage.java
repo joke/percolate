@@ -70,7 +70,17 @@ public class ExpandStage implements Stage {
         final var callRules = new CallRules(resolveCtx);
         final var resultCheck = new ResultCheck(resolveCtx);
         final var admission = new RuleAdmission(goals, callRules, resultCheck);
-        final var structure = new Structure(resolveCtx, callRules, resultCheck);
+        final var shapes = new TypeShapes(resolveCtx);
+        final var fit = new MethodFit(resolveCtx, callRules);
+        final var offers = new Offers();
+        final var structure = new Structure(
+                callRules,
+                resultCheck,
+                shapes,
+                fit,
+                offers,
+                new DeclaredCase(shapes, offers),
+                new ChainCase(shapes, fit, offers));
         return new GoalSearch(
                 strategies, resolveCtx, goals, structure, admission, new SearchLimits(typeDepth, ctx::report));
     }

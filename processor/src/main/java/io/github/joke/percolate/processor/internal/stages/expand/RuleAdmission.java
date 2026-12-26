@@ -8,10 +8,8 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
-import static io.github.joke.percolate.spi.Premise.Kind.SOURCE;
 
 // The rules of the engine about which offered rule a goal can use.
 @RequiredArgsConstructor

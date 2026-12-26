@@ -4,8 +4,10 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
@@ -39,12 +41,13 @@ class BlockingFluxSpec extends Specification {
 
     def 'a Flux gives a sequence by a mapping of its elements'() {
         def view = new ContainerView(sequence, targetType)
+        def nullableTarget = TypeUse.nullable(list, TypeUse.nonNull(other))
 
         when:
         def rules = strategy.rules(goal, ctx).toList()
 
         then:
-        1 * goal.target() >> targetType
+        1 * goal.target() >> nullableTarget
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
         1 * ctx.isType(flux, FLUX) >> true
@@ -62,6 +65,48 @@ class BlockingFluxSpec extends Specification {
             weight == Weights.STEP
             premises == [Premise.source(sourceType), Premise.each(TypeUse.nonNull(item), TypeUse.nonNull(other))]
         }
+    }
+
+    def 'the rule closes the sequence of the target'() {
+        def view = new ContainerView(sequence, targetType)
+
+        when:
+        def rule = strategy.ruleFor(fluxView, view, ctx)
+        def code = (rule.codegen as ScopeCodegen).weave(CodeBlock.of('f'), 'item', CodeBlock.of('g(item)'))
+
+        then:
+        1 * ctx.isSameType(item, other) >> false
+        1 * ctx.isList(list) >> true
+        1 * sequence.close(STREAM, { it instanceof CodeBlock }, targetType, ctx) >> Optional.of(CodeBlock.of('closed'))
+        0 * _
+
+        expect:
+        code.toString() == 'closed'
+    }
+
+    def 'a #name target gets no rule'() {
+        def view = new ContainerView(kind == 'sequence' ? sequence : Mock(Presence), targetType)
+
+        when:
+        def rules = strategy.rules(goal, ctx).toList()
+
+        then:
+        1 * goal.target() >> targetType
+        1 * goal.source() >> Optional.of(sourceType)
+        1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
+        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.containerOf(targetType) >> Optional.of(view)
+        asked * ctx.isType(list, FLUX) >> false
+        asked * sequence.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.empty()
+        0 * _
+
+        expect:
+        rules.empty
+
+        where:
+        name                             | kind       | asked
+        'presence'                       | 'presence' | 0
+        'sequence that cannot be closed' | 'sequence' | 1
     }
 
     def 'a source that is no Flux gets no rule'() {

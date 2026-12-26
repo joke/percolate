@@ -142,34 +142,20 @@ class ResolveCtxSpec extends Specification {
         }
     }
 
-    def 'typeArgument/typeArgumentCount read the generic arguments of a declared type'() {
+    def 'typeArgument reads the generic arguments of a declared type'() {
         when:
         def argument = ctx.typeArgument(listOfString, 0)
-        def argumentCount = ctx.typeArgumentCount(listOfString)
 
         then:
         0 * _
 
         expect:
         ctx.isSameType(argument, STRING)
-        argumentCount == 1
     }
 
     def 'typeArgument throws on a non-declared type, naming the offending type'() {
         when:
         ctx.typeArgument(INT, 0)
-
-        then:
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not a declared type: ${INT}"
-    }
-
-    def 'typeArgumentCount throws on a non-declared type, naming the offending type'() {
-        when:
-        ctx.typeArgumentCount(INT)
 
         then:
         def error = thrown(IllegalArgumentException)
@@ -295,7 +281,7 @@ class ResolveCtxSpec extends Specification {
         superOfObject.kind == TypeKind.NONE
     }
 
-    def 'isList/isSet/isOptional/isStream/isCollection/isIterable classify container kinds'() {
+    def 'isList/isSet/isOptional/isStream/isCollection classify container kinds'() {
         when:
         def list = ctx.isList(listOfString)
         def notList = ctx.isList(STRING)
@@ -307,8 +293,6 @@ class ResolveCtxSpec extends Specification {
         def notStream = ctx.isStream(STRING)
         def collection = ctx.isCollection(listOfString)
         def notCollection = ctx.isCollection(STRING)
-        def iterable = ctx.isIterable(listOfString)
-        def notIterable = ctx.isIterable(STRING)
 
         then:
         0 * _
@@ -325,8 +309,6 @@ class ResolveCtxSpec extends Specification {
             !notStream
             collection
             !notCollection
-            iterable
-            !notIterable
         }
     }
 

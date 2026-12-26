@@ -41,8 +41,13 @@ class CallRules {
 
     @VisibleForTesting
     boolean repeats(final MethodCandidate call, final ResolvedMethod caller) {
-        return call.getMethod().equals(caller)
-                || ((isUsed(call) || isAbstract(call)) && hasSameTypes(call.getMethod(), caller));
+        return call.getMethod().equals(caller) || (isDelegated(call) && hasSameTypes(call.getMethod(), caller));
+    }
+
+    // Percolate writes the body of an abstract method, and a method of a used type stands for one.
+    @VisibleForTesting
+    boolean isDelegated(final MethodCandidate call) {
+        return isUsed(call) || isAbstract(call);
     }
 
     @VisibleForTesting

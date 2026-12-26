@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.Rule.Kind.USE;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
 
@@ -29,8 +30,8 @@ public final class DirectAssign implements ExpansionStrategy {
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
         return goal.source().filter(source -> isUsable(source, target, ctx)).stream()
-                .map(source -> Rule.of(
-                        Rule.Kind.USE, "assign", NOOP, inputs -> CodeBlock.of("$L", inputs.single()), source(target)));
+                .map(source ->
+                        Rule.of(USE, "assign", NOOP, inputs -> CodeBlock.of("$L", inputs.single()), source(target)));
     }
 
     @VisibleForTesting

@@ -87,11 +87,9 @@ public class LiteralCoercion {
 
     /** Whether {@code type} has literals, so that a text can be a constant of it. */
     public static boolean hasLiterals(final TypeMirror type) {
-        if (PRIMITIVES.containsKey(type.getKind())) {
-            return true;
-        }
-        return type.getKind() == DECLARED
-                && DECLARED_COERCERS.keySet().stream().anyMatch(name -> isNamed((DeclaredType) type, name));
+        return PRIMITIVES.containsKey(type.getKind())
+                || (type.getKind() == DECLARED
+                        && DECLARED_COERCERS.keySet().stream().anyMatch(name -> isNamed((DeclaredType) type, name)));
     }
 
     @VisibleForTesting

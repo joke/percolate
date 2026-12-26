@@ -42,7 +42,7 @@ class GoalKeySpec extends Specification {
         'input'       | [inputs: inputs(input('a', type('A')))]
         'ceiling'     | [ceiling: 5]
         'chain'       | [chain: GoalKey.Chain.STEP]
-        'text chain'  | [chain: GoalKey.Chain.TEXT]
+        'text chain'  | [chain: GoalKey.Chain.TEXT_STEP]
         'caller'      | [caller: resolved(method('map', null))]
     }
 

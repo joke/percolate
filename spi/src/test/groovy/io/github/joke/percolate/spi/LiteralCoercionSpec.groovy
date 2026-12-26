@@ -615,7 +615,7 @@ class LiteralCoercionSpec extends Specification {
         _ * type.kind >> TypeKind.DECLARED
         _ * type.asElement() >> element
         _ * element.qualifiedName >> qualified
-        _ * qualified.contentEquals({ it instanceof String }) >> { String other -> other == name }
+        _ * qualified.contentEquals { it instanceof String } >> { String other -> other == name }
         0 * _
 
         expect:

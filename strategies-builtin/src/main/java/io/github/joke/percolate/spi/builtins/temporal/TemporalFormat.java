@@ -20,6 +20,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -101,7 +102,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.format($L)", inputs.single(), inputs.member(memberRequest.getDedupKey()));
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(sourceType, target.getType()),
                         STEP,
                         codegen,
@@ -129,7 +130,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final OperationCodegen codegen = inputs -> CodeBlock.of(
                 "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(stringType, target.getType()),
                         STEP,
                         codegen,
@@ -156,7 +157,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var instantType = instantElement.asType();
         final var target = goal.target();
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(instantType, target.getType()),
                         STEP,
                         codegen,
@@ -187,7 +188,7 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var stringType = stringElement.asType();
         final var target = goal.target();
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(stringType, target.getType()),
                         STEP,
                         codegen,

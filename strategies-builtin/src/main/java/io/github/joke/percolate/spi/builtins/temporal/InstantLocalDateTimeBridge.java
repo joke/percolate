@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -59,7 +60,7 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", inputs.single(), zoneExpr);
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(instantType, localDateTimeType),
                         STEP,
                         codegen,
@@ -81,7 +82,7 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atZone($L).toInstant()", inputs.single(), zoneExpr);
         return Optional.of(Rule.of(
-                        Rule.Kind.CONVERT,
+                        CONVERT,
                         conversion(localDateTimeType, instantType),
                         STEP,
                         codegen,

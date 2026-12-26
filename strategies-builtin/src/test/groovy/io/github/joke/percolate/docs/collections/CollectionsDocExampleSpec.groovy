@@ -50,7 +50,7 @@ class CollectionsDocExampleSpec extends Specification {
         def squads = [[new Member('Ada')], [], [new Member('Grace')]]
 
         expect:
-        mapper.toRoster(squads).get().collect { it*.name } == [['Ada'], [], ['Grace']]
+        mapper.toRoster(squads).get()*.name == [['Ada'], [], ['Grace']]
     }
 
     def 'a container with the same content is a copy that keeps the order, and a later change has no effect on it'() {

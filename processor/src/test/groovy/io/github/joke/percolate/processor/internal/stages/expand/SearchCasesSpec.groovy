@@ -40,7 +40,11 @@ class SearchCasesSpec extends Specification {
         def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
         def callRules = new CallRules(ctx)
         def resultCheck = new ResultCheck(ctx)
-        def structure = new Structure(ctx, callRules, resultCheck)
+        def shapes = new TypeShapes(ctx)
+        def fit = new MethodFit(ctx, callRules)
+        def picker = new Offers()
+        def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
+                new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker))
         def admission = new RuleAdmission(goals, callRules, resultCheck)
         new GoalSearch(
                 [first, second], ctx, goals, structure, admission,
@@ -60,12 +64,14 @@ class SearchCasesSpec extends Specification {
         1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(assembles)
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
-        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         0 * _
 
         expect:
-        node.rules*.rule*.label == ['assemble']
-        node.refusals == []
+        verifyAll(node) {
+            rules*.rule*.label == ['assemble']
+            refusals == []
+        }
     }
 
     def 'a default is over the conversion of the argument, so a call is no alternative to it'() {
@@ -79,9 +85,19 @@ class SearchCasesSpec extends Specification {
         then:
         1 * first.rules(root, ctx) >> Stream.of(call)
         1 * second.rules(root, ctx) >> Stream.of(fallback)
-        1 * first.rules({ Goal goal -> goal.text() == '() → T' && goal.members().empty }, ctx) >> Stream.empty()
-        1 * second.rules({ Goal goal -> goal.text() == '() → T' && goal.members().empty }, ctx) >> Stream.empty()
-        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
+        1 * first.rules({ Goal goal ->
+            verifyAll(goal) {
+                text() == '() → T'
+                members().empty
+            }
+        }, ctx) >> Stream.empty()
+        1 * second.rules({ Goal goal ->
+            verifyAll(goal) {
+                text() == '() → T'
+                members().empty
+            }
+        }, ctx) >> Stream.empty()
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         0 * _
 
         expect:
@@ -98,7 +114,7 @@ class SearchCasesSpec extends Specification {
             Stream.of(rule('wrap', 1, Premise.from(type('List', goal.target()))))
         }
         _ * second.rules({ it instanceof Goal }, ctx) >> { Stream.empty() }
-        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         1 * report.accept {
             it.message.startsWith("strategy ${FirstStrategy.name} demands List<List<T>>")
         }
@@ -121,10 +137,10 @@ class SearchCasesSpec extends Specification {
         1 * second.rules(root, ctx) >> Stream.of(one)
         2 * ctx.isAssignable(type('A'), type('A')) >> true
         1 * ctx.fits(type('A'), type('T')) >> false
-        _ * ctx.containerOf({ it instanceof TypeUse }) >> Optional.empty()
-        _ * ctx.viewOf({ it instanceof TypeUse }) >> Optional.empty()
-        _ * ctx.isArray({ it.toString() == 'A' }) >> false
-        _ * ctx.isPrimitive({ it.toString() == 'A' }) >> false
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
+        _ * ctx.viewOf { it instanceof TypeUse } >> Optional.empty()
+        _ * ctx.isArray { it.toString() == 'A' } >> false
+        _ * ctx.isPrimitive { it.toString() == 'A' } >> false
         0 * _
 
         expect:

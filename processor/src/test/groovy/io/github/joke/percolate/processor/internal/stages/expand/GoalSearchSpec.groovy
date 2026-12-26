@@ -12,6 +12,7 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import java.util.function.Consumer
 import java.util.stream.Stream
 
 import static io.github.joke.percolate.processor.test.Graphs.CODE
@@ -44,7 +45,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.empty()
-        1 * structure.select(root, [], _) >> []
+        1 * structure.select(root, []) { it instanceof Consumer } >> []
         0 * _
 
         expect:
@@ -72,13 +73,13 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
-        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
+        1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> true
         1 * goals.premiseGoal(root, offered, premise) >> Optional.of(needed)
         1 * strategy.rules(needed, ctx) >> Stream.empty()
-        1 * structure.select(needed, [], _) >> []
+        1 * structure.select(needed, []) { it instanceof Consumer } >> []
         0 * _
 
         expect:
@@ -98,7 +99,7 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(refusal, offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
-        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
+        1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.of(refused)
         0 * _
 
@@ -118,7 +119,7 @@ class GoalSearchSpec extends Specification {
         1 * strategy.rules(root, ctx) >> Stream.of(heavy, useless)
         1 * limits.permitsWeight(strategy.getClass(), -1) >> false
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
-        1 * structure.select(root, [offer(useless)], _) >> [offer(useless)]
+        1 * structure.select(root, [offer(useless)]) { it instanceof Consumer } >> [offer(useless)]
         1 * admission.refusalOf(root, useless) >> Optional.empty()
         1 * admission.applies(root, useless) >> false
         0 * _
@@ -136,7 +137,7 @@ class GoalSearchSpec extends Specification {
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
-        1 * structure.select(root, [offer(offered)], _) >> [offer(offered)]
+        1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
         1 * admission.applies(root, offered) >> true
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> false
@@ -159,7 +160,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * goals.after(reading, read) >> rest
         1 * strategy.rules(rest, ctx) >> Stream.empty()
-        1 * structure.select(rest, [], _) >> []
+        1 * structure.select(rest, []) { it instanceof Consumer } >> []
         0 * _
 
         expect:

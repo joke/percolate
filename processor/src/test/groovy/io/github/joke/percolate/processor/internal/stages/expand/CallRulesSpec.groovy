@@ -68,12 +68,13 @@ class CallRulesSpec extends Specification {
 
     def 'a different method repeats the caller if percolate does not write its own body for it: #kind'() {
         def candidate = call(other, receiver)
-        def spied = Spy(CallRules, constructorArgs: [ctx])
+        CallRules spied = Spy(constructorArgs: [ctx])
 
         when:
         def repeats = spied.repeats(candidate, caller)
 
         then:
+        1 * spied.isDelegated(candidate) >> { callRealMethod() }
         1 * spied.isUsed(candidate) >> used
         (used ? 0 : 1) * spied.isAbstract(candidate) >> isAbstract
         checks * spied.hasSameTypes(candidate.method, caller) >> sameTypes

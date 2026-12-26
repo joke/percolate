@@ -29,10 +29,10 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.member;
 import static io.github.joke.percolate.spi.Premise.text;
+import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
-import static java.util.Objects.requireNonNull;
 import static java.util.stream.Stream.concat;
 
 // The default for a value that can be absent:
@@ -67,11 +67,32 @@ public final class NullnessCrossing implements ExpansionStrategy {
         final var refusal =
                 Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target.getType()));
         final var value = ctx.isPrimitive(target.getType()) ? nonNull(ctx.boxed(target.getType())) : target;
-        if (hasLiterals(target.getType())) {
-            return coerce(raw, target.getType())
-                    .map(literal -> literalDefaults(value, literal, input, ctx))
-                    .orElseGet(() -> Stream.of(refusal));
-        }
+        return hasLiterals(target.getType())
+                ? literalsOrRefusal(target, value, raw, input, refusal, ctx)
+                : textsOrRefusal(target, value, raw, input, refusal, ctx);
+    }
+
+    @VisibleForTesting
+    Stream<Answer> literalsOrRefusal(
+            final TypeUse target,
+            final TypeUse value,
+            final String raw,
+            final DirectiveInput input,
+            final Refusal refusal,
+            final ResolveCtx ctx) {
+        return coerce(raw, target.getType())
+                .map(literal -> literalDefaults(value, literal, input, ctx))
+                .orElseGet(() -> Stream.of(refusal));
+    }
+
+    @VisibleForTesting
+    Stream<Answer> textsOrRefusal(
+            final TypeUse target,
+            final TypeUse value,
+            final String raw,
+            final DirectiveInput input,
+            final Refusal refusal,
+            final ResolveCtx ctx) {
         if (!ctx.isReferenceType(target.getType())) {
             return Stream.of(refusal);
         }
@@ -158,7 +179,8 @@ public final class NullnessCrossing implements ExpansionStrategy {
     @VisibleForTesting
     Stream<Answer> textDefaults(
             final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
-        final var string = requireNonNull(ctx.typeElementNamed("java.lang.String"));
+        final var string =
+                Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
         final var text = text("fallback", nonNull(string.asType()), target, raw);
         final var nullable = coalesceRule(
                 TIE_BREAK,
@@ -187,7 +209,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
             final OperationCodegen codegen,
             final DirectiveInput defaultInput,
             final Premise... premises) {
-        return Rule.of(Rule.Kind.BUILD, "coalesce", weight, codegen, premises).withConsumed(Set.of(defaultInput));
+        return Rule.of(BUILD, "coalesce", weight, codegen, premises).withConsumed(Set.of(defaultInput));
     }
 
     // Optional<element> for a reference element, or empty (no Optional of a primitive).

@@ -103,7 +103,23 @@ class ValueWrappingSpec extends Specification {
         0 * _
 
         expect:
+        rule.weight == Weights.STEP
         rule.premises == [Premise.from(TypeUse.nullable(item))]
         code.toString() == 'wrapped'
+    }
+
+    def 'a sequence target wraps one element'() {
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(item))
+
+        when:
+        def rules = strategy.rules(Goals.demanding(target), ctx).toList()
+
+        then:
+        1 * ctx.containerOf(target) >> Optional.of(new ContainerView(sequence, target))
+        1 * sequence.acceptsNullElements() >> false
+        0 * _
+
+        expect:
+        rules*.premises == [[Premise.from(TypeUse.nonNull(item))]]
     }
 }

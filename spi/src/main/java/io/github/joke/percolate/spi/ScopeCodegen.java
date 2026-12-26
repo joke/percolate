@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import java.util.function.UnaryOperator;
 
 /**
  * The code-generation handle of a scope-owning {@link Rule} — a container element mapping (stream
@@ -21,11 +22,17 @@ public interface ScopeCodegen extends Codegen {
     CodeBlock weave(CodeBlock operand, String var, CodeBlock body);
 
     /**
-     * Whether {@code body} only reads {@code var}, so that the operation needs no call for it. Use this and not
-     * {@code body.toString()}: that drops the code after a wrap mark, until JavaPoet flushes it. A body of
-     * statements cannot be read in this way, so ask first whether the element keeps its type.
+     * A handle for a mapping that may keep its values. If {@code isSame} and the body only reads its variable, the
+     * operation needs no call for the body, and {@code passed} renders it from the operand. In each other case
+     * {@code otherwise} weaves it. A body of statements cannot be read in this way, so {@code isSame} must say first
+     * that the element keeps its type.
      */
-    static boolean isPassedOn(final CodeBlock body, final String var) {
-        return CodeBlock.of("$L\n", body).toString().equals(var + "\n");
+    static ScopeCodegen passingOn(
+            final boolean isSame, final UnaryOperator<CodeBlock> passed, final ScopeCodegen otherwise) {
+        // Not body.toString(): that drops the code after a wrap mark, until JavaPoet flushes it.
+        return (operand, var, body) ->
+                isSame && CodeBlock.of("$L\n", body).toString().equals(var + "\n")
+                        ? passed.apply(operand)
+                        : otherwise.weave(operand, var, body);
     }
 }

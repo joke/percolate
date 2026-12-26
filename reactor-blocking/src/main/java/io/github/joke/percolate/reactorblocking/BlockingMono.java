@@ -17,7 +17,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.present;
 import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
+import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.Rule.mapping;
+import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Blocks for the value of a Mono: into an Optional, or into a @Nullable target. An empty Mono gives an empty Optional
@@ -63,21 +65,24 @@ public final class BlockingMono implements ExpansionStrategy {
 
     @VisibleForTesting
     ScopeCodegen intoOptional(final boolean isSame) {
-        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
-                ? CodeBlock.of("$L$Z.blockOptional()", operand)
-                : CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)", operand, variable, body);
+        return passingOn(
+                isSame,
+                operand -> CodeBlock.of("$L$Z.blockOptional()", operand),
+                (operand, variable, body) ->
+                        CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)", operand, variable, body));
     }
 
     @VisibleForTesting
     ScopeCodegen intoNullable(final boolean isSame) {
-        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
-                ? CodeBlock.of("$L$Z.block()", operand)
-                : CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)$Z.orElse(null)", operand, variable, body);
+        return passingOn(
+                isSame,
+                operand -> CodeBlock.of("$L$Z.block()", operand),
+                (operand, variable, body) ->
+                        CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)$Z.orElse(null)", operand, variable, body));
     }
 
     @VisibleForTesting
     Rule rule(final ContainerView mono, final TypeUse content, final ScopeCodegen codegen) {
-        return Rule.mapping(
-                Rule.Kind.PRESENT, "block", STEP, codegen, source(mono.getType()), present(mono.element(), content));
+        return mapping(PRESENT, "block", STEP, codegen, source(mono.getType()), present(mono.element(), content));
     }
 }

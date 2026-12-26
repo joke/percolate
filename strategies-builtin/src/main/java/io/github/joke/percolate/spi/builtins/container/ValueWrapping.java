@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Puts one value into a target container: the value is converted to the element of the target and then wrapped.
@@ -34,18 +35,14 @@ public final class ValueWrapping implements ExpansionStrategy {
                 ? target.element()
                 : target.element().withNullness(NON_NULL);
         return Rule.of(
-                Rule.Kind.WRAP,
-                "wrap",
-                STEP,
-                inputs -> sequence.wrap(inputs.single(), element, ctx),
-                Premise.from(element));
+                WRAP, "wrap", STEP, inputs -> sequence.wrap(inputs.single(), element, ctx), Premise.from(element));
     }
 
     @VisibleForTesting
     Rule intoPresence(final ContainerView target) {
         final var presence = (Presence) target.getContainer();
         return Rule.of(
-                Rule.Kind.WRAP,
+                WRAP,
                 "wrap",
                 STEP,
                 inputs -> presence.wrap(inputs.single()),

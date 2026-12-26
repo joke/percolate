@@ -24,6 +24,7 @@ import spock.lang.Tag
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
+import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
@@ -64,6 +65,7 @@ class NullnessCrossingSpec extends Specification {
         offers[0] instanceof Refusal
         offers[0].subject.is(Subjects.none())
         text.get().startsWith("the source of the target 'slot' can be null, but the target is not @Nullable")
+        text.get().endsWith("method such as '${TypeUse.nonNull(type).text()} convert(${TypeUse.nullable(sourceType).text()} source)'")
     }
 
     def 'a #targetNullness target has a contradiction with a nullable source: #present'() {
@@ -445,6 +447,59 @@ class NullnessCrossingSpec extends Specification {
 
         expect:
         optional.get() == TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType))
+    }
+
+    def 'a nullable target of a type without literals gets a value from the text or from an Optional'() {
+        TypeMirror type = Mock()
+        TypeMirror string = Mock()
+        TypeMirror optionalOfType = Mock()
+        TypeElement stringElement = Mock()
+        TypeElement optionalElement = Mock()
+
+        when:
+        def offers = crossing.rules(Goals.crossing(type, 'x', Nullability.NULLABLE), ctx).toList()
+        def code = offers[1].codegen.render(byNameInput((Goal.ARGUMENT): CodeBlock.of('a'), fallback: CodeBlock.of('f')))
+
+        then:
+        _ * type.kind >> TypeKind.NONE
+        1 * ctx.simpleName(type) >> 'T'
+        1 * ctx.isPrimitive(type) >> false
+        1 * ctx.isReferenceType(type) >> true
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> string
+        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
+        1 * ctx.declaredType(optionalElement, type) >> optionalOfType
+        0 * _
+
+        expect:
+        offers*.class.last() == Refusal
+        offers.last().fallback
+        offers.take(2)*.weight == [Weights.TIE_BREAK, Weights.NOOP]
+        offers[0].premises[0].type == TypeUse.nullable(type)
+        offers[0].premises[1].type == TypeUse.nonNull(type)
+        offers[1].premises[0].type == TypeUse.nonNull(optionalOfType, TypeUse.nonNull(type))
+        offers[1].premises[1].key == 'x'
+        CodeBlock.of('$L\n', code).toString() == 'a.orElseGet(() -> f)\n'
+    }
+
+    def 'a primitive target gets its literal for its wrapper type'() {
+        PrimitiveType type = Mock()
+        TypeMirror boxed = Mock()
+
+        when:
+        def offers = crossing.defaults(TypeUse.nonNull(type), '5', defaultInput(), ctx).toList()
+
+        then:
+        _ * type.kind >> TypeKind.INT
+        1 * ctx.simpleName(type) >> 'int'
+        1 * ctx.isPrimitive(type) >> true
+        1 * ctx.boxed(type) >> boxed
+        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        0 * _
+
+        expect:
+        offers*.label == ['coalesce']
+        offers[0].premises[0].type == TypeUse.nullable(boxed)
     }
 
     private static DirectiveInput defaultInput() {

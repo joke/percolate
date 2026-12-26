@@ -176,14 +176,6 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    int typeArgumentCount(final TypeMirror type) {
-        if (!isDeclared(type)) {
-            throw new IllegalArgumentException("Not a declared type: ${type}")
-        }
-        ((FakeType) type).typeArgs().size()
-    }
-
-    @Override
     TypeMirror declaredType(final TypeElement element, final TypeMirror... args) {
         FakeType.declared(element, args)
     }

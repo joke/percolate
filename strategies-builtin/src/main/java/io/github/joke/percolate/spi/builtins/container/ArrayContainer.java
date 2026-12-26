@@ -1,9 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.ArrayTypeName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -53,10 +51,7 @@ public final class ArrayContainer implements Sequence {
     // Java creates no array of a type with type arguments, so the array has the erasure of the element.
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        final var component = ctx.erasure(element.getType());
-        return ctx.isArray(component)
-                ? CodeBlock.of("new $T {$L}", ArrayTypeName.of(TypeName.get(component)), value)
-                : CodeBlock.of("new $T[] {$L}", component, value);
+        return CodeBlock.of("new $T[] {$L}", ctx.erasure(element.getType()), value);
     }
 
     @Override

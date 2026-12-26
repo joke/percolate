@@ -58,7 +58,7 @@ class Graphs {
                 .target((values.target ?: type('Target')) as TypeUse)
                 .binding((values.binding ?: Binding.NONE) as Binding)
                 .inputs((values.inputs ?: inputs()) as MethodInputs)
-                .chain((values.chain ?: GoalKey.Chain.NONE) as GoalKey.Chain)
+                .chain((values.chain ?: GoalKey.Chain.NO_STEP) as GoalKey.Chain)
                 .caller(Optional.ofNullable(values.caller))
                 .ceiling((values.ceiling ?: 1) as int)
                 .build()

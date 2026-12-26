@@ -12,10 +12,11 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.reactor.MonoContainer.MONO;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.present;
 import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
+import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.Rule.mapping;
+import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps a Mono into a Mono of an Optional, which also emits for an empty source. It is one step less than a map that
@@ -26,7 +27,7 @@ public final class SingleOptional implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().withNullness(NON_NULL);
+        final var target = goal.target();
         if (!ctx.isType(target.getType(), MONO)) {
             return Stream.empty();
         }
@@ -40,8 +41,8 @@ public final class SingleOptional implements ExpansionStrategy {
                                 .flatMap(ctx::containerOf)
                                 .filter(mono -> ctx.isType(mono.getType().getType(), MONO))
                                 .stream()
-                                .map(mono -> Rule.mapping(
-                                        Rule.Kind.PRESENT,
+                                .map(mono -> mapping(
+                                        PRESENT,
                                         "singleOptional",
                                         STEP,
                                         codegen(ctx.isSameType(
@@ -54,8 +55,10 @@ public final class SingleOptional implements ExpansionStrategy {
     // A Mono of an Optional of the same value needs no call of map.
     @VisibleForTesting
     ScopeCodegen codegen(final boolean isSame) {
-        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
-                ? CodeBlock.of("$L$Z.singleOptional()", operand)
-                : CodeBlock.of("$L$Z.map($N -> $L)$Z.singleOptional()", operand, variable, body);
+        return passingOn(
+                isSame,
+                operand -> CodeBlock.of("$L$Z.singleOptional()", operand),
+                (operand, variable, body) ->
+                        CodeBlock.of("$L$Z.map($N -> $L)$Z.singleOptional()", operand, variable, body));
     }
 }

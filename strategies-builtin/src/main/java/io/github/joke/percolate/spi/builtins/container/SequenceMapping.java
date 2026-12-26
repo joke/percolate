@@ -9,11 +9,11 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -21,7 +21,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
+import static io.github.joke.percolate.spi.Rule.Kind.EACH;
+import static io.github.joke.percolate.spi.Rule.mapping;
+import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps each element of a source sequence into the target sequence: the source is opened, each element is converted, and
@@ -60,8 +62,8 @@ public final class SequenceMapping implements ExpansionStrategy {
         if (!target.acceptsNullElements() && to.element().isNullable()) {
             return Optional.of(Refusal.at(this::nullElements));
         }
-        return Optional.of(Rule.mapping(
-                Rule.Kind.EACH,
+        return Optional.of(mapping(
+                EACH,
                 "each",
                 STEP,
                 codegen(source, target, to.getType(), isSame(from.element(), to.element(), ctx), ctx),
@@ -82,13 +84,13 @@ public final class SequenceMapping implements ExpansionStrategy {
             final TypeUse targetType,
             final boolean isSame,
             final ResolveCtx ctx) {
-        return (operand, variable, body) -> {
-            final var opened = source.open(operand);
-            final var mapped = isSame && isPassedOn(body, variable)
-                    ? opened
-                    : CodeBlock.of("$L$Z.map($N -> $L)", opened, variable, body);
-            return target.close(source.intermediate(), mapped, targetType, ctx).orElseThrow();
-        };
+        final UnaryOperator<CodeBlock> closed = elements ->
+                target.close(source.intermediate(), elements, targetType, ctx).orElseThrow();
+        return passingOn(
+                isSame,
+                operand -> closed.apply(source.open(operand)),
+                (operand, variable, body) ->
+                        closed.apply(CodeBlock.of("$L$Z.map($N -> $L)", source.open(operand), variable, body)));
     }
 
     @VisibleForTesting

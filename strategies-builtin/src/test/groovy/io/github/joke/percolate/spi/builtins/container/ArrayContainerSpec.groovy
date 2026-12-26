@@ -87,12 +87,10 @@ class ArrayContainerSpec extends Specification {
 
         then:
         1 * ctx.erasure(element) >> element
-        1 * ctx.isArray(element) >> false
         1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
         expect:
         code.toString() == 'new p.T[] {x}'
     }
-
 }
