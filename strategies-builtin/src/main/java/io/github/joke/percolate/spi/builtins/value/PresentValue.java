@@ -208,8 +208,23 @@ public final class PresentValue implements ExpansionStrategy {
         final var codegen = passingOn(
                 same,
                 adopted,
-                (operand, variable, body) -> adopted.apply(mapped(from, isFlat, operand, variable, body)));
+                (operand, variable, body) -> adoptedMapping(from, type, isFlat, operand, variable, body));
         return rule(source, value, content, codegen);
+    }
+
+    // A flattened body gives a container of the target type already, so the value is adopted before the mapping.
+    @VisibleForTesting
+    CodeBlock adoptedMapping(
+            final Presence from,
+            final Presence to,
+            final boolean isFlat,
+            final CodeBlock operand,
+            final String variable,
+            final CodeBlock body) {
+        final var adopted = adopter(from, to);
+        return isFlat
+                ? to.flatMap(adopted.apply(operand), variable, body)
+                : adopted.apply(from.map(operand, variable, body));
     }
 
     // A value of another presence type becomes one of the target type.

@@ -433,4 +433,20 @@ class PresentValueSpec extends Specification {
         rule.premises[1] == Premise.present(TypeUse.nonNull(value), TypeUse.nullable(wanted))
         code == 'java.util.Optional.ofNullable(read)'
     }
+
+    def 'a flattened value of another presence type is adopted before the mapping'() {
+        def from = new OptionalContainer()
+        Presence to = Mock()
+
+        when:
+        def code = strategy.adoptedMapping(from, to, true, CodeBlock.of('o'), 'v', CodeBlock.of('g(v)'))
+
+        then:
+        1 * to.adopt(from, CodeBlock.of('o')) >> CodeBlock.of('adopted')
+        1 * to.flatMap(CodeBlock.of('adopted'), 'v', CodeBlock.of('g(v)')) >> CodeBlock.of('flat')
+        0 * _
+
+        expect:
+        code.toString() == 'flat'
+    }
 }
