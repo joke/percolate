@@ -52,6 +52,9 @@ To return the ambient parameter itself, name it:
 include::example$ambient/NamedAmbientMapper.java[tag=named-ambient-mapper]
 ----
 
+A source path starts with the name of the parameter. The key is what the conversion methods see, so a parameter
+`@Ambient("currency") String code` is the source `code` and supplies the ambient value `currency`.
+
 == Keying
 
 An ambient binding is identified by a **key**, not a type. The key defaults to the parameter's own simple

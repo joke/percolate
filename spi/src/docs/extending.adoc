@@ -189,6 +189,10 @@ If the content of a type can never be `null`, declare this with the service `Non
 `percolate.nullness.default` and the null marks then have no effect on its type arguments. Percolate declares
 `Optional`, `Mono` and `Flux` in this way. One class can be the container and the declaration.
 
+`Presence.withDefault` gives a presence with `value` as its content if it is absent. The default implementation
+reads the content and wraps it again. Override it if your type can do this without reading the value, as `Mono` does
+with `defaultIfEmpty`.
+
 A sequence normally gives its elements with its own `open`. A target can instead `read` the source itself into its
 intermediate type. `Flux` does this for a collection and an array, so that it can read them again for a second
 subscriber:
@@ -214,6 +218,16 @@ and here is exactly why I cannot serve it".
 * `Refusal.at(place -> ...)` makes its text from the `Place` in the method. A goal can have more than one place, so
   the engine calls the function only for the error that it reports.
 * `asFallback(true)` states that the text is used only if no other reason exists.
+
+=== Options and exceptions
+
+`ExpansionStrategy.options()` returns a `CompilerOption` for each `-A` option that your strategy reads with
+`ResolveCtx.option`. The compiler then knows the name, and percolate reports a value that the option does not accept.
+
+If the code of your rule makes the value of a premise only in a lambda of its own, such as a fallback that is made on
+demand, mark the premise with `deferred()`. A method with a checked exception cannot give such a value.
+
+An exception that a strategy throws is a compile error that names the strategy and the method.
 
 === `reject` for a malformed declaration, a `Refusal` for a goal
 

@@ -421,6 +421,37 @@ and `setX(Long)`
 | the members have the types of the use
 |===
 
+=== Declarations that are checked now
+
+[cols="2,2,2"]
+|===
+| Case | Before 2.0.0 | Now
+
+| `defaultValue` for an `Optional` or a `Mono` target
+| ignored, or applied only to a `null` source
+| an absent source gives the default as the content. Remove the `defaultValue` to keep an empty target
+
+| An invalid `format` or `zone`
+| each call of the method failed at run time
+| a compile error
+
+| An unknown value of an option, such as `-Apercolate.switch.style=modern`
+| most options ignored it
+| a compile error
+
+| A generic mapper, a generic or a `void` abstract method
+| invalid code, or an unclear error
+| a compile error with the reason
+
+| A conversion method with a checked exception that the generated code cannot throw
+| the generated class did not compile
+| percolate refuses the mapper. Catch the exception in the method, or declare it on the mapper method
+
+| A mapper that is nested in a class, such as `Outer.In`
+| the generated class was `InImpl`
+| it is `Outer_InImpl`. Change each reference to the old name
+|===
+
 === Renamed option
 
 `-Apercolate.nullable.annotations` is now `-Apercolate.nullness.annotations.nullable`. The old name has no effect, and

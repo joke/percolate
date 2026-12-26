@@ -39,7 +39,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Documentation
 
-- [ ] 5.1 Correct the pages for dates, enums, ambient parameters, options and strategies, and add the migration rows. Verify with the example specs and the Antora build.
+- [x] 5.1 Correct the pages for dates, enums, ambient parameters, options and strategies, and add the migration rows. Verify with the example specs and the Antora build.
 
 ## 6. Full verification
 

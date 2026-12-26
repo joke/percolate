@@ -92,6 +92,9 @@ examples below all compile the same small mapper:
 include::example$switches/ProductMapper.java[tag=mapper]
 ----
 
+An unknown value of an option is a compile error that names the accepted values. An option with `true` or `false`
+accepts no other value. A strategy declares its own options, so the compiler does not report them as unknown.
+
 == `percolate.docTags`
 
 Off by default, so ordinary consumer output stays exactly `@Generated`-annotated code with nothing extra:
