@@ -27,6 +27,7 @@ class PremiseSpec extends Specification {
         premise.type == type
         premise.variable == (scoped ? Optional.of(item) : Optional.empty())
         premise.scoped == scoped
+        !premise.inLambda
         premise.key == key
 
         where:
@@ -52,6 +53,7 @@ class PremiseSpec extends Specification {
             variable == Optional.of(string)
             key == 'x'
             !scoped
+            !inLambda
         }
     }
 

@@ -317,6 +317,23 @@ class LegacyTemporalFormatSpec extends Specification {
         rules.empty
     }
 
+    def 'a wrong pattern gives the reason at the format, and no rule'() {
+        TypeMirror textType = Mock()
+
+        when:
+        def answers = legacyTemporalFormat.rules(Goals.withFormat(textType, 'b'), ctx).toList()
+
+        then:
+        1 * ctx.isType(textType, 'java.lang.String') >> true
+        0 * _
+
+        expect:
+        answers.size() == 1
+        answers[0] instanceof Refusal
+        answers[0].subject.is(Subjects.none())
+        answers[0].text.apply(null).get().startsWith('format "b" is not a pattern of ')
+    }
+
     private static String parseAsDateExpr(final String pattern, final String source) {
         '((java.util.function.Supplier<java.util.Date>) () -> { try { return new java.text.SimpleDateFormat' +
                 "(\"${pattern}\").parse(${source}); } catch (java.text.ParseException e) " +

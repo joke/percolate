@@ -395,6 +395,36 @@ class TemporalFormatSpec extends Specification {
         without == [formatInput()] as Set
     }
 
+    def 'a wrong pattern gives the reason at the format, and no rule'() {
+        def goal = Goals.withFormat(stringType, '{')
+
+        when:
+        def answers = temporalFormat.rules(goal, ctx).toList()
+
+        then:
+        1 * ctx.isType(stringType, 'java.lang.String') >> true
+        0 * _
+
+        expect:
+        answers.size() == 1
+        answers[0] instanceof Refusal
+        answers[0].subject.is(Subjects.none())
+        answers[0].text.apply(null).get().startsWith('format "{" is not a pattern of ')
+    }
+
+    def 'a type of java.time other than Instant is temporal'() {
+        when:
+        def temporal = temporalFormat.isTemporal(TypeUse.nonNull(localDateType), ctx)
+
+        then:
+        1 * ctx.isType(localDateType, 'java.time.Instant') >> false
+        (1..4) * ctx.isType(localDateType) { it.startsWith('java.time.') } >> true
+        0 * _
+
+        expect:
+        temporal
+    }
+
     private static DirectiveInput formatInput() {
         DirectiveInput.scalar('format', 'p', Subjects.none())
     }

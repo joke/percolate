@@ -42,4 +42,18 @@ class CompilerOptionSpec extends Specification {
         CompilerOption.oneOf('o', 'a', 'b', 'c')          | 'a, b or c'
         CompilerOption.checked('o', 'a zone') { true }   | 'a zone'
     }
+
+    def 'each factory keeps the name and says the values'() {
+        def options = [
+                CompilerOption.anyValue('a'),
+                CompilerOption.flag('b'),
+                CompilerOption.oneOf('c', 'x', 'y', 'z'),
+                CompilerOption.checked('d', 'a zone') { false },
+        ]
+
+        expect:
+        options*.name == ['a', 'b', 'c', 'd']
+        options*.values == ['each text', 'true or false', 'x, y or z', 'a zone']
+        options*.accepts('y') == [true, false, true, false]
+    }
 }
