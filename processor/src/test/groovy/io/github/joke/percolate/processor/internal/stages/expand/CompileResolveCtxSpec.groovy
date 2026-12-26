@@ -216,6 +216,23 @@ class CompileResolveCtxSpec extends Specification {
         complete << [true, false]
     }
 
+    def 'a type that lacks a supertype is reported one time'() {
+        TypeElement type = Mock()
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], incomplete])
+
+        when:
+        spied.membersOf(type)
+        spied.membersOf(type)
+
+        then:
+        2 * spied.hasAllSupertypes(type) >> false
+        1 * incomplete.accept(type)
+        2 * spied.elements() >> elements
+        2 * elements.getAllMembers(type) >> []
+        2 * spied._
+        0 * _
+    }
+
     def 'a type has all supertypes if none of them, at any depth, is missing'() {
         TypeElement type = Mock()
         TypeElement parent = Mock()
