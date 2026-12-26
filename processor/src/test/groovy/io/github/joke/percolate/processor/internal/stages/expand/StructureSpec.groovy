@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ContainerView
+import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
@@ -49,8 +50,9 @@ class StructureSpec extends Specification {
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
     ChainCase chainCase = new ChainCase(shapes, fit, picker)
     NamedCase namedCase = Mock()
+    BranchCase branchCase = Mock()
     @Subject
-    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase, namedCase)
+    Structure structure = new Structure(callRules, resultCheck, shapes, fit, picker, declaredCase, chainCase, namedCase, branchCase)
 
     def 'case 0: declared members build the target'() {
         def goal = key(source: type('A'), target: type('C'), binding: binding(members: [name: binding()]))
@@ -644,5 +646,21 @@ class StructureSpec extends Specification {
         def name = use.type.toString()
         def kind = name.startsWith('List') ? Sequence : name.startsWith('Optional') ? Presence : null
         Optional.ofNullable(kind).map { new ContainerView(Stub(it as Class<Container>), use) }
+    }
+
+    def 'declared branches come before the types and before a named method'() {
+        def branch = DirectiveInput.structured('b', [:], Subjects.none())
+        def goal = key(source: type('A'), binding: binding().withUsing(Optional.of('x')).withBranches([branch]))
+        def offers = [offer(Rule.Kind.BRANCH)]
+
+        when:
+        def selected = structure.select(goal, offers, refusals)
+
+        then:
+        1 * branchCase.select(goal, offers, refusals) >> offers
+        0 * _
+
+        expect:
+        selected == offers
     }
 }

@@ -67,7 +67,8 @@ public final class RealisationDiagnosticsStage implements Stage {
     Optional<String> undeclaredSource(final MethodPlan plan) {
         final var goal = plan.getRoot().getGoal();
         final var binding = plan.getBinding();
-        if (goal.source().isPresent() || binding.isBound() || binding.isStructural()) {
+        final var isDeclared = binding.isBound() || binding.isStructural() || !binding.getBranches().isEmpty();
+        if (goal.source().isPresent() || isDeclared) {
             return Optional.empty();
         }
         return Optional.of(noSource(plan));

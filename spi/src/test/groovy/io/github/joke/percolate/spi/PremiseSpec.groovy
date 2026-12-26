@@ -39,6 +39,7 @@ class PremiseSpec extends Specification {
         ({ t, i -> Premise.present(i, t) })          | Premise.Kind.PRESENT | 'content' | true   | ''
         ({ t, i -> Premise.named('z', t, 'zone') })  | Premise.Kind.NAMED   | 'z'       | false  | 'zone'
         ({ t, i -> Premise.member('city', t) })      | Premise.Kind.MEMBER  | 'city'    | false  | ''
+        ({ t, i -> Premise.branch(i, t) })           | Premise.Kind.BRANCH  | 'branch'  | true   | ''
     }
 
     def 'a premise from a text holds the type of the text, the type of the value and the text'() {
@@ -53,6 +54,21 @@ class PremiseSpec extends Specification {
             variable == Optional.of(string)
             key == 'x'
             !scoped
+            !inLambda
+        }
+    }
+
+    def 'a premise for a source without a branch has its own body, no variable and the reason as its key'() {
+        def target = TypeUse.nonNull(Mock(TypeMirror))
+
+        expect:
+        verifyAll(Premise.otherwise(target, 'declare one')) {
+            kind == Premise.Kind.OTHERWISE
+            name == 'otherwise'
+            type == target
+            variable.empty
+            key == 'declare one'
+            scoped
             !inLambda
         }
     }

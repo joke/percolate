@@ -37,8 +37,9 @@ class GoalSpec extends Specification {
         goal.option('zone').empty
     }
 
-    def 'a goal names no method unless it says so'() {
+    def 'a goal names no method and no branch unless it says so'() {
         expect:
         goal.using().empty
+        goal.branches() == []
     }
 }

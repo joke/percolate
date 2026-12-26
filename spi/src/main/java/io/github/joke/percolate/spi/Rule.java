@@ -35,7 +35,9 @@ public class Rule extends Answer {
         /** Converts one plain value into another one. */
         CONVERT,
         /** Makes the target from its declaration: an assembly, or a default. */
-        BUILD
+        BUILD,
+        /** Selects the mapping by the subtype of the value. Only a goal with declared branches uses it. */
+        BRANCH
     }
 
     Kind kind;

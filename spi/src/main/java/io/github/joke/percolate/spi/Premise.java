@@ -4,10 +4,12 @@ import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.Value;
 
+import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Premise.Kind.SOURCE;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
@@ -32,7 +34,11 @@ public class Premise {
         /** The declared member of the target. */
         MEMBER,
         /** A value that is made from a text that the author wrote, such as a default. */
-        TEXT
+        TEXT,
+        /** The declared type, made from the source of the goal as one of its subtypes, thus in a body of its own. */
+        BRANCH,
+        /** The target of the goal for a source without a branch, thus in a body of its own. */
+        OTHERWISE
     }
 
     Kind kind;
@@ -42,10 +48,15 @@ public class Premise {
 
     TypeUse type;
 
-    /** The type of the lambda variable for {@code EACH} and {@code PRESENT}, or of the text for {@code TEXT}. */
+    /**
+     * The type of the variable for {@code EACH}, {@code PRESENT} and {@code BRANCH}, or of the text for {@code TEXT}.
+     */
     Optional<TypeUse> variable;
 
-    /** The name of the ambient value for {@code NAMED}, or the text for {@code TEXT}. */
+    /**
+     * The name of the ambient value for {@code NAMED}, the text for {@code TEXT}, or for {@code OTHERWISE} the reason
+     * why the author must declare the value.
+     */
     String key;
 
     /** Whether the code of the rule makes the value only later, in a lambda of its own. */
@@ -85,6 +96,23 @@ public class Premise {
     }
 
     /**
+     * A value of the type {@code target} that is made from the source of the goal as {@code subtype}. The goal of this
+     * premise has the nullness of the target of the rule, no declarations and only the ambient values.
+     */
+    public static Premise branch(final TypeUse subtype, final TypeUse target) {
+        return new Premise(BRANCH, "branch", target, Optional.of(subtype), "", false);
+    }
+
+    /**
+     * The target of the goal for a source without a branch: the goal itself without its branches. It needs a declaration
+     * of the author, which is a source of the return value, or parts of the target. Without one, the engine refuses the
+     * rule with the text {@code reason}.
+     */
+    public static Premise otherwise(final TypeUse target, final String reason) {
+        return new Premise(OTHERWISE, "otherwise", target, Optional.empty(), reason, false);
+    }
+
+    /**
      * This premise for code that evaluates the value in a lambda. A method with a checked exception cannot give such a
      * value.
      */
@@ -92,8 +120,8 @@ public class Premise {
         return new Premise(kind, name, type, variable, key, true);
     }
 
-    /** Whether the value is made under a lambda. */
+    /** Whether the value is made in a body of its own, such as that of a lambda or of a branch. */
     public boolean isScoped() {
-        return kind == EACH || kind == PRESENT;
+        return kind == EACH || kind == PRESENT || kind == BRANCH || kind == OTHERWISE;
     }
 }
