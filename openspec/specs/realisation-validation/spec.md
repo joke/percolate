@@ -9,11 +9,11 @@ This spec defines the validation stage that reports the goals without a solution
 ### Requirement: Diagnostics anchor on the MapperContext.mapperType
 
 The realisation renderer SHALL **record** its outcome as diagnostic values on the per-mapper context rather
-than emitting, marked **transient** — an unreachable demand may become reachable in a later round once an
+than emitting, marked **transient** — an unreachable goal may become reachable in a later round once an
 upstream processor has generated the missing member.
 
 The generic "no plan" message, which is not tied to a single binding, SHALL carry `Subjects.none()` and
-therefore resolve to the mapper `TypeElement` at emission: with the demand work-list model an unreachable
+therefore resolve to the mapper `TypeElement` at emission: an unreachable
 target often crosses multiple bindings and conversion hops, so the mapper class name is the stable locus. A
 rendered **refusal**, by contrast, SHALL carry the subject the refusal itself supplied and is not anchored at
 the mapper type.
@@ -30,80 +30,10 @@ the mapper type.
 - **WHEN** the renderer records a generic "no plan" outcome
 - **THEN** the diagnostic is marked transient, so an otherwise clean mapper is deferred to a later round
 
-### Requirement: Diagnostics walk unsatisfied demands
-
-`RealisationDiagnosticsStage` SHALL walk the unsatisfied demands after expansion: a method whose
-**seeded return-root `Value`** (the graph-recorded return root per `graph-expansion`, **not** every
-`Value` at the empty-path return location) is **unreachable** contributes a closest-miss message
-naming the unresolved target. Over-emitted typed siblings that merely share the return location —
-e.g. a dead `Set<E>`/`Optional<E>`/scalar `E` candidate minted while the real return is `List<E>` —
-SHALL NOT be treated as return roots and SHALL NOT contribute a message. "Unsatisfied" SHALL mean
-**infinite extraction cost** — a `Value` with no finite-cost producer — queried through the
-extracted plan (`reachable(value) == false`); there is no stored SAT predicate and no group outcome
-records.
-
-The stage SHALL **record** what it collects as `Diagnostic` values on the `MapperContext` and SHALL emit
-nothing itself; emission is owned by `MapperStep` and flushed at one point. The generic "no plan" message
-SHALL be recorded as **transient**, since a later round may still realise the mapper. When the mapper already
-carries an error (`ctx.hasErrors()`) the stage SHALL record nothing — a targeted earlier diagnostic already
-explains the failure.
-
-#### Scenario: Unsatisfiable method is recorded, not emitted in-stage
-- **WHEN** expansion ends with a method's seeded return-root unreachable (infinite extraction cost)
-- **THEN** `RealisationDiagnosticsStage` records one closest-miss message naming the unresolved
-  return-root target (its location label) and the deepest-miss demand onto `MapperContext`
-- **AND** it emits nothing through the `Messager` itself
-- **AND** code generation skips the mapper without throwing
-
-#### Scenario: The generic message is transient
-- **WHEN** the stage records a "no plan" message and nothing else has recorded a permanent diagnostic
-- **THEN** the mapper is deferred rather than consumed, and the message is not emitted in that round
-
-#### Scenario: An earlier targeted diagnostic suppresses the recorded message
-- **WHEN** the mapper already has an error (e.g. a constant coercion failure or a rejected declaration)
-- **THEN** `RealisationDiagnosticsStage` records no "no plan" message (it returns early on `ctx.hasErrors()`)
-
-#### Scenario: Dead typed siblings at the return location are not recorded
-- **WHEN** a container-return method's seeded root `List<E>` is reachable but over-emission left
-  unreachable typed siblings (`Set<E>`, `Optional<E>`, scalar `E`, the source-side element types, …)
-  at the same return location
-- **THEN** no `no plan for tgt[]` message is recorded for any of those siblings; only an unreachable
-  *seeded* return root is ever recorded
-
-### Requirement: Closest-miss is the deepest unsatisfied port chain
-
-For an unsatisfied return root, the diagnostic SHALL first search the unreachable values for a recorded refusal.
-The search SHALL start at the return root, SHALL follow each unreachable producer to its unreachable ports and to
-the return root of its child scope, and SHALL select the nearest value with a refusal. A refusal that was recorded
-as a fallback SHALL be selected only if no other refusal exists and its value has the location of the deepest miss.
-
-If no refusal is selected, the diagnostic SHALL include a closest-miss walk: follow an **unreachable** producer
-`Operation` (the first in deterministic `Operation.id()` order) and descend its **first unreachable port** `Value` at
-each step, down to the deepest demand that has no reachable producer at all. The message SHALL then name the
-unresolved root target, the deepest-miss demand and its type, with a hint that a `@Map`-annotated method producing
-that type is likely missing.
-
-#### Scenario: Missing source names the starving demand
-- **WHEN** `new Address(int number, String street)` is UNSAT because no binding feeds `street`
-- **THEN** the diagnostic names the unresolved root target and the deepest-miss demand for `street`
-  (its location label and `String` type), reporting it as having no producer in the graph
-
-#### Scenario: A contradiction in a list element
-- **WHEN** a `@Nullable` conversion result feeds the elements of a null-marked `List<B>`
-- **THEN** the error names the conversion method and does not name an intermediate type such as `Stream`
-
-#### Scenario: A self-call is a fallback
-- **WHEN** a method has no plan, a self-call was refused, and a null contradiction was recorded
-- **THEN** only the null contradiction is reported
-
-#### Scenario: A self-call does not explain a missing member
-- **WHEN** a mapper declares `@Map(target = "name", source = "user.id") View view(User user)`, and only the conversion for `name` is missing
-- **THEN** the error names `name`, and it does not state that a conversion from `User` to `View` is missing
-
 ### Requirement: The realisation renderer is the single renderer for refusals
 
 The realisation renderer SHALL be the only component that turns recorded refusals into diagnostics. For an
-unreachable return root, it SHALL report the refusals of the selected `Value` **instead of** its generic "no
+unreachable return value, it SHALL report the refusals of the selected goal **instead of** its generic "no
 producer" message, each positioned at the refusal's own `Subject`. When no refusal is selected, the generic message
 SHALL be reported unchanged.
 
@@ -132,7 +62,7 @@ refusal by its origin.
 - **THEN** it reads only the message, the subject and the fallback declaration, branching on neither the producing strategy nor the refusal's cause
 
 #### Scenario: Refusals off the miss chain are not rendered
-- **WHEN** a reachable `Value` carries a refusal
+- **WHEN** a reachable goal carries a refusal
 - **THEN** no diagnostic is produced for it
 
 ### Requirement: An endless cycle between mapper methods is an error
@@ -179,22 +109,6 @@ If a method has no plan because only a call of itself has the correct types, the
 - **WHEN** a mapper declares a method from `List<A>` to `List<B>` and no conversion from `A` to `B` exists
 - **THEN** the error also names a conversion of the element type as a solution
 
-### Requirement: An ambiguity is a compile error that names its routes
-
-The processor SHALL report one error for each ambiguous value of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the mapper method, the target, the type of the value and each equal route. For a method call it SHALL name the method and its declaring type. The error SHALL be transient, as a missing plan is, so its position is the mapper type. A method without a plan SHALL give no ambiguity error.
-
-#### Scenario: The message names both methods
-- **WHEN** `a(UUID)` and `b(UUID)` are equal for the target `name`
-- **THEN** the error is at the mapper type and names the target `name`, `a` and `b`
-
-#### Scenario: A shared value is reported one time
-- **WHEN** two parts of the plan use the same ambiguous value
-- **THEN** one error is reported
-
-#### Scenario: No plan exists
-- **WHEN** a method has no plan and contains two equal producers
-- **THEN** only the error about the missing plan is reported
-
 ### Requirement: An option without an effect needs a plan
 
 The processor SHALL report an option without an effect only for a method that has a plan. If the method has no plan, only the reason for the missing plan SHALL be reported.
@@ -206,3 +120,31 @@ The processor SHALL report an option without an effect only for a method that ha
 #### Scenario: A contradiction next to a default
 - **WHEN** one target has a null contradiction and a different target has a valid default
 - **THEN** only the contradiction is reported
+
+### Requirement: The error names the nearest reason
+
+If the return value of a method has no plan, the processor SHALL report one error for the method. It SHALL search from the return value along the rules without a solution, and SHALL use the text of the nearest refusal. A refusal that is only a fallback SHALL be used only if no other one exists. If there is no refusal, the error SHALL name the target and the missing type.
+
+#### Scenario: A refusal in an element
+- **WHEN** a conversion with a `@Nullable` result feeds the elements of a null-marked `List`
+- **THEN** the error states that the result can be null, and names the target
+
+#### Scenario: No refusal
+- **WHEN** no strategy converts an `Instant` to a `Color`
+- **THEN** the error names the target and both types
+
+### Requirement: An ambiguity is a compile error that names each route
+
+The processor SHALL report one error for each ambiguous goal of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the mapper method, the target, the type of the goal and each equal route. For a method call it SHALL name the method and its declaring type. The error SHALL be transient, as a missing plan is, so its position is the mapper type. A method without a plan SHALL give no ambiguity error.
+
+#### Scenario: The message names both methods
+- **WHEN** `a(UUID)` and `b(UUID)` are equal for the target `name`
+- **THEN** the error is at the mapper type and names the target `name`, `a` and `b`
+
+#### Scenario: A shared goal is reported one time
+- **WHEN** two parts of the plan use the same ambiguous goal
+- **THEN** one error is reported
+
+#### Scenario: No plan exists
+- **WHEN** a method has no plan and contains two equal rules
+- **THEN** only the error about the missing plan is reported

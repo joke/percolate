@@ -12,7 +12,7 @@ The processor SHALL define a stage `DiscoverCallableMethodsStage` in package `io
 
 `DiscoverCallableMethodsStage` SHALL run before `ExpandStage` so the `CallableMethods` index is available to expansion phases via `ResolveCtx`. The stage SHALL be `@Inject`-constructed via Lombok `@RequiredArgsConstructor(onConstructor_ = @Inject)`.
 
-`DiscoverCallableMethodsStage` SHALL NOT modify the `MapperGraph` (the graph does not exist yet at this stage's runtime).
+`DiscoverCallableMethodsStage` SHALL NOT expand any goal (no goal exists yet at this stage's runtime).
 
 #### Scenario: Stage is wired into the pipeline before ExpandStage
 - **WHEN** the pipeline's stage list is inspected
@@ -63,7 +63,7 @@ The stage SHALL NOT walk methods declared on any other types — including types
 **exactly one**: a method qualifies iff `getParameters().size() - <count of parameters annotated @Ambient> == 1`.
 Any method with zero non-ambient parameters, or with more than one, SHALL be excluded. `@Ambient` parameters
 SHALL NOT participate in this decision — they are sourced by name from an enclosing scope's named inputs
-rather than from the mapped value, so a method carrying them is still structurally a one-port bridge (`MethodCallBridge` consumes
+rather than from the mapped value, so a method carrying them is still structurally a one-input bridge (`MethodCallBridge` consumes
 only single-mapped-parameter candidates; see `ambient-parameters` and expansion-strategy-spi).
 
 The former deferral of multi-parameter methods to a future multi-argument assembly strategy (an
@@ -183,9 +183,9 @@ Two implementations SHALL exist: `ThisReceiver` for the methods of the mapper it
 
 ### Requirement: MethodCandidate is the nullability source for callable methods
 
-`MethodCandidate.method` SHALL be the authoritative source for callable-method nullability derivation. When `MethodCallBridge` produces a callable-method `OperationSpec`, it SHALL derive the produced value's `Nullability` via the type-query seam, from the resolved return type, the declared return type and the method as the scope, including the nullness of each type argument (see the `nullability` capability). No nullness field is added to `MethodCandidate`.
+`MethodCandidate.method` SHALL be the authoritative source for callable-method nullability derivation. When `MethodCallBridge` produces a callable-method `Rule`, it SHALL state the result's `Nullability` via the type-query seam, from the resolved return type, the declared return type and the method as the scope, including the nullness of each type argument (see the `nullability` capability). No nullness field is added to `MethodCandidate`.
 
-Parameter nullability of the callable's input is similarly derived on demand from the resolved type and the declaration of the parameter when the bridge types the operation's input port.
+Parameter nullability of the callable's input is similarly derived on demand from the resolved type and the declaration of the parameter when the bridge types the rule's premise.
 
 The `DiscoverCallableMethodsStage` stage SHALL NOT precompute, cache, or attach any `Nullability` data to the candidate index. Nullability resolution is deferred to spec-production time.
 
@@ -195,7 +195,7 @@ The `DiscoverCallableMethodsStage` stage SHALL NOT precompute, cache, or attach 
 - **AND** no `nullability` or `producedFrom` field is added
 
 #### Scenario: Bridge derives return-type nullability from MethodCandidate.method
-- **WHEN** `MethodCallBridge` produces a callable-method `OperationSpec` for `MethodCandidate(method, receiver)`
+- **WHEN** `MethodCallBridge` produces a callable-method `Rule` for `MethodCandidate(method, receiver)`
 - **THEN** the spec's output nullness is the nullness of the return position of that method, as the `nullability` capability defines it
 
 #### Scenario: DiscoverCallableMethodsStage produces no Nullability state

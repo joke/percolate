@@ -10,7 +10,7 @@ Defines automatic date/time (temporal) type mapping in `percolate-strategies-bui
 
 The `percolate-strategies-builtin` module SHALL resolve conversions among the temporal roster by authoring only
 **single-hop spoke conversions to and from two hub types**, letting the expansion engine compose multi-hop
-chains through synthesized intermediate Values (as it already does for `int → Long` = widen-then-box). The two
+chains through intermediate goals (as it already does for `int → Long` = widen-then-box). The two
 hubs SHALL be `java.time.Instant` for the **absolute** family (`java.util.Date`, `java.sql.Timestamp`,
 `OffsetDateTime`, `ZonedDateTime`) and `java.time.LocalDateTime` for the **local** family (`LocalDate`).
 Spoke↔hub conversions **within** a family SHALL require no zone. No conversion strategy SHALL enumerate the
@@ -32,7 +32,7 @@ N×N pairs directly.
 
 The single `Instant ⇄ LocalDateTime` **zone bridge** SHALL be the only hop between two temporal types that reads a zone; it SHALL
 implement `ExpansionStrategy` directly, read the resolved zone (per the zone-resolution requirement), bake it
-into the generated code, and **stamp `"zone"` as consumed** on its `OperationSpec`. The conversion between a text and an `Instant` also reads
+into the generated code, and **stamp `"zone"` as consumed** on its `Rule`. The conversion between a text and an `Instant` also reads
 the zone (see "@Map(format) parses and renders Strings against temporal types"). All spoke conversions
 SHALL be `Conversion`-base emissions that read no directive and stamp no option. A cross-family conversion
 SHALL cross the bridge exactly once.

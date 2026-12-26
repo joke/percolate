@@ -11,10 +11,7 @@ This spec defines the Project Reactor (`Flux`/`Mono`) container family — a thi
 Reactive container conversions SHALL generate in both shapes: as a **bean field** of reactive type
 (sourced from another bean field via `@Map`, with the per-element transform delegated to a declared
 `@Map`-annotated method), and as a **direct container-return** top-level method. The direct
-container-return case (`Flux<DAO> map(Flux<DTO>)`, and the builtin `List<DAO> map(Set<DTO>)`) SHALL no
-longer be a limitation — it is fixed by the engine changes in this change (the narrow self-bridge
-exclusion and the seeded return-root identity, per `graph-expansion` / `plan-extraction` /
-`code-generation`) and MUST behave identically across the JDK and reactive paradigms.
+container-return case (`Flux<DAO> map(Flux<DTO>)`, and the builtin `List<DAO> map(Set<DTO>)`) SHALL be supported and MUST behave identically across the JDK and reactive paradigms.
 
 #### Scenario: Reactive field conversion composes
 
@@ -44,15 +41,6 @@ The `reactor` module SHALL provide `Flux` and `Mono` containers as third-party S
 
 - **WHEN** a `Mono<DTO>` field is mapped to a `Flux<DAO>` field and a `DTO → DAO` producer is resolvable
 - **THEN** the `Mono` source is opened to the shared `Flux` intermediate (`mono.flux()`) and mapped, the result staying in the reactive world without blocking
-
-### Requirement: kind-equals-intermediate composition for Flux
-
-Because `Flux`'s own type IS the shared intermediate, the `Flux` container SHALL compose element maps and cross-kind reactive conversions without minting a degenerate identity self-loop operation (`Flux<X> ← Flux<X>`), and expansion SHALL terminate.
-
-#### Scenario: Flux source grounds a map port directly
-
-- **WHEN** the engine grounds a type-variable `Flux<A>` map port against an in-scope `Flux<X>` source
-- **THEN** it binds `A := X` directly without an intermediate projection/iterate step, emits no `Flux<X> ← Flux<X>` identity self-loop, and the expansion terminates
 
 ### Requirement: Non-blocking downward interop bridges (sync to async)
 
@@ -130,54 +118,6 @@ With only the `reactor` module on the annotation-processor classpath, the engine
 - **WHEN** a `Flux<DTO>` field is mapped to a `List<DAO>` field and only the `reactor` module is present
 - **THEN** compilation reports a "no producer" diagnostic and the generated output contains no `collectList().block()` or `toStream()`
 
-### Requirement: Opt-in blocking module ships (upward async-to-sync crossings)
-
-An opt-in `reactor-blocking` Gradle module SHALL provide the upward async→sync crossings — `block`
-(`Mono<T>→T`), `blockOptional` (`Mono<T>→Optional<T>`), `single().block` (`Flux<T>→T`),
-`collectList().block` (`Flux<T>→List<T>`), and `toStream` (`Flux<T>→Stream<T>`) — as a pure SPI plugin
-(`@AutoService`, `implementation project(':spi')`, a `reactor-core` pin, no engine dependency). Each
-upward edge SHALL be weighted strictly above any non-blocking alternative and SHALL use reuse-only
-ports (the `unwrap` pattern) so it never mints an ever-deeper source. The boundary-direction rule SHALL
-remain enforced by packaging: downward auto (`reactor`), upward only when `reactor-blocking` is on the
-annotation-processor classpath.
-
-The module SHALL additionally register the matching **blocking `SourceProjection`s** so a JDK element
-transform can ground its element type against a reactive in-scope source: `Flux<X> → Stream<X>` (so a
-type-variable `Stream<A>` element-map port grounds `A := X`) and `Mono<X> → Optional<X>`. Each
-grounding view SHALL be projected **only** from a **total** upward bridge (`toStream` /
-`collectList().block` for `Flux`, `blockOptional` for `Mono`), never from a partial one (`block`,
-`single().block`). A grounding view only widens the grounding-match set; the concrete intermediate
-SHALL still be produced by the existing weighted reuse-only bridge, so no eager block is invented and
-no non-blocking alternative is out-priced. These views SHALL ship **only** in `reactor-blocking`: they
-cannot live in non-blocking `reactor` (which would make upward element crossings auto-discoverable) nor
-in a JDK container (which names no reactive kind), so packaging continues to enforce the
-boundary-direction rule.
-
-#### Scenario: Upward crossing is satisfied only with the blocking module present
-
-- **WHEN** a `Mono<DTO>` field maps to a plain `DAO` field and both `reactor` and `reactor-blocking` are on the annotation-processor classpath
-- **THEN** the engine satisfies the upward crossing via the weighted blocking strategy (e.g. `.block()` feeding the element transform), and the same mapper with only `reactor` present still reports "no producer"
-
-#### Scenario: Reactive element transform into a JDK container generates
-
-- **WHEN** `List<DAO> map(Flux<DTO> src)` (param-direct) is expanded with both `reactor` and `reactor-blocking` present and the mapper declares `DAO mapOne(DTO)`
-- **THEN** the `Flux<X> → Stream<X>` grounding view grounds the element type, so the engine generates `src.toStream().map(this::mapOne).collect(...)` — the element transform is no longer ungroundable
-
-#### Scenario: A grounding view is projected only from a total bridge
-
-- **WHEN** the `reactor-blocking` projections are inspected
-- **THEN** `Flux<X> → Stream<X>` and `Mono<X> → Optional<X>` are contributed (from `toStream`/`collectList().block` and `blockOptional`), and no grounding view is contributed by the partial `block` / `single().block` bridges
-
-#### Scenario: Blocking never out-prices a non-blocking alternative
-
-- **WHEN** a demand can be satisfied either by staying reactive (a non-blocking path) or by an upward blocking crossing — e.g. `Mono<DAO> map(Mono<DTO>)` where lazy `mono.map(f)` competes with eager `Mono.just(f(mono.block()))`
-- **THEN** the non-blocking (lazy) path is always selected, because every blocking edge is weighted strictly higher — a correctness property (deferred vs blocks-at-assembly), not a style one
-
-#### Scenario: Blocking is not auto-invented and does not self-bridge
-
-- **WHEN** `reactor-blocking` is present and an upward crossing is demanded at a method return root
-- **THEN** the blocking strategy (not a `this.m(...)` self-call) is selected, confirming the self-call rule lets the high-weight blocking path surface rather than being masked
-
 ### Requirement: A Flux never contains null
 
 The `reactor` module SHALL NOT bridge a `Stream` into a `Flux` with `@Nullable` elements, because Reactor throws for a `null` element. If the method has no other plan, the error SHALL state that a `Flux` cannot contain `null`.
@@ -207,3 +147,59 @@ The `reactor` module SHALL declare that the content of a `Flux` and of a `Mono` 
 #### Scenario: A list without null marking
 - **WHEN** a mapper without a mark declares `Flux<String> m(List<String> s)`
 - **THEN** the compilation succeeds if `percolate.nullness.default` is not set, and fails if it is `nullable`
+
+### Requirement: The opt-in blocking module provides the upward crossings
+
+An opt-in `reactor-blocking` Gradle module SHALL provide the upward async→sync crossings — `block`
+(`Mono<T>→T`), `blockOptional` (`Mono<T>→Optional<T>`), `single().block` (`Flux<T>→T`),
+`collectList().block` (`Flux<T>→List<T>`), and `toStream` (`Flux<T>→Stream<T>`) — as a pure SPI plugin
+(`@AutoService`, `implementation project(':spi')`, a `reactor-core` pin, no engine dependency). Each
+upward edge SHALL be weighted strictly above any non-blocking alternative and SHALL use reuse-only
+premises (the `unwrap` pattern) so it never mints an ever-deeper source. The boundary-direction rule SHALL
+remain enforced by packaging: downward auto (`reactor`), upward only when `reactor-blocking` is on the
+annotation-processor classpath.
+
+The module SHALL additionally register the matching **blocking `SourceProjection`s** so a JDK element
+transform can use a reactive source: `Flux<X> → Stream<X>` (so an element mapping can read it as a stream) and `Mono<X> → Optional<X>`. Each
+view SHALL be projected **only** from a **total** upward bridge (`toStream` /
+`collectList().block` for `Flux`, `blockOptional` for `Mono`), never from a partial one (`block`,
+`single().block`). A view only adds a type that the source can be read as; the value of that type
+SHALL still be given by the existing weighted reuse-only bridge, so no eager block is invented and
+no non-blocking alternative is out-priced. These views SHALL ship **only** in `reactor-blocking`: they
+cannot live in non-blocking `reactor` (which would make upward element crossings auto-discoverable) nor
+in a JDK container (which names no reactive kind), so packaging continues to enforce the
+boundary-direction rule.
+
+#### Scenario: Upward crossing is satisfied only with the blocking module present
+
+- **WHEN** a `Mono<DTO>` field maps to a plain `DAO` field and both `reactor` and `reactor-blocking` are on the annotation-processor classpath
+- **THEN** the engine makes the upward crossing via the weighted blocking strategy (e.g. `.block()` before the element transform), and the same mapper with only `reactor` present still reports "no producer"
+
+#### Scenario: Reactive element transform into a JDK container generates
+
+- **WHEN** `List<DAO> map(Flux<DTO> src)` (param-direct) is compiled with both `reactor` and `reactor-blocking` present and the mapper declares `DAO mapOne(DTO)`
+- **THEN** with the view `Flux<X> → Stream<X>` the engine generates `src.toStream().map(this::mapOne).collect(...)` — so the element transform applies
+
+#### Scenario: A view is projected only from a total bridge
+
+- **WHEN** the `reactor-blocking` projections are inspected
+- **THEN** `Flux<X> → Stream<X>` and `Mono<X> → Optional<X>` are contributed (from `toStream`/`collectList().block` and `blockOptional`), and no view is contributed by the partial `block` / `single().block` bridges
+
+#### Scenario: Blocking never out-prices a non-blocking alternative
+
+- **WHEN** a demand can be satisfied either by staying reactive (a non-blocking path) or by an upward blocking crossing — e.g. `Mono<DAO> map(Mono<DTO>)` where lazy `mono.map(f)` competes with eager `Mono.just(f(mono.block()))`
+- **THEN** the non-blocking (lazy) path is always selected, because every blocking edge is weighted strictly higher — a correctness property (deferred vs blocks-at-assembly), not a style one
+
+#### Scenario: Blocking is not auto-invented and does not self-bridge
+
+- **WHEN** `reactor-blocking` is present and an upward crossing is demanded at a method return root
+- **THEN** the blocking strategy (not a `this.m(...)` self-call) is selected, confirming the self-call rule lets the high-weight blocking path surface rather than being masked
+
+### Requirement: Flux is its own intermediate
+
+Because `Flux`'s own type IS the shared intermediate, the `Flux` container SHALL compose element maps and cross-kind reactive conversions without minting a degenerate identity self-loop operation (`Flux<X> ← Flux<X>`), and expansion SHALL terminate.
+
+#### Scenario: Flux source maps its elements directly
+
+- **WHEN** the engine asks how a `Flux<X>` source becomes a `Flux<Y>` target
+- **THEN** it binds `A := X` directly without an intermediate projection/iterate step, emits no `Flux<X> ← Flux<X>` identity self-loop, and the expansion terminates

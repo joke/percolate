@@ -7,7 +7,9 @@ Defines the declared, build-enforced separation between percolate's modules, so 
 Package acyclicity is deliberately **not** enforced. Its former rule sliced on the first package segment, producing one slice per module, so it never saw an intra-module cycle; and every cross-module pair it did see is already forbidden by the layering rules above together with the acyclic Gradle module graph.
 
 Method shape is deliberately **not** specified here. The testability doctrine — every authored method must be interceptable by a test double — is unchanged, but it constrains a property of one declaration rather than an edge between packages, so ArchUnit is the wrong owner for it: the question *does no subclass use this protected method?* cannot be answered from one module's own classes, and cannot be answered at all for `spi`, a published contract whose implementors live outside the build. Those rules moved wholesale to PMD, which reads authored source per compilation unit and checks a declared marker instead of inferring one. See the `method-shape-analysis` capability.
+
 ## Requirements
+
 ### Requirement: The processor declares an explicit api/internal boundary
 
 The `processor` engine SHALL partition its packages into a narrow public surface and an `internal` region. Engine machinery that other modules have no business touching — the bipartite graph, the expansion/discovery/generate stages, and plan-extraction internals — SHALL reside under a package segment named `internal`. The packages other modules legitimately depend on (the processor entry point and any types it must expose) SHALL remain outside `internal`. The split SHALL be a structural refactor only: it SHALL NOT change the processor's runtime behaviour, the generated-mapper contract, or the annotations/processing surface a consumer sees.
@@ -50,6 +52,7 @@ previously carried a copy.
 - **WHEN** `architecture-tests` is inspected
 - **THEN** it publishes no `testFixtures` variant and no `EncapsulationRules` class, and no module depends
   on such a fixture
+
 ### Requirement: Inter-module dependencies obey the declared layering
 
 The architecture suite SHALL enforce the module layering. `annotations` SHALL depend on nothing within percolate. `spi` SHALL depend only on `annotations`. `processor` SHALL depend on `spi` (and `annotations`) and SHALL NOT depend on any strategy module (`strategies-builtin`, `reactor`, `reactor-blocking`) in any scope. Strategy modules SHALL depend on `spi` in production and MAY depend on `processor` and `test-foundation` only in test scope. `test-foundation` SHALL depend on `processor` and SHALL NOT depend on any strategy module.
@@ -69,8 +72,8 @@ The architecture suite SHALL enforce the module layering. `annotations` SHALL de
 ### Requirement: Strategies stay myopic
 
 An `ExpansionStrategy` implementation SHALL NOT depend on the engine's internal packages, SHALL NOT receive or
-traverse the graph, and SHALL NOT read a candidate snapshot. A strategy decides locally from its `Demand` and its
-`ResolveCtx` and returns `Offer`s as plain data. Returning a **refusal** is returning data and SHALL NOT be
+traverse the goal table, and SHALL NOT read a candidate snapshot. A strategy decides locally from its `Goal` and its
+`ResolveCtx` and returns its answers as plain data. Returning a **refusal** is returning data and SHALL NOT be
 treated as a side effect; a strategy SHALL NOT emit a diagnostic, write to the `Messager`, or mutate any shared
 state.
 
@@ -113,13 +116,13 @@ holding `TypeMirror`/`TypeElement`/`Element` values as opaque pass-through token
 this rule protects): only the two compiler-**service** classes are confined; a `TypeMirror` or `Element`
 value may be held, typed, and passed by any engine or strategy class, so long as no `Types`/`Elements`
 method is invoked outside the boundary. Everywhere else — the engine graph/stages/plan-extraction, the
-strategies (`strategies-builtin`, `reactor`, `reactor-blocking`), and the `Containers`/`TypeProbe` helpers —
+strategies (`strategies-builtin`, `reactor`, `reactor-blocking`),
 asks its type questions through the `ResolveCtx` seam instead. A newly introduced `Types`/`Elements`
 dependency outside the enumerated boundary SHALL fail the build.
 
 #### Scenario: Engine and strategies depend on no Types/Elements
 - **WHEN** the architecture suite analyses the engine graph/stages/plan packages (outside the enumerated
-  boundary sub-packages), every strategy module, and the `Containers`/`TypeProbe` helpers
+  boundary sub-packages) and every strategy module
 - **THEN** none of them depends on `javax.lang.model.util.Types` or `javax.lang.model.util.Elements`; type
   questions are routed through the `ResolveCtx` seam
 

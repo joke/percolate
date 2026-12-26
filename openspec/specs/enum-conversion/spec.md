@@ -66,28 +66,6 @@ the respective enum SHALL be reported as a compile error.
 - **WHEN** a `@MapEnum(source = "NEW", target = "DELIVERED")` names `DELIVERED`, which `OrderStatus` does not declare
 - **THEN** the compile fails with a diagnostic identifying the unknown constant
 
-### Requirement: An uncovered source constant fails the compile
-
-Every constant of the source enum SHALL be covered by either a same-name target constant or a `@MapEnum` override. A
-source constant covered by neither SHALL cause the build to fail, and SHALL do so as a **positioned compile error**
-in every case — the strategy SHALL NOT throw during code generation.
-
-The check SHALL be expressed as a **bound on the strategy's type-variable source port**, so an uncoverable grounding
-is refused before it competes on cost. On a Java 14+ target the generated modern switch expression SHALL still omit
-a `default` clause, so the compiler's own exhaustiveness check remains a second line of defence.
-
-#### Scenario: Uncovered constant is refused at grounding
-- **WHEN** `MyStatus` declares `NEW`, `COMPLETED`, `CANCELLED`, and only `NEW` and `COMPLETED` are covered
-- **THEN** the strategy's bound refuses that grounding, no operation is landed, and the recorded refusal names the uncovered `CANCELLED`
-
-#### Scenario: The refusal is reported as a compile error on either tier
-- **WHEN** the target is Java 11 or Java 17 with the same enums and coverage
-- **THEN** the processor reports a compile error naming the uncovered `CANCELLED` constant, and the processor does not throw
-
-#### Scenario: The modern tier keeps its exhaustiveness check
-- **WHEN** a conversion is generated for a Java 17 target
-- **THEN** the generated switch expression carries no `default` clause
-
 ### Requirement: Extra target constants are permitted
 
 A target enum MAY declare constants that no source constant maps to. Such unreachable target constants SHALL NOT be
@@ -132,41 +110,6 @@ the read path moves.
 - **WHEN** `-Apercolate.switch.style=nonsense` is set and the target is Java 17
 - **THEN** the strategy treats the style as `AUTO` and renders a modern arrow switch expression
 
-### Requirement: Enum conversion is realised as a graph-expansion strategy
-
-Enum conversion SHALL be produced by an `ExpansionStrategy` through ordinary graph expansion, not by any dedicated
-processor stage. The strategy SHALL obtain the concrete source enum by declaring a type-variable input port that the
-engine grounds against the in-scope source; it SHALL emit a production only when both the demanded target and the
-grounded source are enum declarations.
-
-#### Scenario: The source enum is obtained by grounding, not by a stage
-- **WHEN** the demand to produce the target enum is expanded
-- **THEN** the strategy declares a type-variable input port that grounds to the in-scope source enum, and no
-  enum-specific processor pipeline stage participates
-
-#### Scenario: A non-enum grounded source yields no production
-- **WHEN** the strategy's type-variable port would ground against a non-enum source
-- **THEN** the strategy emits no production for that binding
-
-### Requirement: A non-enum grounded source is refused, not thrown
-
-The strategy SHALL bound its type-variable source port so a non-enum source is refused at grounding time, rather
-than grounding against every in-scope source type unchecked. The strategy SHALL NOT throw when rendering, and a
-mapper whose only candidate source is a non-enum type SHALL produce a positioned compile error rather than a
-processor crash.
-
-#### Scenario: A non-enum source cannot be grounded
-- **WHEN** a mapper declares `Status map(String tag)` and the enum strategy is asked to produce `Status`
-- **THEN** the `String` source is refused by the bound, no operation is landed, and the processor does not throw
-
-#### Scenario: The failure is a compile error
-- **WHEN** no in-scope source can ground the enum conversion
-- **THEN** a compile error is reported naming the demand, and no implementation is generated
-
-#### Scenario: The strategy throws no IllegalStateException
-- **WHEN** the strategy's sources are inspected
-- **THEN** neither the grounding check nor the coverage check is expressed as a thrown exception
-
 ### Requirement: Override entries are read as directive inputs and stamped per entry
 
 The strategy SHALL read its override table as repeated structured directive inputs, each carrying a `source`
@@ -205,3 +148,37 @@ consumption rail.
 #### Scenario: The rail still reports an unread table
 - **WHEN** the enum strategy is not on the processor path and a method declares override entries
 - **THEN** each entry is reported as declared-but-unconsumed, positioned at its own token
+
+### Requirement: A strategy converts an enum
+
+An `ExpansionStrategy` SHALL convert an enum to a different enum. No stage of the processor SHALL know enums. For a source that is not an enum, the strategy SHALL give a refusal and SHALL NOT throw an exception.
+
+#### Scenario: Two enums
+- **WHEN** the source and the target of a goal are different enums
+- **THEN** the strategy offers a rule
+
+#### Scenario: A text for an enum
+- **WHEN** a mapper declares `Status map(String tag)`, and no conversion exists
+- **THEN** the compilation fails with an error at the mapper, and the processor does not throw
+
+### Requirement: A source constant without a target fails the compile
+
+Every constant of the source enum SHALL be covered by either a same-name target constant or a `@MapEnum` override. A
+source constant covered by neither SHALL cause the build to fail, and SHALL do so as a **positioned compile error**
+in every case — the strategy SHALL NOT throw during code generation.
+
+The check SHALL be made by the strategy for the source type of its goal, so an uncoverable source
+is refused before it competes on cost. On a Java 14+ target the generated modern switch expression SHALL still omit
+a `default` clause, so the compiler's own exhaustiveness check remains a second line of defence.
+
+#### Scenario: Uncovered constant is refused
+- **WHEN** `MyStatus` declares `NEW`, `COMPLETED`, `CANCELLED`, and only `NEW` and `COMPLETED` are covered
+- **THEN** the strategy gives no rule, and the recorded refusal names the uncovered `CANCELLED`
+
+#### Scenario: The refusal is reported as a compile error on either tier
+- **WHEN** the target is Java 11 or Java 17 with the same enums and coverage
+- **THEN** the processor reports a compile error naming the uncovered `CANCELLED` constant, and the processor does not throw
+
+#### Scenario: The modern tier keeps its exhaustiveness check
+- **WHEN** a conversion is generated for a Java 17 target
+- **THEN** the generated switch expression carries no `default` clause

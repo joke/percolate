@@ -58,7 +58,7 @@ scopes — and SHALL use no term naming this feature in any type, field, method,
 - **THEN** no class imports `@Ambient` or resolves its key
 
 #### Scenario: The engine's vocabulary names no feature
-- **WHEN** the engine's port and scope types are inspected
+- **WHEN** the engine's goal and binding types are inspected
 - **THEN** no type, field, method, parameter, or enum constant is named after this feature
 
 ### Requirement: An @Ambient parameter is published for its own subtree and requested by name
@@ -67,7 +67,7 @@ An `@Ambient` parameter SHALL play both roles, determined by position rather tha
 
 - **Published** — the reader publishes the parameter as a named, inherited scope input of the method's own
   scope, whether or not an enclosing scope declares the same name.
-- **Requested** — a candidate method's annotated parameter is declared as a `BY_NAME`/`REQUIRE` port, which the
+- **Requested** — a candidate method's annotated parameter is declared as a `named` premise, which the
   engine resolves against the requesting scope's own declarations and then the nearest ancestor's inherited
   declarations.
 
@@ -90,90 +90,19 @@ instead governed by "Duplicate ambient keys SHALL be rejected".
 
 - **WHEN** `map(Customer, @Ambient Order order)` reaches
   `default Address mapAddress(CustomerAddress a, @Ambient Order order)`
-- **THEN** `mapAddress`'s `order` port resolves by name to the enclosing scope's `"order"` declaration
+- **THEN** `mapAddress`'s `order` premise resolves by name to the enclosing scope's `"order"` declaration
 - **AND** the generated call is `mapAddress(customer.getAddress(), order)`
 
 #### Scenario: A generated method republishes its own parameters for its subtree
 
 - **WHEN** an abstract mapper method that declares `@Ambient Order order` is itself generated
-- **THEN** `order` is resolvable by name from every `BY_NAME` port within that method's own plan
-
-### Requirement: A candidate's named parameter is requested through a BY_NAME port
-
-A strategy that offers a production calling a method with a named-binding parameter SHALL declare that
-parameter's port with the `BY_NAME` selector and on-miss `REQUIRE`, carrying the binding name. The strategy
-SHALL read the annotation itself — it is SPI-side — and SHALL NOT consult the scope's named inputs; the engine
-resolves the name.
-
-#### Scenario: MethodCallBridge declares a by-name port
-- **WHEN** `MethodCallBridge` offers a call to a candidate whose parameter is annotated
-- **THEN** it emits a `BY_NAME`/`REQUIRE` port carrying that parameter's binding name, and resolves nothing itself
-
-#### Scenario: The strategy reads the annotation directly
-- **WHEN** `MethodCallBridge` determines a candidate parameter's binding name
-- **THEN** it reads the annotation itself rather than asking the type-query seam
-
-### Requirement: Ambient bindings SHALL be keyed by name with the type verified
-
-A named scope input SHALL be resolved by **name**, and the resolved binding's type SHALL be verified
-with the relation that decides if a value can be used (see `graph-expansion`), including its nullness. The name SHALL NOT encode the type, and the type SHALL NOT
-participate in selecting which binding is resolved.
-
-Resolution SHALL search the requesting scope's own declarations first, then the nearest ancestor scope
-declaring the name with inherited visibility. A name that resolves to nothing, and a name that resolves to a
-binding whose type does not verify, SHALL both refuse the candidate with an engine-worded reason (see
-`graph-expansion`).
-
-#### Scenario: A binding is selected by name, not type
-- **WHEN** two named inputs of the same type are published under different names
-- **THEN** a `BY_NAME` port resolves the one matching its binding name
-
-#### Scenario: A type mismatch refuses the candidate
-- **WHEN** a `BY_NAME` port declares a type to which the resolved binding's type is not assignable
-- **THEN** the candidate is refused with a message naming both types
-
-#### Scenario: Resolution walks to the nearest ancestor
-- **WHEN** a child scope requests a name its own declarations do not publish
-- **THEN** the nearest ancestor scope declaring that name with inherited visibility supplies the binding
-
-#### Scenario: A matching key with a compatible type binds
-
-- **WHEN** `map(Customer c, @Ambient Person simon)` reaches a method declaring `@Ambient Person simon`
-- **THEN** the port is bound from the `"simon"` binding
-
-#### Scenario: A renamed consumer parameter binds through an explicit key
-
-- **WHEN** `map(Customer c, @Ambient Person simon)` reaches a method declaring `@Ambient("simon") Person p`
-- **THEN** the port is bound from the `"simon"` binding and the generated argument is `simon`
-
-#### Scenario: A same-name type mismatch is a refusal, not a non-match
-
-- **WHEN** `map(Customer c, @Ambient Person simon)` reaches
-  `default Address mapAddress(CustomerAddress a, @Ambient Customer simon)`
-- **THEN** the candidate is refused with a reason naming the binding name `simon`, the resolved type `Person`,
-  and the requested type `Customer`, positioned at the spec's call target
-- **AND** the refusal is rendered by the realisation renderer rather than being reported during expansion
-- **AND** `mapAddress` is NOT silently treated as inapplicable
-
-#### Scenario: Two same-typed ambients are distinguished by key
-
-- **WHEN** a mapper declares `Diff map(@Ambient Person simon, @Ambient Person alice)`
-- **THEN** both bindings are published, under keys `"simon"` and `"alice"` respectively, and neither shadows
-  the other
-
-#### Scenario: A nullable ambient value for a non-null parameter
-- **WHEN** `map(Customer c, @Ambient @Nullable Person simon)` reaches a method declaring a non-null `@Ambient Person simon`
-- **THEN** the candidate is refused with a message that states that the value can be `null`
-
-#### Scenario: A nullable element of an ambient list
-- **WHEN** an `@Ambient List<@Nullable String> names` reaches a method declaring `@Ambient List<String> names`
-- **THEN** the candidate is refused with a message naming both types
+- **THEN** `order` is resolvable by name from every `named` premise within that method's own plan
 
 ### Requirement: Duplicate ambient keys SHALL be rejected
 
 Two scope inputs of one method published under the same name SHALL be reported as an error naming that name and
 the method, positioned at each occurrence after the first. This is the **engine's own** rule about its own scope
-inputs, not a rule about `@Ambient`: a name is how a `BY_NAME` port selects, so two inputs sharing one make that
+inputs, not a rule about `@Ambient`: a name is how a `named` premise selects, so two inputs sharing one make that
 selection ambiguous, and the message SHALL name no annotation. It SHALL hold whether the collision arises from
 an explicit `value()` colliding with another parameter's own simple name, from two explicit `value()`s that are
 equal, or from any other `DirectiveReader` publishing a colliding name.
@@ -193,19 +122,19 @@ equal, or from any other `DirectiveReader` publishing a colliding name.
 - **WHEN** the reported message is inspected
 - **THEN** it speaks of a duplicate scope input, so the same check serves any reader that publishes a name
 
-### Requirement: An unmatched ambient port SHALL fail loudly
+### Requirement: An unmatched ambient premise SHALL fail loudly
 
-A `BY_NAME` port with on-miss `REQUIRE` that cannot be sourced SHALL refuse the candidate and record a reason,
-rather than declining silently as a `BY_TYPE`/`DECLINE` port does. The reason SHALL be recorded by the engine at
-the moment of the refusal, in port vocabulary, and SHALL be rendered by the realisation renderer.
+A `named` premise that cannot be sourced SHALL refuse the rule and record a reason,
+rather than declining silently. The reason SHALL be recorded by the engine at
+the moment of the refusal, and SHALL be rendered by the realisation renderer.
 
 No stage SHALL independently re-derive which candidates a strategy considered in order to produce this
 message. The engine SHALL report only about specifications a strategy actually offered, so a candidate no
 strategy offers can never produce a diagnostic.
 
 #### Scenario: An unresolvable name is reported
-- **WHEN** a candidate's `BY_NAME`/`REQUIRE` port names a binding no enclosing scope publishes
-- **THEN** a diagnostic naming the port and the binding name is reported
+- **WHEN** a rule's `named` premise names a binding no enclosing scope publishes
+- **THEN** a diagnostic naming the premise and the binding name is reported
 
 #### Scenario: A candidate no strategy offered produces no diagnostic
 - **WHEN** a callable method carrying a named parameter is excluded by every strategy before it is offered
@@ -217,52 +146,13 @@ strategy offers can never produce a diagnostic.
 
 #### Scenario: An unresolvable name is not silently answered by a different producer
 
-- **WHEN** a demanded type is producible both by a conversion method with an unresolvable `BY_NAME` port and by
+- **WHEN** a goal is reachable both by a conversion method with an unresolvable `named` premise and by
   a costlier alternative producer
 - **THEN** the refusal is recorded and rendered rather than the costlier alternative being selected silently
 
-### Requirement: MethodCallBridge SHALL emit by-name ports beside its single mapped port
-
-`MethodCallBridge` SHALL treat a candidate method's `@Ambient` parameters as by-name ports and its single
-non-annotated parameter as the mapped port. The emitted `OperationSpec` SHALL carry one port per declared
-parameter, in **declaration order**: the mapped parameter's port with its existing selector and on-miss rule,
-and each `@Ambient` parameter's port declared `BY_NAME`/`REQUIRE` carrying that parameter's binding name.
-
-The strategy SHALL remain myopic: it SHALL stamp the axes and the binding name and SHALL NOT resolve the
-binding, consult the scope's named inputs, or access the graph.
-
-Rendering SHALL emit arguments **positionally in declaration order**. `renderCodegen` SHALL NOT assume a
-single input.
-
-#### Scenario: A conversion method with one ambient emits two ports
-
-- **WHEN** `MethodCallBridge` builds a spec for
-  `default Price mapPrice(Integer taxFactor, @Ambient Order order)`
-- **THEN** the spec carries two ports in declaration order
-- **AND** the `taxFactor` port keeps its existing selector and on-miss rule
-- **AND** the `order` port is `BY_NAME`/`REQUIRE` with binding name `"order"`
-
-#### Scenario: Ambient arguments render in declaration order
-
-- **WHEN** the above operation renders
-- **THEN** the emitted call is `mapPrice(<taxFactor expression>, order)` with the arguments in declaration
-  order
-- **AND** the rendering does not call `inputs.single()`
-
-#### Scenario: An ambient-first signature still renders in declaration order
-
-- **WHEN** a candidate declares its ambient parameter first, e.g.
-  `default Price mapPrice(@Ambient Order order, Integer taxFactor)`
-- **THEN** the emitted call is `mapPrice(order, <taxFactor expression>)`
-
-#### Scenario: The bridge does not resolve the binding itself
-
-- **WHEN** the source of `MethodCallBridge` is reviewed
-- **THEN** it contains no named-input lookup and no graph access; it only stamps the axes and the binding name
-
 ### Requirement: An @Ambient parameter is a source only by name
 
-An `@Ambient` parameter SHALL be a source only if a declared source path starts with it, or if a method asks for it with its own `@Ambient` parameter. It SHALL NOT be the implicit source of a return value, and it SHALL NOT be counted when the implicit source is found (see `graph-expansion`). A `BY_TYPE` port SHALL NOT bind it by its type.
+An `@Ambient` parameter SHALL be a source only if a declared source path starts with it, or if a method asks for it with its own `@Ambient` parameter. It SHALL NOT be the implicit source of a return value, and it SHALL NOT be counted when the implicit source is found (see `graph-expansion`). It SHALL NOT be bound by its type.
 
 #### Scenario: An ambient parameter roots a source path
 
@@ -299,17 +189,8 @@ An `@Ambient` parameter SHALL be a source only if a declared source path starts 
 
 #### Scenario: An ambient parameter is not matched by type in an element scope
 
-- **WHEN** a `BY_TYPE` port in a child (element) scope matches the type of an enclosing method's ambient parameter
+- **WHEN** an element goal has the type of an enclosing method's ambient parameter
 - **THEN** it does not bind it
-
-### Requirement: Each access to an @Ambient parameter uses its one declaration
-
-A parameter is declared one time. Thus a declared source path and a request by name SHALL each materialise a `Value` at the location of that declaration, in the scope that requests it. In one scope, both SHALL give the identical `Value`. A `Dep` edge that feeds a port SHALL NOT cross a scope boundary.
-
-#### Scenario: Both access paths resolve to the declaration's one location
-
-- **WHEN** the parameter is reached once by name from a child scope and once by a source path in its own scope
-- **THEN** each materialises a `Value` at that declaration's location, in its own requesting scope
 
 ### Requirement: Ambient keys depend on declared parameter names
 
@@ -326,3 +207,122 @@ underlying `-parameters` exposure is out of scope for this capability.
   compiled without `-parameters`, and a consumer expects a meaningful key
 - **THEN** the refusal names the binding name the consumer asked for
 - **AND** it does NOT bind a differently-named input of a compatible type
+
+### Requirement: A candidate's named parameter is requested as a named premise
+
+A strategy that offers a production calling a method with a named-binding parameter SHALL declare that
+parameter's premise as `Premise.named`, carrying the binding name. The strategy
+SHALL read the annotation itself — it is SPI-side — and SHALL NOT consult the scope's named inputs; the engine
+resolves the name.
+
+#### Scenario: MethodCallBridge declares a by-name premise
+- **WHEN** `MethodCallBridge` offers a call to a candidate whose parameter is annotated
+- **THEN** it emits a `named` premise carrying that parameter's binding name, and resolves nothing itself
+
+#### Scenario: The strategy reads the annotation directly
+- **WHEN** `MethodCallBridge` determines a candidate parameter's binding name
+- **THEN** it reads the annotation itself rather than asking the type-query seam
+
+### Requirement: MethodCallBridge SHALL emit named premises beside its single mapped premise
+
+`MethodCallBridge` SHALL treat a candidate method's `@Ambient` parameters as `named` premises and its single
+non-annotated parameter as the `from` premise. The emitted `Rule` SHALL carry one premise per declared
+parameter, in **declaration order**: `Premise.from` for the mapped parameter,
+and `Premise.named` for each `@Ambient` parameter, carrying that parameter's binding name.
+
+The strategy SHALL remain myopic: it SHALL state the type and the binding name and SHALL NOT resolve the
+binding, or consult the ambient inputs of the method.
+
+Rendering SHALL emit arguments **positionally in declaration order**. `renderCodegen` SHALL NOT assume a
+single input.
+
+#### Scenario: A conversion method with one ambient emits two premises
+
+- **WHEN** `MethodCallBridge` builds a rule for
+  `default Price mapPrice(Integer taxFactor, @Ambient Order order)`
+- **THEN** the rule carries two premises in declaration order
+- **AND** the `taxFactor` premise is a `from` premise
+- **AND** the `order` premise is a `named` premise with binding name `"order"`
+
+#### Scenario: Ambient arguments render in declaration order
+
+- **WHEN** the above rule renders
+- **THEN** the emitted call is `mapPrice(<taxFactor expression>, order)` with the arguments in declaration
+  order
+- **AND** the rendering does not call `inputs.single()`
+
+#### Scenario: An ambient-first signature still renders in declaration order
+
+- **WHEN** a candidate declares its ambient parameter first, e.g.
+  `default Price mapPrice(@Ambient Order order, Integer taxFactor)`
+- **THEN** the emitted call is `mapPrice(order, <taxFactor expression>)`
+
+#### Scenario: The bridge does not resolve the binding itself
+
+- **WHEN** the source of `MethodCallBridge` is reviewed
+- **THEN** it contains no lookup of an ambient input; it only states the type and the binding name
+
+### Requirement: An ambient input SHALL be found by name with the type verified
+
+A named scope input SHALL be resolved by **name**, and the resolved binding's type SHALL be verified
+with the relation that decides if a value can be used (see `conversion-goals`), including its nullness. The name SHALL NOT encode the type, and the type SHALL NOT
+participate in selecting which binding is resolved.
+
+A name SHALL resolve among the `@Ambient` parameters of the generated method. They SHALL be visible at every place of the method.
+A name that resolves to nothing, and a name that resolves to a
+binding whose type does not verify, SHALL both refuse the candidate with an engine-worded reason (see
+`conversion-goals`).
+
+#### Scenario: A binding is selected by name, not type
+- **WHEN** two named inputs of the same type are published under different names
+- **THEN** a `named` premise resolves the one matching its binding name
+
+#### Scenario: A type mismatch refuses the candidate
+- **WHEN** a `named` premise declares a type to which the resolved binding's type is not assignable
+- **THEN** the candidate is refused with a message naming both types
+
+#### Scenario: An ambient value inside a lambda
+- **WHEN** a method that maps the elements of a list needs an ambient value of the generated method
+- **THEN** the value is supplied inside the lambda
+
+#### Scenario: A matching key with a compatible type binds
+
+- **WHEN** `map(Customer c, @Ambient Person simon)` reaches a method declaring `@Ambient Person simon`
+- **THEN** the premise is bound from the `"simon"` binding
+
+#### Scenario: A renamed consumer parameter binds through an explicit key
+
+- **WHEN** `map(Customer c, @Ambient Person simon)` reaches a method declaring `@Ambient("simon") Person p`
+- **THEN** the premise is bound from the `"simon"` binding and the generated argument is `simon`
+
+#### Scenario: A same-name type mismatch is a refusal, not a non-match
+
+- **WHEN** `map(Customer c, @Ambient Person simon)` reaches
+  `default Address mapAddress(CustomerAddress a, @Ambient Customer simon)`
+- **THEN** the candidate is refused with a reason naming the binding name `simon`, the resolved type `Person`,
+  and the requested type `Customer`, positioned at the called method
+- **AND** the refusal is rendered by the realisation renderer rather than being reported during expansion
+- **AND** `mapAddress` is NOT silently treated as inapplicable
+
+#### Scenario: Two same-typed ambients are distinguished by key
+
+- **WHEN** a mapper declares `Diff map(@Ambient Person simon, @Ambient Person alice)`
+- **THEN** both bindings are published, under keys `"simon"` and `"alice"` respectively, and neither shadows
+  the other
+
+#### Scenario: A nullable ambient value for a non-null parameter
+- **WHEN** `map(Customer c, @Ambient @Nullable Person simon)` reaches a method declaring a non-null `@Ambient Person simon`
+- **THEN** the candidate is refused with a message that states that the value can be `null`
+
+#### Scenario: A nullable element of an ambient list
+- **WHEN** an `@Ambient List<@Nullable String> names` reaches a method declaring `@Ambient List<String> names`
+- **THEN** the candidate is refused with a message naming both types
+
+### Requirement: A path and a name SHALL use the one declaration of an @Ambient parameter
+
+A parameter is declared one time. Thus a declared source path and a request by name SHALL each use that one declaration. At each place of a method, both SHALL give the same value.
+
+#### Scenario: Both access paths use the one declaration
+
+- **WHEN** the parameter is reached once by name from inside a lambda and once by a source path outside of it
+- **THEN** each uses that declaration

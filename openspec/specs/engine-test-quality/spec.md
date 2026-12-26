@@ -111,7 +111,7 @@ Decomposition SHALL preserve engine behaviour and the existing invariants: all g
 
 #### Scenario: An orchestrator is tested by mocking its collaborators
 - **WHEN** an orchestrating method such as the driver's `land` is unit-tested
-- **THEN** the spec mocks its collaborators (port binding, self-call guard, operation landing) and asserts the produced result, rather than driving a full seed-and-expand pass
+- **THEN** the spec mocks its collaborators (rule admission, goal creation, result check) and asserts the produced result, rather than driving a full search
 
 #### Scenario: Decomposition preserves engine invariants
 - **WHEN** the decomposed engine is inspected
@@ -127,3 +127,15 @@ layer's concern, not the engine's.
 - **WHEN** the `processor` test classpath and specs are inspected
 - **THEN** no strategy module is present, no `FakeStrategy` (or other synthetic SPI strategy) is registered
   or used, and no spec compiles a `@Mapper` to assert engine behaviour
+
+### Requirement: Unit specs cover how collaborators work together
+
+The spec of a unit that combines the answers of two or more collaborators SHALL contain the cases in which one answer changes the meaning of the other one. The collaborators SHALL be mocks. A spec SHALL NOT test each permutation. A defect between two units SHALL get such a case, in addition to a row of the behaviour matrix.
+
+#### Scenario: Two strategies for one goal
+- **WHEN** one mocked strategy offers to use the source, and a different one offers to use the declared children
+- **THEN** a feature method states which rule stays
+
+#### Scenario: A defect between two units
+- **WHEN** a defect appears although the specs of both units pass
+- **THEN** the correction adds a case to the unit that combines them

@@ -87,17 +87,17 @@ emit diagnostics directly; a refusal is returned as data.
 - **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated on the strategies-builtin classpath
 - **THEN** an instance of `ConstantValue` is present
 
-### Requirement: ConstantValue emits a zero-port Operation
+### Requirement: ConstantValue emits a rule without premises
 
-`ConstantValue` SHALL emit a zero-port `Operation` whose codegen renders the coerced literal and
-whose produced `Value` is minted `NON_NULL`. A zero-port Operation is base-case reachable (a finite
-extraction cost with no ports to feed) — the one place vacuous satisfaction is correct, because the
+`ConstantValue` SHALL emit a `Rule` without premises whose codegen renders the coerced literal and
+whose result is `NON_NULL`. A rule without premises is a base case of the search (a finite
+cost with nothing to feed) — the one place vacuous satisfaction is correct, because the
 goal-spec gate (not reachability) protects declared bindings. Coercion scope, strictness, and failure
 diagnostics are unchanged.
 
 #### Scenario: Constant is base-case reachable
 - **WHEN** a binding declares `constant = "42"` for an `int` target
-- **THEN** a zero-port Operation producing a `NON_NULL` `int` Value is reachable with no further demands
+- **THEN** a rule without premises that gives a `NON_NULL` `int` is reachable with no further goals
 
 ### Requirement: The constant input is an ordinary directive input
 
