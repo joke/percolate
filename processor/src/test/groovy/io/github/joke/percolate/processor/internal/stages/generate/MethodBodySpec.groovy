@@ -156,7 +156,7 @@ class MethodBodySpec extends Specification {
         def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result)).build().toString()
 
         then:
-        _ * ctx.isArray(result.type.type) >> false
+        1 * ctx.isSameType(result.type.type, result.type.type) >> true
         0 * _
 
         expect:
@@ -172,6 +172,7 @@ class MethodBodySpec extends Specification {
 
         then:
         1 * ctx.isSameType(A.type, result.type.type) >> false
+        1 * ctx.isSameType(result.type.type, result.type.type) >> true
         0 * _
 
         expect:
@@ -186,8 +187,9 @@ class MethodBodySpec extends Specification {
         def code = body(result).result(result).toString()
 
         then:
-        1 * ctx.isPrimitive(method.returnType) >> false
         1 * ctx.isSameType(method.returnType, result.type.type) >> same
+        casts * ctx.isDeclared(result.type.type) >> true
+        casts * ctx.isPrimitive(method.returnType) >> false
         casts * typeNames.render(result.type.type) >> ClassName.get('p', 'T')
         0 * _
 
@@ -198,6 +200,73 @@ class MethodBodySpec extends Specification {
         same  | casts | expected
         false | 1     | '(p.T) f(x)'
         true  | 0     | 'f(x)'
+    }
+
+    def 'the content of a wrapper in a lambda is cast to its declared type'() {
+        def element = type('Animal')
+        def dog = type('Dog')
+        def wrap = Rule.of(Rule.Kind.WRAP, 'wrap', 1, JOIN, Premise.from(element))
+        def result = step('r', wrap, [leaf('x', dog)])
+
+        when:
+        def code = body(result).result(result).toString()
+
+        then:
+        1 * ctx.isSameType(dog.type, element.type) >> false
+        1 * ctx.isDeclared(element.type) >> true
+        1 * ctx.isPrimitive(dog.type) >> false
+        1 * typeNames.render(element.type) >> ClassName.get('p', 'Animal')
+        1 * ctx.isSameType(element.type, result.type.type) >> false
+        1 * ctx.isSameType(result.type.type, result.type.type) >> true
+        0 * _
+
+        expect:
+        code == 'f((p.Animal) x)'
+    }
+
+    def 'a value that is a local variable already has its declared type'() {
+        def shared = step('name', unary(), [leaf('x')])
+        def result = step('r', binary(), [shared, shared])
+        def body = body(result)
+        body.declare(CodeBlock.builder(), shared)
+
+        when:
+        def code = body.typed(shared, T.type).toString()
+
+        then:
+        0 * _
+
+        expect:
+        code == 'name'
+    }
+
+    def 'an expression of the type #actual is cast to a declared type: #expected'() {
+        TypeUse declared = type('T')
+        TypeUse from = type(actual)
+
+        when:
+        def other = body(leaf('r')).isOtherType(from.type, declared.type)
+
+        then:
+        1 * ctx.isSameType(from.type, declared.type) >> same
+        asked * ctx.isDeclared(declared.type) >> isDeclared
+        arrays * ctx.isArray(declared.type) >> isArray
+        primitives * ctx.isPrimitive(from.type) >> isPrimitive
+        boxes * ctx.boxed(from.type) >> declared.type
+        boxes * ctx.isSameType(declared.type, declared.type) >> isBox
+        0 * _
+
+        expect:
+        other == expected
+
+        where:
+        actual | same  | asked | isDeclared | arrays | isArray | primitives | isPrimitive | boxes | isBox | expected
+        'T'    | true  | 0     | false      | 0      | false   | 0          | false       | 0     | false | false
+        'W'    | false | 1     | false      | 1      | false   | 0          | false       | 0     | false | false
+        'Sub'  | false | 1     | true       | 0      | false   | 1          | false       | 0     | false | true
+        'Sub'  | false | 1     | false      | 1      | true    | 1          | false       | 0     | false | true
+        'int'  | false | 1     | true       | 0      | false   | 1          | true        | 1     | true  | false
+        'int'  | false | 1     | true       | 0      | false   | 1          | true        | 1     | false | true
     }
 
     def 'a step passes its input on only if it has one input of the same type'() {
@@ -233,6 +302,7 @@ class MethodBodySpec extends Specification {
         def code = body(result).render(result.step.get()).toString()
 
         then:
+        1 * ctx.isSameType(A.type, A.type) >> true
         0 * _
 
         expect:
