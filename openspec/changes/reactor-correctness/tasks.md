@@ -5,11 +5,11 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 1. The matrix first
 
 - [x] 1.1 Add rows for two subscriptions to a `Flux` from a `List`, a `Set` and an array, with and without a conversion. Add rows for an empty `Mono` and a blocking target: a value, a list, an array, an element and the argument of a method. Verify that the present outcomes are recorded.
-- [ ] 1.2 Add a compile test for each module with a processor path without reactor-core. Verify that it fails with the present code.
+- [x] 1.2 Add a compile test for each module with a processor path without reactor-core. Verify that it fails with the present code.
 
 ## 2. The corrections
 
-- [ ] 2.1 Replace the class literals (design D1). Verify with the test of 1.2, and with a search for `Flux.class` and `Mono.class` in the production code.
+- [x] 2.1 Replace the class literals (design D1). Verify with the test of 1.2, and with a search for `Flux.class` and `Mono.class` in the production code.
 - [ ] 2.2 Open collections and arrays as in design D2. Verify with the rows for two subscriptions.
 - [ ] 2.3 Declare how a `Mono` gives its value (design D3). Verify with the rows for an empty `Mono`.
 - [ ] 2.4 Verify that no row of the matrices of both modules states a present outcome.
