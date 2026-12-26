@@ -33,7 +33,8 @@ import static javax.lang.model.element.Modifier.STATIC
 class CallableMethodFilterSpec extends Specification {
 
     Types types = Mock()
-    CallableMethodFilter filter = new CallableMethodFilter(types)
+    SharedSignatures signatures = Mock()
+    CallableMethodFilter filter = new CallableMethodFilter(types, signatures)
 
     def 'keeps every non-Object method regardless of arity; producing answers the assignable ones with a this-receiver'() {
         def makeHuman = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
@@ -56,6 +57,10 @@ class CallableMethodFilterSpec extends Specification {
         def result = filter.filter(descriptors).producing(output).toList()
 
         then: 'every non-Object METHOD survives the filter and reaches the assignability check'
+        1 * signatures.groups([makeHuman, noArg, pair]) >> [[makeHuman], [noArg], [pair]]
+        1 * signatures.satisfyingAll([makeHuman]) >> Optional.of(makeHuman)
+        1 * signatures.satisfyingAll([noArg]) >> Optional.of(noArg)
+        1 * signatures.satisfyingAll([pair]) >> Optional.of(pair)
         1 * types.isAssignable(humanReturn, output) >> true
         1 * types.isAssignable(irrelevant, output) >> false
         1 * types.isAssignable(irrelevant, output) >> false
@@ -81,6 +86,9 @@ class CallableMethodFilterSpec extends Specification {
         def result = filter.filter(descriptors).producing(output).toList()
 
         then:
+        1 * signatures.groups([makeHuman, describe]) >> [[makeHuman], [describe]]
+        1 * signatures.satisfyingAll([makeHuman]) >> Optional.of(makeHuman)
+        1 * signatures.satisfyingAll([describe]) >> Optional.of(describe)
         1 * types.isAssignable(humanReturn, output) >> false
         1 * types.isAssignable(stringReturn, output) >> true
         0 * _
@@ -102,6 +110,8 @@ class CallableMethodFilterSpec extends Specification {
         def result = filter.filter(descriptors).producing(output).toList()
 
         then:
+        1 * signatures.groups([method]) >> [[method]]
+        1 * signatures.satisfyingAll([method]) >> Optional.of(method)
         1 * types.isAssignable(returnType, output) >> true
         0 * _
 
@@ -181,77 +191,54 @@ class CallableMethodFilterSpec extends Specification {
         modifier << [PRIVATE, STATIC]
     }
 
-    def 'one method that a type inherits two times is one candidate'() {
-        TypeMirror view = Mock()
-        TypeMirror customer = Mock()
-        def first = used('first', [PUBLIC], true, signature(view, customer))
-        def again = used('first', [PUBLIC], true, signature(view, customer))
+    def 'one method that a type inherits two times is one candidate, of the declaration that satisfies both'() {
+        def declared = signature(Mock(TypeMirror))
+        def again = signature(Mock(TypeMirror))
 
         when:
-        def result = filter.withoutRepetition([first, again])
+        def result = filter.withoutRepetition([own(declared), own(again)])
 
         then:
-        1 * types.isSameType(view, view) >> true
-        1 * types.isSameType(customer, customer) >> true
+        1 * signatures.groups([declared, again]) >> [[declared, again]]
+        1 * signatures.satisfyingAll([declared, again]) >> Optional.of(again)
         0 * _
 
         expect:
-        result == [first]
+        result*.method == [again]
     }
 
-    def 'equal methods of different receivers or with different names all stay'() {
-        TypeMirror view = Mock()
-        def mine = own(signature(view))
-        def other = candidate(METHOD, 0, false, view, signature(view), 'other')
-        def first = used('first', [PUBLIC], true, signature(view))
-        def second = used('second', [PUBLIC], true, signature(view))
+    def 'declarations that no one satisfies all stay'() {
+        def declared = signature(Mock(TypeMirror))
+        def again = signature(Mock(TypeMirror))
 
         when:
-        def result = filter.withoutRepetition([mine, other, first, second])
+        def result = filter.withoutRepetition([own(declared), own(again)])
 
         then:
+        1 * signatures.groups([declared, again]) >> [[declared, again]]
+        1 * signatures.satisfyingAll([declared, again]) >> Optional.empty()
         0 * _
 
         expect:
-        result == [mine, other, first, second]
+        result*.method == [declared, again]
     }
 
-    def 'isSameCall is false for one name with different types'() {
-        TypeMirror view = Mock()
-        TypeMirror other = Mock()
+    def 'the methods of each receiver are grouped on their own'() {
+        def mine = signature(Mock(TypeMirror))
+        def first = signature(Mock(TypeMirror))
 
         when:
-        def same = filter.isSameCall(own(signature(view)), own(signature(other)))
+        def result = filter.withoutRepetition([own(mine), used('first', [PUBLIC], true, first)])
 
         then:
-        1 * types.isSameType(view, other) >> false
+        1 * signatures.groups([mine]) >> [[mine]]
+        1 * signatures.groups([first]) >> [[first]]
+        1 * signatures.satisfyingAll([mine]) >> Optional.of(mine)
+        1 * signatures.satisfyingAll([first]) >> Optional.of(first)
         0 * _
 
         expect:
-        !same
-    }
-
-    def 'different return types, parameter types or arities are different signatures'() {
-        TypeMirror view = Mock()
-        TypeMirror dogView = Mock()
-        TypeMirror dog = Mock()
-        TypeMirror animal = Mock()
-
-        when:
-        def sameReturn = filter.isSameSignature(own(signature(dogView, dog)), own(signature(view, dog)))
-        def sameParameter = filter.isSameSignature(own(signature(view, dog)), own(signature(view, animal)))
-        def sameArity = filter.isSameSignature(own(signature(view, dog)), own(signature(view)))
-
-        then:
-        1 * types.isSameType(dogView, view) >> false
-        1 * types.isSameType(view, view) >> true
-        1 * types.isSameType(dog, animal) >> false
-        0 * _
-
-        expect:
-        !sameReturn
-        !sameParameter
-        !sameArity
+        result*.method == [mine, first]
     }
 
     private CandidateDescriptor candidate(
