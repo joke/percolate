@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Shape.refused;
+import static java.lang.String.join;
 import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -36,7 +38,7 @@ public class Shapes {
         final var rivals = forms.stream()
                 .filter(form -> form.getShape().getOrder() == order)
                 .collect(toUnmodifiableList());
-        if (rivals.size() == 1) {
+        if (rivals.stream().skip(1).findAny().isEmpty()) {
             return first;
         }
         final var names = rivals.stream()
@@ -45,10 +47,10 @@ public class Shapes {
                 .collect(toUnmodifiableList());
         return new Form(
                 first.getStrategy(),
-                Shape.refused(
+                refused(
                         order,
-                        "the strategies " + String.join(" and ", names) + " both say how "
-                                + ctx.simpleName(target.getType()) + " is built"));
+                        "the strategies " + join(" and ", names) + " both say how " + ctx.simpleName(target.getType())
+                                + " is built"));
     }
 
     // A shape with the strategy that gives it.

@@ -67,7 +67,7 @@ class SearchCasesSpec extends Specification {
         1 * first.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(usesSource)
         1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.empty()
         1 * first.shapes(type('T'), ctx) >> Stream.empty()
-        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, [], { assembles }))
+        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, []) { assembles })
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()

@@ -2,15 +2,10 @@ package io.github.joke.percolate.spi.builtins.assembly
 
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Weights
-import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -55,12 +50,12 @@ class FluentBuilderSpec extends Specification {
         fluentBuilder.follows(methods) == follows
 
         where:
-        methods               || follows
-        []                    || true
-        ['name', 'age']       || true
-        ['withName', 'age']   || true
-        ['withName']          || false
-        ['withdraw']          || true
+        methods               | follows
+        []                    | true
+        ['name', 'age']       | true
+        ['withName', 'age']   | true
+        ['withName']          | false
+        ['withdraw']          | true
     }
 
     def 'returnsBuilder compares the erased setter return against the erased builder'() {
@@ -343,9 +338,6 @@ class FluentBuilderSpec extends Specification {
     }
 
     /** An {@link IncomingValues} resolving each premise by its slot name, as an assembly operation does. */
-    private static IncomingValues byName(final Map<String, CodeBlock> slots) {
-        [byName: { String slot -> slots[slot] }] as IncomingValues
-    }
 
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name

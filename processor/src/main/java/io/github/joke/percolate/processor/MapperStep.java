@@ -1,29 +1,27 @@
 package io.github.joke.percolate.processor;
 
 import com.google.auto.common.BasicAnnotationProcessor.Step;
-import com.google.auto.common.SuperficialValidation;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSetMultimap;
 import io.github.joke.percolate.Mapper;
 import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter;
-import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
-import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static com.google.auto.common.SuperficialValidation.validateElement;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.Stream.concat;
 
 // The single Step for @Mapper types and the sole round-aware component (stages stay round-agnostic). For each
 // mapper it runs the Pipeline and classifies the outcome:
@@ -35,14 +33,13 @@ import static java.util.stream.Stream.concat;
 //
 // The step defers a mapper itself and resolves it again by name in a later round, so BasicAnnotationProcessor never
 // reports its own second error for a mapper that has no solution. Such a round occurs while an AST-modifying upstream
-// processor (e.g. Lombok in the same
-// compilation unit) is still working; by then the injected members are visible and the mapper realises and is
-// consumed. A mapper that is still deferred when processing ends is genuinely un-realisable:
-// PercolateProcessor.postRound flushes its recorded no plan message on the final round (the Step itself is not
-// invoked at processingOver).
+// processor (e.g. Lombok in the same compilation unit) is still working; by then the injected members are visible and
+// the mapper realises and is consumed. A mapper that is still deferred when processing ends is genuinely
+// un-realisable: PercolateProcessor.postRound runs it one last time and emits what it records (the Step itself is not
+// invoked at processingOver). So each error has the position of the declaration in the round that reports it.
 //
-// The only cross-round state is .deferred, keyed by fully-qualified name and holding strings only — never
-// elements (which go stale across rounds); each location is found again at flush.
+// The only cross-round state is .deferred, which holds fully-qualified names only — never elements, annotations or
+// types, which go stale across rounds.
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 final class MapperStep implements Step {
@@ -54,12 +51,9 @@ final class MapperStep implements Step {
     private final Elements elements;
     private final HiddenAnnotationCheck hiddenAnnotationCheck;
     private final GraphDumpWriter graphDumpWriter;
-    private final Locations locations;
 
-    // Retained by FQN, text only — never an Element/javax.lang.model.type.TypeMirror, which go stale across rounds
-    // (design D14).
-    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
-    private final Map<String, Deferred> deferred = new LinkedHashMap<>();
+    // The mappers that have no solution yet, by qualified name.
+    private final Set<String> deferred = new LinkedHashSet<>();
 
     // The mappers that were deferred in the present round. The next try is in a later one.
     private final Set<String> deferredNow = new HashSet<>();
@@ -87,26 +81,34 @@ final class MapperStep implements Step {
     }
 
     // Runs the pipeline for one mapper. It is deferred to a later round if it recorded at least one error and every
-    // recorded error is transient (design D14). Deferring retains only texts and locations; consuming (whether
-    // realised, scarred, or warning-only) flushes every collected diagnostic immediately.
+    // recorded error is transient (design D14). Consuming it (whether realised, scarred, or warning-only) flushes every
+    // collected diagnostic immediately.
     @VisibleForTesting
     void processMapper(final TypeElement mapperType) {
-        final var ctx = pipeline.process(mapperType);
+        final var ctx = run(mapperType);
         final var fqn = mapperType.getQualifiedName().toString();
-        unchecked.put(fqn, ctx.getReadClasses());
         final var errors = ctx.getDiagnostics().stream()
                 .filter(diagnostic -> diagnostic.getSeverity() == Diagnostic.Severity.ERROR)
                 .collect(toUnmodifiableList());
 
         if (!errors.isEmpty() && errors.stream().noneMatch(Diagnostic::isPermanent)) {
-            final var messages = errors.stream()
-                    .map(error -> new Message(error.getMessage(), locations.of(error.getPosition(), mapperType)))
-                    .collect(toUnmodifiableList());
-            deferred.put(fqn, new Deferred(messages, ctx.getDebugFiles()));
+            deferred.add(fqn);
             deferredNow.add(fqn);
             return;
         }
         deferred.remove(fqn);
+        emit(mapperType, ctx);
+    }
+
+    @VisibleForTesting
+    MapperContext run(final TypeElement mapperType) {
+        final var ctx = pipeline.process(mapperType);
+        unchecked.put(mapperType.getQualifiedName().toString(), ctx.getReadClasses());
+        return ctx;
+    }
+
+    @VisibleForTesting
+    void emit(final TypeElement mapperType, final MapperContext ctx) {
         graphDumpWriter.write(mapperType, ctx.getDebugFiles()).forEach(ctx::report);
         diagnosticEmitter.flush(mapperType, ctx.getDiagnostics());
     }
@@ -114,7 +116,7 @@ final class MapperStep implements Step {
     // Tries each mapper again that an earlier round deferred, once its types are complete.
     @VisibleForTesting
     void retryDeferred() {
-        deferred.keySet().stream().filter(fqn -> !deferredNow.contains(fqn)).collect(toUnmodifiableList()).stream()
+        deferred.stream().filter(fqn -> !deferredNow.contains(fqn)).collect(toUnmodifiableList()).stream()
                 .map(elements::getTypeElement)
                 .filter(type -> type != null && isComplete(type))
                 .forEach(this::processMapper);
@@ -123,7 +125,7 @@ final class MapperStep implements Step {
 
     @VisibleForTesting
     boolean isComplete(final TypeElement type) {
-        return SuperficialValidation.validateElement(type);
+        return validateElement(type);
     }
 
     // Ends the round: tries the deferred mappers again, and checks, for each mapper that is not deferred, the classes
@@ -134,7 +136,7 @@ final class MapperStep implements Step {
         rootTypes.forEach(type -> sourceTypes.add(type.getQualifiedName().toString()));
         retryDeferred();
         final var finished = unchecked.keySet().stream()
-                .filter(fqn -> !deferred.containsKey(fqn))
+                .filter(fqn -> !deferred.contains(fqn))
                 .collect(toUnmodifiableList());
         finished.forEach(this::checkReadClasses);
     }
@@ -149,43 +151,12 @@ final class MapperStep implements Step {
         }
     }
 
-    // Emits the recorded no plan diagnostic for every mapper still deferred when processing ends, re-resolving each
-    // location by name. Invoked from PercolateProcessor.postRound on the final round, because
+    // Runs each mapper that is still deferred when processing ends a last time and emits its diagnostics. A mapper
+    // whose name no longer resolves is dropped. Invoked from PercolateProcessor.postRound on the final round, because
     // BasicAnnotationProcessor does not invoke a Step at processingOver.
     @VisibleForTesting
     void flushDeferredDiagnostics() {
-        deferred.forEach(this::flushDeferredFor);
+        deferred.stream().map(elements::getTypeElement).filter(Objects::nonNull).forEach(type -> emit(type, run(type)));
         deferred.clear();
-    }
-
-    // Finds each location of the mapper fqn again and emits its recorded messages as errors; a mapper whose name no
-    // longer resolves is dropped.
-    @VisibleForTesting
-    void flushDeferredFor(final String fqn, final Deferred outcome) {
-        final var location = elements.getTypeElement(fqn);
-        if (location == null) {
-            return;
-        }
-        final var stale = outcome.getMessages().stream()
-                .map(message -> Diagnostic.error(
-                        locations.find(message.getLocation()).orElseGet(Subjects::none), message.getText()))
-                .collect(toUnmodifiableList());
-        final var warnings = graphDumpWriter.write(location, outcome.getDebugFiles());
-        diagnosticEmitter.flush(
-                location, concat(stale.stream(), warnings.stream()).collect(toUnmodifiableList()));
-    }
-
-    // What a deferred mapper keeps for the end of processing: the error messages, and the debug files, which are
-    // written only if no later round replaces them.
-    @Value
-    static class Deferred {
-        List<Message> messages;
-        Map<String, String> debugFiles;
-    }
-
-    @Value
-    static class Message {
-        String text;
-        Location location;
     }
 }

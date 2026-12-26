@@ -3,9 +3,14 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.Value;
+import org.jspecify.annotations.Nullable;
+
+import static java.util.Objects.requireNonNull;
+import static lombok.AccessLevel.NONE;
+import static lombok.AccessLevel.PRIVATE;
 
 /**
  * How a type is built: its properties and the code that builds it. A strategy gives one for a type that has its form of
@@ -15,7 +20,7 @@ import lombok.Value;
  * order} is used for each target of the type. Two shapes with the same lowest order are an error.
  */
 @Value
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@AllArgsConstructor(access = PRIVATE)
 public class Shape {
 
     /** The order of a builder. The built-in conventions use this value and the three that follow it. */
@@ -38,6 +43,8 @@ public class Shape {
      * The step that builds the type from some of the properties. It has one {@link Premise#member member} premise for
      * each name that it gets. The names are those of {@link #properties}, and they contain each required one.
      */
+    @Getter(NONE)
+    @Nullable
     Function<List<String>, Rule> assembly;
 
     /** Why the type cannot be built although it has this form, such as two constructors. */
@@ -50,12 +57,11 @@ public class Shape {
 
     /** A type that this form cannot build. The {@code reason} names what an author can do. */
     public static Shape refused(final int order, final String reason) {
-        return new Shape(
-                order,
-                List.of(),
-                names -> {
-                    throw new IllegalStateException(reason);
-                },
-                Optional.of(reason));
+        return new Shape(order, List.of(), null, Optional.of(reason));
+    }
+
+    /** The rule for the supplied properties. A refused form has none. */
+    public Rule rule(final List<String> supplied) {
+        return requireNonNull(assembly, () -> refusal.orElse("")).apply(supplied);
     }
 }

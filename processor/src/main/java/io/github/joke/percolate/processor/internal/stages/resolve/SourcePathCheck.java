@@ -18,6 +18,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class SourcePathCheck {
 
+    private static final String SOURCE = "the source \'";
+
     private final SourceReads reads;
     private final Suggestions suggestions;
 
@@ -34,8 +36,7 @@ public class SourcePathCheck {
     @VisibleForTesting
     Optional<String> text(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
         if (path.contains("")) {
-            return Optional.of(
-                    "the source '" + join(".", path) + "' is not a path. A path is names with a dot between them");
+            return Optional.of(SOURCE + join(".", path) + "' is not a path. A path is names with a dot between them");
         }
         return inputs.published(path.get(0))
                 .map(input -> walk(path, List.of(input.getType()), 1, ctx))
@@ -62,7 +63,7 @@ public class SourcePathCheck {
     @VisibleForTesting
     String intoSequence(final List<String> path, final TypeUse type, final int index) {
         final var parent = join(".", path.subList(0, index));
-        return "the source '" + join(".", path) + "' continues after '" + parent + "', which is a " + type.text()
+        return SOURCE + join(".", path) + "' continues after '" + parent + "', which is a " + type.text()
                 + ". A path cannot go into a sequence. Read '" + parent
                 + "', and add a method that converts one element";
     }
@@ -71,7 +72,7 @@ public class SourcePathCheck {
     String unknown(final List<String> path, final TypeUse parent, final int index, final ResolveCtx ctx) {
         final var names = reads.properties(parent, ctx);
         final var prefix = join(".", path.subList(0, index)) + ".";
-        return "the source '" + join(".", path) + "' does not exist. "
+        return SOURCE + join(".", path) + "' does not exist. "
                 + suggestions.properties(ctx.simpleName(parent.getType()), names)
                 + suggestions.proposal(prefix, path.get(index), names);
     }
@@ -80,7 +81,7 @@ public class SourcePathCheck {
     @VisibleForTesting
     String unknownRoot(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
         final var names = inputs.getAll().stream().map(Input::getName).collect(toUnmodifiableList());
-        final var text = "the source '" + join(".", path) + "' does not exist. A source starts with a parameter"
+        final var text = SOURCE + join(".", path) + "' does not exist. A source starts with a parameter"
                 + (names.isEmpty() ? ", and the method has none." : ": " + join(", ", names) + ".");
         return text
                 + owner(path.get(0), inputs, ctx)

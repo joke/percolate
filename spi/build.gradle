@@ -39,6 +39,9 @@ dependencies {
     testImplementation 'org.jspecify:jspecify'
     testImplementation testFixtures(project(':spi'))
 
+    testCompileOnly platform(project(':dependencies'))
+    testCompileOnly 'org.jetbrains:annotations'
+
     testAnnotationProcessor platform(project(':dependencies'))
     testAnnotationProcessor 'io.github.joke.jspecify:processor'
     testAnnotationProcessor project(':percolate')

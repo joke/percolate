@@ -160,7 +160,7 @@ class EnumConversionSpec extends Specification {
         then:
         1 * ctx.isEnum(sourceType) >> true
         1 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> [refusal]
-        1 * spied.answers(source, targetType, [], ctx)
+        1 * spied._
         0 * _
 
         expect:
@@ -183,7 +183,7 @@ class EnumConversionSpec extends Specification {
         2 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> []
         2 * spied.refusalOf(sourceType, ctx, targetType, []) >>> [Optional.of(refusal), Optional.empty()]
         1 * spied.conversion(source, targetType, [], ctx) >> rule
-        2 * spied.answers(source, targetType, [], ctx)
+        2 * spied._
         0 * _
 
         expect:
@@ -231,6 +231,47 @@ class EnumConversionSpec extends Specification {
                 '@MapEnum declares the source constant NEW two times. Remove one of them',
                 '@MapEnum names GONE, and Kind has no such constant. It has NEW, OPEN',
         ]
+    }
+
+    def 'an override without any fault gives no refusal'() {
+        def seen = [] as Set
+
+        when:
+        def refusals = enumConversion.wrongOverride(
+                enumOverride('NEW', 'CREATED'), 'Kind', 'Status', ['NEW'], ['CREATED'], seen)
+
+        then:
+        0 * _
+
+        expect:
+        refusals == []
+        seen == ['NEW'] as Set
+    }
+
+    def 'a source that is not an enum has no answer at all'() {
+        TypeMirror sourceType = Mock()
+
+        when:
+        def answers = enumConversion.answers(TypeUse.nonNull(sourceType), targetType, [], ctx)
+
+        then:
+        1 * ctx.isEnum(sourceType) >> false
+        0 * _
+
+        expect:
+        answers.toList() == []
+    }
+
+    def 'a wrong override is refused at the place of its declaration'() {
+        when:
+        def refusals = enumConversion.wrongOverride(
+                enumOverride('GONE', 'NOPE'), 'Kind', 'Status', ['NEW'], ['CREATED'], ['GONE'] as Set)
+
+        then:
+        0 * _
+
+        expect:
+        refusals*.subject == [Subjects.none()] * 3
     }
 
     // ---- resolveStyle -----------------------------------------------------------------------------------------

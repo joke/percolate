@@ -97,8 +97,8 @@ class GoalSearch {
         final var supplied = List.copyOf(goal.getBinding().declaredMembers());
         final var assembly = shapes.of(goal.target(), ctx).stream()
                 .filter(form -> form.getShape().getRefusal().isEmpty())
-                .map(form -> new Structure.Offer(
-                        form.getStrategy(), form.getShape().getAssembly().apply(supplied)));
+                .map(form ->
+                        new Structure.Offer(form.getStrategy(), form.getShape().rule(supplied)));
         return concat(others, assembly).collect(toUnmodifiableList());
     }
 

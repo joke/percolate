@@ -8,6 +8,7 @@ import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
+import java.util.stream.Stream
 
 /**
  * Exercises the {@link Accessor} archetype base through a tiny authored subclass. The base answers the question how one
@@ -130,6 +131,37 @@ class AccessorSpec extends Specification {
 
         expect:
         rendered == 'java.util.Optional.ofNullable(x.getParent()).map(parent_ -> parent_.known()).orElse(null)\n'
+    }
+
+    def 'by default a member gives no segment'() {
+        when:
+        def segment = new TestAccessor(stringType).segment(parentElement, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        segment.empty
+    }
+
+    def 'the properties of a declared parent are the segments of its members'() {
+        Element first = Mock()
+        Element second = Mock()
+        TestAccessor accessor = Spy(constructorArgs: [stringType])
+
+        when:
+        def properties = accessor.properties(TypeUse.nonNull(stringType), ctx).toList()
+
+        then:
+        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
+        1 * ctx.membersOf(parentElement) >> Stream.of(first, second)
+        1 * accessor.segment(first, ctx) >> Optional.of('first')
+        1 * accessor.segment(second, ctx) >> Optional.empty()
+        1 * accessor._
+        0 * _
+
+        expect:
+        properties == ['first']
     }
 
     /** Resolves only the segment {@code known}, producing an {@code outputType}-typed access rendered as {@code parent.known()}. */

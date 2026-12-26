@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
@@ -18,6 +19,7 @@ import static io.github.joke.percolate.spi.Weights.STEP_METHOD;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.asNoArgMethod;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
+import static java.util.regex.Pattern.compile;
 import static javax.lang.model.type.TypeKind.VOID;
 
 // Reads one segment of a source path with a method without parameters that has the name of the segment, such as
@@ -28,7 +30,10 @@ import static javax.lang.model.type.TypeKind.VOID;
 @NoArgsConstructor
 public final class MethodPathResolver extends Accessor {
 
-    private static final Pattern GETTER = Pattern.compile("(get|is)\\p{Lu}.*");
+    private static final Pattern GETTER = compile("(get|is)\\p{Lu}.*");
+
+    // A class can declare these again, but an author does not look for them in a list of properties.
+    private static final Set<String> OBJECT_METHODS = Set.of("clone", "hashCode", "toString");
 
     @Override
     @VisibleForTesting
@@ -47,7 +52,8 @@ public final class MethodPathResolver extends Accessor {
                 .filter(method ->
                         !ctx.isStatic(method) && method.getReturnType().getKind() != VOID)
                 .map(method -> method.getSimpleName().toString())
-                .filter(name -> !GETTER.matcher(name).matches());
+                .filter(name ->
+                        !OBJECT_METHODS.contains(name) && !GETTER.matcher(name).matches());
     }
 
     @VisibleForTesting

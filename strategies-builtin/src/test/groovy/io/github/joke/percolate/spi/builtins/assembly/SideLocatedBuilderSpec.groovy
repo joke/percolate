@@ -1,12 +1,7 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.builtins.test.Goals
-import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -186,10 +181,6 @@ class SideLocatedBuilderSpec extends Specification {
 
         expect:
         call == 'new com.example.MyClassBuilder()'
-    }
-
-    private static IncomingValues byName(final Map<String, CodeBlock> slots) {
-        [byName: { String slot -> slots[slot] }] as IncomingValues
     }
 
     private static Name nameOf(final String value) {

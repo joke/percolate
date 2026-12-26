@@ -106,17 +106,30 @@ public final class EnumConversion implements ExpansionStrategy {
         final var targetConstants = enumConstantNames(ctx, target);
         final var seen = new HashSet<String>();
         final var refusals = new ArrayList<Answer>();
-        overrides.forEach(override -> {
-            final var from = override.member(SOURCE_PART).orElseThrow();
-            final var to = override.member(TARGET_PART).orElseThrow();
-            unknown(override, from, ctx.simpleName(source), sourceConstants).ifPresent(refusals::add);
-            unknown(override, to, ctx.simpleName(target), targetConstants).ifPresent(refusals::add);
-            if (!seen.add(from)) {
-                refusals.add(Refusal.of(
-                        override.getSubject(),
-                        "@MapEnum declares the source constant " + from + " two times. Remove one of them"));
-            }
-        });
+        overrides.forEach(override -> refusals.addAll(wrongOverride(
+                override, ctx.simpleName(source), ctx.simpleName(target), sourceConstants, targetConstants, seen)));
+        return refusals;
+    }
+
+    // What is wrong with one @MapEnum: a constant that does not exist, or a source constant that is declared before.
+    @VisibleForTesting
+    List<Answer> wrongOverride(
+            final DirectiveInput override,
+            final String source,
+            final String target,
+            final List<String> sourceConstants,
+            final List<String> targetConstants,
+            final Set<String> seen) {
+        final var from = override.member(SOURCE_PART).orElseThrow();
+        final var to = override.member(TARGET_PART).orElseThrow();
+        final var refusals = new ArrayList<Answer>();
+        unknown(override, from, source, sourceConstants).ifPresent(refusals::add);
+        unknown(override, to, target, targetConstants).ifPresent(refusals::add);
+        if (!seen.add(from)) {
+            refusals.add(Refusal.of(
+                    override.getSubject(),
+                    "@MapEnum declares the source constant " + from + " two times. Remove one of them"));
+        }
         return refusals;
     }
 

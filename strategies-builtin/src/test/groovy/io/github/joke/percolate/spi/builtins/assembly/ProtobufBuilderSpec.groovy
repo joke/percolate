@@ -1,13 +1,7 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Weights
-import io.github.joke.percolate.spi.builtins.test.Goals
-import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -16,7 +10,6 @@ import javax.lang.model.element.ElementVisitor
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
@@ -51,12 +44,12 @@ class ProtobufBuilderSpec extends Specification {
         protobufBuilder.property(method) == Optional.ofNullable(property)
 
         where:
-        method            || property
-        'setName'          || 'name'
-        'setURL'           || 'URL'
-        'name'            || null
-        'set'              || null
-        'settle'           || null
+        method            | property
+        'setName'          | 'name'
+        'setURL'           | 'URL'
+        'name'            | null
+        'set'              | null
+        'settle'           | null
     }
 
     def 'a builder follows the convention if one method has the prefix: #methods'() {
@@ -64,10 +57,10 @@ class ProtobufBuilderSpec extends Specification {
         protobufBuilder.follows(methods) == follows
 
         where:
-        methods               || follows
-        []                    || false
-        ['name']              || false
-        ['name', 'setAge']     || true
+        methods               | follows
+        []                    | false
+        ['name']              | false
+        ['name', 'setAge']     | true
     }
 
     def 'labelHead reads as the target followed by newBuilder'() {
@@ -135,10 +128,6 @@ class ProtobufBuilderSpec extends Specification {
 
         expect:
         builder.empty
-    }
-
-    private static IncomingValues byName(final Map<String, CodeBlock> slots) {
-        [byName: { String slot -> slots[slot] }] as IncomingValues
     }
 
     private static Name nameOf(final String value) {

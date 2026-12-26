@@ -199,6 +199,28 @@ class FieldPathResolverSpec extends Specification {
         rendered.contains('p.value')
     }
 
+    def 'a field that can be read is listed by its name, private: #hidden'() {
+        VariableElement field = Mock()
+
+        when:
+        def segment = fieldPathResolver.segment(field, ctx)
+
+        then:
+        1 * ctx.isField(field) >> true
+        1 * ctx.isPrivate(field) >> hidden
+        statics * ctx.isStatic(field) >> false
+        names * field.simpleName >> nameOf('value')
+        0 * _
+
+        expect:
+        segment == listed
+
+        where:
+        hidden | statics | names | listed
+        false  | 1       | 1     | Optional.of('value')
+        true   | 0       | 0     | Optional.empty()
+    }
+
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }

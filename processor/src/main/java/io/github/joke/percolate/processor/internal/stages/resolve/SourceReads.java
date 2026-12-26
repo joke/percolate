@@ -20,6 +20,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // What a segment of a source path gives. A path continues after a value that can be absent: an Optional is read as its
 // value or null, and the next segment treats that as each other value that can be null.
@@ -42,7 +43,7 @@ public class SourceReads {
         return strategies.stream()
                 .flatMap(strategy -> strategy.properties(type, ctx))
                 .distinct()
-                .collect(java.util.stream.Collectors.toUnmodifiableList());
+                .collect(toUnmodifiableList());
     }
 
     public boolean isSequence(final TypeUse type, final ResolveCtx ctx) {
@@ -73,19 +74,22 @@ public class SourceReads {
     @VisibleForTesting
     Read after(final Present present, final Read read) {
         final var codegen = read.getCodegen();
-        final OperationCodegen unwrapped = inputs -> {
-            final var container = inputs.single();
-            final var value = present.isNullableContainer()
-                    ? CodeBlock.of(
-                            "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)",
-                            Optional.class,
-                            container,
-                            "present",
-                            present.getRead().apply(CodeBlock.of("present")))
-                    : present.getRead().apply(container);
-            return codegen.render(new SingleValue(value, inputs));
-        };
+        final OperationCodegen unwrapped =
+                inputs -> codegen.render(new SingleValue(value(present, inputs.single()), inputs));
         return new Read(read.getLabel(), read.getWeight(), unwrapped, read.getResult());
+    }
+
+    // The value of the container, or null if there is no container or no value in it.
+    @VisibleForTesting
+    CodeBlock value(final Present present, final CodeBlock container) {
+        return present.isNullableContainer()
+                ? CodeBlock.of(
+                        "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)",
+                        Optional.class,
+                        container,
+                        "present",
+                        present.getRead().apply(CodeBlock.of("present")))
+                : present.getRead().apply(container);
     }
 
     // A read with the strategy that gives it.

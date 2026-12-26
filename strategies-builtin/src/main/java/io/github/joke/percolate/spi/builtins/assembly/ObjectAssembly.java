@@ -11,18 +11,22 @@ import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
 import java.util.List;
 import java.util.Map;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
-import lombok.Value;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.MemberRequest.method;
+import static io.github.joke.percolate.spi.Premise.member;
 import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.builtins.assembly.Setters.propertyOf;
 import static java.lang.String.join;
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -35,39 +39,41 @@ import static java.util.stream.Stream.concat;
 //
 // It is one n-ary rule with one member premise for each property: a partial plan then costs more than any total one, so
 // no cheaper route can leave a property out.
-@Value
+@RequiredArgsConstructor
 class ObjectAssembly {
 
     private static final String DEDUP_PREFIX = "setter:";
     private static final String NAME_HINT_PREFIX = "assemble";
     private static final String RESULT_BASE = "result";
 
-    TypeMirror type;
-    TypeElement element;
+    private final TypeUse target;
+    private final TypeElement element;
 
     // The parameters of the constructor, in their order.
-    List<Property> parameters;
+    private final List<Property> parameters;
 
-    Map<String, ExecutableElement> setters;
-    ResolveCtx ctx;
+    private final Map<String, ExecutableElement> setters;
+    private final ResolveCtx ctx;
 
     // The properties: each parameter is required, and each setter for a different name is optional.
+    @VisibleForTesting
     List<Property> properties() {
         final var names = parameters.stream().map(Property::getName).collect(toUnmodifiableList());
         final var others = setters.entrySet().stream()
                 .filter(setter -> names.stream().noneMatch(name -> name.equalsIgnoreCase(setter.getKey())))
-                .map(setter -> Setters.propertyOf(setter.getKey(), setter.getValue(), ctx));
+                .map(setter -> propertyOf(setter.getKey(), setter.getValue(), ctx));
         return concat(parameters.stream(), others).collect(toUnmodifiableList());
     }
 
     // The rule for the supplied properties: the arguments of the constructor, then the setters in the given order.
+    @VisibleForTesting
     Rule rule(final List<String> supplied) {
         final var set = supplied.stream()
                 .filter(name -> parameters.stream()
                         .noneMatch(parameter -> parameter.getName().equals(name)))
                 .collect(toUnmodifiableList());
         final var premises = concat(
-                        parameters.stream().map(parameter -> Premise.member(parameter.getName(), parameter.getType())),
+                        parameters.stream().map(parameter -> member(parameter.getName(), parameter.getType())),
                         set.stream().map(this::setterPremise))
                 .collect(toUnmodifiableList());
         final var names = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
@@ -81,13 +87,12 @@ class ObjectAssembly {
 
     @VisibleForTesting
     Premise setterPremise(final String name) {
-        return Premise.member(
-                name, Setters.propertyOf(name, setterOf(name), ctx).getType());
+        return member(name, propertyOf(name, setterOf(name), ctx).getType());
     }
 
     @VisibleForTesting
     ExecutableElement setterOf(final String name) {
-        return java.util.Objects.requireNonNull(setters.get(name));
+        return requireNonNull(setters.get(name));
     }
 
     @VisibleForTesting
@@ -108,7 +113,6 @@ class ObjectAssembly {
 
     // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining.
     @VisibleForTesting
-    @SuppressWarnings("PMD.UseStaticImports")
     OperationCodegen construction(final List<String> arguments) {
         return inputs -> CodeBlock.of(
                 "new $T($L)",
@@ -136,7 +140,7 @@ class ObjectAssembly {
                 .map(premise -> allocator.newName(premise.getName()))
                 .collect(toUnmodifiableList());
         final var result = allocator.newName(RESULT_BASE);
-        final var returnType = TypeName.get(type);
+        final var returnType = TypeName.get(target.getType());
         final var declared = concat(
                         range(0, parameters.size())
                                 .mapToObj(index -> TypeName.get(
@@ -148,18 +152,18 @@ class ObjectAssembly {
         final var arguments = range(0, names.size())
                 .mapToObj(index -> new MemberRequest.Parameter(declared.get(index), names.get(index)))
                 .collect(toUnmodifiableList());
-        return MemberRequest.method(
+        return method(
                 NAME_HINT_PREFIX + element.getSimpleName(),
                 returnType,
                 arguments,
                 body(returnType, result, names, set),
-                DEDUP_PREFIX + type + ":"
+                DEDUP_PREFIX + target.getType() + ":"
                         + join(",", premises.stream().map(Premise::getName).collect(toUnmodifiableList())));
     }
 
     @VisibleForTesting
     CodeBlock body(final TypeName returnType, final String result, final List<String> names, final List<String> set) {
-        final var constructorArguments = String.join(", ", names.subList(0, parameters.size()));
+        final var constructorArguments = join(", ", names.subList(0, parameters.size()));
         final var body = CodeBlock.builder()
                 .addStatement("$T $N = new $T($L)", returnType, result, returnType, constructorArguments);
         range(0, set.size())

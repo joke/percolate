@@ -135,13 +135,25 @@ public class TargetCheck {
         }
         match(name, properties)
                 .ifPresentOrElse(
-                        property -> {
-                            if (members.putIfAbsent(property.getName(), check(scope, member, property.getType(), below))
-                                    != null) {
-                                scope.report(below, "duplicate target '" + dotted(path, property.getName()) + "'");
-                            }
-                        },
+                        property ->
+                                add(scope, members, property, check(scope, member, property.getType(), below), path),
                         () -> scope.report(below, unknown(name, properties, type, path)));
+    }
+
+    // Two names that stand for one property are one target.
+    @VisibleForTesting
+    void add(
+            final Scope scope,
+            final Map<String, Binding> members,
+            final Property property,
+            final Binding member,
+            final List<String> path) {
+        if (members.putIfAbsent(property.getName(), member) != null) {
+            final var full = dotted(path, property.getName());
+            scope.report(
+                    concat(path.stream(), Stream.of(property.getName())).collect(toUnmodifiableList()),
+                    "duplicate target '" + full + "'");
+        }
     }
 
     // The property with the name, or else the one whose name differs only in the case of the first letter.
@@ -193,7 +205,7 @@ public class TargetCheck {
         if (supplied.contains(property.getName())) {
             return Optional.of("@Unset names '" + full + "', which has a @Map too. Remove one of them");
         }
-        return property.isRequired()
+        return property.isMandatory()
                 ? Optional.of("@Unset names '" + full + "', and " + type + " cannot be created without it. Add"
                         + " @Map(target = \"" + full + "\", ...) and remove it from @Unset")
                 : Optional.empty();
@@ -234,17 +246,23 @@ public class TargetCheck {
         final var names =
                 missing.stream().map(full).map(name -> "'" + name + "'").collect(joining(", "));
         final var optional = missing.stream()
-                .filter(not(Property::isRequired))
+                .filter(not(Property::isMandatory))
                 .map(full)
                 .map(name -> "\"" + name + "\"")
                 .collect(toUnmodifiableList());
         final var add = "nothing sets " + names + " of " + type + ". Add @Map(target = \"" + full.apply(missing.get(0))
                 + "\", ...)" + (missing.size() > 1 ? " and one for each other name" : "");
-        if (optional.isEmpty()) {
-            return add;
+        return add + unsetProposal(optional);
+    }
+
+    // The second way for the properties that can be left out, each name with its quotes.
+    @VisibleForTesting
+    String unsetProposal(final List<String> names) {
+        if (names.isEmpty()) {
+            return "";
         }
-        final var list = optional.size() == 1 ? optional.get(0) : "{" + join(", ", optional) + "}";
-        return add + ", or keep the default of the class with @Unset(" + list + ")";
+        final var list = names.stream().skip(1).findAny().isEmpty() ? names.get(0) : "{" + join(", ", names) + "}";
+        return ", or keep the default of the class with @Unset(" + list + ")";
     }
 
     @VisibleForTesting
@@ -261,6 +279,7 @@ public class TargetCheck {
         List<NameError> errors;
 
         // The error stands at the first declaration at or below path, else at the method.
+        @VisibleForTesting
         void report(final List<String> path, final String message) {
             errors.add(new NameError(subjectOf(join(".", path)), message));
         }
@@ -269,8 +288,7 @@ public class TargetCheck {
         Subject subjectOf(final String path) {
             return Optional.ofNullable(subjects.get(path))
                     .or(() -> subjects.entrySet().stream()
-                            .filter(entry ->
-                                    path.isEmpty() ? false : entry.getKey().startsWith(path + "."))
+                            .filter(entry -> !path.isEmpty() && entry.getKey().startsWith(path + "."))
                             .map(Map.Entry::getValue)
                             .findFirst())
                     .orElse(method);

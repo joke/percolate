@@ -31,13 +31,72 @@ class BuilderAssemblySpec extends Specification {
     TypeMirror targetType = Mock()
     FluentBuilder builder = Spy()
 
+    def 'by default a method of a builder is the property of its own name'() {
+        when:
+        def property = builder.property('name')
+
+        then:
+        1 * builder._
+        0 * _
+
+        expect:
+        property == Optional.of('name')
+    }
+
+    def 'a method that returns a different type is not a setter'() {
+        ExecutableElement method = Mock()
+        TypeMirror result = Mock()
+        TypeMirror erased = Mock()
+        TypeMirror builderType = Mock()
+        TypeMirror builderErased = Mock()
+
+        when:
+        def returns = builder.returnsBuilder(method, builderElement, ctx)
+
+        then:
+        1 * method.returnType >> result
+        1 * builderElement.asType() >> builderType
+        1 * ctx.erasure(result) >> erased
+        1 * ctx.erasure(builderType) >> builderErased
+        1 * ctx.isAssignable(erased, builderErased) >> false
+        1 * builder._
+        0 * _
+
+        expect:
+        !returns
+    }
+
+    def 'the setter of a supplied name is the method of that name'() {
+        ExecutableElement setter = method('setName')
+
+        when:
+        def found = builder.setterOf([name: setter], 'name')
+
+        then:
+        1 * builder._
+        0 * _
+
+        expect:
+        found.is(setter)
+    }
+
+    def 'a supplied name without a method is a defect'() {
+        when:
+        builder.setterOf([:], 'missing')
+
+        then:
+        thrown(NullPointerException)
+        1 * builder._
+        0 * _
+    }
+
     def 'a type that is not declared has no shape'() {
         when:
         def shapes = builder.shapes(TypeUse.nonNull(targetType), ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.empty()
-        1 * builder.shapes(TypeUse.nonNull(targetType), ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -53,7 +112,7 @@ class BuilderAssemblySpec extends Specification {
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
         1 * builder.shapeOf(targetType, targetElement, ctx) >> Optional.of(shape)
-        1 * builder.shapes(TypeUse.nonNull(targetType), ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -72,7 +131,7 @@ class BuilderAssemblySpec extends Specification {
         1 * builder.hasBuild(builderElement, targetType, ctx) >> true
         1 * builder.setters(builderElement, ctx) >> [setter]
         1 * builder.shapeWith(targetElement, builderElement, [setter], ctx) >> Optional.of(shape)
-        1 * builder.shapeOf(targetType, targetElement, ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -86,7 +145,7 @@ class BuilderAssemblySpec extends Specification {
         then:
         1 * builder.builderFor(targetElement, ctx) >> Optional.of(builderElement)
         1 * builder.hasBuild(builderElement, targetType, ctx) >> false
-        1 * builder.shapeOf(targetType, targetElement, ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -95,15 +154,13 @@ class BuilderAssemblySpec extends Specification {
 
     def 'each method of the builder is one optional property, and the assembly is the rule for the supplied ones'() {
         VariableElement parameter = Mock()
-        ExecutableElement setter = Stub(ExecutableElement) {
-            getSimpleName() >> nameOf('name')
-            getParameters() >> [parameter]
-        }
+        def setter = [getSimpleName: { nameOf('name') }, getParameters: { [parameter] }] as ExecutableElement
         TypeMirror type = Mock()
         def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, { CodeBlock.of('x') }, [])
 
         when:
         def shape = builder.shapeWith(targetElement, builderElement, [setter], ctx).get()
+        def built = shape.rule(['name'])
 
         then:
         1 * builder.follows(['name']) >> true
@@ -111,14 +168,8 @@ class BuilderAssemblySpec extends Specification {
         1 * builder.rank() >> 2
         1 * parameter.asType() >> type
         1 * ctx.typeUse(type, parameter) >> TypeUse.nonNull(type)
-        1 * builder.shapeWith(targetElement, builderElement, [setter], ctx)
-        0 * _
-
-        when:
-        def built = shape.assembly.apply(['name'])
-
-        then:
         1 * builder.rule(targetElement, builderElement, [name: setter], ['name'], ctx) >> rule
+        1 * builder._
         0 * _
 
         expect:
@@ -136,7 +187,7 @@ class BuilderAssemblySpec extends Specification {
 
         then:
         1 * builder.follows(['withName']) >> false
-        1 * builder.shapeWith(targetElement, builderElement, [setter], ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -164,7 +215,7 @@ class BuilderAssemblySpec extends Specification {
         1 * other.parameters >> [Mock(VariableElement)]
         1 * builder.returnsBuilder(other, builderElement, ctx) >> false
         1 * ctx.isMethod(member) >> false
-        1 * builder.setters(builderElement, ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -183,7 +234,7 @@ class BuilderAssemblySpec extends Specification {
         1 * builder.property('first') >> Optional.of('name')
         1 * builder.property('second') >> Optional.of('name')
         1 * builder.property('none') >> Optional.empty()
-        1 * builder.byProperty([first, second, none])
+        1 * builder._
         0 * _
 
         expect:
@@ -201,11 +252,13 @@ class BuilderAssemblySpec extends Specification {
         def rule = builder.rule(targetElement, builderElement, [name: setName, age: setAge], ['age', 'name'], ctx)
 
         then:
+        1 * builder.setterOf([name: setName, age: setAge], 'age') >> setAge
+        1 * builder.setterOf([name: setName, age: setAge], 'name') >> setName
         1 * builder.premise('age', setAge, ctx) >> age
         1 * builder.premise('name', setName, ctx) >> name
         1 * builder.label(targetElement, builderElement, [age, name]) >> 'label'
         1 * builder.buildCodegen(targetElement, builderElement, ['setAge', 'setName'], ['age', 'name']) >> codegen
-        1 * builder.rule(targetElement, builderElement, [name: setName, age: setAge], ['age', 'name'], ctx)
+        1 * builder._
         0 * _
 
         expect:
@@ -232,7 +285,7 @@ class BuilderAssemblySpec extends Specification {
         1 * number.toString() >> 'int'
         1 * number.kind
         1 * builder.labelHead(targetElement, builderElement) >> 'Person.builder'
-        1 * builder.label(targetElement, builderElement, _ as List)
+        1 * builder._
         0 * _
 
         expect:
@@ -251,8 +304,10 @@ class BuilderAssemblySpec extends Specification {
         1 * builder.entryCall(targetElement, builderElement) >> CodeBlock.of('open()')
         1 * inputs.byName('name') >> CodeBlock.of('n')
         1 * inputs.byName('age') >> CodeBlock.of('a')
-        1 * builder.renderChain(targetElement, builderElement, ['setName', 'setAge'], ['name', 'age'], inputs)
-        1 * builder.buildCodegen(targetElement, builderElement, ['setName', 'setAge'], ['name', 'age'])
+        1 * builder.renderChain(targetElement, builderElement, ['setName', 'setAge'], ['name', 'age'], inputs) >> {
+            callRealMethod()
+        }
+        1 * builder._
         0 * _
 
         expect:
@@ -264,14 +319,11 @@ class BuilderAssemblySpec extends Specification {
         new FluentBuilder().prefixed('with', 'withName') == Optional.of('name')
     }
 
-    private ExecutableElement method(final String name) {
-        def simpleName = nameOf(name)
-        Stub(ExecutableElement) {
-            getSimpleName() >> simpleName
-        }
-    }
-
     private static Name nameOf(final String value) {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
+    }
+
+    private ExecutableElement method(final String name) {
+        [getSimpleName: { nameOf(name) }] as ExecutableElement
     }
 }

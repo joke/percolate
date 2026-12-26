@@ -205,7 +205,7 @@ class GoalSearchSpec extends Specification {
         def other = offer(Rule.of(Rule.Kind.USE, 'use', 1, CODE))
         def assembly = Rule.of(Rule.Kind.BUILD, 'assembly', 1, CODE)
         def supplied = []
-        def shape = Shape.of(Shape.SETTERS, [], { supplied.addAll(it); assembly })
+        def shape = Shape.of(Shape.SETTERS, []) { supplied.addAll(it); assembly }
 
         when:
         def built = search.built(goal, [offer(Rule.of(Rule.Kind.BUILD, 'x', 1, CODE)), other])
