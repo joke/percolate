@@ -10,14 +10,17 @@ import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Visibility;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.lang.model.element.VariableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static java.lang.String.join;
+import static java.util.function.Predicate.not;
 
 // The one DirectiveSink implementation, collecting one mapper method's reader calls as plain data (design D7 of
 // change decouple-engine-from-strategy-semantics): every DirectiveReader on the processor path runs against the
@@ -69,6 +72,14 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @Override
     public void reject(final Subject subject, final String message) {
         rejections.add(error(subject, message).asPermanent());
+    }
+
+    // Whether a reader declared something about the result of the method, also if it was rejected. A scope input only
+    // names a parameter.
+    @VisibleForTesting
+    boolean declaresMapping() {
+        return Stream.of(binds, inputsByTarget.keySet(), methods.keySet(), unsets, branches, rejections)
+                .anyMatch(not(Collection::isEmpty));
     }
 
     @VisibleForTesting

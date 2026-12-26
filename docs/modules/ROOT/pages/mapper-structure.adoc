@@ -46,6 +46,12 @@ xref:ambient-parameters.adoc[`@Ambient`] parameters, **including `default` metho
 That is why a `default` method is skipped for generation yet still available as a conversion bridge.
 ====
 
+A mapping annotation such as `@Map`, `@MapEnum`, `@MapSubtype` or `@Unset` tells percolate how to generate a method. On a
+method with a body it would have no effect, so it is a compile error there. This applies to each `default`, concrete,
+`static` and `private` method of the mapper, and to the methods with a body that the mapper inherits. Remove the
+annotation, or declare the method without a body. `@Ambient` on a parameter stays allowed, because percolate reads it
+when it calls the method.
+
 == Example
 
 [source,java]

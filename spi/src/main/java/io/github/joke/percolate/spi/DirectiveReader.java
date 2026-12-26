@@ -10,6 +10,10 @@ import javax.lang.model.element.ExecutableElement;
  */
 public interface DirectiveReader {
 
-    /** Translates {@code method}'s annotations this reader owns into calls on {@code sink}. */
+    /**
+     * Translates {@code method}'s annotations this reader owns into calls on {@code sink}. The method can also be one
+     * with a body: percolate then reports each call but {@link DirectiveSink#scopeInput} as a declaration without an
+     * effect.
+     */
     void read(ExecutableElement method, DirectiveSink sink);
 }

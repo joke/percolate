@@ -91,4 +91,28 @@ class DirectiveSinkImplSpec extends Specification {
         sink.inputsByTarget == [:]
         sink.methods.keySet() == [''] as Set
     }
+
+    def 'a sink with #declaration declares a mapping: #expected'() {
+        declare.call(sink)
+
+        expect:
+        sink.declaresMapping() == expected
+
+        where:
+        declaration      | declare                                                                          | expected
+        'nothing'        | { }                                                                              | false
+        'a binding'      | { it.bind(['a'], ['b'], Subjects.none()) }                                       | true
+        'an input'       | { it.input([], DirectiveInput.scalar('k', '1', Subjects.none())) }               | true
+        'a named method' | { it.using([], 'convert', Subjects.none()) }                                     | true
+        'an unset name'  | { it.unset(['a'], Subjects.none()) }                                             | true
+        'a branch'       | { it.branch(DirectiveInput.scalar('k', '1', Subjects.none())) }                  | true
+        'a rejection'    | { it.reject(Subjects.none(), 'malformed') }                                      | true
+    }
+
+    def 'a name for a parameter declares no mapping'() {
+        sink.scopeInput(Mock(VariableElement), 'locale', Visibility.INHERITED)
+
+        expect:
+        !sink.declaresMapping()
+    }
 }

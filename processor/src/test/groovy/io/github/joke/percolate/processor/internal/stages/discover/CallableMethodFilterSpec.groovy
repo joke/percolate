@@ -11,6 +11,7 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Types
 
+import static javax.lang.model.element.Modifier.ABSTRACT
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR
 import static javax.lang.model.element.ElementKind.FIELD
 import static javax.lang.model.element.ElementKind.METHOD
@@ -248,6 +249,20 @@ class CallableMethodFilterSpec extends Specification {
 
         expect:
         filter.unusable([descriptor, descriptor, used('helper', [PUBLIC], true, open)]) == [hidden]
+    }
+
+    def 'the implemented methods are the methods with a body, also if they cannot be called'() {
+        def open = signature(Mock(TypeMirror))
+        def hidden = signature(Mock(TypeMirror))
+        def descriptors = [
+                used('helper', [PUBLIC], true, open),
+                used('helper', [PRIVATE], true, hidden),
+                used('helper', [PUBLIC, ABSTRACT], true, signature(Mock(TypeMirror))),
+                candidate(METHOD, 1, true, Mock(TypeMirror), signature(Mock(TypeMirror))),
+                candidate(CONSTRUCTOR, 1, false, Mock(TypeMirror), signature(Mock(TypeMirror)))]
+
+        expect:
+        filter.implemented(descriptors) == [open, hidden]
     }
 
     private CandidateDescriptor candidate(
