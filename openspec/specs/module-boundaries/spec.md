@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the declared, build-enforced separation between percolate's modules, so the boundaries the dependency graph and conventions imply cannot silently erode. The `processor` engine partitions its packages into a public surface and an `internal` region. Every boundary rule — the inter-module layering, the rule that the engine↔strategy line is crossed only through `spi`, strategy myopia (no graph dependency), `*Stage` naming, the `javax.lang.model.util` confinement, and the rule that no code outside the engine reaches into `processor` internals — is authored once in the unpublished `architecture-tests` rule library and evaluated inside each consuming module against that module's own classes. Neither of the two earlier mechanisms survives: no module imports every sibling's classes off a union classpath, and no module wraps a `testFixtures`-published rule builder in a specification of its own. How that distribution works, and the two properties it depends on, are specified separately in the `architecture-rule-distribution` capability. Engine-contract tests live in `processor` against a `FakeStrategy`, not in a strategy module. ArchUnit was chosen over Jigsaw because the leaks are test-scope and build-config and the rules are convention-level, which JPMS cannot express on this annotation-processor + Groovy/Spock + compile-testing stack.
+Defines the declared, build-enforced separation between percolate's modules, so the boundaries the dependency graph and conventions imply cannot silently erode. The `processor` engine partitions its packages into a public surface and an `internal` region. Every boundary rule — the inter-module layering, the rule that the engine↔strategy line is crossed only through `spi`, strategy myopia (no graph dependency), `*Stage` naming, the `javax.lang.model.util` confinement, and the rule that no code outside the engine reaches into `processor` internals — is authored once in the unpublished `architecture-tests` rule library and evaluated inside each consuming module against that module's own classes. Neither of the two earlier mechanisms survives: no module imports every sibling's classes off a union classpath, and no module wraps a `testFixtures`-published rule builder in a specification of its own. How that distribution works, and the two properties it depends on, are specified separately in the `architecture-rule-distribution` capability. Engine-contract tests live in `processor`, not in a strategy module. ArchUnit was chosen over Jigsaw because the leaks are test-scope and build-config and the rules are convention-level, which JPMS cannot express on this annotation-processor + Groovy/Spock + compile-testing stack.
 
 Package acyclicity is deliberately **not** enforced. Its former rule sliced on the first package segment, producing one slice per module, so it never saw an intra-module cycle; and every cross-module pair it did see is already forbidden by the layering rules above together with the acyclic Gradle module graph.
 
@@ -137,11 +137,11 @@ dependency outside the enumerated boundary SHALL fail the build.
 
 ### Requirement: Engine-contract tests do not live in a strategy module
 
-An end-to-end test that asserts engine behaviour — expansion, graph self-seeding, demand-driven leaf minting, weaving, cost selection, or realisation diagnostics — SHALL NOT reside in a strategy module. Such a test SHALL live in `processor` and SHALL be driven by a `FakeStrategy` rather than by ServiceLoading the real builtins. In particular, `SelfSeedExpansionSpec` SHALL be relocated from `strategies-builtin` into `processor`, and any sibling spec that the engine-internals encapsulation rule now makes illegal in a strategy module SHALL move with it.
+An end-to-end test that asserts engine behaviour — expansion, graph self-seeding, demand-driven leaf minting, weaving, cost selection, or realisation diagnostics — SHALL NOT reside in a strategy module. Engine behaviour SHALL be tested in `processor`, at the seams of the engine and without a real strategy (see the `e2e-test-architecture` capability).
 
-#### Scenario: The self-seeding expansion spec is an engine test in the engine module
-- **WHEN** the test suites are located after this change
-- **THEN** `SelfSeedExpansionSpec` resides in `processor`, drives expansion through a `FakeStrategy`, and `strategies-builtin` no longer hosts any engine-only expansion spec
+#### Scenario: An engine-only expansion test is in the engine module
+- **WHEN** the test suites are located
+- **THEN** each engine-only expansion spec resides in `processor` and uses no real strategy, and `strategies-builtin` hosts none
 
 #### Scenario: A strategy module hosts only its own atom and output tests
 - **WHEN** the remaining end-to-end specs in `strategies-builtin` are inspected
