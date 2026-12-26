@@ -19,6 +19,14 @@ class MapperRunnerSpec extends Specification {
         new MapperRunner().run([mapper('List<C> map(List<A> a);'), A, C], 'map', TWO) == '[C1, C2]'
     }
 
+    def 'runs a default method of the mapper'() {
+        def mapper = '@Mapper public interface TheMapper { List<C> map(List<A> a); ' +
+                'default String size(List<A> a) { return "" + map(a).size(); } default C c(A a) { return new C(a.id); } }'
+
+        expect:
+        new MapperRunner().run([mapper, A, C], 'size', TWO) == '2'
+    }
+
     def 'a mapper that percolate rejects is refused'() {
         expect:
         new MapperRunner().run([mapper('C map(List<A> a);'), A, C], 'map', TWO) == MapperRunner.REFUSED
