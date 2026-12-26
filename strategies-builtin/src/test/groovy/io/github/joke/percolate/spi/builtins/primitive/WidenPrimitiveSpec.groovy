@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -55,6 +56,7 @@ class WidenPrimitiveSpec extends Specification {
 
         expect:
         specs.size() == 4
+        specs.every { it.kind == Rule.Kind.CONVERT }
         specs.every { it.weight == Weights.STEP }
         specs.every { it.premises.size() == 1 && it.premises[0].name == 'value' && it.premises[0].type.nullness == Nullability.NON_NULL }
         specs.every { it.premises.size() == 1 }

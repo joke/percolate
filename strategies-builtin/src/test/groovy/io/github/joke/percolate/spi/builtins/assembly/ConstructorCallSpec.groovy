@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -88,6 +89,7 @@ class ConstructorCallSpec extends Specification {
         specs.size() == 1
         def spec = specs[0]
         spec.codegen instanceof OperationCodegen
+        spec.kind == Rule.Kind.BUILD
         spec.weight == Weights.STEP
         spec.premises.size() == 2
         (spec.premises*.name as Set) == declared

@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -63,6 +64,7 @@ class LegacyTemporalFormatSpec extends Specification {
         specs.every { !it.partial }
 
         and: 'the first candidate renders a fresh SimpleDateFormat().format(...) inline, not a shared field'
+        specs.every { it.kind == Rule.Kind.CONVERT }
         specs.every { it.weight == Weights.STEP }
         specs.every { it.premises.size() == 1 }
         specs*.premises*.get(0)*.type*.type == [dateType, timestampType]

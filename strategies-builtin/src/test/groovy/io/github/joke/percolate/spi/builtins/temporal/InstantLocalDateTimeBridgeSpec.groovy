@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -52,6 +53,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         specs.size() == 1
         specs[0].premises[0].type.type.is(instantType)
         specs[0].consumed*.key == ['zone']
+        specs[0].kind == Rule.Kind.CONVERT
         specs[0].weight == Weights.STEP
         specs[0].label == "${instantType}${Labels.ARROW}${localDateTimeType}"
         rendered == 'i.atZone(java.time.ZoneId.of("Europe/Berlin")).toLocalDateTime()'

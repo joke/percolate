@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -43,6 +44,7 @@ class ConstantValueSpec extends Specification {
         def spec = offers[0]
         spec.premises.empty
         spec.codegen instanceof OperationCodegen
+        spec.kind == Rule.Kind.CONVERT
         spec.weight == Weights.STEP
     }
 

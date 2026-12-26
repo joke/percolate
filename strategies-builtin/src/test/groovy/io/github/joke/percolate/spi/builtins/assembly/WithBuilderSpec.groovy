@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -174,6 +175,7 @@ class WithBuilderSpec extends Specification {
         0 * _
 
         expect:
+        spec.kind == Rule.Kind.BUILD
         spec.premises*.name == ['name']
         rendered.contains('com.example.Person.builder()')
         rendered.contains('.withName(n)')

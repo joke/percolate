@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -139,6 +140,7 @@ class SetterAssemblySpec extends Specification {
             premises[0].type.type.is(nameType)
             premises[1].type.type.is(ageType)
             premises.every { it.type.nullness == Nullability.NON_NULL }
+            kind == Rule.Kind.BUILD
             label == 'new Person().setName, setAge'
         }
     }

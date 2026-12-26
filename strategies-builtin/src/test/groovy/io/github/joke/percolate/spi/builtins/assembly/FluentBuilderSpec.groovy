@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -142,6 +143,7 @@ class FluentBuilderSpec extends Specification {
             premises.size() == 2
             premises*.name == ['name', 'age']
             premises.every { it.kind == Premise.Kind.MEMBER }
+            kind == Rule.Kind.BUILD
             weight == Weights.EXPENSIVE
             label == 'Person.builder(String, String).build()'
         }

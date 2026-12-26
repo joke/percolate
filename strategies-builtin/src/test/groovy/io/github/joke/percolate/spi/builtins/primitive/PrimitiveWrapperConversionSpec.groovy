@@ -9,6 +9,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -55,6 +56,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         spec.premises.size() == 1
         spec.premises[0].type.type.is(intType)
         spec.premises[0].type.nullness == Nullability.NON_NULL
+        spec.kind == Rule.Kind.CONVERT
         spec.weight == Weights.STEP
     }
 
