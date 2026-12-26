@@ -18,6 +18,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Objects.requireNonNull;
@@ -54,14 +55,10 @@ final class MapperStep implements Step {
     private final HiddenAnnotationCheck hiddenAnnotationCheck;
     private final GraphDumpWriter graphDumpWriter;
 
-    // Retained by FQN, message text only — never an Element/javax.lang.model.type.TypeMirror, which go stale across
-    // rounds (design D14).
+    // Retained by FQN, text only — never an Element/javax.lang.model.type.TypeMirror, which go stale across rounds
+    // (design D14).
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
-    private final Map<String, List<String>> deferred = new HashMap<>();
-
-    // The debug files of each deferred mapper, which are written only if no later round replaces them.
-    @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
-    private final Map<String, Map<String, String>> deferredFiles = new HashMap<>();
+    private final Map<String, Deferred> deferred = new HashMap<>();
 
     // The classes that each mapper read and that the end of the round still has to check, by qualified name.
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
@@ -98,12 +95,11 @@ final class MapperStep implements Step {
                 .collect(toUnmodifiableList());
 
         if (!errors.isEmpty() && errors.stream().noneMatch(Diagnostic::isPermanent)) {
-            deferred.put(fqn, errors.stream().map(Diagnostic::getMessage).collect(toUnmodifiableList()));
-            deferredFiles.put(fqn, ctx.getDebugFiles());
+            final var messages = errors.stream().map(Diagnostic::getMessage).collect(toUnmodifiableList());
+            deferred.put(fqn, new Deferred(messages, ctx.getDebugFiles()));
             return true;
         }
         deferred.remove(fqn);
-        deferredFiles.remove(fqn);
         graphDumpWriter.write(mapperType, ctx.getDebugFiles()).forEach(ctx::report);
         diagnosticEmitter.flush(mapperType, ctx.getDiagnostics());
         return false;
@@ -141,16 +137,24 @@ final class MapperStep implements Step {
 
     // Re-resolves fqn and emits its recorded messages as errors; a name that no longer resolves is dropped.
     @VisibleForTesting
-    void flushDeferredFor(final String fqn, final List<String> messages) {
+    void flushDeferredFor(final String fqn, final Deferred outcome) {
         final var location = elements.getTypeElement(fqn);
         if (location == null) {
             return;
         }
-        final var stale = messages.stream()
+        final var stale = outcome.getMessages().stream()
                 .map(message -> Diagnostic.error(Subjects.none(), message))
                 .collect(toUnmodifiableList());
-        final var warnings = graphDumpWriter.write(location, requireNonNull(deferredFiles.remove(fqn)));
+        final var warnings = graphDumpWriter.write(location, outcome.getDebugFiles());
         diagnosticEmitter.flush(
                 location, concat(stale.stream(), warnings.stream()).collect(toUnmodifiableList()));
+    }
+
+    // What a deferred mapper keeps for the end of processing: the error messages, and the debug files, which are
+    // written only if no later round replaces them.
+    @Value
+    static class Deferred {
+        List<String> messages;
+        Map<String, String> debugFiles;
     }
 }
