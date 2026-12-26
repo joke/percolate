@@ -20,5 +20,5 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. Full verification
 
-- [ ] 4.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 4.2 Commit with `/commit-commands:commit`, signed off, as `fix!` with a `BREAKING CHANGE` footer.
+- [x] 4.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 4.2 Commit with `/commit-commands:commit`, signed off, as `fix!` with a `BREAKING CHANGE` footer.
