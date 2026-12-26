@@ -46,6 +46,9 @@ class AuthorDiagnosticsSpec extends Specification {
         'a missing parameter name'    | ['@Map(target = "name", source = "name") Item map(Person person);']                      | "map(test.Person): the source 'name' does not exist. A source starts with a parameter: person. Did you mean 'person.name'?"
         'a target and a part of it'   | ['@Map(target = "address", source = "person.address") @Map(target = "address.zip", source = "person.name") Home map(Person person);'] | "map(test.Person): the target 'address' and its part 'address.zip' are both declared. Remove one of them"
         'a path into a target list'   | ['@Map(target = "name", source = "person.name") java.util.List<Item> map(Person person);'] | "map(test.Person): the target 'name' is a property of one element of java.util.List<test.Item>, and a path cannot go into a sequence. Declare this @Map on a method that creates one element"
+        'a list from a list'          | ['@Map(target = "name", source = "persons.name") java.util.List<Item> map(java.util.List<Person> persons);'] | "map(java.util.List<test.Person>): the target 'name' is a property of one element of java.util.List<test.Item>, and a path cannot go into a sequence. Declare this @Map on a method that creates one element"
+        'a misspelled parameter'      | ['@Map(target = "name", source = "persn.name") Item map(Person person);']                | "map(test.Person): the source 'persn.name' does not exist. A source starts with a parameter: person. Did you mean 'person.name'?"
+        'a target that is no path'    | ['@Map(target = "name.", source = "person.name") Item map(Person person);']              | "map(test.Person): the target 'name.' is not a path. A path is names with a dot between them"
         'a path into a source list'   | ['@Map(target = "name", source = "person.homes.zip") Item map(Person person);']          | "map(test.Person): the source 'person.homes.zip' continues after 'person.homes', which is a java.util.List<test.Address>. A path cannot go into a sequence. Read 'person.homes', and add a method that converts one element"
         'an empty segment'            | ['@Map(target = "name", source = "person..name") Item map(Person person);']              | "map(test.Person): the source 'person..name' is not a path. A path is names with a dot between them"
         'a forgotten property'        | ['@Map(target = "name", source = "person.name") Bean map(Person person);']               | "map(test.Person): nothing sets 'version', 'note' of Bean. Add @Map(target = \"version\", ...) and one for each other name, or keep the default of the class with @Unset({\"version\", \"note\"})"
@@ -90,6 +93,37 @@ class AuthorDiagnosticsSpec extends Specification {
         found.size() == 2
         found.any { it.startsWith("first(test.Person): the source 'a.nmae' does not exist") }
         found.any { it.startsWith('second(test.Person): no conversion from int to test.Color') }
+    }
+
+    def 'an option without an effect does not hide the other errors'() {
+        when:
+        def found = errors([
+                '@Map(target = "name", source = "a.name", format = "x") Item first(Person a);',
+                '@Map(target = "color", source = "b.age") Paint second(Person b);',
+                '@MapEnum(source = "NOPE", target = "ONE") Other third(Kind kind);'])
+
+        then:
+        0 * _
+
+        expect:
+        found.size() == 3
+        found.any { it == "first(test.Person): 'format' has no effect on 'name'. Remove it" }
+        found.any { it.startsWith('second(test.Person): no conversion from int to test.Color') }
+        found.any { it.startsWith('third(test.Kind): @MapEnum names NOPE') }
+    }
+
+    def 'a rejected declaration does not hide a wrong name of the same method'() {
+        when:
+        def found = errors([
+                '@Map(target = "version") @Map(target = "nme", source = "person.name") Bean map(Person person);'])
+
+        then:
+        0 * _
+
+        expect:
+        found.size() == 2
+        found.any { it.contains("@Map must declare a 'source' or a 'constant'") }
+        found.any { it.startsWith("map(test.Person): the target 'nme' does not exist") }
     }
 
     private static List<String> errors(final List<String> methods) {

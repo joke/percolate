@@ -8,10 +8,13 @@ import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.String.join;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Stream.concat;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Resolves each segment of a declared source path against the properties of its type, before anything is converted.
@@ -85,8 +88,16 @@ public class SourcePathCheck {
                 + (names.isEmpty() ? ", and the method has none." : ": " + join(", ", names) + ".");
         return text
                 + owner(path.get(0), inputs, ctx)
-                        .map(owner -> " Did you mean '" + owner + "." + join(".", path) + "'?")
-                        .orElseGet(() -> suggestions.proposal("", path.get(0), names));
+                        .map(owner -> owner + "." + join(".", path))
+                        .or(() -> suggestions.similar(path.get(0), names).map(found -> renamedRoot(found, path)))
+                        .map(proposed -> " Did you mean '" + proposed + "'?")
+                        .orElse("");
+    }
+
+    // The path with a different first segment.
+    @VisibleForTesting
+    String renamedRoot(final String root, final List<String> path) {
+        return concat(Stream.of(root), path.stream().skip(1)).collect(joining("."));
     }
 
     // The name of the first parameter that has the property.

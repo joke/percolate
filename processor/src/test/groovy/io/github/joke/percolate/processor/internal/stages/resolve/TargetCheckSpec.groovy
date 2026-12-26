@@ -39,8 +39,8 @@ class TargetCheckSpec extends Specification {
         new Shapes.Form(null, shape)
     }
 
-    TargetCheck.Scope scope(final Map<String, Subject> subjects = [:]) {
-        new TargetCheck.Scope(ctx, subjects, method, errors)
+    TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
+        new TargetCheck.Scope(ctx, subjects, method, errors, rejected)
     }
 
     def 'a binding that declares no part is not checked'() {
@@ -92,9 +92,10 @@ class TargetCheckSpec extends Specification {
 
     def 'a path cannot go into a sequence'() {
         def parts = binding(members: [a: binding(bound: true)])
+        def target = scope()
 
         when:
-        def result = check.built(scope(), parts, type('List'), ['items'])
+        def result = check.built(target, parts, type('List'), ['items'])
 
         then:
         1 * reads.isSequence(type('List'), ctx) >> true
@@ -102,6 +103,7 @@ class TargetCheckSpec extends Specification {
 
         expect:
         result.is(parts)
+        target.sequences == ['items'] as Set
         errors*.message == ["the target 'items.a' is a property of one element of " + type('List').text()
                 + ', and a path cannot go into a sequence. Declare this @Map on a method that creates one element']
     }
@@ -225,6 +227,56 @@ class TargetCheckSpec extends Specification {
         check.nothingSets([optional('a'), required('b'), optional('c')], 'T', []) == (
                 "nothing sets 'a', 'b', 'c' of T. Add @Map(target = \"a\", ...) and one for each other name, or keep the"
                 + ' default of the class with @Unset({"a", "c"})')
+    }
+
+    def 'a target below a sequence belongs to an element'() {
+        def target = scope()
+        target.sequences.add(sequence)
+
+        expect:
+        target.isInSequence(path) == inside
+
+        where:
+        sequence | path            || inside
+        ''       | ['a']           || true
+        'items'  | ['items', 'a']  || true
+        'items'  | ['items']       || false
+        'items'  | ['itemsCount']  || false
+    }
+
+    def 'a rejected declaration is missing from the tree, so nothing is said about a missing supply'() {
+        def parts = binding(members: [name: binding(bound: true)])
+
+        when:
+        def result = check.properties(scope([:], true), parts, [optional('name'), optional('age')], 'T', [])
+
+        then:
+        0 * _
+
+        expect:
+        result.members.keySet() == ['name'] as Set
+        errors.empty
+    }
+
+    def 'an empty segment is no path'() {
+        def members = [:]
+
+        when:
+        check.member(scope(), members, '', binding(bound: true), [optional('name')], 'T', ['a'])
+
+        then:
+        0 * _
+
+        expect:
+        members == [:]
+        errors*.message == ["the target 'a.' is not a path. A path is names with a dot between them"]
+        check.unknown('', [optional('name')], 'T', [])
+                == "the target '' is not a path. A path is names with a dot between them"
+    }
+
+    def 'a type without a property has no list of properties'() {
+        expect:
+        check.unknown('x', [], 'String', ['name']) == "the target 'name.x' does not exist: String has no property 'x'."
     }
 
     def 'an error stands at the declaration at or below its path, else at the method'() {
