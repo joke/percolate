@@ -4,7 +4,8 @@
 The optional `reactor` module adds Project Reactor's `Flux` and `Mono` to the
 xref:collections.adoc[supported container kinds]. Percolate maps them like any other container —
 element-by-element through a mapper method — but composes the pipeline with Reactor operators so the mapping
-**stays reactive end to end**: no `Stream`, no `block()`, no eager collection.
+**stays reactive end to end**: no `Stream`, no `block()`, no eager collection. This is true for this module alone.
+The optional xref:reactor-blocking.adoc[reactive to blocking bridge] permits blocking calls.
 
 [source,java]
 ----
@@ -53,7 +54,7 @@ are converted on the `Flux`, so a conversion runs again for each subscriber:
 The `Flux` reads the collection or the array when it is subscribed, not when the mapper method is called, so a later
 change of the source is visible. A `Stream` can be read only one time. A `Flux` from a `Stream` thus permits only one
 subscription, and a second one fails with an `IllegalStateException`. The same is true for a sequence type of a
-third-party module that is not `Iterable`.
+third-party module that is not a `java.util.Collection`.
 
 == Values that can be absent
 

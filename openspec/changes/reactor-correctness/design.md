@@ -46,7 +46,8 @@ The plan was written before `conversion-goals`, `structure-by-type`, `binding-tr
 
 ## Decisions during the implementation
 
-- D2: the SPI gets `Sequence.read(sequence, type, ctx)`: a target sequence can read a source into its own intermediate type. `Flux` reads an array with `fromArray` and each `Iterable`, thus also each collection, with `fromIterable`. `SequenceMapping` stays the only strategy, and it knows no reactive type. A `Stream` and a third-party sequence that is not `Iterable` are opened with their own `open`, so their `Flux` permits one subscription. Alternative: `Flux.fromStream` with a supplier for them. Rejected: no built-in type needs it.
+- D2: the SPI gets `Sequence.read(sequence, type, ctx)`: a target sequence can read a source into its own intermediate type. `Flux` reads an array with `fromArray` and each `java.util.Collection` with `fromIterable`. `SequenceMapping` stays the only strategy, and it knows no reactive type. A `Stream` and a third-party sequence that is not a `Collection` are opened with their own `open`, so their `Flux` permits one subscription. Alternative: `Flux.fromStream` with a supplier for them. Rejected: no built-in type needs it.
+- D2, corrected in the verification: `Flux` read each `Iterable` at first. A third-party `Sequence` can be an `Iterable` of a different type than its elements, such as a table that iterates its rows. Its mapper compiled before this change and then gave invalid code. Only the sequence knows how its elements are read. For a `Collection`, the contract of the JDK states it.
 - D3: a presence inside a `Mono` is flattened into an `Optional` in `BlockingMono`, as `PresentValue` does it for an `Optional`. Before, `Mono<Optional<A>>` for `Optional<B>` was refused, against "each case applies without an exception".
 - A flattened presence value of a different presence type is adopted before the mapping. Before, `Optional<Mono<A>>` for `Mono<B>` gave code that did not compile. This also occurs without Reactor for a third-party presence type, so the correction is in `PresentValue`.
 - `MapperRunner` also runs a `default` method of the mapper, and it can be given its compiler. `PercolateCompiler.compileIsolated` runs the processor in a class loader of its own.
@@ -63,18 +64,32 @@ The plan was written before `conversion-goals`, `structure-by-type`, `binding-tr
 
 No matrix row has an outcome for today.
 
-## Open
+## Blocking with `reactor-blocking`
 
-A `Mono` target can block when the mapper method is called, with `reactor-blocking`. The `Mono` wraps a value, and only a blocking call gives that value. Known cases:
+Decision: keep the behaviour. The user opted in to blocking with this module, each pair below is refused without it, and the manual warns. The engine is not changed. A strategy is myopic: the rule that blocks cannot see that a `Mono` or `Flux` wraps its result.
 
-- `Flux<A>` for `Mono<Optional<List<B>>>`
-- `List<Flux<A>>` for `Mono<List<List<B>>>`
-- `List<Mono<A>>` for `Mono<List<@Nullable B>>`
-- `Optional<Mono<A>>` for `Mono<Optional<B>>`
+A direct pair never blocks when the mapper method is called, also not with the module and also not as a property: `Flux<A>` to `Flux<B>`, `Mono<A>` to `Mono<B>`, and `Flux<A>` to a `Mono` of a `List`, `Set` or array with elements that are not `@Nullable`.
 
-Without `reactor-blocking`, each of them is refused. A strategy is myopic: the rule that blocks cannot see that a `Mono` wraps its result. The plan does not contain this case, so it is not changed. The page of the module states it.
+A reactive target blocks when the mapper method is called if only a value that is made first gives it. Known cases:
 
-A `defaultValue` has no effect on a target that is a presence type, such as an `Optional` for an `Optional` or for a `Mono`, and no error. This is as before and applies to each presence type.
+| Source | Target |
+|---|---|
+| `Flux<A>` | `Mono<Optional<List<B>>>` |
+| `Flux<A>` | `Mono<List<@Nullable B>>`, also with the same element, because a `Flux` cannot contain `null` and `collectList` is thus not used |
+| `List<Flux<A>>` | `Mono<List<List<B>>>` |
+| `List<Mono<A>>` | `Mono<List<@Nullable B>>` |
+| `Optional<Mono<A>>` | `Mono<Optional<B>>` |
+| `Mono<A>`, `Mono<List<A>>` | `@Nullable Flux<B>` |
+
+A `@Nullable Flux<A>` for a `Mono<List<B>>` blocks while the `Mono` is subscribed, in the function of `map`.
+
+Each of these mappers gives the same code as before this change.
+
+## Known defects that this change does not touch
+
+- A `defaultValue` has no effect on a target that is a presence type, such as an `Optional` for an `Optional` or a `Mono` for a `Mono`, and no error. It belongs to `remaining-fixes`.
+- A copy of a container changes its static type, so that a mapping between containers that differ only in the nullness inside can give invalid code, such as `@Nullable List<List<@Nullable A>>` to `@Nullable List<@Nullable List<@Nullable A>>`.
+- A third-party presence type with an `Optional` as its content gives invalid code for a `Mono` target, because `Mono.justOrEmpty` takes the `Optional` as the value.
 
 ## Result
 

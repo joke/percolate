@@ -48,14 +48,15 @@ public final class FluxContainer implements Sequence, NonNullContent {
         return FLUX;
     }
 
-    // A collection and an array are read again for each subscriber. A Stream can be read only one time.
+    // A collection and an array are read again for each subscriber. Each other source opens itself: only it knows how
+    // its elements are read. The iterator of an Iterable that is no Collection can give something else.
     @Override
     public Optional<CodeBlock> read(final CodeBlock sequence, final TypeUse source, final ResolveCtx ctx) {
         if (ctx.isArray(source.getType())) {
             return Optional.of(CodeBlock.of("$T.fromArray($L)", TYPE, sequence));
         }
         return Optional.of(CodeBlock.of("$T.fromIterable($L)", TYPE, sequence))
-                .filter(code -> ctx.isAssignableToNamed(source.getType(), "java.lang.Iterable"));
+                .filter(code -> ctx.isCollection(source.getType()));
     }
 
     @Override
