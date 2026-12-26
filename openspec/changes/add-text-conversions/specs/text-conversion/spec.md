@@ -113,3 +113,19 @@ If more than one form is for the type of a mapping, and no other route exists, t
 #### Scenario: A method beside two forms
 - **WHEN** the same mapper has the method `Locale parse(String tag)`
 - **THEN** the mapper compiles and calls `parse`
+
+### Requirement: A method for the pair is not replaced
+
+If a method that percolate can call takes the source and returns the target type or its box, percolate SHALL NOT use a built-in conversion to a text, from a text, or of a number to `BigInteger` or `BigDecimal` for this pair, also if the method cannot be used because of the nullness. An abstract method of the mapper SHALL NOT count.
+
+#### Scenario: A nullable result
+- **WHEN** a `String` feeds a `Status` that is not `@Nullable`, and the mapper has `@Nullable Status parse(String s)`
+- **THEN** the compilation fails, and the error says that the result can be `null`
+
+#### Scenario: A generated method beside the conversion
+- **WHEN** the mapper has the abstract method `@Nullable String text(@Nullable Integer value)`, and an `Integer` feeds a `String`
+- **THEN** the mapper compiles
+
+#### Scenario: A private method
+- **WHEN** the mapper has only a `private` method for the pair
+- **THEN** percolate uses the built-in conversion

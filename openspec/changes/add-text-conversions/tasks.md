@@ -6,7 +6,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 1.1 Add `TextForm` with Javadoc for the contract of each answer (design D1). Verify with a unit spec that both directions are empty if the author does not write them.
 - [x] 1.2 Add `ResolveCtx.textForms()` and `textFormsOf(type)`, load the forms in `ProcessorModule`, and carry them through `CompileResolveCtx` and the fake contexts of the tests. Verify with unit specs for no form, one form and two forms.
-- [x] 1.3 Add `partial` to `Conversion.Step`, and keep the present constructor. Verify with a spec that a step is total by default, and that its rule is partial if the step says so.
+- [x] 1.3 Removed after the verification: `Conversion.Step` needs no `partial` (see design).
 - [x] 1.4 Add `Weights.LAST_RESORT` with Javadoc (design D5). Verify with a test of the engine that a chain of three methods and an unboxing wins over it.
 
 ## 2. The literals
@@ -30,6 +30,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 4.1 Add `BigNumberConversion` with the steps of design D7. Verify with matrix rows for each numeric type and its wrapper, for the `float` 0.1, NaN, and `BigDecimal` to `int`.
 - [x] 4.2 Verify with a unit spec or a dump test that an `int` for a `BigDecimal` goes through `long`, and that a `double` has the only partial step.
 
+## Corrections after the verification
+
+- [x] 4.3 Let `BigNumberConversion` offer its steps only for a source that is a number.
+- [x] 4.4 Let `TextConversion` and `BigNumberConversion` offer nothing beside a method of the author for the pair.
+- [x] 4.5 Let `WidenPrimitive` not widen a text in place of its own conversion.
+
 ## 5. Documentation
 
 - [x] 5.1 Write the page for the conversions of texts and numbers with compiled examples, and add it to the navigation below "Conversions". Verify that the example specs and the Antora build pass.
@@ -39,7 +45,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 6. Full verification
 
 - [x] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 6.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `LiteralCoercion` and for the defaults. Verify with `git log -1` that the sign-off exists.
+- [x] 6.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `LiteralCoercion` and for the defaults. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
