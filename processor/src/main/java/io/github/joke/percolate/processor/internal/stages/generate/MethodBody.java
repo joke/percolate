@@ -14,10 +14,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntFunction;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
 // result; a chain with one input stays inline, so a fluent pipeline is one expression.
@@ -106,15 +109,55 @@ final class MethodBody {
     // expression. For list.stream().map(i -> i) of a List<Integer>, it finds no List<Number>. A cast gives it.
     @VisibleForTesting
     CodeBlock result(final Expr result) {
-        final var type = typeOf(result);
-        final var isSubtype = result.getStep()
+        return typed(result, typeOf(result));
+    }
+
+    // value as an expression that has the declared type also where the compiler expects no type. The content of a
+    // wrapper needs the same: List.of(dog) in a lambda is a List<Dog>, and no List<Animal>.
+    @VisibleForTesting
+    CodeBlock typed(final Expr value, final TypeMirror declared) {
+        if (locals.isLocal(value)) {
+            return locals.reference(value);
+        }
+        final var expression = value.getStep()
+                .filter(step -> step.getRule().getKind() == WRAP)
+                .map(this::wrapped)
+                .orElseGet(() -> inline(value));
+        return isOtherType(actualType(value), declared)
+                ? CodeBlock.of("($T) $L", typeNames.render(declared), expression)
+                : expression;
+    }
+
+    // A wrapper with its content as its declared type.
+    @VisibleForTesting
+    CodeBlock wrapped(final Step step) {
+        return ((OperationCodegen) step.getRule().getCodegen())
+                .render(incoming(
+                        step,
+                        index -> typed(
+                                step.getOperands().get(index),
+                                premise(step, index).getType().getType())));
+    }
+
+    // The type that the compiler gives to the expression of value.
+    @VisibleForTesting
+    TypeMirror actualType(final Expr value) {
+        final var type = typeOf(value);
+        return value.getStep()
                 .flatMap(step -> step.getRule()
                         .getCall()
                         .map(call -> call.getMethod().getReturnType())
                         .or(() -> passedOn(step, type)))
-                .filter(actual -> !ctx.isPrimitive(actual) && !ctx.isSameType(actual, type))
-                .isPresent();
-        return isSubtype ? CodeBlock.of("($T) $L", typeNames.render(type), inline(result)) : inline(result);
+                .orElse(type);
+    }
+
+    // A primitive value is boxed to its own wrapper type without a cast.
+    @VisibleForTesting
+    boolean isOtherType(final TypeMirror actual, final TypeMirror declared) {
+        if (ctx.isSameType(actual, declared) || !(ctx.isDeclared(declared) || ctx.isArray(declared))) {
+            return false;
+        }
+        return !ctx.isPrimitive(actual) || !ctx.isSameType(ctx.boxed(actual), declared);
     }
 
     // The type of the source of a step that gives its one input unchanged, or a copy of it. An array is only used or
@@ -166,10 +209,15 @@ final class MethodBody {
 
     @VisibleForTesting
     IncomingValuesImpl incoming(final Step step) {
+        return incoming(step, index -> operand(step.getOperands().get(index)));
+    }
+
+    @VisibleForTesting
+    IncomingValuesImpl incoming(final Step step, final IntFunction<CodeBlock> arguments) {
         final var positional = new ArrayList<CodeBlock>();
         final var byName = new LinkedHashMap<String, CodeBlock>();
         for (var index = 0; index < step.getOperands().size(); index++) {
-            final var argument = operand(step.getOperands().get(index));
+            final var argument = arguments.apply(index);
             positional.add(argument);
             byName.put(premise(step, index).getName(), argument);
         }
