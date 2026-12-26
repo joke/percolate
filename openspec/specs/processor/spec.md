@@ -240,3 +240,11 @@ Pipeline ordering invariant: the single searching stage (`ExpandStage`) SHALL ap
 - **WHEN** `Pipeline.process(typeElement)` is invoked twice
 - **THEN** the context carrier observed by stages on the second invocation is not the same instance as the first
 - **AND** no per-mapper state from the first invocation leaks into the second
+
+### Requirement: The processor runs on each supported JDK
+
+All artifacts SHALL have the same Java version, and SHALL load on the oldest JDK for which percolate generates code. This is JDK 11.
+
+#### Scenario: JDK 11
+- **WHEN** a mapper with an enum conversion is compiled with JDK 11
+- **THEN** the mapper compiles, and the generated code uses a classic `switch`

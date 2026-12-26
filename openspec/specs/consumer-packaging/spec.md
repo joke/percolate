@@ -95,3 +95,11 @@ The project SHALL provide an in-build `percolate-smoke` module that exercises th
 
 - **WHEN** the smoke module's `annotationProcessor` classpath is resolved from `project(':percolate')`
 - **THEN** both the engine and the builtin strategies are present (the starter's aggregation), so builtin-backed generation is exercised without resolving any published coordinate
+
+### Requirement: The smoke module covers the reactive modules
+
+The smoke module SHALL also depend via `annotationProcessor` on `project(':reactor')` and `project(':reactor-blocking')`, compile one reactive `@Mapper` beside its first one, and run it, so that the two modules are proven to load from the processor path.
+
+#### Scenario: A reactive mapper in a consumer build
+- **WHEN** `./gradlew check` runs
+- **THEN** a mapper with a `Mono` and a `Flux` is generated and runs
