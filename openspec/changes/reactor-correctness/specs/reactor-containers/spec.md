@@ -4,10 +4,10 @@
 
 ### Requirement: A Flux from a collection can be subscribed again
 
-A `Flux` that percolate creates from a collection or an array SHALL give the same elements for each subscription.
+A `Flux` that percolate creates from a collection or an array SHALL give the same elements for each subscription. The elements SHALL be converted for each subscription, and nothing SHALL be subscribed when the mapper method builds the `Flux`.
 
 #### Scenario: Two subscriptions
-- **WHEN** a mapper maps a `List<A>` to a `Flux<C>`, and a caller subscribes two times
+- **WHEN** a mapper maps a `List<A>`, a `Set<A>` or an `A[]` to a `Flux<C>`, and a caller subscribes two times
 - **THEN** both subscribers get all elements
 
 #### Scenario: A stream
@@ -29,6 +29,18 @@ With `reactor-blocking`, percolate SHALL treat a `Mono<T>` that feeds a value as
 #### Scenario: A nullable target
 - **WHEN** the target is `@Nullable`
 - **THEN** an empty `Mono` gives `null`
+
+#### Scenario: An Optional in a Mono
+- **WHEN** a `Mono<Optional<A>>` feeds an `Optional<C>`
+- **THEN** an empty `Mono` and an empty `Optional` give an empty `Optional`
+
+### Requirement: An Optional of a Mono feeds a Mono
+
+The `reactor` module SHALL map an `Optional<Mono<A>>` to a `Mono<C>` without a blocking call, and the generated code SHALL compile.
+
+#### Scenario: A present Mono
+- **WHEN** an `Optional<Mono<A>>` feeds a `Mono<C>`
+- **THEN** the result gives the converted value, and it is empty if the `Optional` or the `Mono` is empty
 
 ### Requirement: The modules do not need Reactor on the processor path
 

@@ -187,7 +187,11 @@ never reads an annotation.
 
 If the content of a type can never be `null`, declare this with the service `NonNullContent`. The option
 `percolate.nullness.default` and the null marks then have no effect on its type arguments. Percolate declares
-`Optional`, `Mono` and `Flux` in this way. One class can be the container and the declaration:
+`Optional`, `Mono` and `Flux` in this way. One class can be the container and the declaration.
+
+A sequence normally gives its elements with its own `open`. A target can instead `read` the source itself into its
+intermediate type. `Flux` does this for a collection and an array, so that it can read them again for a second
+subscriber:
 
 [source,java]
 ----
