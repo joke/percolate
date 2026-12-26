@@ -164,7 +164,7 @@ abstract class FakeType implements TypeMirror {
         @Override
         String toString() {
             // Primitives render as their lowercase Java keyword (real javac's TypeMirror.toString() behaviour),
-            // not the raw TypeKind enum name — code such as LiteralCoercion's error text depends on this.
+            // not the raw TypeKind enum name — the text of an error depends on this.
             kind.primitive ? kind.toString().toLowerCase(Locale.ROOT) : kind.toString()
         }
     }

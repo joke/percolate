@@ -40,6 +40,16 @@ class ConversionSpec extends Specification {
         subject.asked.is(targetType)
     }
 
+    def 'two steps with the same parts are equal, and a step that can throw is a different one'() {
+        def step = new Conversion.Step(inputType, 'step', 1, codegen)
+
+        expect:
+        step == new Conversion.Step(inputType, 'step', 1, codegen, false)
+        step.hashCode() == new Conversion.Step(inputType, 'step', 1, codegen).hashCode()
+        step != new Conversion.Step(inputType, 'step', 1, codegen, true)
+        step.toString().contains('partial=false')
+    }
+
     def 'a step is total by default, and its rule is partial if the step says so'() {
         def total = new Conversion.Step(inputType, 'total', 1, codegen)
         def throwing = new Conversion.Step(otherType, 'throwing', 2, codegen, true)
