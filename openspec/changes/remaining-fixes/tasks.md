@@ -12,7 +12,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 2.1 Accept one method that two super-interfaces declare. Verify with a compile test for equal and for different return types.
 - [x] 2.2 Refuse generic methods, `void` methods and generic mappers with a reason. Verify with one compile test for each.
-- [ ] 2.3 Name the class of a nested mapper after its outer classes (design D3). Verify with two mappers `O1.In` and `O2.In`, also as used types.
+- [x] 2.3 Name the class of a nested mapper after its outer classes (design D3). Verify with two mappers `O1.In` and `O2.In`, also as used types.
 
 ## 3. Declarations and options
 

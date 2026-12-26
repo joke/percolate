@@ -1,5 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import javax.lang.model.element.Name
+import javax.lang.model.element.PackageElement
+import javax.lang.model.element.TypeElement
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -37,14 +40,46 @@ class MapperTypeDecisionsSpec extends Specification {
     }
 
     def 'the implementation of a mapper is named after it'() {
+        TypeElement mapper = Mock()
+        PackageElement enclosing = Mock()
+        Name name = Mock()
+
         when:
-        def actual = decisions.implementationName('OrderMapper')
+        def actual = decisions.implementationName(mapper)
 
         then:
+        1 * mapper.enclosingElement >> enclosing
+        1 * mapper.simpleName >> name
+        1 * name.toString() >> 'OrderMapper'
         0 * _
 
         expect:
         actual == 'OrderMapperImpl'
+    }
+
+    def 'the name of a nested mapper has the names of its outer types'() {
+        TypeElement mapper = Mock()
+        TypeElement outer = Mock()
+        PackageElement enclosing = Mock()
+        Name inner = Stub() {
+            toString() >> 'In'
+        }
+        Name container = Stub() {
+            toString() >> 'Outer'
+        }
+
+        when:
+        def actual = decisions.implementationName(mapper)
+
+        then:
+        1 * mapper.enclosingElement >> outer
+        1 * outer.enclosingElement >> enclosing
+        1 * mapper.simpleName >> inner
+        1 * outer.simpleName >> container
+        0 * _
+
+        expect:
+        actual == 'Outer_InImpl'
     }
 
     def 'parameterModifiers is FINAL when on, and no modifier at all when off'() {

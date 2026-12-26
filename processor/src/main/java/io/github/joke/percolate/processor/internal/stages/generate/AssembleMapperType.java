@@ -54,7 +54,7 @@ public final class AssembleMapperType {
     void assemble(final MapperContext ctx, final MethodBodies methodBodies, final ComponentModel model)
             throws IOException {
         final var mapperType = ctx.getMapperType();
-        final var simpleName = decisions.implementationName(mapperType.getSimpleName());
+        final var simpleName = decisions.implementationName(mapperType);
         final var usedTypes = ctx.getUsedTypes();
         final var packageName =
                 elements.getPackageOf(mapperType).getQualifiedName().toString();
@@ -136,8 +136,7 @@ public final class AssembleMapperType {
             return ClassName.get(type);
         }
         return ClassName.get(
-                elements.getPackageOf(type).getQualifiedName().toString(),
-                decisions.implementationName(type.getSimpleName()));
+                elements.getPackageOf(type).getQualifiedName().toString(), decisions.implementationName(type));
     }
 
     @VisibleForTesting

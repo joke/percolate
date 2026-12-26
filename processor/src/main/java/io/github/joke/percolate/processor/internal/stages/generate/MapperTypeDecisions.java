@@ -1,8 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.generate;
 
 import jakarta.inject.Inject;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -30,10 +32,19 @@ final class MapperTypeDecisions {
         return makeFinal ? new Modifier[] {FINAL} : new Modifier[] {};
     }
 
-    // The simple name of the class generated for the mapper with this simple name.
+    // The simple name of the class generated for the mapper. It is a top-level class, so the name of a nested mapper
+    // has the names of its outer types, and two nested mappers with one name do not collide.
     @VisibleForTesting
-    String implementationName(final CharSequence mapperSimpleName) {
-        return mapperSimpleName + "Impl";
+    String implementationName(final TypeElement mapper) {
+        return nestedName(mapper) + "Impl";
+    }
+
+    @VisibleForTesting
+    String nestedName(final Element type) {
+        final var outer = type.getEnclosingElement();
+        return outer instanceof TypeElement
+                ? nestedName(outer) + "_" + type.getSimpleName()
+                : type.getSimpleName().toString();
     }
 
     // An interface mapper is implementsed; any other kind (a class) is extendsed.
