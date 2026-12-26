@@ -6,7 +6,7 @@ and takes the first one that applies. If that case has no solution, the mapper d
 a later case, so a new helper method cannot change a mapping into one with a different meaning.
 
 The same type and an exact pair include the nullness at each depth. A _container_ is a _sequence_ (`List`, `Set`,
-`Collection`, an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A value can be _absent_ if it is
+an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A `Collection` or a `Map` is only copied. A value can be _absent_ if it is
 `@Nullable` or has a presence type.
 
 [cols="1,3,3"]

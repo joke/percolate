@@ -122,8 +122,8 @@ For `java.util.Date`/`java.sql.*` targets, `@Map(format = …)` instead construc
 The compiler checks each pattern and each zone. A pattern that the formatter does not accept, or an unknown zone in
 `@Map(zone = …)` or `percolate.time.zone`, is a compile error.
 
-`java.sql.Date` and `java.sql.Time` hold only a date and only a time. Percolate converts them to and from `LocalDate`
-and `LocalTime`, without a zone.
+`java.sql.Date` and `java.sql.Time` hold only a date and only a time. Percolate converts a `java.sql.Date` to a
+`LocalDate` and a `java.sql.Time` to a `LocalTime`, without a zone. For the other direction, write a method.
 
 A parse with a `format` is a normal conversion, so its cost decides. If the mapper has a method for the complete
 conversion, for example `LocalDate parse(String text)`, percolate calls the method. The compiler then reports that the
@@ -139,12 +139,11 @@ conversion, for example `LocalDate parse(String text)`, percolate calls the meth
 | `java.util.Date`, `java.sql.Timestamp`, `OffsetDateTime`, `ZonedDateTime`
 
 | Local (hub: `LocalDateTime`)
-| `LocalDate`
+| `LocalDate`, and from a `java.sql.Date` or a `java.sql.Time` to `LocalDate` or `LocalTime`
 |===
 
 Partial types — `LocalTime`, `Year`, `YearMonth`, `MonthDay`, and an epoch `long` — are deliberately outside
 the automatic roster (they don't carry enough information to compose losslessly through a hub). Map these
 with a xref:conversion-methods.adoc[conversion method] or
-xref:default-method-conversions.adoc[default method] instead. `java.sql.Date` is likewise outside the
-roster — it looks date-only but is a `java.util.Date` subtype with an unspecified time component, so
-percolate does not guess which family it belongs to.
+xref:default-method-conversions.adoc[default method] instead. A `java.sql.Date` and a `java.sql.Time` are subtypes
+of `java.util.Date`, but percolate does not treat them as an instant.

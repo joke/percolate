@@ -257,7 +257,7 @@ include::example$switches/nonnull-registered/LegacyMapperImpl.java[tag=map,inden
 == `percolate.nullness.default`
 
 A type without an annotation and without `@NullMarked` is non-null (`nonnull`, the default) or nullable
-(`nullable`). Upper and lower case are equal, and an unknown value is equal to `nonnull`. See
+(`nullable`). Upper and lower case are equal, and an unknown value is a compile error. See
 xref:defaults-and-nullness.adoc#_code_without_null_marking[Code without null marking] for the generated code of both
 values.
 
@@ -274,7 +274,7 @@ include::example$nullness/hidden/error.txt[]
 The value `ignore` switches the error off. A hidden `@Nullable` then has no effect, so a `null` can reach a target
 that does not permit it. Prefer the compiler argument that shows the annotations. See
 xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations].
-Upper and lower case are equal, and an unknown value is equal to `error`.
+Upper and lower case are equal, and an unknown value is a compile error.
 
 == `percolate.debug.graphs`
 
@@ -323,16 +323,15 @@ A directive-declared `@Map(zone = …)` still wins over this option when both ar
 include::example$switches/EnumSwitchMapper.java[tag=mapper]
 ----
 
-Passed as `-Apercolate.switch.style=classic`, it renders a Java 11-compatible classic switch statement — every
-source constant must be covered, else code generation fails outright naming the gap:
+Every source constant must be covered, else percolate fails the build and names the gap. Passed as
+`-Apercolate.switch.style=classic`, the method is a Java 11-compatible switch statement:
 
 [source,java]
 ----
 include::example$switches/switch-style-classic/EnumSwitchMapperImpl.java[tag=toOrderStatus,indent=0]
 ----
 
-Passed as `-Apercolate.switch.style=arrow`, it renders a modern switch expression instead — no `default`, so
-the compiler's own exhaustiveness check rejects a forgotten constant:
+Passed as `-Apercolate.switch.style=arrow`, it is a switch expression without `default`:
 
 [source,java]
 ----
@@ -369,8 +368,8 @@ include::example$setters/helpers-protected/HelperStyleMapperImpl.java[]
 include::example$setters/helpers-instance/HelperStyleMapperImpl.java[]
 ----
 
-The two compose, and `package` emits no access modifier at all. An unrecognised visibility falls back to
-`private` rather than failing the compile. A generated **field** additionally stays `final` under every setting:
+The two compose, and `package` emits no access modifier at all. An unrecognised visibility is a compile error.
+A generated **field** additionally stays `final` under every setting:
 making a shared field mutable would change behaviour rather than style.
 
 == `percolate.component.model`
