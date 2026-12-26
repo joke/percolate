@@ -286,11 +286,11 @@ class NullSafeMappingSpec extends Specification {
 
         where:
         what                   | members
-        'a binding'            | ['@Map(target = "value", source = "source.id")', 'Target map(Source source);']
+        'a binding'            | ['@Map(target = "value", source = "source.date")', 'Target map(DateSource source);']
         'a return value'       | ['@Nullable Target map(@Nullable UUID id);']
         'a list'               | ['@Nullable List<Target> map(@Nullable List<UUID> ids);']
         'an Optional'          | ['@Nullable Target map(@Nullable Optional<Optional<UUID>> id);']
-        'a bean without value' | ['@Map(target = "value", source = "u.id")', '@Nullable Target map(@Nullable User u);']
+        'a bean without value' | ['@Map(target = "value", source = "d.date")', '@Nullable Target map(@Nullable DateSource d);']
     }
 
     def 'a recursive structure calls the method for the nested part and not for the whole source'() {

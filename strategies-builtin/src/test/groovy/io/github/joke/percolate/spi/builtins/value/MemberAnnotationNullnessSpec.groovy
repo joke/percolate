@@ -37,6 +37,7 @@ class MemberAnnotationNullnessSpec extends Specification {
             '    public static final class FieldSource { @OldNullable public String name; }',
             '    public static final class NullableSource { @Nullable public String getName() { return null; } }',
             '    public static final class PresentIdSource { public UUID getId() { return new UUID(0, 0); } }',
+            '    public static final class PresentDateSource { public java.util.Date getId() { return new java.util.Date(); } }',
             '    public static final class IdSource { @Nullable public UUID getId() { return null; } }',
             '    public static final class ListSource {',
             '        @OldNullable public List<UUID> getIds() { return null; }',
@@ -110,9 +111,9 @@ class MemberAnnotationNullnessSpec extends Specification {
     def 'a conversion method with a nullable result does not feed a non-null target'() {
         when:
         Compilation compilation = compile(
-                '@OldNullable default String conv(UUID id) { return id.toString(); }',
+                '@OldNullable default String conv(java.util.Date id) { return id.toString(); }',
                 '@Map(target = "name", source = "source.id")',
-                'Target map(PresentIdSource source);')
+                'Target map(PresentDateSource source);')
 
         then:
         0 * _

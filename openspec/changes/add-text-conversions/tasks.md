@@ -18,12 +18,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. The conversions of texts
 
-- [ ] 3.1 Add the strategy `TextConversion` for the direction to a text (design D3). Verify with matrix rows for each type, for an enum with its own `toString()`, for a `char`, a list, a `@Nullable` value and an `Optional`.
-- [ ] 3.2 Add the direction from a text as a partial rule. Verify with matrix rows for each type with a correct and a wrong text, for `de_DE`, and for an empty text with a `defaultValue`.
-- [ ] 3.3 Add the rows for the limits: `boolean` and `char` from a text, the result of a method as a text with and without `using`, `Money of(int)` for a text, and two enums without equal names. Verify that each row passes.
-- [ ] 3.4 Add the rows beside methods of the author: a method for the pair, a chain of two methods with an unboxing, and a route without a parse. Verify that the methods are called.
-- [ ] 3.5 Add a compile test with a second form for `Locale`, in both orders of the forms, and one with a method beside it. Verify that the error names both classes, and that the method solves it.
-- [ ] 3.6 Examine each test that expected a missing conversion and fails now. If the test is about something else, give it a type without a form. Verify that no expectation of a value changed without a reason in the commit message.
+- [x] 3.1 Add the strategy `TextConversion` for the direction to a text (design D3). Verify with matrix rows for each type, for an enum with its own `toString()`, for a `char`, a list, a `@Nullable` value and an `Optional`.
+- [x] 3.2 Add the direction from a text as a partial rule. Verify with matrix rows for each type with a correct and a wrong text, for `de_DE`, and for an empty text with a `defaultValue`.
+- [x] 3.3 Add the rows for the limits: `boolean` and `char` from a text, the result of a method as a text with and without `using`, `Money of(int)` for a text, and two enums without equal names. Verify that each row passes.
+- [x] 3.4 Add the rows beside methods of the author: a method for the pair, a chain of two methods with an unboxing, and a route without a parse. Verify that the methods are called.
+- [x] 3.5 Add a compile test with a second form for `Locale`, in both orders of the forms, and one with a method beside it. Verify that the error names both classes, and that the method solves it.
+- [x] 3.6 Examine each test that expected a missing conversion and fails now. If the test is about something else, give it a type without a form. Verify that no expectation of a value changed without a reason in the commit message.
 
 ## 4. The conversions of numbers
 

@@ -35,8 +35,8 @@ class NonNullContentSpec extends Specification {
     def 'a conversion whose result has no mark cannot feed an unmarked #kind'() {
         when:
         def compilation = compile(
-                'default Integer conv(String text) { return 1; }',
-                "${kind}<Integer> map(${kind}<String> source);")
+                'default Integer conv(java.util.Date date) { return 1; }',
+                "${kind}<Integer> map(${kind}<java.util.Date> source);")
 
         then:
         0 * _

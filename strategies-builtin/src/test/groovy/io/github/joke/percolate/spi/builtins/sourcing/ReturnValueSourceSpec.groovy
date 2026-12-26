@@ -61,10 +61,10 @@ class ReturnValueSourceSpec extends Specification {
 
         where:
         method << [
-                'String text(UUID id, @Ambient String prefix);',
+                'String text(java.util.Date id, @Ambient String prefix);',
                 'String text(@Ambient String prefix);',
-                'List<String> list(List<UUID> ids, @Ambient List<String> other);',
-                'List<String> list(List<UUID> ids, @Ambient String prefix);',
+                'List<String> list(List<java.util.Date> ids, @Ambient List<String> other);',
+                'List<String> list(List<java.util.Date> ids, @Ambient String prefix);',
         ]
     }
 
@@ -171,14 +171,14 @@ class ReturnValueSourceSpec extends Specification {
 
     def 'a missing scalar conversion is named without the ambient parameter'() {
         when:
-        Compilation compilation = compile('String text(UUID id, @Ambient Locale locale);')
+        Compilation compilation = compile('String text(java.util.Date id, @Ambient Locale locale);')
 
         then:
         0 * _
 
         expect:
         messages(compilation).any {
-            it.contains(': no conversion from java.util.UUID to java.lang.String')
+            it.contains(': no conversion from java.util.Date to java.lang.String')
         }
         !messages(compilation).any { it.substring(it.indexOf('): ')).contains('Locale') }
     }

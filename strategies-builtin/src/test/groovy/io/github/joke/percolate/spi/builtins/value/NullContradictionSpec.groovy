@@ -12,10 +12,10 @@ import spock.lang.Tag
 @Tag('integration')
 class NullContradictionSpec extends Specification {
 
-    private static final String CONV = 'default String conv(UUID id) { return ""; }'
-    private static final String MAYBE = 'default @Nullable String conv(UUID id) { return null; }'
-    private static final String SOURCE = 'interface S { @Nullable UUID getId(); UUID getSure();' +
-            ' @Nullable Address getAddress(); Optional<UUID> getOther(); @Nullable Integer getCount(); }'
+    private static final String CONV = 'default String conv(Date id) { return ""; }'
+    private static final String MAYBE = 'default @Nullable String conv(Date id) { return null; }'
+    private static final String SOURCE = 'interface S { @Nullable Date getId(); Date getSure();' +
+            ' @Nullable Address getAddress(); Optional<Date> getOther(); @Nullable Integer getCount(); }'
     private static final String ADDRESS = 'interface Address { String getCity(); }'
     private static final String TEXT = 'class T { public T(String value) {} }'
     private static final String TWO_TEXTS = 'class T { public T(String value, Integer other) {} }'
@@ -38,13 +38,13 @@ class NullContradictionSpec extends Specification {
 
         where:
         what                    | target                          | method                                                                          | members
-        'a slot'                | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.UUID source)'                     | [CONV, ID, TEXT]
-        'no conversion'         | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.UUID source)'                     | [ID, TEXT]
+        'a slot'                | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.Date source)'                     | [CONV, ID, TEXT]
+        'no conversion'         | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.Date source)'                     | [ID, TEXT]
         'a path'                | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.lang.String source)'                   | ['@Map(target = "value", source = "s.address.city") T t(S s);', TEXT]
         'an unboxed value'      | "the target 'value' in t(S)"    | 'int convert(@Nullable java.lang.Integer source)'                               | ['@Map(target = "value", source = "s.count") T t(S s);', NUMBER]
         'a return value'        | 'the return value in t(String)' | 'java.lang.String convert(@Nullable java.lang.String source)'                   | [CONV, 'String t(@Nullable String s);']
-        'a list'                | 'the return value in t(List)'   | 'java.util.List<java.lang.String> convert(@Nullable java.util.List<java.util.UUID> source)' | [CONV, 'List<String> t(@Nullable List<UUID> s);']
-        'a default of a member' | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.UUID source)'                     | ['@Map(target = "other", source = "s.count", defaultValue = "1")', ID, TWO_TEXTS]
+        'a list'                | 'the return value in t(List)'   | 'java.util.List<java.lang.String> convert(@Nullable java.util.List<java.util.Date> source)' | [CONV, 'List<String> t(@Nullable List<Date> s);']
+        'a default of a member' | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.Date source)'                     | ['@Map(target = "other", source = "s.count", defaultValue = "1")', ID, TWO_TEXTS]
         'the only parameter'    | "the target 'value' in t(String)" | 'java.lang.String convert(@Nullable java.lang.String source)'                 | ['@Map(target = "value", source = "s") T t(@Nullable String s);', TEXT]
     }
 
@@ -61,7 +61,7 @@ class NullContradictionSpec extends Specification {
 
         where:
         what                   | target                                      | solutions   | method                                                                        | members
-        'a slot'               | "the target 'value' in t(S)"                | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.util.UUID> source)'         | [CONV, '@Map(target = "value", source = "s.other") T t(S s);', TEXT]
+        'a slot'               | "the target 'value' in t(S)"                | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.util.Date> source)'         | [CONV, '@Map(target = "value", source = "s.other") T t(S s);', TEXT]
         'a return value'       | 'the return value in t(Optional)'           | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.lang.String> source)'       | ['String t(Optional<String> s);']
         'the only parameter'   | "the target 'value' in t(Optional)"         | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.lang.String> source)'       | ['@Map(target = "value", source = "s") T t(Optional<String> s);', TEXT]
         'a list of one value'  | 'the return value in t(Optional)'           | SOLUTIONS   | 'java.util.List<java.lang.String> convert(java.util.Optional<java.lang.String> source)' | ['List<String> t(Optional<String> s);']
@@ -82,23 +82,23 @@ class NullContradictionSpec extends Specification {
         where:
         what                       | target                                                    | solutions   | members
         'a slot'                   | "the target 'value' in t(S)"                              | SOLUTIONS   | [MAYBE, '@Map(target = "value", source = "s.sure") T t(S s);', TEXT]
-        'a return value'           | 'the return value in t(UUID)'                             | SOLUTIONS   | [MAYBE, 'String t(UUID s);']
-        'an element of a list'     | 'an element of the return value in t(List)'               | FOR_ELEMENT | [MAYBE, 'List<String> t(List<UUID> s);']
-        'an element of an element' | 'an element of an element of the return value in t(List)' | FOR_ELEMENT | [MAYBE, 'List<List<String>> t(List<List<UUID>> s);']
+        'a return value'           | 'the return value in t(Date)'                             | SOLUTIONS   | [MAYBE, 'String t(Date s);']
+        'an element of a list'     | 'an element of the return value in t(List)'               | FOR_ELEMENT | [MAYBE, 'List<String> t(List<Date> s);']
+        'an element of an element' | 'an element of an element of the return value in t(List)' | FOR_ELEMENT | [MAYBE, 'List<List<String>> t(List<List<Date>> s);']
     }
 
     def 'a conversion before a method that does not accept null names the conversion and not the type between them'() {
         when:
         def messages = messages(
-                'default @Nullable Long first(UUID id) { return null; }',
+                'default @Nullable Long first(Date id) { return null; }',
                 'default String second(Long value) { return ""; }',
-                'String t(UUID s);')
+                'String t(Date s);')
 
         then:
         0 * _
 
         expect:
-        messages == ["'first(…)' is not used for the return value in t(UUID), because its result can be null and the" +
+        messages == ["'first(…)' is not used for the return value in t(Date), because its result can be null and the" +
                              ' next conversion does not accept null. Use a method whose result is not @Nullable']
     }
 
@@ -111,19 +111,19 @@ class NullContradictionSpec extends Specification {
 
         expect:
         messages.size() == 1
-        messages[0].contains("no conversion from java.util.UUID to java.lang.String for the target 'name'")
+        messages[0].contains("no conversion from java.util.Date to java.lang.String for the target 'name'")
     }
 
     def 'a self-call is reported if there is no other reason'() {
         when:
-        def messages = messages('List<String> t(List<UUID> s);')
+        def messages = messages('List<String> t(List<Date> s);')
 
         then:
         0 * _
 
         expect:
         messages.size() == 1
-        messages[0].contains('no conversion from java.util.UUID to java.lang.String for an element of the return value')
+        messages[0].contains('no conversion from java.util.Date to java.lang.String for an element of the return value')
     }
 
     def 'an error of the declared source stays: #expected'() {

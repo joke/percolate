@@ -16,8 +16,8 @@ class NullableElementSpec extends Specification {
     def 'a null conversion result for a Flux of non-null elements is an error that names the conversion'() {
         when:
         Compilation compilation = compile(
-                'default @Nullable Integer conv(String text) { return null; }',
-                'Flux<Integer> map(Flux<String> source);')
+                'default @Nullable Integer conv(java.util.Date date) { return null; }',
+                'Flux<Integer> map(Flux<java.util.Date> source);')
 
         then:
         0 * _
@@ -137,15 +137,15 @@ class NullableElementSpec extends Specification {
     def 'an element conversion that gives a Mono does not feed a Flux, because the elements are not flattened'() {
         when:
         Compilation compilation = compile(
-                'default Mono<Integer> conv(String text) { return Mono.just(1); }',
-                'Flux<Integer> map(Flux<String> source);')
+                'default Mono<Integer> conv(java.util.Date date) { return Mono.just(1); }',
+                'Flux<Integer> map(Flux<java.util.Date> source);')
 
         then:
         0 * _
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).contains(': no conversion from java.lang.String to java.lang.Integer for an element of the return value')
+            it.getMessage(null).contains(': no conversion from java.util.Date to java.lang.Integer for an element of the return value')
         }
     }
 

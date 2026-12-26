@@ -42,8 +42,9 @@ class ElementNullnessSpec extends Specification {
     private static final String CONV = 'default Integer conv(String s) { return 1; }'
     private static final String SAFE = 'default Integer conv(@Nullable String s) { return 1; }'
     private static final String VIEW = '@Map(target = "name", source = "p.name") View view(Person p);'
-    private static final String NAMES = 'default List<String> names(Integer i) { return List.of(); }'
-    private static final String NULLABLE_NAMES = 'default List<@Nullable String> names(Integer i) { return List.of(); }'
+    private static final String DATE_NAMES = 'default List<String> names(java.util.Date d) { return List.of(); }'
+    private static final String NULLABLE_DATE_NAMES =
+            'default List<@Nullable String> names(java.util.Date d) { return List.of(); }'
     private static final String SIZE = 'default Integer size(List<String> s) { return 1; }'
     private static final String OR_EMPTY = 'default List<String> orEmpty(@Nullable List<String> s) { return s == null ? List.of() : s; }'
     private static final String OPEN = 'default Stream<String> open(@Nullable List<String> s) { return s == null ? Stream.of() : s.stream(); }'
@@ -65,13 +66,13 @@ class ElementNullnessSpec extends Specification {
         'List<@Nullable String>'             | 'Set<String>'         | []
         'List<@Nullable String>'             | 'List<Integer>'       | [CONV]
         'List<@Nullable String>'             | 'Integer'             | [SIZE]
-        'Integer'                            | 'List<String>'        | [NULLABLE_NAMES]
+        'java.util.Date'                     | 'List<String>'        | [NULLABLE_DATE_NAMES]
         'List<@Nullable List<A>>'            | 'List<A>'             | []
         'java.util.Map<String, @Nullable A>' | 'java.util.Map<String, A>' | []
         'List<List<@Nullable String>>'       | 'List<List<String>>'  | []
         '@Nullable String[]'                 | 'String[]'            | []
         'List<@Nullable String>'             | 'List<List<String>>'  | []
-        'Integer'                            | 'List<@Nullable String>' | [NAMES]
+        'java.util.Date'                     | 'List<@Nullable String>' | [DATE_NAMES]
     }
 
     def 'a source #source for a target #target generates #code'() {
