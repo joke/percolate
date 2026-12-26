@@ -14,6 +14,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
@@ -21,7 +22,6 @@ import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Rule.Kind.USE;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The types of source and target decide the structure of a mapping (design D1 of change structure-by-type). Of the

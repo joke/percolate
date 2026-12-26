@@ -151,13 +151,20 @@ final class MethodBody {
                 .orElse(type);
     }
 
-    // A primitive value is boxed to its own wrapper type without a cast.
     @VisibleForTesting
     boolean isOtherType(final TypeMirror actual, final TypeMirror declared) {
-        if (ctx.isSameType(actual, declared) || !(ctx.isDeclared(declared) || ctx.isArray(declared))) {
-            return false;
-        }
-        return !ctx.isPrimitive(actual) || !ctx.isSameType(ctx.boxed(actual), declared);
+        return !ctx.isSameType(actual, declared) && isReference(declared) && !isBoxedTo(actual, declared);
+    }
+
+    @VisibleForTesting
+    boolean isReference(final TypeMirror type) {
+        return ctx.isDeclared(type) || ctx.isArray(type);
+    }
+
+    // A primitive value is boxed to its own wrapper type without a cast.
+    @VisibleForTesting
+    boolean isBoxedTo(final TypeMirror actual, final TypeMirror declared) {
+        return ctx.isPrimitive(actual) && ctx.isSameType(ctx.boxed(actual), declared);
     }
 
     // The type of the source of a step that gives its one input unchanged, or a copy of it. An array is only used or
