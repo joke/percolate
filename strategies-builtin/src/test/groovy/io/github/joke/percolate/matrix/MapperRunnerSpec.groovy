@@ -75,6 +75,11 @@ class MapperRunnerSpec extends Specification {
         new MapperRunner().run([mapper('Stream<C> map(List<A> a);'), A, C], 'map', TWO) == '[C1, C2]'
     }
 
+    def 'writes a map as Java does'() {
+        expect:
+        new MapperRunner().run([mapper('java.util.Map<String, A> map(java.util.Map<String, A> a);'), A, C], 'map', 'java.util.Collections.singletonMap("k", new A(1))') == '{k=A1}'
+    }
+
     def 'sorts a set'() {
         expect:
         new MapperRunner().run([mapper('Set<C> map(List<A> a);'), A, C], 'map', 'List.of(new A(3), new A(1), new A(2))') == '[C1, C2, C3]'
