@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
@@ -41,7 +42,6 @@ class FakeResolveCtx implements ResolveCtx {
     private final Map<TypeElement, String> elementNames = [:]
     private final Map<TypeElement, List<? extends Element>> memberFacts = [:]
     private final Map<String, String> optionFacts = [:]
-    private final Map<TypeUse, List<TypeUse>> viewFacts = [:]
 
     @Override
     Types types() {
@@ -69,13 +69,8 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    Stream<TypeUse> viewsOf(final TypeUse source) {
-        (viewFacts[source] ?: [source]).stream()
-    }
-
-    /** Declares what {@link #viewsOf} answers for {@code source}. */
-    void views(final TypeUse source, final TypeUse... views) {
-        viewFacts[source] = views.toList()
+    List<Container> containers() {
+        []
     }
 
     @Override

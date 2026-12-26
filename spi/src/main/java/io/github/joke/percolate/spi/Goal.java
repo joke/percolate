@@ -26,9 +26,6 @@ public interface Goal {
     /** The options that the author declared for this target. An element has none. */
     List<DirectiveInput> options();
 
-    /** Whether the source is an element of a container. An element must not disappear without an error. */
-    boolean isElement();
-
     default Optional<DirectiveInput> option(final String key) {
         return options(key).stream().findFirst();
     }

@@ -44,7 +44,7 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
 
         expect:
         !compilation.errors().empty
-        compilation.errors().any { it.getMessage(null).contains("scope input 'order', which no enclosing scope publishes") }
+        compilation.errors().any { it.getMessage(null).contains("ambient value 'order', which no enclosing method supplies") }
         !compilation.errors().any { it.getMessage(null).contains('no plan for') }
     }
 
@@ -60,7 +60,7 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
         !compilation.errors().empty
         compilation.errors().any {
             final def msg = it.getMessage(null)
-            msg.contains("scope input 'order'") && msg.contains('Order') && msg.contains('Customer')
+            msg.contains("ambient value 'order'") && msg.contains('Order') && msg.contains('Customer')
         }
     }
 

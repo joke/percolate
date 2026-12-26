@@ -68,9 +68,10 @@ public class TypeUse {
         return nullness == NULLABLE;
     }
 
-    /** Whether the value can be {@code null}, or is an {@code Optional} that can be empty. */
+    /** Whether the value can be {@code null}, or is a {@link Presence} type that can be empty. */
     public boolean canBeAbsent(final ResolveCtx ctx) {
-        return isNullable() || ctx.isOptional(type);
+        return isNullable()
+                || ctx.containerOf(this).filter(ContainerView::isPresence).isPresent();
     }
 
     /**

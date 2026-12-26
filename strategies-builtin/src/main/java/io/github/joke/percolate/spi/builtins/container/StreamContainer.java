@@ -1,22 +1,48 @@
 package io.github.joke.percolate.spi.builtins.container;
 
+import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Sequence;
+import io.github.joke.percolate.spi.TypeUse;
+import java.util.Optional;
+import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
-import org.jetbrains.annotations.VisibleForTesting;
+import javax.lang.model.type.TypeMirror;
+import lombok.NoArgsConstructor;
 
-import static java.util.Objects.requireNonNull;
+// The sequence java.util.stream.Stream, on which the JDK sequences map their elements.
+@AutoService(Container.class)
+@NoArgsConstructor
+public final class StreamContainer implements Sequence {
 
-// Shared base for the JDK containers whose element-sequence intermediate is java.util.stream.Stream. It names
-// Stream once for the built-in collection family (List/Set/array/Optional) so each need not repeat it; a
-// reactive container would instead declare its own intermediate (Flux/Mono) on the same hook, with no engine
-// change.
-abstract class StreamContainer extends Container {
+    static final String STREAM = "java.util.stream.Stream";
 
     @Override
-    @VisibleForTesting
-    protected TypeElement intermediateErasure(final ResolveCtx ctx) {
-        return requireNonNull(
-                ctx.typeElementNamed("java.util.stream.Stream"), "java.util.stream.Stream is unavailable");
+    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+        return ctx.isStream(type);
+    }
+
+    @Override
+    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
+        return Optional.ofNullable(ctx.typeElementNamed(STREAM));
+    }
+
+    @Override
+    public String intermediate() {
+        return STREAM;
+    }
+
+    @Override
+    public Optional<CodeBlock> close(
+            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of(elements).filter(code -> STREAM.equals(intermediate));
+    }
+
+    // Stream.of takes an array as a stream of its elements, so an array needs ofNullable.
+    @Override
+    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
+        return CodeBlock.of("$T.$N($L)", Stream.class, ctx.isArray(element.getType()) ? "ofNullable" : "of", value);
     }
 }

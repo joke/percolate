@@ -21,6 +21,7 @@ public abstract class Conversion implements ExpansionStrategy {
     public final Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         return conversions(goal.target().getType(), ctx)
                 .map(step -> Rule.of(
+                        Rule.Kind.CONVERT,
                         step.getLabel(),
                         step.getWeight(),
                         step.getCodegen(),

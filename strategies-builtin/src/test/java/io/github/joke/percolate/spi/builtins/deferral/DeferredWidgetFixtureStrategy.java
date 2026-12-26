@@ -41,6 +41,7 @@ public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
             return Stream.empty();
         }
         return Stream.of(Rule.of(
+                Rule.Kind.CONVERT,
                 "new Widget()",
                 STEP,
                 inputs -> CodeBlock.of("new $T()", WIDGET_TYPE),

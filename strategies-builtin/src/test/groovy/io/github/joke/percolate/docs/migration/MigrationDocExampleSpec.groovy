@@ -68,7 +68,8 @@ class MigrationDocExampleSpec extends Specification {
             notes == ['a']
             quantities == [1, 2]
             prices == [apple: 1]
-            it.codes.is(codes)
+            it.codes == codes
+            !it.codes.is(codes)
             customer == 'ada'
         }
     }

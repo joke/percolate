@@ -53,16 +53,16 @@ class GrowthMatrixSpec extends Specification {
 
         where:
         methods    | method     | argument                          || expected                        | today
-        CONTAINERS | 'a'        | 'Set.of(1)'                       || '[1]'                           | REFUSED
-        CONTAINERS | 'b'        | 'List.of(1)'                      || '[1]'                           | REFUSED
-        NUMBERS    | 'a'        | '1'                               || '1'                             | REFUSED
-        NUMBERS    | 'b'        | '1'                               || '1'                             | REFUSED
+        CONTAINERS | 'a'        | 'Set.of(1)'                       || '[1]'                           | null
+        CONTAINERS | 'b'        | 'List.of(1)'                      || '[1]'                           | null
+        NUMBERS    | 'a'        | '1'                               || '1'                             | null
+        NUMBERS    | 'b'        | '1'                               || '1'                             | null
         DATES      | 'a'        | OFFSET                            || '1970-01-01T00:00:00Z'          | null
         DATES      | 'b'        | EPOCH                             || '1970-01-01T00:00Z'             | null
         ZONES      | 'a'        | EPOCH                             || '1970-01-01T00:00Z'             | null
         ZONES      | 'b'        | ZONED                             || '1970-01-01T00:00:00Z'          | null
-        BEANS      | 'toList'   | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
-        BEANS      | 'toSet'    | 'List.of(new A(1))'               || '[C1]'                          | REFUSED
+        BEANS      | 'toList'   | 'List.of(new A(1))'               || '[C1]'                          | null
+        BEANS      | 'toSet'    | 'List.of(new A(1))'               || '[C1]'                          | null
         TWINS      | 'plain'    | 'new Q("x")'                      || 'x'                             | null
         TWINS      | 'optional' | 'new Q("x")'                      || 'x'                             | null
         TWINS      | 'optional' | 'null'                            || 'null'                          | null
@@ -81,9 +81,9 @@ class GrowthMatrixSpec extends Specification {
 
         where:
         method                      | name     | argument               || expected | today
-        BUILDER                     | 'one'    | 'new Q("x")'           || 'x'      | REFUSED
-        'List<P> toList(List<Q> q);' | 'toList' | 'List.of(new Q("x"))'  || '[x]'    | REFUSED
-        'Set<P> toSet(List<Q> q);'   | 'toSet'  | 'List.of(new Q("x"))'  || '[x]'    | REFUSED
+        BUILDER                     | 'one'    | 'new Q("x")'           || 'x'      | null
+        'List<P> toList(List<Q> q);' | 'toList' | 'List.of(new Q("x"))'  || '[x]'    | null
+        'Set<P> toSet(List<Q> q);'   | 'toSet'  | 'List.of(new Q("x"))'  || '[x]'    | null
 
         difference = today ? ", today ${today}" : ''
     }
@@ -105,8 +105,8 @@ class GrowthMatrixSpec extends Specification {
 
         where:
         method     | argument     || expected | today
-        'optional' | 'new Q("x")' || 'x'      | REFUSED
-        'optional' | 'null'       || 'null'   | REFUSED
+        'optional' | 'new Q("x")' || 'x'      | null
+        'optional' | 'null'       || 'null'   | null
 
         difference = today ? ", today ${today}" : ''
     }

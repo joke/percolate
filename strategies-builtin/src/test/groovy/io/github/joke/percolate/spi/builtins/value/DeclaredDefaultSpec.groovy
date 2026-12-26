@@ -16,8 +16,9 @@ class DeclaredDefaultSpec extends Specification {
     private static final String TO_NULLABLE = 'default @Nullable String conv(UUID id) { return null; }'
     private static final String TO_Q = 'default Q conv(String text) { return new Q(); }'
     private static final String TO_NUMBER = 'default Integer conv(String text) { return 1; }'
-    private static final String PARSED =
-            'LocalDate.parse(Objects.requireNonNullElse(s, "2026-01-01"), dateTimeFormatter)'
+    private static final String DEFAULT_DATE = 'LocalDate.parse("2026-01-01", dateTimeFormatter)'
+    private static final String PARSED = "value.orElseGet(() -> $DEFAULT_DATE)"
+    private static final String PARSED_UNMARKED = "Objects.requireNonNullElseGet(value, () -> $DEFAULT_DATE)"
     private static final String PRINTED = 'Objects.requireNonNullElse(s.format(dateTimeFormatter), "none")'
     private static final String DATE = ', format = "yyyy-MM-dd"'
 
@@ -52,27 +53,24 @@ class DeclaredDefaultSpec extends Specification {
                          'Objects.requireNonNullElse(this.conv(s), "x")'],
                         ['String t(Optional<UUID> s);', 'x', '', TO_TEXT,
                          's.map(uUID -> this.conv(uUID)).orElse("x")'],
-                        ['Q t(@Nullable String s);', 'x', '', TO_Q,
-                         'this.conv(Objects.requireNonNullElse(s, "x"))'],
-                        ['Q t(Optional<String> s);', 'x', '', TO_Q, 'this.conv(s.orElse("x"))'],
-                        ['int t(@Nullable Integer s);', '5', '', '',
-                         'Objects.requireNonNullElse(s, Integer.valueOf(5)).intValue()'],
-                        ['int t(Integer s);', '5', '', '',
-                         'Objects.requireNonNullElse(s, Integer.valueOf(5)).intValue()'],
+                        ['Q t(@Nullable String s);', 'x', '', TO_Q, 'value.orElseGet(() -> this.conv("x"))'],
+                        ['Q t(Optional<String> s);', 'x', '', TO_Q, 'value.orElseGet(() -> this.conv("x"))'],
+                        ['int t(@Nullable Integer s);', '5', '', '', 'Objects.requireNonNullElse(s, 5)'],
+                        ['int t(Integer s);', '5', '', '', 'Objects.requireNonNullElse(s, 5)'],
                         ['long t(Optional<Integer> s);', '5', '', '',
-                         '(long) s.orElse(Integer.valueOf(5)).intValue()'],
+                         's.map(integer -> Long.valueOf((long) integer.intValue())).orElse(5L)'],
                         ['Long t(@Nullable Integer s);', '5', '', '',
-                         'Long.valueOf((long) Objects.requireNonNullElse(s, Integer.valueOf(5)).intValue())'],
+                         'Optional.ofNullable(s).map(integer -> Long.valueOf((long) integer.intValue()))' +
+                                 '.orElse(Long.valueOf(5L))'],
                         ['Integer t(@Nullable String s);', '5', '', TO_NUMBER,
-                         'this.conv(Objects.requireNonNullElse(s, "5"))'],
+                         'Optional.ofNullable(s).map(string -> this.conv(string)).orElse(Integer.valueOf(5))'],
                 ],
                 ['marked', 'unmarked'],
         ].combinations()
     }
 
-    // The default is a literal for the source, and the target type has a literal of its own too. Both routes have the
-    // same steps, so the default has to run first.
-    def 'the default of a member behind an accessor runs before the method that converts it to #type'() {
+    // The default is a value of the target type: a literal of it, or else the text converted to it.
+    def 'the default of a member behind an accessor applies after the method that converts it to #type'() {
         when:
         Compilation compilation = compile('marked',
                 '@Map(target = "a", source = "s.v", defaultValue = "5")',
@@ -87,12 +85,12 @@ class DeclaredDefaultSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('return new M.View(this.num(Objects.requireNonNullElse(s.getV(), "5")));')
+        generated(compilation).contains("${expected});")
 
         where:
-        type      | result
-        'Integer' | '1'
-        'Money'   | 'new Money()'
+        type      | result        | expected
+        'Integer' | '1'           | '.orElse(Integer.valueOf(5))'
+        'Money'   | 'new Money()' | 'a.orElseGet(() -> this.num("5"))'
     }
 
     def 'a #direction with a format takes the default of the text in #marking code'() {
@@ -110,7 +108,7 @@ class DeclaredDefaultSpec extends Specification {
         where:
         direction | method                             | value        | marking    | expected
         'parse'   | 'LocalDate t(@Nullable String s);' | '2026-01-01' | 'marked'   | PARSED
-        'parse'   | 'LocalDate t(String s);'           | '2026-01-01' | 'unmarked' | PARSED
+        'parse'   | 'LocalDate t(String s);'           | '2026-01-01' | 'unmarked' | PARSED_UNMARKED
         'print'   | 'String t(LocalDate s);'           | 'none'       | 'marked'   | PRINTED
         'print'   | 'String t(LocalDate s);'           | 'none'       | 'unmarked' | PRINTED
     }

@@ -2,43 +2,95 @@ package io.github.joke.percolate.reactor;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Place;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.ScopeCodegen;
+import io.github.joke.percolate.spi.Sequence;
+import io.github.joke.percolate.spi.TypeUse;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.reactor.Reactors.FLUX;
-import static io.github.joke.percolate.reactor.Reactors.MONO;
-import static io.github.joke.percolate.reactor.Reactors.declared;
-import static io.github.joke.percolate.spi.Weights.CONTAINER;
+import static io.github.joke.percolate.reactor.FluxContainer.FLUX;
+import static io.github.joke.percolate.reactor.FluxContainer.STREAM;
+import static io.github.joke.percolate.reactor.MonoContainer.MONO;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.each;
+import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
+import static io.github.joke.percolate.spi.Weights.STEP;
 
-// Same-paradigm reduction Flux<T> → Mono<List<T>> via flux.collectList() (design D4): a target-driven
-// conversion keyed on a concrete Mono<List<T>>, from a concrete Flux<T> premise. The result stays in the
-// reactive world (a Mono); it never blocks. The blocking Flux<T> → List<T> (which adds .block()) lives only in
-// reactor-blocking.
+// Collects the elements of a Flux into a Mono of a sequence, without blocking: each element is converted on the Flux,
+// and collectList gathers them. A List is the result of collectList itself, each other sequence is made from it.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class CollectList implements ExpansionStrategy {
 
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target();
-        if (!ctx.isType(to.getType(), MONO)) {
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+        final var target = goal.target().withNullness(NON_NULL);
+        if (!ctx.isType(target.getType(), MONO)) {
             return Stream.empty();
         }
-        final var inner = to.argument(0);
-        if (!ctx.isList(inner.getType())) {
-            return Stream.empty();
+        return goal
+                .source()
+                .flatMap(ctx::viewOf)
+                .filter(view -> ctx.isType(view.getType().getType(), FLUX))
+                .stream()
+                .flatMap(flux -> ctx.containerOf(target.argument(0)).filter(ContainerView::isSequence).stream()
+                        .flatMap(sequence -> answer(flux, sequence, ctx).stream()));
+    }
+
+    @VisibleForTesting
+    Optional<Answer> answer(final ContainerView flux, final ContainerView sequence, final ResolveCtx ctx) {
+        final var target = (Sequence) sequence.getContainer();
+        if (target.close(STREAM, CodeBlock.of(""), sequence.getType(), ctx).isEmpty()) {
+            return Optional.empty();
         }
-        return declared(ctx, FLUX, inner.argument(0))
-                .map(input -> Rule.of(
-                        "collectList",
-                        CONTAINER,
-                        inputs -> CodeBlock.of("$L$Z.collectList()", inputs.single()),
-                        Premise.from(input)))
-                .stream();
+        if (sequence.element().isNullable()) {
+            return Optional.of(Refusal.at(this::nullElements));
+        }
+        final var isSame =
+                ctx.isSameType(flux.element().getType(), sequence.element().getType());
+        return Optional.of(Rule.mapping(
+                Rule.Kind.EACH,
+                "collectList",
+                STEP,
+                codegen(target, sequence.getType(), isSame, ctx),
+                source(flux.getType()),
+                each(flux.element(), sequence.element())));
+    }
+
+    @VisibleForTesting
+    ScopeCodegen codegen(final Sequence target, final TypeUse targetType, final boolean isSame, final ResolveCtx ctx) {
+        final var isList = ctx.isList(targetType.getType());
+        return (operand, variable, body) -> {
+            final var mapped = isSame && isPassedOn(body, variable)
+                    ? operand
+                    : CodeBlock.of("$L$Z.map($N -> $L)", operand, variable, body);
+            final var collected = CodeBlock.of("$L$Z.collectList()", mapped);
+            if (isList) {
+                return collected;
+            }
+            final var closed = target.close(STREAM, CodeBlock.of("collected.stream()"), targetType, ctx)
+                    .orElseThrow();
+            return CodeBlock.of("$L$Z.map(collected -> $L)", collected, closed);
+        };
+    }
+
+    @VisibleForTesting
+    Optional<String> nullElements(final Place place) {
+        return place.isDeclared()
+                ? Optional.of("the elements of " + place.description()
+                        + " can be null, but a Flux cannot contain null. Remove @Nullable from"
+                        + " the element type, and use a conversion whose result is not @Nullable")
+                : Optional.empty();
     }
 }

@@ -44,11 +44,6 @@ public interface OrderMapper {
         return known;
     }
 
-    // The target gets the list of the source and not a copy, as before 2.0.0.
-    default List<Code> same(List<Code> codes) {
-        return codes;
-    }
-
     // Object accepts each source, also an Optional ...
     default String text(Object value) {
         return value.toString();

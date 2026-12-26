@@ -19,4 +19,13 @@ public interface ScopeCodegen extends Codegen {
 
     /** Weave this scope-owning operation around {@code body}, binding the element to {@code var}. */
     CodeBlock weave(CodeBlock operand, String var, CodeBlock body);
+
+    /**
+     * Whether {@code body} only reads {@code var}, so that the operation needs no call for it. Use this and not
+     * {@code body.toString()}: that drops the code after a wrap mark, until JavaPoet flushes it. A body of
+     * statements cannot be read in this way, so ask first whether the element keeps its type.
+     */
+    static boolean isPassedOn(final CodeBlock body, final String var) {
+        return CodeBlock.of("$L\n", body).toString().equals(var + "\n");
+    }
 }

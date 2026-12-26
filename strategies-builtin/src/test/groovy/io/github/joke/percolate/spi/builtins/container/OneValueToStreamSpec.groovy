@@ -25,10 +25,24 @@ class OneValueToStreamSpec extends Specification {
         where:
         source             | expected
         'String'           | 'Stream.of(source)'
-        '@Nullable String' | 'Stream.ofNullable(source)'
         'UUID'             | 'Stream.of(this.conv(source))'
-        '@Nullable UUID'   | 'Stream.ofNullable(Optional.ofNullable(source).map(uUID -> this.conv(uUID)).orElse(null))'
-        '@Nullable Long'   | 'Stream.ofNullable(Optional.ofNullable(source).map(long_ -> this.maybe(long_)).orElse(null))'
+    }
+
+    // An empty stream does not stand for an absent value.
+    def 'a value of type #source for a stream is refused'() {
+        when:
+        Compilation compilation = compile("Stream<String> map(${source} source);",
+                'default String conv(UUID id) { return id.toString(); }',
+                'default @Nullable String maybe(Long number) { return null; }')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().any { it.getMessage(null).contains('can be null, but the target is not @Nullable') }
+
+        where:
+        source << ['@Nullable String', '@Nullable UUID', '@Nullable Long']
     }
 
     def 'a nullable conversion result of #method gives no empty stream, so no element can disappear'() {
@@ -50,7 +64,7 @@ class OneValueToStreamSpec extends Specification {
         ]
     }
 
-    def 'an array becomes one element of the stream'() {
+    def 'each element of an array becomes an array of one element'() {
         when:
         Compilation compilation = compile('Stream<String[]> map(String[] source);')
 
@@ -59,7 +73,7 @@ class OneValueToStreamSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('return Stream.ofNullable(source);')
+        generated(compilation).contains('return Arrays.stream(source).map(string -> new String[] {string});')
     }
 
     private static Compilation compile(final String... members) {

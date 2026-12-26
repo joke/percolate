@@ -98,11 +98,13 @@ class SelfCallSpec extends Specification {
         generated(compilation).contains('this.map(next, context)')
     }
 
-    def 'two methods that rebuild the input of each other are one error that names both'() {
+    def 'two methods that build a member from the whole input of each other are one error that names both'() {
         when:
         Compilation compilation = compile(
-                'List<B> all(List<A> source);',
-                'List<B> one(A source);')
+                '@Map(target = "other", source = "source") Left left(A source);',
+                '@Map(target = "other", source = "source") Right right(A source);',
+                'class Left { public Left(Right other) {} }',
+                'class Right { public Right(Left other) {} }')
 
         then:
         0 * _
@@ -110,8 +112,21 @@ class SelfCallSpec extends Specification {
         expect:
         messages(compilation).count { it.contains('call each other') } == 1
         messages(compilation).any {
-            it.startsWith('all(java.util.List<examples.Types.A>), one(examples.Types.A) call each other')
+            it.startsWith('left(examples.Types.A), right(examples.Types.A) call each other')
         }
+    }
+
+    // One method maps each element, and the other one would need a list around its whole source.
+    def 'two methods that could only rebuild the input of each other are refused'() {
+        when:
+        Compilation compilation = compile('List<B> all(List<A> source);', 'List<B> one(A source);')
+
+        then:
+        0 * _
+
+        expect:
+        messages(compilation).any { it.startsWith('no conversion from examples.Types.A to java.util.List') }
+        messages(compilation).every { !it.contains('call each other') }
     }
 
     def 'two methods that call each other over the children of a node are valid'() {

@@ -42,8 +42,11 @@ class SubtypeSpec extends Specification {
         'List<String>'                | 'List<Object>'           | 's.stream().map(string -> (Object) string).collect(Collectors.toList())'
         'List<String>'                | 'Object[]'               | 's.stream().map(string -> (Object) string).toArray(Object[]::new)'
         'Names'                       | 'Set<String>'            | 's.stream().collect(Collectors.toSet())'
-        'Integer[]'                   | 'Number[]'               | 'Arrays.stream((Number[]) s).toArray(Number[]::new)'
-        'Integer[]'                   | 'List<Number>'           | 'Arrays.stream((Number[]) s).collect(Collectors.toList())'
+        'Integer[]'                   | 'Number[]'               | 'Arrays.stream(s).map(integer -> (Number) integer).toArray(Number[]::new)'
+        'Integer[]'                   | 'List<Number>'           | 'Arrays.stream(s).map(integer -> (Number) integer).collect(Collectors.toList())'
+        'int'                         | 'Number'                 | 's'
+        'List<String>'                | 'Object'                 | 'new ArrayList<>(s)'
+        'List<String>'                | 'Iterable<String>'       | 'new ArrayList<>(s)'
         'Stream<Integer>'             | 'Stream<Number>'         | 's.map(integer -> (Number) integer)'
         'Integer'                     | 'Optional<Number>'       | 'Optional.ofNullable(s)'
         'Integer'                     | 'List<Number>'           | 'List.of(s)'
@@ -86,7 +89,7 @@ class SubtypeSpec extends Specification {
         'Optional<Optional<Integer>>'   | 'Optional<Optional<Number>>' | 's.map(optional -> optional.map(integer -> (Number) integer))'
         'Optional<List<Integer>>'       | 'Optional<List<Number>>'     | 's.map(list -> list.stream().map(integer -> (Number) integer).collect(Collectors.toList()))'
         'List<List<ArrayList<String>>>' | 'List<List<List<String>>>'   | 's.stream().map(list -> list.stream().map(arrayList -> (List<String>) new ArrayList<>(arrayList)).collect(Collectors.toList())).collect(Collectors.toList())'
-        'List<Integer[]>'               | 'List<Number[]>'             | 's.stream().map(element -> Arrays.stream((Number[]) element).toArray(Number[]::new)).collect(Collectors.toList())'
+        'List<Integer[]>'               | 'List<Number[]>'             | 's.stream().map(element -> Arrays.stream(element).map(integer -> (Number) integer).toArray(Number[]::new)).collect(Collectors.toList())'
     }
 
     def 'a source #source for a target #target is an error'() {
@@ -106,11 +109,8 @@ class SubtypeSpec extends Specification {
         'MaybeNames'                  | 'Set<String>'
         '@Nullable String'            | 'Object'
         'List<@Nullable Integer>'     | 'List<Number>'
-        'int'                         | 'Number'
         'Number'                      | 'Integer'
         'List'                        | 'List<String>'
-        'List<String>'                | 'Object'
-        'List<String>'                | 'Iterable<String>'
         'Map<String, Integer>'        | 'Map<String, Number>'
     }
 

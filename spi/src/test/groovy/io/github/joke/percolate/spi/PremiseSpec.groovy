@@ -39,4 +39,19 @@ class PremiseSpec extends Specification {
         ({ t, i -> Premise.named('z', t, 'zone') })  | Premise.Kind.NAMED   | 'z'       | false  | 'zone'
         ({ t, i -> Premise.member('city', t) })      | Premise.Kind.MEMBER  | 'city'    | false  | ''
     }
+
+    def 'a premise from a text holds the type of the text, the type of the value and the text'() {
+        def string = TypeUse.nonNull(Mock(TypeMirror))
+        def target = TypeUse.nonNull(Mock(TypeMirror))
+
+        expect:
+        verifyAll(Premise.text('fallback', string, target, 'x')) {
+            kind == Premise.Kind.TEXT
+            name == 'fallback'
+            type == target
+            variable == Optional.of(string)
+            key == 'x'
+            !scoped
+        }
+    }
 }

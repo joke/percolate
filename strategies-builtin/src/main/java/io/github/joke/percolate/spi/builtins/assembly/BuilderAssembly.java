@@ -200,6 +200,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
                 .map(setter -> setter.getSimpleName().toString())
                 .collect(toUnmodifiableList());
         return Rule.of(
+                Rule.Kind.BUILD,
                 label(targetElement, builderElement, premises),
                 weight(ctx),
                 buildCodegen(targetElement, builderElement, setterNames, declared),

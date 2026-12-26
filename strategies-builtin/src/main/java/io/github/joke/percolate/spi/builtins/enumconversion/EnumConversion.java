@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.SwitchStyle;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
@@ -83,7 +84,12 @@ public final class EnumConversion implements ExpansionStrategy {
         final var constants = enumConstantNames(ctx, source.getType());
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
         final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
-        return statements("enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
+        return statements(
+                        Rule.Kind.CONVERT,
+                        "enum" + Labels.ARROW + simple(target),
+                        EXPENSIVE,
+                        codegen,
+                        Premise.source(source))
                 .withConsumed(effectiveOverrides(target, overrides, ctx));
     }
 

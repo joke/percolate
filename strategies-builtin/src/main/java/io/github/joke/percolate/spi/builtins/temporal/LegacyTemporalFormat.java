@@ -72,9 +72,13 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, inputs.single());
-        return Optional.of(
-                Rule.of(conversion(sourceType, target.getType()), STEP, codegen, Premise.from(nonNull(sourceType)))
-                        .withConsumed(Set.of(formatInput)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(sourceType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(sourceType)))
+                .withConsumed(Set.of(formatInput)));
     }
 
     // String -> Date/Timestamp via a fresh SimpleDateFormat, its checked ParseException rethrown.
@@ -91,9 +95,13 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         }
         final var stringType = stringElement.asType();
         final var codegen = isTimestamp.get() ? timestampParseCodegen(pattern) : dateParseCodegen(pattern);
-        return Optional.of(
-                Rule.of(conversion(stringType, target.getType()), STEP, codegen, Premise.from(nonNull(stringType)))
-                        .withConsumed(Set.of(formatInput)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(stringType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(stringType)))
+                .withConsumed(Set.of(formatInput)));
     }
 
     // Empty when target is neither legacy type; else true for Timestamp, false for Date.

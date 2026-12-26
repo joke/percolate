@@ -36,8 +36,8 @@ public final class ConstantValue implements ExpansionStrategy {
     @VisibleForTesting
     Answer answerFor(final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
         return coerce(raw, target)
-                .<Answer>map(literal ->
-                        Rule.of(literal.toString(), STEP, inputs -> literal).withConsumed(Set.of(input)))
+                .<Answer>map(literal -> Rule.of(Rule.Kind.CONVERT, literal.toString(), STEP, inputs -> literal)
+                        .withConsumed(Set.of(input)))
                 .orElseGet(() ->
                         Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target)));
     }

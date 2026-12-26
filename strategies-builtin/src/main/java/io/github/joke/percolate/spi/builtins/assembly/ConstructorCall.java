@@ -96,7 +96,11 @@ public final class ConstructorCall implements ExpansionStrategy {
                 .collect(toUnmodifiableList());
         final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
         return Rule.of(
-                constructorLabel(typeElement, premises), weight, buildCodegen(typeElement, premiseNames), premises);
+                Rule.Kind.BUILD,
+                constructorLabel(typeElement, premises),
+                weight,
+                buildCodegen(typeElement, premiseNames),
+                premises);
     }
 
     @VisibleForTesting

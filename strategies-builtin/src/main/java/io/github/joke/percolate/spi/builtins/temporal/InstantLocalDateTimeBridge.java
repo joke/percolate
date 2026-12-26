@@ -58,9 +58,13 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", inputs.single(), zoneExpr);
-        return Optional.of(
-                Rule.of(conversion(instantType, localDateTimeType), STEP, codegen, Premise.from(nonNull(instantType)))
-                        .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(instantType, localDateTimeType),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(instantType)))
+                .withConsumed(zoneInput.stream().collect(toUnmodifiableSet())));
     }
 
     // LocalDateTime -> Instant via localDateTime.atZone(zone).toInstant().
@@ -77,6 +81,7 @@ public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atZone($L).toInstant()", inputs.single(), zoneExpr);
         return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
                         conversion(localDateTimeType, instantType),
                         STEP,
                         codegen,

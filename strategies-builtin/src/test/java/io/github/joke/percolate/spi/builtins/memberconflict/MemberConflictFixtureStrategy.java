@@ -45,6 +45,7 @@ public final class MemberConflictFixtureStrategy implements ExpansionStrategy {
         final var request = field(STRING_TYPE, CodeBlock.of("$S", tag), "widget-member");
         final var consumed = formatInput.map(Set::of).orElseGet(Set::of);
         return Stream.of(Rule.of(
+                        Rule.Kind.CONVERT,
                         "widget-from-" + tag,
                         STEP,
                         inputs -> CodeBlock.of(

@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Operand;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Read;
@@ -17,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -33,6 +33,7 @@ class GoalSearch {
     private final List<ExpansionStrategy> strategies;
     private final ResolveCtx ctx;
     private final GoalFactory goals;
+    private final Structure structure;
     private final RuleAdmission admission;
     private final SearchLimits limits;
 
@@ -70,15 +71,25 @@ class GoalSearch {
     @VisibleForTesting
     void expand(final GoalNode node) {
         if (node.getGoal().getPath().isEmpty()) {
-            strategies.forEach(strategy -> askRules(node, strategy));
+            final var offers = strategies.stream()
+                    .flatMap(strategy -> offers(node, strategy))
+                    .collect(toUnmodifiableList());
+            structure.select(node.getGoal(), offers, node.getRefusals()::add).forEach(offer -> weigh(node, offer));
         } else {
             strategies.forEach(strategy -> askReads(node, strategy));
         }
     }
 
+    // The rules that one strategy offers. Its refusals belong to the goal, whatever rule is used.
     @VisibleForTesting
-    void askRules(final GoalNode node, final ExpansionStrategy strategy) {
-        strategy.rules(node.getGoal(), ctx).forEach(answer -> answer(node, strategy, answer));
+    Stream<Structure.Offer> offers(final GoalNode node, final ExpansionStrategy strategy) {
+        final var offers = Stream.<Structure.Offer>builder();
+        strategy.rules(node.getGoal(), ctx)
+                .forEach(answer -> answer.match(
+                        rule -> offers.add(new Structure.Offer(strategy.getClass(), rule)), node.getRefusals()::add));
+        return offers.build()
+                .filter(offer -> limits.permitsWeight(
+                        offer.getStrategy(), offer.getRule().getWeight()));
     }
 
     // One segment of the source path, read from the source of the goal.
@@ -91,27 +102,21 @@ class GoalSearch {
     }
 
     @VisibleForTesting
-    void answer(final GoalNode node, final ExpansionStrategy strategy, final Answer answer) {
-        answer.match(rule -> weigh(node, strategy, rule), node.getRefusals()::add);
+    void weigh(final GoalNode node, final Structure.Offer offer) {
+        admission
+                .refusalOf(node.getGoal(), offer.getRule())
+                .ifPresentOrElse(node.getRefusals()::add, () -> admit(node, offer));
     }
 
     @VisibleForTesting
-    void weigh(final GoalNode node, final ExpansionStrategy strategy, final Rule rule) {
-        if (limits.permitsWeight(strategy.getClass(), rule.getWeight())) {
-            admission
-                    .refusalOf(node.getGoal(), rule)
-                    .ifPresentOrElse(node.getRefusals()::add, () -> admit(node, strategy, rule));
-        }
-    }
-
-    @VisibleForTesting
-    void admit(final GoalNode node, final ExpansionStrategy strategy, final Rule rule) {
+    void admit(final GoalNode node, final Structure.Offer offer) {
         final var goal = node.getGoal();
-        if (admission.applies(goal, rule) && limits.permitsDepth(goal, strategy.getClass(), rule)) {
+        final var rule = offer.getRule();
+        if (admission.applies(goal, rule) && limits.permitsDepth(goal, offer.getStrategy(), rule)) {
             final var operands = rule.getPremises().stream()
                     .map(premise -> new Operand(premise, needed(goal, rule, premise)))
                     .collect(toUnmodifiableList());
-            land(node, strategy, rule, operands);
+            land(node, offer.getStrategy(), rule, operands);
         }
     }
 
@@ -126,10 +131,10 @@ class GoalSearch {
         final var goal = node.getGoal();
         final var rest = nodeOf(goals.after(goal, read));
         final var parent = source(requireNonNull(goal.source().orElse(null)));
-        final var rule = Rule.of(read.getLabel(), read.getWeight(), read.getCodegen(), parent);
+        final var rule = Rule.of(Rule.Kind.USE, read.getLabel(), read.getWeight(), read.getCodegen(), parent);
         land(
                 node,
-                strategy,
+                strategy.getClass(),
                 rule,
                 List.of(
                         new Operand(parent, Optional.empty()),
@@ -137,8 +142,12 @@ class GoalSearch {
     }
 
     @VisibleForTesting
-    void land(final GoalNode node, final ExpansionStrategy strategy, final Rule rule, final List<Operand> operands) {
-        final var landed = new RuleNode(node, strategy.getClass(), rule, operands);
+    void land(
+            final GoalNode node,
+            final Class<? extends ExpansionStrategy> strategy,
+            final Rule rule,
+            final List<Operand> operands) {
+        final var landed = new RuleNode(node, strategy, rule, operands);
         node.getRules().add(landed);
         landed.needs().forEach(needed -> needed.getUsers().add(landed));
     }

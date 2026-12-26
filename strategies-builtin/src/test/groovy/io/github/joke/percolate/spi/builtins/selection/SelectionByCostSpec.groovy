@@ -58,7 +58,7 @@ class SelectionByCostSpec extends Specification {
         ]
     }
 
-    def 'two structures with the same steps are an error, because the types do not decide between them'() {
+    def 'the types decide between two structures: each element gets its own list'() {
         when:
         Compilation compilation = compile('', 'List<List<String>> nested(Set<UUID> ids);', A)
 
@@ -66,8 +66,8 @@ class SelectionByCostSpec extends Specification {
         0 * _
 
         expect:
-        errors(compilation).size() == 1
-        errors(compilation)[0].startsWith('ambiguous conversion to ')
+        compilation.errors().empty
+        generated(compilation).contains('.map(uUID -> List.of(')
     }
 
     def 'a method without a plan reports only the missing plan'() {

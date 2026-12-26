@@ -18,6 +18,28 @@ import static lombok.AccessLevel.PRIVATE;
 @EqualsAndHashCode(callSuper = false)
 public class Rule extends Answer {
 
+    /** What a step does with the value. The kind, and not the weight, decides which steps a goal can use. */
+    public enum Kind {
+        /** Uses the value as it is. */
+        USE,
+        /** Copies a container with its content. */
+        COPY,
+        /** Calls a method of the mapper or of a used type. */
+        CALL,
+        /** Maps a value that can be absent, and keeps the absence. */
+        PRESENT,
+        /** Maps each element of a sequence. */
+        EACH,
+        /** Puts one value into a container. */
+        WRAP,
+        /** Converts one plain value into another one. */
+        CONVERT,
+        /** Makes the target from its declaration: an assembly, or a default. */
+        BUILD
+    }
+
+    Kind kind;
+
     String label;
     int weight;
 
@@ -43,28 +65,41 @@ public class Rule extends Answer {
     Optional<TypeUse> result;
 
     public static Rule of(
-            final String label, final int weight, final OperationCodegen codegen, final List<Premise> premises) {
-        return create(label, weight, codegen, premises);
+            final Kind kind,
+            final String label,
+            final int weight,
+            final OperationCodegen codegen,
+            final List<Premise> premises) {
+        return create(kind, label, weight, codegen, premises);
     }
 
     public static Rule of(
-            final String label, final int weight, final OperationCodegen codegen, final Premise... premises) {
-        return create(label, weight, codegen, List.of(premises));
+            final Kind kind,
+            final String label,
+            final int weight,
+            final OperationCodegen codegen,
+            final Premise... premises) {
+        return create(kind, label, weight, codegen, List.of(premises));
     }
 
     public static Rule statements(
-            final String label, final int weight, final BodyCodegen codegen, final Premise... premises) {
-        return create(label, weight, codegen, List.of(premises));
+            final Kind kind,
+            final String label,
+            final int weight,
+            final BodyCodegen codegen,
+            final Premise... premises) {
+        return create(kind, label, weight, codegen, List.of(premises));
     }
 
     /** A step that maps the content of {@code operand} with {@code content}, a scoped premise. */
     public static Rule mapping(
+            final Kind kind,
             final String label,
             final int weight,
             final ScopeCodegen codegen,
             final Premise operand,
             final Premise content) {
-        return create(label, weight, codegen, List.of(operand, content));
+        return create(kind, label, weight, codegen, List.of(operand, content));
     }
 
     @Override
@@ -81,8 +116,13 @@ public class Rule extends Answer {
     }
 
     private static Rule create(
-            final String label, final int weight, final Codegen codegen, final List<Premise> premises) {
+            final Kind kind,
+            final String label,
+            final int weight,
+            final Codegen codegen,
+            final List<Premise> premises) {
         return new Rule(
+                kind,
                 label,
                 weight,
                 codegen,

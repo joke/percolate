@@ -79,25 +79,38 @@ class TypeUseSpec extends Specification {
         }
     }
 
-    def 'a #nullness use can be absent: #expected, if it is an Optional: #optional'() {
+    def 'a nullable use can be absent, and no container is asked'() {
         ResolveCtx ctx = Mock()
-        TypeMirror type = Mock()
 
         when:
-        def absent = new TypeUse(type, nullness, []).canBeAbsent(ctx)
+        def absent = nullable(STRING).canBeAbsent(ctx)
 
         then:
-        calls * ctx.isOptional(type) >> optional
+        0 * _
+
+        expect:
+        absent
+    }
+
+    def 'a non-null use can be absent if it is a presence container: #view'() {
+        ResolveCtx ctx = Mock()
+        def use = nonNull(STRING)
+
+        when:
+        def absent = use.canBeAbsent(ctx)
+
+        then:
+        1 * ctx.containerOf(use) >> Optional.ofNullable(view ? new ContainerView(Mock(view), use) : null)
         0 * _
 
         expect:
         absent == expected
 
         where:
-        nullness | optional | calls | expected
-        NULLABLE | false    | 0     | true
-        NON_NULL | false    | 1     | false
-        NON_NULL | true     | 1     | true
+        view     | expected
+        null     | false
+        Sequence | false
+        Presence | true
     }
 
     def 'the text of #kind contains the nullness of each part and no annotation'() {
