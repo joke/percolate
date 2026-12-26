@@ -11,6 +11,7 @@ import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
+import javax.lang.model.type.TypeMirror
 
 /** Members as the query gives them, for the specs of the strategies that read them. */
 final class TestMembers {
@@ -18,19 +19,24 @@ final class TestMembers {
     static Member method(
             String name, TypeUse type, List<Member.Parameter> parameters = [], Collection<Modifier> modifiers = [],
             boolean inherited = false, Element element = stub()) {
-        new Member(Member.Kind.METHOD, name, type, parameters, modifiers as Set, inherited, element)
+        new Member(Member.Kind.METHOD, name, type, parameters, [], modifiers as Set, inherited, element)
+    }
+
+    /** A static method that declares its own type variables, as a builder factory of a generic class does. */
+    static Member factory(String name, TypeUse type, List<TypeMirror> typeVariables, boolean inherited = false) {
+        new Member(Member.Kind.METHOD, name, type, [], typeVariables, [Modifier.STATIC] as Set, inherited, stub())
     }
 
     static Member field(String name, TypeUse type, Collection<Modifier> modifiers = []) {
-        new Member(Member.Kind.FIELD, name, type, [], modifiers as Set, false, stub())
+        new Member(Member.Kind.FIELD, name, type, [], [], modifiers as Set, false, stub())
     }
 
     static Member constructor(TypeUse type, List<Member.Parameter> parameters = []) {
-        new Member(Member.Kind.CONSTRUCTOR, '<init>', type, parameters, [] as Set, false, stub())
+        new Member(Member.Kind.CONSTRUCTOR, '<init>', type, parameters, [], [] as Set, false, stub())
     }
 
     static Member constant(String name, TypeUse type) {
-        new Member(Member.Kind.ENUM_CONSTANT, name, type, [], [] as Set, false, stub())
+        new Member(Member.Kind.ENUM_CONSTANT, name, type, [], [], [] as Set, false, stub())
     }
 
     static Member.Parameter parameter(String name, TypeUse type) {

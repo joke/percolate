@@ -11,7 +11,7 @@ import javax.lang.model.type.TypeMirror
 class MemberSpec extends Specification {
 
     def 'a member tells what it is: #kind'() {
-        def member = new Member(kind, 'name', TypeUse.nonNull(Mock(TypeMirror)), [], [] as Set, false, Mock(Element))
+        def member = new Member(kind, 'name', TypeUse.nonNull(Mock(TypeMirror)), [], [], [] as Set, false, Mock(Element))
 
         expect:
         [member.constructor, member.method, member.field] == expected
@@ -26,7 +26,7 @@ class MemberSpec extends Specification {
 
     def 'a member is static if it has the modifier: #modifiers'() {
         def member = new Member(
-                Member.Kind.METHOD, 'name', TypeUse.nonNull(Mock(TypeMirror)), [], modifiers as Set, false, Mock(Element))
+                Member.Kind.METHOD, 'name', TypeUse.nonNull(Mock(TypeMirror)), [], [], modifiers as Set, false, Mock(Element))
 
         expect:
         member.static == expected
@@ -41,8 +41,8 @@ class MemberSpec extends Specification {
         def type = TypeUse.nonNull(Mock(TypeMirror))
         Element element = Mock()
         def parameter = new Member.Parameter('value', type)
-        def member = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [] as Set, true, element)
-        def same = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [] as Set, true, element)
+        def member = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [], [] as Set, true, element)
+        def same = new Member(Member.Kind.METHOD, 'setName', type, [parameter], [], [] as Set, true, element)
 
         expect:
         [member.kind, member.name, member.type] == [Member.Kind.METHOD, 'setName', type]

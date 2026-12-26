@@ -19,9 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -177,7 +175,7 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // for this target.
     @VisibleForTesting
     protected Optional<TypeUse> builderOf(final Member factory, final TypeUse target, final ResolveCtx ctx) {
-        final var variables = ((ExecutableElement) factory.getElement()).getTypeParameters();
+        final var variables = factory.getTypeVariables();
         final var declared = factory.getType();
         if (variables.isEmpty() || target.getArguments().isEmpty()) {
             return Optional.of(declared);
@@ -192,11 +190,11 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     protected TypeUse substituted(
             final TypeElement builder,
             final TypeUse declared,
-            final List<? extends TypeParameterElement> variables,
+            final List<TypeMirror> variables,
             final TypeUse target,
             final ResolveCtx ctx) {
         final var arguments = declared.getArguments().stream()
-                .map(argument -> argumentOf(argument, variables, target))
+                .map(argument -> argumentOf(argument, variables, target, ctx))
                 .collect(toUnmodifiableList());
         final var mirrors = arguments.stream().map(TypeUse::getType).toArray(TypeMirror[]::new);
         return new TypeUse(ctx.declaredType(builder, mirrors), NON_NULL, arguments);
@@ -204,10 +202,9 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @VisibleForTesting
     protected TypeUse argumentOf(
-            final TypeUse argument, final List<? extends TypeParameterElement> variables, final TypeUse target) {
-        final var name = argument.getType().toString();
+            final TypeUse argument, final List<TypeMirror> variables, final TypeUse target, final ResolveCtx ctx) {
         return range(0, variables.size())
-                .filter(index -> variables.get(index).getSimpleName().contentEquals(name))
+                .filter(index -> ctx.isSameType(variables.get(index), argument.getType()))
                 .mapToObj(target::argument)
                 .findFirst()
                 .orElse(argument);
