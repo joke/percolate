@@ -20,37 +20,9 @@ Defines the `@Map defaultValue` member and the `[coalesce]` form of the `Nullnes
 - **THEN** the binding carries a `defaultValue` input whose value is the empty string
 - **AND** it is NOT treated as absent, because the member was written
 
-### Requirement: A declared default is a part of each route
-
-If a binding declares a `defaultValue`, each route from its source to its target SHALL contain the coalesce. No cost, weight or order SHALL select a route without it. Percolate MAY convert the value before and after the coalesce. If both places need the same steps, the coalesce SHALL come first. This SHALL apply in the same way to code with and without null marking.
-
-#### Scenario: Equal types without null marking
-- **WHEN** a `String` source without a declared nullness feeds a `String` slot, and the binding declares a default
-- **THEN** the generated code applies `requireNonNullElse`
-
-#### Scenario: A conversion before the default
-- **WHEN** a conversion method from `UUID` returns a `String` without a declared nullness, and the binding declares a default
-- **THEN** the generated code applies the default to the result of the call
-
-#### Scenario: A conversion after the default
-- **WHEN** a `String` source feeds a slot of type `Q` through `Q conv(String s)`, and the binding declares a default that is not a literal of `Q`
-- **THEN** the generated code applies the default to the source and gives the result to `conv`
-
-#### Scenario: A source that is never absent
-- **WHEN** a binding declares a default for a `NON_NULL` or a primitive source
-- **THEN** the compilation succeeds, no diagnostic is reported, and the generated code uses the source value
-
-#### Scenario: A default together with a format
-- **WHEN** a binding declares a `defaultValue` and a `format`, and its source is a `@Nullable String` for a `LocalDate`
-- **THEN** both values are used, and neither is reported as without an effect
-
-#### Scenario: The internal argument is not visible
-- **WHEN** an error for a binding with a default is reported
-- **THEN** the error names the target that the author wrote and contains no internal name
-
 ### Requirement: A default is a coalesce rule
 
-A strategy, not the engine, SHALL give a total `[coalesce]` rule with one premise when a binding declares `defaultValue`. It SHALL render `requireNonNullElse` for a scalar and `orElse` for an `Optional`, and it SHALL reuse the literal coercion of constants. Its premise SHALL be the pseudo member that owns the declared source. A default SHALL NOT replace a present value. This SHALL be the only rule of this strategy.
+A strategy, not the engine, SHALL give a total `[coalesce]` rule when a binding declares `defaultValue`. It SHALL render `requireNonNullElse` for a scalar and `orElse` for an `Optional`, and it SHALL reuse the literal coercion of constants. Its first premise SHALL be the pseudo member that owns the declared source. For a target type without literals, a second premise SHALL give the value of the text. A default SHALL NOT replace a present value. This SHALL be the only rule of this strategy.
 
 #### Scenario: A nullable source uses the default
 - **WHEN** a `NULLABLE` source feeds a `NON_NULL` premise and the binding declares `defaultValue = "N/A"`
@@ -68,14 +40,6 @@ A strategy, not the engine, SHALL give a total `[coalesce]` rule with one premis
 - **WHEN** a `NON_NULL` goal has no declared default
 - **THEN** the strategy gives no rule
 
-### Requirement: A default applies when the source of a conversion is absent
-
-A `defaultValue` SHALL apply when a `NULLABLE` source has a conversion before the target. A `null` source SHALL then give the default, and the conversion SHALL NOT be called.
-
-#### Scenario: A nullable source with a conversion
-- **WHEN** a binding declares `defaultValue = "x"`, its source is `@Nullable UUID`, and `String conv(UUID id)` produces the target
-- **THEN** a `null` source gives `"x"`, and no diagnostic is reported
-
 ### Requirement: An uncoercible default is refused by the crossing strategy
 
 The crossing strategy SHALL refuse, with a message naming the value and the type and carrying the `defaultValue`
@@ -90,14 +54,42 @@ to the target type. It SHALL NOT emit a diagnostic itself.
 - **WHEN** a binding declares a coercible `defaultValue` for a nullable source
 - **THEN** the crossing produces the coalesce operation and stamps the `defaultValue` input consumed
 
-### Requirement: A default applies to a nullable conversion result
+### Requirement: A default applies after the conversion
 
-A `defaultValue` SHALL apply when a conversion of the bound source gives a `NULLABLE` result. An `Optional` source SHALL be coalesced only once.
+If a binding declares a `defaultValue`, percolate SHALL convert a present value as without the default, and SHALL use the default only if the source is absent or if the result of the conversion is `null`. A method that does not accept `null` SHALL NOT be called for an absent source. A method that accepts `null` and returns a value that is never `null` SHALL NOT be called for an absent source either, because the default would then have no effect. A method with a `@Nullable` parameter and a `@Nullable` result is a method for the pair of the binding and is called.
 
-#### Scenario: A nullable conversion result falls back
-- **WHEN** a binding declares `defaultValue = "N/A"` and its conversion method returns `@Nullable String`
-- **THEN** the generated code applies `requireNonNullElse` to the result of the call, and no diagnostic is reported
+#### Scenario: A present value with a format
+- **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, the binding declares `format = "dd.MM.yy"` and a default, and the source is 1950-06-07
+- **THEN** the target is 1950-06-07
 
-#### Scenario: An Optional source is coalesced once
-- **WHEN** a binding declares a default and its source is `Optional<String>`
-- **THEN** the generated code contains `orElse` and no `requireNonNullElse` for this binding
+#### Scenario: An absent source with a conversion
+- **WHEN** the source is a `@Nullable UUID`, and `String conv(UUID id)` produces the target
+- **THEN** a `null` source gives the default, and `conv` is not called
+
+#### Scenario: A method that accepts null beside a default
+- **WHEN** the source is `@Nullable`, the mapper has `C conv(@Nullable A a)`, and the binding declares a default
+- **THEN** a `null` source gives the default
+
+#### Scenario: A nullable conversion result
+- **WHEN** the conversion method returns `null` for a present value
+- **THEN** the target gets the default
+
+#### Scenario: A source that is never absent
+- **WHEN** a binding declares a default for a source that cannot be absent
+- **THEN** the compilation succeeds, and the generated code uses the converted source
+
+### Requirement: A default is a value of the target type
+
+The text of a `defaultValue` SHALL be a literal of the target type. If the target type has no literal, percolate SHALL convert the text as a `String` source with the options of the binding. In all other cases the compilation SHALL fail.
+
+#### Scenario: A number
+- **WHEN** a `@Nullable String` feeds an `int` through a method, and the binding declares `defaultValue = "5"`
+- **THEN** a `null` source gives 5, and the method is not called
+
+#### Scenario: A target without a literal
+- **WHEN** the target is a `Money`, and the mapper has `Money parse(String s)`
+- **THEN** the default is the result of `parse` for the text
+
+#### Scenario: A date with a format
+- **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, and the binding declares `defaultValue = "01.01.20"` and `format = "dd.MM.yy"`
+- **THEN** a `null` source gives 2020-01-01
