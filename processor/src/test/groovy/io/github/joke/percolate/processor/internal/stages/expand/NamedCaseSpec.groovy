@@ -217,7 +217,7 @@ class NamedCaseSpec extends Specification {
 
         when:
         named.closest(source, [one])
-        def passed = tiers.collect { it.test(type('A')) }
+        def passed = tiers*.test(type('A'))
 
         then:
         1 * named.value(source) >> value

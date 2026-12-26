@@ -10,10 +10,6 @@ import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import javax.lang.model.util.Types
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Sequence
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -37,8 +33,9 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 class GoalFactorySpec extends Specification {
 
     ResolveCtx ctx = Mock()
+    TypeShapes shapes = Mock()
     @Subject
-    GoalFactory factory = new GoalFactory(ctx, new TypeDepth(Stub(Types)))
+    GoalFactory factory = new GoalFactory(ctx, new TypeDepth(Stub(Types)), shapes)
 
     def person = input('person', type('Person'))
     def zone = input('zone', type('Zone'), true)
@@ -335,9 +332,6 @@ class GoalFactorySpec extends Specification {
         goal.get().ceiling == 3
     }
 
-    private static Rule ruleOf(final Rule.Kind kind) {
-        Rule.of(kind, 'r', 1, CODE)
-    }
     def 'a goal for another type takes nothing of the place of its parent but what it names: #name'() {
         def parent = key(source: type('A'), path: ['x'], inputs: parameters, caller: caller, defaulted: true,
                 chain: GoalKey.Chain.STEP, binding: binding(path: ['p']))
@@ -389,14 +383,12 @@ class GoalFactorySpec extends Specification {
 
     def 'the content of a named method is nullable if the target takes a null content: #takes'() {
         def goal = key(binding: binding().withUsing(Optional.of('conv')), target: nullable('T'))
-        GoalFactory spied = Spy(constructorArgs: [ctx, new TypeDepth(Stub(Types))])
 
         when:
-        def content = spied.contentTarget(goal, type('T'))
+        def content = factory.contentTarget(goal, type('T'))
 
         then:
-        1 * spied.takesNull(nullable('T'), type('T')) >> takes
-        1 * spied._
+        1 * shapes.takesNull(nullable('T'), type('T')) >> takes
         0 * _
 
         expect:
@@ -411,64 +403,7 @@ class GoalFactorySpec extends Specification {
         factory.contentTarget(key(target: nullable('T')), type('T')) == type('T')
     }
 
-    def 'a target of the type of the content takes null if it is nullable: #target'() {
-        expect:
-        factory.takesNull(target, type('T')) == expected
-
-        where:
-        target        | expected
-        nullable('T') | true
-        type('T')     | false
+    private static Rule ruleOf(final Rule.Kind kind) {
+        Rule.of(kind, 'r', 1, CODE)
     }
-
-    def 'a target of a different type takes null only as a container of it'() {
-        GoalFactory spied = Spy(constructorArgs: [ctx, new TypeDepth(Stub(Types))])
-
-        when:
-        def takes = spied.takesNull(type('Box'), type('T'))
-
-        then:
-        1 * spied.isNullableContent(type('Box'), type('T')) >> true
-        1 * spied._
-        0 * _
-
-        expect:
-        takes
-    }
-
-    def 'a presence type takes a null content only if it says so: #element, #presence, #nullness'() {
-        Presence container = Mock()
-        ContainerView view = new ContainerView(presence ? container : Mock(Sequence), type('Box', type(element)))
-
-        when:
-        def takes = factory.isNullableContent(nullable('Box'), type('T'))
-
-        then:
-        1 * ctx.containerOf(type('Box')) >> Optional.of(view)
-        asked * container.contentNullness() >> nullness
-        0 * _
-
-        expect:
-        takes == expected
-
-        where:
-        element | presence | nullness             | asked | expected
-        'T'     | true     | Nullability.NULLABLE | 1     | true
-        'T'     | true     | Nullability.NON_NULL | 1     | false
-        'T'     | false    | Nullability.NULLABLE | 0     | false
-        'U'     | true     | Nullability.NULLABLE | 0     | false
-    }
-
-    def 'a type that is no container takes no null content'() {
-        when:
-        def takes = factory.isNullableContent(type('A'), type('T'))
-
-        then:
-        1 * ctx.containerOf(type('A')) >> Optional.empty()
-        0 * _
-
-        expect:
-        !takes
-    }
-
 }

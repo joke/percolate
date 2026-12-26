@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // What the structure rule asks about a type: its containers, its supertypes, and if it can be absent.
@@ -84,5 +85,23 @@ class TypeShapes {
     @VisibleForTesting
     boolean isString(final TypeUse type) {
         return ctx.isType(type.getType(), "java.lang.String");
+    }
+
+    // Whether a null content gives an absent target: the target itself is nullable, or it is a presence type that takes
+    // null as its content.
+    @VisibleForTesting
+    boolean takesNull(final TypeUse target, final TypeUse content) {
+        return content.equals(target.withNullness(NON_NULL)) ? target.isNullable() : isNullableContent(target, content);
+    }
+
+    @VisibleForTesting
+    boolean isNullableContent(final TypeUse target, final TypeUse content) {
+        return ctx.containerOf(target.withNullness(NON_NULL))
+                .filter(view -> view.element().withNullness(NON_NULL).equals(content))
+                .map(ContainerView::getContainer)
+                .filter(Presence.class::isInstance)
+                .map(Presence.class::cast)
+                .filter(presence -> presence.contentNullness() == NULLABLE)
+                .isPresent();
     }
 }
