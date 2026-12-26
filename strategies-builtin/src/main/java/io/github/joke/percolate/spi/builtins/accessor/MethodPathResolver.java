@@ -4,21 +4,18 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Weights.STEP_METHOD;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.asNoArgMethod;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.declaredMembersOf;
-import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethodNamed;
+import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethods;
 import static java.util.regex.Pattern.compile;
 import static javax.lang.model.type.TypeKind.VOID;
 
@@ -37,33 +34,29 @@ public final class MethodPathResolver extends Accessor {
 
     @Override
     @VisibleForTesting
-    protected Optional<Step> accessor(final TypeElement parent, final String segment, final ResolveCtx ctx) {
-        return declaredMembersOf(parent, ctx)
-                .flatMap(member -> matchAccessor(member, segment, ctx).stream())
+    protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx ctx) {
+        return noArgMethods(parent, ctx)
+                .filter(method -> method.getName().equals(segment))
                 .findFirst()
-                .map(method -> step(method, segment));
+                .map(this::step);
     }
 
     // A getter is listed under its property, and a method without a result is not read.
     @Override
     @VisibleForTesting
-    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
-        return asNoArgMethod(member, ctx)
-                .filter(method ->
-                        !ctx.isStatic(method) && method.getReturnType().getKind() != VOID)
-                .map(method -> method.getSimpleName().toString())
+    protected Optional<String> segment(final Member member, final ResolveCtx ctx) {
+        return Optional.of(member)
+                .filter(method -> method.isMethod() && method.getParameters().isEmpty() && !method.isStatic())
+                .filter(method -> ctx.kind(method.getType().getType()) != VOID)
+                .map(Member::getName)
                 .filter(name ->
                         !OBJECT_METHODS.contains(name) && !GETTER.matcher(name).matches());
     }
 
     @VisibleForTesting
-    Step step(final ExecutableElement method, final String segment) {
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), segment);
-        return new Step(method.getReturnType(), method, segment + "()", STEP_METHOD, codegen);
-    }
-
-    @VisibleForTesting
-    Optional<ExecutableElement> matchAccessor(final Element member, final String segment, final ResolveCtx ctx) {
-        return noArgMethodNamed(member, segment, ctx);
+    Step step(final Member method) {
+        final var name = method.getName();
+        final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), name);
+        return new Step(method.getType(), name + "()", STEP_METHOD, codegen);
     }
 }

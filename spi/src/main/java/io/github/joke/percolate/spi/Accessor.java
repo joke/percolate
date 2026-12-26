@@ -3,8 +3,6 @@ package io.github.joke.percolate.spi;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.Element;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
@@ -22,35 +20,29 @@ public abstract class Accessor implements ExpansionStrategy {
 
     /** Resolve the one source-path {@code segment} to an accessor on {@code parent}, or empty when none matches. */
     @OverrideOnly
-    protected abstract Optional<Step> accessor(TypeElement parent, String segment, ResolveCtx ctx);
+    protected abstract Optional<Step> accessor(TypeUse parent, String segment, ResolveCtx ctx);
 
     /**
      * The segment that {@code member} answers to, or empty. It only serves the text of an error about an unknown name.
      */
     @OverrideOnly
-    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
+    protected Optional<String> segment(final Member member, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
     @Override
     public final Stream<String> properties(final TypeUse parent, final ResolveCtx ctx) {
-        return ctx.asTypeElement(parent.getType()).stream()
-                .flatMap(ctx::membersOf)
-                .flatMap(member -> segment(member, ctx).stream());
+        return ctx.members(parent).flatMap(member -> segment(member, ctx).stream());
     }
 
     @Override
     public final Stream<Read> reads(final TypeUse parent, final String segment, final ResolveCtx ctx) {
-        return ctx
-                .asTypeElement(parent.getType())
-                .flatMap(type -> accessor(type, segment, ctx))
-                .map(step -> readOf(step, parent, ctx))
-                .stream();
+        return accessor(parent, segment, ctx).map(step -> readOf(step, parent, ctx)).stream();
     }
 
     @VisibleForTesting
     protected Read readOf(final Step step, final TypeUse parent, final ResolveCtx ctx) {
-        final var result = ctx.typeUse(step.getOutputType(), step.getMember());
+        final var result = step.getType();
         return parent.isNullable()
                 ? new Read(
                         step.getLabel(),
@@ -80,11 +72,10 @@ public abstract class Accessor implements ExpansionStrategy {
                 "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)", Optional.class, inputs.single(), present, body);
     }
 
-    /** One resolved member access: the produced type and the member that declares it, debug label, weight, code. */
+    /** One resolved member access: the produced type, debug label, weight, code. */
     @Value
     public static class Step {
-        TypeMirror outputType;
-        Element member;
+        TypeUse type;
         String label;
         int weight;
         OperationCodegen codegen;

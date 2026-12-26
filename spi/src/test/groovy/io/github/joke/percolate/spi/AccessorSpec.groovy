@@ -5,17 +5,16 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.Element
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
 /**
  * Exercises the {@link Accessor} archetype base through a tiny authored subclass. The base answers the question how one
- * segment of a source path is read: it declines a parent that is not declared, and reads the result type at its member. The author supplies only {@link Accessor#accessor}: the member match and its rendering.
+ * segment of a source path is read. The author supplies only {@link Accessor#accessor}: the member match and its rendering.
  * Unit-tested mock-only over the {@link ResolveCtx} type-query seam (change {@code type-query-seam}): the seam
- * questions the base asks — {@code asTypeElement} and {@code typeUse} — are stubbed on a mocked {@code ResolveCtx}, and every
- * {@link TypeMirror}/{@link TypeElement} is an opaque never-interrogated token. No javac.
+ * questions the base asks, such as {@code members}, are stubbed on a mocked {@code ResolveCtx}, and every
+ * {@link TypeMirror} is an opaque never-interrogated token. No javac.
  */
 @Tag('unit')
 class AccessorSpec extends Specification {
@@ -24,33 +23,18 @@ class AccessorSpec extends Specification {
     TypeMirror stringType = Mock()
     TypeMirror intType = Mock()
     TypeMirror integerType = Mock()
-    TypeElement parentElement = Mock()
 
-    def 'the base reads one segment of a declared parent'() {
+    def 'the base reads one segment of a parent'() {
         when:
         def reads = new TestAccessor(integerType).reads(TypeUse.nonNull(stringType), 'known', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
-        1 * ctx.typeUse(integerType, parentElement) >> TypeUse.nullable(integerType)
         0 * _
 
         expect:
         reads*.label == ['known()']
         reads*.weight == [7]
-        reads*.result == [TypeUse.nullable(integerType)]
-    }
-
-    def 'a parent that is not declared has no accessor'() {
-        when:
-        def reads = new TestAccessor(integerType).reads(TypeUse.nonNull(intType), 'known', ctx).toList()
-
-        then:
-        1 * ctx.asTypeElement(intType) >> Optional.empty()
-        0 * _
-
-        expect:
-        reads.empty
+        reads*.result == [TypeUse.nonNull(integerType)]
     }
 
     def 'a segment that no member has gives no read'() {
@@ -58,26 +42,22 @@ class AccessorSpec extends Specification {
         def reads = new TestAccessor(integerType).reads(TypeUse.nonNull(stringType), 'missing', ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
         0 * _
 
         expect:
         reads.empty
     }
 
-    def 'a step is a read with the type use at its member'() {
+    def 'a step is a read with the type that the step has'() {
         TypeMirror parentType = Mock()
-        TypeMirror outputType = Mock()
-        Element member = Mock()
         OperationCodegen codegen = Mock()
-        def step = new Accessor.Step(outputType, member, 'label()', 4, codegen)
-        def output = TypeUse.nullable(outputType, TypeUse.nonNull(stringType))
+        def output = TypeUse.nullable(stringType, TypeUse.nonNull(intType))
 
         when:
-        def read = new TestAccessor(outputType).readOf(step, TypeUse.nonNull(parentType), ctx)
+        def read = new TestAccessor(stringType).readOf(
+                new Accessor.Step(output, 'label()', 4, codegen), TypeUse.nonNull(parentType), ctx)
 
         then:
-        1 * ctx.typeUse(outputType, member) >> output
         0 * _
 
         expect:
@@ -89,15 +69,13 @@ class AccessorSpec extends Specification {
         TypeMirror outputType = Mock()
         TypeMirror wrapper = Mock()
         def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
-        Element member = Mock()
-        def step = new Accessor.Step(outputType, member, 'known()', 4, codegen)
+        def step = new Accessor.Step(TypeUse.nonNull(outputType, TypeUse.nonNull(stringType)), 'known()', 4, codegen)
         def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> parentType.is(t) ? 'p' : 'other' }] as IncomingValues
 
         when:
         def read = new TestAccessor(outputType).readOf(step, TypeUse.nullable(parentType), ctx)
 
         then:
-        1 * ctx.typeUse(outputType, member) >> TypeUse.nonNull(outputType, TypeUse.nonNull(stringType))
         1 * ctx.kind(outputType) >> kind
         boxed * ctx.boxed(outputType) >> wrapper
         0 * _
@@ -135,7 +113,7 @@ class AccessorSpec extends Specification {
 
     def 'by default a member gives no segment'() {
         when:
-        def segment = new TestAccessor(stringType).segment(parentElement, ctx)
+        def segment = new TestAccessor(stringType).segment(member('any'), ctx)
 
         then:
         0 * _
@@ -144,17 +122,17 @@ class AccessorSpec extends Specification {
         segment.empty
     }
 
-    def 'the properties of a declared parent are the segments of its members'() {
-        Element first = Mock()
-        Element second = Mock()
+    def 'the properties of a parent are the segments of its members'() {
+        def first = member('first')
+        def second = member('second')
+        def parent = TypeUse.nonNull(stringType)
         TestAccessor accessor = Spy(constructorArgs: [stringType])
 
         when:
-        def properties = accessor.properties(TypeUse.nonNull(stringType), ctx).toList()
+        def properties = accessor.properties(parent, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(stringType) >> Optional.of(parentElement)
-        1 * ctx.membersOf(parentElement) >> Stream.of(first, second)
+        1 * ctx.members(parent) >> Stream.of(first, second)
         1 * accessor.segment(first, ctx) >> Optional.of('first')
         1 * accessor.segment(second, ctx) >> Optional.empty()
         1 * accessor._
@@ -162,6 +140,10 @@ class AccessorSpec extends Specification {
 
         expect:
         properties == ['first']
+    }
+
+    private Member member(final String name) {
+        new Member(Member.Kind.FIELD, name, TypeUse.nonNull(stringType), [], [] as Set, false, Mock(Element))
     }
 
     /** Resolves only the segment {@code known}, producing an {@code outputType}-typed access rendered as {@code parent.known()}. */
@@ -173,12 +155,12 @@ class AccessorSpec extends Specification {
         }
 
         @Override
-        protected Optional<Step> accessor(final TypeElement parent, final String segment, final ResolveCtx c) {
+        protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx c) {
             if (segment != 'known') {
                 return Optional.empty()
             }
             def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
-            Optional.of(new Step(outputType, parent, 'known()', 7, codegen))
+            Optional.of(new Step(TypeUse.nonNull(outputType), 'known()', 7, codegen))
         }
     }
 }

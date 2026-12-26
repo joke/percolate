@@ -25,6 +25,7 @@ public class SourcePathCheck {
 
     private final SourceReads reads;
     private final Suggestions suggestions;
+    private final HiddenMembers hidden;
 
     @VisibleForTesting
     Optional<NameError> check(final Bind bind, final MethodInputs inputs, final ResolveCtx ctx) {
@@ -71,8 +72,39 @@ public class SourcePathCheck {
                 + "', and add a method that converts one element";
     }
 
+    // Each type that the value at the end of the path can have, or none if the path does not exist.
+    @VisibleForTesting
+    List<TypeUse> types(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
+        return path.stream()
+                .limit(1)
+                .flatMap(root -> inputs.published(root).stream())
+                .map(Input::getType)
+                .flatMap(type -> below(type, path, 1, ctx))
+                .distinct()
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    Stream<TypeUse> below(final TypeUse type, final List<String> path, final int index, final ResolveCtx ctx) {
+        return index == path.size()
+                ? Stream.of(type)
+                : reads.reads(type, path.get(index), ctx)
+                        .flatMap(found -> below(found.getRead().getResult(), path, index + 1, ctx));
+    }
+
+    // A segment that only an unusable member answers to says so.
     @VisibleForTesting
     String unknown(final List<String> path, final TypeUse parent, final int index, final ResolveCtx ctx) {
+        final var segment = path.get(index);
+        return hidden.reason(
+                        ctx,
+                        shown -> reads.reads(parent, segment, shown).findAny().isPresent())
+                .map(reason -> SOURCE + join(".", path) + "' cannot be read: " + reason)
+                .orElseGet(() -> missing(path, parent, index, ctx));
+    }
+
+    @VisibleForTesting
+    String missing(final List<String> path, final TypeUse parent, final int index, final ResolveCtx ctx) {
         final var names = reads.properties(parent, ctx);
         final var prefix = join(".", path.subList(0, index)) + ".";
         return SOURCE + join(".", path) + "' does not exist. "

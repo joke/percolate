@@ -1,0 +1,108 @@
+package io.github.joke.percolate.processor.internal.stages.expand;
+
+import jakarta.inject.Inject;
+import java.util.List;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.PackageElement;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.Elements;
+import javax.lang.model.util.Types;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static javax.lang.model.element.Modifier.ABSTRACT;
+import static javax.lang.model.element.Modifier.PRIVATE;
+import static javax.lang.model.element.Modifier.PUBLIC;
+import static javax.lang.model.element.Modifier.STATIC;
+import static javax.lang.model.element.NestingKind.MEMBER;
+
+// Which members of a class the generated class can use (design D2 of change accessible-members). It is in the package
+// of the mapper, so the rule of Java for a different class applies: public, or not private in the same package, for the
+// member and for its class. A member with a checked exception cannot be called either, and a constructor of a class
+// that cannot be created never.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+public class MemberAccess {
+
+    // ElementKind.RECORD does not exist in the Java 11 API of this module.
+    private static final String RECORD_KIND = "RECORD";
+
+    private final Elements elements;
+    private final Types types;
+
+    // Whether the generated class of a mapper in the package from can use member of the class type.
+    @VisibleForTesting
+    boolean isUsable(final Element member, final TypeElement type, final PackageElement from) {
+        return isAccessibleClass(type, from)
+                && isVisible(member, from)
+                && checked(member).isEmpty();
+    }
+
+    // A nested class is only accessible if each class around it is.
+    @VisibleForTesting
+    boolean isAccessibleClass(final Element type, final PackageElement from) {
+        return !(type instanceof TypeElement)
+                || (isVisible(type, from) && isAccessibleClass(requireNonNull(type.getEnclosingElement()), from));
+    }
+
+    @VisibleForTesting
+    boolean isVisible(final Element element, final PackageElement from) {
+        final var modifiers = element.getModifiers();
+        return modifiers.contains(PUBLIC)
+                || (!modifiers.contains(PRIVATE)
+                        && elements.getPackageOf(element).equals(from));
+    }
+
+    // Whether an instance of the class can be created with a constructor of it.
+    @VisibleForTesting
+    boolean isCreatable(final TypeElement type) {
+        final var kind = type.getKind();
+        return (kind == ElementKind.CLASS || RECORD_KIND.equals(kind.name()))
+                && !type.getModifiers().contains(ABSTRACT)
+                && !isInner(type);
+    }
+
+    // A class that needs an instance of the class around it.
+    public boolean isInner(final TypeElement type) {
+        return type.getNestingKind() == MEMBER && !type.getModifiers().contains(STATIC);
+    }
+
+    // The checked exceptions that a method or a constructor declares.
+    @VisibleForTesting
+    List<TypeMirror> checked(final Element member) {
+        if (!(member instanceof ExecutableElement)) {
+            return List.of();
+        }
+        return ((ExecutableElement) member)
+                .getThrownTypes().stream()
+                        .filter(thrown -> !isUnchecked(thrown))
+                        .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    boolean isUnchecked(final TypeMirror thrown) {
+        return isSubtype(thrown, "java.lang.RuntimeException") || isSubtype(thrown, "java.lang.Error");
+    }
+
+    @VisibleForTesting
+    boolean isSubtype(final TypeMirror type, final String supertype) {
+        return types.isSubtype(type, elements.getTypeElement(supertype).asType());
+    }
+
+    // Why a member that is not usable is not.
+    public String reason(final Element member) {
+        final var owner = ((TypeElement) requireNonNull(member.getEnclosingElement())).getQualifiedName();
+        final var name =
+                (member.getKind() == ElementKind.CONSTRUCTOR ? "the constructor " : "") + member + " of " + owner;
+        final var thrown = checked(member);
+        return thrown.isEmpty()
+                ? name + " is not accessible from the generated class"
+                : name + " declares throws "
+                        + thrown.stream().map(TypeMirror::toString).collect(joining(", "));
+    }
+}

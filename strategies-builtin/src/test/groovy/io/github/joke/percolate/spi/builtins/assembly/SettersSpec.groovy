@@ -3,13 +3,10 @@ package io.github.joke.percolate.spi.builtins.assembly
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
-
-import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
+import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeMirror
 import java.lang.reflect.InvocationTargetException
 import java.util.stream.Stream
@@ -19,49 +16,46 @@ import java.util.stream.Stream
 class SettersSpec extends Specification {
 
     ResolveCtx ctx = Mock()
+    TypeUse target = TypeUse.nonNull(Mock(TypeMirror))
+    TypeUse string = TypeUse.nonNull([toString: { 'String' }] as TypeMirror)
+    TypeUse number = TypeUse.nonNull([toString: { 'int' }] as TypeMirror)
 
-    def 'the setters of a type are its set methods by their property, and the first one of a name counts'() {
-        TypeElement type = Mock()
-        ExecutableElement first = setter('setName')
-        ExecutableElement second = setter('setName')
-        ExecutableElement other = setter('configure')
+    def 'the setters of a type are its set methods by their property, with one setter for each parameter type'() {
+        def first = setter('setName', string)
+        def overload = setter('setName', number)
+        def again = setter('setName', string)
+        def other = setter('configure', string)
 
         when:
-        def found = Setters.of(type, ctx)
+        def found = Setters.of(target, ctx)
 
         then:
-        1 * ctx.membersOf(type) >> Stream.of(first, second, other)
-        1 * ctx.isMethod(first) >> true
-        1 * ctx.isMethod(second) >> true
-        1 * ctx.isMethod(other) >> true
-        1 * ctx.isPrivate(first) >> false
-        1 * ctx.isPrivate(second) >> false
-        1 * ctx.isPrivate(other) >> false
-        1 * ctx.isStatic(first) >> false
-        1 * ctx.isStatic(second) >> false
-        1 * ctx.isStatic(other) >> false
+        1 * ctx.members(target) >> Stream.of(first, overload, again, other)
         0 * _
 
         expect:
-        found == [name: first]
+        found == [name: [first, overload]]
     }
 
-    def 'a method with one parameter counts: method #method, private #hidden, static #shared, parameters #count'() {
-        def parameters = (0..<count).collect { Mock(VariableElement) }
-        def member = [getParameters: { parameters }] as ExecutableElement
-        def answers = [isMethod: { found -> method }, isPrivate: { found -> hidden }, isStatic: { found -> shared }]
-                as ResolveCtx
-
+    def 'a method with one parameter counts: #reason'() {
         expect:
-        Setters.oneArgument(member, answers).toList().size() == result
+        Setters.takesOne(member.call(string)) == result
 
         where:
-        method   | hidden | shared | count | result
-        true     | false  | false  | 1     | 1
-        false    | false  | false  | 1     | 0
-        true     | true   | false  | 1     | 0
-        true     | false  | true   | 1     | 0
-        true     | false  | false  | 2     | 0
+        reason             | member                                                                            | result
+        'one parameter'    | { TypeUse it -> TestMembers.method('a', it, [TestMembers.parameter('x', it)]) }   | true
+        'no parameter'     | { TypeUse it -> TestMembers.method('a', it) }                                     | false
+        'two parameters'   | { TypeUse it -> TestMembers.method('a', it, [TestMembers.parameter('x', it), TestMembers.parameter('y', it)]) } | false
+        'a static method'  | { TypeUse it -> TestMembers.method('a', it, [TestMembers.parameter('x', it)], [Modifier.STATIC]) } | false
+        'a constructor'    | { TypeUse it -> TestMembers.constructor(it, [TestMembers.parameter('x', it)]) }   | false
+    }
+
+    def 'the setter of a type is the one that accepts exactly that type'() {
+        def text = setter('setAge', string)
+        def count = setter('setAge', number)
+
+        expect:
+        Setters.accepting([text, count], number).is(count)
     }
 
     def 'the property of #name with the prefix "#prefix" is #property'() {
@@ -79,21 +73,10 @@ class SettersSpec extends Specification {
         'getName'  | 'set'  | null
     }
 
-    def 'a property is optional and has the type of the parameter'() {
-        VariableElement parameter = Mock()
-        TypeMirror type = Mock()
-        def setter = [getParameters: { [parameter] }] as ExecutableElement
-
-        when:
-        def property = Setters.propertyOf('name', setter, ctx)
-
-        then:
-        1 * parameter.asType() >> type
-        1 * ctx.typeUse(type, parameter) >> TypeUse.nonNull(type)
-        0 * _
-
+    def 'a property is optional, has the type of the first setter and accepts those of the others'() {
         expect:
-        property == Property.optional('name', TypeUse.nonNull(type))
+        Setters.propertyOf('age', [setter('setAge', string), setter('setAge', number)]) ==
+                Property.optional('age', string).overloaded([number])
     }
 
     // No production code calls the constructor: the holder is a namespace.
@@ -112,9 +95,7 @@ class SettersSpec extends Specification {
         error.cause instanceof UnsupportedOperationException
     }
 
-    private ExecutableElement setter(final String name) {
-        def simpleName = [toString: { name }] as Name
-        def parameters = [Mock(VariableElement)]
-        [getSimpleName: { simpleName }, getParameters: { parameters }] as ExecutableElement
+    private setter(final String name, final TypeUse accepted) {
+        TestMembers.method(name, target, [TestMembers.parameter('value', accepted)])
     }
 }

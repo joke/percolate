@@ -41,17 +41,18 @@ public class Shape {
 
     /**
      * The step that builds the type from some of the properties. It has one {@link Premise#member member} premise for
-     * each name that it gets. The names are those of {@link #properties}, and they contain each required one.
+     * each property that it gets. These are of {@link #properties}, each with one of its types, and they contain each
+     * required one.
      */
     @Getter(NONE)
     @Nullable
-    Function<List<String>, Rule> assembly;
+    Function<List<Property>, Rule> assembly;
 
     /** Why the type cannot be built although it has this form, such as two constructors. */
     Optional<String> refusal;
 
     public static Shape of(
-            final int order, final List<Property> properties, final Function<List<String>, Rule> assembly) {
+            final int order, final List<Property> properties, final Function<List<Property>, Rule> assembly) {
         return new Shape(order, List.copyOf(properties), assembly, Optional.empty());
     }
 
@@ -61,7 +62,7 @@ public class Shape {
     }
 
     /** The rule for the supplied properties. A refused form has none. */
-    public Rule rule(final List<String> supplied) {
+    public Rule rule(final List<Property> supplied) {
         return requireNonNull(assembly, () -> refusal.orElse("")).apply(supplied);
     }
 }

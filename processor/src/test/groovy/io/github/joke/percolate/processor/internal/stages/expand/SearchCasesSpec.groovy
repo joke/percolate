@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.internal.graph.CostSettler
+import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
@@ -67,7 +68,7 @@ class SearchCasesSpec extends Specification {
         1 * first.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(usesSource)
         1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.empty()
         1 * first.shapes(type('T'), ctx) >> Stream.empty()
-        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, []) { assembles })
+        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, [Property.optional('name', type('N'))]) { assembles })
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()

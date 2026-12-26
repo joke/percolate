@@ -1,6 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.stages.CompleteTypes
+import io.github.joke.percolate.processor.model.UsedType
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.CallableMethods
 import spock.lang.Specification
 import spock.lang.Tag
@@ -19,7 +23,8 @@ class DiscoverCallableMethodsStageSpec extends Specification {
 
     CallableMethodIndexer indexer = Mock()
     CallableMethodFilter filter = Mock()
-    DiscoverCallableMethodsStage stage = new DiscoverCallableMethodsStage(indexer, filter)
+    CompleteTypes completeTypes = Mock()
+    DiscoverCallableMethodsStage stage = new DiscoverCallableMethodsStage(indexer, filter, completeTypes)
 
     def 'run indexes the mapper type and installs the filtered callable methods'() {
         TypeElement mapperType = Mock()
@@ -31,11 +36,35 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        1 * completeTypes.hasAllSupertypes(mapperType) >> true
         1 * indexer.index(mapperType, []) >> [descriptor]
         1 * filter.filter([descriptor]) >> callableMethods
         0 * _
 
         expect:
         ctx.callableMethods.is(callableMethods)
+    }
+
+    def 'a mapper or a used type with a supertype that does not exist is reported, so that a later round asks again'() {
+        TypeElement mapperType = Mock()
+        TypeElement usedType = Mock()
+        def used = new UsedType(usedType, 'helper', false, Subjects.none())
+        def diagnostic = Diagnostic.error(Subjects.none(), 'incomplete')
+        def ctx = new MapperContext(mapperType)
+        ctx.usedTypes = [used]
+
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * completeTypes.hasAllSupertypes(mapperType) >> true
+        1 * completeTypes.hasAllSupertypes(usedType) >> false
+        1 * completeTypes.incomplete(usedType) >> diagnostic
+        1 * indexer.index(mapperType, [used]) >> []
+        1 * filter.filter([]) >> Mock(CallableMethods)
+        0 * _
+
+        expect:
+        ctx.diagnostics == [diagnostic]
     }
 }

@@ -1,196 +1,152 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
-import io.github.joke.percolate.lib.javapoet.ClassName
+import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
-
-import javax.lang.model.element.Element
-import javax.lang.model.element.ElementVisitor
-import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.element.TypeParameterElement
 import java.util.stream.Stream
 
 /**
- * {@link SideLocatedBuilder} — {@code new MyClassBuilder().name(v).build()} — unit-tested mock-only over the
- * {@link ResolveCtx} seam. Its discovery is the one that cannot be found by sniffing the target's own members, so
- * the name is only where the search starts: the match is decided structurally, and a same-named type that is
- * private or has no accessible no-arg constructor does not match.
+ * {@link SideLocatedBuilder} — {@code new MyClassBuilder().name(v).build()}. Its discovery is the one that cannot be
+ * found by the members of the target, so the name is only where the search starts: a type of that name without a usable
+ * constructor without parameters does not match.
  */
 @Tag('unit')
 class SideLocatedBuilderSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    SideLocatedBuilder sideLocatedBuilder = new SideLocatedBuilder()
-    TypeMirror targetType = Mock()
-    TypeElement targetElement = Mock()
+    SideLocatedBuilder sideLocatedBuilder = Spy()
+    TypeElement targetElement = TestMembers.classElement('com.example', 'MyClass')
     TypeElement builderElement = Mock()
-    TypeMirror builderType = Mock()
+    TypeUse target = TypeUse.nonNull(Mock(TypeMirror))
+    TypeUse opened = TypeUse.nonNull(TestMembers.declaredType('com.example', 'MyClassBuilder'))
 
     def 'the convention ranks 2, so another convention with the same members never ties with it'() {
-        when:
-        def rank = sideLocatedBuilder.rank()
-
-        then:
-        0 * _
-
         expect:
-        rank == 2
+        new SideLocatedBuilder().rank() == 2
     }
 
     def 'builderName suffixes the target qualified name'() {
-        when:
-        def name = sideLocatedBuilder.builderName(targetElement)
-
-        then:
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        0 * _
-
         expect:
-        name == 'com.example.MyClassBuilder'
+        new SideLocatedBuilder().builderName(targetElement) == 'com.example.MyClassBuilder'
     }
 
     def 'builderFor finds the sibling builder type by name'() {
-        def ctor = noArgConstructor()
-
         when:
-        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+        def found = sideLocatedBuilder.builderFor(target, targetElement, ctx)
 
         then:
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * sideLocatedBuilder.builderName(targetElement) >> 'com.example.MyClassBuilder'
         1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        1 * ctx.isPrivate(builderElement) >> false
-        1 * ctx.membersOf(builderElement) >> { Stream.of(ctor) }
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        1 * ctor.parameters >> []
+        1 * sideLocatedBuilder.builderOf(builderElement, target, ctx) >> Optional.of(opened)
+        1 * sideLocatedBuilder.hasNoArgConstructor(opened, ctx) >> constructible
+        1 * sideLocatedBuilder._
         0 * _
 
         expect:
-        found.get().is(builderElement)
+        found.present == constructible
+
+        where:
+        constructible << [true, false]
     }
 
     def 'builderFor yields nothing when no sibling type carries the name'() {
         when:
-        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+        def found = sideLocatedBuilder.builderFor(target, targetElement, ctx)
 
         then:
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
+        1 * sideLocatedBuilder.builderName(targetElement) >> 'com.example.MyClassBuilder'
         1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> null
+        1 * sideLocatedBuilder._
         0 * _
 
         expect:
         found.empty
     }
 
-    def 'builderFor yields nothing when the sibling type is private'() {
+    def 'a builder without type parameters is its declared type'() {
         when:
-        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+        def found = sideLocatedBuilder.builderOf(builderElement, target, ctx)
 
         then:
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        1 * ctx.isPrivate(builderElement) >> true
+        1 * builderElement.typeParameters >> []
+        1 * builderElement.asType() >> opened.type
+        1 * sideLocatedBuilder._
+        0 * _
+
+        expect:
+        found == Optional.of(opened)
+    }
+
+    def 'a generic builder gets the type arguments of the target'() {
+        TypeMirror argument = Mock()
+        TypeMirror made = Mock()
+        def use = TypeUse.nonNull(argument)
+        def generic = TypeUse.nonNull(target.type, use)
+
+        when:
+        def found = sideLocatedBuilder.builderOf(builderElement, generic, ctx)
+
+        then:
+        1 * builderElement.typeParameters >> [Mock(TypeParameterElement)]
+        1 * ctx.declaredType(builderElement, argument) >> made
+        1 * sideLocatedBuilder._
+        0 * _
+
+        expect:
+        found == Optional.of(TypeUse.nonNull(made, use))
+    }
+
+    def 'a builder with a different number of type parameters than the target has arguments does not match'() {
+        when:
+        def found = sideLocatedBuilder.builderOf(builderElement, target, ctx)
+
+        then:
+        1 * builderElement.typeParameters >> [Mock(TypeParameterElement)]
+        1 * sideLocatedBuilder._
         0 * _
 
         expect:
         found.empty
     }
 
-    def 'builderFor yields nothing when the sibling type has no accessible no-arg constructor'() {
-        def ctor = noArgConstructor()
-
+    def 'a builder needs a constructor without parameters: #reason'() {
         when:
-        def found = sideLocatedBuilder.builderFor(targetElement, ctx)
+        def found = sideLocatedBuilder.hasNoArgConstructor(opened, ctx)
 
         then:
-        1 * targetElement.qualifiedName >> nameOf('com.example.MyClass')
-        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        1 * ctx.isPrivate(builderElement) >> false
-        1 * ctx.membersOf(builderElement) >> { Stream.of(ctor) }
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> true
+        1 * ctx.members(opened) >> Stream.of(member.call(opened))
+        1 * sideLocatedBuilder._
         0 * _
 
         expect:
-        found.empty
-    }
+        found == result
 
-    def 'isNoArgConstructor rejects a member that is not a constructor'() {
-        def method = noArgConstructor()
-
-        when:
-        def matched = sideLocatedBuilder.isNoArgConstructor(method, ctx)
-
-        then:
-        1 * ctx.isConstructor(method) >> false
-        0 * _
-
-        expect:
-        !matched
-    }
-
-    def 'isNoArgConstructor rejects a constructor that takes parameters'() {
-        ExecutableElement ctor = Mock()
-        VariableElement param = Mock()
-
-        when:
-        def matched = sideLocatedBuilder.isNoArgConstructor(ctor, ctx)
-
-        then:
-        1 * ctx.isConstructor(ctor) >> true
-        1 * ctx.isPrivate(ctor) >> false
-        1 * ctor.parameters >> [param]
-        0 * _
-
-        expect:
-        !matched
+        where:
+        reason           | member                                                                          | result
+        'it has one'     | { TypeUse it -> TestMembers.constructor(it) }                                   | true
+        'a parameter'    | { TypeUse it -> TestMembers.constructor(it, [TestMembers.parameter('x', it)]) } | false
+        'a method only'  | { TypeUse it -> TestMembers.method('make', it) }                                | false
     }
 
     def 'the name of a sibling type says enough, so each builder follows the convention'() {
         expect:
-        sideLocatedBuilder.follows([])
+        new SideLocatedBuilder().follows([])
     }
 
     def 'labelHead reads as a construction of the builder'() {
-        when:
-        def head = sideLocatedBuilder.labelHead(targetElement, builderElement)
-
-        then:
-        1 * builderElement.simpleName >> nameOf('MyClassBuilder')
-        0 * _
-
         expect:
-        head == 'new MyClassBuilder'
+        new SideLocatedBuilder().labelHead(targetElement, opened) == 'new MyClassBuilder'
     }
 
     def 'entryCall opens the chain by constructing the builder, not by a factory on the target'() {
-        Element enclosing = Mock()
-
-        when:
-        def call = sideLocatedBuilder.entryCall(targetElement, builderElement).toString()
-
-        then:
-        1 * builderElement.simpleName >> nameOf('MyClassBuilder')
-        1 * builderElement.enclosingElement >> enclosing
-        1 * enclosing.accept({ it instanceof ElementVisitor }, null) >> ClassName.get('com.example', 'MyClassBuilder')
-        0 * _
-
         expect:
-        call == 'new com.example.MyClassBuilder()'
+        new SideLocatedBuilder().entryCall(target, targetElement, opened).toString() ==
+                'new com.example.MyClassBuilder()'
     }
-
-    private static Name nameOf(final String value) {
-        [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
-    }
-
-    private ExecutableElement noArgConstructor() {
-        ExecutableElement ctor = Mock()
-        ctor.parameters >> []
-        ctor
-    }
-
 }

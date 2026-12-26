@@ -24,4 +24,22 @@ class PropertySpec extends Specification {
         [optional.name, optional.type, optional.mandatory, optional.demanded] == ['note', type, false, true]
         [extra.name, extra.type, extra.mandatory, extra.demanded] == ['tag', type, false, false]
     }
+
+    def 'a property can accept more types than its first one'() {
+        def first = TypeUse.nonNull(Mock(TypeMirror))
+        def second = TypeUse.nonNull(Mock(TypeMirror))
+
+        when:
+        def property = Property.optional('age', first).overloaded([second])
+
+        then:
+        0 * _
+
+        expect:
+        property.types() == [first, second]
+        property.overloads == [second]
+        property.as(second).type.is(second)
+        property.as(second).name == 'age'
+        !property.as(second).mandatory
+    }
 }

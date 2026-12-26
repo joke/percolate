@@ -1,9 +1,14 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.stages.CompleteTypes;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.model.UsedType;
 import jakarta.inject.Inject;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+
+import static java.util.stream.Stream.concat;
 
 // Indexes a mapper type's single-parameter, non-Object methods so the engine can later ask which of them
 // produce a demanded output type. The genuinely compiler-backed member enumeration lives in the thin
@@ -14,10 +19,15 @@ public final class DiscoverCallableMethodsStage implements Stage {
 
     private final CallableMethodIndexer indexer;
     private final CallableMethodFilter filter;
+    private final CompleteTypes completeTypes;
 
     @Override
     public void run(final MapperContext ctx) {
         final var mapperType = ctx.getMapperType();
+        // A method of a supertype that does not exist yet would be missing from the mapper without any error.
+        concat(Stream.of(mapperType), ctx.getUsedTypes().stream().map(UsedType::getType))
+                .filter(type -> !completeTypes.hasAllSupertypes(type))
+                .forEach(type -> ctx.report(completeTypes.incomplete(type)));
         ctx.setCallableMethods(filter.filter(indexer.index(mapperType, ctx.getUsedTypes())));
     }
 }

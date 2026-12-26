@@ -1,10 +1,10 @@
 package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
@@ -23,19 +23,20 @@ public final class ProtobufBuilder extends BuilderAssembly {
 
     @Override
     @VisibleForTesting
-    protected Optional<TypeElement> builderFor(final TypeElement targetElement, final ResolveCtx ctx) {
-        return staticFactoryBuilder(targetElement, ENTRY, ctx);
+    protected Optional<TypeUse> builderFor(
+            final TypeUse target, final TypeElement targetElement, final ResolveCtx ctx) {
+        return staticFactoryBuilder(target, ENTRY, ctx);
     }
 
     @Override
     @VisibleForTesting
-    protected CodeBlock entryCall(final TypeElement targetElement, final TypeElement builderElement) {
-        return CodeBlock.of("$T.$N()", ClassName.get(targetElement), ENTRY);
+    protected CodeBlock entryCall(final TypeUse target, final TypeElement targetElement, final TypeUse builder) {
+        return factoryCall(target, targetElement, ENTRY);
     }
 
     @Override
     @VisibleForTesting
-    protected String labelHead(final TypeElement targetElement, final TypeElement builderElement) {
+    protected String labelHead(final TypeElement targetElement, final TypeUse builder) {
         return targetElement.getSimpleName() + "." + ENTRY;
     }
 

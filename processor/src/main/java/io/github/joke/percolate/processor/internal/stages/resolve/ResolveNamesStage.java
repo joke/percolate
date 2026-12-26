@@ -66,7 +66,8 @@ public final class ResolveNamesStage implements Stage {
                 subjectsOf(directives),
                 Subjects.of(element, null, null),
                 targetErrors,
-                ctx.isBroken(element));
+                ctx.isBroken(element),
+                inputs);
         final var target = resolveCtx.typeUse(method.getReturnType(), element);
         final var binding = targets.check(scope, bindingTree.of(directives), target, List.of());
         final var errors = new ArrayList<NameError>();

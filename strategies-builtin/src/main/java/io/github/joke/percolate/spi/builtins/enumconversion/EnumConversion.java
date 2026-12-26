@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.BodyRenderContext;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -23,7 +24,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.SourceVersion;
-import javax.lang.model.element.ElementKind;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -34,6 +34,7 @@ import static io.github.joke.percolate.spi.Rule.statements;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.EXPENSIVE;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
 import static java.lang.String.join;
@@ -272,11 +273,9 @@ public final class EnumConversion implements ExpansionStrategy {
     // type's declared enum constants, in declaration order; empty when type has no backing element.
     @VisibleForTesting
     List<String> enumConstantNames(final ResolveCtx ctx, final TypeMirror type) {
-        return ctx.asTypeElement(type)
-                .map(element -> ctx.membersOf(element)
-                        .filter(member -> member.getKind() == ElementKind.ENUM_CONSTANT)
-                        .map(member -> member.getSimpleName().toString())
-                        .collect(toUnmodifiableList()))
-                .orElseGet(List::of);
+        return ctx.members(nonNull(type))
+                .filter(member -> member.getKind() == Member.Kind.ENUM_CONSTANT)
+                .map(Member::getName)
+                .collect(toUnmodifiableList());
     }
 }

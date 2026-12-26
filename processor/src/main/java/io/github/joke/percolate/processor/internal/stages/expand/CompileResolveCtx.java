@@ -1,10 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.internal.stages.CompleteTypes;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.processor.nullability.Supertypes;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.HashSet;
@@ -13,8 +15,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
@@ -22,14 +26,13 @@ import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
-import static java.util.stream.Stream.concat;
-import static javax.lang.model.type.TypeKind.ERROR;
+import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
 
 // The per-mapper ResolveCtx that the expansion hands to strategies. It is constructed once per mapper inside
 // ExpandStage.run from the injected Types/Elements and the mapper's discovered CallableMethods, so there is no
 // ThreadLocal bridging a singleton context (design D6). Its .option(key) lookup over the raw -A processor
 // options is the single option-reading seam of the strategies.
-final class CompileResolveCtx implements ResolveCtx {
+final class CompileResolveCtx implements RevealingResolveCtx {
 
     private final Elements elemElements;
 
@@ -43,7 +46,14 @@ final class CompileResolveCtx implements ResolveCtx {
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
     private final Consumer<TypeElement> incomplete;
+    private final CompleteTypes completeTypes;
+    private final MemberReader reader;
+    private final MemberAccess access;
+    private final PackageElement from;
     private final Set<TypeElement> reported = new HashSet<>();
+
+    // The unusable members that are given although the generated code cannot use them.
+    private final Predicate<Element> revealed;
 
     CompileResolveCtx(
             final Elements elemElements,
@@ -52,7 +62,30 @@ final class CompileResolveCtx implements ResolveCtx {
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
+            final PackageElement from,
             final Consumer<TypeElement> incomplete) {
+        this(
+                elemElements,
+                elemTypes,
+                elemCallableMethods,
+                elemOptions,
+                elemNullness,
+                containers,
+                from,
+                incomplete,
+                member -> false);
+    }
+
+    private CompileResolveCtx(
+            final Elements elemElements,
+            final Types elemTypes,
+            final @Nullable CallableMethods elemCallableMethods,
+            final Map<String, String> elemOptions,
+            final NullabilityResolver elemNullness,
+            final List<Container> containers,
+            final PackageElement from,
+            final Consumer<TypeElement> incomplete,
+            final Predicate<Element> revealed) {
         this.elemElements = elemElements;
         this.elemTypes = elemTypes;
         this.elemCallableMethods = elemCallableMethods;
@@ -61,24 +94,72 @@ final class CompileResolveCtx implements ResolveCtx {
         this.elemContainers = containers;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
+        this.from = from;
         this.incomplete = incomplete;
+        this.completeTypes = new CompleteTypes(elemTypes);
+        this.reader = new MemberReader(elemElements, elemTypes, elemNullness, supertypes);
+        this.access = new MemberAccess(elemElements, elemTypes);
+        this.revealed = revealed;
+    }
+
+    @Override
+    public ResolveCtx revealing(final Predicate<Element> shown) {
+        return new CompileResolveCtx(
+                elemElements,
+                elemTypes,
+                elemCallableMethods,
+                elemOptions,
+                elemNullness,
+                elemContainers,
+                from,
+                incomplete,
+                shown);
+    }
+
+    @Override
+    public Stream<Member> members(final TypeUse type) {
+        return classOf(type)
+                .map(element -> reader.members(type, element, member -> isGiven(member, element)))
+                .orElseGet(Stream::empty);
+    }
+
+    @Override
+    public Stream<Member> everyMember(final TypeUse type) {
+        return classOf(type).map(element -> reader.everyMember(type, element)).orElseGet(Stream::empty);
     }
 
     // A type with a supertype that does not exist yet lacks its inherited members, without any error of its own. Such a
     // type is reported, so that a later round asks again.
-    @Override
-    public Stream<? extends Element> membersOf(final TypeElement parent) {
-        if (!hasAllSupertypes(parent) && reported.add(parent)) {
-            incomplete.accept(parent);
+    @VisibleForTesting
+    Optional<TypeElement> classOf(final TypeUse type) {
+        final var element = asTypeElement(type.getType());
+        element.filter(found -> !completeTypes.hasAllSupertypes(found) && reported.add(found))
+                .ifPresent(incomplete);
+        return element;
+    }
+
+    // No constructor of a class that cannot be created is ever given.
+    @VisibleForTesting
+    boolean isGiven(final Element member, final TypeElement type) {
+        if (member.getKind() == CONSTRUCTOR && !isCreatable(type)) {
+            return false;
         }
-        return ResolveCtx.super.membersOf(parent);
+        return isUsable(member, type) || isRevealed(member);
     }
 
     @VisibleForTesting
-    boolean hasAllSupertypes(final TypeElement type) {
-        return concat(Stream.of(type.getSuperclass()), type.getInterfaces().stream())
-                .allMatch(supertype -> supertype.getKind() != ERROR
-                        && asTypeElement(supertype).map(this::hasAllSupertypes).orElse(true));
+    boolean isRevealed(final Element member) {
+        return revealed.test(member);
+    }
+
+    @VisibleForTesting
+    boolean isCreatable(final TypeElement type) {
+        return access.isCreatable(type);
+    }
+
+    @VisibleForTesting
+    boolean isUsable(final Element member, final TypeElement type) {
+        return access.isUsable(member, type, from);
     }
 
     @Override

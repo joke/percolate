@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.enumconversion
 
+import io.github.joke.percolate.spi.Member
+import io.github.joke.percolate.spi.builtins.TestMembers
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -19,12 +21,9 @@ import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
+import java.util.stream.Stream
 
 import javax.lang.model.SourceVersion
-import javax.lang.model.element.Element
-import javax.lang.model.element.ElementKind
-import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVisitor
 
@@ -79,8 +78,8 @@ class EnumConversionSpec extends Specification {
         then:
         1 * ctx.isEnum(targetType) >> true
         1 * ctx.isEnum(sourceType) >> true
-        2 * ctx.asTypeElement(sourceType) >> Optional.empty()
-        2 * ctx.asTypeElement(targetType) >> Optional.empty()
+        2 * ctx.members({ it.type.is(sourceType) }) >> { Stream.empty() }
+        2 * ctx.members({ it.type.is(targetType) }) >> { Stream.empty() }
         1 * targetType.kind
         1 * targetType.toString() >> 'Status'
         0 * _
@@ -117,8 +116,6 @@ class EnumConversionSpec extends Specification {
     // The @MapEnum entries are stamped consumed on the rule, which is how the engine later tells a used entry from one
     // without an effect.
     def 'the conversion stamps the entries as consumed, and its code renders the overrides'() {
-        TypeElement sourceElement = Mock()
-        TypeElement targetElement = Mock()
         BodyRenderContext context = Mock()
         TypeMirror sourceType = Mock()
         def effective = enumOverride('NEW', 'CREATED')
@@ -128,10 +125,8 @@ class EnumConversionSpec extends Specification {
         def rendered = rule.codegen.render(context).toString()
 
         then:
-        1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
-        1 * ctx.membersOf(sourceElement) >> { [constant('NEW')].stream() }
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
+        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW')].stream() }
+        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('CREATED')].stream() }
         1 * targetType.kind
         1 * targetType.toString() >> 'Status'
         1 * ctx.option('percolate.switch.style') >> Optional.of('CLASSIC')
@@ -204,8 +199,6 @@ class EnumConversionSpec extends Specification {
 
     def 'each unknown constant and each second override of a source constant is one refusal'() {
         TypeMirror sourceType = Mock()
-        TypeElement sourceElement = Mock()
-        TypeElement targetElement = Mock()
 
         when:
         def texts = enumConversion
@@ -217,10 +210,8 @@ class EnumConversionSpec extends Specification {
                 *.text*.apply(Mock(Place))*.get()
 
         then:
-        1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
-        1 * ctx.membersOf(sourceElement) >> { [constant('NEW'), constant('OPEN')].stream() }
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { [constant('CREATED')].stream() }
+        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW'), constant('OPEN')].stream() }
+        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('CREATED')].stream() }
         3 * ctx.simpleName(sourceType) >> 'Kind'
         3 * ctx.simpleName(targetType) >> 'Status'
         0 * _
@@ -526,8 +517,6 @@ switch (v) {
 
     def 'refusalOf refuses a source constant without a target, and names it'() {
         TypeMirror sourceType = Mock()
-        TypeElement sourceElement = Mock()
-        TypeElement targetElement = Mock()
         Place place = Mock()
 
         when:
@@ -535,10 +524,8 @@ switch (v) {
         def text = refusal.get().text.apply(place)
 
         then:
-        1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
-        1 * ctx.membersOf(sourceElement) >> { [constant('NEW'), constant('CANCELLED')].stream() }
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { [constant('NEW')].stream() }
+        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW'), constant('CANCELLED')].stream() }
+        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('NEW')].stream() }
         1 * ctx.simpleName(targetType) >> 'Status'
         0 * _
 
@@ -549,17 +536,13 @@ switch (v) {
 
     def 'refusalOf accepts a source whose constants all have a target'() {
         TypeMirror sourceType = Mock()
-        TypeElement sourceElement = Mock()
-        TypeElement targetElement = Mock()
 
         when:
         def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
 
         then:
-        1 * ctx.asTypeElement(sourceType) >> Optional.of(sourceElement)
-        1 * ctx.membersOf(sourceElement) >> { [constant('NEW')].stream() }
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
-        1 * ctx.membersOf(targetElement) >> { [constant('NEW')].stream() }
+        1 * ctx.members({ it.type.is(sourceType) }) >> { [constant('NEW')].stream() }
+        1 * ctx.members({ it.type.is(targetType) }) >> { [constant('NEW')].stream() }
         0 * _
 
         expect:
@@ -569,26 +552,25 @@ switch (v) {
     // ---- enumConstantNames -------------------------------------------------------------------------------------
 
     def 'enumConstantNames returns only the declared enum constants, in order, excluding other members'() {
-        TypeElement element = Mock()
-
         when:
         def names = enumConversion.enumConstantNames(ctx, targetType)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
-        1 * ctx.membersOf(element) >> { [constant('NEW'), constant('COMPLETED'), nonConstantMember()].stream() }
+        1 * ctx.members({ it.type.is(targetType) }) >> {
+            [constant('NEW'), constant('COMPLETED'), nonConstantMember()].stream()
+        }
         0 * _
 
         expect:
         names == ['NEW', 'COMPLETED']
     }
 
-    def 'enumConstantNames is empty for a type with no backing element'() {
+    def 'enumConstantNames is empty for a type without a member'() {
         when:
         def names = enumConversion.enumConstantNames(ctx, targetType)
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        1 * ctx.members({ it.type.is(targetType) }) >> Stream.empty()
         0 * _
 
         expect:
@@ -599,15 +581,12 @@ switch (v) {
         DirectiveInput.structured('@MapEnum', [source: source, target: target], Subjects.none())
     }
 
-    private static Element constant(final String simpleName) {
-        [getKind: { -> ElementKind.ENUM_CONSTANT }, getSimpleName: { -> name(simpleName) }] as Element
+    private static Member constant(final String simpleName) {
+        TestMembers.constant(simpleName, TypeUse.nonNull([:] as TypeMirror))
     }
 
-    private static Element nonConstantMember() {
-        [getKind: { -> ElementKind.METHOD }, getSimpleName: { -> name('values') }] as Element
+    private static Member nonConstantMember() {
+        TestMembers.method('values', TypeUse.nonNull([:] as TypeMirror))
     }
 
-    private static Name name(final String value) {
-        [toString: { -> value }] as Name
-    }
 }
