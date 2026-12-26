@@ -46,6 +46,18 @@ class ReactorSelfCallSpec extends Specification {
         messages.any { it.contains(': no conversion from reactor.core.publisher.Mono<examples.Types.A>') }
     }
 
+    def 'two sequences that cannot be mapped give one error'() {
+        when:
+        def messages = errors('java.util.List<A> map(Flux<A> source);')
+
+        then:
+        0 * _
+
+        expect:
+        messages.size() == 1
+        messages.first().contains('percolate cannot map these sequences element by element')
+    }
+
     private List<String> errors(final String... members) {
         Compilation compilation = PercolateCompiler.compile(TYPES, PercolateCompiler.source(
                 'examples.M',

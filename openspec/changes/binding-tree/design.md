@@ -87,6 +87,7 @@ The plan was written before `conversion-goals` and `structure-by-type`. These po
 
 - D2: the SPI gets `ExpansionStrategy.shapes` and `properties`, `Shape` with a fixed order for each form, and `Property`. `Goal.members()` is removed: no strategy needs the declarations.
 - D4: `SourceReads` reads through a presence that can be read without blocking, so no strategy knows paths through an `Optional`.
+- For two sequences, the refusal of the self-call is left out, because the reason of the structure rule would be a second error for the same cause.
 - Each error of a method starts with its signature. A refusal that has no conversion names the missing conversion for the element, not the self-call of the method.
 - A source that is not an enum gets no answer from the enum strategy (before: a refusal), because the refusal hid the true reason.
 - A misspelled target name stands for the property that it looks like, so one wrong name gives one error.
