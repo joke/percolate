@@ -132,6 +132,7 @@ class SubtypeDispatchSpec extends Specification {
         expect:
         answers.size() == 1
         answers[0].subject.is(subject)
+        reasonOf(answers[0]).contains("and ${pet.text()} is a container")
         reasonOf(answers[0]).contains('is a container. Declare the branches on a method for one element')
     }
 
@@ -153,6 +154,54 @@ class SubtypeDispatchSpec extends Specification {
         answers == [Refusal.of(subject, 'wrong')] || answers.collect { reasonOf(it) } == ['wrong']
     }
 
+    def 'right branches give the rule, in their order'() {
+        SubtypeDispatch spy = Spy()
+        def declared = new SubtypeDispatch.Declared(branch(), dogType, dto)
+        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Stub(io.github.joke.percolate.spi.OperationCodegen))
+
+        when:
+        def answers = spy.answers(pet, dto, [branch()], ctx).toList()
+
+        then:
+        1 * ctx.containerOf(pet) >> Optional.empty()
+        1 * spy.check(branch(), pet, dto, [] as Set, ctx, [], []) >> {
+            List<Object> arguments -> arguments[5] << declared
+        }
+        1 * spy.ordered([declared], ctx) >> [declared]
+        1 * spy.rule(pet, dto, [declared], ctx) >> rule
+        1 * spy._
+        0 * _
+
+        expect:
+        answers == [rule]
+    }
+
+    def 'a branch with classes that do not fit is refused and not found'() {
+        SubtypeDispatch spy = Spy()
+        def declared = branch()
+        def dog = element(dogType)
+        def narrowed = element(dtoType)
+        def refusals = []
+
+        when:
+        spy.check(declared, pet, dto, [] as Set, ctx, [], refusals)
+
+        then:
+        1 * ctx.typeElementNamed('p.Dog') >> dog
+        1 * ctx.typeElementNamed('p.Dto') >> narrowed
+        1 * spy.unusable('p.Dog', dog, ctx) >> Optional.empty()
+        1 * spy.unusable('p.Dto', narrowed, ctx) >> Optional.empty()
+        1 * spy.accept(declared, dogType, dtoType, pet, dto, ctx, [], []) >> { callRealMethod() }
+        1 * spy.wrong(dogType, dtoType, pet, dto, ctx) >> ['unfit']
+        1 * spy.declared(dtoType, dto, ctx) >> dto
+        1 * spy.declare(['unfit'], new SubtypeDispatch.Declared(declared, dogType, dto), []) >> { callRealMethod() }
+        1 * spy._
+        0 * _
+
+        expect:
+        refusals.collect { reasonOf(it) } == ['unfit']
+    }
+
     def 'a branch that is right is found with its types'() {
         SubtypeDispatch spy = Spy()
         def declared = branch()
@@ -169,6 +218,7 @@ class SubtypeDispatchSpec extends Specification {
         1 * ctx.typeElementNamed('p.Dto') >> narrowed
         1 * spy.unusable('p.Dog', dog, ctx) >> Optional.empty()
         1 * spy.unusable('p.Dto', narrowed, ctx) >> Optional.empty()
+        1 * spy.accept(declared, dogType, dtoType, pet, dto, ctx, [], found) >> { callRealMethod() }
         1 * spy.wrong(dogType, dtoType, pet, dto, ctx) >> []
         1 * spy.declared(dtoType, dto, ctx) >> dto
         1 * spy.declare([], new SubtypeDispatch.Declared(declared, dogType, dto), found) >> { callRealMethod() }
@@ -199,6 +249,26 @@ class SubtypeDispatchSpec extends Specification {
         refusals.collect { reasonOf(it) } ==
                 ['no class', '@MapSubtype declares the source p.Dog two times. Remove one of them']
         refusals.every { it.subject.is(subject) }
+    }
+
+    def 'a class that exists and is unusable is not checked against the types of the method'() {
+        SubtypeDispatch spy = Spy()
+        def dog = element(dogType)
+        def refusals = []
+
+        when:
+        spy.check(branch(), pet, dto, [] as Set, ctx, [], refusals)
+
+        then:
+        1 * ctx.typeElementNamed('p.Dog') >> dog
+        1 * ctx.typeElementNamed('p.Dto') >> dog
+        1 * spy.unusable('p.Dog', dog, ctx) >> Optional.of('generic')
+        1 * spy.unusable('p.Dto', dog, ctx) >> Optional.empty()
+        1 * spy._
+        0 * _
+
+        expect:
+        refusals.collect { reasonOf(it) } == ['generic']
     }
 
     def 'a branch with a problem is not found'() {
@@ -290,6 +360,7 @@ class SubtypeDispatchSpec extends Specification {
         expect:
         problem.present == wrong
         !wrong || problem.get().contains(text)
+        same || !wrong || problem.get().endsWith("which is no subtype of ${pet.text()}")
 
         where:
         same  | asked | assignable | wrong | text
@@ -309,6 +380,7 @@ class SubtypeDispatchSpec extends Specification {
 
         expect:
         problem.present != assignable
+        assignable || problem.get().contains("neither ${dto.text()} nor a subtype")
 
         where:
         assignable | names
@@ -387,6 +459,8 @@ class SubtypeDispatchSpec extends Specification {
         expect:
         rule.kind == Rule.Kind.BRANCH
         rule.weight == Weights.STEP
+        rule.label.startsWith('subtype')
+        rule.label.endsWith(io.github.joke.percolate.spi.builtins.Labels.simple(dtoType))
         rule.premises*.kind == kinds
         rule.premises[0].type == pet
         rule.premises[1].type == dto
@@ -508,6 +582,7 @@ class SubtypeDispatchSpec extends Specification {
         0 * _
 
         expect:
+        reason.startsWith("a value of ${pet.text()} can arrive")
         reason.contains('can arrive that no @MapSubtype covers: Pet itself')
         reason.contains('using = "..."')
     }
