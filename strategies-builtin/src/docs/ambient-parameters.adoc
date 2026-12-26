@@ -77,8 +77,8 @@ itself. Two ambient parameters may share a type as long as their keys differ; a 
 
 == Inside container and element lambdas
 
-A `ChildScope` — the per-element transform behind a collection or other container conversion — inherits its
-parent's ambient environment unchanged. Nothing extra is needed to reach an ambient from inside an element
+A lambda — the per-element transform behind a collection or other container conversion — sees the same ambient values
+as its method. Nothing extra is needed to reach an ambient from inside an element
 lambda:
 
 [source,java]

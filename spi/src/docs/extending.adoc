@@ -212,7 +212,8 @@ include::example$extending/LiteralMapperImpl.java[indent=0]
 == Migrating from the demand-based SPI
 
 Version 2.0.0 replaces the question "what can produce a value of this type here" with "how does `S` become `T`".
-A strategy written for the old SPI does not compile. The generated code of a mapper stays the same.
+A strategy written for the old SPI does not compile. The xref:migration.adoc[migration page] lists all changes of
+2.0.0, also the changes of the generated code.
 
 [cols="1,1"]
 |===
@@ -226,8 +227,11 @@ A strategy written for the old SPI does not compile. The generated code of a map
 | `Offer.of(spec)` and `Offer.refusal(subject, text)` | the rule itself and `Refusal.of(subject, text)`
 | `Constraint`, `DirectiveSink.constrain` | a `Refusal` from a strategy, or `DirectiveSink.reject`
 | `demand.directive(...)` | `goal.option(key)`, and `Rule.withConsumed` states that the option was used
+| `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
+| `demand.declaredChildren()` | `goal.members()`
+| `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
+| `ExpansionStrategy.priority()` | the weight of the rule
 | `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`
-| `Widening.weight(demand, ...)` | `Widening.weight(goal, ...)`
 |===
 
 === A conversion
@@ -237,11 +241,13 @@ Before, a conversion named its output and its input ports:
 [source,java]
 ----
 public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx) {
-    return declared(ctx, "java.util.Optional", demand.target().argument(0)).stream()
+    var to = demand.targetType();
+    return declared(ctx, "java.util.Optional", ctx.typeArgument(to, 0))
             .map(optional -> OperationSpec.of(
                     "justOrEmpty", codegen, Weights.CONTAINER,
-                    List.of(new Port("optional", optional)), demand.target()))
-            .map(Offer::of);
+                    List.of(new Port("optional", optional, Nullability.NON_NULL)), to, Nullability.NON_NULL))
+            .map(Offer::of)
+            .stream();
 }
 ----
 
@@ -259,17 +265,24 @@ public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
 
 === A container
 
-A subclass of `Container` keeps `matches`, `element`, `kindErasure`, `intermediateErasure` and its snippets. The base
-class builds the rules. Only the hook `opensFor` changes its parameter:
+A subclass of `Container` keeps `matches`, `kindErasure`, `intermediateErasure`, `iterate`, `wrap` and `mapPresence`.
+The base class builds the rules. These members change:
 
 [source,java]
 ----
 // before
-protected boolean opensFor(ProduceDemand demand, ResolveCtx ctx)
+protected TypeMirror element(TypeMirror type, ResolveCtx ctx)
+public Optional<UnarySnippet> collect()
+public Optional<UnwrapSnippet> unwrap()
 
 // now
-protected boolean opensFor(Goal goal, ResolveCtx ctx)
+protected TypeUse element(TypeUse type, ResolveCtx ctx)
+public Optional<UnarySnippet> collect(TypeUse target, ResolveCtx ctx)
+public Optional<UnarySnippet> unwrap()
 ----
+
+The snippet of `unwrap` must give `null` for an empty container, and it must not throw. A container can restrict where
+it is opened with the new hook `opensFor(Goal goal, ResolveCtx ctx)`.
 
 A strategy that wrote its own element mapping replaces the child scope by a premise:
 
