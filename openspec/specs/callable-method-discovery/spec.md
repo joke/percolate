@@ -100,40 +100,6 @@ that is not derived from the mapped object — is served by `@Ambient` without a
 - **WHEN** the mapper declares `default Price mapPrice(Integer taxFactor, Integer discount, @Ambient Order order)`
 - **THEN** the produced index does NOT contain a `MethodCandidate` for it, because its non-ambient parameter count is two
 
-### Requirement: CallableMethods exposes producing(TypeMirror) only
-
-The `CallableMethods` interface SHALL expose a single query method:
-
-```java
-public interface CallableMethods {
-    Stream<MethodCandidate> producing(TypeMirror outputType);
-}
-```
-
-`producing(outputType)` SHALL return every `MethodCandidate` whose method's resolved return type is assignable to `outputType` (covariant return). Strategies SHALL receive an empty stream if no candidate matches.
-
-`CallableMethods` SHALL NOT expose any other query methods, mutation methods, or accessors. A `forward-walk` query (e.g. `accepting(inputType)`) is deliberately deferred — no v1 strategy needs it.
-
-#### Scenario: producing returns a candidate whose return type is the queried type
-- **WHEN** `callableMethods.producing(<Pet>)` is invoked and the index contains `Pet adopt(Dog d)`
-- **THEN** the returned stream contains the corresponding `MethodCandidate`
-
-#### Scenario: producing matches covariantly
-- **WHEN** `callableMethods.producing(<Animal>)` is invoked and the index contains `Pet adopt(Dog d)` (where `Pet` is assignable to `Animal`)
-- **THEN** the returned stream contains the `MethodCandidate` for `adopt(Dog)`
-
-#### Scenario: producing returns empty when no candidate matches
-- **WHEN** `callableMethods.producing(<UnrelatedType>)` is invoked and no candidate's return type is assignable to `UnrelatedType`
-- **THEN** the returned stream is empty
-
-#### Scenario: CallableMethods has no other public methods
-- **WHEN** the source of the `CallableMethods` interface is inspected
-- **THEN** the interface declares exactly one method (`producing`) and no default methods
-
-#### Scenario: producing resolves an inherited generic return type
-- **WHEN** the mapper inherits `T conv(S source)` from `Base<Customer, CustomerView>` and `callableMethods.producing(<CustomerView>)` is invoked
-- **THEN** the returned stream contains the `MethodCandidate` for `conv`, with the parameter type `Customer`
-
 ### Requirement: MethodCandidate carries method and receiver
 
 `MethodCandidate` SHALL be an immutable Lombok `@Value` type with two fields:
@@ -266,3 +232,27 @@ A private or a static method of the mapper SHALL NOT be a conversion method. The
 #### Scenario: A static method of an interface
 - **WHEN** a mapper interface has a static method from `A` to `B`, and no other conversion exists
 - **THEN** the compilation fails with an error of percolate, and no invalid code is generated
+
+### Requirement: CallableMethods has a query by type and a query by name
+
+`CallableMethods` SHALL expose exactly two queries. `producing(TypeMirror)` SHALL return each candidate whose resolved return type is assignable to the type. `named(String)` SHALL return each candidate with that method name. Both SHALL return an empty stream if nothing matches. The interface SHALL NOT expose a mutation.
+
+#### Scenario: producing matches covariantly
+- **WHEN** `producing(<Animal>)` is invoked and the index contains `Pet adopt(Dog d)`, where `Pet` is assignable to `Animal`
+- **THEN** the returned stream contains the candidate for `adopt(Dog)`
+
+#### Scenario: producing returns empty when no candidate matches
+- **WHEN** `producing(<UnrelatedType>)` is invoked and no return type is assignable to it
+- **THEN** the returned stream is empty
+
+#### Scenario: producing resolves an inherited generic return type
+- **WHEN** the mapper inherits `T conv(S source)` from `Base<Customer, CustomerView>` and `producing(<CustomerView>)` is invoked
+- **THEN** the returned stream contains the candidate for `conv`, with the parameter type `Customer`
+
+#### Scenario: named returns overloads and used methods
+- **WHEN** the mapper has two methods `text` and a used type has one method `text`
+- **THEN** `named("text")` returns three candidates
+
+#### Scenario: named returns empty for an unknown name
+- **WHEN** `named("missing")` is invoked
+- **THEN** the returned stream is empty
