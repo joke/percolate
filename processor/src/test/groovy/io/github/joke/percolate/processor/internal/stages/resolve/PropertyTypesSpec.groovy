@@ -5,9 +5,15 @@ import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.spi.CallableMethods
+import java.util.stream.Stream
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.processor.test.Graphs.call
+import static io.github.joke.percolate.processor.test.FakeElements.resolved
+import static io.github.joke.percolate.processor.test.FakeElements.param
+import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.nullable
@@ -270,5 +276,51 @@ class PropertyTypesSpec extends Specification {
         ['x'] | []      | true
         ['x'] | ['a']   | false
         []    | []      | false
+    }
+
+    def 'with a named method the results of those that take the source count, else of all: #takers'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        CallableMethods methods = Mock()
+        def first = call(method('conv', type('A').type))
+        def second = call(method('conv', type('B').type))
+        def sources = [type('S')]
+
+        when:
+        def results = spied.results('conv', sources, ctx)
+
+        then:
+        1 * ctx.callableMethods() >> methods
+        1 * methods.named('conv') >> Stream.of(first, second)
+        1 * spied.takes(first.method, sources, ctx) >> false
+        1 * spied.takes(second.method, sources, ctx) >> takers
+        calls * ctx.typeUse(first.method.returnType, first.method.method) >> type('A')
+        1 * ctx.typeUse(second.method.returnType, second.method.method) >> type('B')
+        1 * spied._
+        0 * _
+
+        expect:
+        results == expected.collect { type(it) }
+
+        where:
+        takers | calls | expected
+        true   | 0     | ['B']
+        false  | 1     | ['A', 'B']
+    }
+
+    def 'a method takes the sources if one of them is assignable to a parameter: #assignable'() {
+        def resolved = resolved(method('conv', type('R').type, param('a', type('A').type)))
+
+        when:
+        def takes = check.takes(resolved, [type('S')], ctx)
+
+        then:
+        1 * ctx.isAssignable({ it.toString() == 'S' }, resolved.parameterTypes[0]) >> assignable
+        0 * _
+
+        expect:
+        takes == assignable
+
+        where:
+        assignable << [true, false]
     }
 }

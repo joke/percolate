@@ -23,8 +23,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. Full verification
 
-- [ ] 4.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 4.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `CallableMethods`.
+- [x] 4.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 4.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `CallableMethods`.
 
 ## Workflow follow-up
 
