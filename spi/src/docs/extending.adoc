@@ -175,9 +175,12 @@ Producing a value and reading an annotation are two different jobs, so they are 
 
 Reach for `ExpansionStrategy` to teach percolate how to *produce* a value (a new conversion, a new container,
 a new accessor). Reach for `DirectiveReader` to teach percolate a *new annotation* — your own mapping
-vocabulary, read once per mapper method and turned into the same `bind`/`input`/`scopeInput`/`reject`
+vocabulary, read for a mapper method and turned into the same `bind`/`input`/`scopeInput`/`reject`
 facts the built-in readers produce. The two compose: a reader publishes an `input` under a key of your
 choosing, and a strategy of yours reads that key back with `goal.option(key)` — see below.
+
+Percolate also calls a reader for each method of the mapper that has a body. What the reader declares there would have no
+effect, so it is a compile error, except a `scopeInput`. Your reader needs no check of its own for this.
 
 === Declaring nullness
 

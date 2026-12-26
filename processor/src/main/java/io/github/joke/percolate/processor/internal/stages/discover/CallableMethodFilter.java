@@ -15,6 +15,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableMap;
 import static javax.lang.model.element.ElementKind.METHOD;
+import static javax.lang.model.element.Modifier.ABSTRACT;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PROTECTED;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -57,6 +58,16 @@ final class CallableMethodFilter {
                 .filter(descriptor -> !isAccessible(descriptor))
                 .map(CandidateDescriptor::getMethod)
                 .distinct()
+                .collect(toUnmodifiableList());
+    }
+
+    // The methods with a body. Percolate does not generate them.
+    @VisibleForTesting
+    List<ResolvedMethod> implemented(final List<CandidateDescriptor> descriptors) {
+        return descriptors.stream()
+                .filter(this::isMethod)
+                .filter(descriptor -> !descriptor.getModifiers().contains(ABSTRACT))
+                .map(CandidateDescriptor::getMethod)
                 .collect(toUnmodifiableList());
     }
 

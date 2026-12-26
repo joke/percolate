@@ -447,6 +447,10 @@ and `setX(Long)`
 | it compiled, with a raw type, if no method used the type variable, and else gave invalid code
 | a compile error. Declare a mapper without type parameters
 
+| `@Map`, `@MapEnum` or `@Unset` on a method with a body, such as a `default` method
+| ignored
+| a compile error. Remove the annotation, or declare the method without a body
+
 | A generic or a `void` abstract method
 | invalid code, or an unclear error
 | a compile error with the reason

@@ -7,6 +7,7 @@ import io.github.joke.percolate.processor.internal.stages.discover.DiscoverAbstr
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverCallableMethodsStage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverMappingsStage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverUsedTypesStage
+import io.github.joke.percolate.processor.internal.stages.discover.RefuseIgnoredDeclarationsStage
 import io.github.joke.percolate.processor.internal.stages.dump.DumpFullGraphStage
 import io.github.joke.percolate.processor.internal.stages.dump.DumpPlanStage
 import io.github.joke.percolate.processor.internal.stages.expand.ExpandStage
@@ -190,20 +191,22 @@ class ProcessorModuleSpec extends Specification {
         nullness << [Nullability.NON_NULL, Nullability.NULLABLE]
     }
 
-    def 'discoverStages lists abstract-methods, mappings, used types, then callable-methods in order'() {
+    def 'discoverStages lists abstract-methods, mappings, ignored declarations, used types, then callable-methods in order'() {
         DiscoverAbstractMethodsStage abstractMethods = Mock()
         DiscoverMappingsStage mappings = Mock()
+        RefuseIgnoredDeclarationsStage ignoredDeclarations = Mock()
         DiscoverUsedTypesStage usedTypes = Mock()
         DiscoverCallableMethodsStage callableMethods = Mock()
 
         when:
-        def stages = ProcessorModule.discoverStages(abstractMethods, mappings, usedTypes, callableMethods)
+        def stages = ProcessorModule.discoverStages(
+                abstractMethods, mappings, ignoredDeclarations, usedTypes, callableMethods)
 
         then:
         0 * _
 
         expect:
-        stages == [abstractMethods, mappings, usedTypes, callableMethods]
+        stages == [abstractMethods, mappings, ignoredDeclarations, usedTypes, callableMethods]
     }
 
     def 'stages threads the discover stages, validation, search, the full view, the diagnostics, the plan view and generation'() {
