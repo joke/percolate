@@ -143,7 +143,7 @@ class MethodBodySpec extends Specification {
         def statements = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen), [])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements)).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements, leaf('o'))).build().toString()
 
         then:
         0 * _
@@ -158,7 +158,7 @@ class MethodBodySpec extends Specification {
         def result = step('r', binary(), [shared, shared])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result)).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, leaf('o'))).build().toString()
 
         then:
         1 * ctx.isSameType(result.type.type, result.type.type) >> true
@@ -173,7 +173,7 @@ class MethodBodySpec extends Specification {
         def result = step('r', unary(), [leaf('x')])
 
         when:
-        def code = body(result).lambdaBody(result).toString()
+        def code = body(result).lambdaBody(result, leaf('o')).toString()
 
         then:
         1 * ctx.isSameType(A.type, result.type.type) >> false
@@ -312,6 +312,44 @@ class MethodBodySpec extends Specification {
 
         expect:
         code.startsWith('list.map(person -> ')
+    }
+
+    def 'a copy of a value is cast where its type is not the declared one: declared type #declared'() {
+        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
+        def copy = step('r', rule, [leaf('x')])
+
+        when:
+        def result = body(copy).isCopy(copy, A.type)
+
+        then:
+        1 * ctx.isDeclared(A.type) >> declared
+        0 * _
+
+        expect:
+        result == declared
+
+        where:
+        declared << [true, false]
+    }
+
+    def 'a step that maps a value to a copy of itself makes a copy, too: #same'() {
+        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
+        def copy = step('c', rule, [leaf('element')])
+        def outer = step('r', unary(), [leaf('x')], new Expr.Body(leaf('element'), copy))
+
+        when:
+        def result = body(outer).makesCopy(outer.step.get())
+
+        then:
+        1 * ctx.isDeclared(T.type) >> true
+        1 * ctx.isSameType(A.type, T.type) >> same
+        0 * _
+
+        expect:
+        result == same
+
+        where:
+        same << [true, false]
     }
 
     def 'the incoming values of a step have the members that its rule requests'() {
