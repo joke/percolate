@@ -31,7 +31,7 @@ import static javax.lang.model.type.TypeKind.TYPEVAR;
 // The engine's own rules about its own scope inputs (design D7 of change decouple-engine-from-strategy-
 // semantics): a bound source path must root at a scope input of the method — a path it cannot begin, not a
 // property of @Map's shape — and two scope inputs of one method may not share a name, because a name is how a
-// BY_NAME port selects and a shared one makes that selection ambiguous. A scope input's name is the parameter's
+// named premise selects and a shared one makes that selection ambiguous. A scope input's name is the parameter's
 // own simple name unless a reader published an override via scopeInput (e.g. @Ambient's rename), so both rules
 // hold for any reader and name no annotation.
 @RequiredArgsConstructor(onConstructor_ = @Inject)

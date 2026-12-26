@@ -48,7 +48,7 @@ class ConstructorCallSpec extends Specification {
         specs.empty
     }
 
-    def 'emits a multi-port assembly operation over the constructor parameters, in declaration order, when the goal spec matches'() {
+    def 'emits a multi-premise assembly operation over the constructor parameters, in declaration order, when the goal spec matches'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
         VariableElement streetParam = Mock()
@@ -97,7 +97,7 @@ class ConstructorCallSpec extends Specification {
         spec.premises.every { it.type.nullness == Nullability.NON_NULL }
         spec.label == 'new Address(int, String)'
 
-        and: 'the codegen names the target type and feeds each port by name, in parameter order'
+        and: 'the codegen names the target type and feeds each premise by name, in parameter order'
         rendered == 'new com.example.Address(n, s)'
     }
 
@@ -304,7 +304,7 @@ class ConstructorCallSpec extends Specification {
     }
 
     // buildSpec reads each parameter at its own declaration.
-    def 'buildSpec reads the type of each port at its parameter'() {
+    def 'buildSpec reads the type of each premise at its parameter'() {
         ExecutableElement ctor = Mock()
         VariableElement numberParam = Mock()
         TypeMirror numberType = Mock()
@@ -365,7 +365,7 @@ class ConstructorCallSpec extends Specification {
         weight == Weights.EXPENSIVE
     }
 
-    /** An {@link IncomingValues} resolving each port by its slot name, as an assembly operation does. */
+    /** An {@link IncomingValues} resolving each premise by its slot name, as an assembly operation does. */
     private static IncomingValues byName(final Map<String, CodeBlock> values) {
         [byName: { String slot -> values[slot] }] as IncomingValues
     }

@@ -66,7 +66,7 @@ class MethodCallBridgeSpec extends Specification {
         specs.empty
     }
 
-    def 'emits a one-port call operation when CallableMethods provides a matching candidate'() {
+    def 'emits a one-premise call operation when CallableMethods provides a matching candidate'() {
         CallableMethods callableMethods = Mock()
         ExecutableElement method = Mock()
         VariableElement param = Mock()
@@ -349,7 +349,7 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror paramType = Mock()
 
         when:
-        def port = new MethodCallBridge().premiseFor(param, paramType, ctx)
+        def premise = new MethodCallBridge().premiseFor(param, paramType, ctx)
 
         then:
         1 * param.simpleName >> nameOf('arg')
@@ -358,9 +358,9 @@ class MethodCallBridgeSpec extends Specification {
         0 * _
 
         expect:
-        port.type.nullness == Nullability.NON_NULL
-        port.type.type.is(paramType)
-        port.name == 'arg'
+        premise.type.nullness == Nullability.NON_NULL
+        premise.type.type.is(paramType)
+        premise.name == 'arg'
     }
 
     def 'ruleFor emits the premises in declaration order, an ambient one with its name beside the mapped one'() {
@@ -397,11 +397,11 @@ class MethodCallBridgeSpec extends Specification {
         ExecutableElement method = Mock()
         Receiver receiver = Mock()
         def candidate = candidateOf(method, target, [], receiver)
-        def port = Premise.from('arg', TypeUse.nonNull(Mock(TypeMirror)))
+        def premise = Premise.from('arg', TypeUse.nonNull(Mock(TypeMirror)))
 
         when:
         def rendered = CodeBlock.of('$L\n',
-                new MethodCallBridge().renderCodegen(candidate, [port]).render(byNameInput(arg: CodeBlock.of('$N', 'x'))))
+                new MethodCallBridge().renderCodegen(candidate, [premise]).render(byNameInput(arg: CodeBlock.of('$N', 'x'))))
 
         then:
         1 * method.simpleName >> nameOf('concat')

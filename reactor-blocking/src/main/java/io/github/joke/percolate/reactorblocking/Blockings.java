@@ -33,11 +33,10 @@ class Blockings {
         return element == null ? Optional.empty() : Optional.of(nonNull(ctx.declaredType(element, arg.getType()), arg));
     }
 
-    // source viewed as targetFqn<X> when it is exactly kindFqn<X> with a reference X, else empty — a blocking
-    // (async→sync) grounding view for grounding-by-match only, so a JDK element-map premise (e.g. Stream<A>) grounds
-    // its element type against a reactive source. It only widens the match set; the concrete intermediate is still
-    // produced target-driven by the weighted reuse-only blocking bridge, so no eager block is invented. Returns
-    // empty for any unrecognised source and names no kind beyond the two requested.
+    // source viewed as targetFqn<X> when it is exactly kindFqn<X> with a reference X, else empty — the blocking
+    // (async→sync) view, so an element mapping can use a reactive source. It only adds a type that the source can be
+    // read as; the value of that type is still made by the weighted blocking rule that takes only the source, so no
+    // eager block is invented. Returns empty for any unrecognised source and names no kind beyond the two requested.
     @VisibleForTesting
     static Stream<TypeUse> view(
             final TypeUse source, final String kindFqn, final String targetFqn, final ResolveCtx ctx) {

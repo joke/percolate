@@ -7,12 +7,8 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 
-// The BodyRenderContext runtime implementation: a superset of IncomingValues (delegated to a composed
-// IncomingValuesImpl) that additionally exposes, per port, the grounded concrete TypeMirror bound to that port,
-// the per-mapper ResolveCtx, and the target SourceVersion.
-// BodyRenderContextFactory.buildFor gathers a BodyCodegen operation's port operands/types the same way
-// BuildMethodBodies.Walk.renderPlain gathers an OperationCodegen's, so the two codegen shapes see consistent
-// port data.
+// The BodyRenderContext runtime implementation: the IncomingValues of the rule, which it delegates to, and the target
+// SourceVersion.
 @RequiredArgsConstructor
 // each field backs the BodyRenderContext accessor of the same name
 @SuppressWarnings("PMD.AvoidFieldNameMatchingMethodName")

@@ -23,11 +23,10 @@ import static io.github.joke.percolate.reactorblocking.Blockings.view;
 // source.
 // Weighted strictly above any non-blocking alternative; shipped only in the opt-in reactor-blocking module.
 //
-// It is also the matching SourceProjection (Flux<X> → Stream<X>): a total grounding view so a JDK Stream<A>
-// element-map premise grounds its element type A against an in-scope reactive Flux<X> source — the producer/view
-// pair that lets Flux<DTO> → List<DAO> with an element transform generate, mirroring how a Container bundles
-// its project and expand. The view only widens the grounding-match set; the concrete Stream<X> is still
-// produced by the weighted toStream, which takes only the source, above.
+// It is also the matching SourceProjection (Flux<X> → Stream<X>): a total view, so an element mapping of a JDK
+// stream can use a reactive Flux<X> source. That lets Flux<DTO> → List<DAO> with an element conversion generate. The
+// view only adds a type that the source can be read as; the Stream<X> itself is still made by the weighted toStream
+// rule above, which takes only the source.
 @AutoService({ExpansionStrategy.class, SourceProjection.class})
 @NoArgsConstructor
 public final class FluxToStream implements ExpansionStrategy, SourceProjection {

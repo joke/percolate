@@ -19,7 +19,7 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 
 // The java.util.Optional presence container. It supplies no collect and no iterate: an Optional is presence and not a
 // sequence, so an empty one never disappears from a list without an error. .mapPresence() maps the wrapped value
-// (opt.map) as a functor lift; .wrap() lifts a scalar via ofNullable; .unwrap() gives null for an empty one.
+// (opt.map); .wrap() lifts a scalar via ofNullable; .unwrap() gives null for an empty one.
 @AutoService({ExpansionStrategy.class, NonNullContent.class})
 @NoArgsConstructor
 public final class OptionalContainer extends StreamContainer implements NonNullContent {

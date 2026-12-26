@@ -24,7 +24,7 @@ import static java.util.Objects.requireNonNull;
 // Like OptionalContainer it supplies no collect; that absence is what makes its kind a presence wrapper.
 // .iterate() opens a Mono<X> into a Flux<X> (Mono.flux()) — the shared intermediate — which is how a Mono
 // source feeds the generic FluxMap (its .project projects the same Mono<X> → Flux<X>). .mapPresence() maps the
-// wrapped value (mono.map) as a same-kind functor lift; .wrap() lifts a non-null scalar via Mono.just.
+// wrapped value (mono.map) in the same kind; .wrap() lifts a non-null scalar via Mono.just.
 //
 // It supplies no unwrap: collapsing a Mono to a scalar is block() — an async-to-sync crossing that blocks a
 // thread. That edge lives only in the opt-in reactor-blocking module, never here (design D3, the boundary-

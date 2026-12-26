@@ -35,8 +35,8 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  *
  * <h2>Loud failure</h2>
  *
- * <p>An {@code @Ambient} port whose key resolves to no binding is reported as an error naming the unbound key,
- * rather than silently declining the way {@code BY_TYPE}/{@code DECLINE} does. A duplicate key within one method's
+ * <p>An {@code @Ambient} parameter of a called method whose key names no {@code @Ambient} parameter of the generated
+ * method is reported as an error that names the key. A duplicate key within one method's
  * parameters is likewise an error, positioned at the second {@code @Ambient}.
  */
 @Documented

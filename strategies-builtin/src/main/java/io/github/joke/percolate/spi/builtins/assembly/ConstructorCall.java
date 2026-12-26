@@ -91,24 +91,25 @@ public final class ConstructorCall implements ExpansionStrategy {
             final TypeUse targetType,
             final int weight,
             final ResolveCtx ctx) {
-        final var ports = ctor.getParameters().stream()
+        final var premises = ctor.getParameters().stream()
                 .map(param -> Premise.member(param.getSimpleName().toString(), ctx.typeUse(param.asType(), param)))
                 .collect(toUnmodifiableList());
-        final var portNames = ports.stream().map(Premise::getName).collect(toUnmodifiableList());
-        return Rule.of(constructorLabel(typeElement, ports), weight, buildCodegen(typeElement, portNames), ports);
+        final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
+        return Rule.of(
+                constructorLabel(typeElement, premises), weight, buildCodegen(typeElement, premiseNames), premises);
     }
 
     @VisibleForTesting
-    String constructorLabel(final TypeElement typeElement, final List<Premise> ports) {
-        final var params = ports.stream()
-                .map(port -> Labels.simple(port.getType().getType()))
+    String constructorLabel(final TypeElement typeElement, final List<Premise> premises) {
+        final var params = premises.stream()
+                .map(premise -> Labels.simple(premise.getType().getType()))
                 .collect(joining(", "));
         return "new " + typeElement.getSimpleName() + "(" + params + ")";
     }
 
     @VisibleForTesting
-    OperationCodegen buildCodegen(final TypeElement typeElement, final List<String> portNames) {
-        return inputs -> renderConstructorCall(typeElement, portNames, inputs);
+    OperationCodegen buildCodegen(final TypeElement typeElement, final List<String> premiseNames) {
+        return inputs -> renderConstructorCall(typeElement, premiseNames, inputs);
     }
 
     // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining, which is already static-imported
@@ -116,8 +117,8 @@ public final class ConstructorCall implements ExpansionStrategy {
     @SuppressWarnings("PMD.UseStaticImports")
     @VisibleForTesting
     CodeBlock renderConstructorCall(
-            final TypeElement typeElement, final List<String> portNames, final IncomingValues inputs) {
-        final var args = portNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
+            final TypeElement typeElement, final List<String> premiseNames, final IncomingValues inputs) {
+        final var args = premiseNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
         return CodeBlock.builder()
                 .add("new $T($L)", ClassName.get(typeElement), args)
                 .build();

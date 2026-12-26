@@ -182,7 +182,7 @@ class ProtobufBuilderSpec extends Specification {
         method.get().is(setName)
     }
 
-    def 'emits one operation whose ports carry the declared child names, not the setter names'() {
+    def 'emits one operation whose premises carry the declared child names, not the setter names'() {
         ExecutableElement build = Mock()
         ExecutableElement setName = Mock()
         ExecutableElement setAge = Mock()

@@ -21,12 +21,10 @@ import org.jspecify.annotations.Nullable;
 
 import static java.util.stream.Stream.concat;
 
-// The per-mapper ResolveCtx the expansion driver hands to strategies. It is constructed once per mapper inside
+// The per-mapper ResolveCtx that the expansion hands to strategies. It is constructed once per mapper inside
 // ExpandStage.run from the injected Types/Elements and the mapper's discovered CallableMethods, so there is no
-// ThreadLocal bridging a singleton context (design D6). It exposes only .types(), .elements(),
-// .callableMethods(), and the generic .option(key) lookup over the raw -A processor options — the single
-// option-reading seam every strategy uses (change add-builder-assembly), replacing the former per-feature
-// .configuredTimeZone() accessor; mapperType/currentMethod were dead and are gone.
+// ThreadLocal bridging a singleton context (design D6). Its .option(key) lookup over the raw -A processor
+// options is the single option-reading seam of the strategies.
 final class CompileResolveCtx implements ResolveCtx {
 
     private final Elements elemElements;

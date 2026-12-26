@@ -158,12 +158,12 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    OperationCodegen renderCodegen(final MethodCandidate candidate, final List<Premise> ports) {
+    OperationCodegen renderCodegen(final MethodCandidate candidate, final List<Premise> premises) {
         final var receiver = candidate.getReceiver().asExpression();
         final var method = candidate.getMethod();
         final var methodName = method.getMethod().getSimpleName().toString();
-        final var portNames = ports.stream().map(Premise::getName).collect(toUnmodifiableList());
-        return inputs -> renderCall(receiver, methodName, portNames, inputs);
+        final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
+        return inputs -> renderCall(receiver, methodName, premiseNames, inputs);
     }
 
     // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining, which is already static-imported
@@ -173,9 +173,9 @@ public final class MethodCallBridge implements ExpansionStrategy {
     CodeBlock renderCall(
             final CodeBlock receiver,
             final String methodName,
-            final List<String> portNames,
+            final List<String> premiseNames,
             final IncomingValues inputs) {
-        final var args = portNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
+        final var args = premiseNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
         return CodeBlock.of("$L$Z.$N($L)", receiver, methodName, args);
     }
 }
