@@ -8,7 +8,7 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: the author interfaces `ExpansionStrategy`, `Sequence` and `Presence` (both a `Container`) plus the `Conversion` / `Accessor` archetype bases; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `Refusal`, `Read`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; the `LiteralCoercion` helper; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: the author interfaces `ExpansionStrategy`, `Sequence` and `Presence` (both a `Container`), `TextForm` (the text of one type) plus the `Conversion` / `Accessor` archetype bases; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `Refusal`, `Read`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
 The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `OperationCodegen` surface.
 
@@ -176,7 +176,7 @@ values it passes through.
 
 This is the default, not an absolute: design (`type-query-seam`) documents a small number of deliberate,
 narrow exceptions that read `.getKind()`/cast a `TypeMirror` or `Element` directly with zero
-`Types`/`Elements` involvement — `LiteralCoercion` (a static utility with no `ResolveCtx` in reach), the
+`Types`/`Elements` involvement — the
 debug-only `Labels`/`DotRenderer` (cosmetic label formatting, never the basis of a behavioural decision),
 and `ValidateSourceParametersStage`, an engine `Stage` that structurally cannot reach a `ResolveCtx` (it is
 constructed per-mapper inside `ExpandStage.run` and unavailable to arbitrary stages). These carry no
@@ -190,7 +190,7 @@ A `DirectiveReader` is **not** an exception to this rule but a different role en
 #### Scenario: Engine and strategy code ask the seam, not the mirror
 - **WHEN** a strategy or engine stage needs a type fact about a `TypeMirror` it holds
 - **THEN** it calls a `ResolveCtx` seam method, and never calls a method on the `TypeMirror` or casts it to a `javax.lang.model` subtype
-- **UNLESS** it is one of the documented single-hop exceptions (`LiteralCoercion`, `Labels`/`DotRenderer`, `ValidateSourceParametersStage`)
+- **UNLESS** it is one of the documented single-hop exceptions (`Labels`/`DotRenderer`, `ValidateSourceParametersStage`)
 
 #### Scenario: A mocked ResolveCtx passes mirrors as never-stubbed tokens
 - **WHEN** a unit test drives a strategy or stage with a mocked `ResolveCtx`
@@ -540,3 +540,31 @@ The codegen surface SHALL have a form for a rule with branches. Its code SHALL g
 #### Scenario: A branch without a local variable
 - **WHEN** a branch is one expression
 - **THEN** the code of the rule can use it without a block
+
+### Requirement: The seam gives the text forms
+
+`ResolveCtx` SHALL give all forms for texts on the processor path, and the forms for one type. A strategy of a third party SHALL be able to get the literal of a type through it. The processor SHALL load the forms one time through the `ServiceLoader`, in a fixed order.
+
+#### Scenario: A strategy with a literal of its own
+- **WHEN** a strategy of a third party reads the text of its own annotation for an `int` target
+- **THEN** it gets the literal from the form for `int`, without a class of the built-in strategies
+
+#### Scenario: A type without a form
+- **WHEN** a strategy asks for the forms of a type that has none
+- **THEN** it gets an empty list
+
+### Requirement: The built-in forms are registered
+
+The service registration spec of `strategies-builtin` SHALL assert that the `ServiceLoader` discovers the built-in forms: for `String`, the primitives and their wrappers, `BigInteger`, `BigDecimal`, enums, `UUID`, `URI` and `Locale`.
+
+#### Scenario: All built-in forms
+- **WHEN** the registration spec loads the forms
+- **THEN** it finds exactly one form for each of these types
+
+### Requirement: A strategy can offer a conversion as the last resort
+
+The SPI SHALL have a weight for a conversion that is used only if no route through methods of the author exists. It SHALL be higher than the weight of each usual chain. The built-in conversions of texts, and of numbers to `BigInteger` and `BigDecimal`, SHALL use it.
+
+#### Scenario: A chain of methods
+- **WHEN** a chain of three methods and one unboxing gives the target, and a strategy offers one conversion as the last resort
+- **THEN** the chain is selected
