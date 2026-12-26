@@ -14,6 +14,16 @@ class ArrayElementMatrixSpec extends Specification {
 
     private static final List<String> STRICT = ['-Xlint:all,-processing', '-Werror']
 
+    def 'a mapper method with varargs is overridden with varargs'() {
+        def runner = new MapperRunner({ sources -> PercolateCompiler.compileWith(STRICT, *sources) })
+
+        expect:
+        runner.run(
+                ['@Mapper public interface TheMapper { List<String> map(String... a);' +
+                         ' default List<String> both() { return map("a", "b"); } }'],
+                'both', '') == '[a, b]'
+    }
+
     def '#source to #target of #argument gives #expected'() {
         def runner = new MapperRunner({ sources -> PercolateCompiler.compileWith(STRICT, *sources) })
 

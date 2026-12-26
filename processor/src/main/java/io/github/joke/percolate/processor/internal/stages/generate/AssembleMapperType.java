@@ -152,6 +152,7 @@ public final class AssembleMapperType {
                 .addModifiers(decisions.publicModifiers(options.isMethodsFinal()))
                 .addAnnotation(Override.class)
                 .returns(returnTypeName(resolved.getReturnType()))
+                .varargs(method.isVarArgs())
                 .addCode(impl.getBody())
                 // percolate: when docTags is on, bracket the WHOLE generated method (signature through
                 // closing brace) so a documentation include renders the complete method. Null off-path ⇒
