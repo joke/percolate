@@ -216,11 +216,22 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     Map<String, Refusal> reasons(final GoalNode root, final Spot spot, final UnreachedGoals.Miss miss) {
         final var unreached = unreachedGoals.below(root, spot);
-        return nearest(unreached.entrySet().stream(), not(Refusal::isFallback))
+        return nearest(causes(root, unreached, miss), not(Refusal::isFallback))
                 .or(() -> nearest(
                         unreached.entrySet().stream().filter(entry -> isAt(entry.getValue(), miss.getSpot())),
                         Refusal::isFallback))
                 .orElseGet(Map::of);
+    }
+
+    // A target with declared parts is built from them. If a part is what misses, a reason about the own source of the
+    // target is not the cause, and its solutions do not help.
+    @VisibleForTesting
+    Stream<Map.Entry<GoalNode, Spot>> causes(
+            final GoalNode root, final Map<GoalNode, Spot> unreached, final UnreachedGoals.Miss miss) {
+        final var isPartMissing =
+                root.getGoal().getBinding().isBuilt() && !miss.getGoal().equals(root);
+        return unreached.entrySet().stream()
+                .filter(entry -> !isPartMissing || !entry.getKey().equals(root));
     }
 
     // The same place: a reason about a list says nothing about a missing conversion of its elements.

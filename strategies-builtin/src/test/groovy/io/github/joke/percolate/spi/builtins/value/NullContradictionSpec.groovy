@@ -45,6 +45,7 @@ class NullContradictionSpec extends Specification {
         'a return value'        | 'the return value in t(String)' | 'java.lang.String convert(@Nullable java.lang.String source)'                   | [CONV, 'String t(@Nullable String s);']
         'a list'                | 'the return value in t(List)'   | 'java.util.List<java.lang.String> convert(@Nullable java.util.List<java.util.UUID> source)' | [CONV, 'List<String> t(@Nullable List<UUID> s);']
         'a default of a member' | "the target 'value' in t(S)"    | 'java.lang.String convert(@Nullable java.util.UUID source)'                     | ['@Map(target = "other", source = "s.count", defaultValue = "1")', ID, TWO_TEXTS]
+        'the only parameter'    | "the target 'value' in t(String)" | 'java.lang.String convert(@Nullable java.lang.String source)'                 | ['@Map(target = "value", source = "s") T t(@Nullable String s);', TEXT]
     }
 
     def 'a source that can be empty: #what'() {
@@ -62,6 +63,7 @@ class NullContradictionSpec extends Specification {
         what                   | target                                      | solutions   | method                                                                        | members
         'a slot'               | "the target 'value' in t(S)"                | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.util.UUID> source)'         | [CONV, '@Map(target = "value", source = "s.other") T t(S s);', TEXT]
         'a return value'       | 'the return value in t(Optional)'           | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.lang.String> source)'       | ['String t(Optional<String> s);']
+        'the only parameter'   | "the target 'value' in t(Optional)"         | SOLUTIONS   | 'java.lang.String convert(java.util.Optional<java.lang.String> source)'       | ['@Map(target = "value", source = "s") T t(Optional<String> s);', TEXT]
         'a list of one value'  | 'the return value in t(Optional)'           | SOLUTIONS   | 'java.util.List<java.lang.String> convert(java.util.Optional<java.lang.String> source)' | ['List<String> t(Optional<String> s);']
         'an element of a list' | 'an element of the return value in t(List)' | FOR_ELEMENT | 'java.lang.String convert(java.util.Optional<java.lang.String> source)'       | ['List<String> t(List<Optional<String>> s);']
     }

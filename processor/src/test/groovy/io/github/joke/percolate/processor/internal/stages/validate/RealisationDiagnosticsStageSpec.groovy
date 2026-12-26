@@ -128,6 +128,40 @@ class RealisationDiagnosticsStageSpec extends Specification {
         0 * _
     }
 
+    def 'the own reason of a target is no cause if one of its declared parts is missing: #built'() {
+        def root = node(source: type('A'), binding: binding(members: built ? [x: binding()] : [:]))
+        def part = node(number: 1)
+        land(root, rule('a', 1, Premise.member('x', type('C'))), [part])
+        root.refusals.add(refusal('root'))
+
+        when:
+        stage.report(context, plan(mapping, root))
+
+        then:
+        _ * context.methodDirectives >> null
+        _ * context.unusableMethods >> []
+        1 * context.report(mapping) { it.message.startsWith(text) }
+        0 * _
+
+        where:
+        built | text
+        true  | 'map(A): no conversion to Target for the target'
+        false | 'map(A): root'
+    }
+
+    def 'a target that is built from parts gives its own reason if it is what misses'() {
+        def root = node(source: type('A'), binding: binding(members: [x: binding()]))
+        root.refusals.add(refusal('root'))
+
+        when:
+        stage.report(context, plan(mapping, root))
+
+        then:
+        1 * context.methodDirectives >> null
+        1 * context.report(mapping) { it.message == 'map(A): root' }
+        0 * _
+    }
+
     def 'a fallback counts only at the place of the closest miss'() {
         def root = node(source: type('A'))
         def missing = node(number: 1)
