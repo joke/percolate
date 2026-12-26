@@ -4,6 +4,7 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
+import java.util.function.Consumer
 
 /**
  * A {@link Refusal} states why a goal is not reached: with a fixed text, or with a text for the place of the goal.
@@ -27,7 +28,6 @@ class RefusalSpec extends Specification {
         text == Optional.of('not possible')
         refusal.subject.is(subject)
         !refusal.fallback
-        refusal.call.empty
     }
 
     def 'a refusal can create its text for the place, and then has no subject'() {
@@ -43,26 +43,36 @@ class RefusalSpec extends Specification {
         text == Optional.of('the return value')
         refusal.subject.is(Subjects.none())
         !refusal.fallback
-        refusal.call.empty
     }
 
-    def 'a refusal can be a fallback, and can name the call that it is about'() {
-        MethodCandidate candidate = Mock()
+    def 'a refusal can be a fallback'() {
         def refusal = Refusal.of(Subjects.none(), 'reason')
 
         when:
-        def changed = refusal.asFallback(true).calling(candidate)
+        def changed = refusal.asFallback(true)
 
         then:
         0 * _
 
         expect:
         changed.fallback
-        changed.call == Optional.of(candidate)
         changed.text.is(refusal.text)
         !changed.asFallback(false).fallback
-        changed == changed.asFallback(true)
-        changed.hashCode() == changed.asFallback(true).hashCode()
         changed != refusal
+        changed.asFallback(false) == refusal
+        changed.hashCode() == refusal.asFallback(true).hashCode()
+    }
+
+    def 'a refusal gives itself to the consumer of refusals'() {
+        Consumer<Rule> rules = Mock()
+        Consumer<Refusal> refusals = Mock()
+        def refusal = Refusal.of(Subjects.none(), 'reason')
+
+        when:
+        refusal.match(rules, refusals)
+
+        then:
+        1 * refusals.accept(refusal)
+        0 * _
     }
 }
