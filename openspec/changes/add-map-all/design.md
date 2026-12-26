@@ -145,3 +145,14 @@ No mapper must change. An implementor of `DirectiveSink` adds `bindAll`. To go b
 - D6: the text for an `@Unset` of a property that has a supply now says "has a @Map or a @MapAll too", because a nested `@MapAll` can be this supply.
 - D6: an error for a missing property proposes a name only if the target has a `@MapAll`. It does not propose a name that a property of the target has.
 - D6: if a `@MapAll` has no effect and the target has no open property, the text says "has no property without a declaration".
+
+## Corrections after the verification
+
+- D3: an error for a wrong declaration of a part, at any depth, also stops the error for a `@MapAll` without an effect. A typo in a nested target or an `@Unset` of a property that cannot be left out gave two errors before.
+- D3: the fills are grouped by the path that they read. A declaration that is written two times gives each error of its source one time. A repeated `@MapAll` is not also reported as one without an effect.
+- D3: `EqualNames.distinct` and `keep` do not exist any more.
+- D6: if a source has the name, but the generated class cannot use the member, the error says `cannot read 'person.name'` with the reason, as the error of a `@Map` does. The source still does not supply the property.
+- D6: each proposal is a sentence of its own, and the same sentence stands one time.
+- D2: a `@MapAll` whose target path has the internal name of the argument of a default is refused. It was ignored without an error.
+- D1: `MapDirectiveReader` and `MapAllDirectiveReader` share `AnnotationEntries.pathOf`.
+- Risks: the statement "A mapper is not generated from an incomplete type" is not true in all cases. Percolate waits for a later round only after an error. If a processor such as Lombok runs after percolate, and only one of two sources looks complete, the mapper is generated with that source. The manual says to put such a processor before percolate. The same limit exists without `@MapAll`: a setter that Lombok adds later is not asked for.

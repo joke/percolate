@@ -170,7 +170,8 @@ Producing a value and reading an annotation are two different jobs, so they are 
   `branch` (a subtype of the source has a mapping of its own),
   `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
-  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum` and `@Ambient` readers ship in
+  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Unset` and
+  `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
 |===
 

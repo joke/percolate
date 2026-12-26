@@ -114,6 +114,10 @@ for. If you do not want this, write `@Map` lines.
 
 Percolate does *not* report a property of the source that nothing reads.
 
+Percolate reads each class as it is when percolate runs. If a different annotation processor, such as Lombok, adds
+members to a class of the same compilation, put this processor before percolate on the processor path. Else a source
+can look as if it does not have a property, and a different source then supplies it without an error.
+
 == Two sources
 
 A method can have more than one `@MapAll`, for example one for each parameter. If two of them can supply the same open
