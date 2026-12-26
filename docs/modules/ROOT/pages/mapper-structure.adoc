@@ -40,7 +40,8 @@ The following are **not** generated — they are skipped during discovery:
 There are two distinct questions percolate asks about a method:
 
 . *Should I generate it?* — yes for abstract methods, no for already-implemented ones.
-. *Can I call it as a conversion?* — yes for any single-argument method, **including `default` methods**.
+. *Can I call it as a conversion?* — yes for any instance method with one parameter besides
+xref:ambient-parameters.adoc[`@Ambient`] parameters, **including `default` methods**.
 
 That is why a `default` method is skipped for generation yet still available as a conversion bridge.
 ====

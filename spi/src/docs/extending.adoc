@@ -19,8 +19,8 @@ percolate treats it exactly like a built-in.
 == The shape of a strategy
 
 A strategy implements an SPI interface and registers itself with Google `@AutoService` so the `ServiceLoader`
-finds it. For values, this interface is `ExpansionStrategy`. It has two questions, and a strategy overrides only
-the one that it can answer:
+finds it. For values, this interface is `ExpansionStrategy`. It has four questions, and a strategy overrides only
+the ones that it can answer:
 
 [cols="1,2"]
 |===
@@ -59,6 +59,8 @@ before it can generate its code. The strategy writes concrete types, because it 
 | `Premise.present(content, target)` | the content of a lambda that turns the present value of an absent source into `target`
 | `Premise.named(name, type, key)` | the ambient value `key`
 | `Premise.member(name, type)` | the declared member `name` of the target, with its own source
+| `Premise.text(name, string, target, text)` | a value of `target` that is made from a text that the author wrote, such as a
+  default
 |===
 
 `Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, and `Rule.statements` a rule whose
@@ -157,6 +159,7 @@ Producing a value and reading an annotation are two different jobs, so they are 
 | Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
   `bind` (a target is produced, optionally from a source path), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
+  `unset` (a property keeps the default of its class),
   `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
   malformed on your annotation's own terms). Percolate's own `@Map`, `@MapEnum` and `@Ambient` readers ship in

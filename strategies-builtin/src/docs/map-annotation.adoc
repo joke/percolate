@@ -42,6 +42,15 @@ include::example$mapannotation/AccountMapperImpl.java[tag=map,indent=0]
 | optional
 | A fallback used only when the `source` value is **absent**. Requires `source`; illegal with `constant`.
 
+| `format`
+| optional
+| The pattern for a conversion between a `String` and a date or time (see
+  xref:temporal-mapping.adoc[Temporal mapping]).
+
+| `zone`
+| optional
+| The time zone for a conversion that needs one (see xref:temporal-mapping.adoc[Temporal mapping]).
+
 | `using`
 | optional
 | The name of the method that converts the value (see

@@ -109,9 +109,8 @@ include::example$gettingstarted/PersonMapperImpl.java[tag=map,indent=0]
 
 [IMPORTANT]
 ====
-Percolate does not auto-map fields by name. Every field you want produced needs a `@Map` directive (or is
-supplied by a target constructor argument that a directive feeds). A method with no `@Map` directives
-produces nothing — see xref:map-annotation.adoc[The @Map annotation].
+Percolate does not auto-map fields by name. Each property of the target needs a `@Map` directive, or `@Unset` names
+it. A property without both is a compile error. See xref:map-annotation.adoc[The @Map annotation].
 ====
 
 == Where to next

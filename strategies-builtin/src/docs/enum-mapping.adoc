@@ -1,9 +1,9 @@
 = Enum mapping
 :navtitle: Enum mapping
 
-Percolate maps one `enum` to another through a user-declared **conversion method** — `Target toX(Source s)`,
-with both types `enum` — whose body percolate generates. A bean member of the target enum type bridges through
-that declared method automatically, exactly like any other xref:conversion-methods.adoc[conversion method]: no
+Percolate maps one `enum` to another by the names of the constants. You can declare a **conversion method** —
+`Target toX(Source s)`, with both types `enum` — whose body percolate generates, for example to add `@MapEnum`. A bean
+member of the target enum type then uses that method automatically, exactly like any other xref:conversion-methods.adoc[conversion method]: no
 dedicated bridge machinery, no dedicated processor stage.
 
 [source,java]
@@ -50,14 +50,12 @@ an `Optional` or the argument of a method, and then writes the switch into a hel
 == Compile-time coverage safety
 
 Every source constant must be covered by either a same-name match or a `@MapEnum` override; a source constant
-covered by neither fails the build. *How* that failure surfaces depends on the `-Apercolate.switch.style`
-compile-time switch (see xref:compile-time-switches.adoc[Compile-time switches]):
+covered by neither fails the build. Percolate checks this itself and names each uncovered constant. The option
+`-Apercolate.switch.style` (see xref:compile-time-switches.adoc[Compile-time switches]) selects only the form of the
+generated switch:
 
-* `ARROW` (the default on Java 14+) renders a modern switch **expression** with no `default` clause, so the
-  compiler's own exhaustiveness check rejects the uncovered constant — as seen above, neither generated method
-  needs a `default` arm.
-* `CLASSIC` (the default on Java 11, where the compiler does not check statement-switch totality) has percolate
-  validate coverage itself and report a diagnostic naming the uncovered constant.
+* `ARROW` (the default on Java 14+) renders a switch **expression** with no `default` clause.
+* `CLASSIC` (the default on Java 11) renders a switch statement.
 
 Either way, the drift between two enums that have grown apart is caught at **compile time** — never the
 `IllegalArgumentException` a hand-written `Target.valueOf(src.name())` would throw at runtime the moment a
