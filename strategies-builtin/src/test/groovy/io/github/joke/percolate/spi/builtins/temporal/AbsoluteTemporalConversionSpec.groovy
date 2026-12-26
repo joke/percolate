@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -68,6 +69,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
         expect:
         specs.size() == 4
+        specs.every { it.kind == Rule.Kind.CONVERT }
         specs.every { it.premises.size() == 1 && it.weight == Weights.STEP }
         specs*.premises*.get(0)*.type*.type as Set == [dateType, timestampType, offsetDateTimeType, zonedDateTimeType] as Set
         rendered == 'd.toInstant()'

@@ -99,3 +99,60 @@ The engine has one built-in strategy for each case, and the containers are data 
 - [`[[A1, A2]]` becomes `[[A1], [A2]]` without an error] → The migration page names it first. It is the only silent change to a valid result, together with a `defaultValue` that no longer changes a present value.
 - [A null handler for a list, `List<X> orEmpty(@Nullable List<X>)`, is not a step before the elements any more] → The author returns the target type from this method, or makes the target `@Nullable`.
 - [A method for equal types has no effect until `add-using-method`] → Both changes ship in 2.0.0.
+
+## Decisions made during the implementation
+
+Each decision follows rule A of D1. None of them adds a case or changes the order.
+
+| Topic | Decision |
+|---|---|
+| Presence forms | `present` handles the value of a `@Nullable` or a presence source. A presence inside a presence is flattened if the elements of the target are no presence type. `@Nullable Optional<A>` for `Mono<Optional<A>>` keeps the `Optional` as the value of the `Mono`. |
+| Primitives | Boxing `int` to `Integer` is a conversion. A primitive value also feeds each supertype of its wrapper (case 4), so `int` for `Number` compiles now. |
+| Arrays | An array with a different component is no supertype case. It is mapped element by element (case 6). One array is one element of a wrapper. |
+| Null that stays null | A `@Nullable` source for a `@Nullable` supertype is used directly. |
+| Equal types | A method for equal types never replaces the use or the copy. |
+| Facts of a goal | `element` and "below a default" are gone. A goal states if it is a step of a chain, and if it is a step that reads a text (D5, case 9). An element goal has no caller. |
+| Depth ceiling | The ceiling is a part of the equality of a key, so the creation order cannot change an error. |
+| Engine rule "a conversion is not used if it ignores a source with the target type" | Removed. Case 0 decides first. |
+| Text default | The text of a `defaultValue` is converted inside `orElseGet` or `requireNonNullElseGet`, so it is computed only if the value is absent. |
+| Flux target | `reactor-blocking` offers no rule for a `Flux` target. |
+| Processor path | `reactor` names `Flux` and `Mono` by name, so the processor path needs no `reactor-core`. |
+| A nullable value for a method that accepts `null` | With a `@Nullable` target, `null` stays `null` and `conv(@Nullable String)` is not called with it (case 3 is before case 5, and an exact pair includes the nullness). With a non-null wrapper target the mapping is refused. This changes a result without an error and was not named in the proposal. The migration page names it. |
+
+### Consequences for errors
+
+- A built-in mapping cannot reach the depth ceiling any more. Only a strategy of a third party can.
+- A cycle of methods can only come from declared members that take the whole input.
+- "percolate cannot map these sequences element by element" is a fallback, so the reason of a strategy wins.
+
+## The integration tests that changed (task 5.1)
+
+There is no gap: each change has the same meaning or follows rule A.
+
+| Spec | Change | Class |
+|---|---|---|
+| `SubtypeSpec` | Arrays are mapped element by element. `int` for `Number` and `List` for `Object` are case 4. | same meaning; announced |
+| `DeclaredDefaultSpec` | The default applies after the conversion. A list of nullable elements uses `singletonList`. | announced |
+| `ElementNullnessSpec`, `NullContradictionSpec`, `ElementContradictionSpec` | The message names a method signature. No flattening, no null handler before the elements, no nullable value for a sequence. A `Mono` in a `Mono` is flattened as an `Optional` in an `Optional`. | announced |
+| `CopiedSourceSpec` | A method for equal types is not called. `List<String>[]` copies each inner list. | announced |
+| `OneValueToStreamSpec` | A nullable value for a `Stream` is refused. An array of arrays is mapped element by element. | announced |
+| `SelectionByCostSpec` | The types decide: each element gets its own list. | announced |
+| `SelfCallSpec`, `SharedElementScopeSpec`, `SearchEndsSpec`, `ReactorSelfCallSpec` | No chain and no wrapping through a container. A sequence never becomes one value. | announced |
+| `NonNullContentSpec` of `strategies-builtin` and `reactor`, `NullSafeMappingSpec` | Simpler code, or "the return value" for the content of a `Mono`. | same meaning |
+| `AmbientDiagnosticsNegativeSpec`, `UsedTypeSpec` | New words for a missing ambient value. | same meaning |
+| `MigrationDocExampleSpec` | `OrderMapper` has no method `same` any more. | announced |
+| `NullableElementSpec` | A nullable value for a `Flux` is refused, also with a method that accepts `null`. A `Mono` result of an element conversion is not flattened into a `Flux`. | announced |
+| `ReactorContainerEndToEndSpec` | `Mono` for `Flux` and `Flux` for `Mono` of one value are refused (D7). | announced |
+| `ReactorBlockingEndToEndSpec`, `ReactorBlockingDocExampleSpec` | A `Mono` for a non-null value and a `Flux` for one value are refused (D7). The example maps to an `Optional`. | announced |
+
+## The size of the graph (task 5.3)
+
+All methods of a mapper, `*.full.dot`, measured with the sources of `conversion-goals` task 4.3.
+
+| Mapper | Rules before | Rules now | Goals before | Goals now |
+|---|---|---|---|---|
+| `TeamMapper` (3 methods) | 152 | 25 | 80 | 25 |
+| `TeamMapper`, nullable default | 658 | 33 | 289 | 33 |
+| five nested lists | 471 | 6 | 186 | 6 |
+| five nested lists, nullable default | 2,530 | 11 | 950 | 11 |
+| 60 properties | 90 | 85 | 80 | 76 |

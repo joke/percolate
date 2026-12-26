@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -243,6 +244,7 @@ class ProtobufBuilderSpec extends Specification {
         specs.size() == 1
         verifyAll(specs[0]) {
             premises*.name == ['name', 'age']
+            kind == Rule.Kind.BUILD
             weight == Weights.STEP + Weights.TIE_BREAK
             label == 'Person.newBuilder(String, String).build()'
         }

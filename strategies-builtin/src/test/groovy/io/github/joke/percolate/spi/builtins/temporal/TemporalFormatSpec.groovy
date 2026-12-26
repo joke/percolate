@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -70,6 +71,7 @@ class TemporalFormatSpec extends Specification {
         !spec.partial
         spec.premises.size() == 1
         spec.premises[0].type.type.is(stringType)
+        spec.kind == Rule.Kind.CONVERT
         spec.weight == Weights.STEP
         spec.consumed*.key == ['format']
         spec.memberRequests.size() == 1

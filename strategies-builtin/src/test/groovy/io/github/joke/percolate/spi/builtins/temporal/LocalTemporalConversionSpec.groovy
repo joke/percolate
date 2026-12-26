@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -47,6 +48,7 @@ class LocalTemporalConversionSpec extends Specification {
         specs.size() == 1
         specs[0].premises.size() == 1
         specs[0].premises[0].type.type.is(localDateType)
+        specs[0].kind == Rule.Kind.CONVERT
         specs[0].weight == Weights.STEP
         specs[0].label == "${localDateType}${Labels.ARROW}${localDateTimeType}"
         rendered == 'd.atStartOfDay()'

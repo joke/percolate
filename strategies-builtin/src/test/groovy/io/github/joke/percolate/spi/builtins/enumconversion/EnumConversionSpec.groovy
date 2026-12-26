@@ -15,6 +15,7 @@ import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.SwitchStyle
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -86,6 +87,7 @@ class EnumConversionSpec extends Specification {
         expect:
         answers.size() == 1
         verifyAll(answers[0]) {
+            kind == Rule.Kind.CONVERT
             label == 'enum' + Labels.ARROW + 'Status'
             weight == Weights.EXPENSIVE
             weight > Weights.STEP

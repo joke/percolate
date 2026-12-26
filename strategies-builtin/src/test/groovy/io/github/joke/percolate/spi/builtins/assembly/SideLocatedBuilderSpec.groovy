@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -231,6 +232,7 @@ class SideLocatedBuilderSpec extends Specification {
 
         expect:
         spec.premises*.name == ['name']
+        spec.kind == Rule.Kind.BUILD
         spec.label == 'new MyClassBuilder(String).build()'
         rendered.contains('new com.example.MyClassBuilder()')
         rendered.contains('.name(n)')
