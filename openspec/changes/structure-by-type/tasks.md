@@ -36,9 +36,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 6. Documentation
 
-- [ ] 6.1 Add a page for the structure rule with the cases and one compiled example for each. Replace `toAllTags` and `toRoster` in `TeamMapper`. Verify with the example specs.
-- [ ] 6.2 Add one row to the migration page for each **BREAKING** item of the proposal, the silent change first. Verify with a compiled example for each replacement.
-- [ ] 6.3 Correct the pages for authors of strategies: kinds, sequences and presence types. Verify with the example specs and the Antora build.
+- [x] 6.1 Add a page for the structure rule with the cases and one compiled example for each. Replace `toAllTags` and `toRoster` in `TeamMapper`. Verify with the example specs.
+- [x] 6.2 Add one row to the migration page for each **BREAKING** item of the proposal, the silent change first. Verify with a compiled example for each replacement.
+- [x] 6.3 Correct the pages for authors of strategies: kinds, sequences and presence types. Verify with the example specs and the Antora build.
 
 ## 7. Full verification
 

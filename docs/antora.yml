@@ -70,11 +70,11 @@ ext:
       files: '**/*'
       into: modules/ROOT/examples
   # The Extending page's real reference strategy (design D4 — Extending's doc-e2e lives in spi, using reactor's
-  # real JustOrEmpty as the worked example of a third-party strategy). Scans one directory up so the "reactor/"
+  # real SingleOptional as the worked example of a third-party strategy). Scans one directory up so the "reactor/"
   # package segment becomes the example$ subpath, matching the page's include::.
   - scan:
       dir: reactor/src/main/java/io/github/joke/percolate
-      files: reactor/{JustOrEmpty,FluxContainer}.java
+      files: reactor/{SingleOptional,FluxContainer}.java
       into: modules/ROOT/examples
   # spi's own page (design D3 — the Extending page is co-located with the published contract it documents).
   - scan:

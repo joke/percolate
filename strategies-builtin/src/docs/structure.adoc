@@ -1,0 +1,67 @@
+= How percolate decides
+:navtitle: How percolate decides
+
+The types of a source and a target decide the structure of a mapping. Percolate examines the cases below in this order
+and takes the first one that applies. If that case has no solution, the mapper does not compile. Percolate does not try
+a later case, so a new helper method cannot change a mapping into one with a different meaning.
+
+The same type and an exact pair include the nullness at each depth. A _container_ is a _sequence_ (`List`, `Set`,
+`Collection`, an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A value can be _absent_ if it is
+`@Nullable` or has a presence type.
+
+[cols="1,3,3"]
+|===
+| Case | If | Then
+
+| 0 | the declaration names parts of the target | percolate builds the target from them
+| 1 | source and target have the same type | the value is used, and a `List`, `Set`, `Collection`, `Map` or array is copied
+| 2 | a method takes exactly the source and gives exactly the target | it is called. Two such methods are an ambiguity
+| 3 | the source can be absent | the present value is mapped. An absent value gives `null`, an empty presence or the `defaultValue`, else the mapper does not compile
+| 4 | the target is a supertype of the source | the value is used
+| 5 | a method accepts the source and gives the target, as in Java | the most specific one is called
+| 6 | both are sequences | each element is mapped with the same cases
+| 7 | the target is a container | the value is converted and wrapped
+| 8 | the source is a sequence | the mapper does not compile
+| 9 | both are plain values | the cheapest chain of conversions is used
+|===
+
+A method of the mapper is never a candidate for its own complete source. A method that percolate generates is called
+only for its own pair or for a subtype, and it is never a step of a chain. A built-in conversion from or to a `String`
+is only the first or the last step of a chain.
+
+== The cases in one mapper
+
+[source,java]
+----
+include::example$structure/StructureMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$structure/StructureMapperImpl.java[indent=0]
+----
+
+== The method that you write
+
+An error for case 3 or 8 names a method that solves it. The most frequent ones:
+
+[cols="2,2"]
+|===
+| Source and target | Method
+
+| `List<List<A>>` for a `Set<B>` | a method that flattens, such as `flatten` above
+| `List<A>` for a `B` | a method that selects the value, such as `first` above
+| `@Nullable List<A>` for a `List<B>` | a method that returns the target type, such as `orEmpty`, or a `@Nullable` target
+|===
+
+[source,java]
+----
+include::example$structure/ReplacementMapper.java[tag=mapper]
+----
+
+== Where to next
+
+* xref:collections.adoc[Collections]
+* xref:optionals.adoc[Optionals]
+* xref:defaults-and-nullness.adoc[Defaults and nullness]
+* xref:conversion-methods.adoc[Conversion methods]

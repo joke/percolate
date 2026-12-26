@@ -3,6 +3,7 @@
 * xref:mapper-structure.adoc[Mapper structure]
 * xref:map-annotation.adoc[The @Map annotation]
 * xref:nested-paths.adoc[Nested paths]
+* xref:structure.adoc[How percolate decides]
 * xref:builder-assembly.adoc[Builder assembly]
 * xref:setter-assembly.adoc[Setter assembly]
 * xref:collections.adoc[Collections]

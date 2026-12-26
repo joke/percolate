@@ -34,9 +34,9 @@ the one that it can answer:
 |===
 
 A `Goal` has a `target()`, a `source()` if the value has one, the `members()` that the author declared for the
-target, the `options()` of the author's annotations, and `isElement()`.
+target, and the `options()` of the author's annotations.
 
-A `Rule` has a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
+A `Rule` has a kind, a label, a weight, the code that it generates and its premises. A premise is a thing that the rule needs
 before it can generate its code. The strategy writes concrete types, because it knows the source:
 
 [cols="1,3"]
@@ -52,12 +52,34 @@ before it can generate its code. The strategy writes concrete types, because it 
 |===
 
 `Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, and `Rule.statements` a rule whose
-code is a complete method body. Rather than a fictional skeleton, here is a real strategy: `reactor`'s bridge from a
-synchronous `Optional<T>` to a reactive `Mono<T>`, via `Mono.justOrEmpty`:
+code is a complete method body.
+
+=== The kind of a rule
+
+The kind says what the step does with the value. The engine takes the kinds in a fixed order, and it uses only the
+rules of the first case that applies (see xref:structure.adoc[How percolate decides]). The weight selects only between
+rules of the same case. A strategy states the kind and does not know the order.
+
+[cols="1,3"]
+|===
+| Kind | The step
+
+| `BUILD` | makes the target from its declaration: an assembly or a default
+| `USE` | uses the value as it is
+| `COPY` | copies a container with its content
+| `CALL` | calls a method of the mapper or of a used type
+| `PRESENT` | maps a value that can be absent, and keeps the absence
+| `EACH` | maps each element of a sequence
+| `WRAP` | puts one value into a container
+| `CONVERT` | converts one plain value into another one
+|===
+
+Rather than a fictional skeleton, here is a real strategy: `reactor`'s step from a `Mono<T>` to a
+`Mono<Optional<T>>`, which also emits for an empty source:
 
 [source,java]
 ----
-include::example$reactor/JustOrEmpty.java[]
+include::example$reactor/SingleOptional.java[]
 ----
 
 Two principles keep extensions composable:
@@ -66,9 +88,29 @@ Two principles keep extensions composable:
   only. It never sees the engine's graph, and it does not know where in the method a goal stands. Needing that is
   a sign the decision belongs in the engine. This is not just a guideline: the engine lives in an internal package
   the SPI never exposes, and an architecture test fails the build if a strategy implementation depends on it.
-* **Offer, then let the cost decide.** A strategy returns each rule that could work; the engine asks for the
-  premises and picks the cheapest complete plan by weight. You do not decide whether your rule "wins". Two rules of
+* **Offer, then let the engine decide.** A strategy returns each rule that could work. The kinds select the case,
+  and the weight selects the cheapest complete plan in it. You do not decide whether your rule "wins". Two rules of
   the same cost are a compile error, also if they come from two strategies. A weight is never negative.
+
+== Containers
+
+A new container type needs no strategy. It is one class that implements one of the two kinds of `Container`, and is
+registered with `@AutoService(Container.class)`:
+
+[cols="1,3"]
+|===
+| Interface | The type and what it says
+
+| `Sequence`
+| Any number of elements in an order. It names the `intermediate()` type on which the elements are mapped, and says
+  how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements.
+
+| `Presence`
+| One value or none. It says how to `wrap` a value, to make an empty one from `null` with `ofNullable`, and to `map`
+  its value.
+|===
+
+The built-in strategies do the rest: the elements of two sequences, one value in a container, and an absent value.
 
 == Two SPI roles: ExpansionStrategy and DirectiveReader
 
@@ -166,9 +208,8 @@ Percolate generates:
 include::example$extending/PreferenceMapperImpl.java[tag=wrap,indent=0]
 ----
 
-`JustOrEmpty` is discovered via `ServiceLoader` and its rule competes and wins on cost like
-any built-in's — nothing here required `reactor` to be known to the engine in advance. Your own
-strategy module joins percolate the same way.
+`SingleOptional` is discovered via `ServiceLoader`, and its rule takes part like any built-in one. Nothing here
+required `reactor` to be known to the engine in advance. Your own strategy module joins percolate the same way.
 
 == A third-party annotation, via DirectiveReader
 
@@ -230,8 +271,9 @@ A strategy written for the old SPI does not compile. The xref:migration.adoc[mig
 | `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
 | `demand.declaredChildren()` | `goal.members()`
 | `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
-| `ExpansionStrategy.priority()` | the weight of the rule
+| `ExpansionStrategy.priority()` | the kind and the weight of the rule
 | `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`
+| a subclass of `Container`, and `SourceProjection` | an implementation of `Sequence` or `Presence`
 |===
 
 === A conversion
@@ -257,38 +299,34 @@ Now it names only what it needs. The output is the target of the goal:
 ----
 public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
     return declared(ctx, "java.util.Optional", goal.target().argument(0)).stream()
-            .map(optional -> Rule.of("justOrEmpty", Weights.CONTAINER, codegen, Premise.from(optional)));
+            .map(optional -> Rule.of(
+                    Rule.Kind.CONVERT, "justOrEmpty", Weights.STEP, codegen, Premise.from(optional)));
 }
 ----
 
-`JustOrEmpty` above is the complete compiled form.
+`SingleOptional` above is the complete compiled form of a strategy.
 
 === A container
 
-A subclass of `Container` keeps `matches`, `kindErasure`, `intermediateErasure`, `iterate`, `wrap` and `mapPresence`.
-The base class builds the rules. These members change:
+A subclass of the old class `Container` no longer builds rules. Implement `Sequence` or `Presence` instead. The
+built-in strategies make the rules from it.
 
-[source,java]
-----
-// before
-protected TypeMirror element(TypeMirror type, ResolveCtx ctx)
-public Optional<UnarySnippet> collect()
-public Optional<UnwrapSnippet> unwrap()
+[cols="1,1"]
+|===
+| Before | Now
 
-// now
-protected TypeUse element(TypeUse type, ResolveCtx ctx)
-public Optional<UnarySnippet> collect(TypeUse target, ResolveCtx ctx)
-public Optional<UnarySnippet> unwrap()
-----
-
-The snippet of `unwrap` must give `null` for an empty container, and it must not throw. A container can restrict where
-it is opened with the new hook `opensFor(Goal goal, ResolveCtx ctx)`.
+| `matches`, `kindErasure` | `matches`, `erasure`
+| `intermediateErasure` | `intermediate()`, the qualified name of the type
+| `iterate`, `collect` | `open`, `close`
+| `wrap`, `unwrap`, `mapPresence` of a type with one value | `wrap`, `valueOrNull`, `map`
+|===
 
 A strategy that wrote its own element mapping replaces the child scope by a premise:
 
 [source,java]
 ----
-Rule.mapping("map", Weights.STEP, weave, Premise.from(streamOfSource), Premise.each(sourceElement, targetElement));
+Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
+        Premise.source(sourceSequence), Premise.each(sourceElement, targetElement));
 ----
 
 === An accessor
