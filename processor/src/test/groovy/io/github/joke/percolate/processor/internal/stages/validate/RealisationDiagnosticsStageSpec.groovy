@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
@@ -98,6 +99,8 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.undeclaredSource(plan(mapping, node(source: type('A')))).empty
         stage.undeclaredSource(plan(mapping, node(), [binding: binding(bound: true)])).empty
         stage.undeclaredSource(plan(mapping, node(), [binding: binding(members: [x: binding()])])).empty
+        stage.undeclaredSource(plan(mapping, node(), [binding: binding()
+                .withBranches([DirectiveInput.structured('b', [:], Subjects.none())])])).empty
     }
 
     def 'without any reason the text names the missing conversion and its solution'() {

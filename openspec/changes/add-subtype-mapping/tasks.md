@@ -11,9 +11,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. The rule and its goals
 
-- [ ] 2.1 Add `Rule.Kind.BRANCH`, `Premise.branch` and `Premise.otherwise`, and create their goals in `GoalFactory` (design D4). Verify with unit specs that a branch keeps the caller, has only the ambient inputs, and has the nullness of the target.
-- [ ] 2.2 Refuse a premise `otherwise` without a declaration, with the text of the strategy. Verify with unit specs for parts, a source, a named method and nothing.
-- [ ] 2.3 Add `BranchCase` to `Structure` (design D3). Verify with unit specs for a source path, an absent source, no source, and a declaration that no value reaches.
+- [x] 2.1 Add `Rule.Kind.BRANCH`, `Premise.branch` and `Premise.otherwise`, and create their goals in `GoalFactory` (design D4). Verify with unit specs that a branch keeps the caller, has only the ambient inputs, and has the nullness of the target.
+- [x] 2.2 Refuse a premise `otherwise` without a declaration, with the text of the strategy. Verify with unit specs for parts, a source, a named method and nothing.
+- [x] 2.3 Add `BranchCase` to `Structure` (design D3). Verify with unit specs for a source path, an absent source, no source, and a declaration that no value reaches.
 
 ## 3. The strategy
 

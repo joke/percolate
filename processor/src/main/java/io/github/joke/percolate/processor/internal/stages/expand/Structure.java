@@ -26,8 +26,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The types of source and target decide the structure of a mapping (design D1 of change structure-by-type). Of the
 // offers of all strategies, a goal keeps those of the first case that applies, and there is no fallback to a later
-// case. Cost only selects between the offers that are left. A method that the author named comes before all cases
-// (NamedCase). The cases, for a source without declared members:
+// case. Cost only selects between the offers that are left. Declared branches for subtypes come before all cases
+// (BranchCase), and then a method that the author named (NamedCase). The cases, for a source without declared members:
 //
 //   1 the same type            use or copy it
 //   2 a method for this pair   call it; for a @Nullable target the result can also be non-null
@@ -49,10 +49,18 @@ class Structure {
     private final DeclaredCase declaredCase;
     private final ChainCase chainCase;
     private final NamedCase namedCase;
+    private final BranchCase branchCase;
 
     // The offers that the goal can use. A method that is not used says why, as a fallback.
     @VisibleForTesting
     List<Offer> select(final GoalKey goal, final List<Offer> all, final Consumer<Refusal> refuse) {
+        return goal.branches().isEmpty()
+                ? withoutBranches(goal, all, refuse)
+                : branchCase.select(goal, all, refuse);
+    }
+
+    @VisibleForTesting
+    List<Offer> withoutBranches(final GoalKey goal, final List<Offer> all, final Consumer<Refusal> refuse) {
         return goal.using().isPresent() ? namedCase.select(goal, all, refuse) : byTypes(goal, all, refuse);
     }
 

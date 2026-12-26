@@ -166,4 +166,30 @@ class RuleAdmissionSpec extends Specification {
         expect:
         refusal.empty
     }
+
+    def 'a premise for a source without a branch needs a declaration, and else says what the strategy wrote'() {
+        def premise = Premise.otherwise(type('T'), 'declare one')
+
+        when:
+        def refusal = admission.undeclared(key(binding: declared), rule('b', 1, premise))
+
+        then:
+        0 * _
+
+        expect:
+        refusal*.text*.apply(null) == text
+
+        where:
+        declared                                       || text
+        binding()                                      || [Optional.of('declare one')]
+        binding(path: ['a'], bound: true)              || []
+        binding(members: [x: binding()])               || []
+        binding(unset: ['x'])                          || []
+        binding().withUsing(Optional.of('m'))          || []
+    }
+
+    def 'a rule without a premise for other values needs no declaration'() {
+        expect:
+        admission.undeclared(key(), rule('b', 1, Premise.source(type('T')))).empty
+    }
 }

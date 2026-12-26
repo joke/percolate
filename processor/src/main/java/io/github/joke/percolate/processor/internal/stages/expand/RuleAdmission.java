@@ -4,12 +4,14 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.Subjects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 
 // The rules of the engine about which offered rule a goal can use.
@@ -25,7 +27,22 @@ class RuleAdmission {
     Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
         return isNamedCall(goal, rule)
                 ? missingInput(goal, rule)
-                : resultCheck.refusalOf(goal, rule).or(() -> missingInput(goal, rule));
+                : resultCheck
+                        .refusalOf(goal, rule)
+                        .or(() -> missingInput(goal, rule))
+                        .or(() -> undeclared(goal, rule));
+    }
+
+    // A rule for branches needs a declaration for the values without a branch: a source of the return value, or parts
+    // of the target. The strategy does not know whether the author wrote one, so it says why one is necessary.
+    @VisibleForTesting
+    Optional<Refusal> undeclared(final GoalKey goal, final Rule rule) {
+        final var binding = goal.getBinding();
+        final var isDeclared = binding.isBound() || binding.isBuilt() || goal.using().isPresent();
+        return rule.getPremises().stream()
+                .filter(premise -> premise.getKind() == OTHERWISE && !isDeclared)
+                .map(premise -> Refusal.of(Subjects.none(), premise.getKey()))
+                .findFirst();
     }
 
     // The result of a named method is converted to the target, so it does not have to fit.

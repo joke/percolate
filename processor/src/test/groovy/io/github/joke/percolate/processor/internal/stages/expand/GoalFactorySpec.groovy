@@ -422,4 +422,52 @@ class GoalFactorySpec extends Specification {
         goal.options() == []
         goal.using() == Optional.of('unknown')
     }
+
+    def 'the goal of a branch has the subtype, keeps the caller and has only the ambient inputs'() {
+        def branch = DirectiveInput.structured('@MapSubtype', [:], Subjects.none())
+        def goal = key(source: type('Person'), target: nullable('Target'), caller: caller, inputs: parameters,
+                binding: binding().withBranches([branch]), ceiling: 1)
+
+        def needed = factory.branch(goal, type('Sub'), type('Narrow'))
+
+        expect:
+        needed.source() == Optional.of(type('Sub'))
+        needed.target() == nullable('Narrow')
+        needed.binding.is(Binding.NONE)
+        needed.inputs == inputs(zone)
+        needed.caller == Optional.of(caller)
+        needed.path == []
+    }
+
+    def 'the goal for a value without a branch is the same goal without its branches'() {
+        def branch = DirectiveInput.structured('@MapSubtype', [:], Subjects.none())
+        def declared = binding().withUsing(Optional.of('x'))
+        def goal = key(source: type('Person'), caller: caller, inputs: parameters,
+                binding: declared.withBranches([branch]))
+
+        expect:
+        factory.otherwise(goal) == key(source: type('Person'), caller: caller, inputs: parameters, binding: declared)
+        factory.otherwise(key(binding: binding(path: ['a'], bound: true).withBranches([branch]))).binding.is(Binding.NONE)
+    }
+
+    def 'the premise #name gives a goal of its own'() {
+        def goal = key(source: type('Person'), target: type('Target'))
+        def rule = Rule.of(Rule.Kind.BRANCH, 'b', 1, CODE, premise)
+
+        expect:
+        factory.premiseGoal(goal, rule, premise) == Optional.of(expected)
+
+        where:
+        name        | premise                                  || expected
+        'branch'    | Premise.branch(type('Sub'), type('Sub')) || key(source: type('Sub'), target: type('Sub'))
+        'otherwise' | Premise.otherwise(type('Target'), 'why') || key(source: type('Person'), target: type('Target'))
+    }
+
+    def 'the goal behind a source path keeps the branches'() {
+        def branch = DirectiveInput.structured('@MapSubtype', [:], Subjects.none())
+        def goal = key(path: ['a'], binding: binding(path: ['o', 'a'], bound: true).withBranches([branch]))
+
+        expect:
+        factory.after(goal, new Read('get', 1, CODE, type('A'))).branches() == [branch]
+    }
 }
