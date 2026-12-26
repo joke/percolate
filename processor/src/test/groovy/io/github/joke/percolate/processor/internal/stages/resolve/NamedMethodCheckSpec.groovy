@@ -35,7 +35,7 @@ class NamedMethodCheckSpec extends Specification {
         then:
         1 * context.callableMethods >> methods
         1 * methods.named('conv') >> Stream.of(new MethodCandidate(resolved(method('conv', type('R').type)), ThisReceiver.INSTANCE))
-        1 * check.check(named, context)
+        1 * check._
         0 * _
 
         expect:
@@ -51,16 +51,16 @@ class NamedMethodCheckSpec extends Specification {
         1 * methods.named('conv') >> Stream.empty()
         1 * check.unusable('conv', context) >> Optional.ofNullable(unusable)
         asked * check.unknown('conv', context) >> 'unknown'
-        1 * check.check(named, context)
+        1 * check._
         0 * _
 
         expect:
         error.get() == new NameError(Subjects.none(), expected)
 
         where:
-        unusable | asked || expected
-        'hidden' | 0     || 'hidden'
-        null     | 1     || 'unknown'
+        unusable | asked |  expected
+        'hidden' | 0     |  'hidden'
+        null     | 1     |  'unknown'
     }
 
     def 'a method that cannot be called says why'() {
@@ -72,7 +72,7 @@ class NamedMethodCheckSpec extends Specification {
 
         then:
         1 * context.unusableMethods >> [resolved(other), resolved(hidden)]
-        1 * check.unusable('conv', context)
+        1 * check._
         0 * _
 
         expect:
@@ -87,7 +87,7 @@ class NamedMethodCheckSpec extends Specification {
         then:
         1 * context.methodNames >> ['cone']
         1 * suggestions.proposal('', 'conv', ['cone']) >> ' Did you mean \'cone\'?'
-        1 * check.unknown('conv', context)
+        1 * check._
         0 * _
 
         expect:

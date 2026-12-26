@@ -112,7 +112,7 @@ The plan was written before the changes `conversion-goals`, `structure-by-type`,
 | `StructureSpec`, `SearchCasesSpec` | a mock `NamedCase` in the constructor | same meaning |
 | `ExpandStageSpec` | a mock `SourcePathCheck` in the constructor | same meaning |
 | `ResolveNamesStageSpec` | a mock `NamedMethodCheck` in the constructor | same meaning |
-| `GoalSearchSpec` | declares the new question `admission.isNamedCall` | same meaning |
+| `GoalSearchSpec`, `SearchCasesSpec` | a `NamedGoals` in the constructor; `GoalSearchSpec` also declares the new question `admission.isNamedCall` | same meaning |
 | `DiscoverCallableMethodsStageSpec` | declares the new call `filter.names` | same meaning |
 | `PlanBuilderSpec` | `step` gets the type of its result | same meaning |
 | `PropertyTypesSpec` | `undecided` gets the optional name | same meaning |

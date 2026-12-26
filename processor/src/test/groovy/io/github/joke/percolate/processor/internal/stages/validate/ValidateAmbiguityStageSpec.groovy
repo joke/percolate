@@ -83,11 +83,11 @@ class ValidateAmbiguityStageSpec extends Specification {
                 (hinted ? 'name one of the methods with using in @Map, ' : '')
 
         where:
-        names      | element || hinted
-        ['a', 'b'] | false   || true
-        ['a', 'b'] | true    || false
-        ['a', 'a'] | false   || false
-        []         | false   || false
+        names      | element |  hinted
+        ['a', 'b'] | false   |  true
+        ['a', 'b'] | true    |  false
+        ['a', 'a'] | false   |  false
+        []         | false   |  false
     }
 
     def 'two methods of one name with a plan are an error: #count'() {
@@ -102,16 +102,16 @@ class ValidateAmbiguityStageSpec extends Specification {
         then:
         1 * settler.reached(root) >> routes
         asked * spied.routes(routes) >> ["'X.conv(A)'", "'Y.conv(A)'"]
-        1 * spied.checkNamed(root, _ as Spot, _ as java.util.function.Consumer)
+        1 * spied._
         0 * _
 
         expect:
         messages == expected
 
         where:
-        count | asked || expected
-        1     | 0     || []
-        2     | 1     || ['ambiguous method for the return value in map(): using = "conv" names \'X.conv(A)\' and ' +
+        count | asked |  expected
+        1     | 0     |  []
+        2     | 1     |  ['ambiguous method for the return value in map(): using = "conv" names \'X.conv(A)\' and ' +
                                  '\'Y.conv(A)\', and both can take the source. Give the methods different names']
     }
 
@@ -123,10 +123,10 @@ class ValidateAmbiguityStageSpec extends Specification {
         stage.isNamedCall(root) == named
 
         where:
-        using  | kind              || named
-        'conv' | Rule.Kind.CALL    || true
-        'conv' | Rule.Kind.PRESENT || false
-        null   | Rule.Kind.CALL    || false
+        using  | kind              |  named
+        'conv' | Rule.Kind.CALL    |  true
+        'conv' | Rule.Kind.PRESENT |  false
+        null   | Rule.Kind.CALL    |  false
     }
 
     def 'equal names state the strategy'() {

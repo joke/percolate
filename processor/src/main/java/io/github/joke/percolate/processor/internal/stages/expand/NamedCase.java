@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.model.FieldReceiver;
 import io.github.joke.percolate.processor.model.Signatures;
+import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -45,11 +46,12 @@ class NamedCase {
     List<Structure.Offer> select(final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
         final var calls = offers.of(all, CALL);
         final var closest = sourceOf(goal).map(source -> closest(source, calls)).orElseGet(List::of);
-        if (closest.size() > ONE && preferred(closest).size() > ONE) {
-            refuse(refuse, ambiguity(goal, preferred(closest)));
+        final var best = preferred(closest);
+        if (best.size() > ONE) {
+            refuse(refuse, ambiguity(goal, best));
             return List.of();
         }
-        final var candidates = preferred(closest.isEmpty() ? calls : closest);
+        final var candidates = best.isEmpty() ? preferred(calls) : best;
         return goal.source()
                 .filter(shapes::canBeAbsent)
                 .map(source -> absent(goal, candidates, all, refuse))
@@ -89,7 +91,7 @@ class NamedCase {
     TypeUse value(final TypeUse source) {
         final var plain = source.withNullness(NON_NULL);
         return ctx.containerOf(plain)
-                .filter(view -> view.isPresence())
+                .filter(ContainerView::isPresence)
                 .map(view -> view.element().withNullness(NON_NULL))
                 .orElse(plain);
     }

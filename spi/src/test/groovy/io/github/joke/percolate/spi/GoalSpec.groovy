@@ -36,4 +36,9 @@ class GoalSpec extends Specification {
         goal.option('enum') == Optional.of(first)
         goal.option('zone').empty
     }
+
+    def 'a goal names no method unless it says so'() {
+        expect:
+        goal.using().empty
+    }
 }

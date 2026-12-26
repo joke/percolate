@@ -46,44 +46,44 @@ class NamedMethodMatrixSpec extends Specification {
         run(source, target, using, methods, argument) == expected
 
         where:
-        source                       | target                       | using    | methods   | argument                        || expected
-        'String'                     | 'String'                     | 'upper'  | UPPER     | '"x"'                           || 'X'
-        'UUID'                       | 'String'                     | 'b'      | TWO       | ID                              || 'b'
-        'UUID'                       | 'String'                     | 'text'   | TEXTS     | ID                              || 'uuid'
-        'Integer'                    | 'String'                     | 'text'   | TEXTS     | '1'                             || 'integer'
-        'Integer'                    | 'String'                     | 'text'   | SUPERS    | '1'                             || 'number'
-        'String'                     | 'Long'                       | 'length' | LENGTH    | '"abc"'                         || '3'
-        'int'                        | 'String'                     | 'show'   | SHOW      | '2'                             || 'long 2'
-        'Integer'                    | 'String'                     | 'show'   | SHOW      | '2'                             || 'long 2'
-        'A'                          | 'C'                          | 'show'   | SHOW_C    | 'new A(1)'                      || 'Cshown 1'
-        'A'                          | 'List<C>'                    | 'show'   | SHOW_C    | 'new A(1)'                      || '[Cshown 1]'
-        'UUID'                       | 'Optional<String>'           | 'b'      | TWO       | ID                              || 'Optional[b]'
-        'List<A>'                    | 'List<String>'               | 'names'  | NAMES     | 'List.of(new A(1))'             || '[A1]'
-        'Set<A>'                     | 'List<String>'               | 'names'  | NAMES     | 'Set.of(new A(1))'              || '[A1]'
-        'List<A>'                    | 'List<String>'               | 'name'   | NAME      | 'List.of(new A(1))'             || REFUSED
-        'List<A>'                    | 'A'                          | 'first'  | FIRST     | 'List.of(new A(1))'             || 'A1'
-        'List<A>'                    | 'String'                     | 'kind'   | KEEP      | LIST                            || 'ArrayList'
-        '@Nullable List<A>'          | '@Nullable String'           | 'kind'   | KEEP      | LIST                            || 'ArrayList'
-        'UUID'                       | 'String'                     | 'over'   | OVER      | ID                              || 'u'
-        'Integer'                    | 'String'                     | 'near'   | NEAR      | '1'                             || 'long'
-        'Integer'                    | 'String'                     | 'near'   | EITHER    | '1'                             || REFUSED
-        'Integer'                    | 'String'                     | 'both'   | UNRELATED | '1'                             || REFUSED
-        '@Nullable String'           | '@Nullable String'           | 'upper'  | UPPER     | '"x"'                           || 'X'
-        '@Nullable String'           | '@Nullable String'           | 'upper'  | UPPER     | 'null'                          || 'null'
-        '@Nullable String'           | 'String'                     | 'upper'  | UPPER     | '"x"'                           || REFUSED
-        '@Nullable String'           | 'Optional<String>'           | 'upper'  | UPPER     | '"x"'                           || 'Optional[X]'
-        '@Nullable String'           | 'Optional<String>'           | 'upper'  | UPPER     | 'null'                          || 'Optional.empty'
-        'Optional<String>'           | 'Optional<String>'           | 'upper'  | UPPER     | 'Optional.of("x")'              || 'Optional[X]'
-        'Optional<String>'           | 'Optional<String>'           | 'upper'  | UPPER     | 'Optional.empty()'              || 'Optional.empty'
-        'Optional<String>'           | '@Nullable String'           | 'upper'  | UPPER     | 'Optional.empty()'              || 'null'
-        'Optional<String>'           | 'String'                     | 'upper'  | UPPER     | 'Optional.of("x")'              || REFUSED
-        'Optional<String>'           | 'String'                     | 'all'    | OPTIONAL  | 'Optional.empty()'              || 'all Optional.empty'
-        '@Nullable String'           | 'String'                     | 'orNone' | ACCEPTING | 'null'                          || 'none'
-        '@Nullable String'           | '@Nullable String'           | 'orNone' | ACCEPTING | 'null'                          || 'none'
-        '@Nullable String'           | '@Nullable String'           | 'maybe'  | MAYBE     | '""'                            || 'null'
-        '@Nullable String'           | '@Nullable String'           | 'maybe'  | MAYBE     | '"x"'                           || 'x!'
-        'String'                     | '@Nullable String'           | 'maybe'  | MAYBE     | '""'                            || 'null'
-        'String'                     | 'String'                     | 'maybe'  | MAYBE     | '"x"'                           || REFUSED
+        source                       | target                       | using    | methods   | argument                        |  expected
+        'String'                     | 'String'                     | 'upper'  | UPPER     | '"x"'                           |  'X'
+        'UUID'                       | 'String'                     | 'b'      | TWO       | ID                              |  'b'
+        'UUID'                       | 'String'                     | 'text'   | TEXTS     | ID                              |  'uuid'
+        'Integer'                    | 'String'                     | 'text'   | TEXTS     | '1'                             |  'integer'
+        'Integer'                    | 'String'                     | 'text'   | SUPERS    | '1'                             |  'number'
+        'String'                     | 'Long'                       | 'length' | LENGTH    | '"abc"'                         |  '3'
+        'int'                        | 'String'                     | 'show'   | SHOW      | '2'                             |  'long 2'
+        'Integer'                    | 'String'                     | 'show'   | SHOW      | '2'                             |  'long 2'
+        'A'                          | 'C'                          | 'show'   | SHOW_C    | 'new A(1)'                      |  'Cshown 1'
+        'A'                          | 'List<C>'                    | 'show'   | SHOW_C    | 'new A(1)'                      |  '[Cshown 1]'
+        'UUID'                       | 'Optional<String>'           | 'b'      | TWO       | ID                              |  'Optional[b]'
+        'List<A>'                    | 'List<String>'               | 'names'  | NAMES     | 'List.of(new A(1))'             |  '[A1]'
+        'Set<A>'                     | 'List<String>'               | 'names'  | NAMES     | 'Set.of(new A(1))'              |  '[A1]'
+        'List<A>'                    | 'List<String>'               | 'name'   | NAME      | 'List.of(new A(1))'             |  REFUSED
+        'List<A>'                    | 'A'                          | 'first'  | FIRST     | 'List.of(new A(1))'             |  'A1'
+        'List<A>'                    | 'String'                     | 'kind'   | KEEP      | LIST                            |  'ArrayList'
+        '@Nullable List<A>'          | '@Nullable String'           | 'kind'   | KEEP      | LIST                            |  'ArrayList'
+        'UUID'                       | 'String'                     | 'over'   | OVER      | ID                              |  'u'
+        'Integer'                    | 'String'                     | 'near'   | NEAR      | '1'                             |  'long'
+        'Integer'                    | 'String'                     | 'near'   | EITHER    | '1'                             |  REFUSED
+        'Integer'                    | 'String'                     | 'both'   | UNRELATED | '1'                             |  REFUSED
+        '@Nullable String'           | '@Nullable String'           | 'upper'  | UPPER     | '"x"'                           |  'X'
+        '@Nullable String'           | '@Nullable String'           | 'upper'  | UPPER     | 'null'                          |  'null'
+        '@Nullable String'           | 'String'                     | 'upper'  | UPPER     | '"x"'                           |  REFUSED
+        '@Nullable String'           | 'Optional<String>'           | 'upper'  | UPPER     | '"x"'                           |  'Optional[X]'
+        '@Nullable String'           | 'Optional<String>'           | 'upper'  | UPPER     | 'null'                          |  'Optional.empty'
+        'Optional<String>'           | 'Optional<String>'           | 'upper'  | UPPER     | 'Optional.of("x")'              |  'Optional[X]'
+        'Optional<String>'           | 'Optional<String>'           | 'upper'  | UPPER     | 'Optional.empty()'              |  'Optional.empty'
+        'Optional<String>'           | '@Nullable String'           | 'upper'  | UPPER     | 'Optional.empty()'              |  'null'
+        'Optional<String>'           | 'String'                     | 'upper'  | UPPER     | 'Optional.of("x")'              |  REFUSED
+        'Optional<String>'           | 'String'                     | 'all'    | OPTIONAL  | 'Optional.empty()'              |  'all Optional.empty'
+        '@Nullable String'           | 'String'                     | 'orNone' | ACCEPTING | 'null'                          |  'none'
+        '@Nullable String'           | '@Nullable String'           | 'orNone' | ACCEPTING | 'null'                          |  'none'
+        '@Nullable String'           | '@Nullable String'           | 'maybe'  | MAYBE     | '""'                            |  'null'
+        '@Nullable String'           | '@Nullable String'           | 'maybe'  | MAYBE     | '"x"'                           |  'x!'
+        'String'                     | '@Nullable String'           | 'maybe'  | MAYBE     | '""'                            |  'null'
+        'String'                     | 'String'                     | 'maybe'  | MAYBE     | '"x"'                           |  REFUSED
     }
 
     def 'a default for #source with using #using and #argument gives #expected'() {
@@ -91,14 +91,14 @@ class NamedMethodMatrixSpec extends Specification {
         run(source, target, using, methods, argument, ', defaultValue = "d"') == expected
 
         where:
-        source             | target             | using    | methods   | argument           || expected
-        '@Nullable String' | 'String'           | 'upper'  | UPPER     | '"x"'              || 'X'
-        '@Nullable String' | 'String'           | 'upper'  | UPPER     | 'null'             || 'D'
-        '@Nullable String' | '@Nullable String' | 'upper'  | UPPER     | 'null'             || 'D'
-        '@Nullable String' | 'String'           | 'orNone' | ACCEPTING | 'null'             || 'd'
-        'Optional<String>' | 'String'           | 'upper'  | UPPER     | 'Optional.empty()' || 'D'
-        '@Nullable String' | 'Long'             | 'length' | LENGTH    | 'null'             || '1'
-        'String'           | 'String'           | 'upper'  | UPPER     | '"x"'              || 'X'
+        source             | target             | using    | methods   | argument           |  expected
+        '@Nullable String' | 'String'           | 'upper'  | UPPER     | '"x"'              |  'X'
+        '@Nullable String' | 'String'           | 'upper'  | UPPER     | 'null'             |  'D'
+        '@Nullable String' | '@Nullable String' | 'upper'  | UPPER     | 'null'             |  'D'
+        '@Nullable String' | 'String'           | 'orNone' | ACCEPTING | 'null'             |  'd'
+        'Optional<String>' | 'String'           | 'upper'  | UPPER     | 'Optional.empty()' |  'D'
+        '@Nullable String' | 'Long'             | 'length' | LENGTH    | 'null'             |  '1'
+        'String'           | 'String'           | 'upper'  | UPPER     | '"x"'              |  'X'
     }
 
     def 'a binding without using keeps the usual selection'() {

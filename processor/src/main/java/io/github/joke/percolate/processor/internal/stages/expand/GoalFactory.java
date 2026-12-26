@@ -89,27 +89,6 @@ class GoalFactory {
                 : NONE;
     }
 
-    // The argument of the named method of goal: the same binding without the name.
-    @VisibleForTesting
-    GoalKey argument(final GoalKey goal, final TypeUse parameter) {
-        return to(raised(goal, parameter), parameter).toBuilder()
-                .binding(known(goal.getBinding().withUsing(Optional.empty())))
-                .build();
-    }
-
-    // The target from the result of the named method of goal, which has no declarations. It keeps the caller, because
-    // a result can contain the complete source.
-    @VisibleForTesting
-    GoalKey result(final GoalKey goal, final TypeUse result) {
-        return raised(goal, result).toBuilder()
-                .source(Optional.of(result))
-                .path(List.of())
-                .binding(NONE)
-                .inputs(goal.getInputs().ambient())
-                .chain(NO_STEP)
-                .build();
-    }
-
     // The same target from the source as a different type.
     @VisibleForTesting
     GoalKey to(final GoalKey goal, final TypeUse type) {
