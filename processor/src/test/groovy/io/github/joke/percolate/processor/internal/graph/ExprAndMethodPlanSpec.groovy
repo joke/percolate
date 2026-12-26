@@ -30,6 +30,18 @@ class ExprAndMethodPlanSpec extends Specification {
         new Expr(type('D'), 'd', Optional.empty()).steps().collect() == []
     }
 
+    def 'the values of a value are itself, its operands and the values of a lambda'() {
+        def operand = new Expr(type('A'), 'a', Optional.empty())
+        def variable = new Expr(type('B'), 'b', Optional.empty())
+        def result = new Expr(type('C'), 'c', Optional.empty())
+        def top = new Expr.Step(
+                rule('top', 1, Premise.from(type('A'))), [operand], Optional.of(new Expr.Body(variable, result)))
+        def value = new Expr(type('D'), 'd', Optional.of(top))
+
+        expect:
+        value.values().collect() == [value, operand, variable, result]
+    }
+
     def 'a value is only equal to itself'() {
         def value = new Expr(type('A'), 'a', Optional.empty())
 

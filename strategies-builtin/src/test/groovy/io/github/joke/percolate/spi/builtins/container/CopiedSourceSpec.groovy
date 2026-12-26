@@ -184,7 +184,9 @@ class CopiedSourceSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('return s.stream().map(list -> new ArrayList<>(list)).toArray(List[]::new);')
+        compilation.warnings().empty
+        generated(compilation).contains(
+                'return (List<String>[]) s.stream().map(list -> new ArrayList<>(list)).toArray(List<?>[]::new);')
     }
 
     private static Compilation compile(final String... members) {

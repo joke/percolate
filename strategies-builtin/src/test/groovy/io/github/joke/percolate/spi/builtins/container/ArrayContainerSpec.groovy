@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
@@ -55,15 +56,16 @@ class ArrayContainerSpec extends Specification {
         CodeBlock.of('$L\n', array.copy(CodeBlock.of('x')).get()).toString() == 'x.clone()\n'
     }
 
-    def 'it makes an array of the erasure of the component from a stream'() {
+    def 'it makes an array of the component from a stream'() {
         def target = TypeUse.nonNull(type, TypeUse.nonNull(element))
 
         when:
         def closed = array.close('java.util.stream.Stream', CodeBlock.of('s'), target, ctx)
 
         then:
+        1 * ctx.isArray(element) >> false
         1 * ctx.erasure(element) >> element
-        1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
+        2 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
         expect:
@@ -81,16 +83,53 @@ class ArrayContainerSpec extends Specification {
         closed.empty
     }
 
-    def 'one value becomes an array of its erasure'() {
+    def 'one value becomes an array'() {
         when:
         def code = array.wrap(CodeBlock.of('x'), TypeUse.nonNull(element), ctx)
 
         then:
+        1 * ctx.isArray(element) >> false
+        1 * ctx.erasure(element) >> element
+        2 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        code.toString() == 'new p.T[] {x}'
+    }
+
+    def 'an array of a generic type is made with wildcards and cast'() {
+        TypeMirror erased = Mock()
+        TypeMirror argument = Mock()
+
+        when:
+        def code = array.wrap(CodeBlock.of('x'), TypeUse.nonNull(element, TypeUse.nonNull(argument)), ctx)
+
+        then:
+        1 * ctx.isArray(element) >> false
+        1 * ctx.erasure(element) >> erased
+        1 * erased.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
+        1 * element.accept({ it instanceof TypeVisitor }, null) >>
+                ParameterizedTypeName.get(ClassName.get('p', 'T'), ClassName.get('p', 'A'))
+        0 * _
+
+        expect:
+        code.toString() == '(p.T<p.A>[]) new p.T<?>[] {x}'
+    }
+
+    def 'the component of a nested array is made in the same way'() {
+        TypeMirror nested = Mock()
+
+        when:
+        def name = array.creatable(TypeUse.nonNull(nested, TypeUse.nonNull(element)), ctx)
+
+        then:
+        1 * ctx.isArray(nested) >> true
+        1 * ctx.isArray(element) >> false
         1 * ctx.erasure(element) >> element
         1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
         expect:
-        code.toString() == 'new p.T[] {x}'
+        name.toString() == 'p.T[]'
     }
 }

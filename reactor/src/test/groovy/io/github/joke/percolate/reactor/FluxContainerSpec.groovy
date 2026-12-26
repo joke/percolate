@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
@@ -9,6 +10,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVisitor
 
 /** {@link FluxContainer}: the sequence Flux. */
 @Tag('unit')
@@ -103,7 +105,27 @@ class FluxContainerSpec extends Specification {
     }
 
     def 'one value becomes a Flux with that element'() {
+        when:
+        def code = flux.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
+
+        then:
+        1 * ctx.isArray(type) >> false
+        0 * _
+
         expect:
-        flux.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx).toString() == 'reactor.core.publisher.Flux.just(x)'
+        code.toString() == 'reactor.core.publisher.Flux.just(x)'
+    }
+
+    def 'an array becomes one element by the type argument'() {
+        when:
+        def code = flux.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
+
+        then:
+        1 * ctx.isArray(type) >> true
+        1 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
+        0 * _
+
+        expect:
+        code.toString() == 'reactor.core.publisher.Flux.<p.T>just(x)'
     }
 }

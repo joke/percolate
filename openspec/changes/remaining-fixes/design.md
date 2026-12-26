@@ -46,3 +46,17 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 
 - [The name of a generated class changes for a nested mapper] → The migration page names it. Frameworks with injection do not need the name.
 - [The change has many independent parts] → Each group of tasks can be committed alone.
+
+## Corrections while implementing
+
+- **1.2 (to D6).** Three forms were wrong. `Flux.just(array)` took an array as its elements, so it has a type argument now. An array of a generic type was made raw (`new Optional[] {..}`), which Java does not compile, so it is made with wildcards and cast: `(Optional<String>[]) new Optional<?>[] {v}`. No Java code creates a generic array without an unchecked cast, so a method of the generated class with such a value has `@SuppressWarnings("unchecked")`.
+
+## Changed tests
+
+| Spec | Change | Class |
+| --- | --- | --- |
+| `AbsoluteTemporalConversionSpec` | No step from a `Timestamp` to the `Instant`: it is a `Date`, and the step of `Date` reads it | same meaning |
+| `LocalTemporalConversionSpec` | The new SQL steps are asked for | same meaning |
+| `ArrayContainerSpec` | An array of a generic type is made with wildcards and cast | announced (defect 1.2) |
+| `CopiedSourceSpec`, array of a generic type | The code has the cast, and now compiles without a warning | announced (defect 1.2) |
+| `FluxContainerSpec` | `wrap` asks if the element is an array | same meaning |

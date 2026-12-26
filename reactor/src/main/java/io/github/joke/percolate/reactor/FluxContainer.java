@@ -70,7 +70,10 @@ public final class FluxContainer implements Sequence, NonNullContent {
 
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.just($L)", TYPE, value);
+        // just takes an array as a list of elements, unless the type argument says that it is one element.
+        return ctx.isArray(element.getType())
+                ? CodeBlock.of("$T.<$T>just($L)", TYPE, element.getType(), value)
+                : CodeBlock.of("$T.just($L)", TYPE, value);
     }
 
     @Override

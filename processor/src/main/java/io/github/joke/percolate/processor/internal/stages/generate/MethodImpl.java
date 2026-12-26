@@ -11,4 +11,7 @@ final class MethodImpl {
     ResolvedMethod method;
     CodeBlock body;
     Set<TypeElement> requiredMapperDeps;
+
+    // Whether the body has a cast to an array of a generic type, which javac reports as unchecked.
+    boolean unchecked;
 }

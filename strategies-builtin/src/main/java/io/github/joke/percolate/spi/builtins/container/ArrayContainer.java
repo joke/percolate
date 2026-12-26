@@ -1,7 +1,12 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.ArrayTypeName;
+import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName;
+import io.github.joke.percolate.lib.javapoet.TypeName;
+import io.github.joke.percolate.lib.javapoet.WildcardTypeName;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -43,15 +48,17 @@ public final class ArrayContainer implements Sequence {
     @Override
     public Optional<CodeBlock> close(
             final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(intermediate)
-                .filter(STREAM::equals)
-                .map(name -> CodeBlock.of("$L$Z.toArray($T[]::new)", elements, componentOf(target, ctx)));
+        return Optional.of(intermediate).filter(STREAM::equals).map(name -> {
+            final var component = target.argument(0);
+            final var creatable = creatable(component, ctx);
+            return typed(CodeBlock.of("$L$Z.toArray($T[]::new)", elements, creatable), component, creatable);
+        });
     }
 
-    // Java creates no array of a type with type arguments, so the array has the erasure of the element.
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return CodeBlock.of("new $T[] {$L}", ctx.erasure(element.getType()), value);
+        final var creatable = creatable(element, ctx);
+        return typed(CodeBlock.of("new $T[] {$L}", creatable, value), element, creatable);
     }
 
     @Override
@@ -59,8 +66,26 @@ public final class ArrayContainer implements Sequence {
         return Optional.of(CodeBlock.of("$L$Z.clone()", sequence));
     }
 
+    // Java creates no array of a type with type arguments. It does create one with '?' for each argument.
     @VisibleForTesting
-    TypeMirror componentOf(final TypeUse target, final ResolveCtx ctx) {
-        return ctx.erasure(target.argument(0).getType());
+    TypeName creatable(final TypeUse use, final ResolveCtx ctx) {
+        if (ctx.isArray(use.getType())) {
+            return ArrayTypeName.of(creatable(use.argument(0), ctx));
+        }
+        final var erasure = TypeName.get(ctx.erasure(use.getType()));
+        if (use.getArguments().isEmpty()) {
+            return erasure;
+        }
+        final var unbounded = use.getArguments().stream()
+                .map(argument -> WildcardTypeName.subtypeOf(Object.class))
+                .toArray(TypeName[]::new);
+        return ParameterizedTypeName.get((ClassName) erasure, unbounded);
+    }
+
+    // The array of creatable as the array of component. This cast is unchecked, and Java has no other way.
+    @VisibleForTesting
+    CodeBlock typed(final CodeBlock array, final TypeUse component, final TypeName creatable) {
+        final var wanted = TypeName.get(component.getType());
+        return creatable.equals(wanted) ? array : CodeBlock.of("($T) $L", ArrayTypeName.of(wanted), array);
     }
 }
