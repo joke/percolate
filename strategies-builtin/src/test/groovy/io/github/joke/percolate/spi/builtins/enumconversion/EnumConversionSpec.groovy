@@ -577,6 +577,15 @@ switch (v) {
         names.empty
     }
 
+
+    def 'it declares the styles of switch.style'() {
+        def option = enumConversion.options().toList().first()
+
+        expect:
+        option.name == 'percolate.switch.style'
+        option.values == 'AUTO, CLASSIC or ARROW'
+    }
+
     private static DirectiveInput enumOverride(final String source, final String target) {
         DirectiveInput.structured('@MapEnum', [source: source, target: target], Subjects.none())
     }
@@ -587,14 +596,5 @@ switch (v) {
 
     private static Member nonConstantMember() {
         TestMembers.method('values', TypeUse.nonNull([:] as TypeMirror))
-    }
-
-
-    def 'it declares the styles of switch.style'() {
-        def option = enumConversion.options().toList().first()
-
-        expect:
-        option.name == 'percolate.switch.style'
-        option.values == 'AUTO, CLASSIC or ARROW'
     }
 }

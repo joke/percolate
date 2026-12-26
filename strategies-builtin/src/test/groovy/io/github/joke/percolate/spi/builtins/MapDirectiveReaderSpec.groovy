@@ -253,16 +253,6 @@ class MapDirectiveReaderSpec extends Specification {
                                        defaultValue: Mock(AnnotationValue)]
     }
 
-    // A subject is opaque and compares by identity, so it is checked through the position the emitter resolves it to.
-    private static boolean positions(
-            final Subject subject,
-            final ExecutableElement method,
-            final AnnotationMirror mirror,
-            final AnnotationValue value) {
-        def position = Subjects.resolve(subject, method)
-        position.element.is(method) && position.mirror.is(mirror) && position.value.is(value)
-    }
-
     def 'a zone that java.time.ZoneId does not know is rejected at its value: #written'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
@@ -293,5 +283,15 @@ class MapDirectiveReaderSpec extends Specification {
 
         then:
         0 * _
+    }
+
+    // A subject is opaque and compares by identity, so it is checked through the position the emitter resolves it to.
+    private static boolean positions(
+            final Subject subject,
+            final ExecutableElement method,
+            final AnnotationMirror mirror,
+            final AnnotationValue value) {
+        def position = Subjects.resolve(subject, method)
+        position.element.is(method) && position.mirror.is(mirror) && position.value.is(value)
     }
 }

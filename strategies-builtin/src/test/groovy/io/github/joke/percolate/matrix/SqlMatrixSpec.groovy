@@ -20,11 +20,11 @@ class SqlMatrixSpec extends Specification {
         new MapperRunner().run([mapper("${target} map(${source} a);")], 'map', argument) == expected
 
         where:
-        source               | target                  | argument || expected
-        'java.sql.Date'      | 'LocalDate'             | DATE     || '2020-01-01'
-        'java.sql.Date'      | 'LocalDateTime'         | DATE     || '2020-01-01T00:00'
-        'java.sql.Time'      | 'LocalTime'             | TIME     || '10:20:30'
-        'java.sql.Timestamp' | 'LocalDateTime'         | STAMP    || '2020-01-01T10:20:30.000000123'
+        source               | target                  | argument | expected
+        'java.sql.Date'      | 'LocalDate'             | DATE     | '2020-01-01'
+        'java.sql.Date'      | 'LocalDateTime'         | DATE     | '2020-01-01T00:00'
+        'java.sql.Time'      | 'LocalTime'             | TIME     | '10:20:30'
+        'java.sql.Timestamp' | 'LocalDateTime'         | STAMP    | '2020-01-01T10:20:30.000000123'
     }
 
     def 'a #source gives the same point in time as the #target'() {
@@ -34,11 +34,11 @@ class SqlMatrixSpec extends Specification {
         new MapperRunner().run([mapper(method)], 'same', argument) == 'true'
 
         where:
-        source               | target                     | argument || expected
-        'java.sql.Timestamp' | 'Instant'                  | STAMP    || 'a.toInstant()'
-        'java.sql.Date'      | 'Instant'                  | DATE     || 'a.toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant()'
-        'java.sql.Date'      | 'java.util.Date'           | DATE     || 'a'
-        'java.sql.Timestamp' | 'java.util.Date'           | STAMP    || 'a'
+        source               | target                     | argument | expected
+        'java.sql.Timestamp' | 'Instant'                  | STAMP    | 'a.toInstant()'
+        'java.sql.Date'      | 'Instant'                  | DATE     | 'a.toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant()'
+        'java.sql.Date'      | 'java.util.Date'           | DATE     | 'a'
+        'java.sql.Timestamp' | 'java.util.Date'           | STAMP    | 'a'
     }
 
     def 'a mapper of temporal types compiles without the module java.sql'() {

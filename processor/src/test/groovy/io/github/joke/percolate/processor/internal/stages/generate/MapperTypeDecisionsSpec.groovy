@@ -61,12 +61,8 @@ class MapperTypeDecisionsSpec extends Specification {
         TypeElement mapper = Mock()
         TypeElement outer = Mock()
         PackageElement enclosing = Mock()
-        Name inner = Stub() {
-            toString() >> 'In'
-        }
-        Name container = Stub() {
-            toString() >> 'Outer'
-        }
+        Name inner = Mock()
+        Name container = Mock()
 
         when:
         def actual = decisions.implementationName(mapper)
@@ -76,6 +72,8 @@ class MapperTypeDecisionsSpec extends Specification {
         1 * outer.enclosingElement >> enclosing
         1 * mapper.simpleName >> inner
         1 * outer.simpleName >> container
+        (1.._) * inner.toString() >> 'In'
+        (1.._) * container.toString() >> 'Outer'
         0 * _
 
         expect:

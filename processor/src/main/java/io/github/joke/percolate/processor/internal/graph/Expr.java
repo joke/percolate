@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.stream.Stream.concat;
+
 // One value of the generated code: the result of a step, a parameter, or the variable of a lambda. Equality is
 // identity: a value that two steps use is one local variable.
 @Getter
@@ -26,7 +28,7 @@ public final class Expr {
 
     // This value and each value that it needs, also in a lambda.
     public Stream<Expr> values() {
-        return Stream.concat(Stream.of(this), step.stream().flatMap(used -> Stream.concat(
+        return concat(Stream.of(this), step.stream().flatMap(used -> concat(
                         used.getOperands().stream(),
                         used.getBody().stream().flatMap(body -> Stream.of(body.getVariable(), body.getResult())))
                 .flatMap(Expr::values)));
@@ -34,7 +36,7 @@ public final class Expr {
 
     // Each step that this value needs, also in a lambda.
     public Stream<Step> steps() {
-        return step.stream().flatMap(used -> Stream.concat(Stream.of(used), used.inner()));
+        return step.stream().flatMap(used -> concat(Stream.of(used), used.inner()));
     }
 
     // One rule of the plan with its values. The body is the content of its lambda.
@@ -46,7 +48,7 @@ public final class Expr {
 
         @VisibleForTesting
         Stream<Step> inner() {
-            return Stream.concat(operands.stream(), body.stream().map(Body::getResult))
+            return concat(operands.stream(), body.stream().map(Body::getResult))
                     .flatMap(Expr::steps)
                     .collect(Collectors.toUnmodifiableList())
                     .stream();

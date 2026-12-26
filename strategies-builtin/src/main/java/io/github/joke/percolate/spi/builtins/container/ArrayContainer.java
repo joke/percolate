@@ -48,11 +48,13 @@ public final class ArrayContainer implements Sequence {
     @Override
     public Optional<CodeBlock> close(
             final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(intermediate).filter(STREAM::equals).map(name -> {
-            final var component = target.argument(0);
-            final var creatable = creatable(component, ctx);
-            return typed(CodeBlock.of("$L$Z.toArray($T[]::new)", elements, creatable), component, creatable);
-        });
+        return Optional.of(intermediate).filter(STREAM::equals).map(name -> toArray(elements, target.argument(0), ctx));
+    }
+
+    @VisibleForTesting
+    CodeBlock toArray(final CodeBlock elements, final TypeUse component, final ResolveCtx ctx) {
+        final var creatable = creatable(component, ctx);
+        return typed(CodeBlock.of("$L$Z.toArray($T[]::new)", elements, creatable), component, creatable);
     }
 
     @Override

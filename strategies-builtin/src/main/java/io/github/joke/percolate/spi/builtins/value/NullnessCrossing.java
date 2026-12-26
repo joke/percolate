@@ -50,6 +50,7 @@ import static java.util.stream.Stream.concat;
 public final class NullnessCrossing implements ExpansionStrategy {
 
     static final String DEFAULT_VALUE_KEY = "defaultValue";
+    private static final String FALLBACK = "fallback";
 
     @Override
     public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
@@ -111,11 +112,10 @@ public final class NullnessCrossing implements ExpansionStrategy {
             final ResolveCtx ctx) {
         final var string =
                 Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
-        final var text =
-                text("fallback", nonNull(string.asType()), content, raw).deferred();
+        final var text = text(FALLBACK, nonNull(string.asType()), content, raw).deferred();
         return Stream.of(coalesceRule(
                 TIE_BREAK,
-                inputs -> filled(presence, inputs.byName(ARGUMENT), inputs.byName("fallback")),
+                inputs -> filled(presence, inputs.byName(ARGUMENT), inputs.byName(FALLBACK)),
                 input,
                 argument,
                 text));
@@ -250,14 +250,14 @@ public final class NullnessCrossing implements ExpansionStrategy {
         final var string =
                 Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
         // The code makes the fallback only if it needs it.
-        final var text = text("fallback", nonNull(string.asType()), target, raw).deferred();
+        final var text = text(FALLBACK, nonNull(string.asType()), target, raw).deferred();
         final var nullable = coalesceRule(
                 TIE_BREAK,
                 inputs -> CodeBlock.of(
                         "$T.requireNonNullElseGet($L, () -> $L)",
                         Objects.class,
                         inputs.byName(ARGUMENT),
-                        inputs.byName("fallback")),
+                        inputs.byName(FALLBACK)),
                 input,
                 member(ARGUMENT, target.withNullness(NULLABLE)),
                 text);
@@ -265,7 +265,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
                 .map(type -> coalesceRule(
                         NOOP,
                         inputs -> CodeBlock.of(
-                                "$L$Z.orElseGet(() -> $L)", inputs.byName(ARGUMENT), inputs.byName("fallback")),
+                                "$L$Z.orElseGet(() -> $L)", inputs.byName(ARGUMENT), inputs.byName(FALLBACK)),
                         input,
                         member(ARGUMENT, type),
                         text));

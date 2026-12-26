@@ -21,17 +21,17 @@ class DeclaredValueSpec extends Specification {
         compilation.errors()*.getMessage(Locale.ROOT).any { it.contains(reason) }
 
         where:
-        source          | target          | binding                          || reason
-        'String'        | 'LocalDate'     | 'format = "yyyy-qq-RRR{"'        || 'format "yyyy-qq-RRR{" is not a pattern'
-        'LocalDate'     | 'String'        | 'format = "yyyy-qq-RRR{"'        || 'format "yyyy-qq-RRR{" is not a pattern'
-        'String'        | 'java.util.Date' | 'format = "bbbb"'               || 'format "bbbb" is not a pattern'
-        'java.util.Date' | 'String'       | 'format = "bbbb"'                || 'format "bbbb" is not a pattern'
-        'String'        | 'Instant'       | 'format = "yyyy-qq-RRR{"'        || 'format "yyyy-qq-RRR{" is not a pattern'
-        'Instant'       | 'String'        | 'format = "{"'                   || 'format "{" is not a pattern'
-        'Instant'       | 'LocalDateTime' | 'zone = "Europ/Berlin"'          || 'zone "Europ/Berlin" is not a zone'
-        'LocalDateTime' | 'Instant'       | 'zone = "Europ/Berlin"'          || 'zone "Europ/Berlin" is not a zone'
-        'Instant'       | 'String'        | 'format = "HH", zone = "Nowhere"' || 'zone "Nowhere" is not a zone'
-        'String'        | 'Instant'       | 'format = "HH", zone = "Nowhere"' || 'zone "Nowhere" is not a zone'
+        source          | target          | binding                          | reason
+        'String'        | 'LocalDate'     | 'format = "yyyy-qq-RRR{"'        | 'format "yyyy-qq-RRR{" is not a pattern'
+        'LocalDate'     | 'String'        | 'format = "yyyy-qq-RRR{"'        | 'format "yyyy-qq-RRR{" is not a pattern'
+        'String'        | 'java.util.Date' | 'format = "bbbb"'               | 'format "bbbb" is not a pattern'
+        'java.util.Date' | 'String'       | 'format = "bbbb"'                | 'format "bbbb" is not a pattern'
+        'String'        | 'Instant'       | 'format = "yyyy-qq-RRR{"'        | 'format "yyyy-qq-RRR{" is not a pattern'
+        'Instant'       | 'String'        | 'format = "{"'                   | 'format "{" is not a pattern'
+        'Instant'       | 'LocalDateTime' | 'zone = "Europ/Berlin"'          | 'zone "Europ/Berlin" is not a zone'
+        'LocalDateTime' | 'Instant'       | 'zone = "Europ/Berlin"'          | 'zone "Europ/Berlin" is not a zone'
+        'Instant'       | 'String'        | 'format = "HH", zone = "Nowhere"' | 'zone "Nowhere" is not a zone'
+        'String'        | 'Instant'       | 'format = "HH", zone = "Nowhere"' | 'zone "Nowhere" is not a zone'
     }
 
     def 'the option #option is refused'() {
@@ -45,23 +45,23 @@ class DeclaredValueSpec extends Specification {
         compilation.errors()*.getMessage(Locale.ROOT) == [error]
 
         where:
-        option                                  || error
-        'percolate.switch.style=clasic'         ||
+        option                                  | error
+        'percolate.switch.style=clasic'         |
                 "the option percolate.switch.style has the value 'clasic'. It takes AUTO, CLASSIC or ARROW"
-        'percolate.time.zone=Europ/Berlin'      ||
+        'percolate.time.zone=Europ/Berlin'      |
                 "the option percolate.time.zone has the value 'Europ/Berlin'. It takes a zone such as Europe/Berlin or +01:00"
-        'percolate.nullness.default=perhaps'    ||
+        'percolate.nullness.default=perhaps'    |
                 "the option percolate.nullness.default has the value 'perhaps'. It takes nonnull or nullable"
-        'percolate.nullness.unreadable=warning' ||
+        'percolate.nullness.unreadable=warning' |
                 "the option percolate.nullness.unreadable has the value 'warning'. It takes error or ignore"
-        'percolate.helpers.visibility=wombat'   ||
+        'percolate.helpers.visibility=wombat'   |
                 "the option percolate.helpers.visibility has the value 'wombat'. It takes private, package, protected or public"
-        'percolate.helpers.static=yes'          ||
+        'percolate.helpers.static=yes'          |
                 "the option percolate.helpers.static has the value 'yes'. It takes true or false"
-        'percolate.methods.final=ture'          ||
+        'percolate.methods.final=ture'          |
                 "the option percolate.methods.final has the value 'ture'. It takes true or false"
-        'percolate.docTags'                     ||
-                "the option percolate.docTags has no value. It takes true or false"
+        'percolate.docTags'                     |
+                'the option percolate.docTags has no value. It takes true or false'
     }
 
     def 'the values #options are accepted'() {

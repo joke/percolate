@@ -249,16 +249,6 @@ class LegacyTemporalFormatSpec extends Specification {
         rendered == parseAsDateExpr('dd.MM.yyyy', 'raw')
     }
 
-    private static String parseAsDateExpr(final String pattern, final String source) {
-        '((java.util.function.Supplier<java.util.Date>) () -> { try { return new java.text.SimpleDateFormat' +
-                "(\"${pattern}\").parse(${source}); } catch (java.text.ParseException e) " +
-                '{ throw new java.lang.RuntimeException(e); } }).get()'
-    }
-
-    private static DirectiveInput formatInput() {
-        DirectiveInput.scalar('format', 'p', Subjects.none())
-    }
-
     def 'a pattern that SimpleDateFormat does not take is refused for a text and for a legacy target: #toText'() {
         when:
         def answers = legacyTemporalFormat.refusal(TypeUse.nonNull(dateType), toText, formatInput(), 'wrong', ctx).toList()
@@ -286,6 +276,7 @@ class LegacyTemporalFormatSpec extends Specification {
         then:
         1 * ctx.isType(intType, 'java.util.Date') >> false
         1 * ctx.isType(intType, 'java.sql.Timestamp') >> false
+        0 * _
 
         expect:
         answers.empty
@@ -324,5 +315,15 @@ class LegacyTemporalFormatSpec extends Specification {
 
         expect:
         rules.empty
+    }
+
+    private static String parseAsDateExpr(final String pattern, final String source) {
+        '((java.util.function.Supplier<java.util.Date>) () -> { try { return new java.text.SimpleDateFormat' +
+                "(\"${pattern}\").parse(${source}); } catch (java.text.ParseException e) " +
+                '{ throw new java.lang.RuntimeException(e); } }).get()'
+    }
+
+    private static DirectiveInput formatInput() {
+        DirectiveInput.scalar('format', 'p', Subjects.none())
     }
 }

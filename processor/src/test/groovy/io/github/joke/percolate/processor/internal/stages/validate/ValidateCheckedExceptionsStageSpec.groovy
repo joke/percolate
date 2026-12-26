@@ -46,15 +46,14 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
     def 'an unchecked exception is one of RuntimeException or Error: #runtime, #error'() {
         TypeMirror thrown = Mock()
         TypeMirror throwable = Mock()
-        TypeElement element = Stub() {
-            asType() >> throwable
-        }
+        TypeElement element = Mock()
 
         when:
         def unchecked = stage.isUnchecked(thrown, ctx)
 
         then:
-        (1..2) * ctx.typeElementNamed({ it.startsWith('java.lang.') }) >> element
+        (1..2) * ctx.typeElementNamed { it.startsWith('java.lang.') } >> element
+        (1..2) * element.asType() >> throwable
         (1..2) * ctx.isAssignable(thrown, throwable) >>> [runtime, error]
         0 * _
 
@@ -93,9 +92,9 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         ResolvedMethod caller = Mock()
         ExecutableElement calleeElement = Mock()
         ExecutableElement callerElement = Mock()
-        Name calleeName = Stub() { toString() >> 'conv' }
-        Name callerName = Stub() { toString() >> 'map' }
-        TypeMirror thrown = Stub() { toString() >> 'IOException' }
+        Name calleeName = Mock()
+        Name callerName = Mock()
+        TypeMirror thrown = Mock()
 
         when:
         def message = stage.message(call, caller, thrown, deferred)
@@ -108,14 +107,17 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         _ * caller.method >> callerElement
         _ * caller.parameterTypes >> []
         _ * callerElement.simpleName >> callerName
+        _ * calleeName.toString() >> 'conv'
+        _ * callerName.toString() >> 'map'
+        _ * thrown.toString() >> 'IOException'
         0 * _
 
         expect:
         message == expected
 
         where:
-        deferred || expected
-        true     || "'conv()' declares the checked exception IOException, and the generated code calls it in a lambda, which cannot throw it. Catch the exception inside of the method"
-        false    || "'conv()' declares the checked exception IOException, which map() does not declare. Catch the exception inside of the method, or declare it on map"
+        deferred | expected
+        true     | "'conv()' declares the checked exception IOException, and the generated code calls it in a lambda, which cannot throw it. Catch the exception inside of the method"
+        false    | "'conv()' declares the checked exception IOException, which map() does not declare. Catch the exception inside of the method, or declare it on map"
     }
 }

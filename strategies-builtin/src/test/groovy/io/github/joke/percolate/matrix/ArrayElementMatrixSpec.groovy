@@ -21,17 +21,17 @@ class ArrayElementMatrixSpec extends Specification {
         runner.run(["@Mapper public interface TheMapper { ${target} map(${source} a); }"], 'map', argument) == expected
 
         where:
-        source               | target                   | argument                           || expected
-        'List<String>'       | 'List<String[]>'         | 'List.of("a", "b")'                || '[[a], [b]]'
-        'String'             | 'List<String[]>'         | '"a"'                              || '[[a]]'
-        'String'             | 'Set<String[]>'          | '"a"'                              || '[[a]]'
-        'String'             | 'Stream<String[]>'       | '"a"'                              || '[[a]]'
-        'String'             | 'Optional<String[]>'     | '"a"'                              || 'Optional[[a]]'
-        'List<Set<String>>'  | 'Set<String>[]'          | 'List.of(Set.of("a"))'             || '[[a]]'
-        'Set<String[]>'      | 'Set<String[]>[]'        | 'Set.<String[]>of(new String[] {"a"})' || '[[[a]]]'
-        'List<String>'       | 'List<Optional<String>[]>' | 'List.of("a")'                   || '[[Optional[a]]]'
-        'List<List<String>>' | 'List<List<String>[]>'   | 'List.of(List.of("a"))'            || '[[[a]]]'
-        'List<String>'       | 'Optional<String>[]'     | 'List.of("a")'                     || '[Optional[a]]'
-        'List<String>'       | 'List<String>[][]'       | 'List.of("a")'                     || '[[[a]]]'
+        source               | target                   | argument                           | expected
+        'List<String>'       | 'List<String[]>'         | 'List.of("a", "b")'                | '[[a], [b]]'
+        'String'             | 'List<String[]>'         | '"a"'                              | '[[a]]'
+        'String'             | 'Set<String[]>'          | '"a"'                              | '[[a]]'
+        'String'             | 'Stream<String[]>'       | '"a"'                              | '[[a]]'
+        'String'             | 'Optional<String[]>'     | '"a"'                              | 'Optional[[a]]'
+        'List<Set<String>>'  | 'Set<String>[]'          | 'List.of(Set.of("a"))'             | '[[a]]'
+        'Set<String[]>'      | 'Set<String[]>[]'        | 'Set.<String[]>of(new String[] {"a"})' | '[[[a]]]'
+        'List<String>'       | 'List<Optional<String>[]>' | 'List.of("a")'                   | '[[Optional[a]]]'
+        'List<List<String>>' | 'List<List<String>[]>'   | 'List.of(List.of("a"))'            | '[[[a]]]'
+        'List<String>'       | 'Optional<String>[]'     | 'List.of("a")'                     | '[Optional[a]]'
+        'List<String>'       | 'List<String>[][]'       | 'List.of("a")'                     | '[[[a]]]'
     }
 }

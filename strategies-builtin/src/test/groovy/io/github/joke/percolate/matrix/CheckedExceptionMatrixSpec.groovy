@@ -23,12 +23,12 @@ class CheckedExceptionMatrixSpec extends Specification {
         new MapperRunner().run([mapper], 'run', '') == expected
 
         where:
-        method                                                                                                   || expected
-        'String map(Integer a) throws java.io.IOException; default String run() throws java.io.IOException { return map(1); }' || '1'
-        'String map(Integer a) throws Exception; default String run() throws Exception { return map(1); }'        || '1'
-        'String map(Integer a); default String run() { return map(1); }'                                          || REFUSED
-        'List<String> map(List<Integer> a) throws java.io.IOException; default String run() { return ""; }'      || REFUSED
-        'Optional<String> map(Optional<Integer> a) throws java.io.IOException; default String run() { return ""; }' || REFUSED
+        method                                                                                                   | expected
+        'String map(Integer a) throws java.io.IOException; default String run() throws java.io.IOException { return map(1); }' | '1'
+        'String map(Integer a) throws Exception; default String run() throws Exception { return map(1); }'        | '1'
+        'String map(Integer a); default String run() { return map(1); }'                                          | REFUSED
+        'List<String> map(List<Integer> a) throws java.io.IOException; default String run() { return ""; }'      | REFUSED
+        'Optional<String> map(Optional<Integer> a) throws java.io.IOException; default String run() { return ""; }' | REFUSED
     }
 
     def 'a refusal names the method, the exception and the place: #place'() {
@@ -45,9 +45,9 @@ class CheckedExceptionMatrixSpec extends Specification {
         compilation.errors()*.getMessage(Locale.ROOT) == [message]
 
         where:
-        place         | method                                   || message
-        'at the root' | 'String map(Integer a)'                  || "map(java.lang.Integer): 'conv(java.lang.Integer)' declares the checked exception java.io.IOException, which map(java.lang.Integer) does not declare. Catch the exception inside of the method, or declare it on map"
-        'in a lambda' | 'java.util.List<String> map(java.util.List<Integer> a)' || "map(java.util.List<java.lang.Integer>): 'conv(java.lang.Integer)' declares the checked exception java.io.IOException, and the generated code calls it in a lambda, which cannot throw it. Catch the exception inside of the method"
+        place         | method                                   | message
+        'at the root' | 'String map(Integer a)'                  | "map(java.lang.Integer): 'conv(java.lang.Integer)' declares the checked exception java.io.IOException, which map(java.lang.Integer) does not declare. Catch the exception inside of the method, or declare it on map"
+        'in a lambda' | 'java.util.List<String> map(java.util.List<Integer> a)' | "map(java.util.List<java.lang.Integer>): 'conv(java.lang.Integer)' declares the checked exception java.io.IOException, and the generated code calls it in a lambda, which cannot throw it. Catch the exception inside of the method"
     }
 
     def 'at a property, and for a default text that is converted in a lambda'() {

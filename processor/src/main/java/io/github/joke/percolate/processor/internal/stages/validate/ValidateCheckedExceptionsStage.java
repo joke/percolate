@@ -55,20 +55,24 @@ public final class ValidateCheckedExceptionsStage implements Stage {
     @VisibleForTesting
     Stream<String> problems(
             final Expr value, final ResolvedMethod caller, final boolean deferred, final ResolveCtx ctx) {
-        return value.getStep().stream().flatMap(step -> {
-            final var premises = step.getRule().getPremises();
-            final var calls =
-                    step.getRule().getCall().stream().flatMap(call -> problem(call, caller, deferred, ctx).stream());
-            final var operands = range(0, step.getOperands().size())
-                    .boxed()
-                    .flatMap(index -> problems(
-                            step.getOperands().get(index),
-                            caller,
-                            deferred || premises.get(index).isDeferred(),
-                            ctx));
-            final var body = step.getBody().stream().flatMap(lambda -> problems(lambda.getResult(), caller, true, ctx));
-            return concat(calls, concat(operands, body));
-        });
+        return value.getStep().stream().flatMap(step -> stepProblems(step, caller, deferred, ctx));
+    }
+
+    @VisibleForTesting
+    Stream<String> stepProblems(
+            final Expr.Step step, final ResolvedMethod caller, final boolean deferred, final ResolveCtx ctx) {
+        final var premises = step.getRule().getPremises();
+        final var calls =
+                step.getRule().getCall().stream().flatMap(call -> problem(call, caller, deferred, ctx).stream());
+        final var operands = range(0, step.getOperands().size())
+                .boxed()
+                .flatMap(index -> problems(
+                        step.getOperands().get(index),
+                        caller,
+                        deferred || premises.get(index).isInLambda(),
+                        ctx));
+        final var body = step.getBody().stream().flatMap(lambda -> problems(lambda.getResult(), caller, true, ctx));
+        return concat(calls, concat(operands, body));
     }
 
     @VisibleForTesting

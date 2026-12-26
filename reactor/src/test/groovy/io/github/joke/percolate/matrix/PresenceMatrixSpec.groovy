@@ -12,7 +12,7 @@ import spock.lang.Tag
 class PresenceMatrixSpec extends Specification {
 
     def '#source to #target of #argument with a default gives #expected'() {
-        def mapper = "@Mapper public interface TheMapper { @Map(target = \"value\", source = \"in.value\", " +
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "value", source = "in.value", ' +
                 "defaultValue = \"${fallback}\") Out map(In in); }"
         def in_ = "public class In { private final ${source} value; public In(${source} value) { this.value = value; } " +
                 "public ${source} getValue() { return value; } }"
@@ -22,17 +22,17 @@ class PresenceMatrixSpec extends Specification {
                 qualified("new In(${argument})")) == expected
 
         where:
-        source              | target              | fallback | argument            || expected
-        'Optional<String>'  | 'Optional<String>'  | 'd'      | 'Optional.empty()'  || 'Optional[d]'
-        'Optional<String>'  | 'Optional<String>'  | 'd'      | 'Optional.of("a")'  || 'Optional[a]'
-        '@Nullable String'  | 'Optional<String>'  | 'd'      | 'null'              || 'Optional[d]'
-        'Optional<Integer>' | 'Optional<Integer>' | '7'      | 'Optional.empty()'  || 'Optional[7]'
-        'Mono<String>'      | 'Mono<String>'      | 'd'      | 'Mono.empty()'      || 'Mono[d]'
-        'Mono<String>'      | 'Mono<String>'      | 'd'      | 'Mono.just("a")'    || 'Mono[a]'
-        '@Nullable Mono<String>' | 'Mono<String>' | 'd'      | 'null'              || 'Mono[d]'
-        '@Nullable Mono<String>' | 'Mono<String>' | 'd'      | 'Mono.empty()'      || 'Mono[d]'
-        'Optional<String>'  | 'Mono<String>'      | 'd'      | 'Optional.empty()'  || 'Mono[d]'
-        '@Nullable String'  | 'Mono<String>'      | 'd'      | 'null'              || 'Mono[d]'
+        source              | target              | fallback | argument            | expected
+        'Optional<String>'  | 'Optional<String>'  | 'd'      | 'Optional.empty()'  | 'Optional[d]'
+        'Optional<String>'  | 'Optional<String>'  | 'd'      | 'Optional.of("a")'  | 'Optional[a]'
+        '@Nullable String'  | 'Optional<String>'  | 'd'      | 'null'              | 'Optional[d]'
+        'Optional<Integer>' | 'Optional<Integer>' | '7'      | 'Optional.empty()'  | 'Optional[7]'
+        'Mono<String>'      | 'Mono<String>'      | 'd'      | 'Mono.empty()'      | 'Mono[d]'
+        'Mono<String>'      | 'Mono<String>'      | 'd'      | 'Mono.just("a")'    | 'Mono[a]'
+        '@Nullable Mono<String>' | 'Mono<String>' | 'd'      | 'null'              | 'Mono[d]'
+        '@Nullable Mono<String>' | 'Mono<String>' | 'd'      | 'Mono.empty()'      | 'Mono[d]'
+        'Optional<String>'  | 'Mono<String>'      | 'd'      | 'Optional.empty()'  | 'Mono[d]'
+        '@Nullable String'  | 'Mono<String>'      | 'd'      | 'null'              | 'Mono[d]'
     }
 
     def 'a presence type of a third party gets the default if it can be read: #argument gives #expected'() {
@@ -40,9 +40,9 @@ class PresenceMatrixSpec extends Specification {
         boxed('Box', argument) == expected
 
         where:
-        argument       || expected
-        'Box.of("a")'  || 'Box[a]'
-        'new Box<>(null)' || 'Box[d]'
+        argument       | expected
+        'Box.of("a")'  | 'Box[a]'
+        'new Box<>(null)' | 'Box[d]'
     }
 
     def 'a presence type that cannot be read refuses the default'() {
@@ -59,10 +59,10 @@ class PresenceMatrixSpec extends Specification {
         new MapperRunner().run([mapper, boxDeclaration('Box')], 'read', argument) == expected
 
         where:
-        argument                      || expected
-        'Box.of(Optional.of("a"))'    || 'Optional[a]'
-        'Box.of(Optional.empty())'    || 'Optional.empty'
-        'new Box<>(null)'             || 'null'
+        argument                      | expected
+        'Box.of(Optional.of("a"))'    | 'Optional[a]'
+        'Box.of(Optional.empty())'    | 'Optional.empty'
+        'new Box<>(null)'             | 'null'
     }
 
     private static String boxDeclaration(String type) {

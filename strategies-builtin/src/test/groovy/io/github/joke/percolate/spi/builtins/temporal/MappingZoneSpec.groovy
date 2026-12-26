@@ -72,14 +72,14 @@ class MappingZoneSpec extends Specification {
         null   | 'java.time.ZoneId.systemDefault()'
     }
 
-    private static DirectiveInput zoneInput(final String value) {
-        DirectiveInput.scalar('zone', value, Subjects.none())
-    }
-
     def 'the option of the zone takes a zone'() {
         expect:
         mappingZone.option().name == 'percolate.time.zone'
         mappingZone.option().accepts('Europe/Berlin')
         !mappingZone.option().accepts('Nowhere')
+    }
+
+    private static DirectiveInput zoneInput(final String value) {
+        DirectiveInput.scalar('zone', value, Subjects.none())
     }
 }

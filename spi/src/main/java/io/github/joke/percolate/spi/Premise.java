@@ -49,7 +49,7 @@ public class Premise {
     String key;
 
     /** Whether the code of the rule makes the value only later, in a lambda of its own. */
-    boolean deferred;
+    boolean inLambda;
 
     public static Premise from(final TypeUse type) {
         return from("value", type);

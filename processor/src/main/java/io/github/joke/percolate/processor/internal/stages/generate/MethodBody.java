@@ -22,6 +22,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -101,6 +102,12 @@ final class MethodBody {
         // A copy that stays the value itself, as in Optional.ofNullable(list).map(copy).orElse(null), needs no cast
         // here. If it stands inside of a lambda itself, the whole value is cast there.
         final var value = isCopyOf(operand, result) ? operand(result) : result(result);
+        return returned(declarations, value);
+    }
+
+    // The value of a lambda, after the variables that it needs.
+    @VisibleForTesting
+    CodeBlock returned(final CodeBlock.Builder declarations, final CodeBlock value) {
         return declarations.isEmpty()
                 ? value
                 : block(declarations.addStatement("return $L", value).build());
@@ -263,7 +270,7 @@ final class MethodBody {
                         step.getOperands().get(index),
                         premise(step, index).getType().getType()))
                 .collect(toUnmodifiableList());
-        return CodeBlock.of("$N($L)", name, CodeBlock.join(arguments, ",$W"));
+        return CodeBlock.of("$N($L)", name, join(arguments, ",$W"));
     }
 
     @VisibleForTesting
