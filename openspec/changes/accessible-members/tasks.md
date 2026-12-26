@@ -4,7 +4,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The query
 
-- [ ] 1.1 Add rows to the behaviour matrix: `Box<A>` to `Box<C>`, a class with a generic base class as a source and as a target, a class of a different package with package-private members, two setters with different types in both orders, a private and a static method of the mapper, an abstract class, an inner class and a checked exception. Let the runner accept types of a second package. Verify that the present outcomes are recorded.
+- [x] 1.1 Add rows to the behaviour matrix: `Box<A>` to `Box<C>`, a class with a generic base class as a source and as a target, a class of a different package with package-private members, two setters with different types in both orders, a private and a static method of the mapper, an abstract class, an inner class and a checked exception. Let the runner accept types of a second package. Verify that the present outcomes are recorded.
 - [ ] 1.2 Add the query of design D1 to `ResolveCtx`. Verify with compile tests for a generic class, a generic base class, two levels of inheritance, `Box<@Nullable A>` and a raw type.
 - [ ] 1.3 Add the rule of design D2. Verify with one test for each modifier, in the same package and in a different one, for a member and for its class.
 
