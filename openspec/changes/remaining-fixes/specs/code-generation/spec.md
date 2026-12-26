@@ -13,7 +13,7 @@ For every `@Mapper`-annotated interface (or abstract class) `<Name>` for which `
 - **Annotations**: `@javax.annotation.processing.Generated("io.github.joke.percolate")`, followed by the class annotations of the selected component model (see the `component-models` capability). With the `default` model, `@Generated` is the only annotation.
 - **Supertype clause**: `implements <Name>` (or `extends <Name>` if the `@Mapper` is an abstract class — slice-1 fixtures use interfaces).
 - **Constructor**: a mapper without used types has exactly one `public` constructor, with an empty parameter list and an empty body. A mapper with used types has one `public` constructor with one parameter for each used type, in the order of `uses`, that assigns each parameter to its field. With the `default` component model, such a mapper also has a `public` constructor without parameters (see the `component-models` capability). A constructor carries the constructor annotations of the selected component model, and no other annotation. Its parameters are `final` iff `-Apercolate.parameters.final` is `true`.
-- **Methods**: one `@Override`-annotated `public` method per abstract method discovered in the source `<Name>`, with the same signature (return type, parameter types and names) as the abstract method, additionally `final` iff `-Apercolate.methods.final` is `true`, and with each parameter additionally `final` iff `-Apercolate.parameters.final` is `true`.
+- **Methods**: one `@Override`-annotated `public` method per abstract method discovered in the source `<Name>`, with the same signature (return type, parameter types and names, and varargs) as the abstract method, additionally `final` iff `-Apercolate.methods.final` is `true`, and with each parameter additionally `final` iff `-Apercolate.parameters.final` is `true`.
 
 The class SHALL declare no nested types. It SHALL declare one `private final` instance field for each used type, and no other instance field. It MAY declare `private static final` fields **only** as strategy-requested hoisted members (see the member-hoisting requirement). The name of a used-type field SHALL NOT conflict with the name of a hoisted member. A mapper without used types whose strategies request no members SHALL declare no fields. Imports SHALL be managed by JavaPoet — no fully-qualified class references SHALL appear in the rendered source for any type that can be imported.
 
@@ -76,6 +76,14 @@ The class SHALL declare no nested types. It SHALL declare one `private final` in
 
 - **WHEN** `O1.In` and `O2.In` are `@Mapper` types of one package
 - **THEN** the types `O1_InImpl` and `O2_InImpl` are generated
+
+#### Scenario: A class name that is taken
+- **WHEN** a nested mapper `Outer.Inner` and a type `Outer_InnerImpl` are in one package
+- **THEN** the compilation fails, and the error states how the name of the class is made
+
+#### Scenario: Varargs
+- **WHEN** a mapper declares `List<String> map(String... a)`
+- **THEN** the generated method has the parameter `String... a`
 
 ## ADDED Requirements
 

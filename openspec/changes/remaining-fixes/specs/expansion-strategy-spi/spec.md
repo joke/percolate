@@ -4,7 +4,7 @@
 
 ### Requirement: An exception of a strategy names the strategy
 
-If a strategy throws an exception, the processor SHALL report a compile error with the class of the strategy, the method of the mapper and the message of the exception.
+If a strategy throws, the processor SHALL report a compile error with the class of the strategy, the method of the mapper and the message of the exception. This includes each `Error`, apart from a `VirtualMachineError` that is not a `StackOverflowError`.
 
 #### Scenario: A null pointer in a strategy
 - **WHEN** a third-party strategy throws a `NullPointerException` for a goal
