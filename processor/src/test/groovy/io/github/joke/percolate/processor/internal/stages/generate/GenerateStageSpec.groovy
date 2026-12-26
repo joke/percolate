@@ -8,6 +8,7 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import javax.annotation.processing.FilerException
 import javax.lang.model.element.TypeElement
 
 /**
@@ -114,6 +115,31 @@ class GenerateStageSpec extends Specification {
             permanent
             message.contains('code generation failed')
             message.contains('boom')
+        }
+    }
+
+    def 'a class name that is taken already is an error that says how the name is made'() {
+        ComponentModel model = Mock()
+        def methodBodies = new MethodBodies([], [], [])
+
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * componentModelResolver.resolve(ctx) >> Optional.of(model)
+        1 * model.createsUsedTypes() >> false
+        1 * buildMethodBodies.build(ctx) >> methodBodies
+        1 * assembleMapperType.assemble(ctx, methodBodies, model) >> {
+            throw new FilerException('Attempt to recreate a file for type m.O_InImpl')
+        }
+        0 * _
+
+        expect:
+        ctx.diagnostics.size() == 1
+        with(ctx.diagnostics[0]) {
+            permanent
+            message.startsWith('cannot create the class of this mapper: Attempt to recreate a file for type m.O_InImpl')
+            message.contains('Outer_InnerImpl')
         }
     }
 }

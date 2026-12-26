@@ -71,4 +71,13 @@ class DeclarationMatrixSpec extends Specification {
     private static String mapper(String method) {
         "@Mapper public interface TheMapper { ${method} }"
     }
+
+    def 'a nested mapper whose class name is taken is refused'() {
+        expect:
+        new MapperRunner().run(
+                ['public interface Outer { @Mapper interface Inner { String map(Integer i);' +
+                         ' default String text(Integer i) { return "" + i; } } }',
+                 'public class Outer_InnerImpl { }'],
+                'map', '1') == REFUSED
+    }
 }
