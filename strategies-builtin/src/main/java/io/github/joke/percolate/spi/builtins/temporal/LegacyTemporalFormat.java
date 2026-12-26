@@ -74,14 +74,6 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
                 : Stream.empty();
     }
 
-    @VisibleForTesting
-    Stream<Rule> formatting(
-            final TypeUse target, final String pattern, final DirectiveInput input, final ResolveCtx ctx) {
-        return Stream.of("java.util.Date", "java.sql.Timestamp")
-                .map(fqn -> formatStep(fqn, target, pattern, input, ctx))
-                .flatMap(Optional::stream);
-    }
-
     // A java.time value is formatted by its own formatter (TemporalFormat), so it never takes the way through a Date to
     // this one.
     @VisibleForTesting
@@ -95,7 +87,10 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         if (!toText) {
             return parseStep(target, pattern, input, ctx).stream();
         }
-        return isJavaTime(goal, ctx) ? Stream.empty() : formatting(target, pattern, input, ctx);
+        // A Timestamp is a Date, so this one step formats both.
+        return isJavaTime(goal, ctx)
+                ? Stream.empty()
+                : formatStep("java.util.Date", target, pattern, input, ctx).stream();
     }
 
     @VisibleForTesting

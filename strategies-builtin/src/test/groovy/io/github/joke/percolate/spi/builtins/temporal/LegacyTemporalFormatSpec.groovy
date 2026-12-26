@@ -42,37 +42,28 @@ class LegacyTemporalFormatSpec extends Specification {
         [single: { -> value }] as IncomingValues
     }
 
-    def 'formatting a Date to String uses a fresh, per-call SimpleDateFormat — no member requested'() {
+    def 'formatting to String has one step from a Date, which also reads a Timestamp: no member requested'() {
         when:
         def specs = legacyTemporalFormat.rules(Goals.withFormat(dateType, 'yyyy-MM-dd'), ctx).toList()
-        def firstRender = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
-        def secondRender = specs[1].codegen.render(singleInput(CodeBlock.of('t'))).toString()
+        def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
 
-        then: 'exactly the two legacy source types are resolved — no third, unnamed source is attempted'
+        then:
         1 * ctx.isType(dateType, 'java.lang.String') >> true
         1 * ctx.typeElementNamed('java.util.Date') >> dateElement
         1 * dateElement.asType() >> dateType
-        1 * ctx.typeElementNamed('java.sql.Timestamp') >> timestampElement
-        1 * timestampElement.asType() >> timestampType
-        3 * dateType.kind >> TypeKind.ERROR
-        1 * timestampType.kind >> TypeKind.ERROR
+        2 * dateType.kind >> TypeKind.ERROR
         0 * _
 
         expect:
-        specs.size() == 2
-        specs.every { it.memberRequests.empty }
-        specs.every { it.consumed*.key == ['format'] }
-        specs.every { !it.partial }
-
-        and: 'the first candidate renders a fresh SimpleDateFormat().format(...) inline, not a shared field'
-        specs.every { it.kind == Rule.Kind.CONVERT }
-        specs.every { it.weight == Weights.STEP }
-        specs.every { it.premises.size() == 1 }
-        specs*.premises*.get(0)*.type*.type == [dateType, timestampType]
+        specs.size() == 1
+        specs[0].memberRequests.empty
+        specs[0].consumed*.key == ['format']
+        !specs[0].partial
+        specs[0].kind == Rule.Kind.CONVERT
+        specs[0].weight == Weights.STEP
+        specs[0].premises*.type*.type == [dateType]
         specs[0].label == "${dateType}${Labels.ARROW}${dateType}"
-        specs[1].label == "${timestampType}${Labels.ARROW}${dateType}"
-        firstRender == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(d)'
-        secondRender == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(t)'
+        rendered == 'new java.text.SimpleDateFormat("yyyy-MM-dd").format(d)'
     }
 
     def 'parsing String into Date wraps the checked ParseException, no member requested'() {

@@ -6,6 +6,9 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.tools.Diagnostic
+import javax.tools.JavaFileObject
+
 /**
  * The outcomes of {@link MapperRunner}, each with one real mapper.
  */
@@ -44,12 +47,33 @@ class MapperRunnerSpec extends Specification {
         runner.run([mapper, A, C], 'map', 'new A(1)') == MapperRunner.INVALID_CODE
     }
 
-    // The class of the implementation exists already, so percolate cannot write it.
-    def 'an internal failure of the processor is a crash'() {
-        def mapper = '@Mapper public interface TheMapper { C map(A a); default C c(A a) { return new C(1); } }'
+    // No mapper is known to make percolate fail, so the diagnostic is given. GenerateStageSpec keeps the text.
+    def 'the error #message of the processor is #expected'() {
+        Diagnostic<JavaFileObject> diagnostic = Mock()
+
+        when:
+        def outcome = new MapperRunner().failure([diagnostic])
+
+        then:
+        1 * diagnostic.code >> 'compiler.err.proc.messager'
+        1 * diagnostic.getMessage(Locale.ROOT) >> message
+        0 * _
 
         expect:
-        new MapperRunner().run([mapper, A, C, 'public class TheMapperImpl {}'], 'map', 'new A(1)') == MapperRunner.CRASH
+        outcome == expected
+
+        where:
+        message                        | expected
+        'code generation failed: boom' | MapperRunner.CRASH
+        'no conversion'                | MapperRunner.REFUSED
+    }
+
+    def 'a processor that throws is a crash'() {
+        def mapper = '@Mapper public interface TheMapper { C map(A a); default C c(A a) { return new C(1); } }'
+        def runner = new MapperRunner({ sources -> throw new IllegalStateException('broken') })
+
+        expect:
+        runner.run([mapper, A, C], 'map', 'new A(1)') == MapperRunner.CRASH
     }
 
     def 'a mapper that throws names the exception'() {
