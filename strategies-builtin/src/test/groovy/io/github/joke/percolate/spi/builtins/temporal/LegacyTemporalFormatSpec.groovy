@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
@@ -256,5 +257,72 @@ class LegacyTemporalFormatSpec extends Specification {
 
     private static DirectiveInput formatInput() {
         DirectiveInput.scalar('format', 'p', Subjects.none())
+    }
+
+    def 'a pattern that SimpleDateFormat does not take is refused for a text and for a legacy target: #toText'() {
+        when:
+        def answers = legacyTemporalFormat.refusal(TypeUse.nonNull(dateType), toText, formatInput(), 'wrong', ctx).toList()
+
+        then:
+        asked * ctx.isType(dateType, 'java.util.Date') >> true
+        0 * _
+
+        expect:
+        answers.size() == 1
+        answers[0] instanceof Refusal
+
+        where:
+        toText | asked
+        true   | 0
+        false  | 1
+    }
+
+    def 'a wrong pattern is no concern of a target that no format reaches'() {
+        TypeMirror intType = Mock()
+
+        when:
+        def answers = legacyTemporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx).toList()
+
+        then:
+        1 * ctx.isType(intType, 'java.util.Date') >> false
+        1 * ctx.isType(intType, 'java.sql.Timestamp') >> false
+
+        expect:
+        answers.empty
+    }
+
+    def 'a source of java.time is not formatted by way of a Date: #name'() {
+        TypeMirror sourceType = Mock()
+        def goal = Goals.demanding(TypeUse.nonNull(dateType), TypeUse.nonNull(sourceType))
+
+        when:
+        def javaTime = legacyTemporalFormat.isJavaTime(goal, ctx)
+
+        then:
+        1 * ctx.qualifiedName(sourceType) >> name
+        0 * _
+
+        expect:
+        javaTime == expected
+
+        where:
+        name              | expected
+        'java.time.Instant' | true
+        'java.util.Date'  | false
+    }
+
+    def 'a text goal of a java.time source gets no rule'() {
+        TypeMirror sourceType = Mock()
+        def goal = Goals.demanding(TypeUse.nonNull(dateType), TypeUse.nonNull(sourceType))
+
+        when:
+        def rules = legacyTemporalFormat.formats(goal, 'HH', formatInput(), true, ctx).toList()
+
+        then:
+        1 * ctx.qualifiedName(sourceType) >> 'java.time.LocalDate'
+        0 * _
+
+        expect:
+        rules.empty
     }
 }

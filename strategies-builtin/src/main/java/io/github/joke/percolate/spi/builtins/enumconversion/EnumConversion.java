@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.BodyCodegen;
 import io.github.joke.percolate.spi.BodyRenderContext;
+import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
@@ -80,6 +81,11 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     // Each override that names no constant, or a source constant for the second time, is refused at its own place.
+    @Override
+    public Stream<CompilerOption> options() {
+        return Stream.of(CompilerOption.oneOf(SWITCH_STYLE_OPTION, "AUTO", "CLASSIC", "ARROW"));
+    }
+
     @VisibleForTesting
     Stream<Answer> answers(
             final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
@@ -199,7 +205,7 @@ public final class EnumConversion implements ExpansionStrategy {
         return sourceVersion.compareTo(JAVA_14) >= 0 ? SwitchStyle.ARROW : CLASSIC;
     }
 
-    // An absent or unrecognised switch.style degrades to AUTO — never fails the round.
+    // An absent switch.style is AUTO. The processor refuses a value that this strategy does not declare.
     @VisibleForTesting
     SwitchStyle parseStyle(final Optional<String> configured) {
         return configured.map(this::toStyle).orElse(AUTO);

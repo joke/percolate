@@ -262,4 +262,36 @@ class MapDirectiveReaderSpec extends Specification {
         def position = Subjects.resolve(subject, method)
         position.element.is(method) && position.mirror.is(mirror) && position.value.is(value)
     }
+
+    def 'a zone that java.time.ZoneId does not know is rejected at its value: #written'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        DirectiveSink sink = Mock()
+        AnnotationValue value = Mock()
+
+        when:
+        reader.rejectUnknownZone(method, mirror, [zone: value], sink)
+
+        then:
+        (1.._) * value.value >> written
+        rejections * sink.reject(
+                { it != null },
+                'zone "Nowhere" is not a zone that java.time.ZoneId knows')
+        0 * _
+
+        where:
+        written         | rejections
+        'Nowhere'       | 1
+        'Europe/Berlin' | 0
+    }
+
+    def 'an entry without a zone is not rejected for one'() {
+        DirectiveSink sink = Mock()
+
+        when:
+        reader.rejectUnknownZone(Mock(ExecutableElement), Mock(AnnotationMirror), [:], sink)
+
+        then:
+        0 * _
+    }
 }

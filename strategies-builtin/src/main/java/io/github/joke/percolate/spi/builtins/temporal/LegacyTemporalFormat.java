@@ -3,11 +3,13 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -41,21 +43,66 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
     private static final String STRING = "java.lang.String";
     private static final String FORMAT_KEY = "format";
 
+    private final TemporalValues values = new TemporalValues();
+
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var formatInput = goal.option(FORMAT_KEY);
         final var pattern = formatInput.flatMap(DirectiveInput::getValue);
         if (pattern.isEmpty()) {
             return Stream.empty();
         }
         final var target = goal.target();
+        final var toText = ctx.isType(target.getType(), STRING);
         final var input = formatInput.orElseThrow();
-        if (ctx.isType(target.getType(), STRING)) {
-            return Stream.of("java.util.Date", "java.sql.Timestamp")
-                    .map(fqn -> formatStep(fqn, target, pattern.get(), input, ctx))
-                    .flatMap(Optional::stream);
+        final var problem = values.dateFormatProblem(pattern.get());
+        return problem.isPresent()
+                ? refusal(target, toText, input, problem.get(), ctx)
+                : formats(goal, pattern.get(), input, toText, ctx).map(Answer.class::cast);
+    }
+
+    // The reason belongs to a goal that a format could reach.
+    @VisibleForTesting
+    Stream<Answer> refusal(
+            final TypeUse target,
+            final boolean toText,
+            final DirectiveInput input,
+            final String problem,
+            final ResolveCtx ctx) {
+        return toText || legacyTargetKind(target, ctx).isPresent()
+                ? Stream.of(Refusal.of(input.getSubject(), problem))
+                : Stream.empty();
+    }
+
+    @VisibleForTesting
+    Stream<Rule> formatting(
+            final TypeUse target, final String pattern, final DirectiveInput input, final ResolveCtx ctx) {
+        return Stream.of("java.util.Date", "java.sql.Timestamp")
+                .map(fqn -> formatStep(fqn, target, pattern, input, ctx))
+                .flatMap(Optional::stream);
+    }
+
+    // A java.time value is formatted by its own formatter (TemporalFormat), so it never takes the way through a Date to
+    // this one.
+    @VisibleForTesting
+    Stream<Rule> formats(
+            final Goal goal,
+            final String pattern,
+            final DirectiveInput input,
+            final boolean toText,
+            final ResolveCtx ctx) {
+        final var target = goal.target();
+        if (!toText) {
+            return parseStep(target, pattern, input, ctx).stream();
         }
-        return parseStep(target, pattern.get(), input, ctx).map(Stream::of).orElseGet(Stream::empty);
+        return isJavaTime(goal, ctx) ? Stream.empty() : formatting(target, pattern, input, ctx);
+    }
+
+    @VisibleForTesting
+    boolean isJavaTime(final Goal goal, final ResolveCtx ctx) {
+        return goal.source()
+                .filter(source -> ctx.qualifiedName(source.getType()).startsWith("java.time."))
+                .isPresent();
     }
 
     // new SimpleDateFormat(pattern).format($L) — a fresh formatter per call, never shared.

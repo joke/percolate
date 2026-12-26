@@ -54,6 +54,8 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 - **2.1.** Both declarations were generated, and both were conversion candidates. One component (`SharedSignatures`) groups the declarations of one signature and takes the one that satisfies all: its result fits each declared result by type and nullness, and it takes each value that a declaration takes. Discovery asks it for the abstract and for the callable methods, so both keep the same declaration (a different one would hide a call of the method itself). If no declaration satisfies all, this is an error at the mapper. Percolate does not build a new signature from parts.
 - **2.3.** As planned (D3). This is a change of the name of a generated class, so the commit is marked as breaking.
 - **3.1.** A source path reads an `@Ambient` parameter by its parameter name. The keys of a method must still be unique and must not be the name of another parameter (`Duplicate ambient keys SHALL be rejected` stays).
+- **3.2.** A check in the processor cannot know the values: `format` and `zone` are words of the built-in annotation, and the engine does not interpret them. A zone that `java.time.ZoneId` does not know is wrong for each mapping, so the directive reader rejects it. A pattern depends on the formatter of the types, so `TemporalFormat` and `LegacyTemporalFormat` each check their formatter and refuse with its message; a pattern that no strategy reads is already the error "has no effect". `LegacyTemporalFormat` no longer formats a `java.time` source by way of a `Date`: that route made the two legacy types ambiguous and hid the reason.
+- **3.3 to 3.5 (to D5).** A strategy declares a `CompilerOption` (name and permitted values), not only a name, so one component (`OptionCheck`) checks the options of the engine and of strategies in the same way. It runs once, when the processor starts. The processor still lists `percolate.time.zone` and `percolate.switch.style` itself, because the main spec requires it. `percolate.component.model` keeps its error at the mapper.
 
 ## Changed tests
 
@@ -72,3 +74,5 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 | `DiscoverAbstractMethodsStageSpec` | The stage takes one declaration of each method | same meaning |
 | `MapperTypeDecisionsSpec` | The name is made from the mapper type, not from its simple name | announced (defect 2.3) |
 | `MethodInputsSpec`, source path of an ambient input | The path uses the parameter name, not the key | announced (defect 3.1) |
+| `PercolateProcessorSpec`, first call of `steps` | The options are checked once; `init` asks for the steps too | announced (tasks 3.3 to 3.5) |
+| `SetterOptionDocExampleSpec`, unknown helper visibility | It was silently `private`, now it is an error | announced (BREAKING, task 3.3) |

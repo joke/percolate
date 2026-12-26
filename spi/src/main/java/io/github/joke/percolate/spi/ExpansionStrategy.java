@@ -30,4 +30,9 @@ public interface ExpansionStrategy {
     default Stream<String> properties(final TypeUse parent, final ResolveCtx ctx) {
         return Stream.empty();
     }
+
+    /** The compiler options that this strategy reads, each with the values that it takes. */
+    default Stream<CompilerOption> options() {
+        return Stream.empty();
+    }
 }

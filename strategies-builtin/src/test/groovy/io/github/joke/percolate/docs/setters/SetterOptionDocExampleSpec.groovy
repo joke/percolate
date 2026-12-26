@@ -94,18 +94,18 @@ class SetterOptionDocExampleSpec extends Specification {
         content.contains('public Badge assembleBadge(')
     }
 
-    def 'an unrecognised helper visibility degrades to private rather than failing the round'() {
+    def 'an unrecognised helper visibility is an error that names the permitted values'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(
                 ['-Apercolate.helpers.visibility=wombat'], HELPER_STYLE_MAPPER)
-        def content = sourceOf(compilation, 'examples.setters.HelperStyleMapperImpl')
 
         then:
         0 * _
 
         expect:
-        compilation.errors().empty
-        content.contains('private static Badge assembleBadge(')
+        compilation.errors()*.getMessage(Locale.ROOT) == [
+                "the option percolate.helpers.visibility has the value 'wombat'. It takes private, package, protected or public",
+        ]
     }
 
     private static String sourceOf(final Compilation compilation, final String qualifiedName) {

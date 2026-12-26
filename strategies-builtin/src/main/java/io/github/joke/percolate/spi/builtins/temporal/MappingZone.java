@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -24,6 +25,14 @@ final class MappingZone {
     // The processor-option key, read through the generic ResolveCtx.option(…) seam. Declared here, in the feature that
     // owns the option's meaning, rather than in a core class.
     private static final String TIME_ZONE_OPTION = "percolate.time.zone";
+
+    private final TemporalValues values = new TemporalValues();
+
+    // The option of the zone, for each strategy that reads it.
+    @VisibleForTesting
+    CompilerOption option() {
+        return CompilerOption.checked(TIME_ZONE_OPTION, "a zone such as Europe/Berlin or +01:00", values::isZone);
+    }
 
     // The declared zone of the binding. A strategy that uses the zone must stamp this input as consumed.
     @VisibleForTesting

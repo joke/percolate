@@ -589,4 +589,12 @@ switch (v) {
         TestMembers.method('values', TypeUse.nonNull([:] as TypeMirror))
     }
 
+
+    def 'it declares the styles of switch.style'() {
+        def option = enumConversion.options().toList().first()
+
+        expect:
+        option.name == 'percolate.switch.style'
+        option.values == 'AUTO, CLASSIC or ARROW'
+    }
 }
