@@ -29,6 +29,10 @@ include::example$nullness/OrderMapperImpl.java[tag=map,indent=0]
 
 These are the three solutions for a source that can be absent.
 
+A `defaultValue` is a text of the target type, such as the name of an enum constant or a number, see
+xref:map-annotation.adoc#_constant[constant]. It replaces an absent value only, and not a wrong or an empty text (see
+xref:text-conversion.adoc#_a_wrong_text_and_a_default[A wrong text and a default]).
+
 == The compiler reports a contradiction
 
 Without one of the three solutions, the mapper does not compile:

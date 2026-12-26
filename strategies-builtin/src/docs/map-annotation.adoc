@@ -73,6 +73,7 @@ A source and target that differ only by a widening primitive conversion (`byte`�
 `float`→`double`, or `char`→`int`) need no conversion method either — the `balanceCents` directive above
 (an `int` source into a `long` target) emits a plain `(long) form.getBalanceCents()` cast. A *narrowing*
 conversion (the reverse direction) is not implicit; write a xref:conversion-methods.adoc[conversion method].
+Simple types also convert to and from a `String`, see xref:text-conversion.adoc[Texts and numbers].
 
 == The return value
 
@@ -94,12 +95,17 @@ The form `target = ""` has the same meaning. All other members work as for a tar
 
 == constant
 
-A constant supplies a literal with no source. It is coerced into the target type:
+A constant supplies a literal with no source. The text becomes a literal of the target type:
 
 * a `String` target takes the raw text verbatim;
 * a primitive or its wrapper is parsed (`"42"` → `int 42`);
+* a `BigInteger`, a `BigDecimal`, a `UUID`, a `URI` or a `Locale` is checked and then made from the text;
+* an enum takes the name of one of its constants;
 * coercion is strict — `char` rejects multi-character text, `boolean` rejects non-canonical text, and a
   numeric overflow fails rather than silently truncating.
+
+A text that is no value of the type is a compile error. The same applies to `defaultValue`. For these types,
+percolate does not give the text to a method of your mapper that takes a `String`.
 
 The `status` directive above emits the literal `"ACTIVE"` with no source read at all.
 
@@ -132,4 +138,5 @@ real, present value. So `constant = ""` is a real, present constant (the empty s
 * xref:map-all-annotation.adoc[The `@MapAll` annotation] — all properties with equal names.
 * xref:nested-paths.adoc[Nested paths] — multi-segment `target` and `source`.
 * xref:conversion-methods.adoc[Conversion methods] — when source and target field types differ.
+* xref:text-conversion.adoc[Texts and numbers] — the conversions that need no method.
 * xref:defaults-and-nullness.adoc[Defaults & nullness] — what happens when an absent source has no `defaultValue`.

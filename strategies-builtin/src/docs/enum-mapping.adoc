@@ -47,6 +47,9 @@ include::example$enummapping/EnumMappingMapperImpl.java[tag=map,indent=0]
 An enum needs no method of its own. Percolate also converts an enum that is a property, an element, the content of
 an `Optional` or the argument of a method, and then writes the switch into a helper method of the generated class.
 
+An enum also converts to and from a `String` by the name of the constant, see
+xref:text-conversion.adoc[Texts and numbers]. Percolate never converts one enum to another through this text.
+
 == Compile-time coverage safety
 
 Every source constant must be covered by either a same-name match or a `@MapEnum` override; a source constant

@@ -1,0 +1,116 @@
+= Texts and numbers
+:navtitle: Texts and numbers
+
+Percolate converts a simple type to a `String` and a `String` to a simple type without a declaration. A number also
+becomes a `BigInteger` or a `BigDecimal`. *A wrong text throws an exception when the mapper runs. The compiler gives no
+warning.* If you need a check or a different format, write a xref:conversion-methods.adoc[conversion method].
+
+[source,java]
+----
+include::example$textconversion/ProductImportMapper.java[tag=mapper]
+
+include::example$textconversion/ProductImportMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$textconversion/ProductImportMapperImpl.java[tag=read,indent=0]
+
+include::example$textconversion/ProductImportMapperImpl.java[tag=write,indent=0]
+----
+
+The method `id` takes a `String` and gives a `UUID`, so percolate calls it and does not use its own conversion.
+
+== The types
+
+[cols="2,2,2"]
+|===
+| Type | To a `String` | From a `String`
+
+| the numeric primitive types and their wrappers
+| `String.valueOf(value)`
+| `Integer.parseInt(text)`, `Integer.valueOf(text)` and the same methods of the other types
+
+| `boolean`, `char` and their wrappers
+| `String.valueOf(value)`
+| not supported
+
+| `BigInteger`, `BigDecimal`
+| `toString()`
+| the constructor
+
+| an enum
+| `name()`, not `toString()`
+| `valueOf`, so the case of the letters counts
+
+| `UUID`
+| `toString()`
+| `UUID.fromString`
+
+| `URI`
+| `toString()`
+| `URI.create`
+
+| `Locale`
+| the language tag, such as `de-DE`
+| the language tag. The text `de_DE` throws
+|===
+
+Percolate does not trim or change a text before the conversion. There is no conversion from a `String` to a `boolean`,
+because `Boolean.parseBoolean` reads each wrong text as `false`. A `char` has no conversion from a text, because a text
+can have more than one character.
+
+`Double.parseDouble` can lose digits, or give infinity for a large number. Use a `BigDecimal` for exact values.
+
+== Only the source becomes a text
+
+Percolate converts a value to a text only if this value is the source of the mapping. The result of a method does not
+become a text, so `Status of(A a)` alone does not map an `A` to a `String`. Name the method with
+`@Map(using = "of")`, or add a method for the pair.
+
+A text can feed the argument of a method. With `Money of(int cents)`, a `String` maps to a `Money`.
+
+Two enums are never connected through their names. xref:enum-mapping.adoc[Enum mapping] maps them.
+
+== Your methods win
+
+If methods of your mapper give a route from the source to the target, percolate uses it, also if it needs more steps
+than a built-in conversion. A method for the pair, such as `String shortId(UUID id)`, is the usual way to change the
+text of one type.
+
+This is also true for a route through a method and a further step. With a method `int quantity(String text)`, a
+`String` for a `BigDecimal` goes through `quantity` and `long`, and `12.50` throws. Add a method for the pair then, or
+name the method of each target with `using`.
+
+A method that percolate cannot call, or whose result does not fit the nullness of the target, gives no route. Then
+percolate uses the built-in conversion, and there is no error.
+
+[WARNING]
+====
+If a source property changes its type to `String`, or the other way, the mapper still compiles, also with
+xref:map-all-annotation.adoc[`@MapAll`].
+====
+
+== A wrong text and a default
+
+A `defaultValue` replaces an absent value only. An empty or a wrong text is present, so the conversion throws.
+
+== Numbers to BigInteger and BigDecimal
+
+[source,java]
+----
+include::example$textconversion/ProductImportMapperImpl.java[tag=total,indent=0]
+----
+
+* An integer type, also its wrapper, becomes a `BigInteger` or a `BigDecimal` through `long`.
+* A `BigInteger` becomes a `BigDecimal`.
+* A `double` and a `float` become a `BigDecimal`. The `float` 0.1 gives `0.1`. Infinity and `NaN` throw.
+
+There is no conversion from a `BigDecimal` or a `BigInteger` to a primitive type, because it could lose a part of the
+value without a message.
+
+== Constants and defaults
+
+`constant` and `defaultValue` accept a text of each type on this page, see xref:map-annotation.adoc#_constant[constant].
+The compiler checks this text. A text for a type of your own needs a `TextForm`, see
+xref:extending.adoc#_the_text_of_a_type[The text of a type].

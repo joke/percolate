@@ -504,6 +504,28 @@ the compiler warns that no processor recognises it.
   xref:nested-paths.adoc#_more_than_one_form_for_one_segment[More than one form for one segment].
 * A `format` that parses a text wins over a route through an unrelated conversion method.
 
+=== Texts and numbers convert without a method
+
+Percolate now xref:text-conversion.adoc[converts texts and numbers] itself. A mapping that did not compile before, for
+example from a `String` to an `int`, compiles now, and *a wrong text throws an exception when the mapper runs*. This
+also happens if a method of your mapper exists, but percolate cannot call it, or its result can be `null` and the
+target is not `@Nullable`. Routes through your methods do not change.
+
+=== `constant` and `defaultValue` for more types
+
+[cols="2,2,2"]
+|===
+| Case | Before 2.0.0 | Now
+
+| `constant` or `defaultValue` for a `BigInteger`, a `BigDecimal`, an enum, a `UUID`, a `URI` or a `Locale`, with a
+method on the mapper that takes a `String`
+| the method converted the text
+| the text is a literal of the type, and the method is not called. A text that is no value of the type is a compile error
+|===
+
+If your method did more than read the text, write a method for the pair of the source and the target, and remove
+`defaultValue`. Use a method that accepts `null` for the default.
+
 === Changes for strategy authors
 
 `ResolveCtx` has one query for members. `members(TypeUse)` gives the constructors, methods, fields and enum constants
@@ -540,6 +562,9 @@ demand-based SPI] shows each type that changes, with examples. In addition:
   no longer exists. The weights for containers and methods no longer exist.
 * `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` no longer exist.
 * `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
+* `LiteralCoercion` no longer exists. The new role xref:extending.adoc#_the_text_of_a_type[`TextForm`] gives the text
+  of one type. Ask `ResolveCtx.textFormsOf(type)` and call `literal(text, type, ctx)` of the form.
+* `ResolveCtx` has the abstract method `textForms()`. Only a class that implements the interface must add it.
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
 * `ResolveCtx.fits(source, needed)` answers if a source can be used for a premise, and `isAssignable(result, needed)`

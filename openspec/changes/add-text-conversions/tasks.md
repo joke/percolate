@@ -32,13 +32,13 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Documentation
 
-- [ ] 5.1 Write the page for the conversions of texts and numbers with compiled examples, and add it to the navigation below "Conversions". Verify that the example specs and the Antora build pass.
-- [ ] 5.2 Add a compiled `TextForm` for an own type to the page about extensions. Verify with an example spec that a source, a target and a `constant` use it.
-- [ ] 5.3 Correct `map-annotation`, `map-all-annotation`, `conversion-methods`, `enum-mapping`, `defaults-and-nullness` and `structure`, and add the feature to the `README.md`. Add both breaking changes to the migration page. Verify that no page says that an enum or a `BigDecimal` has no literal.
+- [x] 5.1 Write the page for the conversions of texts and numbers with compiled examples, and add it to the navigation below "Conversions". Verify that the example specs and the Antora build pass.
+- [x] 5.2 Add a compiled `TextForm` for an own type to the page about extensions. Verify with an example spec that a source, a target and a `constant` use it.
+- [x] 5.3 Correct `map-annotation`, `map-all-annotation`, `conversion-methods`, `enum-mapping`, `defaults-and-nullness` and `structure`, and add the feature to the `README.md`. Add both breaking changes to the migration page. Verify that no page says that an enum or a `BigDecimal` has no literal.
 
 ## 6. Full verification
 
-- [ ] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
 - [ ] 6.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for `LiteralCoercion` and for the defaults. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up

@@ -143,6 +143,24 @@ A new strategy `BigNumberConversion` has these steps. `WidenPrimitive` and `Prim
 - A `float` has its own step. Through `double`, `0.1f` becomes `0.10000000149011612`. The direct step has the same number of partial rules and a lower weight.
 - `Conversion.Step` gets the property `partial`. The present constructor stays and means "not partial", so present strategies compile.
 
+## Corrections during the implementation
+
+- **D1:** `toText` and `fromText` also get the `ResolveCtx`: `toText(value, type, ctx)` and `fromText(text, type, ctx)`.
+  A `TypeMirror` is opaque for a strategy, so a form cannot ask the mirror, for example for the name of an enum.
+- **D2:** `constant` changes too, not only `defaultValue`. Before this change, `constant` for an enum or a `BigDecimal`
+  called a method of the mapper that takes a `String`. Now the text is a literal. The specs already say this. The
+  migration page names both.
+- **D5:** "A mapper that compiles today gets no different route" has the exception of D2. A mapping that failed because
+  a method cannot be called, or because its result can be null, now compiles with a built-in conversion.
+- **D5, not examined:** with `using`, cost does not select between methods of one name. An overload that is only
+  reachable through a new conversion can thus make such a binding ambiguous.
+- **D5, a consequence:** a method of the author for a different pair can be a part of a route. With
+  `int parse(String s)`, a `String` for a `BigDecimal` now compiles as `parse` and then `long`, and not as the parse of
+  a `BigDecimal`. This is what the requirement "the routes of the author win" says. The manual shows it.
+- **D7:** a `char` also feeds `BigInteger` and `BigDecimal`, because it reaches `long`.
+- A form for a type of a third party compares the name of the type. `ResolveCtx.isType` looks the name up, and javac
+  then reads a source file with this name, if the class path has one.
+
 ## Risks / Trade-offs
 
 - [A wrong text throws at runtime, and the compiler gives no warning] → The manual says it in the first paragraph of the page. An author who needs a check writes a method for the pair, which always wins.

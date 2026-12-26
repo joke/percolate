@@ -5,6 +5,9 @@ When a source field and its target have different types, percolate looks for a *
 the mapper** that returns the needed type, and calls it. A second mapper method therefore doubles as a
 reusable conversion.
 
+Some types need no method: percolate xref:text-conversion.adoc[converts texts and numbers] itself. A route through
+your methods always wins over such a conversion.
+
 [source,java]
 ----
 include::example$conversion/CustomerMapper.java[tag=mapper]
@@ -159,8 +162,8 @@ nested targets.
 
 [TIP]
 ====
-A conversion that needs *custom logic* — formatting, parsing, a scalar transform percolate cannot assemble —
-is written as a `default` method instead. See xref:default-method-conversions.adoc[Default-method conversions].
+A conversion that needs *custom logic* — a format of your own, a check of a text, a scalar transform percolate cannot
+assemble — is written as a `default` method instead. See xref:default-method-conversions.adoc[Default-method conversions].
 
 A conversion method that needs a value that is *not* derived from the mapped object — a tenant id, a locale,
 an object the whole conversion hangs off — declares it as an xref:ambient-parameters.adoc[`@Ambient`

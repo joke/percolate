@@ -32,6 +32,8 @@ manual.
   is checked for completeness.
 - **Enum mapping** — identically-named constants map automatically, with `@MapEnum` overrides for the
   ones that don't line up.
+- **Texts and numbers** — numbers, enums, `UUID`, `URI` and `Locale` convert to and from `String`, and numbers
+  convert to `BigInteger` and `BigDecimal`, without a declaration. A wrong text throws at runtime.
 - **Conversion methods** — plug in your own conversion methods, including default methods, for types
   percolate doesn't convert natively.
 - **Used mappers** — `@Mapper(uses = ...)` calls the conversion methods of other mappers and helper classes,

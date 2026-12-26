@@ -24,6 +24,9 @@ include::example$mapall/ContactMapperImpl.java[tag=map,indent=0]
 
 Each value is converted as with a `@Map`. Here, the `int` value of `age` goes into a `long`.
 
+This includes the xref:text-conversion.adoc[conversions of texts and numbers]. If a property changes its type to
+`String`, the mapper still compiles, and a wrong text throws when the mapper runs.
+
 == Members
 
 [cols="1,1,3"]
