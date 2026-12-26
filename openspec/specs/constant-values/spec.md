@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `@Map constant` member and the `ConstantValue` built-in strategy that turns a directive's literal string into a typed, sourceless target value. A constant declares that the target is produced from a fixed literal with no source path and no parameter binding. Coercion from the raw string to a JDK scalar type is strict and lossless; an out-of-scope or uncoercible value makes the strategy **refuse** the goal — carrying the `constant` input's `Subject` so the written literal is underlined — and the realisation renderer surfaces that reason, with no core stage owning the coercion decision. Constant values are non-null by construction.
+Defines the `@Map constant` member and the `ConstantValue` built-in strategy that turns a directive's literal string into a typed, sourceless target value. A constant declares that the target is produced from a fixed literal with no source path and no parameter binding. The `TextForm` of the target type gives the literal, and this coercion is strict and lossless; an out-of-scope or uncoercible value makes the strategy **refuse** the goal — carrying the `constant` input's `Subject` so the written literal is underlined — and the realisation renderer surfaces that reason, with no core stage owning the coercion decision. Constant values are non-null by construction.
 
 ## Requirements
 
@@ -21,19 +21,27 @@ Defines the `@Map constant` member and the `ConstantValue` built-in strategy tha
 
 ### Requirement: Constant coercion scope
 
-The shared literal-coercion utility SHALL coerce a raw string only to the JDK scalar types: the 8 primitives (`boolean`, `byte`, `short`, `int`, `long`, `char`, `float`, `double`), their 8 wrappers (`Boolean` … `Double`), and `String`. For every other target type (enums, `BigDecimal`, `java.time`, arrays, collections, arbitrary declared types) coercion SHALL fail. The coercion utility SHALL return a success-or-failure result so a strategy can take the success path and a diagnostic stage the failure path.
+A `constant` and a `defaultValue` SHALL be a literal of the target type if exactly one form exists for this type (see `text-conversion`). The built-in forms SHALL cover the 8 primitives, their 8 wrappers, `String`, `BigInteger`, `BigDecimal`, enums, `UUID`, `URI` and `Locale`. For a type without a form, a `constant` SHALL be refused. A form SHALL say for each text if it is a value of the type, and the compiler SHALL report a text that is none.
 
 #### Scenario: String target coerces to the raw value verbatim
-- **WHEN** the coercion utility is asked to coerce `"hello"` to `String`
-- **THEN** it succeeds with a `String` literal rendering `"hello"`
+- **WHEN** a `constant` with the text `"hello"` feeds a `String`
+- **THEN** the generated code contains the literal `"hello"`
 
 #### Scenario: Wrapper target coerces like its primitive
-- **WHEN** the coercion utility is asked to coerce `"7"` to `Integer`
-- **THEN** it succeeds with an expression of type `Integer`
+- **WHEN** a `constant` with the text `"7"` feeds an `Integer`
+- **THEN** the generated code contains an expression of the type `Integer` with the value 7
 
 #### Scenario: Out-of-scope target fails coercion
-- **WHEN** the coercion utility is asked to coerce `"ACTIVE"` to an enum type
-- **THEN** it returns failure (no enum coercion in this phase)
+- **WHEN** a `constant` feeds a type without a form, for example a `java.util.Date`
+- **THEN** the compilation fails, and the error names the text and the type
+
+#### Scenario: An enum constant
+- **WHEN** a `constant` with the text `"ACTIVE"` feeds an enum that has the constant `ACTIVE`
+- **THEN** the generated code uses this constant and does not search for it by its name
+
+#### Scenario: An unknown enum constant
+- **WHEN** a `constant` with the text `"ACTIV"` feeds the same enum
+- **THEN** the compilation fails, and the error names the text and the type
 
 ### Requirement: Constant coercion strictness
 
@@ -45,16 +53,16 @@ Coercion SHALL be strict and lossless:
 - the raw string SHALL NOT be whitespace-trimmed before coercion.
 
 #### Scenario: char rejects multi-character strings
-- **WHEN** the coercion utility is asked to coerce `"AB"` to `char`
-- **THEN** it returns failure
+- **WHEN** the text `"AB"` is given for a `char`
+- **THEN** the compilation fails
 
 #### Scenario: boolean rejects non-canonical text
-- **WHEN** the coercion utility is asked to coerce `"yes"` to `boolean`
-- **THEN** it returns failure
+- **WHEN** the text `"yes"` is given for a `boolean`
+- **THEN** the compilation fails
 
 #### Scenario: numeric overflow fails rather than truncating
-- **WHEN** the coercion utility is asked to coerce `"999"` to `byte`
-- **THEN** it returns failure (out of `byte` range)
+- **WHEN** the text `"999"` is given for a `byte`
+- **THEN** the compilation fails, because the value is out of the range of `byte`
 
 ### Requirement: Coercion failure produces a targeted diagnostic
 
@@ -77,7 +85,7 @@ emit diagnostics directly; a refusal is returned as data.
 
 #### Scenario: No core stage owns the coercion decision
 - **WHEN** the processor's validation stages are inspected
-- **THEN** none invokes the literal-coercion helper or decides when a constant applies
+- **THEN** none asks a form for a literal or decides when a constant applies
 
 ### Requirement: ConstantValue registers via ServiceLoader
 
@@ -116,3 +124,15 @@ value. The strategy SHALL stamp it consumed when it produces from it.
 #### Scenario: A refused constant leaves its input unconsumed
 - **WHEN** the strategy refuses because the value cannot be coerced
 - **THEN** the input is not stamped, so the rail would also report it had no effect were the demand otherwise satisfied
+
+### Requirement: A literal accepts what the conversion accepts
+
+An enum SHALL accept only the exact name of one of its constants as a literal. `BigInteger`, `BigDecimal`, `UUID`, `URI` and `Locale` SHALL accept only a text that the conversion from a text accepts at runtime.
+
+#### Scenario: A locale with an underscore
+- **WHEN** the text `"de_DE"` is given for a `Locale`
+- **THEN** the compilation fails
+
+#### Scenario: The name of a constant in small letters
+- **WHEN** the text `"active"` is given for an enum with the constant `ACTIVE`
+- **THEN** the compilation fails

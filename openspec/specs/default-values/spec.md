@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `@Map defaultValue` member and the `[coalesce]` form of the `NullnessCrossing` built-in strategy that supplies a fallback used only when a source value is absent (there is no separate `DefaultValue` strategy — coalesce is folded into `NullnessCrossing`). A default never replaces a present source value; it coalesces target-side per source kind (`requireNonNullElse` for a nullable scalar, `orElse` for an `Optional`), reusing the constant literal-coercion to the target type; a type without literals gets the value that the text converts to. A default applies after the conversion, and it never changes a value that is present. A default on a source that can never be absent (a `NON_NULL` reference or a primitive) is accepted and has no effect. An uncoercible default is refused by the crossing strategy itself. Coalesced values are non-null by construction.
+Defines the `@Map defaultValue` member and the `[coalesce]` form of the `NullnessCrossing` built-in strategy that supplies a fallback used only when a source value is absent (there is no separate `DefaultValue` strategy — coalesce is folded into `NullnessCrossing`). A default never replaces a present source value; it coalesces target-side per source kind (`requireNonNullElse` for a nullable scalar, `orElse` for an `Optional`), reusing the literals of constants, which the `TextForm` of the target type gives; a type without a form gets the value that the text converts to. A default applies after the conversion, and it never changes a value that is present. A default on a source that can never be absent (a `NON_NULL` reference or a primitive) is accepted and has no effect. An uncoercible default is refused by the crossing strategy itself. Coalesced values are non-null by construction.
 
 ## Requirements
 
@@ -80,19 +80,27 @@ If a binding declares a `defaultValue`, percolate SHALL convert a present value 
 
 ### Requirement: A default is a value of the target type
 
-The text of a `defaultValue` SHALL be a literal of the target type. If the target type has no literal, percolate SHALL convert the text as a `String` source with the options of the binding. In all other cases the compilation SHALL fail.
+The text of a `defaultValue` SHALL be a literal of the target type if a form exists for this type (see `text-conversion`). If no form exists, percolate SHALL convert the text as a `String` source with the options of the binding. In all other cases the compilation SHALL fail.
 
 #### Scenario: A number
 - **WHEN** a `@Nullable String` feeds an `int` through a method, and the binding declares `defaultValue = "5"`
 - **THEN** a `null` source gives 5, and the method is not called
 
 #### Scenario: A target without a literal
-- **WHEN** the target is a `Money`, and the mapper has `Money parse(String s)`
+- **WHEN** the target is a `Money` without a form, and the mapper has `Money parse(String s)`
 - **THEN** the default is the result of `parse` for the text
 
 #### Scenario: A date with a format
 - **WHEN** a `@Nullable LocalDate` feeds a `LocalDate`, and the binding declares `defaultValue = "01.01.20"` and `format = "dd.MM.yy"`
 - **THEN** a `null` source gives 2020-01-01
+
+#### Scenario: An enum
+- **WHEN** a `@Nullable Status` feeds a `Status`, and the binding declares `defaultValue = "ACTIV"`, which is no constant
+- **THEN** the compilation fails, also if the mapper has the method `Status parse(String s)`
+
+#### Scenario: A decimal number
+- **WHEN** a `@Nullable BigDecimal` feeds a `BigDecimal`, and the binding declares `defaultValue = "1.50"`
+- **THEN** a `null` source gives the value `1.50` with two digits after the point
 
 ### Requirement: A default fills an empty presence target
 

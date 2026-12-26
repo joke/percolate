@@ -126,7 +126,7 @@ wraps already returns; there is nothing to intercept.
 
 #### Scenario: A utility holder passes
 
-- **WHEN** a class carries Lombok's `@UtilityClass`, as `LiteralCoercion` does
+- **WHEN** a class carries Lombok's `@UtilityClass`, as `Labels` does
 - **THEN** its `static` methods are not reported
 
 #### Scenario: An arbitrary static helper fails the build
