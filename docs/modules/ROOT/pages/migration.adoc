@@ -515,8 +515,9 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   an element.
 * A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
   `candidate.getMethod().getMethod()` gives the element.
-* `CallableMethods` has the abstract method `named(String)`, and `DirectiveSink` has the methods `using`, `unset` and
-  `branch`. Only a class that implements one of these interfaces must add them.
+* `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
+  `DirectiveSink` has the abstract methods `using`, `unset`, `branch` and `bindAll`. Only a class that implements one of
+  these interfaces must add them.
 * `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
   `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].
 

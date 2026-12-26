@@ -1,0 +1,181 @@
+= The @MapAll annotation
+:navtitle: The @MapAll annotation
+
+`@MapAll` supplies each open property of a target from the property of a source that has the same name. It means the
+same as one xref:map-annotation.adoc[`@Map`] for each of these properties. Percolate does not map by name without this
+declaration.
+
+[source,java]
+----
+include::example$mapall/ContactMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$mapall/ContactMapper.java[tag=model]
+----
+
+percolate generates:
+
+[source,java]
+----
+include::example$mapall/ContactMapperImpl.java[tag=map,indent=0]
+----
+
+Each value is converted as with a `@Map`. Here, the `int` value of `age` goes into a `long`.
+
+== Members
+
+[cols="1,1,3"]
+|===
+| Member | Required | Meaning
+
+| `target`
+| optional
+| The path of the object whose properties are supplied, for example `address`. Without it, the return value.
+
+| `source`
+| optional
+| The path of the object that has the values, for example `person` or `order.customer`. It has the rules of the
+  `source` of a `@Map`. Without it, the source is the only parameter without `@Ambient`. A method with more than one
+  such parameter needs it.
+|===
+
+An xref:ambient-parameters.adoc[`@Ambient`] parameter is a source only if `source` names it.
+
+== Which properties are open
+
+A property is open if the class of the target asks for a supply (see xref:target-construction.adoc[Building the
+target]), and none of these names it or a part of it:
+
+* a `@Map`
+* an `@Unset`
+* a `@MapAll` with a longer target path
+
+Thus a single declaration always wins. This mapper takes `name` from a different property, and does not set
+`version`:
+
+[source,java]
+----
+@MapAll(source = "person")
+@Map(target = "name", source = "person.nickname")
+@Unset("version")
+Contact map(Person person);
+----
+
+The names must be equal, including their case: `userName` does not supply `username`, and the error proposes it.
+
+A property that no declaration supplies stays a compile error, and the error names it. A parameter is never a source
+by its own name. If a parameter has the name of a missing property, the error proposes the `@Map` line, such as
+`@Map(target = "nickname", source = "nickname")`.
+
+== When a class gets a new property
+
+Each row is for a method with one `@MapAll`.
+
+[cols="2,2,3"]
+|===
+| The new property is in | The mapper compiles | Value of the new property
+
+| the target only
+| no, the error names it
+| none
+
+| the source only
+| yes
+| nothing reads it
+
+| the source and the target
+| yes
+| the value of the source, without a new declaration
+|===
+
+For a method with two `@MapAll`:
+
+[cols="2,2,3"]
+|===
+| The new property is in | The mapper compiles | Value of the new property
+
+| the target and one source
+| yes
+| the value of this source
+
+| the target and both sources
+| no, the error names both
+| none, until you decide
+
+| one source, which already had it in the other one
+| no, if the target has it
+| none, until you decide
+|===
+
+A property with an equal name and a different meaning is also mapped without a question. This is what `@MapAll` asks
+for. If you do not want this, write `@Map` lines.
+
+Percolate does *not* report a property of the source that nothing reads.
+
+== Two sources
+
+A method can have more than one `@MapAll`, for example one for each parameter. If two of them can supply the same open
+property, this is a compile error:
+
+[source,text]
+----
+more than one @MapAll supplies 'id' (customer.id, shipping.id). Add a @Map for each,
+such as @Map(target = "id", source = "customer.id")
+----
+
+Neither the order of the declarations nor the order of the parameters decides, and a type also does not. With such a
+rule, a new property or a new conversion method could change the value of a target without a message. Thus you decide,
+with a `@Map` or an `@Unset` for the property:
+
+[source,java]
+----
+include::example$mapall/DeliveryMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$mapall/DeliveryMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$mapall/DeliveryMapperImpl.java[tag=map,indent=0]
+----
+
+== A nested target
+
+`@MapAll` fills one level. A nested object needs a conversion method, or its own `@MapAll` with a `target`:
+
+[source,java]
+----
+include::example$mapall/ProfileMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$mapall/ProfileMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$mapall/ProfileMapperImpl.java[tag=map,indent=0]
+----
+
+A `@MapAll` with a target declares this target, so no `@MapAll` of the object above it supplies it.
+
+A target or a source that is a list or a different sequence is an error: declare `@MapAll` on a method that converts
+one element.
+
+== Declarations without an effect
+
+These are compile errors:
+
+* a `@MapAll` that supplies no property, because no name is equal or no property is open
+* two `@MapAll` with the same target and the same source
+* a `@MapAll` beside a `@Map` for the same target
+* a `@MapAll` on a method with a body, such as a `default` method
+
+On a method with xref:subtype-mapping.adoc[branches for subtypes], `@MapAll` applies only to a value without a branch,
+as the `@Map` lines do.

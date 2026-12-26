@@ -17,6 +17,8 @@ manual.
   of the code it generates.
 - **Field-by-field control** via the `@Map` annotation (`target`/`source`), including **nested paths**
   (`"address.city"`) on either side.
+- **Equal names** — `@MapAll` maps all properties with the same name in one declaration. A property without a supply
+  stays a compile error, and two sources for one property are an error.
 - **Constants** — supply a fixed literal for a target with `constant()`, independent of any source.
 - **Defaults & null-safety** — `defaultValue` fallbacks for absent sources (`null` or empty `Optional`),
   with nullability read from [JSpecify](https://jspecify.dev/) `@Nullable`/`@NullMarked` annotations

@@ -2,6 +2,7 @@
 * xref:getting-started.adoc[Getting started]
 * xref:mapper-structure.adoc[Mapper structure]
 * xref:map-annotation.adoc[The @Map annotation]
+* xref:map-all-annotation.adoc[The @MapAll annotation]
 * xref:nested-paths.adoc[Nested paths]
 * xref:structure.adoc[How percolate decides]
 * xref:target-construction.adoc[Building the target]

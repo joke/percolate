@@ -163,13 +163,14 @@ Producing a value and reading an annotation are two different jobs, so they are 
 
 | `DirectiveReader`
 | Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
-  `bind` (a target is produced, optionally from a source path), `input` (an author-declared configuration
+  `bind` (a target is produced, optionally from a source path), `bindAll` (each open property of a target gets the
+  property of a source with the same name), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
   `unset` (a property keeps the default of its class),
   `branch` (a subtype of the source has a mapping of its own),
   `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
-  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapEnum` and `@Ambient` readers ship in
+  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum` and `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
 |===
 

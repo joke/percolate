@@ -7,7 +7,8 @@ type, a protobuf message, a with-style immutable, or a side-located `<Target>Bui
 with no configuration.
 
 Whichever form is used, the whole assembly is generated as a single expression, and the ordinary rules apply:
-percolate never auto-maps by name, so each property of the target needs a `@Map`, or `@Unset` names it.
+each property of the target needs a `@Map`, or `@Unset` names it. Percolate maps equal names only with
+xref:map-all-annotation.adoc[`@MapAll`].
 xref:target-construction.adoc[Building the target] describes the forms and their order.
 
 [source,java]

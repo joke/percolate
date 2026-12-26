@@ -2,8 +2,8 @@
 :navtitle: The @Map annotation
 
 `@Map` describes how **one** target member, or the return value itself, is produced. It is repeatable, so a
-method carries one `@Map` per target field. Every field you want produced needs a directive — percolate does
-not auto-map by name.
+method carries one `@Map` per target field. Every field you want produced needs a directive. Percolate maps equal
+names only if you declare this with xref:map-all-annotation.adoc[`@MapAll`].
 
 [source,java]
 ----
@@ -129,6 +129,7 @@ real, present value. So `constant = ""` is a real, present constant (the empty s
 
 == Where to next
 
+* xref:map-all-annotation.adoc[The `@MapAll` annotation] — all properties with equal names.
 * xref:nested-paths.adoc[Nested paths] — multi-segment `target` and `source`.
 * xref:conversion-methods.adoc[Conversion methods] — when source and target field types differ.
 * xref:defaults-and-nullness.adoc[Defaults & nullness] — what happens when an absent source has no `defaultValue`.
