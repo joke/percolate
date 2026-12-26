@@ -66,6 +66,14 @@ The candidates SHALL be all methods with that name that percolate can call: meth
 - **WHEN** the mapper has `text(Number)` and `text(Object)`, and the source is an `Integer`
 - **THEN** the generated code calls `text(Number)`
 
+#### Scenario: A primitive source
+- **WHEN** the mapper has `f(Object)` and `f(long)`, and the source is an `int`
+- **THEN** the generated code calls `f(long)`
+
+#### Scenario: Recursion on the result
+- **WHEN** the named method takes the complete source, and its result can only become the target through a second call of the same method
+- **THEN** the compilation fails, and the error names the method
+
 #### Scenario: Recursion
 - **WHEN** `V map(N n)` has a binding from `n.next` with `using = "map"`
 - **THEN** the generated code calls `map` with the next value
@@ -93,6 +101,14 @@ A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the
 #### Scenario: A method that accepts null
 - **WHEN** the parameter of the method is `@Nullable`
 - **THEN** the generated code calls the method also for `null`
+
+#### Scenario: A method whose result can be null
+- **WHEN** the named method returns `null` or an empty value, and the target is `@Nullable` or a presence type
+- **THEN** the target is absent
+
+#### Scenario: A method whose result can be null and a non-null target
+- **WHEN** the named method has a `@Nullable` result, and the target does not accept `null`
+- **THEN** the compilation fails, and the error names the result of the method
 
 #### Scenario: A nullable source and a non-null target
 - **WHEN** the source is `@Nullable`, the parameter and the target are non-null, and the binding has no default
