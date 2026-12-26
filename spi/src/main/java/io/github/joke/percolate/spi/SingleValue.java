@@ -4,9 +4,9 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 
-// The inputs of a rule with one premise, where a different expression stands for that premise.
+/** The inputs of a step with one premise, where a different expression stands for that premise. */
 @RequiredArgsConstructor
-final class SingleValue implements IncomingValues {
+public final class SingleValue implements IncomingValues {
 
     private final CodeBlock value;
     private final IncomingValues inputs;

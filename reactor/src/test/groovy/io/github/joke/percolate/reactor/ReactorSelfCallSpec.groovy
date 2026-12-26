@@ -42,8 +42,8 @@ class ReactorSelfCallSpec extends Specification {
 
         expect:
         !messages.any { it.contains('call each other') }
-        messages.any { it.startsWith('no conversion from reactor.core.publisher.Flux<examples.Types.A>') }
-        messages.any { it.startsWith('no conversion from reactor.core.publisher.Mono<examples.Types.A>') }
+        messages.any { it.contains(': no conversion from examples.Types.A to examples.Types.B for an element of the return value') }
+        messages.any { it.contains(': no conversion from reactor.core.publisher.Mono<examples.Types.A>') }
     }
 
     private List<String> errors(final String... members) {

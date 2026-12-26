@@ -24,7 +24,7 @@ class DeclaredCase {
     // The members can be built inside of a container, or be absent with the source.
     @VisibleForTesting
     List<Structure.Offer> declared(final GoalKey goal, final List<Structure.Offer> all) {
-        return goal.members().isEmpty() ? offers.of(all, BUILD) : withMembers(goal, all);
+        return goal.getBinding().isBuilt() ? withMembers(goal, all) : offers.of(all, BUILD);
     }
 
     @VisibleForTesting

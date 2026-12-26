@@ -4,6 +4,8 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Operand;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
+import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Read;
@@ -24,6 +26,7 @@ import static io.github.joke.percolate.spi.Premise.source;
 import static java.util.Comparator.comparingInt;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
 // Finds each goal that a root needs, and all rules for it. It never chooses: the cost decides later. One table and one
 // work list serve the complete mapper (design D3 of change conversion-goals), so equal goals are asked one time.
@@ -31,6 +34,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 class GoalSearch {
 
     private final List<ExpansionStrategy> strategies;
+    private final Shapes shapes;
+    private final SourceReads sourceReads;
     private final ResolveCtx ctx;
     private final GoalFactory goals;
     private final Structure structure;
@@ -74,10 +79,27 @@ class GoalSearch {
             final var offers = strategies.stream()
                     .flatMap(strategy -> offers(node, strategy))
                     .collect(toUnmodifiableList());
-            structure.select(node.getGoal(), offers, node.getRefusals()::add).forEach(offer -> weigh(node, offer));
+            structure
+                    .select(node.getGoal(), built(node.getGoal(), offers), node.getRefusals()::add)
+                    .forEach(offer -> weigh(node, offer));
         } else {
-            strategies.forEach(strategy -> askReads(node, strategy));
+            askReads(node);
         }
+    }
+
+    // A target with declared parts is built as its class says, so no strategy offers a different way to build it.
+    @VisibleForTesting
+    List<Structure.Offer> built(final GoalKey goal, final List<Structure.Offer> offers) {
+        if (!goal.getBinding().isBuilt()) {
+            return offers;
+        }
+        final var others = offers.stream().filter(offer -> offer.getRule().getKind() != Rule.Kind.BUILD);
+        final var supplied = List.copyOf(goal.getBinding().declaredMembers());
+        final var assembly = shapes.of(goal.target(), ctx).stream()
+                .filter(form -> form.getShape().getRefusal().isEmpty())
+                .map(form -> new Structure.Offer(
+                        form.getStrategy(), form.getShape().getAssembly().apply(supplied)));
+        return concat(others, assembly).collect(toUnmodifiableList());
     }
 
     // The rules that one strategy offers. Its refusals belong to the goal, whatever rule is used.
@@ -94,11 +116,13 @@ class GoalSearch {
 
     // One segment of the source path, read from the source of the goal.
     @VisibleForTesting
-    void askReads(final GoalNode node, final ExpansionStrategy strategy) {
+    void askReads(final GoalNode node) {
         final var goal = node.getGoal();
-        goal.source().ifPresent(parent -> strategy.reads(parent, goal.getPath().get(0), ctx)
-                .filter(read -> limits.permitsWeight(strategy.getClass(), read.getWeight()))
-                .forEach(read -> landRead(node, strategy, read)));
+        goal.source().ifPresent(parent -> sourceReads
+                .reads(parent, goal.getPath().get(0), ctx)
+                .filter(found -> limits.permitsWeight(
+                        found.getStrategy(), found.getRead().getWeight()))
+                .forEach(found -> landRead(node, found.getStrategy(), found.getRead())));
     }
 
     @VisibleForTesting
@@ -127,14 +151,14 @@ class GoalSearch {
 
     // An accessor is a rule with the parent as it is, and one more operand for the rest of the path.
     @VisibleForTesting
-    void landRead(final GoalNode node, final ExpansionStrategy strategy, final Read read) {
+    void landRead(final GoalNode node, final Class<? extends ExpansionStrategy> strategy, final Read read) {
         final var goal = node.getGoal();
         final var rest = nodeOf(goals.after(goal, read));
         final var parent = source(requireNonNull(goal.source().orElse(null)));
         final var rule = Rule.of(Rule.Kind.USE, read.getLabel(), read.getWeight(), read.getCodegen(), parent);
         land(
                 node,
-                strategy.getClass(),
+                strategy,
                 rule,
                 List.of(
                         new Operand(parent, Optional.empty()),

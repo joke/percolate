@@ -10,7 +10,7 @@ import javax.lang.model.type.TypeMirror
 
 /**
  * Builds the goals that the engine gives to a strategy, for unit specs that ask one strategy on its own. A goal states
- * the target, the source if there is one, the declared members and the options of the mapping.
+ * the target, the source if there is one, and the options of the mapping.
  */
 final class Goals {
 
@@ -22,15 +22,9 @@ final class Goals {
         demanding(new TypeUse(target, targetNullness, []))
     }
 
-    /** A goal for {@code target} with its parts, from {@code source} if it is given. */
+    /** A goal for {@code target}, from {@code source} if it is given. */
     static Goal demanding(final TypeUse target, final TypeUse source = null) {
-        goal(target, [], [] as Set, source)
-    }
-
-    /** A goal for {@code target} with the declared members. */
-    static Goal assembling(final TypeMirror target, final Set<String> members,
-                           final Nullability targetNullness = Nullability.NON_NULL) {
-        goal(new TypeUse(target, targetNullness, []), [], members)
+        goal(target, [], source)
     }
 
     /** A goal for {@code target} with the option {@code constant}. */
@@ -68,14 +62,11 @@ final class Goals {
         DirectiveInput.scalar(key, value, Subjects.none())
     }
 
-    private static Goal goal(final TypeUse wanted, final List<DirectiveInput> given, final Set<String> declared = [] as Set,
-                             final TypeUse from = null) {
+    private static Goal goal(final TypeUse wanted, final List<DirectiveInput> given, final TypeUse from = null) {
         new Goal() {
             TypeUse target() { wanted }
 
             Optional<TypeUse> source() { Optional.ofNullable(from) }
-
-            Set<String> members() { declared }
 
             List<DirectiveInput> options() { given }
         }

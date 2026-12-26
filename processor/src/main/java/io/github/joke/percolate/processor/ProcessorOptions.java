@@ -23,7 +23,6 @@ public class ProcessorOptions {
     public static final String DOC_TAGS = "percolate.docTags";
     public static final String TIME_ZONE = "percolate.time.zone";
     public static final String SWITCH_STYLE = "percolate.switch.style";
-    public static final String CONSTRUCTION_PREFERENCE = "percolate.construction.preference";
     public static final String HELPERS_VISIBILITY = "percolate.helpers.visibility";
     public static final String HELPERS_STATIC = "percolate.helpers.static";
     public static final String COMPONENT_MODEL = "percolate.component.model";
@@ -39,8 +38,8 @@ public class ProcessorOptions {
 
     // The raw -A option map, carried verbatim so the per-mapper ResolveCtx can answer ResolveCtx.option(key) for
     // any declared key without a per-feature field (change add-builder-assembly). The typed fields above exist
-    // only for the engine-internal consumers; a strategy-consumed option — time.zone, switch.style,
-    // construction.preference — has no field here and is parsed once, by the strategy that owns its meaning.
+    // only for the engine-internal consumers; a strategy-consumed option — time.zone and switch.style, has
+    // no field here and is parsed once, by the strategy that owns its meaning.
     Map<String, String> raw;
 
     @Builder

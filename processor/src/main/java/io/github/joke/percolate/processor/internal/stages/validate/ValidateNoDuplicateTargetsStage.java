@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.Signatures;
 import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.List;
@@ -36,7 +37,7 @@ public final class ValidateNoDuplicateTargetsStage implements Stage {
     void validate(final MethodDirectives directives, final MapperContext ctx) {
         groupByTarget(directives.getBinds()).values().stream()
                 .filter(binds -> binds.size() > 1)
-                .forEach(binds -> reportDuplicates(binds, ctx));
+                .forEach(binds -> reportDuplicates(binds, directives, ctx));
     }
 
     // The argument of a target is a duplicate exactly if its target is.
@@ -48,11 +49,15 @@ public final class ValidateNoDuplicateTargetsStage implements Stage {
     }
 
     @VisibleForTesting
-    void reportDuplicates(final List<Bind> binds, final MapperContext ctx) {
+    void reportDuplicates(final List<Bind> binds, final MethodDirectives directives, final MapperContext ctx) {
         binds.stream()
                 .skip(1)
-                .forEach(duplicate ->
-                        ctx.report(Diagnostic.error(duplicate.getSubject(), duplicateMessage(duplicate.getTargetPath()))
+                .forEach(duplicate -> ctx.report(
+                        directives.getMethod().getMethod(),
+                        Diagnostic.error(
+                                        duplicate.getSubject(),
+                                        Signatures.of(directives.getMethod()) + ": "
+                                                + duplicateMessage(duplicate.getTargetPath()))
                                 .asPermanent()));
     }
 

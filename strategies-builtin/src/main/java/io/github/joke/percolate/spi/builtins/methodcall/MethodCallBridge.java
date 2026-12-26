@@ -38,10 +38,6 @@ public final class MethodCallBridge implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        if (!goal.members().isEmpty()) {
-            // A target the user declared field-by-field is assembled, not produced by a method call.
-            return Stream.empty();
-        }
         final var callableMethods = ctx.callableMethods();
         if (callableMethods == null) {
             return Stream.empty();

@@ -39,7 +39,7 @@ class FormatAgainstMethodSpec extends Specification {
 
         expect:
         compilation.errors()*.getMessage(null) ==
-                ["'format' has no effect on 'day': no production in the winning plan consumed it"]
+                ["map(examples.Source): 'format' has no effect on 'day'. Remove it"]
     }
 
     private static Compilation compile(final String target, final String method) {

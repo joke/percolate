@@ -30,7 +30,7 @@ public final class MapEnumDirectiveReader implements DirectiveReader {
 
     private static final String SOURCE = "source";
     private static final String TARGET = "target";
-    private static final String ENUM_KEY = "enum";
+    private static final String ENUM_KEY = "@MapEnum";
     private static final List<String> ROOT_PATH = List.of();
 
     @Override

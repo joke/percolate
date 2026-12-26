@@ -9,8 +9,8 @@ a **generated helper method** on the mapper, and the mapping itself is one call 
 assembly a single operation, which is what makes an undeliverable member fail the compile rather than silently
 disappear.
 
-The ordinary rules apply: percolate never auto-maps by name, so every produced member still needs a `@Map`
-directive.
+The ordinary rules apply: percolate never auto-maps by name, so each property needs a `@Map`, or `@Unset` names
+it. xref:target-construction.adoc[Building the target] describes the forms and their order.
 
 [source,java]
 ----
@@ -43,14 +43,9 @@ order. Two mappings that assemble the same target from the same members share on
 either get their own — which is why `Person` gets two above, and why the second carries a trailing `_` to keep
 the names distinct.
 
-== Only the declared members are set
+== Properties that keep their value
 
-Setters are optional, so a bean needs only to *offer* the members you declare — it may offer many more. This
-matches builder assembly and differs from constructor assembly, where every parameter is mandatory and the
-declared members must match the parameter list exactly.
-
-`Person` also exposes `setNickname`, which the mapping below never declares. That setter is simply not called,
-and the field's own initial value survives:
+A property without `@Map` is an error. `@Unset` states that it keeps the initial value of the field:
 
 [source,java]
 ----
@@ -91,36 +86,6 @@ A setter must also be non-private and take exactly one argument. The target itse
 with a non-private no-argument constructor — an interface, an abstract class, or a bean whose only no-argument
 constructor is private cannot be assembled this way.
 
-== Choosing between the three assembly forms
-
-Percolate ships three ways to assemble a target: a **constructor**, a **builder**, and **setters**. A type
-often admits more than one, so `percolate.construction.preference` ranks them. Its value is a comma-separated
-list, and any form you leave out is appended in the default order `constructor,builder,setter`.
-
-`Ticket` below offers all three, so the default ranks its constructor first:
-
-[source,java]
-----
-include::example$setters/preference-constructor/SetterPreferenceMapperImpl.java[tag=toTicket,indent=0]
-----
-
-Naming `setter` puts the setter form first, for every target in the compilation:
-
-[source,java]
-----
-include::example$setters/preference-setter/SetterPreferenceMapperImpl.java[tag=toTicket,indent=0]
-----
-
-[IMPORTANT]
-====
-The setting is a *preference*, not a restriction. Where a higher-ranked form does not fit a particular target,
-the next one is used rather than the mapping failing. A bean with no builder and no all-arguments constructor
-still assembles through its setters even when the preference names another form.
-====
-
-Because the list always ranks all three forms, no two ever tie — percolate never resolves a choice by an
-accident you did not declare.
-
 == Controlling the generated helper
 
 Two switches set the modifiers on every member percolate generates on a mapper, the assembly helpers included:
@@ -148,7 +113,7 @@ Percolate assembles a **new** instance. Writing into an object the caller alread
 
 == Where to next
 
-* xref:builder-assembly.adoc[Builder assembly] — the same containment rule, driven through a builder.
+* xref:builder-assembly.adoc[Builder assembly] — the same rule, driven through a builder.
 * xref:mapper-structure.adoc[Mapper structure] — what percolate discovers on a `@Mapper` type.
 * xref:map-annotation.adoc[The `@Map` annotation] — the directives that declare each produced member.
 * xref:compile-time-switches.adoc[Compile-time switches] — the helper switches and their siblings.

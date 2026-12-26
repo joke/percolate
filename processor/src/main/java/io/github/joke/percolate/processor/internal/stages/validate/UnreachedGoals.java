@@ -49,15 +49,18 @@ public class UnreachedGoals {
         }
     }
 
-    // Follows the first goal without a plan of the first rule, to the goal that no rule can reach.
+    // Follows the first goal without a plan of the first rule, to the goal that no rule can reach. It gives the last
+    // goal on this way whose type the author declared, because an error names no other type.
     @VisibleForTesting
     Miss closest(final GoalNode root, final Spot spot) {
         final var seen = new HashSet<GoalNode>();
         var miss = new Miss(root, spot);
+        var declared = miss;
         while (seen.add(miss.getGoal())) {
             miss = next(miss).orElse(miss);
+            declared = miss.getSpot().isDeclared() ? miss : declared;
         }
-        return miss;
+        return declared;
     }
 
     @VisibleForTesting

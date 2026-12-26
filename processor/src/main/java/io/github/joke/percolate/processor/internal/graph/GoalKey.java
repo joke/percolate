@@ -6,7 +6,6 @@ import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -54,11 +53,6 @@ public class GoalKey implements Goal {
     // conversion-goals). It limits the types of the premises. It is a part of the key, so that an error does not depend
     // on the goal that is asked first.
     int ceiling;
-
-    @Override
-    public Set<String> members() {
-        return binding.declaredMembers();
-    }
 
     @Override
     public List<DirectiveInput> options() {

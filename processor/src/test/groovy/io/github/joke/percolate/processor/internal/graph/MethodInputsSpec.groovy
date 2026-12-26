@@ -36,10 +36,11 @@ class MethodInputsSpec extends Specification {
         subject.named('person').empty
     }
 
-    def 'a parameter is found by its name'() {
+    def 'a source path finds an input by its published name'() {
         expect:
-        subject.parameter('person') == Optional.of(person)
-        subject.parameter('lang').empty
+        subject.published('person') == Optional.of(person)
+        subject.published('lang') == Optional.of(locale)
+        subject.published('locale').empty
     }
 
     def 'a retyped input keeps the others'() {

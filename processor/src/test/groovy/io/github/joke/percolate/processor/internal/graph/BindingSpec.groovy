@@ -49,7 +49,7 @@ class BindingSpec extends Specification {
         def subject = binding(options: [first], bound: true, members: [parent: undeclared, other: leaf])
 
         expect:
-        subject.optionsByTarget() == ['': [first], 'parent.leaf': [second], 'other': [second]]
+        subject.optionsByTarget() == ['': [first], 'parent': [first], 'parent.leaf': [second], 'other': [second]]
     }
 
     def 'two bindings are equal only with equal declarations'() {

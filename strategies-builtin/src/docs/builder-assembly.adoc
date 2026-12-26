@@ -7,7 +7,8 @@ type, a protobuf message, a with-style immutable, or a side-located `<Target>Bui
 with no configuration.
 
 Whichever form is used, the whole assembly is generated as a single expression, and the ordinary rules apply:
-percolate never auto-maps by name, so every produced member still needs a `@Map` directive.
+percolate never auto-maps by name, so each property of the target needs a `@Map`, or `@Unset` names it.
+xref:target-construction.adoc[Building the target] describes the forms and their order.
 
 [source,java]
 ----
@@ -80,51 +81,19 @@ include::example$builders/BuilderMapperImpl.java[tag=toWidget,indent=0]
 If a target matches more than one of these conventions, percolate uses the first one of this order: fluent, protobuf,
 side-located, with-style.
 
-== Only the declared members are set
+== Properties that keep the default
 
-Builder setters are optional, so a builder needs only to *offer* the members you declare — it may offer many
-more. This is the one place builder assembly differs from constructor assembly, where every parameter is
-mandatory and the declared members must match the parameter list exactly.
-
-`Person`'s builder also offers `nickname()`, which the mapping below never declares. That setter is simply not
-called, and the builder's own default survives:
+A builder offers more than a constructor: each of its setters can be left out. percolate does not do that by
+itself. A property without `@Map` is an error, and `@Unset` states that it keeps the default of the builder:
 
 [source,java]
 ----
 include::example$builders/BuilderMapperImpl.java[tag=toNameOnlyPerson,indent=0]
 ----
 
-== Choosing between the assembly forms
-
-A type frequently offers more than one form — Lombok's `@Builder` emits an all-args constructor alongside the
-builder, and a bean adds xref:setter-assembly.adoc[setters] on top — so several gates match and percolate has to
-choose. `percolate.construction.preference` ranks the forms as a comma-separated list; any form you leave out is
-appended in the default order `constructor,builder,setter`. By default the **constructor** ranks first:
-
-[source,java]
-----
-include::example$builders/preference-constructor/PreferenceMapperImpl.java[tag=toCoupon,indent=0]
-----
-
-Naming `builder` puts the builder first, for every target in the compilation:
-
-[source,java]
-----
-include::example$builders/preference-builder/PreferenceMapperImpl.java[tag=toCoupon,indent=0]
-----
-
-[IMPORTANT]
-====
-The setting is a *preference*, not a restriction. Where a higher-ranked form does not fit a particular target,
-the next one is still used rather than the mapping failing: a type with no builder at all still assembles
-through its constructor even when the preference names the builder.
-====
-
-See xref:compile-time-switches.adoc[Compile-time switches] for how to pass the option from Maven and Gradle.
-
 == Where to next
 
 * xref:mapper-structure.adoc[Mapper structure] — what percolate discovers on a `@Mapper` type.
 * xref:map-annotation.adoc[The `@Map` annotation] — the directives that declare each produced member.
-* xref:setter-assembly.adoc[Setter assembly] — the same containment rule, applied to a plain JavaBean.
-* xref:compile-time-switches.adoc[Compile-time switches] — `percolate.construction.preference` and its siblings.
+* xref:setter-assembly.adoc[Setter assembly] — the same rule for a plain JavaBean.
+* xref:target-construction.adoc[Building the target] — the forms of construction and `@Unset`.

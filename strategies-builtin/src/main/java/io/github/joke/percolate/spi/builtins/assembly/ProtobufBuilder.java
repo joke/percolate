@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
+import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
@@ -40,8 +41,14 @@ public final class ProtobufBuilder extends BuilderAssembly {
 
     @Override
     @VisibleForTesting
-    protected String setterName(final String child) {
-        return prefixed("set", child);
+    protected Optional<String> property(final String method) {
+        return prefixed("set", method);
+    }
+
+    @Override
+    @VisibleForTesting
+    protected boolean follows(final List<String> methods) {
+        return methods.stream().anyMatch(name -> property(name).isPresent());
     }
 
     @Override

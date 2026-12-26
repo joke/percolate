@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -64,7 +65,7 @@ class GoalFactory {
     @VisibleForTesting
     GoalKey declared(final Binding binding, final TypeUse target, final MethodInputs inputs) {
         final var path = binding.directPath();
-        final var source = path.stream().findFirst().flatMap(inputs::parameter).map(Input::getType);
+        final var source = path.stream().findFirst().flatMap(inputs::published).map(Input::getType);
         return GoalKey.builder()
                 .source(source)
                 .path(path.isEmpty() ? path : List.copyOf(path.subList(1, path.size())))
@@ -200,7 +201,7 @@ class GoalFactory {
                 .source(premise.getVariable())
                 .path(List.of())
                 .target(premise.getType())
-                .binding(known(new Binding(options, Map.of(), List.of(), false)))
+                .binding(known(new Binding(options, Map.of(), List.of(), false, Set.of())))
                 .inputs(goal.getInputs().ambient())
                 .chain(NO_STEP)
                 .build();

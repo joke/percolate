@@ -1,0 +1,116 @@
+package io.github.joke.percolate.processor.internal.stages.resolve;
+
+import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.Input;
+import io.github.joke.percolate.processor.internal.graph.MethodInputs;
+import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.processor.internal.stages.expand.BindingTree;
+import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory;
+import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.MethodTree;
+import io.github.joke.percolate.processor.model.ScopeInputOverride;
+import io.github.joke.percolate.processor.model.Signatures;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.Visibility;
+import jakarta.inject.Inject;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import javax.lang.model.element.VariableElement;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.processor.Diagnostic.error;
+import static java.lang.String.join;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
+
+// Resolves all names of each method before the search: each source path, each target path and each unset property. A
+// wrong name never reaches the search, all of them are reported in one compilation, and a method with such an error is
+// not searched. The errors are transient, because a later round can add members.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+public final class ResolveNamesStage implements Stage {
+
+    private final ResolveCtxFactory resolveCtxFactory;
+    private final BindingTree bindingTree;
+    private final SourcePathCheck sourcePaths;
+    private final TargetCheck targets;
+
+    @Override
+    public void run(final MapperContext ctx) {
+        final var directives = ctx.getMethodDirectives();
+        if (directives == null) {
+            return;
+        }
+        final var resolveCtx = resolveCtxFactory.of(ctx);
+        ctx.setResolveCtx(resolveCtx);
+        ctx.setTrees(directives.stream()
+                .flatMap(method -> resolve(ctx, method, resolveCtx).stream())
+                .collect(toUnmodifiableList()));
+    }
+
+    // The tree of the method, or empty if a declaration of it is wrong.
+    @VisibleForTesting
+    Optional<MethodTree> resolve(
+            final MapperContext ctx, final MethodDirectives directives, final ResolveCtx resolveCtx) {
+        final var method = directives.getMethod();
+        final var element = method.getMethod();
+        final var inputs = inputsOf(directives, resolveCtx);
+        final var errors = new ArrayList<NameError>();
+        directives
+                .getBinds()
+                .forEach(bind -> sourcePaths.check(bind, inputs, resolveCtx).ifPresent(errors::add));
+        var binding = bindingTree.of(directives);
+        // A rejected declaration is missing from the tree, so its target would look like one without a supply.
+        if (!ctx.isBroken(element)) {
+            final var scope =
+                    new TargetCheck.Scope(resolveCtx, subjectsOf(directives), Subjects.of(element, null, null), errors);
+            final var target = resolveCtx.typeUse(method.getReturnType(), element);
+            binding = targets.check(scope, binding, target, java.util.List.of());
+        }
+        errors.forEach(found ->
+                ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));
+        return ctx.isBroken(element) ? Optional.empty() : Optional.of(new MethodTree(method, binding, inputs));
+    }
+
+    // The place of the first declaration of each target path.
+    @VisibleForTesting
+    Map<String, Subject> subjectsOf(final MethodDirectives directives) {
+        final var subjects = new LinkedHashMap<String, Subject>();
+        directives.getBinds().forEach(bind -> subjects.putIfAbsent(join(".", bind.getTargetPath()), bind.getSubject()));
+        directives
+                .getUnsets()
+                .forEach(unset -> subjects.putIfAbsent(join(".", unset.getTargetPath()), unset.getSubject()));
+        return subjects;
+    }
+
+    @VisibleForTesting
+    MethodInputs inputsOf(final MethodDirectives directives, final ResolveCtx resolveCtx) {
+        final var parameters = directives.getMethod().getMethod().getParameters();
+        return new MethodInputs(range(0, parameters.size())
+                .mapToObj(index -> inputOf(directives, parameters.get(index), index, resolveCtx))
+                .collect(toUnmodifiableList()));
+    }
+
+    @VisibleForTesting
+    Input inputOf(
+            final MethodDirectives directives,
+            final VariableElement parameter,
+            final int index,
+            final ResolveCtx resolveCtx) {
+        final var name = parameter.getSimpleName().toString();
+        final var published = directives.getScopeInputOverrides().stream()
+                .filter(override -> override.getParameter().equals(parameter))
+                .findFirst();
+        return new Input(
+                name,
+                published.map(ScopeInputOverride::getName).orElse(name),
+                resolveCtx.typeUse(directives.getMethod().getParameterTypes().get(index), parameter),
+                published
+                        .filter(override -> override.getVisibility() == Visibility.INHERITED)
+                        .isPresent());
+    }
+}

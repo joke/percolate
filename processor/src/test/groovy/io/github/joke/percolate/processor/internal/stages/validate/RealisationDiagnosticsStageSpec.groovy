@@ -38,7 +38,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         Refusal.of(Subjects.none(), text).asFallback(fallback)
     }
 
-    def 'a mapper with errors or with plans reports nothing'() {
+    def 'a mapper with an error of its own, or with plans, reports nothing'() {
         def reached = node(source: type('A'))
         reached.settle(land(reached, rule('leaf')))
 
@@ -47,7 +47,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.run(context)
 
         then:
-        2 * context.hasErrors() >>> [true, false]
+        2 * context.mapperError >>> [true, false]
         1 * context.plans >> [plan(mapping, reached)]
         0 * _
     }
@@ -59,13 +59,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.report(context, subject)
 
         then:
-        1 * context.report {
+        1 * context.report(mapping, {
             verifyAll(it) {
                 message == ('the source of the return value of map(A) is not declared. Name one of its parameters'
                         + ' (a, b), for example with @Map(source = "a")')
                 position != Subjects.none()
             }
-        }
+        })
         0 * _
     }
 
@@ -81,19 +81,19 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.undeclaredSource(plan(mapping, node(), [binding: binding(members: [x: binding()])])).empty
     }
 
-    def 'without any reason the text names the goal that nothing produces'() {
+    def 'without any reason the text names the missing conversion and its solution'() {
         def root = node(source: type('A'))
-        def missing = node(number: 1, target: type('C'))
+        def missing = node(number: 1, source: type('B'), target: type('C'))
         land(root, rule('a', 1, Premise.member('x', type('C'))), [missing])
 
         when:
         stage.report(context, plan(mapping, root))
 
         then:
-        1 * context.report(Diagnostic.error(
-                Subjects.none(),
-                'no plan for tgt[]: tgt[x] has no producer in the graph. Likely missing: a @Map-annotated method'
-                        + ' whose source produces C'))
+        1 * context.methodDirectives >> null
+        1 * context.report(mapping, {
+            it.message == "map(A): no conversion from B to C for the target 'x'. Add a method such as 'C convert(B source)'"
+        })
         0 * _
     }
 
@@ -108,23 +108,25 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.report(context, plan(mapping, root))
 
         then:
-        1 * context.report(Diagnostic.error(Subjects.none(), 'real'))
-        1 * context.report(Diagnostic.error(Subjects.none(), 'other'))
+        2 * context.methodDirectives >> null
+        1 * context.report(mapping, { it.message == 'map(A): real' })
+        1 * context.report(mapping, { it.message == 'map(A): other' })
         0 * _
     }
 
-    def 'a fallback counts only at the path of the closest miss'() {
+    def 'a fallback counts only at the place of the closest miss'() {
         def root = node(source: type('A'))
         def missing = node(number: 1)
         land(root, rule('a', 1, Premise.member('x', type('C'))), [missing])
         root.refusals.add(refusal('at the root', true))
-        missing.refusals.add(refusal('at the miss', true))
+        missing.refusals.add(refusal('at the miss in map(A)', true))
 
         when:
         stage.report(context, plan(mapping, root))
 
         then:
-        1 * context.report(Diagnostic.error(Subjects.none(), 'at the miss'))
+        1 * context.methodDirectives >> null
+        1 * context.report(mapping, { it.message == 'at the miss in map(A)' })
         0 * _
     }
 

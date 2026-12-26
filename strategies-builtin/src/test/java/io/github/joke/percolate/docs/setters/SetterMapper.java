@@ -2,6 +2,7 @@ package io.github.joke.percolate.docs.setters;
 
 import io.github.joke.percolate.Map;
 import io.github.joke.percolate.Mapper;
+import io.github.joke.percolate.Unset;
 
 // tag::mapper[]
 @Mapper
@@ -11,16 +12,18 @@ public interface SetterMapper {
     // Person has no all-arguments constructor and no builder, so nothing else can assemble it.
     @Map(target = "name", source = "dto.name")
     @Map(target = "age", source = "dto.age")
+    @Unset("nickname")
     Person toPerson(PersonDto dto);
 
-    // Containment: Person also exposes setNickname, which this mapping never declares.
-    // Only the declared children become setter calls — the rest are simply not called.
+    // Each property needs a supply. @Unset names the ones that keep the value of the field.
     @Map(target = "name", source = "dto.name")
+    @Unset({"age", "nickname"})
     Person toNameOnlyPerson(PersonDto dto);
 
     // Inherited setters count: setName is declared on Person, setSalary on Employee.
     @Map(target = "name", source = "dto.name")
     @Map(target = "salary", source = "dto.salary")
+    @Unset({"age", "nickname"})
     Employee toEmployee(EmployeeDto dto);
 
     // A setter that returns this rather than void still matches — the helper discards the result.

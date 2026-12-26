@@ -125,7 +125,7 @@ class SelfCallSpec extends Specification {
         0 * _
 
         expect:
-        messages(compilation).any { it.startsWith('no conversion from examples.Types.A to java.util.List') }
+        messages(compilation).any { it.contains(': no conversion from examples.Types.A to java.util.List') }
         messages(compilation).every { !it.contains('call each other') }
     }
 

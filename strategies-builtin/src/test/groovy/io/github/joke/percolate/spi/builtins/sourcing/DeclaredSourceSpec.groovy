@@ -166,7 +166,7 @@ class DeclaredSourceSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().any { it.getMessage(null).contains('tgt[own] has no producer') }
+        compilation.errors().any { it.getMessage(null).contains("no conversion from examples.Types.A to java.lang.String for the target 'own'") }
 
         where:
         parameters << ['String own, String sibling', 'String sibling, String own']

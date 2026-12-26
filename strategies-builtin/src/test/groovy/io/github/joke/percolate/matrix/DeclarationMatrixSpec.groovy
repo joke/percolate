@@ -8,8 +8,7 @@ import static io.github.joke.percolate.test.MapperRunner.INVALID_CODE
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
- * Declarations that compete with a simpler route. Each declaration must have an effect or be an error. {@code today} is
- * filled only where percolate behaves differently.
+ * Declarations that compete with a simpler route. Each declaration must have an effect or be an error.
  */
 @Tag('integration')
 class DeclarationMatrixSpec extends Specification {
@@ -39,37 +38,35 @@ class DeclarationMatrixSpec extends Specification {
                     'public void setNote(String note) { this.note = note; } public String toString() { return id + "," + note; } }',
     ]
 
-    def 'the declarations of #method with #argument give #expected#difference'() {
+    def 'the declarations of #method with #argument give #expected'() {
         expect:
-        new MapperRunner().run([mapper(method)] + TYPES, 'map', argument) == (today ?: expected)
+        new MapperRunner().run([mapper(method)] + TYPES, 'map', argument) == expected
 
         where:
-        method                                                                                              | argument                  || expected  | today
-        '@Map(target = "x", source = "a.y") @Map(target = "y", source = "a.x") Point map(Point a);'          | 'new Point(1, 2)'         || '2,1'     | null
-        '@Map(target = "x", source = "a.x") @Map(target = "y", constant = "9") Point map(Point a);'          | 'new Point(1, 2)'         || '1,9'     | null
-        '@Map(target = "start", source = "a.start") @Map(target = "start.x", source = "a.x") Line map(Line a);' | 'new Line(new Point(1, 2))' || REFUSED | null
-        '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                              | 'new Basket()'            || REFUSED   | null
-        '@Map(target = "name", constant = "7") List<Item> map(List<Item> a);'                               | 'List.of(new Item("x"))'  || REFUSED   | null
-        '@Map(target = "name", constant = "7") List<Item> map(List<Point> a);'                              | 'List.of(new Point(1, 2))' || REFUSED  | null
-        '@MapEnum(source = "NOPE", target = "ONE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED   | 'ONE'
-        '@MapEnum(source = "ONE", target = "NOPE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED   | INVALID_CODE
-        '@MapEnum(source = "ONE", target = "ONE") @Map(target = "name", source = "a.name") Item map(Item a);' | 'new Item("x")' || REFUSED   | 'x'
-        '@Map(target = "start", source = "a.start") Line map(Line a);'                                       | 'new Line(new Point(1, 2))' || '1,2'   | null
-        '@Map(target = "names", source = "a.labels") Names map(Basket a);'                                   | 'new Basket()'            || '[fruit]' | null
-        '@Map(target = "name", constant = "7") Item map(Point a);'                                          | 'new Point(1, 2)'         || '7'       | null
-        '@MapEnum(source = "ONE", target = "ONE") Other map(Kind a);'                                       | 'Kind.ONE'                || 'ONE'     | null
+        method                                                                                              | argument                  || expected
+        '@Map(target = "x", source = "a.y") @Map(target = "y", source = "a.x") Point map(Point a);'          | 'new Point(1, 2)'         || '2,1'
+        '@Map(target = "x", source = "a.x") @Map(target = "y", constant = "9") Point map(Point a);'          | 'new Point(1, 2)'         || '1,9'
+        '@Map(target = "start", source = "a.start") @Map(target = "start.x", source = "a.x") Line map(Line a);' | 'new Line(new Point(1, 2))' || REFUSED
+        '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                              | 'new Basket()'            || REFUSED
+        '@Map(target = "name", constant = "7") List<Item> map(List<Item> a);'                               | 'List.of(new Item("x"))'  || REFUSED
+        '@Map(target = "name", constant = "7") List<Item> map(List<Point> a);'                              | 'List.of(new Point(1, 2))' || REFUSED
+        '@MapEnum(source = "NOPE", target = "ONE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED
+        '@MapEnum(source = "ONE", target = "NOPE") Other map(Kind a);'                                      | 'Kind.ONE'                || REFUSED
+        '@MapEnum(source = "ONE", target = "ONE") @Map(target = "name", source = "a.name") Item map(Item a);' | 'new Item("x")' || REFUSED
+        '@Map(target = "start", source = "a.start") Line map(Line a);'                                       | 'new Line(new Point(1, 2))' || '1,2'
+        '@Map(target = "names", source = "a.labels") Names map(Basket a);'                                   | 'new Basket()'            || '[fruit]'
+        '@Map(target = "name", constant = "7") Item map(Point a);'                                          | 'new Point(1, 2)'         || '7'
+        '@MapEnum(source = "ONE", target = "ONE") Other map(Kind a);'                                       | 'Kind.ONE'                || 'ONE'
 
-        '@Map(target = "day", source = "a.at", format = "dd.MM.yy") Day map(Moment a);'                      | 'new Moment()'            || REFUSED   | null
-        '@Map(target = "zip", source = "a.address.zip") Label map(Person a);'                                | 'new Person()'            || '12'      | REFUSED
-        '@Map(target = "zip", source = "a.none.zip") Label map(Person a);'                                   | 'new Person()'            || 'null'    | REFUSED
-        '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                               | 'new Basket()'            || REFUSED   | null
-        '@Map(target = "name", source = "a.name") List<Item> map(Item a);'                                   | 'new Item("x")'           || REFUSED   | '[x]'
-        '@Map(target = "id", source = "a.name") @Unset("colour") Parcel map(Item a);'                        | 'new Item("x")'           || REFUSED   | 'x,-'
-        '@Map(target = "id", source = "a.name") @Unset("id") Parcel map(Item a);'                            | 'new Item("x")'           || REFUSED   | 'x,-'
-        '@Map(target = "id", source = "a.name") @Map(target = "note", constant = "n") @Unset("note") Parcel map(Item a);' | 'new Item("x")' || REFUSED | null
-        '@Map(target = "id", source = "a.name") @Unset("note") Parcel map(Item a);'                          | 'new Item("x")'           || 'x,-'     | null
-
-        difference = today ? ", today ${today}" : ''
+        '@Map(target = "day", source = "a.at", format = "dd.MM.yy") Day map(Moment a);'                      | 'new Moment()'            || REFUSED
+        '@Map(target = "zip", source = "a.address.zip") Label map(Person a);'                                | 'new Person()'            || '12'
+        '@Map(target = "zip", source = "a.none.zip") Label map(Person a);'                                   | 'new Person()'            || 'null'
+        '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                               | 'new Basket()'            || REFUSED
+        '@Map(target = "name", source = "a.name") List<Item> map(Item a);'                                   | 'new Item("x")'           || REFUSED
+        '@Map(target = "id", source = "a.name") @Unset("colour") Parcel map(Item a);'                        | 'new Item("x")'           || REFUSED
+        '@Map(target = "id", source = "a.name") @Unset("id") Parcel map(Item a);'                            | 'new Item("x")'           || REFUSED
+        '@Map(target = "id", source = "a.name") @Map(target = "note", constant = "n") @Unset("note") Parcel map(Item a);' | 'new Item("x")' || REFUSED
+        '@Map(target = "id", source = "a.name") @Unset("note") Parcel map(Item a);'                          | 'new Item("x")'           || 'x,-'
     }
 
     private static String mapper(String method) {

@@ -99,18 +99,6 @@ class MethodCallBridgeSpec extends Specification {
         }
     }
 
-    def 'a demand with declared children is never bridged by a method call (assembly wins)'() {
-        // A candidate that would otherwise match is in scope, so only the declared-children guard can decline it.
-        when:
-        def specs = new MethodCallBridge().rules(Goals.assembling(target, ['x'] as Set), ctx).toList()
-
-        then:
-        0 * _
-
-        expect:
-        specs.empty
-    }
-
     def 'rejects a candidate whose method takes more than one non-ambient parameter'() {
         CallableMethods callableMethods = Mock()
         ExecutableElement method = Mock()

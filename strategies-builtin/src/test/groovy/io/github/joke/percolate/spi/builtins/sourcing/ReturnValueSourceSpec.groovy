@@ -143,7 +143,7 @@ class ReturnValueSourceSpec extends Specification {
         0 * _
 
         expect:
-        messages(compilation) == ['duplicate target: the return value has more than one source or constant']
+        messages(compilation) == ['text(java.lang.String,java.lang.String): duplicate target: the return value has more than one source or constant']
     }
 
     // ---- the errors ------------------------------------------------------------------------------------------
@@ -178,9 +178,9 @@ class ReturnValueSourceSpec extends Specification {
 
         expect:
         messages(compilation).any {
-            it.startsWith('no conversion from java.util.UUID to java.lang.String')
+            it.contains(': no conversion from java.util.UUID to java.lang.String')
         }
-        !messages(compilation).any { it.contains('Locale') }
+        !messages(compilation).any { it.substring(it.indexOf('): ')).contains('Locale') }
     }
 
     def 'a missing element conversion is named as a solution'() {
@@ -192,8 +192,7 @@ class ReturnValueSourceSpec extends Specification {
 
         expect:
         messages(compilation).any {
-            it.startsWith('no conversion from java.util.List<java.util.UUID> to java.util.List<examples.Types.Text>')
-                    && it.contains('element type')
+            it.contains(': no conversion from java.util.UUID to examples.Types.Text for an element of the return value')
         }
     }
 
@@ -206,7 +205,7 @@ class ReturnValueSourceSpec extends Specification {
 
         expect:
         !compilation.errors().empty
-        !messages(compilation).any { it.contains('UUID') }
+        !messages(compilation).any { it.substring(it.indexOf('): ')).contains('UUID') }
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------

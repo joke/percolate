@@ -23,7 +23,7 @@ import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 public class Binding {
 
     // The binding of each target that needs none, for example of an element.
-    public static final Binding NONE = new Binding(List.of(), Map.of(), List.of(), false);
+    public static final Binding NONE = new Binding(List.of(), Map.of(), List.of(), false, Set.of());
 
     List<DirectiveInput> options;
 
@@ -35,16 +35,24 @@ public class Binding {
     // Whether the author declared what this target itself is made from. A table of options alone does not.
     boolean bound;
 
+    // The properties that the author leaves to the default of the class.
+    Set<String> unset;
+
     // Whether the target is made from more goals than one, so that there is no one source.
     public boolean isStructural() {
-        return !members.isEmpty();
+        return !members.isEmpty() || !unset.isEmpty();
+    }
+
+    // Whether the author declared parts of the target, so that the target is built as its class says.
+    public boolean isBuilt() {
+        return !declaredMembers().isEmpty() || !unset.isEmpty();
     }
 
     public Optional<Binding> member(final String name) {
         return Optional.ofNullable(members.get(name));
     }
 
-    // The members that an assembly sees. The argument of a default is none of them.
+    // The properties that are supplied. The argument of a default is none of them.
     public Set<String> declaredMembers() {
         return members.keySet().stream()
                 .filter(name -> !Goal.ARGUMENT.equals(name))
@@ -56,7 +64,7 @@ public class Binding {
         return isStructural() ? List.of() : sourcePath;
     }
 
-    // The options of each target that has a source or a value, by the path of the target.
+    // The options of each target, by the path of the target.
     public Map<String, List<DirectiveInput>> optionsByTarget() {
         final var found = new LinkedHashMap<String, List<DirectiveInput>>();
         collectOptions("", found);
@@ -65,7 +73,7 @@ public class Binding {
 
     @VisibleForTesting
     void collectOptions(final String path, final Map<String, List<DirectiveInput>> found) {
-        if (bound) {
+        if (!options.isEmpty()) {
             found.put(path, options);
         }
         members.entrySet().stream()

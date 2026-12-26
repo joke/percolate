@@ -41,7 +41,8 @@ public final class DiscoverMappingsStage implements Stage {
     MethodDirectives readMethod(final ResolvedMethod method, final MapperContext ctx) {
         final var sink = new DirectiveSinkImpl();
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
-        sink.getRejections().forEach(ctx::report);
-        return new MethodDirectives(method, sink.getBinds(), sink.getInputsByTarget(), sink.getScopeInputOverrides());
+        sink.getRejections().forEach(rejection -> ctx.report(method.getMethod(), rejection));
+        return new MethodDirectives(
+                method, sink.getBinds(), sink.getInputsByTarget(), sink.getScopeInputOverrides(), sink.getUnsets());
     }
 }

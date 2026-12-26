@@ -32,7 +32,7 @@ class AmbientDiagnosticsNegativeSpec extends Specification {
 
         expect:
         !compilation.errors().empty
-        compilation.errors().any { it.getMessage(null).contains("duplicate scope input 'ctx'") }
+        compilation.errors().any { it.getMessage(null).contains("two parameters have the name 'ctx'") }
     }
 
     def 'an ambient binding name unbound at every reachable mapper method fails the compile, naming it'() {

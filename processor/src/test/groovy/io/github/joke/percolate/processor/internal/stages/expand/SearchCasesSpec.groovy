@@ -8,6 +8,9 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
+import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
 import javax.lang.model.util.Types
 import spock.lang.Specification
 import spock.lang.Tag
@@ -47,7 +50,8 @@ class SearchCasesSpec extends Specification {
                 new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker))
         def admission = new RuleAdmission(goals, callRules, resultCheck)
         new GoalSearch(
-                [first, second], ctx, goals, structure, admission,
+                [first, second], new Shapes([first, second]), new SourceReads([first, second]), ctx, goals, structure,
+                admission,
                 new SearchLimits(new TypeDepth(Stub(Types)), report))
     }
 
@@ -61,7 +65,9 @@ class SearchCasesSpec extends Specification {
 
         then:
         1 * first.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(usesSource)
-        1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(assembles)
+        1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.empty()
+        1 * first.shapes(type('T'), ctx) >> Stream.empty()
+        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, [], { assembles }))
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
@@ -85,18 +91,8 @@ class SearchCasesSpec extends Specification {
         then:
         1 * first.rules(root, ctx) >> Stream.of(call)
         1 * second.rules(root, ctx) >> Stream.of(fallback)
-        1 * first.rules({ Goal goal ->
-            verifyAll(goal) {
-                text() == '() → T'
-                members().empty
-            }
-        }, ctx) >> Stream.empty()
-        1 * second.rules({ Goal goal ->
-            verifyAll(goal) {
-                text() == '() → T'
-                members().empty
-            }
-        }, ctx) >> Stream.empty()
+        1 * first.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
+        1 * second.rules({ Goal goal -> goal.text() == '() → T' }, ctx) >> Stream.empty()
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         0 * _
 

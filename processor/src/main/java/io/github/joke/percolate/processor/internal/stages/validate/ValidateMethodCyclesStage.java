@@ -5,6 +5,8 @@ import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanWalk;
 import io.github.joke.percolate.processor.internal.stages.Stage;
+import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -21,7 +23,7 @@ import org.jgrapht.graph.DefaultDirectedGraph;
 import org.jgrapht.graph.DefaultEdge;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.spi.Subjects.none;
+import static java.util.Comparator.comparing;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
@@ -38,13 +40,19 @@ public final class ValidateMethodCyclesStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        if (ctx.hasErrors()) {
+        if (ctx.isMapperError()) {
             return;
         }
         new KosarajuStrongConnectivityInspector<>(endlessCalls(ctx.getPlans()))
                 .stronglyConnectedSets().stream()
                         .filter(methods -> methods.size() > 1)
-                        .forEach(methods -> ctx.report(error(none(), message(methods, ctx.getPlans()))));
+                        .forEach(methods -> ctx.report(error(subject(methods), message(methods, ctx.getPlans()))));
+    }
+
+    // The error stands at one of the methods, the same one in each compilation.
+    @VisibleForTesting
+    Subject subject(final Set<ExecutableElement> methods) {
+        return Subjects.of(methods.stream().min(comparing(Object::toString)).orElseThrow(), null, null);
     }
 
     @VisibleForTesting
@@ -62,8 +70,9 @@ public final class ValidateMethodCyclesStage implements Stage {
     @VisibleForTesting
     Graph<ExecutableElement, DefaultEdge> endlessCalls(final List<MethodPlan> plans) {
         final var calls = new DefaultDirectedGraph<ExecutableElement, DefaultEdge>(DefaultEdge.class);
-        final var generated =
-                plans.stream().collect(toMap(plan -> plan.getMethod().getMethod(), identity()));
+        final var generated = plans.stream()
+                .filter(plan -> plan.getRoot().isReached())
+                .collect(toMap(plan -> plan.getMethod().getMethod(), identity()));
         generated.keySet().forEach(calls::addVertex);
         addCalls(calls, generated);
         return calls;

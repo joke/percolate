@@ -32,6 +32,12 @@ public final class FieldPathResolver extends Accessor {
                 .map(field -> step(field, segment));
     }
 
+    @Override
+    @VisibleForTesting
+    protected Optional<String> segment(final Element member, final ResolveCtx ctx) {
+        return isVisibleField(member, ctx) ? Optional.of(member.getSimpleName().toString()) : Optional.empty();
+    }
+
     @VisibleForTesting
     Step step(final VariableElement field, final String segment) {
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N", inputs.single(), segment);

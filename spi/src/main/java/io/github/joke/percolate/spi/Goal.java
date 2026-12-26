@@ -2,7 +2,6 @@ package io.github.joke.percolate.spi;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -19,9 +18,6 @@ public interface Goal {
 
     /** The value that is converted, or empty if the target is a constant, or is made from other goals only. */
     Optional<TypeUse> source();
-
-    /** The members that the author declared for the target. The target is then assembled from them. */
-    Set<String> members();
 
     /** The options that the author declared for this target. An element has none. */
     List<DirectiveInput> options();

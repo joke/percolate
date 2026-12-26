@@ -6,6 +6,9 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
+import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -17,6 +20,8 @@ import java.util.stream.Stream
 
 import static io.github.joke.percolate.processor.test.Graphs.CODE
 import static io.github.joke.percolate.processor.test.Graphs.FirstStrategy
+import static io.github.joke.percolate.processor.test.Graphs.SecondStrategy
+import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.key
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -33,8 +38,10 @@ class GoalSearchSpec extends Specification {
     Structure structure = Mock()
     RuleAdmission admission = Mock()
     SearchLimits limits = Mock()
+    Shapes shapes = Mock()
+    SourceReads sourceReads = Mock()
     @Subject
-    GoalSearch search = new GoalSearch([strategy], ctx, goals, structure, admission, limits)
+    GoalSearch search = new GoalSearch([strategy], shapes, sourceReads, ctx, goals, structure, admission, limits)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 
@@ -156,7 +163,7 @@ class GoalSearchSpec extends Specification {
         def node = search.search(reading)
 
         then:
-        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * sourceReads.reads(type('A'), 'name', ctx) >> Stream.of(new SourceReads.Found(strategy.getClass(), read))
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * goals.after(reading, read) >> rest
         1 * strategy.rules(rest, ctx) >> Stream.empty()
@@ -178,6 +185,55 @@ class GoalSearchSpec extends Specification {
 
         then:
         0 * _
+    }
+
+    def 'a goal without declared parts keeps the offers of the strategies'() {
+        def offers = [offer(Rule.of(Rule.Kind.BUILD, 'x', 1, CODE))]
+
+        when:
+        def built = search.built(root, offers)
+
+        then:
+        0 * _
+
+        expect:
+        built.is(offers)
+    }
+
+    def 'a built goal gets the assembly of the shape for the declared parts, and no other way to build it'() {
+        def goal = key(target: type('T'), binding: binding(members: [b: binding(), a: binding()]))
+        def other = offer(Rule.of(Rule.Kind.USE, 'use', 1, CODE))
+        def assembly = Rule.of(Rule.Kind.BUILD, 'assembly', 1, CODE)
+        def supplied = []
+        def shape = Shape.of(Shape.SETTERS, [], { supplied.addAll(it); assembly })
+
+        when:
+        def built = search.built(goal, [offer(Rule.of(Rule.Kind.BUILD, 'x', 1, CODE)), other])
+
+        then:
+        1 * shapes.of(type('T'), ctx) >> Optional.of(new Shapes.Form(SecondStrategy, shape))
+        0 * _
+
+        expect:
+        built == [other, new Structure.Offer(SecondStrategy, assembly)]
+        supplied == ['b', 'a']
+    }
+
+    def 'a type without a shape, or with a refused one, gets no assembly'() {
+        def goal = key(target: type('T'), binding: binding(members: [a: binding()]))
+
+        when:
+        def without = search.built(goal, [])
+        def refused = search.built(goal, [])
+
+        then:
+        2 * shapes.of(type('T'), ctx) >>> [
+                Optional.empty(), Optional.of(new Shapes.Form(SecondStrategy, Shape.refused(1, 'no')))]
+        0 * _
+
+        expect:
+        without == []
+        refused == []
     }
 
     private Structure.Offer offer(final Rule rule) {

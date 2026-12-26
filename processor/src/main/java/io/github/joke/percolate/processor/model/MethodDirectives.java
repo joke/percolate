@@ -15,4 +15,5 @@ public class MethodDirectives {
     List<Bind> binds;
     Map<String, List<DirectiveInput>> inputsByTarget;
     List<ScopeInputOverride> scopeInputOverrides;
+    List<UnsetPath> unsets;
 }

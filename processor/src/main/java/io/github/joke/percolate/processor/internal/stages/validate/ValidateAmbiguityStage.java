@@ -9,15 +9,17 @@ import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.MethodCandidate;
+import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -32,27 +34,29 @@ public final class ValidateAmbiguityStage implements Stage {
 
     @Override
     public void run(final MapperContext ctx) {
-        if (ctx.hasErrors()) {
+        if (ctx.isMapperError()) {
             return;
         }
-        final var messages = new LinkedHashSet<String>();
-        ctx.getPlans().forEach(plan -> collect(plan, messages));
-        messages.forEach(message -> ctx.report(error(none(), message)));
+        final var messages = new LinkedHashMap<String, Subject>();
+        ctx.getPlans().stream().filter(plan -> plan.getRoot().isReached()).forEach(plan -> collect(plan, messages));
+        messages.forEach((message, subject) -> ctx.report(error(subject, message)));
     }
 
     @VisibleForTesting
-    void collect(final MethodPlan plan, final Set<String> messages) {
-        walk.chosen(plan, (goal, spot) -> check(goal, spot, messages));
+    void collect(final MethodPlan plan, final Map<String, Subject> messages) {
+        final var method = Subjects.of(plan.getMethod().getMethod(), null, null);
+        walk.chosen(plan, (goal, spot) -> check(goal, spot, message -> messages.putIfAbsent(message, method)));
     }
 
     @VisibleForTesting
-    void check(final GoalNode goal, final Spot spot, final Set<String> messages) {
+    void check(final GoalNode goal, final Spot spot, final Consumer<String> messages) {
         final var cheapest = settler.cheapest(goal);
         if (cheapest.size() > ONE_ROUTE) {
-            messages.add("ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
-                    + ": " + join(" and ", routes(cheapest))
-                    + " have the same cost. Remove one of them, or add a method that does the whole conversion in one"
-                    + " step");
+            messages.accept(
+                    "ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
+                            + ": " + join(" and ", routes(cheapest))
+                            + " have the same cost. Remove one of them, or add a method that does the whole conversion in one"
+                            + " step");
         }
     }
 

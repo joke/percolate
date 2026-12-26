@@ -65,7 +65,7 @@ class ElementContradictionSpec extends Specification {
                 *members,
                 '}')).errors()*.getMessage(null)
                 .findAll { !it.contains('MiscError') }
-                .collect { shorten(it) }
+                .collect { shorten(it.replaceFirst(/^\w+\(.*?\): /, '')) }
     }
 
     private static String shorten(final String message) {

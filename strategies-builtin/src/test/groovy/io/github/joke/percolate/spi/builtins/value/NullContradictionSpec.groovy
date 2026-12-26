@@ -109,7 +109,7 @@ class NullContradictionSpec extends Specification {
 
         expect:
         messages.size() == 1
-        messages[0].contains('tgt[name] has no producer')
+        messages[0].contains("no conversion from java.util.UUID to java.lang.String for the target 'name'")
     }
 
     def 'a self-call is reported if there is no other reason'() {
@@ -121,7 +121,7 @@ class NullContradictionSpec extends Specification {
 
         expect:
         messages.size() == 1
-        messages[0].startsWith('no conversion from java.util.List<java.util.UUID> to java.util.List<java.lang.String>:')
+        messages[0].contains('no conversion from java.util.UUID to java.lang.String for an element of the return value')
     }
 
     def 'an error of the declared source stays: #expected'() {
@@ -167,7 +167,7 @@ class NullContradictionSpec extends Specification {
                 ADDRESS,
                 '}']
         Compilation compilation = PercolateCompiler.compile(PercolateCompiler.source('examples.M', lines as String[]))
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }.collect { shorten(it) }
+        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }.collect { shorten(it.replaceFirst(/^\w+\(.*?\): /, '')) }
     }
 
     private static String shorten(final String message) {

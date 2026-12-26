@@ -160,7 +160,7 @@ class SelectionByCostSpec extends Specification {
 
     // The framework adds an error of its own to each mapper that stays deferred.
     private static List<String> errors(final Compilation compilation) {
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
+        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }*.replaceFirst(/^\w+\(.*?\): /, '')
     }
 
     private static String generated(final Compilation compilation) {

@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage
 import io.github.joke.percolate.processor.internal.stages.Stage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverAbstractMethodsStage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverCallableMethodsStage
@@ -209,6 +210,7 @@ class ProcessorModuleSpec extends Specification {
         Stage discoverB = Mock()
         ValidateNoDuplicateTargetsStage noDuplicateTargets = Mock()
         ValidateSourceParametersStage sourceParameters = Mock()
+        ResolveNamesStage resolveNames = Mock()
         ExpandStage expand = Mock()
         ExtractPlanStage extractPlan = Mock()
         DumpFullGraphStage dumpFullGraph = Mock()
@@ -221,7 +223,7 @@ class ProcessorModuleSpec extends Specification {
 
         when:
         def stages = ProcessorModule.stages(
-                [discoverA, discoverB], noDuplicateTargets, sourceParameters, expand, extractPlan,
+                [discoverA, discoverB], noDuplicateTargets, sourceParameters, resolveNames, expand, extractPlan,
                 dumpFullGraph, optionConsumption, realisation, ambiguity, methodCycles, dumpPlan, generate)
 
         then:
@@ -231,6 +233,7 @@ class ProcessorModuleSpec extends Specification {
         stages == [
                 discoverA, discoverB,
                 noDuplicateTargets, sourceParameters,
+                resolveNames,
                 expand, extractPlan,
                 dumpFullGraph,
                 optionConsumption, realisation, ambiguity, methodCycles,
