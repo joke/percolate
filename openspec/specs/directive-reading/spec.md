@@ -68,42 +68,6 @@ annotation being sought rather than by naming each container type at every call 
 - **WHEN** a `String` member is added to `@Map`
 - **THEN** the reader surfaces it as a directive input keyed by the member's own name, with no edit to the reader, the sink, or any core class
 
-### Requirement: DirectiveSink accepts bindings, inputs, scope inputs, constraints and rejections
-
-`DirectiveSink` SHALL expose exactly five entry points:
-
-- **bind** — declares a target binding at a target path, optionally pinned to a source path, with a `Subject`;
-- **input** — attaches an author-declared configuration value to a binding, keyed by a name the core does not
-  interpret, carrying a `Subject`; a structured input MAY carry several named members;
-- **scopeInput** — publishes a mapper-method parameter as a named scope input with a declared visibility;
-- **constrain** — attaches a demand-scoped admissibility constraint to a target path (see `demand-constraints`);
-- **reject** — states that what the author wrote is malformed on the reader's own terms, carrying a `Subject`
-  and a message the core reports verbatim as a permanent error.
-
-`constrain` and `reject` SHALL remain distinct. A constraint is **conditional**: it refuses candidates, so it is
-heard only if some strategy offers one, and a demand nothing can serve records no constraint refusal at all. A
-rejection is **unconditional**: it is reported whether or not anything ever demands the path the declaration
-names. A rule about a declaration's own well-formedness SHALL therefore be a rejection, never a constraint.
-
-The set of declared children at a target level SHALL be **derived** from the bound target paths, not declared
-separately, so it cannot disagree with the bindings.
-
-#### Scenario: A binding carries its source path and position
-- **WHEN** a reader processes `@Map(target = "street", source = "person.address.street")`
-- **THEN** it calls `bind` with the target path, the split source path, and a `Subject` positioned at the annotation
-
-#### Scenario: Declared children are derived
-- **WHEN** a method declares bindings at `address.street` and `address.city`
-- **THEN** the declared-children set at `address` is `{street, city}`, derived from the bound paths with no separate sink call
-
-#### Scenario: A structured input carries named members
-- **WHEN** a reader processes `@MapEnum(source = "NEW", target = "CREATED")`
-- **THEN** it attaches one input whose members are `source = "NEW"` and `target = "CREATED"`, carrying that annotation's `Subject`
-
-#### Scenario: An ambient parameter is published as a named inherited scope input
-- **WHEN** a reader processes an `@Ambient Order order` parameter
-- **THEN** it calls `scopeInput` naming the parameter `"order"` with inherited visibility
-
 ### Requirement: Two bindings at one target path SHALL be an error
 
 The core SHALL reject two bindings declared at the same target path on one method, regardless of which reader
@@ -158,3 +122,15 @@ would see only a generic "no plan" line, or an unrelated refusal at a shallower 
 #### Scenario: A shape violation is reported even when nothing demands the path
 - **WHEN** a violated shape rule leaves no strategy able to offer any candidate for that target path
 - **THEN** the rule's own message is still reported, rather than only the generic no-plan diagnostic
+
+### Requirement: The sink of a reader has four entries
+
+A reader SHALL be able to declare a binding, an option of a binding, a named input of the method, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
+
+#### Scenario: A rejection
+- **WHEN** a reader rejects a declaration
+- **THEN** the compilation fails with the text of the reader at the position of the declaration
+
+#### Scenario: Children of a target
+- **WHEN** a reader binds `address.zip` and `address.city`
+- **THEN** the target `address` has the children `zip` and `city`

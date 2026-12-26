@@ -14,8 +14,8 @@ exposing the kind-local operations a container can supply, each optional: `itera
 (`Cont<E> → E`, total, with a `NULLABLE` result), and the same-kind scope-owning `mapPresence` (`Cont<A> → Cont<B>`, for a
 presence wrapper). There SHALL be no separate sequence/presence handle split (`ContainerCodegen` and
 `WrapperCodegen` are unified into one). The paradigm-generic element `map`/`flatMap` is **not** a
-container handle method — it is the generic stream strategy's `ScopeCodegen`. A scope-owning
-Operation's handle weaves around the rendered child-plan lambda; `iterate`/`collect`/`wrap`/`unwrap`
+container handle method — it is the generic stream strategy's `ScopeCodegen`. A rule with
+a scoped premise weaves its handle around the rendered lambda; `iterate`/`collect`/`wrap`/`unwrap`
 render inline. The composer obtains every container `CodeBlock` from a handle and contains no literal
 container syntax.
 
@@ -66,12 +66,12 @@ presence wrapper. There SHALL be no `SequenceContainer`/`WrapperContainer` type 
 - **WHEN** a developer writes a class extending `Container` implementing `matches`, `element`, and the
   operation snippets it supports, annotated `@AutoService`
 - **THEN** the processor discovers it via `ServiceLoader` and uses it for matching and codegen, with no
-  change to the composer, the driver, or any built-in
+  change to the composer, the engine, or any built-in
 
 #### Scenario: Absence of collect makes a wrapper
 - **WHEN** a `Container` supplies no `collect`
 - **THEN** the engine treats it as a presence wrapper (no stream-collapse into it), and supplies its
-  `wrap`/`unwrap`/`mapPresence` where demanded
+  `wrap`/`unwrap`/`mapPresence` for a goal that needs them
 
 ### Requirement: Built-in containers are the first customers of the SPI
 
@@ -87,19 +87,22 @@ collection sequences `ListContainer`/`SetContainer` additionally supply a single
 - **THEN** both extend the one `Container` base; `ListContainer` supplies `collect`, `OptionalContainer`
   does not, and neither is distinguishable in shape from a developer-authored container
 
-### Requirement: Container codegen handles attach to Operations
+### Requirement: Container codegen handles attach to rules
 
-Container codegen handles (per-paradigm snippet providers) SHALL attach to the container
-`Operation`: the scope-owning Operation's handle weaves the container operation around the rendered
-child-scope lambda; a wrap/unwrap Operation's handle renders inline like any scalar codegen. The
-composer obtains every container `CodeBlock` from a handle and owns only the recursive plan walk —
-adding a container still requires no engine or composer change.
+Container codegen handles (per-paradigm snippet providers) SHALL attach to the container `Rule`: the handle of a rule
+with a scoped premise weaves the container call around the rendered lambda; the handle of a wrap or unwrap rule renders
+inline like any scalar codegen. The composer obtains every container `CodeBlock` from a handle and owns only the
+recursive plan walk — adding a container still requires no engine or composer change.
 
-#### Scenario: Handle weaves around the child lambda
-- **WHEN** the composer renders a scope-owning container Operation
-- **THEN** it obtains the iterate/collect (or map/orElse) snippets from the Operation's handle and
-  inserts the rendered child plan as the lambda body
+#### Scenario: Handle weaves around the lambda
+- **WHEN** the composer renders a container rule with a scoped premise
+- **THEN** it obtains the container snippet from the handle of the rule and inserts the rendered plan of the premise as
+  the lambda body
 
 #### Scenario: One class per container still suffices
 - **WHEN** a developer adds support for a new container type
 - **THEN** one class provides both candidacy and the codegen handle, with no composer modification
+
+#### Scenario: Nested containers nest lambdas
+- **WHEN** the target is `List<List<B>>` from `List<List<A>>`
+- **THEN** the body of the chosen lambda contains another lambda

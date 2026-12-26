@@ -8,9 +8,9 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: two author interfaces (`ExpansionStrategy` and the source-facing `SourceProjection`) plus the `Container` base and the `Conversion` / `Accessor` archetype bases; the immutable result/context types (`OperationSpec`, `Port`, `PortType`, `Demand`, `Directive`, `ChildScopeSpec`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; the `LiteralCoercion` helper; and the `TypeProbe`, `Containers`, and `Weights` utilities. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: two author interfaces (`ExpansionStrategy` and the source-facing `SourceProjection`) plus the `Container` base and the `Conversion` / `Accessor` archetype bases; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `Refusal`, `Read`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; the `LiteralCoercion` helper; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
-The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, `Step`, or `ElementSeed` — these are removed or replaced by the unified `OperationSpec` / `Port` / `Demand` / `OperationCodegen` surface.
+The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `OperationCodegen` surface.
 
 The package SHALL declare `@NullMarked` via `package-info.java`.
 
@@ -26,7 +26,7 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 
 #### Scenario: result and context types are present
 - **WHEN** the `io.github.joke.percolate.spi` package is inspected
-- **THEN** the result type `OperationSpec`, the port type `Port`, the demand context `Demand`, and the codegen interfaces `Codegen` / `OperationCodegen` / `ScopeCodegen` are present
+- **THEN** the types `Goal`, `Rule`, `Premise`, `Refusal`, `Read` and the codegen interfaces `Codegen` / `OperationCodegen` / `ScopeCodegen` are present
 
 #### Scenario: Built-in strategies have no forbidden imports
 - **WHEN** the import statements of the built-in strategies are inspected
@@ -36,26 +36,6 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 - **WHEN** `spi/build.gradle` is inspected
 - **THEN** it declares neither `project(':annotations')` nor `project(':processor')` on any `compile` / `implementation` / `api` configuration
 - **AND** its only non-JDK `api` dependency is `project(':percolate-javapoet')`, and it declares no dependency on `com.palantir.javapoet:javapoet`
-
-### Requirement: ExpansionStrategy has two questions and no priority
-
-`ExpansionStrategy` SHALL declare exactly two methods, `expand(ProduceDemand, ResolveCtx)` and `descend(DescendDemand, ResolveCtx)`. Both SHALL return `Stream<Offer>` and SHALL be empty by default. A strategy SHALL override exactly one of them, decide only from its demand, and not read the graph. A strategy SHALL state a preference only as the weight of its own Operation.
-
-#### Scenario: ExpansionStrategy with no match returns empty
-- **WHEN** an implementor decides nothing applies to the demand
-- **THEN** the overridden method returns `Stream.empty()` and does not throw
-
-#### Scenario: A strategy overrides exactly one method
-- **WHEN** a producer strategy and an accessor strategy are inspected
-- **THEN** the producer overrides `expand`, the accessor overrides `descend`, and each leaves the other method empty
-
-#### Scenario: No priority exists
-- **WHEN** the interface is inspected
-- **THEN** it declares no `priority()` method
-
-#### Scenario: Both questions carry the same answer shape
-- **WHEN** the two method signatures are compared
-- **THEN** both return `Stream<Offer>`, so an accessor can refuse through the same channel as a producer
 
 ### Requirement: Strategies are discovered through one ServiceLoader call
 
@@ -97,117 +77,9 @@ The strategy list SHALL be sorted by the ascending class name, so that the outpu
 - **WHEN** a route of one step carries one `TIE_BREAK` and a different route has two steps
 - **THEN** the route of one step wins
 
-### Requirement: A strategy can ask for one argument
-
-`Port.argument(type, nullness)` SHALL create a sub-target port for the one value that a binding gives to an Operation, for example the source of a binding with a `defaultValue`. The engine SHALL NOT show the name of the argument in a diagnostic, and the declared children of a demand SHALL NOT contain it.
-
-#### Scenario: The argument is not a declared child
-- **WHEN** a binding declares a `defaultValue` for a target without children
-- **THEN** the demand for the target has no declared children
-
-### Requirement: Directive type
-
-The `percolate-spi` module SHALL define a `io.github.joke.percolate.spi.Directive` type that exposes the
-author-declared configuration in effect at a demand WITHOUT exposing raw compiler internals as the primary
-surface. `Directive` SHALL expose exactly two things:
-
-- **`sourcePath()`** — the structural source path the engine walks, as ordered segments, empty when none;
-- **`inputs()`** — every other author-declared configuration value, as an ordered list of `DirectiveInput`.
-
-A `DirectiveInput` SHALL carry a `key()` (the name under which a reader declared it), an optional scalar
-`value()`, optional named `member(String)` accessors for a structured input, and a `subject()` — an **opaque**
-position handle (see `strategy-refusals`). Convenience lookups by key MAY be provided.
-
-The core SHALL NOT enumerate, name, or interpret any key. A strategy reads the keys it owns; a key it does not
-recognise is simply not read. Adding a configuration member SHALL require no change to `Directive`, to the
-engine, or to any core stage.
-
-#### Scenario: Directive hides compiler internals
-- **WHEN** the `Directive` type is inspected
-- **THEN** its public accessors expose configuration through `Directive`'s own surface
-- **AND** a strategy reading the source path or a declared input does not require importing `javax.lang.model` annotation-mirror types
-
-#### Scenario: Directive exposes a present scalar input
-- **WHEN** a strategy reads the input keyed `constant` from a directive declared by `@Map(target = "status", constant = "ACTIVE")`
-- **THEN** it observes an input present with the value `"ACTIVE"`
-
-#### Scenario: Directive reports an unwritten member as absent
-- **WHEN** a strategy looks up the input keyed `defaultValue` on a directive declared by `@Map(target = "x", source = "in.x")`
-- **THEN** no such input is present
-
-#### Scenario: Directive reports an empty-string input as present
-- **WHEN** a strategy reads the input keyed `constant` from a directive declared by `@Map(target = "note", constant = "")`
-- **THEN** it observes an input present with the empty string as its value, not absent
-
-#### Scenario: Directive exposes a structured input's members
-- **WHEN** a strategy reads an input keyed `mapEnum` declared from `@MapEnum(source = "NEW", target = "CREATED")`
-- **THEN** it reads `source` as `"NEW"` and `target` as `"CREATED"` through that input's member accessors
-
-#### Scenario: Every input carries a position handle
-- **WHEN** a strategy reads any `DirectiveInput`
-- **THEN** it can obtain that input's `Subject` and pass it into a refusal, without being able to inspect the underlying element or annotation value
-
-#### Scenario: The core names no key
-- **WHEN** the `processor` module's sources are searched for directive key literals
-- **THEN** no core class declares or compares against a configuration key name
-
-### Requirement: OperationSpec carries consumed option keys
-
-An `OperationSpec` SHALL carry a set of **consumed directive inputs** — the `DirectiveInput`s the emitting
-strategy read to produce it. The set SHALL be **additive and optional**: existing factory entry points that
-build a production without inputs SHALL remain source-compatible and yield an empty consumed set. The set is a
-neutral structural fact recorded by the strategy that read the input; the processor unions it over the winning
-plan to diagnose any declared-but-unconsumed input (see the `directive-options` capability). Consumption SHALL
-be recorded **per input**, so one entry of a repeated structured input can be consumed while another is not.
-Strategies stay myopic and receive no graph access.
-
-#### Scenario: A production that read an input records it
-- **WHEN** a temporal format strategy produces a value by reading the input keyed `format`
-- **THEN** the resulting `OperationSpec` carries that `DirectiveInput` among its consumed inputs
-
-#### Scenario: A production that read no input has an empty consumed set
-- **WHEN** `WidenPrimitive` produces an `int → long` widening spec
-- **THEN** the resulting `OperationSpec` carries an empty consumed set
-
-#### Scenario: Consumption is per entry of a repeated input
-- **WHEN** two `@MapEnum` entries are declared and the strategy can use only one
-- **THEN** the emitted spec records exactly the used entry as consumed, leaving the other unconsumed
-
-### Requirement: OperationSpec may request a deduplicated class member
-
-An `OperationSpec` MAY declare one or more **member requests**, each describing a class-level member the generated mapper needs plus a way to reference it from the operation's codegen. `MemberRequest` SHALL be a **pseudo-sealed** base exposing only a content **dedup key** through `getDedupKey()`, with exactly two leaves reached through two static factories. It SHALL be an abstract class with a package-private constructor rather than an interface, so membership is pinned to those two leaves — the same Java 11 closed-hierarchy convention `Offer` and `PortType` already follow, and the reason the generate stage may walk the shape structurally:
-
-- `MemberRequest.field(TypeName, CodeBlock, String)` — a field, described by its type, its initializer, and its dedup key.
-- `MemberRequest.method(String, TypeName, List<Parameter>, CodeBlock, String)` — a method, described by a **name hint**, its return type, its ordered parameter list, its body, and its dedup key. Each parameter carries a type and a name. The hint seeds the class-scope name allocation; the stage still owns the final name, so a hint that collides is disambiguated rather than honoured verbatim. Without it the stage would have to invent a method name from the return type, which reads poorly and would put naming vocabulary in the engine.
-
-The request SHALL be **additive and optional**: a spec that needs only an inline expression declares none. The code-generation stage SHALL deduplicate member requests by their dedup key across all method bodies and emit each distinct member once (see the `code-generation` capability). A strategy that needs an inline (non-shared) value SHALL declare no member request and render it inline instead — this is how a thread-unsafe formatter stays per-call.
-
-A method request lets a strategy emit a statement sequence without a composable statement shape in the SPI: the statements live in the requested member and the operation still renders one expression. The code-generation stage SHALL dispatch on the kind the strategy declared and SHALL NOT select a kind of its own, in the same way `OperationCodegen` and `BodyCodegen` coexist.
-
-#### Scenario: A strategy requests a shared field member
-- **WHEN** a `java.time` format strategy produces a value using a shared `DateTimeFormatter`
-- **THEN** the emitted `OperationSpec` declares `MemberRequest.field` whose type is `DateTimeFormatter`, whose initializer is `DateTimeFormatter.ofPattern("…")`, and whose codegen references the member
-
-#### Scenario: A strategy requests a method member
-- **WHEN** an assembly strategy produces a value through a statement sequence
-- **THEN** the emitted `OperationSpec` declares `MemberRequest.method` carrying the name hint, the return type, the ordered parameters, and the body
-- **AND** its `OperationCodegen` renders one call to that member
-
-#### Scenario: A strategy that inlines requests no member
-- **WHEN** a legacy-`Date` format strategy produces a value using a per-call `SimpleDateFormat`
-- **THEN** the emitted `OperationSpec` declares no member request and renders `new SimpleDateFormat("…")` inline
-
-#### Scenario: A colliding name hint is disambiguated rather than honoured
-- **WHEN** two method requests under distinct dedup keys carry the same name hint
-- **THEN** each is emitted, and the code-generation stage allocates them distinct names
-
-#### Scenario: Both kinds share one dedup namespace
-- **WHEN** a field request and a method request declare the same dedup key
-- **THEN** the code-generation stage reports the conflict, as it does for two conflicting requests of one kind
-
 ### Requirement: Strategy author mixins
 
-The `percolate-spi` module SHALL provide the abstract `Container` base for declaring a container in one class, plus archetype convenience bases for the recurring target-driven shapes — `Conversion` (a unary `target ← input` conversion) and `Accessor` (a directive-pinned source-path-segment accessor) — all on the single uniform `ExpansionStrategy.expand` surface. The `Container` base SHALL implement **both** `ExpansionStrategy` (its kind-local target-driven ops) and `SourceProjection` (projecting its kind to its own intermediate), so a container author still writes a single class. There SHALL be **no candidate-iterating mixin**: the former `CombinatorialMatch` (whose default `expand` iterated `demand.candidates()` and delegated to a per-`(from,to)` method) is removed, because the engine, not the strategy, sources inputs. A container declares its type predicate, element extractor, kind-local operation snippets, and its functor-lift `map` over its own intermediate; the base emits target-driven `OperationSpec`s (the lift carrying a type-variable input port). The `Conversion` base wires each author-declared input into a one-port `OperationSpec`; the `Accessor` base reads the pinned segment and parent type and wires the one-port accessor `OperationSpec`.
+The `percolate-spi` module SHALL provide the abstract `Container` base for declaring a container in one class, plus archetype convenience bases for the recurring shapes — `Conversion` (a unary `target ← input` conversion) and `Accessor` (a source-path-segment accessor) — all on the single uniform `ExpansionStrategy` surface. The `Container` base SHALL implement **both** `ExpansionStrategy` (its kind-local rules) and `SourceProjection` (projecting its kind to its own intermediate), so a container author still writes a single class. There SHALL be **no candidate-iterating mixin**, because the engine, not the strategy, sources inputs. A container declares its type predicate, element extractor, kind-local snippets, and its mapping over its own intermediate; the base emits the `Rule`s. The `Conversion` base wires each author-declared input into a rule with one `from` premise; the `Accessor` base reads the segment and parent type and wires the `Read`.
 
 #### Scenario: No candidate-iterating mixin exists
 - **WHEN** the `io.github.joke.percolate.spi` package is inspected
@@ -219,31 +91,7 @@ The `percolate-spi` module SHALL provide the abstract `Container` base for decla
 
 #### Scenario: A conversion or accessor is authored on its archetype base
 - **WHEN** a developer declares a unary conversion or a source accessor
-- **THEN** it extends `Conversion` (supplying the input-typed conversion steps) or `Accessor` (supplying the member match for the pinned segment), and the base wires the one-port `OperationSpec` — the author reads no candidates
-
-### Requirement: Built-in strategies bind to ExpansionStrategy
-
-Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the container strategies, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Container` / `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
-
-`DirectAssign` SHALL be target-driven: for any demand, except one for a container that percolate copies (see `container-expansion`), it emits a single identity `OperationSpec` (label `assign`, weight `Weights.NOOP`) whose lone port is **reuse-only** and nullness-transparent to the demand — the driver binds an in-scope source that fits the demand, or the operation does not apply (it is never minted). It reads no candidate. The zero-cost identity Operation flows the bound source value through; a round-trip that reuses a downstream Value closes a cycle the cost-extraction fold never chooses.
-
-#### Scenario: built-ins register under the unified service type
-- **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
-- **THEN** it carries `@AutoService(ExpansionStrategy.class)`
-- **AND** it implements `ExpansionStrategy` directly or through a base
-
-#### Scenario: The builder strategies bind like every other built-in
-- **WHEN** the sources of `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, and `SideLocatedBuilder` are inspected
-- **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
-
-#### Scenario: DirectAssign emits a zero-cost reuse-only identity for the demand
-- **WHEN** `DirectAssign.expand` processes a demand for a type that percolate does not copy
-- **THEN** it emits one `OperationSpec` of weight `Weights.NOOP` with a single reuse-only port carrying the demanded type and nullness
-- **AND** the driver binds an in-scope source that fits to that port, or the operation does not apply
-
-#### Scenario: DirectAssign makes no offer for a copied container
-- **WHEN** `DirectAssign.expand` processes a demand for a `List`, `Set`, `Collection`, `Map` or an array
-- **THEN** it makes no offer, and the strategy for the copy makes one with a non-null port
+- **THEN** it extends `Conversion` (supplying the input-typed conversion steps) or `Accessor` (supplying the member match for the segment), and the base wires the rule or the read — the author reads no candidates
 
 ### Requirement: ResolveCtx is the narrow type-query seam
 
@@ -256,7 +104,7 @@ methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAss
 `isOptional`/`isStream`/`isCollection`/`isIterable`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
 and member reflection (`membersOf`/`isField`/`isMethod`/`isConstructor`/`isPrivate`/`isStatic`/
 `superclassOf`) are all counted. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
-nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to `MapperGraph`, `Edge`, `Node`, `EdgeKind`,
+nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to the engine's goal table,
 `MapperStep`, or any other type from `processor.graph` or `processor.stages.*`. It SHALL NOT expose a
 feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.
 
@@ -321,7 +169,7 @@ opaque token without importing `Types`/`Elements`).
 ### Requirement: TypeMirror is an opaque pass-through token
 
 Engine and strategy code SHALL treat every `javax.lang.model.type.TypeMirror` (and `Element`) it handles as
-an **opaque pass-through token**: it MAY hold one, store it in an `OperationSpec`/`Port`, and hand it back to
+an **opaque pass-through token**: it MAY hold one, store it in a `Rule`/`Premise`, and hand it back to
 the `ResolveCtx` seam or to codegen emission, but SHALL NOT invoke a `TypeMirror`/`Element` method on it
 (`getKind`, `getTypeArguments`, a cast to `DeclaredType`, …) and SHALL NOT call `Types`/`Elements` directly.
 Consequently a unit test's mocked `ResolveCtx` never stubs a method **on** a `TypeMirror`; the mirror is a
@@ -365,7 +213,7 @@ The percolate-spi module SHALL expose a constant `METHOD` on `io.github.joke.per
 
 ### Requirement: Weights.CONTAINER constant
 
-The percolate-spi module SHALL expose a constant `CONTAINER` (a positive `int`) on `io.github.joke.percolate.spi.Weights` representing the base cost of a container-shaped hop. `Weights.CONTAINER` SHALL equal two steps, so it is heavier than `Weights.STEP` and `Weights.METHOD` and cheaper than `Weights.EXPENSIVE` (three steps). The container built-in strategies (`OptionalContainer`, `ListContainer`, `SetContainer`, `ArrayContainer` — extending the single `Container` base, with `CollectionContainer` as a shared collection base) SHALL use this constant as the base `weight` of the container `OperationSpec`s they emit.
+The percolate-spi module SHALL expose a constant `CONTAINER` (a positive `int`) on `io.github.joke.percolate.spi.Weights` representing the base cost of a container-shaped hop. `Weights.CONTAINER` SHALL equal two steps, so it is heavier than `Weights.STEP` and `Weights.METHOD` and cheaper than `Weights.EXPENSIVE` (three steps). The container built-in strategies (`OptionalContainer`, `ListContainer`, `SetContainer`, `ArrayContainer` — extending the single `Container` base, with `CollectionContainer` as a shared collection base) SHALL use this constant as the base `weight` of the container rules they emit.
 
 #### Scenario: Weights.CONTAINER exists and is positive
 - **WHEN** the source of `Weights` is inspected
@@ -399,45 +247,6 @@ The spec SHALL be tagged `@spock.lang.Tag('unit')` and SHALL NOT invoke `Expansi
 - **THEN** no import references `io.github.joke.percolate.processor.*`
 - **AND** no invocation of `ExpansionHarness`, `ExpandStage`, or `ProcessorModule` appears
 
-### Requirement: OperationSpec result type
-
-A strategy match SHALL produce an `OperationSpec`: a **required, human-readable `label`** describing
-the production, the operation's codegen, its weight, its ordered port signature (per port: name
-and declared type use), the type use of the produced output, optionally
-a child-scope declaration (container element mapping: element-in and element-out types), and
-**optionally a neutral call-target identity** — the `MethodCandidate` (method and receiver) that a
-method-call production invokes. The `label` SHALL be a fully-typed description the strategy composes from its match (e.g.
-`int→long`, `new Address(int, String)`, `getStreet()`, `"ACTIVE"`, `map`); conversions SHALL use the
-glyph arrow `→`. The call-target field SHALL be **additive and optional**: existing factory entry
-points that build a production without one SHALL remain source-compatible, and a production that is
-not a method call SHALL carry no call target. The call target is a **neutral structural fact** ("this
-op calls this method on this receiver"), recorded by a method-call strategy from identity it already holds — never a
-"self-call" marker, which would require a strategy to know the method-under-generation (it cannot:
-the demand context exposes no current method). Interpreting the fact (self-call vs delegation) is the
-driver's concern, where the `MethodScope` is known. The spec is plain data; the driver turns it into
-one atomic `AddOperation` delta. Strategies receive no graph access and stay myopic.
-
-#### Scenario: Spec is plain data
-- **WHEN** a strategy returns an `OperationSpec`
-- **THEN** it contains a label, codegen, weight, ports, output typing, optional child-scope
-  declaration, and an optional call-target identity, and exposes no graph or engine surface
-
-#### Scenario: Label is a typed production description
-- **WHEN** `WidenPrimitive` produces an `int`-to-`long` widening spec
-- **THEN** the spec's `label` is `int→long` (using the glyph arrow), not a codegen class name
-
-#### Scenario: A method-call production records its call target
-- **WHEN** the method-call strategy produces the demanded type by calling a single-argument method
-- **THEN** the resulting `OperationSpec` carries that method's `MethodCandidate`, including its receiver, as its call target, so the driver can apply the binding-time self-call rule without inspecting the `label`
-
-#### Scenario: A non-method production carries no call target
-- **WHEN** a conversion, accessor, constant, constructor, wrap, iterate, collect, or element-map spec is produced
-- **THEN** the resulting `OperationSpec` carries no call target (the field is absent)
-
-#### Scenario: Codegen render contract survives
-- **WHEN** an Operation's codegen renders
-- **THEN** it implements `render(IncomingValues)` with incoming values keyed by port name
-
 ### Requirement: Codegen surface omits VarNames and LoopContainerCodegen
 
 The `io.github.joke.percolate.spi` codegen surface SHALL NOT declare a `VarNames` type or a
@@ -453,254 +262,17 @@ be no `VarNames` parameter threaded through the render contract. The `Codegen` m
 - **WHEN** the `io.github.joke.percolate.spi` package is inspected
 - **THEN** no `LoopContainerCodegen` type exists
 
-### Requirement: Demand decision context
-
-The demand context SHALL come in two shapes, matching the two strategy questions. Both SHALL extend a common
-`Demand` exposing the `Directive` in effect:
-
-- a **produce demand** (`ProduceDemand`, handed to `expand`) additionally exposing: the demanded Value's type
-  use; the declared bindings at the current target level (for assembly); its one declared source; if it is an
-  element of a container; and the declared target in words, for the text of a refusal. The words SHALL be empty for an intermediate value of a
-  conversion, because the author did not declare its type and its nullness.
-- a **descend demand** (`DescendDemand`, handed to `descend`) additionally exposing: the concrete **parent
-  type** (and nullness) being descended and the single source-path **segment** to resolve. It SHALL NOT pun the
-  parent as a "target type": the produced output type is the strategy's answer, not a field of the demand.
-
-The `Directive` a descend demand carries SHALL be the directive of the **binding whose source path is being
-walked** — not a per-segment directive. Neither shape SHALL expose a candidate snapshot of in-scope source
-Values (the engine sources inputs and grounds type-variable ports by matching), nor the graph, nor any handle to
-traverse it.
-
-#### Scenario: Assembly reads the goal spec from the produce demand
-- **WHEN** `ConstructorCall` matches a produce demand
-- **THEN** it reads the declared-children name set from the demand, not from a group
-
-#### Scenario: A descend demand carries the parent type and segment, not a target pun
-- **WHEN** `GetterPathResolver` is handed a descend demand for segment `name` on parent `Person`
-- **THEN** it reads `Person` as the parent type and `name` as the segment, and its emitted output type is the
-  accessor's return type — the demand carries no `targetType()` standing in for the parent
-
-#### Scenario: An accessor reads the walked binding's directive
-- **WHEN** an accessor is handed a descend demand for a segment of the source path declared by a binding
-- **THEN** `directive()` returns that binding's directive, identical to the one the binding's produce demand carries
-
-#### Scenario: Neither demand shape exposes candidates
-- **WHEN** a strategy inspects its demand
-- **THEN** there is no `candidates()` accessor; it cannot enumerate in-scope source Values
-
-#### Scenario: A refusal names the declared target
-- **WHEN** a strategy refuses a demand for the slot `name` of the method `map(User)`
-- **THEN** the demand gives the words `the target 'name' in map(…)`, and the strategy reads no location and no method
-
-#### Scenario: An element of a container
-- **WHEN** a strategy inspects the demand for an element in the mapping of a list
-- **THEN** the demand says that it is an element, and a demand for a property of the return value does not
-
-#### Scenario: An intermediate value has no declared target
-- **WHEN** a strategy inspects the demand for the `Stream<B>` of a `List<B>` slot
-- **THEN** the demand gives no words for the target
-
-### Requirement: Nullness handling and source accessors are strategies
-
-The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer a produce demand and read only that demand. An accessor SHALL answer a descend demand with one unary Operation for one segment, and SHALL NOT demand a shallower segment again.
-
-#### Scenario: The nullness strategies are service-loadable
-- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
-- **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
-
-#### Scenario: A default accepts a produced value
-- **WHEN** no in-scope source has the demanded type, an operation can produce it as `NULLABLE`, and a default is declared
-- **THEN** the default consumes the result of that operation
-
-#### Scenario: An accessor descends from an already-landed parent
-- **WHEN** the driver descends the `street` segment with the `p.address` `Value` already landed
-- **THEN** an accessor strategy emits the `getStreet()` Operation from the landed `address` parent, and demands no parent segment again
-
-### Requirement: The produce demand shows its one declared source
-
-`ProduceDemand` SHALL give the type use of the one source that the demand can use, or nothing if it has no source. If a path has several source values, the strategy SHALL be asked one time for each of them. It SHALL NOT give a list, a `Value` or access to the graph. A strategy MAY use it to decide what it offers. The engine SHALL still connect each port.
-
-#### Scenario: A declared path
-- **WHEN** a binding has the source `s.u.a`
-- **THEN** the demand gives the type and the nullness of the value of that path
-
-#### Scenario: The implicit source of a return value
-- **WHEN** a method has one parameter without `@Ambient` and no directive binds its return value
-- **THEN** the demand of the return value gives the type and the nullness of that parameter
-
-#### Scenario: No source
-- **WHEN** a target has a `constant`, a `defaultValue`, or only nested targets below the return value
-- **THEN** the demand gives no source
-
-#### Scenario: A path with two accessors
-- **WHEN** the path of a binding has a getter and a field with different types
-- **THEN** a strategy is asked two times, and each demand gives one source
-
-### Requirement: TypeProbe and Containers forward to the ResolveCtx seam
-
-The `percolate-spi` module SHALL ship two public utilities forwarding onto the `ResolveCtx` type-query seam
-(kept as source-compatible surfaces; new call sites SHOULD prefer the `ResolveCtx` methods directly):
-`io.github.joke.percolate.spi.TypeProbe` (`asTypeElement`, `isType`, `isEnum`, `simpleName` — each taking a
-`ResolveCtx` and delegating to it) and `io.github.joke.percolate.spi.Containers` (`isOptional`/`isStream`/
-`isList`/`isSet`/`isCollection`/`isIterable`, each delegating to the corresponding `ResolveCtx` method).
-Neither SHALL hold its own FQN/erasure-match logic or any direct `javax.lang.model` type/element/mirror
-interrogation — every higher-level question is answered by the seam. Four purely-syntactic `Containers`
-accessors — `isArray(TypeMirror)`, `isReferenceType(TypeMirror)`, `typeArgument(TypeMirror, int)`, and
-`arrayComponentType(TypeMirror)` — never needed a compiler-backed `ResolveCtx` and keep their original
-no-`ResolveCtx` shape, operating on the `TypeMirror`'s own structural shape (`getKind()`, casts) directly.
-
-#### Scenario: Containers delegates directly to the seam
-- **WHEN** `Containers.isOptional`/`isStream`/`isList`/`isSet`/`isCollection`/`isIterable` resolve a type
-- **THEN** each calls the identically-named `ResolveCtx` method directly (not `TypeProbe.isType`); no FQN/erasure-match logic is re-implemented in `Containers`
-
-#### Scenario: TypeProbe delegates directly to the seam
-- **WHEN** `TypeProbe.asTypeElement`/`isType`/`isEnum`/`simpleName` are called
-- **THEN** each calls the identically-named `ResolveCtx` method with the same arguments
-
-#### Scenario: The four ctx-free Containers accessors need no ResolveCtx
-- **WHEN** `Containers.isArray`, `isReferenceType`, `typeArgument`, or `arrayComponentType` is called
-- **THEN** it operates on the `TypeMirror`'s own `getKind()`/structural shape with no `ResolveCtx` parameter
-
-### Requirement: Two strategy questions, both candidate-free and myopic
-
-Every `ExpansionStrategy` SHALL answer one of **two** questions and return `Offer`s: a **produce** question
-("what produces this demanded target?", via `expand`) or a **descend** question ("what does reading this segment
-off this parent yield?", via `descend`). A producer is distinguished only by what it reads from its produce
-demand — the `targetType` (conversions, containers) or the `declaredChildren` (assembly). An accessor reads the
-parent type and segment of its descend demand, and MAY read the walked binding's directive. No strategy of
-either kind reads a candidate snapshot to decide what to emit; the engine sources every input port. The
-element-mapping case that needs a source element type declares a **type-variable port** (see
-`polymorphic-conversion`), grounded by the engine, not enumerated by the strategy. These two questions are the
-only expansion surfaces; there SHALL be no third, and both keep strategy decisions purely local (no graph, no
-candidates).
-
-#### Scenario: Producers and accessors both read no candidates
-- **WHEN** any conversion/assembly/container producer or any accessor decides what to emit
-- **THEN** it reads only its demand (a produce demand's target/nullness/directive/declared-children, or a descend
-  demand's parent type, segment and directive) — never an in-scope candidate list
-
-#### Scenario: Accessors answer the descend question, producers the produce question
-- **WHEN** the strategy surface is inspected
-- **THEN** conversions, containers, assembly, and nullness crossings answer `expand`; the getter / method / field
-  accessors answer `descend`; no strategy answers both
-
-#### Scenario: Refusing is not a third question
-- **WHEN** a strategy refuses
-- **THEN** it does so within one of the two questions, returning a refusal `Offer` — no separate validation or explanation entry point exists on the interface
-
 ### Requirement: Source-facing SourceProjection SPI
 
-The `percolate-spi` module SHALL ship a second author interface, `io.github.joke.percolate.spi.SourceProjection`, parallel to `ExpansionStrategy` and discovered the same way (`ServiceLoader`). Where an `ExpansionStrategy` answers "what produces this **target**?", a `SourceProjection` answers "what other types may this in-scope **source** be viewed as?" — its only effect is to contribute extra grounding-match candidates (design D8). A projection SHALL be consulted **only** to widen grounding-by-match's match set; it SHALL NOT receive or traverse the graph, and it SHALL return an empty stream for a source it does not recognise. The engine SHALL consume the projected types **structurally** (unifying them like any other source type) and SHALL name no container kind.
+The `percolate-spi` module SHALL ship a second author interface, `io.github.joke.percolate.spi.SourceProjection`, discovered the same way as `ExpansionStrategy` (`ServiceLoader`). A `SourceProjection` answers "what other types may this source be viewed as?". `ResolveCtx.viewsOf(source)` SHALL give the source and each projected type, and a strategy that maps elements SHALL read it. A projection SHALL return an empty stream for a source it does not recognise. The engine SHALL name no container kind.
 
 #### Scenario: A collection source is projected to its element stream
-- **WHEN** a `List<X>` source is in scope and a stream container's `SourceProjection` is registered
-- **THEN** the projection contributes `Stream<X>`, so a type-variable `Stream<A>` element-map port grounds `A := X` and the concrete `Stream<X>` is produced target-driven by the container's own `iterate`
+- **WHEN** a `List<X>` source is viewed and a stream container's `SourceProjection` is registered
+- **THEN** the views contain `Stream<X>`
 
 #### Scenario: An unrecognised source projects nothing
 - **WHEN** a `SourceProjection` is handed a source it does not recognise
-- **THEN** it returns an empty stream and contributes no grounding candidate (no bridge is invented)
-
-### Requirement: Port declares an explicit sourcing mode
-
-Each `Port` of an `OperationSpec` SHALL declare how the engine binds its feeding `Value` through **two
-orthogonal axes**, so the driver dispatches on declared facts and never reconstructs a port's intent from a
-name-match or a boolean, and so no axis names a user-facing feature:
-
-- a **selector**, one of `BY_TYPE` (the feeding `Value` must fit the type use of the port)
-  or `BY_NAME` (the feeding `Value` is the scope input published under the port's binding name);
-- an **on-miss** rule, one of `DECLINE` (the operation does not apply), `MINT` (a fresh `FREE` intermediate of
-  the port's type and nullness is minted at the output location and re-demanded) or `REQUIRE` (the port could
-  not be sourced and this is an error, reported by the engine in port vocabulary).
-
-`SUBTARGET` remains a distinct third case and is not a selection at all: the engine mints a fresh `FREE` demand
-at the child location (the parent target path extended by the port's name) and re-demands it. Assembly
-strategies stamp their parameter ports `SUBTARGET`.
-
-Named factories SHALL keep call sites readable: a plainly-constructed concrete port SHALL be `BY_TYPE` + `MINT`
-(the former `REUSE_OR_MINT` default, so existing concrete-port construction is source-unaffected); a reuse-only
-port SHALL be `BY_TYPE` + `DECLINE`; a by-name port SHALL be `BY_NAME` + `REQUIRE` and SHALL carry a non-empty
-binding name. A port SHALL NOT carry a field that is meaningless for its selector.
-
-A strategy SHALL choose a port's axes as a purely local decision; they carry **no** graph or candidate access,
-and the engine — not the strategy — owns the child location, the scope's named inputs, and every graph mutation.
-Each axis SHALL remain **extensible**: a further selector or on-miss rule SHALL be addable without changing the
-existing ones or the strategies that declare them.
-
-#### Scenario: An assembly port is a sub-target
-- **WHEN** `ConstructorCall` emits a constructor parameter port
-- **THEN** the port is a `SUBTARGET` port, and the engine mints a child-target demand at the parent path extended by the port name
-
-#### Scenario: A reuse-only port declines on a miss
-- **WHEN** `DirectAssign`, a nullness crossing, or a container `unwrap` emits its consuming input port
-- **THEN** the port is `BY_TYPE` with on-miss `DECLINE`, and the engine binds an in-scope source or the Operation does not apply (never minted)
-
-#### Scenario: A default conversion port mints on a miss
-- **WHEN** a unary conversion (e.g. `int→long`) emits its value port without specifying axes
-- **THEN** the port is `BY_TYPE` with on-miss `MINT`, and the engine binds an in-scope source or mints a fresh intermediate at the output location
-
-#### Scenario: A by-name port names its binding and requires it
-- **WHEN** `MethodCallBridge` emits the port for a candidate parameter published under the binding name `order`
-- **THEN** the port is `BY_NAME` with on-miss `REQUIRE` and carries the binding name `"order"`
-- **AND** the engine, not the strategy, resolves that name against the enclosing scope's named inputs
-
-#### Scenario: No port carries a field meaningless for its selector
-- **WHEN** a `BY_TYPE` port is inspected
-- **THEN** it exposes no binding-name field standing empty
-
-#### Scenario: The axes name no feature
-- **WHEN** the selector and on-miss values are enumerated
-- **THEN** none of them names an annotation, a strategy, or a user-facing feature
-
-### Requirement: BodyCodegen complete-body codegen shape
-
-The `io.github.joke.percolate.spi` codegen surface SHALL provide a `BodyCodegen` shape, a sibling of
-`OperationCodegen`, whose render returns a **complete method body** (a statement sequence, e.g. a classic `switch`
-statement, or a single `return` of an expression) rather than a bare inline expression. `BodyCodegen` SHALL be
-additive: it does not replace `OperationCodegen`, and the existing `OperationCodegen` (scalar `render`) /
-`ScopeCodegen` (`weave`) split is unchanged. A strategy signals that its production renders as a whole body by
-supplying a `BodyCodegen`; the engine dispatches on which shape the strategy supplied and makes no code-generation
-choice of its own.
-
-#### Scenario: BodyCodegen exists alongside OperationCodegen
-- **WHEN** the `io.github.joke.percolate.spi` codegen surface is inspected
-- **THEN** it declares `BodyCodegen` returning a complete method body, in addition to `OperationCodegen` and
-  `ScopeCodegen`
-
-#### Scenario: A production may carry a BodyCodegen instead of an OperationCodegen
-- **WHEN** a strategy produces an `OperationSpec` whose codegen is a `BodyCodegen`
-- **THEN** the spec is valid and the engine renders it as a whole body (see `code-generation`)
-
-### Requirement: Source-aware render context for BodyCodegen
-
-A `BodyCodegen` SHALL render against a context that is a **superset of `IncomingValues`** — carrying the same
-port-keyed incoming expressions — and that additionally exposes, per port, the **grounded concrete `TypeMirror`**
-bound to that port, a `ResolveCtx`, and the target `SourceVersion`. This lets a
-conversion whose emitted text depends on the source's shape (e.g. enumerating a source enum's constants) read the
-grounded source type and choose its rendering, while remaining myopic: the context exposes only the resolved types
-of the operation's own ports, never a graph or candidate-Value snapshot. `OperationCodegen.render` SHALL continue to
-receive only `IncomingValues`.
-
-The context SHALL NOT expose a feature-named option accessor. `switchStyle()` is removed; a codegen that needs a
-processor option SHALL read it through `resolveCtx().option(key)` and interpret the raw value itself.
-
-#### Scenario: BodyCodegen context surfaces the grounded source type
-- **WHEN** a `BodyCodegen` renders for a production whose input port grounded to `MyStatus`
-- **THEN** its context returns the grounded `TypeMirror` `MyStatus` for that port, plus a `ResolveCtx` and the
-  target `SourceVersion`
-
-#### Scenario: The context carries no feature-named option accessor
-- **WHEN** the `BodyCodegen` render context is inspected
-- **THEN** it declares no `switchStyle()` method
-- **AND** a codegen needing the switch style reads `resolveCtx().option("percolate.switch.style")`
-
-#### Scenario: The context exposes no graph or candidate snapshot
-- **WHEN** the `BodyCodegen` render context is inspected
-- **THEN** it exposes only the operation's own port expressions and grounded port types, with no in-scope source
-  Value snapshot and no engine/graph surface
-
-#### Scenario: OperationCodegen still receives only IncomingValues
-- **WHEN** an `OperationCodegen` production renders
-- **THEN** its sole render argument remains an `IncomingValues`, unchanged by this capability
+- **THEN** it returns an empty stream
 
 ### Requirement: Directive keys are declared by their owning strategy
 
@@ -743,7 +315,7 @@ A strategy or codegen that needs an option value SHALL read it through this look
 
 ### Requirement: A type and its nullness are one value
 
-The SPI SHALL have one immutable value for the use of a type. It SHALL contain the type of the compiler, its nullness, and the same value for each type argument, array component and bound of a wildcard. Ports, operation specs, child scopes, port templates and demands SHALL use this value. No part of the SPI SHALL give a type and its nullness as two values.
+The SPI SHALL have one immutable value for the use of a type. It SHALL contain the type of the compiler, its nullness, and the same value for each type argument, array component and bound of a wildcard. Goals, premises, rules and reads SHALL use this value. No part of the SPI SHALL give a type and its nullness as two values.
 
 #### Scenario: The parts of a type
 - **WHEN** a strategy examines the target `List<@Nullable String>` of a null-marked class
@@ -784,3 +356,131 @@ The SPI SHALL have a service that gives the names of types whose type arguments 
 #### Scenario: The reactor module
 - **WHEN** the `reactor` module is on the annotation processor path
 - **THEN** the content of a `Flux` and of a `Mono` is non-null, and no class of the processor names these types
+
+### Requirement: A strategy answers for one goal
+
+`ExpansionStrategy` SHALL have two questions: which rules solve a goal, and which values one segment of a source path gives. Both SHALL be empty by default. A strategy SHALL decide only from its question and the type seam. It SHALL NOT see other goals, other strategies or the graph.
+
+#### Scenario: A conversion
+- **WHEN** a strategy converts a `String` to a `UUID`
+- **THEN** it answers a goal with the target `UUID` and names `String` as the type that it needs
+
+#### Scenario: An element type
+- **WHEN** a strategy maps the elements of its own container type
+- **THEN** it reads the element type from the source of the goal and writes no type variable
+
+### Requirement: A rule states what it needs
+
+A rule SHALL have a label, a weight, its code and its premises. A premise SHALL be one of: the same source as a different type, the source as it is, a function for each element, a function for a present value, an ambient value, or a declared child of the target. A rule SHALL be able to state that it can throw for a valid value.
+
+#### Scenario: A function for each element
+- **WHEN** a rule needs a function from `A` to `B` for each element
+- **THEN** its code gets a complete lambda or the body for one element
+
+#### Scenario: A rule that can throw
+- **WHEN** one rule can throw and a different rule of the goal cannot
+- **THEN** the rule that cannot throw is selected, also with a higher weight
+
+### Requirement: A strategy reads one step of a source path
+
+The answer for a segment SHALL contain the type of the value, its nullness, a weight and the code for the access. A strategy SHALL also be able to refuse a segment with a message.
+
+#### Scenario: An own accessor
+- **WHEN** a strategy reads the segment `x` of a `Node` with `node.get("x")`
+- **THEN** a path through a `Node` works at each depth, also after a nullable step
+
+### Requirement: The strategy is a part of the identity of a rule
+
+Two rules of different strategies SHALL be different, also with the same label, types and weight. An error about a strategy SHALL name its class.
+
+#### Scenario: Two strategies for one container
+- **WHEN** a third-party strategy collects a `List` with the same label and weight as the built-in one
+- **THEN** the compilation fails with an ambiguity that names both classes, independent of their names
+
+### Requirement: A weight is not negative
+
+A rule or a step with a negative weight SHALL be a compile error that names the strategy.
+
+#### Scenario: A negative weight
+- **WHEN** a strategy offers a rule with the weight `-1`
+- **THEN** the compilation fails, and the error names the class of the strategy
+
+### Requirement: A rule states the options that it used
+
+A rule SHALL state each option of the binding that has an effect on its code. An option that no rule of the plan states SHALL be reported as unused.
+
+#### Scenario: A format
+- **WHEN** a rule for a `String` reads the option `format`
+- **THEN** the rule states it, and the option is not reported
+
+### Requirement: A rule can request a member of the generated class
+
+A rule SHALL be able to request a constant, a field or a helper method. Equal requests of one mapper SHALL give one member. The engine SHALL select a free name and give a reference to the code of the rule.
+
+#### Scenario: Two equal formatters
+- **WHEN** two properties need the same formatter
+- **THEN** the generated class contains one constant for it
+
+### Requirement: BodyCodegen gives a complete method body
+
+The `io.github.joke.percolate.spi` codegen surface SHALL provide a `BodyCodegen` shape, a sibling of `OperationCodegen`, whose render returns a **complete method body** (a statement sequence, for example a classic `switch` statement) rather than an inline expression. A strategy gives such a rule with `Rule.statements`. The engine renders it only at the root of a method; below the root it SHALL fail with a message that names the rule.
+
+#### Scenario: BodyCodegen exists alongside OperationCodegen
+- **WHEN** the `io.github.joke.percolate.spi` codegen surface is inspected
+- **THEN** it declares `BodyCodegen`, `OperationCodegen` and `ScopeCodegen`
+
+#### Scenario: A rule may carry a BodyCodegen
+- **WHEN** a strategy gives a rule with a `BodyCodegen` for the root of a method
+- **THEN** the engine renders it as the whole body (see `code-generation`)
+
+### Requirement: The render context of a BodyCodegen
+
+A `BodyCodegen` SHALL render against a context that is a **superset of `IncomingValues`** and that additionally gives the target `SourceVersion`. A codegen whose text depends on the shape of the source (for example the constants of a source enum) SHALL get it from the strategy, which reads `goal.source()` when it makes the rule. `OperationCodegen.render` SHALL continue to receive only `IncomingValues`. The context SHALL NOT give a feature-named option accessor; a strategy reads a processor option with `ResolveCtx.option(key)`.
+
+#### Scenario: The context gives the source version
+- **WHEN** a `BodyCodegen` renders
+- **THEN** its context gives the incoming expressions and the target `SourceVersion`
+
+#### Scenario: OperationCodegen still receives only IncomingValues
+- **WHEN** an `OperationCodegen` renders
+- **THEN** its only argument is an `IncomingValues`
+
+### Requirement: Each built-in strategy binds to ExpansionStrategy
+
+Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the container strategies, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Container` / `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
+
+`DirectAssign` SHALL be target-driven: for any goal, except one for a container that percolate copies (see `container-expansion`), it emits a single identity `Rule` (label `assign`, weight `Weights.NOOP`) whose lone premise is a `source` premise, nullness-transparent to the goal — the engine uses the source as it is if it fits, and else the rule does not apply.
+
+#### Scenario: built-ins register under the unified service type
+- **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
+- **THEN** it carries `@AutoService(ExpansionStrategy.class)`
+- **AND** it implements `ExpansionStrategy` directly or through a base
+
+#### Scenario: The builder strategies bind like every other built-in
+- **WHEN** the sources of `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, and `SideLocatedBuilder` are inspected
+- **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
+
+#### Scenario: DirectAssign emits a zero-cost identity for the goal
+- **WHEN** `DirectAssign` is asked for a goal with a type that percolate does not copy
+- **THEN** it emits one `Rule` of weight `Weights.NOOP` with a single `source` premise carrying the type and nullness of the target
+- **AND** the rule applies only if the source of the goal fits that premise
+
+#### Scenario: DirectAssign makes no offer for a copied container
+- **WHEN** `DirectAssign` is asked for a goal with a `List`, `Set`, `Collection`, `Map` or an array
+- **THEN** it emits no rule, and the strategy for the copy emits one with a non-null premise
+
+### Requirement: Defaults, null-safe mappings and accessors are strategies
+
+The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer `rules` and read only the goal. An accessor SHALL answer `reads` with one `Read` for one segment of one parent.
+
+#### Scenario: The nullness strategies are service-loadable
+- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
+- **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
+
+#### Scenario: A default accepts a produced value
+- **WHEN** the source has not the target type, a rule can give it as `NULLABLE`, and a default is declared
+- **THEN** the default consumes the result of that rule
+
+#### Scenario: An accessor reads one segment
+- **WHEN** the engine reads the `street` segment of `address.street`
+- **THEN** an accessor strategy gives one `Read` of `getStreet()` from the type of `address`

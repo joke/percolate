@@ -6,209 +6,44 @@ This spec defines container expansion: the one-class-per-container strategies (`
 
 ## Requirements
 
-### Requirement: Containers helper
-
-The percolate-spi module SHALL ship a public utility class
-`io.github.joke.percolate.spi.Containers` exposing static
-type-shape predicates and accessors for use by container
-strategies — both built-in and external. The class SHALL be `final`
-with a private constructor (no instances). It SHALL reside in the
-`percolate-spi` Gradle module so that third-party strategy authors
-can use it without depending on the processor module.
-
-The class SHALL expose at least these methods:
-
-- `boolean isOptional(TypeMirror t, ResolveCtx ctx)` — true iff `t`
-  is a declared type whose erasure is `java.util.Optional`.
-- `boolean isStream(TypeMirror t, ResolveCtx ctx)` — true iff `t` is
-  a declared type whose erasure is `java.util.stream.Stream`.
-- `boolean isReferenceType(TypeMirror element)` — true iff `element`
-  is a reference type (declared, array, or type variable), i.e. usable
-  as a generic type argument; false for a primitive.
-- `boolean isList(TypeMirror t, ResolveCtx ctx)` — true iff `t` is a
-  declared type whose erasure is `java.util.List`.
-- `boolean isSet(TypeMirror t, ResolveCtx ctx)` — true iff `t` is a
-  declared type whose erasure is `java.util.Set`.
-- `boolean isCollection(TypeMirror t, ResolveCtx ctx)` — true iff
-  `t` is a declared type assignable to `java.util.Collection`, i.e.
-  a `Collection` or a subtype thereof.
-- `boolean isIterable(TypeMirror t, ResolveCtx ctx)` — true iff `t`
-  is a declared type whose erasure is `java.lang.Iterable`, or a
-  subtype thereof.
-- `boolean isArray(TypeMirror t)` — true iff `t` is an array type.
-- `TypeMirror typeArgument(TypeMirror declaredType, int index)` —
-  returns the `index`-th type argument of a parameterised declared
-  type. Behaviour for raw types or out-of-range indices is
-  unspecified by the helper (callers SHALL `is*`-check first).
-- `TypeMirror arrayComponentType(TypeMirror arrayType)` — returns
-  the component type of an array.
-
-The helper SHALL NOT throw on a non-applicable input to the
-`is*` predicates — these SHALL return `false` and not throw. The
-accessor methods (`typeArgument`, `arrayComponentType`) MAY throw if
-the caller violates the precondition (e.g., calling
-`arrayComponentType` on a non-array type).
-
-#### Scenario: isOptional matches parameterised and raw Optional
-- **WHEN** `Containers.isOptional(<Optional<String>>, ctx)` is invoked
-- **THEN** returns `true`
-- **WHEN** `Containers.isOptional(<Optional>, ctx)` (raw) is invoked
-- **THEN** returns `true`
-- **WHEN** `Containers.isOptional(<String>, ctx)` is invoked
-- **THEN** returns `false`
-
-#### Scenario: isList matches only the List erasure
-- **WHEN** `Containers.isList(<List<String>>, ctx)` is invoked
-- **THEN** returns `true`
-- **WHEN** `Containers.isList(<ArrayList<String>>, ctx)` is invoked
-- **THEN** returns `false` (only the exact erasure matches; ArrayList is a List but not List itself)
-
-#### Scenario: isIterable matches the broad subtype family
-- **WHEN** `Containers.isIterable(<List<String>>, ctx)` is invoked
-- **THEN** returns `true`
-- **WHEN** `Containers.isIterable(<Collection<String>>, ctx)` is invoked
-- **THEN** returns `true`
-- **WHEN** `Containers.isIterable(<String[]>, ctx)` is invoked
-- **THEN** returns `false` (arrays do not implement `Iterable`)
-
-#### Scenario: typeArgument extracts the element type
-- **WHEN** `Containers.typeArgument(<List<Dog>>, 0)` is invoked
-- **THEN** returns the `TypeMirror` for `Dog`
-
-#### Scenario: arrayComponentType extracts the element type
-- **WHEN** `Containers.arrayComponentType(<Dog[]>)` is invoked
-- **THEN** returns the `TypeMirror` for `Dog`
-
-### Requirement: A container projects its own kind to its intermediate for cross-kind grounding
-
-A container SHALL implement `SourceProjection` (design D8) to project an in-scope source of **its own
-kind**, or of a subtype of it, to its declared intermediate, with the nullness of the element — a JVM-collection container projects `Cont<X> → Stream<X>`; a
-reactive container projects `Flux<X> → Flux<X>`. This source-facing projection is what lets the engine
-ground a type-variable element-map port against a cross-kind source without the engine naming any kind:
-the projected intermediate is then produced target-driven by the same container's `iterate`. A
-container SHALL project **only** its own kind and SHALL NOT project across paradigms (no
-`Flux → Stream`), so cross-paradigm bridges stay un-invented (see "No engine-invented cross-paradigm
-bridges").
-
-#### Scenario: A list projects to a stream so a stream map grounds across the kind boundary
-- **WHEN** `Optional<Set<Claw>>` is demanded from a `List<Paw>` source (cross-kind, mismatched nesting)
-- **THEN** the list container's projection contributes `Stream<Paw>`, and the decomposed
-  `wrap ← collect ← map ← iterate` pipeline grounds with every demand concrete
-
-#### Scenario: A subtype of the container
-- **WHEN** a `Set<B>` is demanded from an `ArrayList<@Nullable A>` source
-- **THEN** the projection of the list container contributes `Stream<@Nullable A>`
-
-### Requirement: Element mapping is a functor lift grounded by matching
-
-The per-element transform SHALL be a generic functor lift declared per container: *given child
-`A → B`, produce `F<B> ← F<A>`*, emitted as a scope-owning `OperationSpec` whose input port is `F<A>`
-for a type variable `A` and whose child scope is `A → B`. The engine grounds `A` by **matching** the
-`F<A>` port against an in-scope concrete source (see `polymorphic-conversion` / `graph-expansion`), not
-by the strategy reading candidates and not by demanding an abstract type. The child scope then expands
-on the same work-list confined to the child scope.
-
-#### Scenario: The map input element type is grounded from the source
-- **WHEN** a `Stream<B>` is demanded and a `Stream<A> → Stream<B>` lift is offered with a
-  `Stream<Person>` source in scope
-- **THEN** the engine grounds `A := Person`, the child scope becomes `Person → B`, and `B` resolves on
-  the work-list like a method return-root
-
-#### Scenario: The lift names no specific container kind in its grounding
-- **WHEN** the functor-lift strategy and its grounding are inspected
-- **THEN** the lift declares `F<B> ← F<A>` for its own `F` and the grounding mechanic references no
-  container kind by name
-
-#### Scenario: Nested containers nest scopes
-- **WHEN** the target is `List<List<B>>` from `List<List<A>>`
-- **THEN** the chosen lift's child plan contains another scope-owning lift Operation
-
 ### Requirement: Wrappers map presence in their own kind
 
-A presence wrapper SHALL emit a same-kind scope-owning `mapPresence` Operation
+A presence wrapper SHALL give a same-kind `mapPresence` rule with a scoped premise
 (`Optional<A> → Optional<B>`, child `A → B`) that preserves presence, distinct from the stream path
 (a wrapper has no `collect` terminal). `Optional<A> → Optional<B>` SHALL render `opt.map(a -> …)`, not
 a stream round-trip.
 
 #### Scenario: Optional maps presence directly
 - **WHEN** `Optional<A> → Optional<B>` is produced
-- **THEN** the plan contains a scope-owning `mapPresence` Operation rendering `opt.map(a -> …)`, with
+- **THEN** the plan contains a `mapPresence` rule rendering `opt.map(a -> …)`, with
   no `iterate`/`collect`
 
 ### Requirement: No engine-invented cross-paradigm bridges
 
 The engine SHALL NOT synthesise a conversion between container paradigms that no strategy declared. A
 collection ↔ reactive bridge (e.g. a blocking `Flux → List` via `collectList().block()`) is produced
-only if a strategy explicitly emits it; absent that, the demand is reported unrealisable. This keeps
+only if a strategy explicitly emits it; absent that, the goal is reported as without a solution. This keeps
 reactive code from being silently given a blocking conversion.
 
 #### Scenario: Reactive-to-collection is not auto-bridged
-- **WHEN** a `List<B>` target is fed only by a `Flux<A>` source and no strategy declares the bridge
-- **THEN** no blocking conversion is generated and the demand has no producer
-
-### Requirement: Scope-ownership invariant for containers
-
-Only an element edge SHALL cross a container child-scope boundary, from the result for each element to the
-container Operation (see `graph-model` "Scope tree and child-scope ownership"). This replaces the former
-strictly-linear REALISED-chain invariant.
-
-#### Scenario: Element values stay inside the child scope
-- **WHEN** the child plan for an element mapping is extracted
-- **THEN** every vertex it contains belongs to the child scope, and the parent plan references it
-  only through the element edge
+- **WHEN** a `List<B>` target has only a `Flux<A>` source and no strategy declares the bridge
+- **THEN** no blocking conversion is generated and the goal has no solution
 
 ### Requirement: A sequence container uses the intermediate that its author declares
 
-A sequence container SHALL emit an `iterate` Operation to its own intermediate type and a `collect` Operation from it, for its own kind only. JVM collections use `Stream<E>`, a reactive container uses its own reactive type. No intermediate SHALL be privileged. A presence wrapper SHALL NOT emit `collect`. An `Optional` SHALL also not emit `iterate`, because an empty `Optional` in a list would disappear without an error. A `Mono` SHALL emit `iterate`, because an empty `Mono` in a `Flux` is the usual behaviour of a reactive stream.
+A sequence container SHALL give an `iterate` rule to its own intermediate type and a `collect` rule from it, for its own kind only. JVM collections use `Stream<E>`, a reactive container uses its own reactive type. No intermediate SHALL be privileged. A presence wrapper SHALL NOT emit `collect`. An `Optional` SHALL also not emit `iterate`, because an empty `Optional` in a list would disappear without an error. A `Mono` SHALL emit `iterate`, because an empty `Mono` in a `Flux` is the usual behaviour of a reactive stream.
 
 #### Scenario: A list iterates and a set collects through Stream
-- **WHEN** a `Stream<E>` is demanded from a `List<E>` source, and a `Set<E>` from a `Stream<E>` source
-- **THEN** the `List` container emits `iterate` and the `Set` container emits `collect`, each without knowledge of the other kind
+- **WHEN** a `Stream<E>` is the goal for a `List<E>` source, and a `Set<E>` from a `Stream<E>` source
+- **THEN** the `List` container gives `iterate` and the `Set` container gives `collect`, each without knowledge of the other kind
 
 #### Scenario: A reactive container uses its own intermediate
 - **WHEN** a third-party `Flux` container is declared
 - **THEN** it iterates and collects through its own reactive intermediate, with no engine change
 
 #### Scenario: An Optional is not a sequence
-- **WHEN** a `List<T>` is demanded from an `Optional<T>` source and no conversion method exists
+- **WHEN** a `List<T>` is the goal for an `Optional<T>` source and no conversion method exists
 - **THEN** the compilation fails
-
-### Requirement: Wrap and unwrap are total plain Operations
-
-Wrapping and unwrapping SHALL be plain, unary, total Operations without a child scope. `unwrap` of an `Optional` SHALL render `orElse(null)` and SHALL have a `NULLABLE` result. The generated code SHALL NOT contain `orElseThrow`.
-
-#### Scenario: Wrap emits no child scope
-- **WHEN** `T` to `Optional<T>` is produced by wrapping
-- **THEN** the emitted Operation declares no child scope and is total
-
-#### Scenario: Unwrap to a nullable or unmarked target
-- **WHEN** an `Optional<T>` feeds a `@Nullable T`, or a `T` without null marking and `percolate.nullness.default` is `nullable`
-- **THEN** an empty `Optional` gives `null`
-
-#### Scenario: Unwrap to a non-null target
-- **WHEN** an `Optional<T>` feeds a non-null `T`, or a `T` without null marking and `percolate.nullness.default` is not set, and the binding has no default
-- **THEN** the compilation fails
-
-### Requirement: Cross-kind and flatten conversions emerge from single-kind Operations
-
-Percolate SHALL produce cross-kind conversions (`List` to `Set`) and flatten conversions (`List<List<A>>` to `List<B>`) from single-kind Operations over a shared intermediate, with no dedicated Operation. No container and no engine component SHALL contain logic for more than one kind. A conversion SHALL NOT leave out an element.
-
-#### Scenario: Mismatched nesting composes from single-kind Operations
-- **WHEN** `List<List<A>>` to `Optional<Set<B>>` is demanded with the outer `List` as the only source
-- **THEN** each Operation of the plan is single-kind or kind-free, and the result contains each element
-
-#### Scenario: A list of Optional values is not flattened
-- **WHEN** a `List<Optional<A>>` feeds a `List<A>` with non-null elements
-- **THEN** the compilation fails, because an empty element would disappear without an error
-
-#### Scenario: A list of Optional values without null marking
-- **WHEN** a `List<Optional<A>>` feeds a `List<A>` and nothing marks the mapper
-- **THEN** the compilation fails if `percolate.nullness.default` is not set
-- **AND** the list contains `null` for each empty element if the option is `nullable`
-
-#### Scenario: An Optional feeds an empty reactive value
-- **WHEN** an `Optional<A>` feeds a `Mono<B>` and a conversion from `A` to `B` exists
-- **THEN** an empty `Optional` gives an empty `Mono`, and the generated code never gives a `null` `Mono`
 
 ### Requirement: Element mapping keeps each element
 
@@ -418,3 +253,60 @@ If the element of a source is a subtype of the target element, the mapping SHALL
 #### Scenario: An array of a subtype
 - **WHEN** an `Integer[]` feeds a `Number[]`
 - **THEN** the result is a new `Number[]`, and not a clone of the source
+
+### Requirement: Cross-kind and flatten conversions emerge from single-kind rules
+
+Percolate SHALL produce cross-kind conversions (`List` to `Set`) and flatten conversions (`List<List<A>>` to `List<B>`) from single-kind rules over a shared intermediate, with no dedicated rule. No container and no engine component SHALL contain logic for more than one kind. A conversion SHALL NOT leave out an element.
+
+#### Scenario: Mismatched nesting composes from single-kind rules
+- **WHEN** `List<List<A>>` to `Optional<Set<B>>` is the goal with the outer `List` as the only source
+- **THEN** each rule of the plan is single-kind or kind-free, and the result contains each element
+
+#### Scenario: A list of Optional values is not flattened
+- **WHEN** a `List<Optional<A>>` feeds a `List<A>` with non-null elements
+- **THEN** the compilation fails, because an empty element would disappear without an error
+
+#### Scenario: A list of Optional values without null marking
+- **WHEN** a `List<Optional<A>>` feeds a `List<A>` and nothing marks the mapper
+- **THEN** the compilation fails if `percolate.nullness.default` is not set
+- **AND** the list contains `null` for each empty element if the option is `nullable`
+
+#### Scenario: An Optional feeds an empty reactive value
+- **WHEN** an `Optional<A>` feeds a `Mono<B>` and a conversion from `A` to `B` exists
+- **THEN** an empty `Optional` gives an empty `Mono`, and the generated code never gives a `null` `Mono`
+
+### Requirement: Wrap and unwrap are total rules without a lambda
+
+Wrapping and unwrapping SHALL be total rules with one premise and no scoped premise. `unwrap` of an `Optional` SHALL render `orElse(null)` and SHALL have a `NULLABLE` result. The generated code SHALL NOT contain `orElseThrow`.
+
+#### Scenario: Wrap has no lambda
+- **WHEN** `T` to `Optional<T>` is produced by wrapping
+- **THEN** the rule has no scoped premise and is total
+
+#### Scenario: Unwrap to a nullable or unmarked target
+- **WHEN** an `Optional<T>` feeds a `@Nullable T`, or a `T` without null marking and `percolate.nullness.default` is `nullable`
+- **THEN** an empty `Optional` gives `null`
+
+#### Scenario: Unwrap to a non-null target
+- **WHEN** an `Optional<T>` feeds a non-null `T`, or a `T` without null marking and `percolate.nullness.default` is not set, and the binding has no default
+- **THEN** the compilation fails
+
+### Requirement: A container projects its own kind to its intermediate
+
+A container SHALL implement `SourceProjection` to project a source of **its own
+kind**, or of a subtype of it, to its declared intermediate, with the nullness of the element — a JVM-collection container projects `Cont<X> → Stream<X>`; a
+reactive container projects `Flux<X> → Flux<X>`. With this projection the stream strategy
+maps the elements of a cross-kind source without the engine naming any kind:
+the intermediate is then made by the `iterate` rule of the same container. A
+container SHALL project **only** its own kind and SHALL NOT project across paradigms (no
+`Flux → Stream`), so cross-paradigm bridges stay un-invented (see "No engine-invented cross-paradigm
+bridges").
+
+#### Scenario: A list projects to a stream so a stream map crosses the kind boundary
+- **WHEN** `Optional<Set<Claw>>` is the goal for a `List<Paw>` source (cross-kind, mismatched nesting)
+- **THEN** the list container's projection contributes `Stream<Paw>`, and the decomposed
+  `wrap ← collect ← map ← iterate` pipeline has concrete goals only
+
+#### Scenario: A subtype of the container
+- **WHEN** a `Set<B>` is the goal for an `ArrayList<@Nullable A>` source
+- **THEN** the projection of the list container contributes `Stream<@Nullable A>`

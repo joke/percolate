@@ -121,7 +121,7 @@ wraps already returns; there is nothing to intercept.
 
 #### Scenario: A named constructor passes
 
-- **WHEN** a `static` factory returns its own declaring type, as `OperationSpec.of` and `Port.byType` do
+- **WHEN** a `static` factory returns its own declaring type, as `Rule.of` and `Premise.from` do
 - **THEN** no violation is reported
 
 #### Scenario: A utility holder passes

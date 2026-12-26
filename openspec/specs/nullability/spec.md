@@ -22,7 +22,7 @@ public interface NullabilityResolver {
 
 `NullabilityResolver` SHALL NOT reside in `percolate-spi`. Strategy authors SHALL NOT call the resolver — instead, strategies hand the type and the element that declares it to the type-query seam, which invokes the resolver opaquely. This boundary is structural: `percolate-spi` declares no compile dependency on the processor module.
 
-The resolver SHALL NOT be threaded through the graph model. `Scope` SHALL NOT accept a nullness-resolving
+The resolver SHALL NOT be threaded through the goal model. A goal key SHALL NOT accept a nullness-resolving
 callback: a scope's own input declarations carry their nullness already resolved, resolved once where they are
 declared. The resolver SHALL remain reachable only through the type-query seam, for the elements a strategy
 discovers mid-expansion (a candidate's parameters and return, a constructor's parameters, an accessor's member),
@@ -45,7 +45,7 @@ The processor module SHALL provide exactly one `NullabilityResolver` binding via
 - **AND** the bound implementation is `JspecifyNullabilityResolver`
 
 #### Scenario: The graph model holds no resolver
-- **WHEN** `Scope`, its implementations, and the source-binding collaborators are inspected
+- **WHEN** the goal keys, bindings and input types are inspected
 - **THEN** none declares a `NullabilityResolver` field or accepts a nullness-resolving function
 
 #### Scenario: A strategy still resolves a discovered element's nullness
@@ -87,24 +87,6 @@ The processor SHALL ship a default instance pre-seeded with the JSpecify FQNs:
 - **WHEN** a `NullabilityAnnotations` is constructed from a mutable input set
 - **AND** the caller subsequently mutates that input set
 - **THEN** the configuration's stored set is unchanged
-
-### Requirement: Nullness is part of Value identity
-
-A `Value`'s nullness, including the nullness of each type argument, SHALL be part of its identity key (`scope`, `location`, `type`, `nullness`):
-every Value has exactly one definite nullness, set with its type, never resolved per chosen
-producer. `NullabilityResolver` is consulted where a type is declared; code generation never consults it.
-
-#### Scenario: Divergent nullness yields distinct Values
-- **WHEN** one producer yields `street:String` NULLABLE and a port demands `street:String` NON_NULL
-- **THEN** two distinct Values exist, connected only through an explicit crossing Operation
-
-#### Scenario: Different nullness of an element
-- **WHEN** one constructor declares `xs` as `List<String>` and a second one declares it as `List<@Nullable String>`
-- **THEN** two distinct Values exist
-
-#### Scenario: Different text with the same meaning
-- **WHEN** one type has an annotation for "non-null" and an equal type has only the mark of its class
-- **THEN** both use the same Value
 
 ### Requirement: Percolate generates no null check that throws
 
@@ -160,7 +142,7 @@ If the source of a conversion is `NULLABLE` or an `Optional`, and the demanded r
 
 ### Requirement: A nullable mapper method returns null for null
 
-If the source of the return value of a generated method (see `graph-expansion`) is `NULLABLE` and the return value is `NULLABLE`, the method SHALL return `null` for a `null` source. This SHALL apply also if no binding reads the parameter. If the return value has no source, this rule SHALL NOT apply.
+If the source of the return value of a generated method (see `conversion-goals`) is `NULLABLE` and the return value is `NULLABLE`, the method SHALL return `null` for a `null` source. This SHALL apply also if no binding reads the parameter. If the return value has no source, this rule SHALL NOT apply.
 
 #### Scenario: An assembled bean
 - **WHEN** a mapper declares `@Nullable V v(@Nullable U u)` with a binding from `u.a`
@@ -353,15 +335,15 @@ If one place of a rule has an annotation for "nullable" and one for "non-null", 
 
 ### Requirement: Only a declared default makes a nullable value non-null
 
-The only bridge from `NULLABLE` to `NON_NULL` SHALL be a unary plan Operation `[coalesce <literal>]`, and it SHALL exist only when the binding declares a `defaultValue` (see `default-values`).
+The only bridge from `NULLABLE` to `NON_NULL` SHALL be a rule `[coalesce <literal>]` of the plan, and it SHALL exist only when the binding declares a `defaultValue` (see `default-values`).
 
 #### Scenario: Crossing with a default
-- **WHEN** a `NULLABLE` source Value feeds a `NON_NULL` port and the binding declares a default
-- **THEN** the plan contains a `[coalesce]` Operation between the two Values
+- **WHEN** a `NULLABLE` source value feeds a `NON_NULL` premise and the binding declares a default
+- **THEN** the plan contains a `[coalesce]` rule between the two values
 
 #### Scenario: No crossing without a default
-- **WHEN** a `NULLABLE` source Value feeds a `NON_NULL` port and no default is declared
-- **THEN** no Operation connects the two Values, and the processor reports the contradiction
+- **WHEN** a `NULLABLE` source value feeds a `NON_NULL` premise and no default is declared
+- **THEN** no rule connects the two values, and the processor reports the contradiction
 
 ### Requirement: An annotation on a member describes its value
 

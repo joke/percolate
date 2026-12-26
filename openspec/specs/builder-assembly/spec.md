@@ -17,35 +17,13 @@ a company with an in-house convention ships its own strategy the same way the bu
 
 ## Requirements
 
-### Requirement: Builder assembly is a single n-ary operation
-
-A builder-assembled target SHALL be produced by exactly **one** `OperationSpec` carrying one `Port.subTarget` per declared child and rendering one chained output expression. A builder strategy SHALL NOT decompose the builder into separate chained operations for the factory call, the individual setter calls, and the terminal `build()`.
-
-The reason is structural, not stylistic. Totality is enforced only by sub-target ports on a single operation: an unsatisfied port makes the plan partial, and `Cost` is the lexicographic vector `(partials, weight)` in which partials dominate absolutely. If each setter were its own chained operation, omitting one would not be a partial — it would merely be a shorter, cheaper chain — so the minimum-cost hyperpath fold would silently drop a declared mapping. A `Builder → Builder` step also carries no target-slot identity, so declared children could not be attached to setter steps at all.
-
-#### Scenario: Every declared child becomes a sub-target port of one operation
-- **WHEN** a builder strategy matches a demand for `Person` whose declared children are `{name, age}`
-- **THEN** it emits exactly one `OperationSpec` whose output type is `Person`
-- **AND** that spec carries exactly two ports, `Port.subTarget("name", …)` and `Port.subTarget("age", …)`
-
-#### Scenario: A declared child cannot be optimised out of the plan
-- **WHEN** the plan for a builder-assembled `Person` with declared children `{name, age}` is extracted
-- **AND** no producer exists for `age`
-- **THEN** the operation is partial rather than a cheaper complete plan that omits the `age` setter
-- **AND** the partial dominates weight in the cost comparison
-
-#### Scenario: No per-setter operation is emitted
-- **WHEN** the operations emitted for a builder-assembled demand are inspected
-- **THEN** no `OperationSpec` has the builder type as its output type
-- **AND** no `OperationSpec` represents a single setter call
-
 ### Requirement: The engine gains no knowledge of builders
 
 The expansion engine, cost fold, plan extraction, and code-generation stage SHALL remain entirely free of builder vocabulary: a builder operation SHALL be indistinguishable from a constructor operation at the operation boundary. No engine class SHALL reference a builder, a builder convention, or the `percolate.construction.preference` option.
 
 #### Scenario: The engine treats a builder operation like any other assembly
-- **WHEN** the driver lands a builder strategy's `OperationSpec`
-- **THEN** it binds each sub-target port exactly as it binds `ConstructorCall`'s ports, with no builder-specific branch
+- **WHEN** the engine asks for the premises of a builder strategy's `Rule`
+- **THEN** it answers each member premise exactly as it answers those of `ConstructorCall`, with no builder-specific branch
 
 #### Scenario: No engine source names a builder
 - **WHEN** the `processor` module's sources are inspected
@@ -59,7 +37,7 @@ A builder strategy SHALL preserve the empty-declaration bail: when the demand de
 
 #### Scenario: A builder with unused setters still matches
 - **WHEN** `Person` declares children `{name, age}` and its builder exposes setters for `name`, `age`, `email`, and `nickname`
-- **THEN** the builder strategy offers an operation with sub-target ports for `name` and `age` only
+- **THEN** the builder strategy offers a rule with member premises for `name` and `age` only
 - **AND** no setter call is rendered for `email` or `nickname`
 
 #### Scenario: A declared child with no matching setter declines
@@ -126,7 +104,7 @@ A builder strategy's `OperationCodegen` SHALL render a single expression chainin
 
 Setter calls SHALL be emitted in the demand's declared-children iteration order, which is insertion-ordered, so generated output is deterministic across builds.
 
-Builder arguments SHALL be hoisted to named locals by the existing hoist plan, with no builder-specific handling — an operation with two or more ports already qualifies.
+Builder arguments SHALL be hoisted to named locals by the existing hoist plan, with no builder-specific handling — a rule with two or more premises already qualifies.
 
 #### Scenario: The chain carries wrap markers
 - **WHEN** a builder operation renders with three declared children
@@ -137,8 +115,8 @@ Builder arguments SHALL be hoisted to named locals by the existing hoist plan, w
 - **THEN** both compilations render the setter calls in the same order
 
 #### Scenario: Arguments hoist like constructor arguments
-- **WHEN** a builder operation with two or more ports is generated
-- **THEN** each port's feeding value materialises as a named local, exactly as for a constructor call
+- **WHEN** a builder rule with two or more premises is generated
+- **THEN** each premise's value materialises as a named local, exactly as for a constructor call
 
 ### Requirement: Assembly forms are arbitrated by a ranked, priced preference
 
@@ -209,3 +187,25 @@ If a target matches more than one builder convention, the choice SHALL be made b
 #### Scenario: A static factory method wins over a separate builder class
 - **WHEN** a target has a static `builder()` method and its package has a matching `<Target>Builder` class
 - **THEN** the generated code calls `builder()`, and no ambiguity is reported
+
+### Requirement: Builder assembly is a single n-ary rule
+
+A builder-assembled target SHALL be produced by exactly **one** `Rule` carrying one `member` premise per declared child and rendering one chained output expression. A builder strategy SHALL NOT decompose the builder into separate chained rules for the factory call, the individual setter calls, and the terminal `build()`.
+
+The reason is structural, not stylistic. Totality is enforced only by the member premises of a single rule: an unsatisfied premise makes the plan partial, and `Cost` is the lexicographic vector `(partials, weight)` in which partials dominate absolutely. If each setter were its own rule, omitting one would not be a partial — it would merely be a shorter, cheaper chain — so the cheapest-plan search would silently drop a declared mapping. A `Builder → Builder` step also carries no member identity, so declared children could not be attached to setter steps at all.
+
+#### Scenario: Every declared child becomes a member premise of one rule
+- **WHEN** a builder strategy matches a demand for `Person` whose declared children are `{name, age}`
+- **THEN** it emits exactly one `Rule` for `Person`
+- **AND** that rule carries exactly two premises, `Premise.member("name", …)` and `Premise.member("age", …)`
+
+#### Scenario: A declared child cannot be optimised out of the plan
+- **WHEN** the plan for a builder-assembled `Person` with declared children `{name, age}` is extracted
+- **AND** no producer exists for `age`
+- **THEN** the operation is partial rather than a cheaper complete plan that omits the `age` setter
+- **AND** the partial dominates weight in the cost comparison
+
+#### Scenario: No per-setter operation is emitted
+- **WHEN** the operations emitted for a builder-assembled demand are inspected
+- **THEN** no rule has the builder type as its target
+- **AND** no rule represents a single setter call

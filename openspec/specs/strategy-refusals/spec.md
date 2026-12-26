@@ -8,16 +8,16 @@ Defines the three answers of an `ExpansionStrategy`: a `Rule`, an empty stream m
 
 ### Requirement: A strategy's answer SHALL be three-valued
 
-`ExpansionStrategy.expand` and `ExpansionStrategy.descend` SHALL return `Stream<Offer>`, where an `Offer` is
-either a **production** (carrying an `OperationSpec`) or a **refusal** (carrying a `Subject` and a message). An
+`ExpansionStrategy.rules` SHALL return `Stream<Answer>`, where an `Answer` is
+either a **`Rule`** or a **`Refusal`** (carrying a `Subject` and a text). An
 empty stream SHALL continue to mean "this strategy does not apply" and SHALL NOT produce any diagnostic.
 
 A refusal SHALL mean "this demand is mine, and I cannot serve it, because …". A strategy SHALL emit a refusal
 only when it recognises the demand as its own; a strategy that does not apply SHALL emit nothing.
 Implementations MUST NOT throw on a non-applicable demand, and MUST NOT throw to report a refusal.
 
-`Offer` SHALL be a closed (pseudo-sealed) two-case shape, constructed via `Offer.of(OperationSpec)` and
-`Offer.refusal(Subject, String)`.
+`Answer` SHALL be a closed (pseudo-sealed) two-case shape. A refusal is constructed via `Refusal.of(Subject, String)` or
+`Refusal.at(Function<Place, Optional<String>>)`.
 
 #### Scenario: A non-applicable strategy stays silent
 - **WHEN** `EnumConversion` is handed a demand whose target is not an enum
@@ -25,42 +25,20 @@ Implementations MUST NOT throw on a non-applicable demand, and MUST NOT throw to
 
 #### Scenario: An applicable strategy that cannot serve the demand refuses with a reason
 - **WHEN** `ConstantValue` is handed a demand whose directive declares `constant = "abc"` and whose target type is `int`
-- **THEN** it returns a single `Offer.refusal` whose subject is the `constant` input's subject and whose message names the literal and the target type
+- **THEN** it returns a single `Refusal` whose subject is the `constant` input's subject and whose text names the literal and the target type
 
 #### Scenario: A production is carried by an offer
 - **WHEN** `WidenPrimitive` produces an `int → long` widening
-- **THEN** it returns a single `Offer.of(spec)` carrying the `OperationSpec` it would previously have returned directly
-
-### Requirement: Refusals SHALL be anchored on the demanded Value
-
-A refusal SHALL be recorded on the demanded `Value` it concerns, in an **inadmissible** list beside that
-`Value`'s producers. A refused production SHALL NOT become an `Operation` vertex, SHALL NOT participate in the
-cost fold, and SHALL NOT be reachable by plan extraction or code generation.
-
-The recorded shape SHALL name no strategy, feature, or annotation: it SHALL carry only a `Subject` and a
-message. `MapperGraph` SHALL NOT gain any per-feature collection.
-
-#### Scenario: A refusal lands on the demand it concerns
-- **WHEN** a strategy refuses a demand for `tgt[age]`
-- **THEN** the `Value` for `tgt[age]` carries that refusal in its inadmissible list
-- **AND** no `Operation` vertex is created for the refused production
-
-#### Scenario: Code generation cannot reach a refusal
-- **WHEN** the extracted plan is walked for code generation
-- **THEN** no refusal is encountered, because refusals are not `Operation` vertices
-
-#### Scenario: The graph carries no feature-named rejection collection
-- **WHEN** `MapperGraph` is inspected
-- **THEN** it declares no field, method, or parameter naming a specific strategy, annotation, or feature
+- **THEN** it returns a single `Rule`
 
 ### Requirement: The nearest refusal explains an unreachable return root
 
-When a return root is unreachable, the realisation renderer SHALL report the refusals of the selected `Value`
-**instead of** the generic "no producer" message. The requirement "Closest-miss is the deepest unsatisfied port chain"
+When a return value is unreachable, the realisation renderer SHALL report the refusals of the selected goal
+**instead of** the generic "no producer" message. The requirement "Closest-miss is the deepest unsatisfied premise chain"
 in `realisation-validation` defines the selection. When no refusal is selected, the generic message SHALL be reported
 unchanged.
 
-Refusals recorded on a `Value` that is reachable, or that no unreachable route from the return root contains, SHALL NOT
+Refusals recorded on a goal that is reachable, or that no unreachable route from the return value contains, SHALL NOT
 be reported. Two refusals against the same `Subject` SHALL both be reported; only byte-identical messages SHALL be
 collapsed.
 
@@ -74,7 +52,7 @@ collapsed.
 - **THEN** the generic "no plan for … has no producer in the graph" message is reported unchanged
 
 #### Scenario: A refusal on an over-emitted intermediate is not reported
-- **WHEN** a strategy refuses a minted intermediate `Value` that no unreachable route from the return root contains
+- **WHEN** a strategy refuses a goal that no unreachable route from the return value contains
 - **THEN** that refusal produces no diagnostic
 
 #### Scenario: Two distinct refusals against one subject both surface
@@ -107,28 +85,10 @@ time.
 - **WHEN** the `Subject` type is inspected
 - **THEN** it declares no accessor returning an `Element`, `AnnotationMirror`, or `AnnotationValue`
 
-### Requirement: A type variable MAY carry a bound that refuses a grounding
+### Requirement: A refusal belongs to a goal and a strategy
 
-`PortType.variable(int index, Bound bound)` SHALL exist beside `PortType.variable(int index)`, where `Bound`
-answers, for one candidate source type and a `ResolveCtx`, either that the grounding is admissible or a
-`Refusal` explaining why it is not. The engine's unifier SHALL consult the bound when binding a variable, and
-SHALL NOT instantiate a spec for a refused grounding.
+A refusal SHALL be recorded for the goal that the strategy was asked for. Its text SHALL be created for the place that the error names, because one goal can have more than one place.
 
-An unbounded variable SHALL behave exactly as today. A bound SHALL be evaluated before the grounded spec
-competes on cost, so a refused grounding never wins a plan and never reaches code generation.
-
-#### Scenario: A bound rejects an inadmissible source type
-- **WHEN** `EnumConversion` declares a variable port bounded to enum sources and a `String` source is offered for grounding
-- **THEN** no grounded spec is instantiated for that source, and the bound's refusal is recorded on the demand
-
-#### Scenario: A bound rejects a structurally admissible but unusable source
-- **WHEN** `EnumConversion`'s bound finds a source enum constant that no `@MapEnum` override and no same-name match covers
-- **THEN** the grounding is refused with a message naming the uncovered constants, and no operation is landed
-
-#### Scenario: An unbounded variable is unaffected
-- **WHEN** a strategy declares `PortType.variable(0)` with no bound
-- **THEN** grounding-by-match behaves exactly as before, binding any declared or array source type
-
-#### Scenario: A refused grounding never reaches code generation
-- **WHEN** a bound refuses every in-scope source for a strategy's variable port
-- **THEN** that strategy contributes no operation to the graph and code generation is never invoked for it
+#### Scenario: One goal at two places
+- **WHEN** two properties need the same refused conversion
+- **THEN** the error names a property of the target and not the goal

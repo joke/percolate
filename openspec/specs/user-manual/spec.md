@@ -217,10 +217,10 @@ container strategy — rather than a synthetic or prose-only description. The ex
 behavioural e2e so the extension surface shown cannot drift from a working strategy.
 
 The section SHALL additionally document the two extension roles a third party can implement and how they
-differ: an `ExpansionStrategy`, which answers a single demand locally and may **refuse** it with a reason, and
+differ: an `ExpansionStrategy`, which answers a single goal locally and may **refuse** it with a reason, and
 a `DirectiveReader`, which reads an annotation the author wrote and declares bindings, inputs, scope inputs,
-constraints and rejections through a sink. It SHALL distinguish the sink's conditional `constrain` from its
-unconditional `reject`, so a reader author knows which to reach for when a declaration is malformed. It SHALL state that a third-party annotation is supported through a reader with no
+and rejections through a sink. It SHALL state when a reader rejects a declaration with `reject`, and when a strategy
+refuses it. It SHALL state that a third-party annotation is supported through a reader with no
 change to percolate itself.
 
 #### Scenario: Extending section is reachable and uses a real strategy
@@ -231,8 +231,8 @@ change to percolate itself.
 #### Scenario: Both extension roles are documented
 - **WHEN** the Extending section is read
 - **THEN** it documents `ExpansionStrategy` and `DirectiveReader`, when to reach for each, how a strategy
-  refuses a demand with a reason rather than emitting a diagnostic, and when a reader rejects rather than
-  constrains
+  refuses a goal with a reason rather than emitting a diagnostic, and when a reader rejects rather than
+  leaves the decision to a strategy
 
 #### Scenario: Third-party annotation support is documented
 - **WHEN** the Extending section is read
@@ -848,3 +848,11 @@ The manual SHALL state that a value of a subtype feeds its supertype, that type 
 #### Scenario: Two methods accept the source
 - **WHEN** a reader looks for the method that percolate selects
 - **THEN** the page states that the more specific parameter wins, and that two unrelated parameters are an error
+
+### Requirement: The manual shows a strategy for each question
+
+The Extending section SHALL show a conversion, a container and an accessor for the goal interface, each with a compiled example. The migration page SHALL show the same three strategies before and after 2.0.0.
+
+#### Scenario: An author migrates a conversion
+- **WHEN** an author has a conversion for version 1.3
+- **THEN** the migration page shows the same kind of conversion for 2.0.0

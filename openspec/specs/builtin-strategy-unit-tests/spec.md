@@ -49,7 +49,7 @@ Every `javax.lang.model.type.TypeMirror` and `javax.lang.model.element.Element` 
 #### Scenario: The seam is mocked and its questions are stubbed
 - **WHEN** a builtin unit spec exercises its strategy
 - **THEN** it holds a `ResolveCtx ctx = Mock()` and stubs the seam questions the scenario needs (e.g. `ctx.isList(type) >> true`)
-- **AND** it asserts the returned `OperationSpec` metadata, never invoking `render(...)`
+- **AND** it asserts the returned `Rule` metadata, never invoking `render(...)`
 
 #### Scenario: TypeMirror is an opaque never-stubbed token
 - **WHEN** a builtin unit spec passes a `TypeMirror` or `Element` to its strategy
@@ -105,7 +105,7 @@ The `MethodCallBridge.subtypeDistance` finding — that `subtypeDistance` return
 
 #### Scenario: The subtype-distance finding is pinned mock-only
 - **WHEN** `SubtypeDistanceSpec` is inspected
-- **THEN** at least one feature method demonstrates that the distance is `0` for both same-type and non-assignable inputs, stubbing those answers on a mocked `ResolveCtx`, and pins the resulting `weight` on the `OperationSpec` built by `MethodCallBridge`
+- **THEN** at least one feature method demonstrates that the distance is `0` for both same-type and non-assignable inputs, stubbing those answers on a mocked `ResolveCtx`, and pins the resulting `weight` on the `Rule` built by `MethodCallBridge`
 - **AND** a `// FOLLOW-UP:` source comment appears within twenty lines of that feature method
 
 ### Requirement: Per-resolver scenario coverage
@@ -121,28 +121,28 @@ For `FieldPathResolverSpec`, scenarios SHALL include: a positive match on a publ
 #### Scenario: GetterPathResolverSpec covers JavaBean and boolean accessors
 - **WHEN** `GetterPathResolverSpec.groovy` is inspected
 - **THEN** the spec contains at least five feature methods covering: `getX` match, `isX` match, parameterized-overload rejection, Object-method rejection, non-declared-parent rejection
-- **AND** the positive-match feature methods assert the returned `OperationSpec`'s `weight` equals `Weights.STEP_GETTER`
+- **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_GETTER`
 - **AND** the resolver is driven against a mocked `ResolveCtx`, not a real type hierarchy
 
 #### Scenario: MethodPathResolverSpec covers record and non-record parents
 - **WHEN** `MethodPathResolverSpec.groovy` is inspected
 - **THEN** the spec contains at least five feature methods covering: canonical record accessor match, non-record fluent method match, parameterized-method rejection, Object-method rejection, non-declared-parent rejection
-- **AND** the positive-match feature methods assert the returned `OperationSpec`'s `weight` equals `Weights.STEP_METHOD`
+- **AND** the positive-match feature methods assert the returned `Read`'s `weight` equals `Weights.STEP_METHOD`
 
 #### Scenario: FieldPathResolverSpec covers visibility and modifiers
 - **WHEN** `FieldPathResolverSpec.groovy` is inspected
 - **THEN** the spec contains at least three feature methods covering: public-field match, private-field rejection, static-field rejection
-- **AND** the positive-match feature method asserts the returned `OperationSpec`'s `weight` equals `Weights.STEP_FIELD`
+- **AND** the positive-match feature method asserts the returned `Read`'s `weight` equals `Weights.STEP_FIELD`
 
 ### Requirement: Conversion strategy unit spec presence and coverage
 
 The two `type-conversion` built-ins SHALL each have a corresponding Spock specification following the established per-strategy pattern: `PrimitiveWrapperConversionSpec.groovy` and `WidenPrimitiveSpec.groovy`, each residing at `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/<SimpleName>Spec.groovy`, extending `spock.lang.Specification`, carrying `@spock.lang.Tag('unit')`, exercising its strategy against a **mocked `ResolveCtx`** seam (stubbing `isPrimitive`/`boxed`/`unboxed`/`kind`/`asTypeElement`/… as the scenario needs) over opaque `TypeMirror` tokens, with no javac substrate.
 
-Assertions SHALL be metadata-only per the *Assertion scope is OperationSpec metadata only* requirement — specs SHALL assert on the emitted `OperationSpec`'s port type(s), output type, and weight, and on the presence/emptiness of the returned `Stream`. Specs SHALL NOT invoke codegen `render(...)` or pin `CodeBlock` output.
+Assertions SHALL be metadata-only per the *Assertion scope is rule metadata only* requirement — specs SHALL assert on the emitted `Rule`'s premise type(s), premise kind and weight, and on the presence/emptiness of the returned `Stream`. Specs SHALL NOT invoke codegen `render(...)` or pin `CodeBlock` output.
 
-`PrimitiveWrapperConversionSpec` SHALL cover at minimum: a boxing happy path (target `Integer` ⇒ one `OperationSpec`, port `int`, output `Integer`, weight `Weights.STEP`), an unboxing happy path (target `int` ⇒ port `Integer`, output `int`), and an empty-return precondition (target neither a wrapper nor a primitive with a wrapper).
+`PrimitiveWrapperConversionSpec` SHALL cover at minimum: a boxing happy path (target `Integer` ⇒ one `Rule`, premise `int`, weight `Weights.STEP`), an unboxing happy path (target `int` ⇒ premise `Integer`), and an empty-return precondition (target neither a wrapper nor a primitive with a wrapper).
 
-`WidenPrimitiveSpec` SHALL cover at minimum: a widening happy path asserting the narrower-source specs emitted for a numeric target (e.g. target `long` ⇒ one `OperationSpec` per `byte`, `short`, `char`, `int`, each output `long`, weight `Weights.STEP`), an IEEE precision-losing leg (e.g. a spec consuming `long` to produce `double` exists), a `boolean`-target empty-return, and a narrowing empty-return (no spec consuming `long` to produce `int`).
+`WidenPrimitiveSpec` SHALL cover at minimum: a widening happy path asserting the narrower-source rules emitted for a numeric target (e.g. target `long` ⇒ one `Rule` per `byte`, `short`, `char`, `int`, each with weight `Weights.STEP`), an IEEE precision-losing leg (e.g. a rule consuming `long` to produce `double` exists), a `boolean`-target empty-return, and a narrowing empty-return (no rule consuming `long` to produce `int`).
 
 #### Scenario: conversion strategy specs are present and tagged
 - **WHEN** `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/` is inspected
@@ -151,58 +151,16 @@ Assertions SHALL be metadata-only per the *Assertion scope is OperationSpec meta
 
 #### Scenario: PrimitiveWrapperConversionSpec covers boxing, unboxing, and a precondition
 - **WHEN** `PrimitiveWrapperConversionSpec.groovy` is inspected
-- **THEN** a feature method asserts that a wrapper target emits one `OperationSpec` with the matching primitive port type and `Weights.STEP`
-- **AND** a feature method asserts the unboxing direction (primitive target ⇒ wrapper port)
+- **THEN** a feature method asserts that a wrapper target emits one `Rule` with the matching primitive premise type and `Weights.STEP`
+- **AND** a feature method asserts the unboxing direction (primitive target ⇒ wrapper premise)
 - **AND** a feature method asserts an empty `Stream` for a target that is neither a wrapper nor a primitive with a wrapper
 
 #### Scenario: WidenPrimitiveSpec covers widening, an IEEE leg, and rejections
 - **WHEN** `WidenPrimitiveSpec.groovy` is inspected
-- **THEN** a feature method asserts the narrower-source `OperationSpec`s emitted for a numeric target with output and weight pinned
+- **THEN** a feature method asserts the narrower-source `Rule`s emitted for a numeric target with weight pinned
 - **AND** a feature method asserts a precision-losing IEEE leg is emitted (e.g. `long → double`)
 - **AND** a feature method asserts an empty `Stream` for a `boolean` target
 - **AND** a feature method asserts no spec is emitted for a narrowing conversion (e.g. `long → int`)
-
-### Requirement: Assertion scope is OperationSpec metadata only
-
-A built-in strategy's unit spec SHALL assert on the metadata of the `Offer`s the strategy returns — for a
-production, its `OperationSpec`'s label, weight, output type and nullness, port shapes, child scope, call
-target, consumed inputs and member requests; for a refusal, its message and the identity of the subject it
-carries. A spec SHALL NOT render codegen and SHALL NOT assert on generated source text.
-
-A strategy that can refuse SHALL have at least one scenario asserting the refusal, and at least one asserting
-that a non-applicable demand yields an empty stream rather than a refusal — the two are distinct answers and
-conflating them is the defect this distinction exists to prevent.
-
-#### Scenario: A production is asserted by metadata
-- **WHEN** a strategy spec exercises a producing case
-- **THEN** it asserts on the returned `OperationSpec`'s metadata and renders no codegen
-
-#### Scenario: A refusal is asserted by message and subject
-- **WHEN** a strategy spec exercises a refusing case
-- **THEN** it asserts the refusal's message and that the subject is the one the strategy was handed
-
-#### Scenario: Not-applicable is distinguished from refusal
-- **WHEN** a strategy that can refuse is handed a demand outside its remit
-- **THEN** the spec asserts an empty stream, not a refusal
-
-#### Scenario: A bounded type variable's bound is exercised
-- **WHEN** a strategy declares a bounded type-variable port
-- **THEN** its spec covers both an admissible grounding and a refused one, asserting the refusal's message
-
-### Requirement: Container strategies assert their child-scope declaration
-
-For container strategies, at least one feature method SHALL assert the emitted spec's child-scope
-declaration: element mapping declares a child scope with the expected element-in/element-out types;
-wrap/unwrap emits a plain spec with no child scope.
-
-#### Scenario: Element mapping declares a child scope
-- **WHEN** the List strategy matches `List<A> → List<B>`
-- **THEN** the unit spec asserts the `OperationSpec` declares a child scope with element types `A`
-  and `B`
-
-#### Scenario: Wrap declares none
-- **WHEN** the Optional strategy emits a wrap for `T → Optional<T>`
-- **THEN** the unit spec asserts the spec has no child-scope declaration
 
 ### Requirement: Built-in strategies are organised into feature packages
 
@@ -261,7 +219,7 @@ asserts what the author actually sees.
 
 Each builder strategy's unit specification SHALL cover, at minimum, its positive discovery scenario, its rejection scenarios, the containment gate, and its self-pricing, exercised against a **mocked `ResolveCtx`** seam with no javac and no `ResolveCtxBuilder`.
 
-The required scenarios per builder strategy are: a target matching its convention yields one `OperationSpec` with one sub-target port per declared child; a target whose entry point, builder type, or `build()` method is private or absent yields no offer; a declared child with no matching setter yields no offer; a declared-children set that is a strict subset of the available setters still yields an offer carrying only the declared ports; an empty declared-children set yields no offer; and the emitted weight follows the builder form's rank under the `construction.preference` option — `Weights.STEP` when the option ranks the builder form first, and the weight of its rank otherwise.
+The required scenarios per builder strategy are: a target matching its convention yields one `Rule` with one member premise per declared child; a target whose entry point, builder type, or `build()` method is private or absent yields no rule; a declared child with no matching setter yields no rule; a declared-children set that is a strict subset of the available setters still yields a rule carrying only the declared premises; an empty declared-children set yields no rule; and the emitted weight follows the builder form's rank under the `construction.preference` option — `Weights.STEP` when the option ranks the builder form first, and the weight of its rank otherwise.
 
 #### Scenario: A builder spec asserts the containment gate both ways
 - **WHEN** `FluentBuilderSpec` is inspected
@@ -297,7 +255,7 @@ The required scenarios per builder strategy are: a target matching its conventio
 
 `SetterAssemblySpec` SHALL cover, at minimum, the strategy's positive discovery scenario, every rejection branch of its gate, its member request, and its self-pricing, exercised against a **mocked `ResolveCtx`** seam with no javac and no `ResolveCtxBuilder`.
 
-The required scenarios are: a bean with a no-argument constructor and matching setters yields one `OperationSpec` with one sub-target port per declared child; a missing, private, or parameterised-only constructor yields no offer; an abstract target yields no offer; a declared child with no matching setter yields no offer; a declared-children set that is a strict subset of the available setters still yields an offer carrying only the declared ports; an empty declared-children set yields no offer; an inherited setter matches; a `this`-returning setter matches; the emitted spec declares one `MemberRequest.method` whose dedup key distinguishes the setter form; and the emitted weight follows the strategy's rank under at least three option values.
+The required scenarios are: a bean with a no-argument constructor and matching setters yields one `Rule` with one member premise per declared child; a missing, private, or parameterised-only constructor yields no rule; an abstract target yields no rule; a declared child with no matching setter yields no rule; a declared-children set that is a strict subset of the available setters still yields a rule carrying only the declared premises; an empty declared-children set yields no rule; an inherited setter matches; a `this`-returning setter matches; the emitted rule declares one `MemberRequest.method` whose dedup key distinguishes the setter form; and the emitted weight follows the strategy's rank under at least three option values.
 
 #### Scenario: The spec asserts the containment gate both ways
 - **WHEN** `SetterAssemblySpec` is inspected
@@ -344,3 +302,15 @@ The required scenarios are: an absent option yields the default order; a one-tok
 #### Scenario: The parser spec asserts weight distinctness
 - **WHEN** the construction preference parser's spec is inspected
 - **THEN** it contains a feature asserting that the three forms receive three distinct weights for every covered option value
+
+### Requirement: A strategy spec asserts the rule and not the code
+
+The unit spec of a built-in strategy SHALL assert the label, the weight, the premises, the used options and the requested members of each rule, or the text of the refusal. It SHALL NOT assert generated source text. It SHALL contain a goal that the strategy does not answer, and SHALL separate this case from a refusal.
+
+#### Scenario: A rule for each element
+- **WHEN** a spec asks a container strategy for `List<A>` to `List<B>`
+- **THEN** it asserts a premise for each element from `A` to `B`
+
+#### Scenario: A goal of a different strategy
+- **WHEN** a spec asks a strategy that can refuse for a goal outside its task
+- **THEN** it asserts an empty answer and not a refusal
