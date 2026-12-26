@@ -4,8 +4,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The matrix first
 
-- [ ] 1.1 Add a matrix for construction: record, record with a second constructor, class with one constructor, constructor with setters, bean, chained setters, the four builder conventions, a Lombok builder, and an interface with a builder. Each one with all properties, with a forgotten property, and with `@Unset`. Verify that the rows with a present outcome are recorded.
-- [ ] 1.2 Add rows to `DeclarationMatrixSpec` for a path after an `Optional`, a path into a sequence as a source and as a target, and `@Unset` for an unknown, a required and a supplied property. Verify that the matrix passes.
+- [x] 1.1 Add a matrix for construction: record, record with a second constructor, class with one constructor, constructor with setters, bean, chained setters, the four builder conventions, a Lombok builder, and an interface with a builder. Each one with all properties, with a forgotten property, and with `@Unset`. Verify that the rows with a present outcome are recorded.
+- [x] 1.2 Add rows to `DeclarationMatrixSpec` for a path after an `Optional`, a path into a sequence as a source and as a target, and `@Unset` for an unknown, a required and a supplied property. Verify that the matrix passes.
 
 ## 2. The shape of a type
 
