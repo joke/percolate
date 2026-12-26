@@ -30,6 +30,13 @@ class DeclarationMatrixSpec extends Specification {
             'public class Moment { public java.time.OffsetDateTime getAt() { return java.time.OffsetDateTime.parse("1970-01-01T00:00Z"); } }',
             'public class Day { final java.time.LocalDate day; public Day(java.time.LocalDate day) { this.day = day; } ' +
                     'public String toString() { return "" + day; } }',
+            'public class Address { public String getZip() { return "12"; } }',
+            'public class Person { public java.util.Optional<Address> getAddress() { return java.util.Optional.of(new Address()); } ' +
+                    'public java.util.Optional<Address> getNone() { return java.util.Optional.empty(); } }',
+            'public class Label { String zip = "-"; public void setZip(@org.jspecify.annotations.Nullable String zip) { this.zip = "" + zip; } ' +
+                    'public String toString() { return zip; } }',
+            'public class Parcel { final String id; String note = "-"; public Parcel(String id) { this.id = id; } ' +
+                    'public void setNote(String note) { this.note = note; } public String toString() { return id + "," + note; } }',
     ]
 
     def 'the declarations of #method with #argument give #expected#difference'() {
@@ -53,6 +60,14 @@ class DeclarationMatrixSpec extends Specification {
         '@MapEnum(source = "ONE", target = "ONE") Other map(Kind a);'                                       | 'Kind.ONE'                || 'ONE'     | null
 
         '@Map(target = "day", source = "a.at", format = "dd.MM.yy") Day map(Moment a);'                      | 'new Moment()'            || REFUSED   | null
+        '@Map(target = "zip", source = "a.address.zip") Label map(Person a);'                                | 'new Person()'            || '12'      | REFUSED
+        '@Map(target = "zip", source = "a.none.zip") Label map(Person a);'                                   | 'new Person()'            || 'null'    | REFUSED
+        '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                               | 'new Basket()'            || REFUSED   | null
+        '@Map(target = "name", source = "a.name") List<Item> map(Item a);'                                   | 'new Item("x")'           || REFUSED   | '[x]'
+        '@Map(target = "id", source = "a.name") @Unset("colour") Parcel map(Item a);'                        | 'new Item("x")'           || REFUSED   | 'x,-'
+        '@Map(target = "id", source = "a.name") @Unset("id") Parcel map(Item a);'                            | 'new Item("x")'           || REFUSED   | 'x,-'
+        '@Map(target = "id", source = "a.name") @Map(target = "note", constant = "n") @Unset("note") Parcel map(Item a);' | 'new Item("x")' || REFUSED | null
+        '@Map(target = "id", source = "a.name") @Unset("note") Parcel map(Item a);'                          | 'new Item("x")'           || 'x,-'     | null
 
         difference = today ? ", today ${today}" : ''
     }
