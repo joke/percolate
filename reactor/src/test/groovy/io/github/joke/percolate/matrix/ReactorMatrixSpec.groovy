@@ -107,12 +107,12 @@ class ReactorMatrixSpec extends Specification {
         run(source, target, argument, 'read', THROWING) == expected
 
         where:
-        source    | target          | argument                                  || expected
-        'List<A>' | 'Flux<C>'       | LIST                                      || THROWN
-        'List<A>' | 'Flux<A>'       | LIST                                      || '[A1, A2]'
-        'Flux<A>' | 'Flux<C>'       | 'Flux.error(new ArithmeticException())'   || 'throws ArithmeticException'
-        'Flux<A>' | 'Mono<List<C>>' | 'Flux.error(new ArithmeticException())'   || 'throws ArithmeticException'
-        'Mono<A>' | 'Mono<C>'       | 'Mono.error(new ArithmeticException())'   || 'throws ArithmeticException'
+        source    | target          | argument                                  |  expected
+        'List<A>' | 'Flux<C>'       | LIST                                      |  THROWN
+        'List<A>' | 'Flux<A>'       | LIST                                      |  '[A1, A2]'
+        'Flux<A>' | 'Flux<C>'       | 'Flux.error(new ArithmeticException())'   |  'throws ArithmeticException'
+        'Flux<A>' | 'Mono<List<C>>' | 'Flux.error(new ArithmeticException())'   |  'throws ArithmeticException'
+        'Mono<A>' | 'Mono<C>'       | 'Mono.error(new ArithmeticException())'   |  'throws ArithmeticException'
     }
 
     // Two calls of collectList().block() are two subscriptions.

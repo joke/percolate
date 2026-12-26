@@ -37,12 +37,12 @@ class BlockingProcessorPathSpec extends Specification {
         runner.run([qualified(mapper)], 'map', qualified(argument)) == expected
 
         where:
-        source          | target             | argument       || expected
-        'Flux<Integer>' | 'List<String>'     | 'Flux.just(1)' || '[t1]'
-        'Flux<Integer>' | 'String[]'         | 'Flux.just(1)' || '[t1]'
-        'Mono<Integer>' | 'Optional<String>' | 'Mono.just(1)' || 'Optional[t1]'
-        'Mono<Integer>' | '@Nullable String' | 'Mono.empty()' || 'null'
-        'List<Integer>' | 'Flux<String>'     | 'List.of(1)'   || '[t1]'
+        source          | target             | argument       |  expected
+        'Flux<Integer>' | 'List<String>'     | 'Flux.just(1)' |  '[t1]'
+        'Flux<Integer>' | 'String[]'         | 'Flux.just(1)' |  '[t1]'
+        'Mono<Integer>' | 'Optional<String>' | 'Mono.just(1)' |  'Optional[t1]'
+        'Mono<Integer>' | '@Nullable String' | 'Mono.empty()' |  'null'
+        'List<Integer>' | 'Flux<String>'     | 'List.of(1)'   |  '[t1]'
     }
 
     private static String qualified(String text) {

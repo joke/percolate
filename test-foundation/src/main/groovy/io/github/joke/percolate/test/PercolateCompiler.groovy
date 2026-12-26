@@ -37,13 +37,13 @@ final class PercolateCompiler {
      * The compiled sources still see the complete class path.
      */
     static Compilation compileIsolated(final List<String> leftOut, final List<JavaFileObject> sources) {
-        final def processor = processorPath(leftOut).loadClass(PercolateProcessor.name).getConstructor().newInstance()
+        def processor = processorPath(leftOut).loadClass(PercolateProcessor.name).newInstance()
         Compiler.javac().withProcessors(processor as Processor).compile(sources)
     }
 
     /** The class loader of {@link #compileIsolated}. It sees the JDK and the entries of its path only. */
     static URLClassLoader processorPath(final List<String> leftOut) {
-        final def entries = System.getProperty('java.class.path').split(File.pathSeparator)
+        def entries = System.getProperty('java.class.path').split(File.pathSeparator)
                 .collect { String entry -> new File(entry) }
                 .findAll { File entry -> !leftOut.any { String name -> entry.name.startsWith(name) } }
         new URLClassLoader(entries.collect { File entry -> entry.toURI().toURL() } as URL[], ClassLoader.platformClassLoader)

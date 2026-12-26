@@ -87,12 +87,12 @@ class BlockingMatrixSpec extends Specification {
         compileAndRun(mapper, 'map', argument) == expected
 
         where:
-        target             | declaration                            | argument               || expected
-        'String'           | ''                                     | 'Mono.empty()'         || REFUSED
-        '@Nullable String' | ''                                     | 'Mono.empty()'         || 'null'
-        '@Nullable String' | ''                                     | 'Mono.just(new A(1))'  || 'dC1'
-        'String'           | '@Map(source = "a", defaultValue = "x")' | 'Mono.empty()'       || 'x'
-        'String'           | '@Map(source = "a", defaultValue = "x")' | 'Mono.just(new A(1))' || 'dC1'
+        target             | declaration                            | argument               |  expected
+        'String'           | ''                                     | 'Mono.empty()'         |  REFUSED
+        '@Nullable String' | ''                                     | 'Mono.empty()'         |  'null'
+        '@Nullable String' | ''                                     | 'Mono.just(new A(1))'  |  'dC1'
+        'String'           | '@Map(source = "a", defaultValue = "x")' | 'Mono.empty()'       |  'x'
+        'String'           | '@Map(source = "a", defaultValue = "x")' | 'Mono.just(new A(1))' |  'dC1'
     }
 
     def 'an empty Mono with a default for #target gives #expected'() {
@@ -102,10 +102,10 @@ class BlockingMatrixSpec extends Specification {
         compileAndRun(mapper, 'map', argument) == expected
 
         where:
-        target             | argument          || expected
-        'String'           | 'Mono.empty()'    || 'x'
-        'String'           | 'Mono.just("y")'  || 'y'
-        '@Nullable String' | 'Mono.empty()'    || 'x'
+        target             | argument          |  expected
+        'String'           | 'Mono.empty()'    |  'x'
+        'String'           | 'Mono.just("y")'  |  'y'
+        '@Nullable String' | 'Mono.empty()'    |  'x'
     }
 
     def 'a #target from #source is built without a subscription and without a blocking call'() {
