@@ -48,6 +48,7 @@ public final class DiscoverMappingsStage implements Stage {
                 sink.getInputsByTarget(),
                 sink.getScopeInputOverrides(),
                 sink.getUnsets(),
-                sink.getMethods());
+                sink.getMethods(),
+                sink.getBranches());
     }
 }

@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins
 
 import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.NonNullContent
 import spock.lang.Specification
@@ -54,6 +55,14 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Enum-to-enum conversion (change add-enum-conversion-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    }
+
+    def 'ServiceLoader discovers the reader of @MapSubtype'() {
+        expect:
+        ServiceLoader.load(DirectiveReader).stream()
+                .map { it.get().class.name }
+                .collect(Collectors.toSet())
+                .contains('io.github.joke.percolate.spi.builtins.subtype.MapSubtypeDirectiveReader')
     }
 
     def 'ServiceLoader discovers each container as data for the strategies'() {

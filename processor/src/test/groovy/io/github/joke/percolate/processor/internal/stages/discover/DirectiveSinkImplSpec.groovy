@@ -75,4 +75,20 @@ class DirectiveSinkImplSpec extends Specification {
         sink.rejections[0].message == 'no such accessor'
         sink.rejections[0].permanent
     }
+
+    def 'a branch is stored apart from the inputs and the named methods'() {
+        def branch = DirectiveInput.structured('@MapSubtype', [source: 'a.B', target: 'a.C'], Subjects.none())
+
+        when:
+        sink.branch(branch)
+        sink.using([], 'unknown', Subjects.none())
+
+        then:
+        0 * _
+
+        expect:
+        sink.branches == [branch]
+        sink.inputsByTarget == [:]
+        sink.methods.keySet() == [''] as Set
+    }
 }

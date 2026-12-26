@@ -119,7 +119,8 @@ public class TargetCheck {
             final var names = concat(binding.declaredMembers().stream(), binding.getUnset().stream());
             missing(scope, named(names, properties), properties, built.getName(), path);
         }
-        return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset, selected);
+        return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset, selected)
+                .withBranches(binding.getBranches());
     }
 
     // Adds the member under the name of its property.

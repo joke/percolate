@@ -406,4 +406,20 @@ class GoalFactorySpec extends Specification {
     private static Rule ruleOf(final Rule.Kind kind) {
         Rule.of(kind, 'r', 1, CODE)
     }
+
+    def 'a binding with a branch is known, and its goal has the branch and no option of a named method'() {
+        def option = DirectiveInput.scalar('format', 'x', Subjects.none())
+        def branch = DirectiveInput.structured('@MapSubtype', [source: 'a.B', target: 'a.C'], Subjects.none())
+        def declared = binding(options: [option], path: ['zone'], bound: true)
+                .withUsing(Optional.of('unknown')).withBranches([branch])
+
+        def goal = factory.root(caller, type('Target'), declared, parameters)
+
+        expect:
+        factory.known(declared).is(declared)
+        factory.known(binding(path: ['a']).withBranches([branch])).branches == [branch]
+        goal.branches() == [branch]
+        goal.options() == []
+        goal.using() == Optional.of('unknown')
+    }
 }

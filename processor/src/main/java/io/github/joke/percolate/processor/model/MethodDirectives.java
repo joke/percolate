@@ -22,12 +22,15 @@ public class MethodDirectives {
     // The named method of each target path that declares one.
     Map<String, NamedMethod> methods;
 
+    // The branches of the return value, in the order of their declaration.
+    List<DirectiveInput> branches;
+
     public MethodDirectives(
             final ResolvedMethod method,
             final List<Bind> binds,
             final Map<String, List<DirectiveInput>> inputsByTarget,
             final List<ScopeInputOverride> scopeInputOverrides,
             final List<UnsetPath> unsets) {
-        this(method, binds, inputsByTarget, scopeInputOverrides, unsets, Map.of());
+        this(method, binds, inputsByTarget, scopeInputOverrides, unsets, Map.of(), List.of());
     }
 }

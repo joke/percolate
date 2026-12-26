@@ -80,12 +80,13 @@ class GoalFactory {
                 .build();
     }
 
-    // A binding without options, members and a named method has no effect on the answer.
+    // A binding without options, members, branches and a named method has no effect on the answer.
     @VisibleForTesting
     Binding known(final Binding binding) {
         return binding.isStructural()
                         || !binding.getOptions().isEmpty()
                         || binding.getUsing().isPresent()
+                        || !binding.getBranches().isEmpty()
                 ? binding
                 : NONE;
     }

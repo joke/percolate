@@ -58,4 +58,13 @@ class BindingSpec extends Specification {
         binding(options: [first]) != binding(options: [second])
         Binding.NONE == binding()
     }
+
+    def 'the branches of a binding stand with its options'() {
+        def subject = binding(options: [first], bound: true).withBranches([second])
+
+        expect:
+        subject.options == [first]
+        subject.optionsByTarget() == ['': [first, second]]
+        subject != binding(options: [first], bound: true)
+    }
 }

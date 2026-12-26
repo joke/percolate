@@ -32,6 +32,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final List<Diagnostic> rejections = new ArrayList<>();
     private final List<UnsetPath> unsets = new ArrayList<>();
     private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
+    private final List<DirectiveInput> branches = new ArrayList<>();
 
     @Override
     public void bind(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
@@ -48,6 +49,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @Override
     public void using(final List<String> targetPath, final String method, final Subject subject) {
         methods.putIfAbsent(join(".", targetPath), new NamedMethod(method, subject));
+    }
+
+    @Override
+    public void branch(final DirectiveInput input) {
+        branches.add(input);
     }
 
     @Override
@@ -78,6 +84,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @VisibleForTesting
     Map<String, NamedMethod> getMethods() {
         return Map.copyOf(methods);
+    }
+
+    @VisibleForTesting
+    List<DirectiveInput> getBranches() {
+        return List.copyOf(branches);
     }
 
     @VisibleForTesting
