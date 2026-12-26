@@ -540,54 +540,6 @@ never a source without a name.
 - **WHEN** the `@Ambient` section is read
 - **THEN** it states that percolate uses an ambient parameter only if a `@Map` or an `@Ambient` parameter names it
 
-### Requirement: The manual documents builder assembly with a worked example per convention
-
-The manual SHALL contain a builder-assembly page documenting that a target may be assembled through a builder as well as a constructor, showing a worked example for each shipped convention — fluent/Lombok (`builder()` with `name(v)`), protobuf (`newBuilder()` with `setName(v)`), with-style (`withName(v)`), and side-located (`new MyClassBuilder()`) — and explaining that only the declared children are set, so a builder exposing further setters still applies.
-
-The page SHALL document the `percolate.construction.preference` switch as the **ranked list** it is, stating that the value is an ordered, comma-separated list of form tokens, that any omitted token is appended in the default order `constructor,builder,setter`, that the constructor therefore ranks first by default, that the setting is a preference rather than a restriction, and that a lower-ranked form is still used when a higher-ranked one does not fit. It SHALL cross-reference the setter-assembly page as the third form the switch ranks.
-
-The page SHALL be reachable from the navigation and SHALL be co-located in `percolate-strategies-builtin`, the module owning the strategies, reaching the Antora component through a collector scan.
-
-#### Scenario: Each shipped convention is shown by worked example
-- **WHEN** the builder-assembly page is read
-- **THEN** it shows a compiling mapper and its generated output for each of the four shipped conventions
-
-#### Scenario: The subset rule is documented
-- **WHEN** the builder-assembly page is read
-- **THEN** it states that only declared children are set and that surplus builder setters are left untouched
-
-#### Scenario: The preference switch is documented as a ranked preference
-- **WHEN** the builder-assembly page's preference discussion is read
-- **THEN** it states that the value is an ordered list, that omitted forms are appended in the default order, that the constructor ranks first by default, and that a lower-ranked form is still used when a higher-ranked one does not match
-
-#### Scenario: The preference discussion names the third form
-- **WHEN** the builder-assembly page's preference discussion is read
-- **THEN** it links to the setter-assembly page
-
-#### Scenario: The page is reachable and module-owned
-- **WHEN** the manual's navigation and the page's source location are inspected
-- **THEN** the navigation contains an entry for builder assembly
-- **AND** the page source resides under `strategies-builtin/src/docs/`, not under `docs/`
-
-### Requirement: The compile-time switches reference documents construction.preference
-
-The compile-time switches reference page SHALL document `percolate.construction.preference` alongside the existing switches, listing its list grammar, its accepted tokens (`constructor`, `builder`, `setter`), its default order (`constructor,builder,setter`), and its effect, and cross-referencing the builder-assembly and setter-assembly pages.
-
-The reference SHALL state that omitted tokens are appended in the default order, that the setting is a preference rather than a restriction, and that an unpreferred form is still used when a preferred one does not fit.
-
-#### Scenario: The switch appears in the reference table and body
-- **WHEN** the compile-time switches page is read
-- **THEN** `percolate.construction.preference` appears in the switch table
-- **AND** a section documents its list grammar, its accepted tokens, its default order, and its effect
-
-#### Scenario: The list grammar is documented
-- **WHEN** the `percolate.construction.preference` section is read
-- **THEN** it shows a multi-token example and states that omitted tokens are appended in the default order
-
-#### Scenario: The switch cross-references its feature pages
-- **WHEN** the `percolate.construction.preference` section is read
-- **THEN** it links to the builder-assembly page and to the setter-assembly page
-
 ### Requirement: Builder examples are backed by end-to-end tests
 
 The builder-assembly page's examples SHALL be single-sourced from real compiling fixtures whose generated output is materialised by an end-to-end test, so shown source and shown generated output cannot drift from what percolate actually emits. A broken fixture SHALL break the build rather than render a stale page.
@@ -599,38 +551,6 @@ The builder-assembly page's examples SHALL be single-sourced from real compiling
 #### Scenario: A broken builder fixture breaks the build
 - **WHEN** a builder documentation fixture stops compiling or its mapper stops generating
 - **THEN** the docs build fails rather than publishing a stale example
-
-### Requirement: The manual documents setter assembly with a worked example
-
-The manual SHALL contain a setter-assembly page documenting that a target may be assembled through its no-argument constructor and its JavaBean setters, showing a worked mapper and its generated output, including the generated helper method.
-
-The page SHALL state that the gate is containment, so a bean exposing further setters still applies and the surplus setters are left uncalled. It SHALL state that only the JavaBean `setX` naming is recognised, that inherited setters match, and that a `this`-returning setter matches.
-
-The page SHALL document how `percolate.construction.preference` ranks the setter form against the constructor and builder forms, and SHALL state that the setter form ranks last by default.
-
-The page SHALL be reachable from the navigation and SHALL be co-located in `percolate-strategies-builtin`, the module owning the strategy, reaching the Antora component through a collector scan.
-
-#### Scenario: The generated helper is shown
-- **WHEN** the setter-assembly page is read
-- **THEN** it shows a compiling mapper and its generated output
-- **AND** the shown output contains the generated helper method that runs the setter sequence
-
-#### Scenario: The containment rule is documented
-- **WHEN** the setter-assembly page is read
-- **THEN** it states that only declared children are set and that surplus bean setters are left uncalled
-
-#### Scenario: The match rules are documented
-- **WHEN** the setter-assembly page is read
-- **THEN** it states that only `setX` naming is recognised, that inherited setters match, and that a `this`-returning setter matches
-
-#### Scenario: The ranking is documented
-- **WHEN** the setter-assembly page's preference discussion is read
-- **THEN** it states that the setter form ranks last by default and shows how to rank it first
-
-#### Scenario: The page is reachable and module-owned
-- **WHEN** the manual's navigation and the page's source location are inspected
-- **THEN** the navigation contains an entry for setter assembly
-- **AND** the page source resides under `strategies-builtin/src/docs/`, not under `docs/`
 
 ### Requirement: Setter examples are backed by end-to-end tests
 
@@ -868,3 +788,15 @@ The manual SHALL have one page with the cases of `mapping-structure` in their or
 #### Scenario: A reader flattens a list
 - **WHEN** a reader looks for `List<List<A>>` to `Set<B>`
 - **THEN** the page shows a method of the author for it
+
+### Requirement: The manual shows how a target is built
+
+The manual SHALL have one page that shows the forms of construction in their order, the rule for completeness, and `@Unset`. It SHALL show a compiled example with its generated code for a record, a constructor with setters and a bean. The pages for builders and for setters, to which it links, SHALL do the same for each builder convention and for beans with setters. These pages SHALL be a part of the module `strategies-builtin`. The migration page SHALL show a mapper with a forgotten property, and a class whose form changes.
+
+#### Scenario: A reader forgets a property
+- **WHEN** a reader gets the error for a property without a supply
+- **THEN** the page shows both solutions
+
+#### Scenario: The first example of the manual
+- **WHEN** a reader copies the first example of the manual
+- **THEN** it compiles

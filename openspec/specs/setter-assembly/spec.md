@@ -16,53 +16,6 @@ form builds it: see the `target-construction` capability.
 
 ## Requirements
 
-### Requirement: Setter assembly gates on a no-argument constructor and containment
-
-`SetterAssembly` SHALL offer an operation only when every one of the following holds for the demanded type: the demand declares at least one child, the type is a non-abstract class, the type declares a non-private no-argument constructor, and every declared child has a matching non-private setter.
-
-A matching setter is a method named `set` followed by the child name in camel case, taking exactly one parameter. Its **return type SHALL NOT be part of the match**, so a `void` setter and a `this`-returning setter both match.
-
-The gate is **containment**, not the set equality `ConstructorCall` uses. A bean normally exposes far more setters than a mapping declares, and the surplus setters SHALL be left uncalled.
-
-Inherited setters SHALL match. The strategy reads members through `ResolveCtx.membersOf`, which reports declared and inherited members alike.
-
-The empty-declaration bail SHALL be kept: a demand with no declared children yields no offer, so an empty declared set can never satisfy a leaf demand through a no-argument constructor that happens to exist.
-
-#### Scenario: A declared subset of the setters still assembles
-- **WHEN** `Person` exposes `setName`, `setAge` and `setNickname`, and the declared children are `{name, age}`
-- **THEN** one `Rule` is offered carrying only the `name` and `age` member premises
-- **AND** the generated code never calls `setNickname`
-
-#### Scenario: A declared child with no setter yields no offer
-- **WHEN** the declared children are `{name, missing}` and `Person` declares no `setMissing`
-- **THEN** `SetterAssembly` offers nothing
-
-#### Scenario: A missing no-argument constructor yields no offer
-- **WHEN** `Person` declares only an all-arguments constructor
-- **THEN** `SetterAssembly` offers nothing
-
-#### Scenario: A private no-argument constructor yields no offer
-- **WHEN** `Person` declares a `private Person()` and nothing else
-- **THEN** `SetterAssembly` offers nothing
-
-#### Scenario: An abstract target yields no offer
-- **WHEN** the demanded type is an abstract class or an interface
-- **THEN** `SetterAssembly` offers nothing
-
-#### Scenario: An empty declaration never assembles
-- **WHEN** the demand declares no children
-- **THEN** `SetterAssembly` offers nothing
-
-#### Scenario: An inherited setter matches
-- **WHEN** `Employee` extends `Person`, declares `setSalary`, and inherits `setName`
-- **AND** the declared children are `{name, salary}`
-- **THEN** one `Rule` is offered carrying both member premises
-
-#### Scenario: A this-returning setter matches
-- **WHEN** `Person.setName(String)` returns `Person` rather than `void`
-- **THEN** it matches the declared child `name`
-- **AND** the generated helper discards its result
-
 ### Requirement: The requested helper member's dedup identity carries the assembly form
 
 The member request's dedup key SHALL be derived from the assembly form, the target type, and the ordered declared child names. Two demands for the same target with the same declared children in the same order SHALL therefore share one generated helper, and two demands that differ in any of the three SHALL receive distinct helpers.
@@ -86,7 +39,7 @@ The form SHALL be part of the key from the outset, so a later assembly form that
 
 ### Requirement: The engine gains no knowledge of setters
 
-The expansion engine, the cost fold, plan extraction, and the code-generation stage SHALL remain free of setter vocabulary. A setter-assembly operation SHALL be indistinguishable from a constructor operation at the operation boundary. No engine class SHALL reference a setter, a bean convention, or the `percolate.construction.preference` option.
+The expansion engine, the cost fold, plan extraction, and the code-generation stage SHALL remain free of setter vocabulary. A setter-assembly operation SHALL be indistinguishable from a constructor operation at the operation boundary. No engine class SHALL reference a setter or a bean convention.
 
 #### Scenario: The engine treats a setter operation like any other assembly
 - **WHEN** the engine uses the `Rule` of a setter assembly
@@ -94,7 +47,7 @@ The expansion engine, the cost fold, plan extraction, and the code-generation st
 
 #### Scenario: No engine class names the setter form
 - **WHEN** the processor's engine sources are inspected
-- **THEN** none references `SetterAssembly`, a `set` prefix convention, or the construction preference option
+- **THEN** none references `SetterAssembly` or a `set` prefix convention
 
 ### Requirement: Setter assembly ships as one built-in strategy without a convention hierarchy
 

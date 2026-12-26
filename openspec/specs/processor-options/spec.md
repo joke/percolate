@@ -221,27 +221,6 @@ alongside the existing supported options.
 - **WHEN** `PercolateProcessor.getSupportedOptions()` is invoked
 - **THEN** the returned set contains the string `"percolate.switch.style"`
 
-### Requirement: construction.preference option is declared
-
-`PercolateProcessor.getSupportedOptions()` SHALL include the string `"percolate.construction.preference"` in its returned set, alongside the existing supported options, and `ProcessorOptions` SHALL declare the key as a constant.
-
-The option's value is an **ordered, comma-separated list** of assembly form tokens drawn from `constructor`, `builder` and `setter`. Omitted tokens are appended in the fixed default order `constructor,builder,setter`, so an absent option ranks the constructor first. Both previously accepted values, `constructor` and `builder`, remain valid as one-element lists and keep their previous effect.
-
-It carries **no** typed field on `ProcessorOptions`: like every other strategy-consumed option it is read raw through `ResolveCtx.option(String)` and parsed by the assembly strategies that own its meaning.
-
-#### Scenario: construction.preference option is declared
-- **WHEN** `PercolateProcessor.getSupportedOptions()` is invoked
-- **THEN** the returned set contains the string `"percolate.construction.preference"`
-
-#### Scenario: The option carries no typed field
-- **WHEN** `ProcessorOptions` is inspected
-- **THEN** it declares the `percolate.construction.preference` key constant
-- **AND** it declares no `constructionPreference` field
-
-#### Scenario: A previously accepted single value keeps its effect
-- **WHEN** a build sets `-Apercolate.construction.preference=builder`
-- **THEN** the builder form ranks first, exactly as before this change
-
 ### Requirement: Strategy-consumed options carry no typed field
 
 `ProcessorOptions` SHALL carry a typed field only for an option an **engine-internal** consumer reads. An option consumed by a strategy SHALL live only in the raw option map, be reached through `ResolveCtx.option(String)`, and be parsed by the strategy that owns its meaning — so exactly one parser exists per option, in the module that gives it meaning.
