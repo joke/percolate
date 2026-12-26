@@ -11,7 +11,7 @@ final class Goals {
     }
 
     /** A goal for {@code target}, from {@code source} if it is given. */
-    static Goal demanding(final TypeUse target, final TypeUse source = null, final boolean isElement = false) {
+    static Goal demanding(final TypeUse target, final TypeUse source = null) {
         new Goal() {
             TypeUse target() { target }
 
@@ -21,7 +21,6 @@ final class Goals {
 
             List<DirectiveInput> options() { [] }
 
-            boolean isElement() { isElement }
         }
     }
 }

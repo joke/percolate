@@ -2,88 +2,163 @@ package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.reactor.test.Goals
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.ContainerView
+import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.ScopeCodegen
+import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
-/** {@link CollectList}: a Flux gives a Mono of a List. */
+/** {@link CollectList}: a Flux gives a Mono of a sequence. */
 @Tag('unit')
 class CollectListSpec extends Specification {
 
+    static final String FLUX = 'reactor.core.publisher.Flux'
+    static final String MONO = 'reactor.core.publisher.Mono'
+    static final String STREAM = 'java.util.stream.Stream'
+
     ResolveCtx ctx = Mock()
-    TypeElement element = Mock()
-    TypeMirror wanted = Mock(name: 'wanted')
-    TypeMirror inner = Mock(name: 'inner')
+    Sequence sequence = Mock()
+    TypeMirror mono = Mock(name: 'mono')
+    TypeMirror flux = Mock(name: 'flux')
+    TypeMirror list = Mock(name: 'list')
     TypeMirror item = Mock(name: 'item')
-    TypeMirror declared = Mock(name: 'declared')
+    TypeMirror other = Mock(name: 'other')
 
-    def 'a matching goal gives the rule collectList'() {
-        IncomingValues inputs = Mock()
-        def goal = Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item))))
+    @Subject
+    CollectList strategy = new CollectList()
+
+    def sourceType = TypeUse.nonNull(flux, TypeUse.nonNull(item))
+    def targetList = TypeUse.nonNull(list, TypeUse.nonNull(other))
+    def target = TypeUse.nonNull(mono, targetList)
+    def fluxView = new ContainerView(new FluxContainer(), sourceType)
+
+    def 'a Flux gives a Mono of a sequence by a mapping of its elements'() {
+        def view = new ContainerView(sequence, targetList)
 
         when:
-        def rules = new CollectList().rules(goal, ctx).toList()
-        def rendered = CodeBlock.of('$L\n', rules[0].codegen.render(inputs))
+        def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isList(inner) >> true
-        1 * ctx.typeElementNamed(Reactors.FLUX) >> element
-        1 * ctx.declaredType(element, item) >> declared
-        1 * inputs.single() >> CodeBlock.of('x')
+        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
+        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.containerOf(targetList) >> Optional.of(view)
+        1 * sequence.close(STREAM, CodeBlock.of(''), targetList, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * ctx.isSameType(item, other) >> false
+        1 * ctx.isList(list) >> true
         0 * _
 
         expect:
-        rules.size() == 1
-        rules[0].label == 'collectList'
-        rules[0].weight == Weights.CONTAINER
-        rules[0].partial == false
-        rules[0].premises == [Premise.from(TypeUse.nonNull(declared, TypeUse.nonNull(item)))]
-        rendered.toString() == 'x.collectList()\n'
+        verifyAll((Rule) answers.first()) {
+            kind == Rule.Kind.EACH
+            label == 'collectList'
+            weight == Weights.STEP
+            premises == [Premise.source(sourceType), Premise.each(TypeUse.nonNull(item), TypeUse.nonNull(other))]
+        }
     }
 
-    def 'a goal for a different target gets no rule'() {
+    def 'a target that is no Mono gets no rule'() {
         when:
-        def rules = new CollectList().rules(Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item)))), ctx).toList()
+        def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isList(inner) >> false
+        1 * ctx.isType(mono, MONO) >> false
         0 * _
 
         expect:
-        rules.empty
+        answers.empty
     }
 
-    def 'without FLUX on the classpath there is no rule'() {
+    def 'a source that is no Flux gets no rule'() {
         when:
-        def rules = new CollectList().rules(Goals.demanding(TypeUse.nonNull(wanted, TypeUse.nonNull(inner, TypeUse.nonNull(item)))), ctx).toList()
+        def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> true
-        1 * ctx.isList(inner) >> true
-        1 * ctx.typeElementNamed(Reactors.FLUX) >> null
+        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
+        1 * ctx.isType(flux, FLUX) >> false
         0 * _
 
         expect:
-        rules.empty
+        answers.empty
     }
-    def 'a goal that is no Mono gets no rule'() {
+
+    def 'a sequence that cannot be made from a stream gets no rule'() {
+        def view = new ContainerView(sequence, targetList)
+
         when:
-        def rules = new CollectList().rules(Goals.demanding(TypeUse.nonNull(wanted)), ctx).toList()
+        def answer = strategy.answer(fluxView, view, ctx)
 
         then:
-        1 * ctx.isType(wanted, Reactors.MONO) >> false
+        1 * sequence.close(STREAM, CodeBlock.of(''), targetList, ctx) >> Optional.empty()
         0 * _
 
         expect:
-        rules.empty
+        answer.empty
+    }
+
+    def 'an element that can be null is refused, because a Flux cannot contain null'() {
+        def view = new ContainerView(sequence, TypeUse.nonNull(list, TypeUse.nullable(other)))
+
+        when:
+        def answer = strategy.answer(fluxView, view, ctx)
+
+        then:
+        1 * sequence.close(STREAM, CodeBlock.of(''), view.type, ctx) >> Optional.of(CodeBlock.of('closed'))
+        0 * _
+
+        expect:
+        answer.get() instanceof Refusal
+    }
+
+    def 'the refusal speaks only for a declared place: #declared'() {
+        Place place = Mock()
+
+        when:
+        def message = strategy.nullElements(place)
+
+        then:
+        1 * place.declared >> declared
+        (declared ? 1 : 0) * place.description() >> 'the source'
+        0 * _
+
+        expect:
+        message.present == declared
+        !declared || message.get().startsWith('the elements of the source can be null')
+
+        where:
+        declared << [true, false]
+    }
+
+    def 'the code maps each element and collects them: #name'() {
+        when:
+        ScopeCodegen codegen = strategy.codegen(sequence, targetList, same, ctx)
+        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of(body))
+
+        then:
+        1 * ctx.isList(list) >> isList
+        closed * sequence.close(STREAM, CodeBlock.of('collected.stream()'), targetList, ctx) >>
+                Optional.of(CodeBlock.of('made'))
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+
+        where:
+        name                  | same  | body      | isList | closed | expected
+        'a list of the items' | true  | 'item'    | true   | 0      | 'f.collectList()'
+        'a mapped list'       | false | 'item'    | true   | 0      | 'f.map(item -> item).collectList()'
+        'a changed list'      | true  | 'g(item)' | true   | 0      | 'f.map(item -> g(item)).collectList()'
+        'another sequence'    | true  | 'item'    | false  | 1      | 'f.collectList().map(collected -> made)'
     }
 }

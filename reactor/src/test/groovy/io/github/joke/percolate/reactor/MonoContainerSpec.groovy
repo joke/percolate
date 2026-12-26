@@ -1,170 +1,96 @@
 package io.github.joke.percolate.reactor
 
-import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Goal
 import spock.lang.Specification
+import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
-/**
- * {@link MonoContainer} unit-tested mock-only over the {@link ResolveCtx} type-query seam: every seam question is
- * verified with its exact argument and stubbed on a mocked {@code ResolveCtx}, and every {@link TypeMirror}/
- * {@link TypeElement} is an opaque, never-interrogated token compared only by identity. No javac.
- *
- * <p>Only the individually-overridden protected members are exercised here — {@code Container.expand()} itself is
- * inherited framework orchestration defined (and already unit-tested end-to-end, over a fake {@code Container}
- * subclass) in {@code spi}'s own {@code ContainerSpec}; its bytecode lives in {@code spi}, not {@code reactor}, so
- * re-driving it here through {@code MonoContainer} would add no additional mutant-killing power over this module's
- * own classes while creating ambiguous double coverage of these same override methods that confuses pitest's
- * mutant-to-test attribution (see the {@code clean-up-test-coverage-tooling} design notes). {@code unwrap} is
- * pinned as unsupported: collapsing a {@code Mono} to a scalar is {@code block()}, which lives only in
- * {@code reactor-blocking}.
- */
+/** {@link MonoContainer}: the presence type Mono. */
 @Tag('unit')
 class MonoContainerSpec extends Specification {
 
+    static final String MONO = 'reactor.core.publisher.Mono'
+
     ResolveCtx ctx = Mock()
-    TypeElement monoElement = Mock()
-    TypeElement fluxElement = Mock()
-    TypeMirror monoOfString = Mock()
-    TypeMirror otherType = Mock()
+    TypeMirror type = Mock()
 
-    def 'the content of a Mono is never null'() {
+    @Subject
+    MonoContainer mono = new MonoContainer()
+
+    def 'a Mono never emits null, and its functions take none'() {
         expect:
-        new MonoContainer().typeNames() == ['reactor.core.publisher.Mono'] as Set
+        mono.typeNames() == [MONO] as Set
+        mono.contentNullness() == Nullability.NON_NULL
     }
 
-    def 'matches delegates the Mono-kind question to the seam'() {
+    def 'it matches a Mono only: #matches'() {
         when:
-        def result = new MonoContainer().matches(monoOfString, ctx)
+        def result = mono.matches(type, ctx)
 
         then:
-        1 * ctx.isType(monoOfString, MonoContainer.MONO) >> true
+        1 * ctx.isType(type, MONO) >> matches
         0 * _
 
         expect:
-        result
+        result == matches
+
+        where:
+        matches << [true, false]
     }
 
-    def 'a non-Mono target does not match'() {
+    def 'the declaration is the type of the classpath, if there is one'() {
         when:
-        def result = new MonoContainer().matches(otherType, ctx)
+        def result = mono.erasure(ctx)
 
         then:
-        1 * ctx.isType(otherType, MonoContainer.MONO) >> false
+        1 * ctx.typeElementNamed(MONO) >> found
         0 * _
 
         expect:
-        !result
+        result == Optional.ofNullable(found)
+
+        where:
+        found << [Mock(TypeElement), null]
     }
 
-    def 'element returns the first type argument'() {
-        TypeMirror stringType = Mock()
+    def 'it wraps a value and a value that can be null'() {
+        expect:
+        mono.wrap(CodeBlock.of('x')).toString() == 'reactor.core.publisher.Mono.just(x)'
+        mono.ofNullable(CodeBlock.of('x')).toString() == 'reactor.core.publisher.Mono.justOrEmpty(x)'
+    }
+
+    def 'it takes an Optional as it is'() {
+        Presence other = Mock()
 
         when:
-        def result = new MonoContainer().element(TypeUse.nonNull(monoOfString, TypeUse.nonNull(stringType)), ctx)
+        def code = mono.adopt(other, CodeBlock.of('o'))
 
         then:
+        1 * other.asOptional(CodeBlock.of('o')) >> Optional.of(CodeBlock.of('o'))
         0 * _
 
         expect:
-        result == TypeUse.nonNull(stringType)
+        code.toString() == 'reactor.core.publisher.Mono.justOrEmpty(o)'
     }
 
-    def 'kindErasure resolves the Mono type element when present'() {
+    def 'of another presence type it takes the value or null'() {
+        Presence other = Mock()
+
         when:
-        def result = new MonoContainer().kindErasure(ctx)
+        def code = mono.adopt(other, CodeBlock.of('o'))
 
         then:
-        1 * ctx.typeElementNamed(MonoContainer.MONO) >> monoElement
+        1 * other.asOptional(CodeBlock.of('o')) >> Optional.empty()
+        1 * other.valueOrNull(CodeBlock.of('o')) >> Optional.of(CodeBlock.of('o.get()'))
         0 * _
 
         expect:
-        result.get().is(monoElement)
-    }
-
-    def 'kindErasure is empty when Mono is unresolved on the compile classpath'() {
-        when:
-        def result = new MonoContainer().kindErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed(MonoContainer.MONO) >> null
-        0 * _
-
-        expect:
-        result.empty
-    }
-
-    def 'intermediateErasure resolves the shared Flux type element'() {
-        when:
-        def result = new MonoContainer().intermediateErasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed(MonoContainer.FLUX) >> fluxElement
-        0 * _
-
-        expect:
-        result.is(fluxElement)
-    }
-
-    def 'intermediateErasure throws when reactor-core is not on the compile classpath'() {
-        when:
-        new MonoContainer().intermediateErasure(ctx)
-
-        then:
-        def error = thrown(NullPointerException)
-        1 * ctx.typeElementNamed(MonoContainer.FLUX) >> null
-        0 * _
-
-        expect:
-        error.message.contains('reactor-core')
-    }
-
-    def 'collect is not supported — Mono is a presence wrapper, not a sequence'() {
-        expect:
-        new MonoContainer().collect(TypeUse.nonNull(monoOfString), ctx).empty
-    }
-
-    def 'unwrap is not supported — collapsing to a scalar is block(), reserved for reactor-blocking'() {
-        expect:
-        new MonoContainer().unwrap().empty
-    }
-
-    def 'iterate opens a Mono into its Flux intermediate via mono.flux()'() {
-        expect:
-        CodeBlock.of('$L\n', new MonoContainer().iterate().get().render(CodeBlock.of('$N', 'm'))).toString() == 'm.flux()\n'
-    }
-
-    def 'wrap lifts a non-null scalar into a Mono via Mono.just'() {
-        expect:
-        new MonoContainer().wrap().get().render(CodeBlock.of('$N', 'x')).toString() == 'reactor.core.publisher.Mono.just(x)'
-    }
-
-    def 'mapPresence maps the wrapped value as a same-kind functor lift via mono.map'() {
-        expect:
-        CodeBlock.of('$L\n', new MonoContainer().mapPresence().get().weave(CodeBlock.of('$N', 'm'), 'v', CodeBlock.of('$N', 'b')))
-                .toString() == 'm.map(v -> b)\n'
-    }
-    def 'a Mono does not open for an Optional source, which gives its value to justOrEmpty'() {
-        def source = TypeUse.nonNull(Mock(TypeMirror))
-        Goal goal = Mock()
-
-        when:
-        def optional = new MonoContainer().opensFor(goal, ctx)
-        def other = new MonoContainer().opensFor(goal, ctx)
-
-        then:
-        2 * goal.source() >> Optional.of(source)
-        1 * ctx.isOptional(source.type) >> true
-        1 * ctx.isOptional(source.type) >> false
-        0 * _
-
-        expect:
-        !optional
-        other
+        code.toString() == 'reactor.core.publisher.Mono.justOrEmpty(o.get())'
     }
 }
