@@ -54,6 +54,22 @@ class ValidateMethodCyclesStageSpec extends Specification {
         0 * _
     }
 
+    def 'two separate cycles are two errors'() {
+        ExecutableElement three = method('three', type('D').type, param('c', type('C').type))
+        ExecutableElement four = method('four', type('C').type, param('d', type('D').type))
+        def plans = [calling(one, two), calling(two, one), calling(three, four), calling(four, three)]
+
+        when:
+        stage.run(context)
+
+        then:
+        1 * context.hasErrors() >> false
+        3 * context.plans >> plans
+        1 * context.report({ Diagnostic it -> it.message.startsWith('one(A), two(B) call each other') })
+        1 * context.report({ Diagnostic it -> it.message.startsWith('four(D), three(C) call each other') })
+        0 * _
+    }
+
     def 'a mapper with errors is not checked'() {
         when:
         stage.run(context)
