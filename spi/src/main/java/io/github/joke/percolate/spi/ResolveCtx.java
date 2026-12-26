@@ -14,6 +14,7 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jspecify.annotations.Nullable;
 
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.lang.model.type.TypeKind.ARRAY;
 import static javax.lang.model.type.TypeKind.DECLARED;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
@@ -71,6 +72,14 @@ public interface ResolveCtx {
 
     /** Each {@link Sequence} and {@link Presence} on the processor path. */
     List<Container> containers();
+
+    /** Each {@link TextForm} on the processor path. */
+    List<TextForm> textForms();
+
+    /** The forms that describe the text of {@code type}. More than one is an error of the processor path. */
+    default List<TextForm> textFormsOf(final TypeMirror type) {
+        return textForms().stream().filter(form -> form.matches(type, this)).collect(toUnmodifiableList());
+    }
 
     /** {@code use} as the container that it is itself, or empty. */
     default Optional<ContainerView> containerOf(final TypeUse use) {

@@ -34,6 +34,7 @@ import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.NonNullContent;
+import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -273,6 +274,19 @@ public final class ProcessorModule {
                                 .spliterator(),
                         false)
                 .sorted(comparing(container -> container.getClass().getName()))
+                .collect(toUnmodifiableList());
+    }
+
+    // Each form for texts, in the order of their names, so that an error names them in the same order.
+    @VisibleForTesting
+    @Singleton
+    @Provides
+    static List<TextForm> textForms() {
+        return stream(
+                        load(TextForm.class, ProcessorModule.class.getClassLoader())
+                                .spliterator(),
+                        false)
+                .sorted(comparing(form -> form.getClass().getName()))
                 .collect(toUnmodifiableList());
     }
 

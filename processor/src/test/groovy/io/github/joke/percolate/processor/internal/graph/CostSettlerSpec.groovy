@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph
 
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Weights
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -43,6 +44,27 @@ class CostSettlerSpec extends Specification {
 
         where:
         goals << [[0, 1, 2], [2, 1, 0]]
+    }
+
+    def 'a chain of three methods and an unboxing wins over a last resort'() {
+        def first = node(number: 3)
+        def second = node(number: 4)
+        def resort = land(root, rule('resort', Weights.LAST_RESORT))
+        def chain = land(root, rule('third', Weights.STEP_METHOD, premise), [left])
+        land(left, rule('second', Weights.STEP_METHOD, premise), [right])
+        land(right, rule('first', Weights.STEP_METHOD, premise), [first])
+        land(first, rule('unbox', Weights.STEP, premise), [second])
+        land(second, rule('source', 0))
+
+        when:
+        settler.settle([root, left, right, first, second])
+
+        then:
+        0 * _
+
+        expect:
+        root.winner.is(chain)
+        !root.winner.is(resort)
     }
 
     def 'a cycle without an exit reaches no goal'() {

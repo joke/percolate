@@ -30,6 +30,8 @@ import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.lib.javapoet.CodeBlock
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -296,6 +298,24 @@ class ProcessorModuleSpec extends Specification {
         containers*.class == [FirstContainer, SecondContainer]
     }
 
+    def 'textForms loads the forms via ServiceLoader, sorted by FQN'() {
+        SpyStatic(ServiceLoader)
+        ServiceLoader<TextForm> loader = Mock()
+        TextForm first = new FirstForm()
+        TextForm second = new SecondForm()
+
+        when:
+        def forms = ProcessorModule.textForms()
+
+        then:
+        1 * ServiceLoader.load(TextForm, ProcessorModule.classLoader) >> loader
+        1 * loader.spliterator() >> [second, first].spliterator()
+        0 * _
+
+        expect:
+        forms == [first, second]
+    }
+
     def 'nonNullContents loads the declarations via ServiceLoader'() {
         SpyStatic(ServiceLoader)
         ServiceLoader<NonNullContent> loader = Mock()
@@ -469,5 +489,20 @@ class ProcessorModuleSpec extends Specification {
                 .docTags(false)
                 .raw([:])
                 .build()
+    }
+
+    static class FirstForm implements TextForm {
+        @Override
+        boolean matches(TypeMirror type, ResolveCtx ctx) {
+            false
+        }
+
+        @Override
+        Optional<CodeBlock> literal(String text, TypeMirror type, ResolveCtx ctx) {
+            Optional.empty()
+        }
+    }
+
+    static class SecondForm extends FirstForm {
     }
 }

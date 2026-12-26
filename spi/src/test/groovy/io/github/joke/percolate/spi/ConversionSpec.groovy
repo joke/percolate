@@ -40,6 +40,23 @@ class ConversionSpec extends Specification {
         subject.asked.is(targetType)
     }
 
+    def 'a step is total by default, and its rule is partial if the step says so'() {
+        def total = new Conversion.Step(inputType, 'total', 1, codegen)
+        def throwing = new Conversion.Step(otherType, 'throwing', 2, codegen, true)
+        def subject = new TestConversion(steps: [total, throwing])
+
+        when:
+        def rules = subject.rules(goal, ctx).toList()
+
+        then:
+        1 * goal.target() >> TypeUse.nonNull(targetType)
+        0 * _
+
+        expect:
+        !total.partial
+        rules*.partial == [false, true]
+    }
+
     static class TestConversion extends Conversion {
         List<Conversion.Step> steps
         TypeMirror asked

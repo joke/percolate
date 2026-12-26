@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.Member
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TextForm
 import io.github.joke.percolate.spi.TypeUse
 
 import javax.lang.model.element.Element
@@ -76,6 +77,11 @@ class FakeResolveCtx implements ResolveCtx {
 
     @Override
     List<Container> containers() {
+        []
+    }
+
+    @Override
+    List<TextForm> textForms() {
         []
     }
 

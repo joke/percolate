@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.stages.CompleteTypes;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
 import java.util.List;
 import javax.lang.model.util.Elements;
@@ -21,6 +22,7 @@ public class ResolveCtxFactory {
     private final NullabilityResolver resolver;
     private final ProcessorOptions options;
     private final List<Container> containers;
+    private final List<TextForm> textForms;
     private final CompleteTypes completeTypes;
 
     public ResolveCtx of(final MapperContext ctx) {
@@ -31,6 +33,7 @@ public class ResolveCtxFactory {
                 options.getRaw(),
                 new RecordingNullabilityResolver(resolver, ctx),
                 containers,
+                textForms,
                 elements.getPackageOf(ctx.getMapperType()),
                 type -> ctx.report(completeTypes.incomplete(type)));
     }

@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TextForm;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +45,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final Map<String, String> elemOptions;
     private final NullabilityResolver elemNullness;
     private final List<Container> elemContainers;
+    private final List<TextForm> elemTextForms;
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
     private final Consumer<TypeElement> incomplete;
@@ -64,6 +66,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
+            final List<TextForm> textForms,
             final PackageElement from,
             final Consumer<TypeElement> incomplete) {
         this(
@@ -73,6 +76,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
                 elemOptions,
                 elemNullness,
                 containers,
+                textForms,
                 from,
                 incomplete,
                 member -> false);
@@ -85,6 +89,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
+            final List<TextForm> textForms,
             final PackageElement from,
             final Consumer<TypeElement> incomplete,
             final Predicate<Element> revealed) {
@@ -94,6 +99,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
         this.elemOptions = elemOptions;
         this.elemNullness = elemNullness;
         this.elemContainers = containers;
+        this.elemTextForms = textForms;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
         this.from = from;
@@ -113,6 +119,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
                 elemOptions,
                 elemNullness,
                 elemContainers,
+                elemTextForms,
                 from,
                 incomplete,
                 shown);
@@ -259,5 +266,10 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public List<Container> containers() {
         return elemContainers;
+    }
+
+    @Override
+    public List<TextForm> textForms() {
+        return elemTextForms;
     }
 }
