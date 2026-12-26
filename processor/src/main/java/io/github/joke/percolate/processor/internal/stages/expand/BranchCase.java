@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
@@ -9,6 +10,7 @@ import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -23,6 +25,14 @@ class BranchCase {
 
     @VisibleForTesting
     List<Structure.Offer> select(final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
+        if (isValue(goal.getBinding())) {
+            refuse(
+                    refuse,
+                    "a defaultValue or constant for the return value cannot be used with @MapSubtype. Remove it, or"
+                            + " name a method for the values without a branch with @Map(source = \"...\", using ="
+                            + " \"...\")");
+            return List.of();
+        }
         final var source = goal.source();
         if (source.isEmpty()) {
             refuse(
@@ -32,6 +42,14 @@ class BranchCase {
             return List.of();
         }
         return shapes.canBeAbsent(source.orElseThrow()) ? offers.of(all, PRESENT) : dispatch(goal, all, refuse);
+    }
+
+    // A default is a member of the return value, and a constant is a binding without a source path. A goal with one of
+    // them has no source of its own.
+    @VisibleForTesting
+    boolean isValue(final Binding binding) {
+        return binding.member(ARGUMENT).isPresent()
+                || (binding.isBound() && binding.getSourcePath().isEmpty());
     }
 
     // A declaration for other values has an effect only if a rule needs it.

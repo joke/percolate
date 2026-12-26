@@ -163,3 +163,8 @@ No mapper must change. An implementor of `DirectiveSink` adds `branch(DirectiveI
 - Only the bodies of `Premise.each` and `Premise.present` are lambdas. A branch can thus call a method with a checked exception, if the mapper method declares it and the branches are not in a helper method.
 - The signature comparison of inherited declarations takes the branches in the order of their declaration.
 - Without a strategy for branches the compilation fails, but the message does not mention the branches. This can occur only if a reader ships without its strategy.
+
+## Corrections after the verification
+
+- A `defaultValue` or a `constant` for the return value is an error on a method with branches. The default is a member of the return value and the constant has no source path, so such a goal has no source. Before, the error asked for a `@Map(source = ...)` that the author had written. `BranchCase` now says what is wrong. A support for them can follow later without a break.
+- `@MapSubtype` on a `default` method or a concrete method has no effect and no error, as each other annotation of percolate on such a method. This is older than the change, and it stays.

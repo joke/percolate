@@ -103,6 +103,23 @@ class SubtypeErrorSpec extends Specification {
         errors(compilation).any { it.contains('the branches need one source') }
     }
 
+    def 'a default or a constant for the return value is not permitted with branches: #declaration'() {
+        def methods = 'default String dog(DogDto d) { return "d"; }\n' +
+                'default String other(Pet p) { return "o"; }\n'
+        def compilation = compile(methods + branch('DogDto', 'String') + "@Map(${declaration}) String map(Pet pet);")
+
+        expect:
+        errors(compilation).size() == 1
+        errors(compilation)[0].contains('a defaultValue or constant for the return value cannot be used with @MapSubtype')
+
+        where:
+        declaration << [
+                'source = "pet", using = "other", defaultValue = "x"',
+                'source = "pet", defaultValue = "x"',
+                'constant = "x"',
+        ]
+    }
+
     def 'each branch without a conversion is reported'() {
         def compilation = compile('default Object other(Pet p) { return p; }\n' +
                 branch('DogDto', 'Hard') + branch('CatDto', 'Stone') +
