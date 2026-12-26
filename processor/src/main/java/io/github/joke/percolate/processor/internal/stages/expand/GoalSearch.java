@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Read;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import java.util.ArrayDeque;
@@ -93,16 +92,16 @@ class GoalSearch {
 
     @VisibleForTesting
     void answer(final GoalNode node, final ExpansionStrategy strategy, final Answer answer) {
-        if (answer instanceof Refusal) {
-            node.getRefusals().add((Refusal) answer);
-            return;
+        answer.match(rule -> weigh(node, strategy, rule), node.getRefusals()::add);
+    }
+
+    @VisibleForTesting
+    void weigh(final GoalNode node, final ExpansionStrategy strategy, final Rule rule) {
+        if (limits.permitsWeight(strategy.getClass(), rule.getWeight())) {
+            admission
+                    .refusalOf(node.getGoal(), rule)
+                    .ifPresentOrElse(node.getRefusals()::add, () -> admit(node, strategy, rule));
         }
-        final var rule = (Rule) answer;
-        final var goal = node.getGoal();
-        if (!limits.permitsWeight(strategy.getClass(), rule.getWeight())) {
-            return;
-        }
-        admission.refusalOf(goal, rule).ifPresentOrElse(node.getRefusals()::add, () -> admit(node, strategy, rule));
     }
 
     @VisibleForTesting

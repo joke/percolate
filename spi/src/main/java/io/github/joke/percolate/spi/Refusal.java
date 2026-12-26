@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
@@ -20,22 +21,20 @@ public class Refusal extends Answer {
     /** Whether this reason counts only if no other reason explains the missing plan. */
     boolean fallback;
 
-    /** The call that this reason is about. A call that would never end has another reason. */
-    Optional<MethodCandidate> call;
-
     public static Refusal of(final Subject subject, final String message) {
-        return new Refusal(subject, place -> Optional.of(message), false, Optional.empty());
+        return new Refusal(subject, place -> Optional.of(message), false);
     }
 
     public static Refusal at(final Function<Place, Optional<String>> text) {
-        return new Refusal(none(), text, false, Optional.empty());
+        return new Refusal(none(), text, false);
     }
 
     public Refusal asFallback(final boolean isFallback) {
-        return new Refusal(subject, text, isFallback, call);
+        return new Refusal(subject, text, isFallback);
     }
 
-    public Refusal calling(final MethodCandidate candidate) {
-        return new Refusal(subject, text, fallback, Optional.of(candidate));
+    @Override
+    public void match(final Consumer<Rule> onRule, final Consumer<Refusal> onRefusal) {
+        onRefusal.accept(this);
     }
 }

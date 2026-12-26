@@ -3,6 +3,8 @@ package io.github.joke.percolate.spi
 import spock.lang.Specification
 import spock.lang.Tag
 
+import java.util.function.Consumer
+
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -96,5 +98,19 @@ class RuleSpec extends Specification {
             memberRequests == [request]
             partial
         }
+    }
+
+    def 'a rule gives itself to the consumer of rules'() {
+        Consumer<Rule> rules = Mock()
+        Consumer<Refusal> refusals = Mock()
+        OperationCodegen codegen = Mock()
+        def rule = Rule.of('label', 1, codegen)
+
+        when:
+        rule.match(rules, refusals)
+
+        then:
+        1 * rules.accept(rule)
+        0 * _
     }
 }

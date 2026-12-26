@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
@@ -64,6 +65,11 @@ public class Rule extends Answer {
             final Premise operand,
             final Premise content) {
         return create(label, weight, codegen, List.of(operand, content));
+    }
+
+    @Override
+    public void match(final Consumer<Rule> onRule, final Consumer<Refusal> onRefusal) {
+        onRule.accept(this);
     }
 
     public Rule calling(final MethodCandidate method) {
