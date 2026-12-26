@@ -16,6 +16,7 @@
 * xref:reactor-blocking.adoc[Reactive to blocking bridge]
 * Conversions
 ** xref:conversion-methods.adoc[Conversion methods]
+** xref:text-conversion.adoc[Texts and numbers]
 ** xref:default-method-conversions.adoc[Default-method conversions]
 ** xref:enum-mapping.adoc[Enum mapping]
 ** xref:subtype-mapping.adoc[Subtype mapping]

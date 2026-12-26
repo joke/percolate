@@ -27,7 +27,8 @@ an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A `Collec
 
 A method of the mapper is never a candidate for its own complete source. A method that percolate generates is called
 only for its own pair or for a subtype, and it is never a step of a chain. A built-in conversion from or to a `String`
-is only the first or the last step of a chain.
+is only the first or the last step of a chain. A value becomes a text only if it is the source of the mapping, and a
+route through methods is always cheaper than a xref:text-conversion.adoc[conversion of a text or a number].
 
 A binding with xref:conversion-methods.adoc#_using[`using`] is outside of these cases: the author decides. The cases
 apply to the conversion of the source into the parameter and of the result into the target.

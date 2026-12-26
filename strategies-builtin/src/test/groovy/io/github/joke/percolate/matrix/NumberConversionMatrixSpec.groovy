@@ -74,6 +74,8 @@ class NumberConversionMatrixSpec extends Specification {
         // A method of the author wins over a conversion of a number, also with more steps.
         'java.math.BigDecimal map(int a); default java.math.BigDecimal of(int v) { return java.math.BigDecimal.TEN; }' | '5' | '10'
         'java.math.BigDecimal map(Integer a); default Cents of(int v) { return new Cents(v); } default java.math.BigDecimal money(Cents c) { return java.math.BigDecimal.TEN; }' | '5' | '10'
+        // Also a method for a different pair, followed by a number, wins over the parse of a text.
+        'java.math.BigDecimal map(String a); default int parse(String s) { return 42; }' | '"12.50"' | '42'
         'List<java.math.BigDecimal> map(List<Integer> a);' | 'List.of(5)' | '[5]'
     }
 }
