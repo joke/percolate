@@ -358,8 +358,9 @@ Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
 === Members of a class
 
 `ResolveCtx.members(TypeUse)` is the only way to read the members of a class. Each `Member` has its name, its types
-with the type arguments of the use, and its modifiers. It holds the declaration only for the position of an error.
-Do not read a type from it: the declared type has the type variables. The query gives only what the generated class can
+with the type arguments of the use, its modifiers, and the type variables that it declares itself. It holds the
+declaration only for the position of an error. Do not read a type from it: the declared type has the type variables of
+the class. The query gives only what the generated class can
 use, so a strategy checks no visibility.
 
 === An accessor
