@@ -24,9 +24,12 @@ class MapperRunnerSpec extends Specification {
         new MapperRunner().run([mapper('C map(List<A> a);'), A, C], 'map', TWO) == MapperRunner.REFUSED
     }
 
+    // Percolate calls a method that throws a checked exception, so javac rejects the call.
     def 'generated code that javac rejects is invalid code'() {
+        def mapper = '@Mapper public interface TheMapper { String map(A a); default String text(A a) throws Exception { return ""; } }'
+
         expect:
-        new MapperRunner().run([mapper('List<String[]> map(List<String> a);'), A, C], 'map', 'List.of("x")') == MapperRunner.INVALID_CODE
+        new MapperRunner().run([mapper, A], 'map', 'new A(1)') == MapperRunner.INVALID_CODE
     }
 
     def 'an internal failure of the processor is a crash'() {

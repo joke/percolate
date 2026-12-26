@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
@@ -73,11 +74,31 @@ public interface ResolveCtx {
      */
     Optional<TypeUse> asSuper(TypeUse use, TypeElement supertype);
 
-    /**
-     * {@code source} and each type that a {@link SourceProjection} can view it as. A strategy uses it to find the type
-     * of an element.
-     */
-    Stream<TypeUse> viewsOf(TypeUse source);
+    /** Each {@link Sequence} and {@link Presence} on the processor path. */
+    List<Container> containers();
+
+    /** {@code use} as the container that it is itself, or empty. */
+    default Optional<ContainerView> containerOf(final TypeUse use) {
+        if (use.getArguments().isEmpty()) {
+            return Optional.empty();
+        }
+        return containers().stream()
+                .filter(container -> container.matches(use.getType(), this))
+                .findFirst()
+                .map(container -> new ContainerView(container, use));
+    }
+
+    /** {@code use} as the container that it is or extends: a class that implements {@code List<A>} is one. */
+    default Optional<ContainerView> viewOf(final TypeUse use) {
+        return containerOf(use).or(() -> containers().stream()
+                .flatMap(container -> container
+                        .erasure(this)
+                        .flatMap(erasure -> asSuper(use, erasure))
+                        .filter(supertype -> !supertype.getArguments().isEmpty())
+                        .map(supertype -> new ContainerView(container, supertype))
+                        .stream())
+                .findFirst());
+    }
 
     // ---- type algebra --------------------------------------------------------------------------------------
 

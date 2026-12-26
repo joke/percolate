@@ -11,11 +11,15 @@ import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.ThisReceiver;
 import io.github.joke.percolate.spi.TypeUse;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static java.util.stream.Stream.concat;
 import static javax.lang.model.element.Modifier.ABSTRACT;
 
 // Which calls a goal cannot use: an ambient value is missing, or the call only repeats the generated method.
@@ -24,28 +28,27 @@ class CallRules {
 
     private final ResolveCtx ctx;
 
-    // A call of a method with the types of the generated one, before a part of the source is read. An abstract method
-    // would call itself without an end. A method of a used type is refused too, because the author declared the
-    // abstract
-    // method so that percolate generates its body.
+    // A method is no candidate for its own complete source. An abstract method with the types of the generated one
+    // would call it back without an end. A method of a used type with these types is refused too, because the author
+    // declared the abstract method so that percolate generates its body. A nullable method and its non-null twin have
+    // different types, so one can call the other.
     @VisibleForTesting
     Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
-        return rule.getCall().filter(call -> isUsed(call) || isAbstract(call)).flatMap(call -> goal.getCaller()
-                .filter(caller -> hasSameTypes(call.getMethod(), caller))
-                .flatMap(caller -> argument(rule)
-                        .filter(type -> !(goal.isElement() && passes(goal, type)))
-                        .map(type -> endless(goal, call, type, caller))));
+        return rule.getCall().flatMap(call -> goal.getCaller()
+                .filter(caller -> repeats(call, caller))
+                .flatMap(caller -> argument(rule).map(type -> endless(goal, call, type, caller))));
+    }
+
+    @VisibleForTesting
+    boolean repeats(final MethodCandidate call, final ResolvedMethod caller) {
+        return call.getMethod().equals(caller)
+                || ((isUsed(call) || isAbstract(call)) && hasSameTypes(call.getMethod(), caller));
     }
 
     @VisibleForTesting
     Refusal endless(final GoalKey goal, final MethodCandidate call, final TypeUse type, final ResolvedMethod caller) {
         return Refusal.at(place -> Optional.of(message(call, type, caller)).filter(text -> readsSource(goal, type)))
                 .asFallback(true);
-    }
-
-    @VisibleForTesting
-    boolean passes(final GoalKey goal, final TypeUse type) {
-        return goal.source().filter(source -> ctx.fits(source, type)).isPresent();
     }
 
     // Else the source of the target is another value, and the text would name a type that the author did not declare.
@@ -86,13 +89,27 @@ class CallRules {
         return call.getMethod().getMethod().getModifiers().contains(ABSTRACT);
     }
 
+    // Whether percolate writes the body of the method.
+    @VisibleForTesting
+    boolean isGenerated(final MethodCandidate call) {
+        return !isUsed(call) && isAbstract(call);
+    }
+
+    // The nullness of each type is compared too.
     @VisibleForTesting
     boolean hasSameTypes(final ResolvedMethod a, final ResolvedMethod b) {
-        final var paramsA = a.getParameterTypes();
-        final var paramsB = b.getParameterTypes();
-        return paramsA.size() == paramsB.size()
-                && ctx.isSameType(a.getReturnType(), b.getReturnType())
-                && range(0, paramsA.size()).allMatch(i -> ctx.isSameType(paramsA.get(i), paramsB.get(i)));
+        return signature(a).equals(signature(b));
+    }
+
+    @VisibleForTesting
+    List<TypeUse> signature(final ResolvedMethod method) {
+        final var parameters = method.getMethod().getParameters();
+        return concat(
+                        Stream.of(ctx.typeUse(method.getReturnType(), method.getMethod())),
+                        range(0, parameters.size())
+                                .mapToObj(index ->
+                                        ctx.typeUse(method.getParameterTypes().get(index), parameters.get(index))))
+                .collect(toUnmodifiableList());
     }
 
     // Why the ambient value of premise cannot be used, or empty if it can.
@@ -104,9 +121,9 @@ class CallRules {
             return Optional.empty();
         }
         final var reason = input.map(found -> mismatch(found.getType(), premise.getType()))
-                .orElse(", which no enclosing scope publishes");
-        final var text =
-                "port '" + premise.getName() + "' names scope input '" + premise.getKey() + "'" + reason + suffix(rule);
+                .orElse(", which no enclosing method supplies");
+        final var text = "the parameter '" + premise.getName() + "' of the method needs the ambient value '"
+                + premise.getKey() + "'" + reason + suffix(rule);
         return Optional.of(Refusal.of(subjectOf(rule), text));
     }
 

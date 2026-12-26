@@ -39,7 +39,7 @@ class SearchEndsSpec extends Specification {
         !compilation.errors().empty
     }
 
-    def 'a type whose elements are deeper at each step ends with an error that names the strategy'() {
+    def 'a type whose elements are deeper at each step is not opened for one value'() {
         when:
         Compilation compilation = compile('List<String> map(Grow<String> rows);', 'ArrayList<String>')
 
@@ -47,7 +47,7 @@ class SearchEndsSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains('nested too deeply') && it.contains('StreamMap') }
+        compilation.errors()*.getMessage(null).any { it.contains('a sequence never becomes one value') }
     }
 
     private static Compilation compile(final String declaration, final String parent) {

@@ -583,4 +583,63 @@ class LiteralCoercionSpec extends Specification {
         expect:
         error.cause instanceof UnsupportedOperationException
     }
+
+    def 'a primitive type has literals: #kind'() {
+        TypeMirror type = Mock()
+
+        when:
+        def result = LiteralCoercion.hasLiterals(type)
+
+        then:
+        _ * type.kind >> kind
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        kind           | expected
+        TypeKind.INT   | true
+        TypeKind.ARRAY | false
+    }
+
+    def 'a declared type has literals only if it is one of the known types: #name'() {
+        DeclaredType type = Mock()
+        TypeElement element = Mock()
+        Name qualified = Mock()
+
+        when:
+        def result = LiteralCoercion.hasLiterals(type)
+
+        then:
+        _ * type.kind >> TypeKind.DECLARED
+        _ * type.asElement() >> element
+        _ * element.qualifiedName >> qualified
+        _ * qualified.contentEquals({ it instanceof String }) >> { String other -> other == name }
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        name               | expected
+        'java.lang.String' | true
+        'examples.Unknown' | false
+    }
+
+    def 'a type whose element is no class has no literals'() {
+        DeclaredType type = Mock()
+        Element element = Mock()
+
+        when:
+        def result = LiteralCoercion.hasLiterals(type)
+
+        then:
+        _ * type.kind >> TypeKind.DECLARED
+        _ * type.asElement() >> element
+        0 * _
+
+        expect:
+        !result
+    }
 }

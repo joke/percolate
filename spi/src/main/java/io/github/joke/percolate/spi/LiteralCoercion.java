@@ -85,6 +85,22 @@ public class LiteralCoercion {
             '\b', "\\b",
             '\f', "\\f");
 
+    /** Whether {@code type} has literals, so that a text can be a constant of it. */
+    public static boolean hasLiterals(final TypeMirror type) {
+        if (PRIMITIVES.containsKey(type.getKind())) {
+            return true;
+        }
+        return type.getKind() == DECLARED
+                && DECLARED_COERCERS.keySet().stream().anyMatch(name -> isNamed((DeclaredType) type, name));
+    }
+
+    @VisibleForTesting
+    static boolean isNamed(final DeclaredType type, final String name) {
+        final var element = type.asElement();
+        return element instanceof TypeElement
+                && ((TypeElement) element).getQualifiedName().contentEquals(name);
+    }
+
     /**
      * The coerced literal expression for {@code raw} at {@code targetType}, or empty when {@code raw} cannot be
      * losslessly coerced to {@code targetType} (out of scope, or strictness violated).

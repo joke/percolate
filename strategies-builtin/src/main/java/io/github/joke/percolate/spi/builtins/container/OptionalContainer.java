@@ -2,27 +2,23 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ScopeCodegen;
-import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 
-// The java.util.Optional presence container. It supplies no collect and no iterate: an Optional is presence and not a
-// sequence, so an empty one never disappears from a list without an error. .mapPresence() maps the wrapped value
-// (opt.map); .wrap() lifts a scalar via ofNullable; .unwrap() gives null for an empty one.
-@AutoService({ExpansionStrategy.class, NonNullContent.class})
+// The presence type java.util.Optional.
+@AutoService({Container.class, NonNullContent.class})
 @NoArgsConstructor
-public final class OptionalContainer extends StreamContainer implements NonNullContent {
+public final class OptionalContainer implements Presence, NonNullContent {
 
     static final String OPTIONAL = "java.util.Optional";
 
@@ -32,41 +28,37 @@ public final class OptionalContainer extends StreamContainer implements NonNullC
     }
 
     @Override
-    @VisibleForTesting
-    protected boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
         return ctx.isOptional(type);
     }
 
     @Override
-    @VisibleForTesting
-    protected TypeUse element(final TypeUse type, final ResolveCtx ctx) {
-        return type.argument(0);
-    }
-
-    @Override
-    @VisibleForTesting
-    protected Optional<TypeElement> kindErasure(final ResolveCtx ctx) {
+    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
         return Optional.ofNullable(ctx.typeElementNamed(OPTIONAL));
     }
 
     @Override
-    public Optional<UnarySnippet> wrap() {
-        return Optional.of(scalar -> CodeBlock.of("$T.ofNullable($L)", Optional.class, scalar));
-    }
-
-    @Override
-    @VisibleForTesting
-    protected Nullability wrapNullness() {
+    public Nullability contentNullness() {
         return NULLABLE;
     }
 
     @Override
-    public Optional<UnarySnippet> unwrap() {
-        return Optional.of(wrapper -> CodeBlock.of("$L$Z.orElse(null)", wrapper));
+    public CodeBlock wrap(final CodeBlock value) {
+        return ofNullable(value);
     }
 
     @Override
-    public Optional<ScopeCodegen> mapPresence() {
-        return Optional.of((operand, var, body) -> CodeBlock.of("$L$Z.map($N -> $L)", operand, var, body));
+    public CodeBlock ofNullable(final CodeBlock value) {
+        return CodeBlock.of("$T.ofNullable($L)", Optional.class, value);
+    }
+
+    @Override
+    public Optional<CodeBlock> valueOrNull(final CodeBlock container) {
+        return Optional.of(CodeBlock.of("$L$Z.orElse(null)", container));
+    }
+
+    @Override
+    public Optional<CodeBlock> asOptional(final CodeBlock container) {
+        return Optional.of(container);
     }
 }

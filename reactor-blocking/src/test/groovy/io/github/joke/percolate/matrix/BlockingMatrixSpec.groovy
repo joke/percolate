@@ -33,18 +33,18 @@ class BlockingMatrixSpec extends Specification {
         'Flux<A>' | 'Optional<List<C>>' | FLUX           || 'Optional[[C1, C2]]' | null
         'Flux<A>' | 'Mono<List<C>>'     | FLUX           || 'Mono[[C1, C2]]'     | null
         'Flux<A>' | 'Flux<C>'           | FLUX           || '[C1, C2]'           | null
-        'Flux<A>' | 'C'                 | FLUX           || REFUSED              | 'throws IndexOutOfBoundsException'
-        'Flux<A>' | 'Optional<C>'       | FLUX           || REFUSED              | 'throws IndexOutOfBoundsException'
-        'Flux<A>' | 'Mono<C>'           | FLUX           || REFUSED              | 'throws IndexOutOfBoundsException'
+        'Flux<A>' | 'C'                 | FLUX           || REFUSED              | null
+        'Flux<A>' | 'Optional<C>'       | FLUX           || REFUSED              | null
+        'Flux<A>' | 'Mono<C>'           | FLUX           || REFUSED              | null
         'Mono<A>' | 'Optional<C>'       | MONO           || 'Optional[C1]'       | null
         'Mono<A>' | 'Optional<C>'       | 'Mono.empty()' || 'Optional.empty'     | null
         'Mono<A>' | '@Nullable C'       | MONO           || 'C1'                 | null
-        'Mono<A>' | '@Nullable C'       | 'Mono.empty()' || 'null'               | 'throws NullPointerException'
-        'Mono<A>' | 'C'                 | MONO           || REFUSED              | 'C1'
-        'Mono<A>' | 'List<C>'           | MONO           || REFUSED              | '[C1]'
+        'Mono<A>' | '@Nullable C'       | 'Mono.empty()' || 'null'               | null
+        'Mono<A>' | 'C'                 | MONO           || REFUSED              | null
+        'Mono<A>' | 'List<C>'           | MONO           || REFUSED              | null
         'Mono<A>' | 'Mono<C>'           | MONO           || 'Mono[C1]'           | null
         'Mono<A>' | 'Mono<C>'           | 'Mono.empty()' || 'Mono.empty'         | null
-        'Mono<A>' | 'Flux<C>'           | MONO           || REFUSED              | '[C1]'
+        'Mono<A>' | 'Flux<C>'           | MONO           || REFUSED              | null
 
         difference = today ? ", today ${today}" : ''
     }

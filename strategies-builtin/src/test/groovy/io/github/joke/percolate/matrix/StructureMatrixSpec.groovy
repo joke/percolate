@@ -48,18 +48,18 @@ class StructureMatrixSpec extends Specification {
         'List<A>'                 | 'List<C>'           | ''     | FLAT                           || '[C1, C2]'                         | null
         'Set<A>'                  | 'List<C>'           | ''     | SET                            || '[C1, C2]'                         | null
         'List<A>'                 | 'C[]'               | ''     | FLAT                           || '[C1, C2]'                         | null
-        'List<A>'                 | 'List<C>'           | JOIN   | FLAT                           || '[C1, C2]'                         | '[Cj2]'
+        'List<A>'                 | 'List<C>'           | JOIN   | FLAT                           || '[C1, C2]'                         | null
         'List<A>'                 | 'List<Optional<C>>' | ''     | FLAT                           || '[Optional[C1], Optional[C2]]'     | null
-        'List<A>'                 | 'List<List<C>>'     | ''     | FLAT                           || '[[C1], [C2]]'                     | REFUSED
-        'List<A>'                 | 'List<List<A>>'     | ''     | FLAT                           || '[[A1], [A2]]'                     | '[[A1, A2]]'
+        'List<A>'                 | 'List<List<C>>'     | ''     | FLAT                           || '[[C1], [C2]]'                     | null
+        'List<A>'                 | 'List<List<A>>'     | ''     | FLAT                           || '[[A1], [A2]]'                     | null
         'List<A>'                 | 'List<List<C>>'     | TWICE  | FLAT                           || '[[C1, C1], [C2, C2]]'             | null
         'List<List<A>>'           | 'List<List<C>>'     | ''     | NESTED                         || '[[C1], [C2, C3]]'                 | null
-        '@Nullable List<List<A>>' | 'List<List<C>>'     | ''     | NESTED                         || REFUSED                            | '[[C1, C2, C3]]'
+        '@Nullable List<List<A>>' | 'List<List<C>>'     | ''     | NESTED                         || REFUSED                            | null
         '@Nullable List<List<A>>' | '@Nullable List<List<C>>' | '' | NESTED                       || '[[C1], [C2, C3]]'                 | null
-        'List<List<A>>'           | 'List<C>'           | ''     | NESTED                         || REFUSED                            | '[C1, C2, C3]'
+        'List<List<A>>'           | 'List<C>'           | ''     | NESTED                         || REFUSED                            | null
         'List<List<A>>'           | 'List<C>'           | FIRST  | NESTED                         || '[C1, C2]'                         | null
         'List<List<A>>'           | 'List<C>'           | ALL    | NESTED                         || REFUSED                            | null
-        'List<List<A>>'           | 'Optional<Set<C>>'  | ''     | NESTED                         || REFUSED                            | 'Optional[[C1, C2, C3]]'
+        'List<List<A>>'           | 'Optional<Set<C>>'  | ''     | NESTED                         || REFUSED                            | null
         'List<A>'                 | 'Optional<List<C>>' | ''     | FLAT                           || 'Optional[[C1, C2]]'               | null
         'List<A>'                 | 'C'                 | ''     | FLAT                           || REFUSED                            | null
         'List<A>'                 | 'Optional<C>'       | ''     | FLAT                           || REFUSED                            | null
@@ -70,10 +70,10 @@ class StructureMatrixSpec extends Specification {
         'Optional<A>'             | 'List<C>'           | ''     | OPTIONAL                       || REFUSED                            | null
         'Optional<List<A>>'       | 'List<C>'           | ''     | OPTIONAL_LIST                  || REFUSED                            | null
         'List<Optional<A>>'       | 'List<C>'           | ''     | 'List.of(Optional.of(new A(1)))' || REFUSED                          | null
-        'Set<Integer>'            | 'List<Long>'        | OTHER  | 'Set.of(1)'                    || '[1]'                              | REFUSED
-        '@Nullable Integer'       | '@Nullable Optional<Long>' | '' | '1'                         || 'Optional[1]'                      | REFUSED
-        'int'                     | 'Number'            | ''     | '1'                            || '1'                                | REFUSED
-        'String'                  | 'Object'            | LENGTH | '"abc"'                        || 'abc'                              | '3'
+        'Set<Integer>'            | 'List<Long>'        | OTHER  | 'Set.of(1)'                    || '[1]'                              | null
+        '@Nullable Integer'       | '@Nullable Optional<Long>' | '' | '1'                         || 'Optional[1]'                      | null
+        'int'                     | 'Number'            | ''     | '1'                            || '1'                                | null
+        'String'                  | 'Object'            | LENGTH | '"abc"'                        || 'abc'                              | null
         'Stream<A>'               | 'List<C>'           | ''     | STREAM                         || '[C1, C2]'                         | null
         'A[]'                     | 'List<C>'           | ''     | ARRAY                          || '[C1, C2]'                         | null
         'List<A>'                 | 'Stream<C>'         | ''     | FLAT                           || '[C1, C2]'                         | null
@@ -85,12 +85,12 @@ class StructureMatrixSpec extends Specification {
         'Stream<Stream<A>>'       | 'List<List<C>>'     | ''     | NESTED_STREAM                  || '[[C1], [C2, C3]]'                 | null
         'List<List<A>>'           | 'Stream<Stream<C>>' | ''     | NESTED                         || '[[C1], [C2, C3]]'                 | null
         'List<A>'                 | 'C[][]'             | ''     | FLAT                           || '[[C1], [C2]]'                     | null
-        'A[]'                     | 'List<List<C>>'     | ''     | ARRAY                          || '[[C1], [C2]]'                     | REFUSED
-        'Stream<A>'               | 'List<List<C>>'     | ''     | STREAM                         || '[[C1], [C2]]'                     | REFUSED
-        'A[][]'                   | 'List<C>'           | ''     | NESTED_ARRAY                   || REFUSED                            | '[C1, C2, C3]'
-        'Stream<Stream<A>>'       | 'List<C>'           | ''     | NESTED_STREAM                  || REFUSED                            | '[C1, C2, C3]'
-        'List<List<A>>'           | 'C[]'               | ''     | NESTED                         || REFUSED                            | '[C1, C2, C3]'
-        'List<List<A>>'           | 'Stream<C>'         | ''     | NESTED                         || REFUSED                            | '[C1, C2, C3]'
+        'A[]'                     | 'List<List<C>>'     | ''     | ARRAY                          || '[[C1], [C2]]'                     | null
+        'Stream<A>'               | 'List<List<C>>'     | ''     | STREAM                         || '[[C1], [C2]]'                     | null
+        'A[][]'                   | 'List<C>'           | ''     | NESTED_ARRAY                   || REFUSED                            | null
+        'Stream<Stream<A>>'       | 'List<C>'           | ''     | NESTED_STREAM                  || REFUSED                            | null
+        'List<List<A>>'           | 'C[]'               | ''     | NESTED                         || REFUSED                            | null
+        'List<List<A>>'           | 'Stream<C>'         | ''     | NESTED                         || REFUSED                            | null
         'A'                       | 'Stream<C>'         | ''     | ONE                            || '[C1]'                             | null
         'A'                       | 'C[]'               | ''     | ONE                            || '[C1]'                             | null
         'Stream<A>'               | 'C'                 | ''     | STREAM                         || REFUSED                            | null
@@ -101,18 +101,18 @@ class StructureMatrixSpec extends Specification {
         'Optional<A>'             | 'Stream<C>'         | ''     | OPTIONAL                       || REFUSED                            | null
         'Optional<A>'             | 'C[]'               | ''     | OPTIONAL                       || REFUSED                            | null
         'List<Optional<A>>'       | 'C[]'               | ''     | 'List.of(Optional.of(new A(1)))' || REFUSED                          | null
-        'A[]'                     | 'C[]'               | JOIN_ARRAY | ARRAY                      || '[C1, C2]'                         | '[Cj2]'
-        'Stream<A>'               | 'List<C>'           | JOIN_STREAM | STREAM                    || '[C1, C2]'                         | '[Cj2]'
+        'A[]'                     | 'C[]'               | JOIN_ARRAY | ARRAY                      || '[C1, C2]'                         | null
+        'Stream<A>'               | 'List<C>'           | JOIN_STREAM | STREAM                    || '[C1, C2]'                         | null
         'A[][]'                   | 'C[]'               | FIRST_ARRAY | NESTED_ARRAY              || '[C1, C2]'                         | null
         'Set<Integer>'            | 'List<Long>'        | ''     | 'Set.of(1)'                    || '[1]'                              | null
         'String'                  | 'Object'            | ''     | '"abc"'                        || 'abc'                              | null
-        'A[][]'                   | 'C[]'               | ''     | NESTED_ARRAY                   || REFUSED                            | '[C1, C2, C3]'
+        'A[][]'                   | 'C[]'               | ''     | NESTED_ARRAY                   || REFUSED                            | null
 
         'A'                       | 'A'                 | NEXT   | ONE                            || 'A1'                               | null
-        'List<A>'                 | 'List<A>'           | REVERSED | FLAT                         || '[A1, A2]'                         | '[A2, A1]'
+        'List<A>'                 | 'List<A>'           | REVERSED | FLAT                         || '[A1, A2]'                         | null
         'List<List<List<A>>>'     | 'List<List<List<C>>>' | ''   | DEEP                           || '[[[C1]], [[C2], [C3]]]'           | null
         'List<List<List<A>>>'     | 'List<List<C>>'     | ''     | DEEP                           || REFUSED                            | null
-        'List<List<List<A>>>'     | 'List<C>'           | ''     | DEEP                           || REFUSED                            | '[C1, C2, C3]'
+        'List<List<List<A>>>'     | 'List<C>'           | ''     | DEEP                           || REFUSED                            | null
 
         difference = today ? ", today ${today}" : ''
     }

@@ -40,20 +40,16 @@ public class GoalKey implements Goal {
     // All inputs for a target with members, else only the ambient ones. The root has all of them.
     MethodInputs inputs;
 
-    // An element must not disappear.
-    boolean element;
-
-    // Whether the goal is below a default. A conversion costs slightly more here, so a default is used as early as
-    // possible.
-    boolean argument;
+    // Whether the goal is a step inside of a chain of conversions, which limits what can reach it.
+    Chain chain;
 
     // The generated method, as long as the source is not a part of the source of that method. A call of an equal method
     // never ends then.
     Optional<ResolvedMethod> caller;
 
-    // The depth of the deepest type that a declaration on the way to this goal names (design D4). It limits the types
-    // of the premises. It is no part of the key: it only decides if a premise is an error.
-    @EqualsAndHashCode.Exclude
+    // The depth of the deepest type that a declaration on the way to this goal names (design D4 of change
+    // conversion-goals). It limits the types of the premises. It is a part of the key, so that an error does not depend
+    // on the goal that is asked first.
     int ceiling;
 
     @Override
@@ -66,11 +62,6 @@ public class GoalKey implements Goal {
         return binding.getOptions();
     }
 
-    @Override
-    public boolean isElement() {
-        return element;
-    }
-
     public boolean isStructural() {
         return binding.isStructural();
     }
@@ -79,6 +70,15 @@ public class GoalKey implements Goal {
     public String text() {
         final var from = source.map(TypeUse::text).orElse("()");
         final var steps = path.isEmpty() ? "" : "." + join(".", path);
-        return from + steps + " → " + target.text() + (element ? " (element)" : "");
+        return from + steps + " → " + target.text();
+    }
+
+    public enum Chain {
+        // No step of a chain.
+        NONE,
+        // A value inside of a chain: no generated method is called here.
+        STEP,
+        // The text that a method of the author reads, made from a value that is no text: nothing converts here.
+        TEXT
     }
 }

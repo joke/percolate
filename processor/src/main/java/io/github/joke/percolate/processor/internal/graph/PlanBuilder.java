@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Rule;
 import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -18,6 +20,8 @@ import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
+import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
+import static io.github.joke.percolate.spi.Weights.NOOP;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -87,9 +91,24 @@ public class PlanBuilder {
         if (needed.isEmpty()) {
             return given(goal, operand.getPremise(), scope);
         }
-        return operand.getPremise().getKind() == MEMBER
-                ? build(needed.get(), member(goal, operand.getPremise().getName(), scope))
+        final var premise = operand.getPremise();
+        if (premise.getKind() == TEXT) {
+            return build(needed.get(), scope.withSource(literal(premise)));
+        }
+        return premise.getKind() == MEMBER
+                ? build(needed.get(), member(goal, premise.getName(), scope))
                 : build(needed.get(), scope);
+    }
+
+    // The text that the author wrote, as a value that the text goal converts.
+    @VisibleForTesting
+    Expr literal(final Premise premise) {
+        final var text = premise.getKey();
+        final var rule = Rule.of(Rule.Kind.USE, "text", NOOP, inputs -> CodeBlock.of("$S", text), List.of());
+        return new Expr(
+                premise.getVariable().orElseThrow(),
+                "text",
+                Optional.of(new Expr.Step(rule, List.of(), Optional.empty())));
     }
 
     // The value of a premise that needs no goal: an ambient input, or the source itself.

@@ -187,7 +187,8 @@ still get the object of the source. A result of a conversion method is not copie
 [WARNING]
 ====
 An unmodifiable list, a sorted set or a set without a defined order of the source becomes one of the classes in the
-table, so the target can now be changed. To keep the object of the source, add a method such as `same` in `OrderMapper`.
+table, so the target can now be changed. Percolate calls no method for equal types, so a method cannot keep the object
+of the source.
 ====
 
 === A method with a general parameter

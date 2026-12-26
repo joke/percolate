@@ -162,6 +162,7 @@ public final class SetterAssembly implements ExpansionStrategy {
         final var premises = premises(declared, matched, ctx);
         final var request = memberRequest(targetType.getType(), targetElement, declared, matched);
         return Rule.of(
+                        Rule.Kind.BUILD,
                         label(targetElement, declared, matched),
                         weightOf(SETTER, ctx.option(ConstructionPreference.KEY)),
                         codegen(declared, request.getDedupKey()),

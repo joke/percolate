@@ -47,7 +47,6 @@ class ElementNullnessSpec extends Specification {
     private static final String SIZE = 'default Integer size(List<String> s) { return 1; }'
     private static final String OR_EMPTY = 'default List<String> orEmpty(@Nullable List<String> s) { return s == null ? List.of() : s; }'
     private static final String OPEN = 'default Stream<String> open(@Nullable List<String> s) { return s == null ? Stream.of() : s.stream(); }'
-    private static final String EACH = 'string -> this.conv(string)'
     private static final String DEFAULT_NULLABLE = '-Apercolate.nullness.default=nullable'
 
     def 'a source #source fails for a target #target'() {
@@ -72,6 +71,7 @@ class ElementNullnessSpec extends Specification {
         'List<List<@Nullable String>>'       | 'List<List<String>>'  | []
         '@Nullable String[]'                 | 'String[]'            | []
         'List<@Nullable String>'             | 'List<List<String>>'  | []
+        'Integer'                            | 'List<@Nullable String>' | [NAMES]
     }
 
     def 'a source #source for a target #target generates #code'() {
@@ -89,13 +89,12 @@ class ElementNullnessSpec extends Specification {
         source                               | target                         | members  | code
         'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [CONV]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())'
         'List<@Nullable String>'             | 'List<Integer>'                | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
-        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
+        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())'
         'List<@Nullable Person>'             | 'List<@Nullable View>'         | [VIEW]   | 's.stream().map(person -> Optional.ofNullable(person).map(person_ -> this.view(person_)).orElse(null)).collect(Collectors.toList())'
         'List<String>'                       | 'List<@Nullable String>'       | []       | 's.stream().collect(Collectors.toList())'
         'List<String>'                       | 'Set<@Nullable String>'        | []       | 's.stream().collect(Collectors.toSet())'
         'String[]'                           | '@Nullable String[]'           | []       | 'Arrays.stream(s).toArray(String[]::new)'
         'List<List<String>>'                 | 'List<List<@Nullable String>>' | []       | 's.stream().map(list -> list.stream().collect(Collectors.toList())).collect(Collectors.toList())'
-        'Integer'                            | 'List<@Nullable String>'       | [NAMES]  | 'this.names(s).stream().collect(Collectors.toList())'
         'List<@Nullable String>'             | 'List<@Nullable String>'       | []       | 'new ArrayList<>(s)'
         'List<String>'                       | 'List<? extends @Nullable String>' | []   | 'new ArrayList<>(s)'
         'java.util.Map<String, @Nullable A>' | 'java.util.Map<String, A>'     | ['default java.util.Map<String, A> present(java.util.Map<String, @Nullable A> m) { return new java.util.HashMap<>(); }'] | 'this.present(s)'
@@ -103,7 +102,7 @@ class ElementNullnessSpec extends Specification {
         'Optional<@Nullable String>'         | 'Optional<Integer>'            | [SAFE]   | 's.map(string -> this.conv(string))'
     }
 
-    def 'a list without a mark flattens only if its elements are never null: #option'() {
+    def 'a list is never flattened: #option'() {
         when:
         def compilation = PercolateCompiler.compileWith(options, TYPES, mapper('', 'List<A> map(List<List<A>> s);'))
 
@@ -111,12 +110,12 @@ class ElementNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty == compiles
+        !compilation.errors().empty
 
         where:
-        option              | options            | compiles
-        'the option is off' | []                 | true
-        'nullable'          | [DEFAULT_NULLABLE] | false
+        option              | options
+        'the option is off' | []
+        'nullable'          | [DEFAULT_NULLABLE]
     }
 
     def 'one #source becomes a #target, and null gives null: #code'() {
@@ -133,32 +132,44 @@ class ElementNullnessSpec extends Specification {
 
         where:
         mark          | options            | source             | target                             | code
-        ''            | [DEFAULT_NULLABLE] | 'String'           | 'List<String>'                     | 'Optional.ofNullable(s).map(string -> List.of(string)).orElse(null)'
-        ''            | [DEFAULT_NULLABLE] | 'String'           | 'Set<String>'                      | 'Optional.ofNullable(s).map(string -> Set.of(string)).orElse(null)'
-        '@NullMarked' | []                 | '@Nullable String' | '@Nullable List<@Nullable String>' | 'Optional.ofNullable(s).map(string -> List.of(string)).orElse(null)'
-        '@NullMarked' | []                 | '@Nullable String' | 'List<@Nullable String>'           | 'Stream.of(s).collect(Collectors.toList())'
-        '@NullMarked' | []                 | 'String'           | 'List<@Nullable String>'           | 'List.of(s)'
+        ''            | [DEFAULT_NULLABLE] | 'String'           | 'List<String>'                     | 'Optional.ofNullable(s).map(string -> Collections.singletonList(string)).orElse(null)'
+        ''            | [DEFAULT_NULLABLE] | 'String'           | 'Set<String>'                      | 'Optional.ofNullable(s).map(string -> Collections.singleton(string)).orElse(null)'
+        '@NullMarked' | []                 | '@Nullable String' | '@Nullable List<@Nullable String>' | 'Optional.ofNullable(s).map(string -> Collections.singletonList(string)).orElse(null)'
+        '@NullMarked' | []                 | 'String'           | 'List<@Nullable String>'           | 'Collections.singletonList(s)'
     }
 
-    // The method opens the list, so the list itself needs no null check. Its elements are then converted as usual.
-    def 'a method that accepts null opens a #source for a #target: #code'() {
+    // A list is mapped element by element, so a method that only handles a null list is not a step before it.
+    def 'a method that accepts null opens a @Nullable List<String> only for its own type: #target'() {
         when:
-        def compilation = compile([], CONV, opener, "${target} map(${source} s);")
+        def compilation = compile([], CONV, opener, "${target} map(@Nullable List<String> s);")
 
         then:
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains("return ${code};")
+        compilation.errors().empty == compiles
 
         where:
-        source                         | target                    | opener   | code
-        '@Nullable List<String>'       | 'List<Integer>'           | OR_EMPTY | "this.orEmpty(s).stream().map($EACH).collect(Collectors.toList())"
-        '@Nullable List<String>'       | '@Nullable List<Integer>' | OR_EMPTY | "this.orEmpty(s).stream().map($EACH).collect(Collectors.toList())"
-        '@Nullable List<String>'       | 'List<Integer>'           | OPEN     | "this.open(s).map($EACH).collect(Collectors.toList())"
-        'List<@Nullable List<String>>' | 'List<List<Integer>>'     | OR_EMPTY | "s.stream().map(list -> this.orEmpty(list).stream().map($EACH).collect(Collectors.toList())).collect(Collectors.toList())"
-        'List<@Nullable List<String>>' | 'List<Integer>'           | OPEN     | "s.stream().flatMap(list -> this.open(list).map($EACH)).collect(Collectors.toList())"
+        target                    | opener   | compiles
+        '@Nullable List<Integer>' | OR_EMPTY | true
+        'List<Integer>'           | OR_EMPTY | false
+        'List<Integer>'           | OPEN     | false
+    }
+
+    def 'a method that accepts null does not open the lists of a list: #target'() {
+        when:
+        def compilation = compile([], CONV, opener, "${target} map(List<@Nullable List<String>> s);")
+
+        then:
+        0 * _
+
+        expect:
+        !compilation.errors().empty
+
+        where:
+        target                | opener
+        'List<List<Integer>>' | OR_EMPTY
+        'List<Integer>'       | OPEN
     }
 
     def 'the class of the target decides about its elements: #target in a mapper with "#mark"'() {

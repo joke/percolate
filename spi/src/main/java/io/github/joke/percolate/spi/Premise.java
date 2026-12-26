@@ -10,6 +10,7 @@ import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Premise.Kind.SOURCE;
+import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
 import static lombok.AccessLevel.PRIVATE;
 
 /** One value that a {@link Rule} needs, and the way to get it. */
@@ -29,7 +30,9 @@ public class Premise {
         /** The ambient value that has a name. */
         NAMED,
         /** The declared member of the target. */
-        MEMBER
+        MEMBER,
+        /** A value that is made from a text that the author wrote, such as a default. */
+        TEXT
     }
 
     Kind kind;
@@ -39,10 +42,10 @@ public class Premise {
 
     TypeUse type;
 
-    /** The type of the lambda variable for {@code EACH} and {@code PRESENT}. */
+    /** The type of the lambda variable for {@code EACH} and {@code PRESENT}, or of the text for {@code TEXT}. */
     Optional<TypeUse> variable;
 
-    /** The name of the ambient value for {@code NAMED}. */
+    /** The name of the ambient value for {@code NAMED}, or the text for {@code TEXT}. */
     String key;
 
     public static Premise from(final TypeUse type) {
@@ -73,8 +76,13 @@ public class Premise {
         return new Premise(MEMBER, name, type, Optional.empty(), "");
     }
 
+    /** A value of the type {@code target} that is made from {@code text}, a text of the type {@code string}. */
+    public static Premise text(final String name, final TypeUse string, final TypeUse target, final String text) {
+        return new Premise(TEXT, name, target, Optional.of(string), text);
+    }
+
     /** Whether the value is made under a lambda. */
     public boolean isScoped() {
-        return variable.isPresent();
+        return kind == EACH || kind == PRESENT;
     }
 }

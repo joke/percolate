@@ -36,16 +36,21 @@ class CollectionsDocExampleSpec extends Specification {
         mapper.toPresentTags([Optional.of('a'), Optional.empty(), Optional.of('b')]) == ['a', 'b'] as Set
     }
 
-    def 'toAllTags puts the elements of each inner List into one Set'() {
+    def 'toTagGroups keeps each inner List as one inner Set'() {
+        expect:
+        mapper.toTagGroups([['a', 'a'], [], ['c']]) == [['a'] as Set, [] as Set, ['c'] as Set]
+    }
+
+    def 'toAllTags is handwritten and puts the elements of each inner List into one Set'() {
         expect:
         mapper.toAllTags([['a', 'b'], [], ['c']]) == ['a', 'b', 'c'] as Set
     }
 
-    def 'toRoster composes a List of Lists into an Optional Set and converts each element'() {
+    def 'toRoster converts each element of a List of Lists and wraps the result'() {
         def squads = [[new Member('Ada')], [], [new Member('Grace')]]
 
         expect:
-        mapper.toRoster(squads).get()*.name.toSorted() == ['Ada', 'Grace']
+        mapper.toRoster(squads).get().collect { it*.name } == [['Ada'], [], ['Grace']]
     }
 
     def 'a container with the same content is a copy that keeps the order, and a later change has no effect on it'() {
@@ -71,19 +76,5 @@ class CollectionsDocExampleSpec extends Specification {
             it.stock == [Dune: 1, Emma: 2]
             it.codes == [2, 1] as int[]
         }
-    }
-
-    def 'a method of the author shares the list with the source'() {
-        def titles = ['Dune']
-        SharingShelfMapper shelfMapper = new SharingShelfMapperImpl()
-
-        when:
-        def view = shelfMapper.map(new Shelf(titles, [] as Set, [:]))
-
-        then:
-        0 * _
-
-        expect:
-        view.titles.is(titles)
     }
 }

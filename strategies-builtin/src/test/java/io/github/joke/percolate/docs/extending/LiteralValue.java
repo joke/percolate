@@ -28,7 +28,7 @@ public final class LiteralValue implements ExpansionStrategy {
 
     static Answer answerFor(final DirectiveInput input, final String raw, final TypeMirror target) {
         return LiteralCoercion.coerce(raw, target)
-                .<Answer>map(literal -> Rule.of(literal.toString(), Weights.STEP, inputs -> literal)
+                .<Answer>map(literal -> Rule.of(Rule.Kind.CONVERT, literal.toString(), Weights.STEP, inputs -> literal)
                         .withConsumed(Set.of(input)))
                 .orElseGet(() -> Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + target));
     }

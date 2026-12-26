@@ -89,7 +89,7 @@ class NullSafeMappingSpec extends Specification {
         expect:
         compilation.errors().empty
         generated(compilation).contains(
-                'Optional.ofNullable(Optional.ofNullable(source.getId()).map(uUID -> this.conv(uUID)).orElse(null))')
+                'Optional.ofNullable(source.getId()).map(uUID -> this.conv(uUID))')
         !generated(compilation).contains('requireNonNull')
     }
 

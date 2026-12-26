@@ -31,11 +31,11 @@ class ReactorMatrixSpec extends Specification {
         'Flux<A>'           | 'Flux<A>'           | FLUX                                                 || '[A1, A2]'               | null
         'Flux<A>'           | 'Flux<C>'           | FLUX                                                 || '[C1, C2]'               | null
         'Flux<A>'           | 'Flux<List<C>>'     | FLUX                                                 || '[[C1], [C2]]'           | null
-        'Flux<List<A>>'     | 'Flux<C>'           | 'Flux.just(List.of(new A(1)))'                       || REFUSED                  | '[C1]'
-        'Flux<A>'           | 'Mono<C>'           | FLUX                                                 || REFUSED                  | 'throws IndexOutOfBoundsException'
+        'Flux<List<A>>'     | 'Flux<C>'           | 'Flux.just(List.of(new A(1)))'                       || REFUSED                  | null
+        'Flux<A>'           | 'Mono<C>'           | FLUX                                                 || REFUSED                  | null
         'Flux<A>'           | 'Mono<List<C>>'     | FLUX                                                 || 'Mono[[C1, C2]]'         | null
-        'Flux<A>'           | 'Mono<Set<C>>'      | FLUX                                                 || 'Mono[[C1, C2]]'         | 'throws IndexOutOfBoundsException'
-        'Flux<A>'           | 'Mono<C[]>'         | FLUX                                                 || 'Mono[[C1, C2]]'         | 'throws IndexOutOfBoundsException'
+        'Flux<A>'           | 'Mono<Set<C>>'      | FLUX                                                 || 'Mono[[C1, C2]]'         | null
+        'Flux<A>'           | 'Mono<C[]>'         | FLUX                                                 || 'Mono[[C1, C2]]'         | null
         'Flux<A>'           | 'C'                 | FLUX                                                 || REFUSED                  | null
         'Flux<A>'           | 'List<C>'           | FLUX                                                 || REFUSED                  | null
         'Flux<A>'           | 'Set<C>'            | FLUX                                                 || REFUSED                  | null
@@ -44,7 +44,7 @@ class ReactorMatrixSpec extends Specification {
         'Mono<A>'           | 'Mono<C>'           | 'Mono.empty()'                                       || 'Mono.empty'             | null
         'Mono<A>'           | 'Mono<Optional<C>>' | MONO                                                 || 'Mono[Optional[C1]]'     | null
         'Mono<A>'           | 'Mono<Optional<C>>' | 'Mono.empty()'                                       || 'Mono[Optional.empty]'   | null
-        'Mono<A>'           | 'Flux<C>'           | MONO                                                 || REFUSED                  | '[C1]'
+        'Mono<A>'           | 'Flux<C>'           | MONO                                                 || REFUSED                  | null
         'Mono<A>'           | 'List<C>'           | MONO                                                 || REFUSED                  | null
         'Mono<A>'           | 'Set<C>'            | MONO                                                 || REFUSED                  | null
         'Mono<A>'           | 'Optional<C>'       | MONO                                                 || REFUSED                  | null
@@ -54,14 +54,14 @@ class ReactorMatrixSpec extends Specification {
         'Set<A>'            | 'Flux<C>'           | 'Set.of(new A(1))'                                   || '[C1]'                   | null
         'Flux<A>'           | 'Stream<C>'         | FLUX                                                 || REFUSED                  | null
         'Stream<A>'         | 'Flux<C>'           | 'Stream.of(new A(1))'                                || '[C1]'                   | null
-        'List<A>'           | 'Mono<List<C>>'     | LIST                                                 || 'Mono[[C1, C2]]'         | REFUSED
-        'List<A>'           | 'Mono<C>'           | LIST                                                 || REFUSED                  | 'throws IndexOutOfBoundsException'
+        'List<A>'           | 'Mono<List<C>>'     | LIST                                                 || 'Mono[[C1, C2]]'         | null
+        'List<A>'           | 'Mono<C>'           | LIST                                                 || REFUSED                  | null
         'Optional<A>'       | 'Mono<C>'           | 'Optional.of(new A(1))'                              || 'Mono[C1]'               | null
         'Optional<A>'       | 'Mono<C>'           | 'Optional.empty()'                                   || 'Mono.empty'             | null
         'Optional<A>'       | 'Flux<C>'           | 'Optional.of(new A(1))'                              || REFUSED                  | null
         '@Nullable A'       | 'Mono<C>'           | 'new A(1)'                                           || 'Mono[C1]'               | null
         '@Nullable A'       | 'Mono<C>'           | 'null'                                               || 'Mono.empty'             | null
-        '@Nullable A'       | 'Flux<C>'           | 'new A(1)'                                           || REFUSED                  | '[C1]'
+        '@Nullable A'       | 'Flux<C>'           | 'new A(1)'                                           || REFUSED                  | null
         'A'                 | 'Mono<C>'           | 'new A(1)'                                           || 'Mono[C1]'               | null
         'A'                 | 'Flux<C>'           | 'new A(1)'                                           || '[C1]'                   | null
         'Flux<Optional<A>>' | 'Flux<Mono<A>>'     | 'Flux.just(Optional.of(new A(1)), Optional.empty())' || '[Mono[A1], Mono.empty]' | null

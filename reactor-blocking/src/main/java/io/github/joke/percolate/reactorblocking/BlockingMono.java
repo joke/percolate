@@ -1,0 +1,83 @@
+package io.github.joke.percolate.reactorblocking;
+
+import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.ContainerView;
+import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.ScopeCodegen;
+import io.github.joke.percolate.spi.TypeUse;
+import java.util.Optional;
+import java.util.stream.Stream;
+import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.present;
+import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
+import static io.github.joke.percolate.spi.Weights.STEP;
+
+// Blocks for the value of a Mono: into an Optional, or into a @Nullable target. An empty Mono gives an empty Optional
+// or
+// null.
+@AutoService(ExpansionStrategy.class)
+@NoArgsConstructor
+public final class BlockingMono implements ExpansionStrategy {
+
+    private static final String MONO = "reactor.core.publisher.Mono";
+
+    @Override
+    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+        final var target = goal.target();
+        if (ctx.isType(target.getType(), MONO)) {
+            return Stream.empty();
+        }
+        return goal
+                .source()
+                .filter(source -> !source.isNullable())
+                .flatMap(ctx::containerOf)
+                .filter(view -> ctx.isType(view.getType().getType(), MONO))
+                .stream()
+                .flatMap(mono -> ruleFor(mono, target, ctx).stream());
+    }
+
+    @VisibleForTesting
+    Optional<Rule> ruleFor(final ContainerView mono, final TypeUse target, final ResolveCtx ctx) {
+        final var optional = ctx.containerOf(target.withNullness(NON_NULL))
+                .filter(view -> ctx.isOptional(view.getType().getType()));
+        if (optional.isPresent()) {
+            return optional.map(view -> rule(mono, view.element(), intoOptional(isSame(mono, view.element(), ctx))));
+        }
+        return target.isNullable()
+                ? Optional.of(rule(mono, target, intoNullable(isSame(mono, target, ctx))))
+                : Optional.empty();
+    }
+
+    @VisibleForTesting
+    boolean isSame(final ContainerView mono, final TypeUse target, final ResolveCtx ctx) {
+        return ctx.isSameType(mono.element().getType(), target.getType());
+    }
+
+    @VisibleForTesting
+    ScopeCodegen intoOptional(final boolean isSame) {
+        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
+                ? CodeBlock.of("$L$Z.blockOptional()", operand)
+                : CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)", operand, variable, body);
+    }
+
+    @VisibleForTesting
+    ScopeCodegen intoNullable(final boolean isSame) {
+        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
+                ? CodeBlock.of("$L$Z.block()", operand)
+                : CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)$Z.orElse(null)", operand, variable, body);
+    }
+
+    @VisibleForTesting
+    Rule rule(final ContainerView mono, final TypeUse content, final ScopeCodegen codegen) {
+        return Rule.mapping(
+                Rule.Kind.PRESENT, "block", STEP, codegen, source(mono.getType()), present(mono.element(), content));
+    }
+}

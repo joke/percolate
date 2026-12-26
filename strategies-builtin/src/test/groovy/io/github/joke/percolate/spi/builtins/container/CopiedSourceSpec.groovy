@@ -125,7 +125,7 @@ class CopiedSourceSpec extends Specification {
         generated(compilation).contains('return this.names(p);')
     }
 
-    def 'a method of the author replaces the copy'() {
+    def 'a method for equal types does not replace the copy'() {
         when:
         def compilation = compile(
                 'default List<String> keep(List<String> s) { return s; }', NAMES, 'Constructed map(Person p);')
@@ -135,7 +135,7 @@ class CopiedSourceSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('new Types.Constructed(this.keep(p.getNames()))')
+        generated(compilation).contains('new Types.Constructed(new ArrayList<>(p.getNames()))')
     }
 
     def 'a copy in a nested position compiles: #source to #target'() {
@@ -184,7 +184,7 @@ class CopiedSourceSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('return s.stream().toArray(List[]::new);')
+        generated(compilation).contains('return s.stream().map(list -> new ArrayList<>(list)).toArray(List[]::new);')
     }
 
     private static Compilation compile(final String... members) {

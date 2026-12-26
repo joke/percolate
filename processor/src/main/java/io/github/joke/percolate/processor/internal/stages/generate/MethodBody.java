@@ -117,12 +117,11 @@ final class MethodBody {
         return isSubtype ? CodeBlock.of("($T) $L", typeNames.render(type), inline(result)) : inline(result);
     }
 
-    // The type of the source of a step that gives its one input unchanged, or a copy of it. An array has the type of
-    // the premise already, see argument.
+    // The type of the source of a step that gives its one input unchanged, or a copy of it. An array is only used or
+    // copied as its own type.
     @VisibleForTesting
     Optional<TypeMirror> passedOn(final Step step, final TypeMirror type) {
         return step.getOperands().size() == 1
-                        && !ctx.isArray(type)
                         && ctx.isSameType(premise(step, 0).getType().getType(), type)
                 ? Optional.of(typeOf(step.getOperands().get(0)))
                 : Optional.empty();
@@ -170,7 +169,7 @@ final class MethodBody {
         final var positional = new ArrayList<CodeBlock>();
         final var byName = new LinkedHashMap<String, CodeBlock>();
         for (var index = 0; index < step.getOperands().size(); index++) {
-            final var argument = argument(step, index);
+            final var argument = operand(step.getOperands().get(index));
             positional.add(argument);
             byName.put(premise(step, index).getName(), argument);
         }
@@ -179,17 +178,6 @@ final class MethodBody {
                 .getMemberRequests()
                 .forEach(request -> requested.put(request.getDedupKey(), members.reference(request.getDedupKey())));
         return new IncomingValuesImpl(List.copyOf(positional), byName, requested, locals);
-    }
-
-    // An array is a subtype if its component is one, and in Arrays.stream(…) the compiler then finds the component of
-    // the source. A cast gives it the type of the premise. A call of a method needs none.
-    @VisibleForTesting
-    CodeBlock argument(final Step step, final int index) {
-        final var value = step.getOperands().get(index);
-        final var type = premise(step, index).getType().getType();
-        return step.getRule().getCall().isEmpty() && ctx.isArray(type) && !ctx.isSameType(typeOf(value), type)
-                ? CodeBlock.of("($T) $L", typeNames.render(type), operand(value))
-                : operand(value);
     }
 
     @VisibleForTesting

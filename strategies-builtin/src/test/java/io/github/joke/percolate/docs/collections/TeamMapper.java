@@ -26,13 +26,16 @@ public interface TeamMapper {
     // A Stream source composes the same way as any other container.
     Set<String> toUniqueTags(Stream<String> tags);
 
-    // Nested containers of one kind become one container: each inner list is flat-mapped into the Set.
-    Set<String> toAllTags(List<List<String>> tagGroups);
+    // Nesting stays: each inner List becomes one inner Set.
+    List<Set<String>> toTagGroups(List<List<String>> tagGroups);
 
-    // Composed containers: a List of Lists converts into an Optional of a Set. The pipeline chains
-    // iterate(List) -> flatMap(iterate(List)) -> map(element conversion) -> collect(Set) -> wrap(Optional) --
-    // no dedicated "nested container" composer is needed, the same building blocks just chain one more time.
-    Optional<Set<MemberView>> toRoster(List<List<Member>> squads);
+    // A container around the mapping: each inner List becomes a Set, and the outer result is wrapped in an Optional.
+    Optional<List<Set<MemberView>>> toRoster(List<List<Member>> squads);
+
+    // Percolate never flattens. If the inner lists must become one, write it.
+    default Set<String> toAllTags(List<List<String>> tagGroups) {
+        return tagGroups.stream().flatMap(List::stream).collect(Collectors.toSet());
+    }
 
     // Percolate never leaves out an element. If empty elements must disappear, write it.
     default Set<String> toPresentTags(List<Optional<String>> maybeTags) {

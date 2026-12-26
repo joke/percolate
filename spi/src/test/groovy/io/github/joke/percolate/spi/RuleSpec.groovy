@@ -19,13 +19,14 @@ class RuleSpec extends Specification {
 
     def 'a rule has a label, a weight, a code and its premises, and nothing else'() {
         when:
-        def rule = Rule.of('label', 7, operation, first, second)
+        def rule = Rule.of(Rule.Kind.CONVERT, 'label', 7, operation, first, second)
 
         then:
         0 * _
 
         expect:
         verifyAll(rule) {
+            kind == Rule.Kind.CONVERT
             label == 'label'
             weight == 7
             codegen.is(operation)
@@ -42,7 +43,7 @@ class RuleSpec extends Specification {
         def premises = [first]
 
         when:
-        def rule = Rule.of('label', 1, operation, premises)
+        def rule = Rule.of(Rule.Kind.CONVERT, 'label', 1, operation, premises)
         premises << second
 
         then:
@@ -50,9 +51,9 @@ class RuleSpec extends Specification {
 
         expect:
         rule.premises == [first]
-        rule == Rule.of('label', 1, operation, first)
-        rule.hashCode() == Rule.of('label', 1, operation, first).hashCode()
-        rule.toString().startsWith('Rule(label=label, weight=1')
+        rule == Rule.of(Rule.Kind.CONVERT, 'label', 1, operation, first)
+        rule.hashCode() == Rule.of(Rule.Kind.CONVERT, 'label', 1, operation, first).hashCode()
+        rule.toString().startsWith('Rule(kind=CONVERT, label=label, weight=1')
     }
 
     def 'statements and mappings are rules with their own kind of code'() {
@@ -60,15 +61,17 @@ class RuleSpec extends Specification {
         ScopeCodegen scope = Mock()
 
         when:
-        def statements = Rule.statements('switch', 1, body, first)
-        def mapping = Rule.mapping('map', 2, scope, first, second)
+        def statements = Rule.statements(Rule.Kind.CONVERT, 'switch', 1, body, first)
+        def mapping = Rule.mapping(Rule.Kind.EACH, 'map', 2, scope, first, second)
 
         then:
         0 * _
 
         expect:
+        statements.kind == Rule.Kind.CONVERT
         statements.codegen.is(body)
         statements.premises == [first]
+        mapping.kind == Rule.Kind.EACH
         mapping.codegen.is(scope)
         mapping.premises == [first, second]
     }
@@ -80,7 +83,7 @@ class RuleSpec extends Specification {
         MemberRequest request = Mock()
 
         when:
-        def rule = Rule.of('label', 1, operation, first)
+        def rule = Rule.of(Rule.Kind.CONVERT, 'label', 1, operation, first)
                 .calling(candidate)
                 .returning(type)
                 .withConsumed([input] as Set)
@@ -104,7 +107,7 @@ class RuleSpec extends Specification {
         Consumer<Rule> rules = Mock()
         Consumer<Refusal> refusals = Mock()
         OperationCodegen codegen = Mock()
-        def rule = Rule.of('label', 1, codegen)
+        def rule = Rule.of(Rule.Kind.CONVERT, 'label', 1, codegen)
 
         when:
         rule.match(rules, refusals)

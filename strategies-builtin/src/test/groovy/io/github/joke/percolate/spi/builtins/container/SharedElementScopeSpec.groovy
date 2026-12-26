@@ -56,8 +56,8 @@ class SharedElementScopeSpec extends Specification {
         'ys'  | 'NullableXs'
     }
 
-    // The self-call on a new list around the element is endless only for the target that reads the whole parameter.
-    def 'the self-call rule refuses the call for the element of #whole, which reads the whole parameter, and not for #part'() {
+    // A list is mapped element by element, so no list is put around an element for a call of the method itself.
+    def 'the elements of the whole parameter for #whole and of its part for #part are converted'() {
         when:
         Compilation compilation = compile(
                 'default View convert(A a) { return new View(List.of(), List.of()); }',
@@ -71,8 +71,8 @@ class SharedElementScopeSpec extends Specification {
         expect:
         compilation.errors().empty
         verifyAll(compilation.generatedSourceFile('examples.MImpl').get().getCharContent(true).toString()) {
-            contains(" $whole = all.stream().map(a -> this.convert(a))")
-            contains(" $part = List.of(this.map(items, box));")
+            contains(" $whole = all.stream().map(")
+            contains(" $part = box.getItems().stream().map(")
         }
 
         where:

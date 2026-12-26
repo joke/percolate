@@ -4,39 +4,58 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.ScopeCodegen;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.reactor.Reactors.MONO;
-import static io.github.joke.percolate.reactor.Reactors.declared;
+import static io.github.joke.percolate.reactor.MonoContainer.MONO;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.present;
+import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.ScopeCodegen.isPassedOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
-// Same-paradigm reduction Mono<T> → Mono<Optional<T>> via mono.singleOptional() (design D4): a target-driven
-// conversion keyed on a concrete Mono<Optional<T>>, from a concrete Mono<T> premise. It surfaces emptiness as
-// an Optional while staying reactive; it never blocks.
+// Maps a Mono into a Mono of an Optional, which also emits for an empty source. It is one step less than a map that
+// wraps each value, and that one would stay empty.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class SingleOptional implements ExpansionStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var to = goal.target();
-        if (!ctx.isType(to.getType(), MONO)) {
+        final var target = goal.target().withNullness(NON_NULL);
+        if (!ctx.isType(target.getType(), MONO)) {
             return Stream.empty();
         }
-        final var inner = to.argument(0);
-        if (!ctx.isOptional(inner.getType())) {
-            return Stream.empty();
-        }
-        return declared(ctx, MONO, inner.argument(0))
-                .map(input -> Rule.of(
-                        "singleOptional",
-                        STEP,
-                        inputs -> CodeBlock.of("$L$Z.singleOptional()", inputs.single()),
-                        Premise.from(input)))
-                .stream();
+        return ctx
+                .containerOf(target.argument(0))
+                .filter(optional -> ctx.isOptional(optional.getType().getType()))
+                .stream()
+                .flatMap(
+                        optional -> goal
+                                .source()
+                                .flatMap(ctx::containerOf)
+                                .filter(mono -> ctx.isType(mono.getType().getType(), MONO))
+                                .stream()
+                                .map(mono -> Rule.mapping(
+                                        Rule.Kind.PRESENT,
+                                        "singleOptional",
+                                        STEP,
+                                        codegen(ctx.isSameType(
+                                                mono.element().getType(),
+                                                optional.element().getType())),
+                                        source(mono.getType()),
+                                        present(mono.element(), optional.element()))));
+    }
+
+    // A Mono of an Optional of the same value needs no call of map.
+    @VisibleForTesting
+    ScopeCodegen codegen(final boolean isSame) {
+        return (operand, variable, body) -> isSame && isPassedOn(body, variable)
+                ? CodeBlock.of("$L$Z.singleOptional()", operand)
+                : CodeBlock.of("$L$Z.map($N -> $L)$Z.singleOptional()", operand, variable, body);
     }
 }

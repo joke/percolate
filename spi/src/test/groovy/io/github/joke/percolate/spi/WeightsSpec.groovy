@@ -6,33 +6,9 @@ import spock.lang.Tag
 @Tag('unit')
 class WeightsSpec extends Specification {
 
-    def 'CONTAINER weight equals two steps'() {
-        when:
-        def container = Weights.CONTAINER
-
-        then:
-        0 * _
-
-        expect:
-        container == 2 * Weights.STEP
-    }
-
-    def 'CONTAINER weight is greater than STEP and less than EXPENSIVE'() {
-        when:
-        def container = Weights.CONTAINER
-
-        then:
-        0 * _
-
-        expect:
-        Weights.STEP < container
-        container < Weights.EXPENSIVE
-    }
-
-    def 'METHOD costs one TIE_BREAK less than STEP, and NOOP costs nothing'() {
+    def 'one step costs 1000, and NOOP costs nothing'() {
         when:
         def step = Weights.STEP
-        def method = Weights.METHOD
         def noop = Weights.NOOP
 
         then:
@@ -40,7 +16,6 @@ class WeightsSpec extends Specification {
 
         expect:
         step == 1000
-        method == step - Weights.TIE_BREAK
         noop == 0
     }
 

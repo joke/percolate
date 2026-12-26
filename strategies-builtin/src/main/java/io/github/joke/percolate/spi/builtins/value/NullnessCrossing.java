@@ -3,11 +3,13 @@ package io.github.joke.percolate.spi.builtins.value;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Place;
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -22,22 +24,26 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.LiteralCoercion.coerce;
+import static io.github.joke.percolate.spi.LiteralCoercion.hasLiterals;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.member;
+import static io.github.joke.percolate.spi.Premise.text;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
+import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
+import static java.util.Objects.requireNonNull;
+import static java.util.stream.Stream.concat;
 
-// The default for a value that can be absent. It reads only the demand:
+// The default for a value that can be absent:
 //
-//   [coalesce] if the binding declares a defaultValue, over the argument of the target: requireNonNullElse for a
-//   nullable value, and orElse for an Optional. The argument owns the declared source (design D4 of change
-//   select-by-cost-only), so no route can ignore the default.
+//   [coalesce] if the binding declares a defaultValue, over the argument of the target, which is the conversion of the
+//   source: requireNonNullElse for a nullable value, and orElse for an Optional. The argument owns the declared source
+//   (design D4 of change select-by-cost-only), so no route can ignore the default. A type with literals gets a literal;
+//   each other type gets the value that the text converts to (design D5 of change structure-by-type).
 //
-//   a refusal if a declared target that is not NULLABLE has a source that can be absent, and no default. Percolate
+//   a refusal if a declared target that accepts no absence has a source that can be absent, and no default. Percolate
 //   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
-//
-// A default that is no literal of the target is refused.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class NullnessCrossing implements ExpansionStrategy {
@@ -52,13 +58,24 @@ public final class NullnessCrossing implements ExpansionStrategy {
         if (raw.isEmpty()) {
             return contradiction(goal, ctx).stream();
         }
-        final var input = defaultInput.orElseThrow();
-        final var coerced = coerce(raw.get(), target.getType());
-        if (coerced.isEmpty()) {
-            return Stream.of(Refusal.of(
-                    input.getSubject(), "cannot coerce '" + raw.get() + "' to " + ctx.simpleName(target.getType())));
+        return defaults(target, raw.orElseThrow(), defaultInput.orElseThrow(), ctx);
+    }
+
+    // A type with literals gets a literal. Each other type gets its value from the text, which is a goal of its own.
+    @VisibleForTesting
+    Stream<Answer> defaults(final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
+        final var refusal =
+                Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target.getType()));
+        final var value = ctx.isPrimitive(target.getType()) ? nonNull(ctx.boxed(target.getType())) : target;
+        if (hasLiterals(target.getType())) {
+            return coerce(raw, target.getType())
+                    .map(literal -> literalDefaults(value, literal, input, ctx))
+                    .orElseGet(() -> Stream.of(refusal));
         }
-        return coalesce(target, coerced.get(), input, ctx);
+        if (!ctx.isReferenceType(target.getType())) {
+            return Stream.of(refusal);
+        }
+        return concat(textDefaults(value, raw, input, ctx), Stream.of(refusal.asFallback(true)));
     }
 
     // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness.
@@ -75,13 +92,15 @@ public final class NullnessCrossing implements ExpansionStrategy {
         if (acceptsAbsence(goal.target(), ctx) || !source.canBeAbsent(ctx)) {
             return Optional.empty();
         }
-        return Optional.of(place -> message(place.description(), source.isNullable(), place.isElement()));
+        final var method = "'" + goal.target().text() + " convert(" + source.text() + " source)'";
+        return Optional.of(place -> message(place.description(), source.isNullable(), place.isElement(), method));
     }
 
-    // An Optional and a Stream can be empty, so they accept each source.
+    // An empty sequence does not stand for an absent value.
     @VisibleForTesting
     boolean acceptsAbsence(final TypeUse target, final ResolveCtx ctx) {
-        return target.isNullable() || ctx.isOptional(target.getType()) || ctx.isStream(target.getType());
+        return target.isNullable()
+                || ctx.containerOf(target).filter(ContainerView::isPresence).isPresent();
     }
 
     // A raw type has no arguments, so there is nothing to compare.
@@ -106,10 +125,10 @@ public final class NullnessCrossing implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    String message(final String target, final boolean isNullable, final boolean isElement) {
+    String message(final String target, final boolean isNullable, final boolean isElement, final String method) {
         return "the source of " + target + " can be " + (isNullable ? "null" : "empty") + ", but the target is not"
-                + " @Nullable. Make the target @Nullable, " + defaultSolution(isElement) + "or add a method "
-                + methodSolution(isNullable);
+                + " @Nullable. Make the target @Nullable, " + defaultSolution(isElement) + "or add a method such as "
+                + method;
     }
 
     // A default belongs to a binding, so an element has none.
@@ -118,39 +137,62 @@ public final class NullnessCrossing implements ExpansionStrategy {
         return isElement ? "" : "declare a defaultValue in @Map, ";
     }
 
-    @VisibleForTesting
-    String methodSolution(final boolean isNullable) {
-        return isNullable ? "that accepts null" : "with an Optional parameter";
-    }
-
     // Both forms that can produce target: from a nullable value and from an Optional<T>.
     @VisibleForTesting
-    Stream<Rule> coalesce(
-            final TypeUse target, final CodeBlock literal, final DirectiveInput defaultInput, final ResolveCtx ctx) {
-        final var rules = Stream.<Rule>builder();
-        if (ctx.isDeclared(target.getType())) {
-            rules.add(coalesceRule(
-                    target.withNullness(NULLABLE),
-                    inputs -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, inputs.single(), literal),
-                    defaultInput));
-        }
-        optionalOf(target, ctx)
-                .ifPresent(optional -> rules.add(coalesceRule(
-                        optional, inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal), defaultInput)));
-        return rules.build();
+    Stream<Answer> literalDefaults(
+            final TypeUse target, final CodeBlock literal, final DirectiveInput input, final ResolveCtx ctx) {
+        final var nullable = coalesceRule(
+                TIE_BREAK,
+                inputs -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, inputs.single(), literal),
+                input,
+                member(ARGUMENT, target.withNullness(NULLABLE)));
+        final var optional = optionalOf(target, ctx)
+                .map(type -> coalesceRule(
+                        NOOP,
+                        inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal),
+                        input,
+                        member(ARGUMENT, type)));
+        return concat(Stream.of(nullable), optional.stream());
     }
 
     @VisibleForTesting
-    Rule coalesceRule(final TypeUse argument, final OperationCodegen codegen, final DirectiveInput defaultInput) {
-        return Rule.of("coalesce", NOOP, codegen, member(ARGUMENT, argument)).withConsumed(Set.of(defaultInput));
+    Stream<Answer> textDefaults(
+            final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
+        final var string = requireNonNull(ctx.typeElementNamed("java.lang.String"));
+        final var text = text("fallback", nonNull(string.asType()), target, raw);
+        final var nullable = coalesceRule(
+                TIE_BREAK,
+                inputs -> CodeBlock.of(
+                        "$T.requireNonNullElseGet($L, () -> $L)",
+                        Objects.class,
+                        inputs.byName(ARGUMENT),
+                        inputs.byName("fallback")),
+                input,
+                member(ARGUMENT, target.withNullness(NULLABLE)),
+                text);
+        final var optional = optionalOf(target, ctx)
+                .map(type -> coalesceRule(
+                        NOOP,
+                        inputs -> CodeBlock.of(
+                                "$L$Z.orElseGet(() -> $L)", inputs.byName(ARGUMENT), inputs.byName("fallback")),
+                        input,
+                        member(ARGUMENT, type),
+                        text));
+        return concat(Stream.of(nullable), optional.stream());
+    }
+
+    @VisibleForTesting
+    Answer coalesceRule(
+            final int weight,
+            final OperationCodegen codegen,
+            final DirectiveInput defaultInput,
+            final Premise... premises) {
+        return Rule.of(Rule.Kind.BUILD, "coalesce", weight, codegen, premises).withConsumed(Set.of(defaultInput));
     }
 
     // Optional<element> for a reference element, or empty (no Optional of a primitive).
     @VisibleForTesting
     Optional<TypeUse> optionalOf(final TypeUse element, final ResolveCtx ctx) {
-        if (!ctx.isReferenceType(element.getType())) {
-            return Optional.empty();
-        }
         final var optionalElement = ctx.typeElementNamed("java.util.Optional");
         if (optionalElement == null) {
             return Optional.empty();

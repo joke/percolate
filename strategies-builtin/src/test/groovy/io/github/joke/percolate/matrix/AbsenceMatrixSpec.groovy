@@ -48,8 +48,8 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<A>>'       | '@Nullable List<C>'       | 'Optional.empty()'                                                     || 'null'                           | null
         'Optional<List<A>>'       | 'Optional<List<C>>'       | 'Optional.of(List.of(new A(1), new A(2)))'                             || 'Optional[[C1, C2]]'             | null
         'Optional<List<A>>'       | 'Optional<List<C>>'       | 'Optional.empty()'                                                     || 'Optional.empty'                 | null
-        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || REFUSED                          | '[[C1, C2, C3]]'
-        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'null'                                                                 || REFUSED                          | '[]'
+        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || REFUSED                          | null
+        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'null'                                                                 || REFUSED                          | null
         '@Nullable List<List<A>>' | '@Nullable List<List<C>>' | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || '[[C1], [C2, C3]]'               | null
         '@Nullable List<List<A>>' | '@Nullable List<List<C>>' | 'null'                                                                 || 'null'                           | null
         '@Nullable List<List<A>>' | 'Optional<List<List<C>>>' | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || 'Optional[[[C1], [C2, C3]]]'     | null
@@ -59,8 +59,8 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<List<A>>>' | '@Nullable List<List<C>>' | 'Optional.empty()'                                                     || 'null'                           | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.of(List.of(List.of(new A(1)), List.of(new A(2), new A(3))))' || 'Optional[[[C1], [C2, C3]]]'     | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.empty()'                                                     || 'Optional.empty'                 | null
-        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                          | '[C1]'
-        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                          | '[]'
+        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                          | null
+        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                          | null
         'List<@Nullable A>'       | 'List<C>'                 | 'Arrays.asList(new A(1), null)'                                        || REFUSED                          | null
         'List<@Nullable A>'       | 'List<@Nullable C>'       | 'Arrays.asList(new A(1), null)'                                        || '[C1, null]'                     | null
         'List<@Nullable A>'       | 'List<Optional<C>>'       | 'Arrays.asList(new A(1), null)'                                        || '[Optional[C1], Optional.empty]' | null
@@ -93,8 +93,8 @@ class AbsenceMatrixSpec extends Specification {
         '@Nullable A'             | '@Nullable C'             | 'null'                                                                 || 'null'                       | null
         '@Nullable A'             | 'Optional<C>'             | 'new A(1)'                                                             || 'Optional[C1]'               | null
         '@Nullable A'             | 'Optional<C>'             | 'null'                                                                 || 'Optional.empty'             | null
-        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || REFUSED                      | '[[C1, C2, C3]]'
-        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'null'                                                                 || REFUSED                          | '[]'
+        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || REFUSED                      | null
+        '@Nullable List<List<A>>' | 'List<List<C>>'           | 'null'                                                                 || REFUSED                          | null
         '@Nullable List<List<A>>' | '@Nullable List<List<C>>' | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || '[[C1], [C2, C3]]'           | null
         '@Nullable List<List<A>>' | '@Nullable List<List<C>>' | 'null'                                                                 || 'null'                       | null
         '@Nullable List<List<A>>' | 'Optional<List<List<C>>>' | 'List.of(List.of(new A(1)), List.of(new A(2), new A(3)))'              || 'Optional[[[C1], [C2, C3]]]' | null
@@ -104,8 +104,8 @@ class AbsenceMatrixSpec extends Specification {
         'Optional<List<List<A>>>' | '@Nullable List<List<C>>' | 'Optional.empty()'                                                     || 'null'                       | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.of(List.of(List.of(new A(1)), List.of(new A(2), new A(3))))' || 'Optional[[[C1], [C2, C3]]]' | null
         'Optional<List<List<A>>>' | 'Optional<List<List<C>>>' | 'Optional.empty()'                                                     || 'Optional.empty'             | null
-        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                      | '[C1]'
-        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                      | '[]'
+        '@Nullable A'             | 'List<C>'                 | 'new A(1)'                                                             || REFUSED                      | null
+        '@Nullable A'             | 'List<C>'                 | 'null'                                                                 || REFUSED                      | null
 
         difference = today ? ", today ${today}" : ''
     }
@@ -116,18 +116,18 @@ class AbsenceMatrixSpec extends Specification {
 
         where:
         source                  | target                 | members          | methods    | argument                          || expected     | today
-        '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'LocalDate.parse("1950-06-07")'   || '1950-06-07' | '2050-06-07'
+        '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'LocalDate.parse("1950-06-07")'   || '1950-06-07' | null
         '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'LocalDate.parse("2010-06-07")'   || '2010-06-07' | null
         '@Nullable LocalDate'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'null'                            || '2020-01-01' | null
-        'java.math.BigDecimal'  | 'java.math.BigDecimal' | ZERO             | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | '1.23'
-        'java.math.@Nullable BigDecimal' | 'java.math.BigDecimal' | ZERO    | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | '1.23'
+        'java.math.BigDecimal'  | 'java.math.BigDecimal' | ZERO             | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | null
+        'java.math.@Nullable BigDecimal' | 'java.math.BigDecimal' | ZERO    | ROUND_TRIP | 'new java.math.BigDecimal("1.239")' || '1.239'    | null
         'java.math.@Nullable BigDecimal' | 'java.math.BigDecimal' | ZERO    | ROUND_TRIP | 'null'                            || '0'          | null
         '@Nullable Integer'     | 'int'                  | FIVE             | ''         | '3'                               || '3'          | null
         '@Nullable Integer'     | 'int'                  | FIVE             | ''         | 'null'                            || '5'          | null
         '@Nullable String'      | 'int'                  | FIVE             | PARSE      | '"3"'                             || '103'        | null
-        '@Nullable String'      | 'int'                  | FIVE             | PARSE      | 'null'                            || '5'          | '105'
+        '@Nullable String'      | 'int'                  | FIVE             | PARSE      | 'null'                            || '5'          | null
 
-        'Optional<LocalDate>'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'Optional.of(LocalDate.parse("1950-06-07"))' || '1950-06-07' | '2050-06-07'
+        'Optional<LocalDate>'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'Optional.of(LocalDate.parse("1950-06-07"))' || '1950-06-07' | null
         'Optional<LocalDate>'   | 'LocalDate'            | SHORT_YEAR       | ''         | 'Optional.empty()'                || '2020-01-01' | null
         'Optional<Integer>'     | 'int'                  | FIVE             | ''         | 'Optional.of(3)'                  || '3'          | null
         'Optional<Integer>'     | 'int'                  | FIVE             | ''         | 'Optional.empty()'                || '5'          | null

@@ -9,9 +9,9 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.Visibility;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -29,7 +29,7 @@ import static java.util.stream.IntStream.range;
 public class ExpandStage implements Stage {
 
     private final List<ExpansionStrategy> strategies;
-    private final List<SourceProjection> projections;
+    private final List<Container> containers;
     private final Types types;
     private final Elements elements;
     private final NullabilityResolver resolver;
@@ -62,14 +62,17 @@ public class ExpandStage implements Stage {
                 ctx.getCallableMethods(),
                 options.getRaw(),
                 new RecordingNullabilityResolver(resolver, ctx),
-                projections);
+                containers);
     }
 
     @VisibleForTesting
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
-        final var admission =
-                new RuleAdmission(resolveCtx, goals, new CallRules(resolveCtx), new ResultCheck(resolveCtx));
-        return new GoalSearch(strategies, resolveCtx, goals, admission, new SearchLimits(typeDepth, ctx::report));
+        final var callRules = new CallRules(resolveCtx);
+        final var resultCheck = new ResultCheck(resolveCtx);
+        final var admission = new RuleAdmission(goals, callRules, resultCheck);
+        final var structure = new Structure(resolveCtx, callRules, resultCheck);
+        return new GoalSearch(
+                strategies, resolveCtx, goals, structure, admission, new SearchLimits(typeDepth, ctx::report));
     }
 
     @VisibleForTesting

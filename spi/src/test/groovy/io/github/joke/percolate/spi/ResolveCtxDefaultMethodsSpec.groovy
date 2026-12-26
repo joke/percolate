@@ -652,10 +652,88 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         assignable << [true, false]
     }
 
+    def 'containerOf gives no view of a type without type arguments, and asks no container'() {
+        ctx.containers.add(Mock(Container))
+
+        when:
+        def result = ctx.containerOf(TypeUse.nonNull(a))
+
+        then:
+        0 * _
+
+        expect:
+        result.empty
+    }
+
+    def 'containerOf gives the view of the first container that matches the type itself'() {
+        Container other = Mock()
+        Container matching = Mock()
+        ctx.containers.addAll([other, matching])
+        def use = TypeUse.nonNull(a, TypeUse.nonNull(b))
+
+        when:
+        def result = ctx.containerOf(use)
+
+        then:
+        1 * other.matches(a, ctx) >> false
+        1 * matching.matches(a, ctx) >> true
+        0 * _
+
+        expect:
+        result.get().container.is(matching)
+        result.get().type == use
+    }
+
+    def 'viewOf gives the view of the supertype that a container matches'() {
+        Container container = Mock()
+        ctx.containers.add(container)
+        TypeElement erasure = Mock()
+        def use = TypeUse.nonNull(a)
+        def supertype = TypeUse.nonNull(b, TypeUse.nonNull(a))
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+        spy.containers.add(container)
+
+        when:
+        def result = spy.viewOf(use)
+
+        then:
+        1 * spy.containerOf(use) >> Optional.empty()
+        1 * container.erasure(spy) >> Optional.of(erasure)
+        1 * spy.asSuper(use, erasure) >> Optional.of(supertype)
+        1 * spy.containers() >> [container]
+        1 * spy._
+        0 * _
+
+        expect:
+        result.get().type == supertype
+    }
+
+    def 'viewOf gives no view of a type whose supertype has no type argument, such as a raw one'() {
+        Container container = Mock()
+        TypeElement erasure = Mock()
+        def use = TypeUse.nonNull(a)
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+
+        when:
+        def result = spy.viewOf(use)
+
+        then:
+        1 * spy.containerOf(use) >> Optional.empty()
+        1 * container.erasure(spy) >> Optional.of(erasure)
+        1 * spy.asSuper(use, erasure) >> Optional.of(TypeUse.nonNull(b))
+        1 * spy.containers() >> [container]
+        1 * spy._
+        0 * _
+
+        expect:
+        result.empty
+    }
+
     /** Implements only the abstract {@link ResolveCtx} members, leaving every other method as the real default. */
     private static class LeafDefaultsCtx implements ResolveCtx {
         private final Types typesDelegate
         private final Elements elementsDelegate
+        final List<Container> containers = []
 
         LeafDefaultsCtx(final Types types, final Elements elements) {
             this.typesDelegate = types
@@ -678,8 +756,8 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         }
 
         @Override
-        Stream<TypeUse> viewsOf(final TypeUse source) {
-            Stream.of(source)
+        List<Container> containers() {
+            containers
         }
 
         @Override

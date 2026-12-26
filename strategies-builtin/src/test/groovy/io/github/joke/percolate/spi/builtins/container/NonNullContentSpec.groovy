@@ -27,7 +27,7 @@ class NonNullContentSpec extends Specification {
                 'return Optional.ofNullable(source).map(optional -> optional.map(string -> this.conv(string))).orElse(null);')
     }
 
-    def 'an explicit @Nullable of the content is null-safe, although the default does not make it nullable'() {
+    def 'an Optional never passes null to its function, also with an explicit @Nullable of the content'() {
         when:
         def compilation = compile(
                 'default @NonNull Integer conv(@NonNull String text) { return 1; }',
@@ -38,8 +38,7 @@ class NonNullContentSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('return source.map(string -> Optional.ofNullable(string)' +
-                '.map(string_ -> this.conv(string_)).orElse(null));')
+        generated(compilation).contains('return source.map(string -> this.conv(string));')
     }
 
     private static Compilation compile(final String... members) {

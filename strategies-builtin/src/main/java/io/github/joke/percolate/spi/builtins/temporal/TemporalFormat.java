@@ -100,10 +100,14 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.format($L)", inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        return Optional.of(
-                Rule.of(conversion(sourceType, target.getType()), STEP, codegen, Premise.from(nonNull(sourceType)))
-                        .withConsumed(Set.of(formatInput))
-                        .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(sourceType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(sourceType)))
+                .withConsumed(Set.of(formatInput))
+                .withMemberRequests(List.of(memberRequest)));
     }
 
     // Target.parse(str, formatter) — the wanted java.time target, parsed from a String.
@@ -124,10 +128,14 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var stringType = stringElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of(
                 "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        return Optional.of(
-                Rule.of(conversion(stringType, target.getType()), STEP, codegen, Premise.from(nonNull(stringType)))
-                        .withConsumed(Set.of(formatInput))
-                        .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(stringType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(stringType)))
+                .withConsumed(Set.of(formatInput))
+                .withMemberRequests(List.of(memberRequest)));
     }
 
     // formatter.withZone(zone).format(instant).
@@ -147,10 +155,14 @@ public final class TemporalFormat implements ExpansionStrategy {
                 "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
         final var instantType = instantElement.asType();
         final var target = goal.target();
-        return Optional.of(
-                Rule.of(conversion(instantType, target.getType()), STEP, codegen, Premise.from(nonNull(instantType)))
-                        .withConsumed(consumed(formatInput, zoneInput))
-                        .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(instantType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(instantType)))
+                .withConsumed(consumed(formatInput, zoneInput))
+                .withMemberRequests(List.of(memberRequest)));
     }
 
     // formatter.withZone(zone).parse(str, Instant::from); the zone applies only if the text has no offset.
@@ -174,10 +186,14 @@ public final class TemporalFormat implements ExpansionStrategy {
                 INSTANT);
         final var stringType = stringElement.asType();
         final var target = goal.target();
-        return Optional.of(
-                Rule.of(conversion(stringType, target.getType()), STEP, codegen, Premise.from(nonNull(stringType)))
-                        .withConsumed(consumed(formatInput, zoneInput))
-                        .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(Rule.of(
+                        Rule.Kind.CONVERT,
+                        conversion(stringType, target.getType()),
+                        STEP,
+                        codegen,
+                        Premise.from(nonNull(stringType)))
+                .withConsumed(consumed(formatInput, zoneInput))
+                .withMemberRequests(List.of(memberRequest)));
     }
 
     @VisibleForTesting

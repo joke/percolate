@@ -3,67 +3,65 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.SourceProjection;
+import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
-import org.jetbrains.annotations.VisibleForTesting;
 import reactor.core.publisher.Flux;
 
-import static java.util.Objects.requireNonNull;
-
-// The reactor.core.publisher.Flux sequence container over the single shared reactive intermediate — which is
-// Flux itself (design D1). Because the kind is the intermediate, .iterate() and .collect() would be identities
-// (Flux<X> ← Flux<X>), so both are omitted (spike finding, design D2): a Flux<X> source unifies a generic
-// Flux<A> map premise directly, and the per-element transform is supplied by the external FluxMap. Only .wrap()
-// (Flux.just) lifts a single scalar into a one-element Flux.
-// tag::content[]
-@AutoService({ExpansionStrategy.class, SourceProjection.class, NonNullContent.class})
+// The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks, and it takes the
+// elements of a Stream. A Flux cannot contain null.
+@AutoService({Container.class, NonNullContent.class})
 @NoArgsConstructor
-public final class FluxContainer extends Container implements NonNullContent {
+public final class FluxContainer implements Sequence, NonNullContent {
 
     static final String FLUX = "reactor.core.publisher.Flux";
+    static final String STREAM = "java.util.stream.Stream";
 
+    // tag::content[]
+    // A Flux never contains null, so an element type that declares no nullness is NON_NULL.
     @Override
     public Set<String> typeNames() {
         return Set.of(FLUX);
     }
 
-    // end::content[]
-
     @Override
-    @VisibleForTesting
-    protected boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
         return ctx.isType(type, FLUX);
     }
 
     @Override
-    @VisibleForTesting
-    protected TypeUse element(final TypeUse type, final ResolveCtx ctx) {
-        return type.argument(0);
-    }
-
-    @Override
-    @VisibleForTesting
-    protected Optional<TypeElement> kindErasure(final ResolveCtx ctx) {
+    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
         return Optional.ofNullable(ctx.typeElementNamed(FLUX));
     }
 
     @Override
-    @VisibleForTesting
-    protected TypeElement intermediateErasure(final ResolveCtx ctx) {
-        return requireNonNull(
-                ctx.typeElementNamed(FLUX), "reactor-core must be on the compile classpath when reactor is active");
+    public String intermediate() {
+        return FLUX;
     }
 
     @Override
-    public Optional<UnarySnippet> wrap() {
-        return Optional.of(scalar -> CodeBlock.of("$T.just($L)", Flux.class, scalar));
+    public Optional<CodeBlock> close(
+            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+        if (STREAM.equals(intermediate)) {
+            return Optional.of(CodeBlock.of("$T.fromStream($L)", Flux.class, elements));
+        }
+        return Optional.of(elements).filter(code -> FLUX.equals(intermediate));
     }
+
+    @Override
+    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
+        return CodeBlock.of("$T.just($L)", Flux.class, value);
+    }
+
+    @Override
+    public boolean acceptsNullElements() {
+        return false;
+    }
+    // end::content[]
 }

@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
+import io.github.joke.percolate.spi.Premise;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -13,7 +14,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static java.lang.Character.toLowerCase;
 
 // The variables of one method body. A value that a step makes gets a local variable if it is an argument of a step with
-// more arguments than one, or if more steps than one use it.
+// more arguments than one, or if more steps than one use it. A value that comes from a text is a default and stays
+// where it is used, so that it is only computed if it is used.
 final class Locals {
 
     // The equality of Expr is identity.
@@ -33,9 +35,17 @@ final class Locals {
 
     @VisibleForTesting
     void countStep(final Expr.Step step) {
-        final var weight = step.getOperands().size() > 1 ? 2 : 1;
-        step.getOperands().forEach(operand -> countOperand(operand, weight));
+        for (var index = 0; index < step.getOperands().size(); index++) {
+            countOperand(step.getOperands().get(index), weight(step, index));
+        }
         step.getBody().ifPresent(body -> count(body.getResult()));
+    }
+
+    @VisibleForTesting
+    int weight(final Expr.Step step, final int index) {
+        final var isShared = step.getOperands().size() > 1
+                && step.getRule().getPremises().get(index).getKind() != Premise.Kind.TEXT;
+        return isShared ? 2 : 1;
     }
 
     @VisibleForTesting

@@ -4,13 +4,12 @@ import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.processor.nullability.Supertypes;
 import io.github.joke.percolate.spi.CallableMethods;
+import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.SourceProjection;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -18,8 +17,6 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
-
-import static java.util.stream.Stream.concat;
 
 // The per-mapper ResolveCtx that the expansion hands to strategies. It is constructed once per mapper inside
 // ExpandStage.run from the injected Types/Elements and the mapper's discovered CallableMethods, so there is no
@@ -35,7 +32,7 @@ final class CompileResolveCtx implements ResolveCtx {
 
     private final Map<String, String> elemOptions;
     private final NullabilityResolver elemNullness;
-    private final List<SourceProjection> projections;
+    private final List<Container> elemContainers;
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
 
@@ -45,13 +42,13 @@ final class CompileResolveCtx implements ResolveCtx {
             final @Nullable CallableMethods elemCallableMethods,
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
-            final List<SourceProjection> projections) {
+            final List<Container> containers) {
         this.elemElements = elemElements;
         this.elemTypes = elemTypes;
         this.elemCallableMethods = elemCallableMethods;
         this.elemOptions = elemOptions;
         this.elemNullness = elemNullness;
-        this.projections = projections;
+        this.elemContainers = containers;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
     }
@@ -106,7 +103,7 @@ final class CompileResolveCtx implements ResolveCtx {
     }
 
     @Override
-    public Stream<TypeUse> viewsOf(final TypeUse source) {
-        return concat(Stream.of(source), projections.stream().flatMap(projection -> projection.project(source, this)));
+    public List<Container> containers() {
+        return elemContainers;
     }
 }

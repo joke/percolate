@@ -27,10 +27,10 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourc
 import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullabilityAnnotations;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.NonNullContent;
-import io.github.joke.percolate.spi.SourceProjection;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -249,17 +249,16 @@ public final class ProcessorModule {
                 .collect(toUnmodifiableList());
     }
 
-    // The SourceProjection list, loaded once: the other types that a source can be read as, for ResolveCtx.viewsOf.
-    // Ordered by FQN for deterministic results.
+    // Each sequence and presence type, in the order of their names, so that the first match is always the same one.
     @VisibleForTesting
     @Singleton
     @Provides
-    static List<SourceProjection> sourceProjections() {
+    static List<Container> containers() {
         return stream(
-                        load(SourceProjection.class, ProcessorModule.class.getClassLoader())
+                        load(Container.class, ProcessorModule.class.getClassLoader())
                                 .spliterator(),
                         false)
-                .sorted(comparing(projection -> projection.getClass().getName()))
+                .sorted(comparing(container -> container.getClass().getName()))
                 .collect(toUnmodifiableList());
     }
 

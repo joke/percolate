@@ -17,23 +17,6 @@ public interface ShelfMapper {
 }
 // end::mapper[]
 
-// tag::sharing[]
-@Mapper
-interface SharingShelfMapper {
-
-    @Map(target = "titles", source = "shelf.titles")
-    @Map(target = "genres", source = "shelf.genres")
-    @Map(target = "stock", source = "shelf.stock")
-    @Map(target = "codes", source = "shelf.codes")
-    ShelfView map(Shelf shelf);
-
-    // Percolate calls this method instead of the copy, so the target shares the list with the source.
-    default List<String> share(List<String> titles) {
-        return titles;
-    }
-}
-// end::sharing[]
-
 final class Shelf {
     private final List<String> titles;
     private final Set<String> genres;
