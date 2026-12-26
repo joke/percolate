@@ -4,7 +4,6 @@ import io.github.joke.percolate.test.MapperRunner
 import spock.lang.Specification
 import spock.lang.Tag
 
-import static io.github.joke.percolate.test.MapperRunner.INVALID_CODE
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
@@ -70,9 +69,9 @@ class ReactorMatrixSpec extends Specification {
         'A'                 | 'Flux<C>'           | 'new A(1)'                                           || '[C1]'                   | null
         'Flux<Optional<A>>' | 'Flux<Mono<A>>'     | 'Flux.just(Optional.of(new A(1)), Optional.empty())' || '[Mono[A1], Mono.empty]' | null
 
-        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.just(new A(1)))'                   || 'Mono[C1]'               | INVALID_CODE
-        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.empty())'                          || 'Mono.empty'             | INVALID_CODE
-        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.empty()'                                   || 'Mono.empty'             | INVALID_CODE
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.just(new A(1)))'                   || 'Mono[C1]'               | null
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.of(Mono.empty())'                          || 'Mono.empty'             | null
+        'Optional<Mono<A>>' | 'Mono<C>'           | 'Optional.empty()'                                   || 'Mono.empty'             | null
         'Optional<Mono<A>>' | 'Mono<Optional<C>>' | 'Optional.of(Mono.just(new A(1)))'                   || REFUSED                  | null
         'Mono<Optional<A>>' | 'Mono<C>'           | 'Mono.just(Optional.of(new A(1)))'                   || 'Mono[C1]'               | null
         'Mono<List<A>>'     | 'Mono<List<C>>'     | 'Mono.just(List.of(new A(1)))'                       || 'Mono[[C1]]'             | null
