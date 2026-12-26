@@ -4,7 +4,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 
-// The inputs of an operation with one port, where a different expression stands for that port.
+// The inputs of a rule with one premise, where a different expression stands for that premise.
 @RequiredArgsConstructor
 final class SingleValue implements IncomingValues {
 

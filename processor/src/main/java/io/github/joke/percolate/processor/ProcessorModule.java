@@ -249,8 +249,8 @@ public final class ProcessorModule {
                 .collect(toUnmodifiableList());
     }
 
-    // The SourceProjection list (design D8), loaded once. Source-facing projectors the driver consults to widen
-    // grounding-by-match's match set; ordered by FQN for deterministic expansion.
+    // The SourceProjection list, loaded once: the other types that a source can be read as, for ResolveCtx.viewsOf.
+    // Ordered by FQN for deterministic results.
     @VisibleForTesting
     @Singleton
     @Provides

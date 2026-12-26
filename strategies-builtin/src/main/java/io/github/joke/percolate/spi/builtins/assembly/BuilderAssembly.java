@@ -195,15 +195,15 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
             final List<String> declared,
             final List<ExecutableElement> matched,
             final ResolveCtx ctx) {
-        final var ports = ports(declared, matched, ctx);
+        final var premises = premises(declared, matched, ctx);
         final var setterNames = matched.stream()
                 .map(setter -> setter.getSimpleName().toString())
                 .collect(toUnmodifiableList());
         return Rule.of(
-                label(targetElement, builderElement, ports),
+                label(targetElement, builderElement, premises),
                 weight(ctx),
                 buildCodegen(targetElement, builderElement, setterNames, declared),
-                ports);
+                premises);
     }
 
     // One member premise per declared child, named after the CHILD (not the setter) and typed from the setter's
@@ -211,15 +211,15 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     // partial. Pairing by position keeps the child name authoritative, so no convention has to invert its own
     // setter naming.
     @VisibleForTesting
-    protected List<Premise> ports(
+    protected List<Premise> premises(
             final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
-                .mapToObj(i -> port(declared.get(i), matched.get(i), ctx))
+                .mapToObj(i -> premise(declared.get(i), matched.get(i), ctx))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    protected Premise port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
+    protected Premise premise(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
         final var parameter = setter.getParameters().get(0);
         return Premise.member(child, ctx.typeUse(parameter.asType(), parameter));
     }
@@ -234,9 +234,9 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
 
     @VisibleForTesting
     protected String label(
-            final TypeElement targetElement, final TypeElement builderElement, final List<Premise> ports) {
-        final var params = ports.stream()
-                .map(port -> Labels.simple(port.getType().getType()))
+            final TypeElement targetElement, final TypeElement builderElement, final List<Premise> premises) {
+        final var params = premises.stream()
+                .map(premise -> Labels.simple(premise.getType().getType()))
                 .collect(joining(", "));
         return labelHead(targetElement, builderElement) + "(" + params + ").build()";
     }

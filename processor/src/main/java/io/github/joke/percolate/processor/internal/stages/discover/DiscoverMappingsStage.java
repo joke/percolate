@@ -16,8 +16,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // decouple-engine-from-strategy-semantics): the processor itself reads no mapping annotation — a reader
 // translates the annotations it owns into DirectiveSinkImpl calls, and this stage assembles what they declared
 // into the per-method MethodDirectives (consumed by ValidateNoDuplicateTargetsStage and
-// io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage) and the per-
-// method-scope GoalSpec the expansion driver reads.
+// io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage and the expansion).
 //
 // What a reader rejects is reported here, verbatim and unconditionally — a malformed declaration is wrong
 // whether or not anything ever demands the path it names, so it cannot ride the candidate-refusal rail.

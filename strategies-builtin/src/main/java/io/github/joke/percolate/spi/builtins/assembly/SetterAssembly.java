@@ -159,27 +159,27 @@ public final class SetterAssembly implements ExpansionStrategy {
             final List<String> declared,
             final List<ExecutableElement> matched,
             final ResolveCtx ctx) {
-        final var ports = ports(declared, matched, ctx);
+        final var premises = premises(declared, matched, ctx);
         final var request = memberRequest(targetType.getType(), targetElement, declared, matched);
         return Rule.of(
                         label(targetElement, declared, matched),
                         weightOf(SETTER, ctx.option(ConstructionPreference.KEY)),
                         codegen(declared, request.getDedupKey()),
-                        ports)
+                        premises)
                 .withMemberRequests(List.of(request));
     }
 
     // One member premise per declared child, named after the CHILD and typed from its setter's parameter. The
     // member premise is what forces the child to be produced: leave it unsatisfied and the plan is partial.
     @VisibleForTesting
-    List<Premise> ports(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
+    List<Premise> premises(final List<String> declared, final List<ExecutableElement> matched, final ResolveCtx ctx) {
         return range(0, declared.size())
-                .mapToObj(i -> port(declared.get(i), matched.get(i), ctx))
+                .mapToObj(i -> premise(declared.get(i), matched.get(i), ctx))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    Premise port(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
+    Premise premise(final String child, final ExecutableElement setter, final ResolveCtx ctx) {
         final var parameter = setter.getParameters().get(0);
         return Premise.member(child, ctx.typeUse(parameter.asType(), parameter));
     }

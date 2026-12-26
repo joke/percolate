@@ -10,12 +10,12 @@ import static java.lang.Boolean.compare;
 import static java.util.Comparator.comparingInt;
 import static lombok.AccessLevel.PRIVATE;
 
-// The selection cost of a plan vertex (design D1): either .INFINITE (unreachable) or a finite,
-// lexicographically-ordered vector (partials, weight, origin): the transitive count of partial Operations
-// (totality), then the summed weight, then the summed origin of the calls (0 for the mapper itself, else the position
-// in uses). The extraction combines costs with ⊕ =.min (OR at a Value) and ⊗ =.plus (AND at an Operation:
-// INFINITE-absorbing componentwise add). A new selection preference is a new component here. No component may be
-// negative: an additional Operation never makes a plan cheaper, and CostSettler relies on it.
+// The selection cost of a goal or a rule: either .INFINITE (unreachable) or a finite, lexicographically-ordered vector
+// (partials, weight, origin): the transitive count of partial rules (totality), then the summed weight, then the summed
+// origin of the calls (0 for the mapper itself, else the position in uses). The settling combines costs with ⊕ = min
+// (OR at a goal) and ⊗ = plus (AND at a rule: INFINITE-absorbing componentwise add). A new selection preference is a
+// new component here. No component may be negative: an additional rule never makes a plan cheaper, and CostSettler
+// relies on it.
 @Getter
 @ToString
 @EqualsAndHashCode
@@ -28,7 +28,7 @@ public final class Cost implements Comparable<Cost> {
     // The unreachable cost: greater than every finite cost, and absorbing under .plus.
     public static final Cost INFINITE = new Cost(true, 0, 0.0, 0);
 
-    // The base-case cost of a supply root or a zero-port Operation.
+    // The base-case cost: of a rule without premises.
     public static final Cost ZERO = new Cost(false, 0, 0.0, 0);
 
     private final boolean infinite;
@@ -44,7 +44,7 @@ public final class Cost implements Comparable<Cost> {
         return !infinite;
     }
 
-    // ⊗ — componentwise add, INFINITE if either operand is (an Operation needs every port reachable).
+    // ⊗ — componentwise add, INFINITE if either operand is (a rule needs every premise reachable).
     public Cost plus(final Cost other) {
         if (infinite || other.infinite) {
             return INFINITE;

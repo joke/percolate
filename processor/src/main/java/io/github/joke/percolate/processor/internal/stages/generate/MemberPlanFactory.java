@@ -22,13 +22,10 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Builds a MemberPlan — the class-wide MemberRequest walk, the dedup-key conflict report, and member naming.
-// Split from MemberPlan by change tighten-testability-conventions (design D2), for the same reason as
-// HoistPlanFactory: the conflict rule (requests sharing a dedup key must agree on (fieldType, initializer),
-// first-seen wins the field) is a decision, and it was unreachable behind a static. It shares
-// HoistPlanFactory's reachability walk rather than owning a second copy.
-// IdentityHashMap for the reachability walk; LinkedHashMap for deterministic class-scope field-emission order —
+// The conflict rule (requests sharing a dedup key must agree on (fieldType, initializer), first-seen wins the field)
+// is a decision, so it is here and not in MemberPlan.
+// LinkedHashMap for deterministic class-scope field-emission order —
 // both single-threaded, no concurrent access.
-@SuppressWarnings("IdentityHashMapUsage")
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 final class MemberPlanFactory {
 
@@ -36,9 +33,9 @@ final class MemberPlanFactory {
 
     private final HelperStyle helperStyle;
 
-    // Builds the member plan for every MemberRequest reachable from any of graph's return roots. Requests sharing a
-    // dedup key must agree on (fieldType, initializer) (design D11 of change decouple-engine-from-strategy-
-    // semantics); a disagreement is reported at the mapper type and the first-seen request wins the field.
+    // Builds the member plan for every MemberRequest of the rules of the method bodies. Requests sharing a dedup key
+    // must agree on (fieldType, initializer); a disagreement is reported at the mapper type and the first-seen request
+    // wins the field.
     @VisibleForTesting
     MemberPlan forMapper(final List<Expr> results, final MapperContext ctx) {
         final var byDedupKey = new LinkedHashMap<String, List<Attribution>>();
@@ -81,14 +78,12 @@ final class MemberPlanFactory {
         }
         final var definitions =
                 distinctRequests.stream().map(this::definitionOf).collect(joining("; "));
-        final var operationLabels = attributions.stream()
-                .map(Attribution::getOperationLabel)
-                .distinct()
-                .collect(joining(", "));
+        final var ruleLabels =
+                attributions.stream().map(Attribution::getRuleLabel).distinct().collect(joining(", "));
         ctx.report(error(
                         none(),
                         "conflicting member definitions for '" + key + "': " + definitions + " (requested by "
-                                + operationLabels + ")")
+                                + ruleLabels + ")")
                 .asPermanent());
     }
 
@@ -123,10 +118,10 @@ final class MemberPlanFactory {
         return toLowerCase(simple.charAt(0)) + simple.substring(1);
     }
 
-    // Pairs a MemberRequest with the label of the Operation that requested it.
+    // Pairs a MemberRequest with the label of the rule that requested it.
     @lombok.Value
     private static class Attribution {
-        String operationLabel;
+        String ruleLabel;
         MemberRequest request;
     }
 }

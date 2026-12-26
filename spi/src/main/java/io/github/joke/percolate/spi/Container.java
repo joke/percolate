@@ -21,8 +21,8 @@ import static io.github.joke.percolate.spi.Widening.weight;
  * ({@link #kindErasure}), its <b>element-sequence intermediate</b> erasure ({@link #intermediateErasure} — JDK
  * containers declare {@code java.util.stream.Stream}; a reactive container declares {@code Flux}), and the optional
  * kind-local operation snippets it supports — {@link #iterate}, {@link #collect}, {@link #wrap}, {@link #unwrap}, and
- * the same-kind scope-owning {@link #mapPresence}. The base is fully <b>target-driven</b>: every operation it emits is
- * keyed on the demanded target alone (no candidate is read), and it names no other container kind.
+ * the same-kind {@link #mapPresence}. Each rule of the base depends on the goal only, and the base names no other
+ * container kind.
  *
  * <p><b>Kind is emergent from which operations are present.</b> A container that supplies {@link #collect} is a
  * sequence (List, Set, array, Flux); one that omits {@code collect} (supplying {@code wrap}/{@code unwrap}/
@@ -31,15 +31,13 @@ import static io.github.joke.percolate.spi.Widening.weight;
  *
  * <p>The per-element transform over the intermediate is <em>not</em> here: it is the generic stream {@code map}/
  * {@code flatMap} strategy ({@code StreamMap}), which composes with these over the declared intermediate. The same-kind
- * {@link #mapPresence} that a wrapper supplies is emitted here as a <b>functor lift</b> ({@code F<B> ← F<A>}, child
- * {@code A → B}) over a type-variable port grounded by the engine. The developer writes no graph or operation logic;
- * register with {@code @AutoService({ExpansionStrategy.class, SourceProjection.class})} like any other strategy.
+ * {@link #mapPresence} that a wrapper supplies is emitted here as a rule with a scoped premise. Register with
+ * {@code @AutoService({ExpansionStrategy.class, SourceProjection.class})} like any other strategy.
  *
- * <p>A container is also the source-facing half of element mapping: it implements {@link SourceProjection} to project
- * a source of <b>its own kind</b> to its intermediate ({@code Cont<X> → Intermediate<X>}), so the engine can ground a
- * generic intermediate-map port against a cross-kind source without naming any kind. Only a container that can be
- * opened (supplies {@link #iterate}) projects; it projects only its own kind, so cross-paradigm bridges are never
- * invented.
+ * <p>A container is also the source-facing half of element mapping: it implements {@link SourceProjection} to give
+ * the intermediate that a source of <b>its own kind</b> can be read as ({@code Cont<X> → Intermediate<X>}). Only a
+ * container that can be opened (supplies {@link #iterate}) does this, and only for its own kind, so cross-paradigm
+ * bridges are never invented.
  */
 public abstract class Container implements ExpansionStrategy, SourceProjection {
 
@@ -103,7 +101,7 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
     }
 
     /**
-     * The nullness {@link #wrap}'s scalar element port declares — {@code NON_NULL} by default, since most kinds'
+     * The nullness that the element premise of {@link #wrap} declares — {@code NON_NULL} by default, since most kinds'
      * wrap ({@code List.of}, {@code Set.of}, {@code Mono.just}, {@code Flux.just}) reject a {@code null} element.
      * Override to {@code NULLABLE} for a kind whose wrap is itself null-safe (e.g. {@code Optional.ofNullable}), so a
      * {@code @Nullable}-declared source binds directly.
@@ -121,23 +119,22 @@ public abstract class Container implements ExpansionStrategy, SourceProjection {
         return Optional.empty();
     }
 
-    /** The same-kind presence-preserving element map ({@code Cont<A> → Cont<B>}, scope-owning); empty otherwise. */
+    /** The same-kind presence-preserving element map ({@code Cont<A> → Cont<B>}, with a lambda); empty otherwise. */
     public Optional<ScopeCodegen> mapPresence() {
         return Optional.empty();
     }
 
-    /**
-     * Target-driven emission (design D1): keyed only on the demanded target. When the target is this kind it offers
-     * {@code collect}/{@code wrap}/{@code map}; when the target is this container's intermediate it offers
-     * {@code iterate} (from its own kind); for any scalar target that accepts null a wrapper offers {@code unwrap}. The driver
-     * sources each port and prunes the unreachable ones — no candidate is read.
-     */
     /** Whether a container of this kind can stand between the source of {@code goal} and its elements. */
     @OverrideOnly
     protected boolean opensFor(final Goal goal, final ResolveCtx ctx) {
         return true;
     }
 
+    /**
+     * The rules depend on the target of the goal. For a target of this kind they are {@code collect}, {@code wrap} and
+     * {@code map}; for the intermediate of this container {@code iterate}; for a target that accepts {@code null} a
+     * wrapper gives {@code unwrap}.
+     */
     @Override
     public final Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var to = goal.target().withNullness(NON_NULL);

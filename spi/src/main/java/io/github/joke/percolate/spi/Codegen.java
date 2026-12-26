@@ -1,11 +1,8 @@
 package io.github.joke.percolate.spi;
 
 /**
- * Marker for the codegen handle attached to an {@code Operation}. A plain operation carries an
- * {@link OperationCodegen} (it renders its expression from its incoming port values); a scope-owning operation — a
- * container element mapping or a presence {@code mapPresence} — carries a {@link ScopeCodegen} that weaves around
- * the rendered child plan. Container kind-local snippets ({@code iterate}/{@code collect}/{@code wrap}/{@code unwrap})
- * are wrapped into {@link OperationCodegen}s by the {@link Container} base. The composer reads the handle off the
- * operation and asks it to render, holding no container syntax itself.
+ * Marker for the code of a {@link Rule}: an {@link OperationCodegen} renders an expression from the values of the
+ * premises, a {@link BodyCodegen} renders the statements of a method body, and a {@link ScopeCodegen} renders a call
+ * with a lambda. The snippets of a container are wrapped into {@link OperationCodegen}s by the {@link Container} base.
  */
 public interface Codegen {}

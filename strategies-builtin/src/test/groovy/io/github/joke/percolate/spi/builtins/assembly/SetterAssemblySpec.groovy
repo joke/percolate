@@ -87,7 +87,7 @@ class SetterAssemblySpec extends Specification {
         !assembled.empty
     }
 
-    def 'emits one n-ary operation with one sub-target port per declared child, typed from its setter'() {
+    def 'emits one n-ary operation with one sub-target premise per declared child, typed from its setter'() {
         ExecutableElement ctor = Mock()
         ExecutableElement setName = Mock()
         ExecutableElement setAge = Mock()
@@ -143,7 +143,7 @@ class SetterAssemblySpec extends Specification {
         }
     }
 
-    def 'a declared subset of the setters still assembles, carrying only the declared ports'() {
+    def 'a declared subset of the setters still assembles, carrying only the declared premises'() {
         ExecutableElement ctor = Mock()
         ExecutableElement setName = Mock()
         VariableElement nameParam = Mock()
@@ -566,7 +566,7 @@ class SetterAssemblySpec extends Specification {
         }
     }
 
-    def 'the codegen renders one call to the requested member, feeding each port by name in declared order'() {
+    def 'the codegen renders one call to the requested member, feeding each premise by name in declared order'() {
         ExecutableElement ctor = Mock()
         ExecutableElement setName = Mock()
         ExecutableElement setAge = Mock()

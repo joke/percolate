@@ -22,10 +22,10 @@ import static io.github.joke.percolate.reactorblocking.Blockings.view;
 // Weighted
 // strictly above any non-blocking alternative; shipped only in the opt-in reactor-blocking module.
 //
-// It is also the matching SourceProjection (Mono<X> → Optional<X>): a total grounding view (projected from
-// blockOptional, never the partial block/single().block) so an Optional<A> presence-map premise grounds its
-// element type A against an in-scope reactive Mono<X> source. The view only widens the grounding-match set; the
-// concrete Optional<X> is still produced by the weighted blockOptional, which takes only the source, above.
+// It is also the matching SourceProjection (Mono<X> → Optional<X>): a total view (from blockOptional, never the partial
+// block/single().block), so a presence mapping of an Optional can use a reactive Mono<X> source. The view only adds a
+// type that the source can be read as; the Optional<X> itself is still made by the weighted blockOptional rule above,
+// which takes only the source.
 @AutoService({ExpansionStrategy.class, SourceProjection.class})
 @NoArgsConstructor
 public final class MonoBlockOptional implements ExpansionStrategy, SourceProjection {

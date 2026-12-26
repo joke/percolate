@@ -10,7 +10,7 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class Weights {
 
-    /** An Operation that does not convert its value. */
+    /** A rule that does not convert its value. */
     public static final int NOOP = 0;
 
     /** One conversion step. */

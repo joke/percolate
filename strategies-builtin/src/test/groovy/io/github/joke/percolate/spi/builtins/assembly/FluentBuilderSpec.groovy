@@ -78,7 +78,7 @@ class FluentBuilderSpec extends Specification {
         specs.empty
     }
 
-    def 'emits one n-ary operation whose sub-target ports are the declared children, in declared order'() {
+    def 'emits one n-ary operation whose sub-target premises are the declared children, in declared order'() {
         ExecutableElement entry = noArgMethod()
         ExecutableElement build = noArgMethod()
         ExecutableElement nameSetter = singleArgMethod()
@@ -711,15 +711,15 @@ class FluentBuilderSpec extends Specification {
         weight == Weights.STEP
     }
 
-    // ---- port typing ------------------------------------------------------------------------------------------
+    // ---- premise typing ------------------------------------------------------------------------------------------
 
-    def 'port is named after the declared child and typed from the setter parameter'() {
+    def 'premise is named after the declared child and typed from the setter parameter'() {
         TypeMirror paramType = Mock()
         VariableElement param = Mock()
         ExecutableElement setter = Mock()
 
         when:
-        def port = fluentBuilder.port('name', setter, ctx)
+        def premise = fluentBuilder.premise('name', setter, ctx)
 
         then:
         1 * setter.parameters >> [param]
@@ -728,12 +728,12 @@ class FluentBuilderSpec extends Specification {
         0 * _
 
         expect:
-        port.type.nullness == Nullability.NULLABLE
-        port.name == 'name'
-        port.kind == Premise.Kind.MEMBER
+        premise.type.nullness == Nullability.NULLABLE
+        premise.name == 'name'
+        premise.kind == Premise.Kind.MEMBER
     }
 
-    def 'ports pairs each declared child with the setter matched for it, by position'() {
+    def 'premises pairs each declared child with the setter matched for it, by position'() {
         ExecutableElement nameSetter = singleArgMethod()
         ExecutableElement ageSetter = singleArgMethod()
         VariableElement nameParam = Mock()
@@ -742,7 +742,7 @@ class FluentBuilderSpec extends Specification {
         TypeMirror ageType = Mock()
 
         when:
-        def ports = fluentBuilder.ports(['name', 'age'], [nameSetter, ageSetter], ctx)
+        def premises = fluentBuilder.premises(['name', 'age'], [nameSetter, ageSetter], ctx)
 
         then:
         1 * nameSetter.parameters >> [nameParam]
@@ -754,10 +754,10 @@ class FluentBuilderSpec extends Specification {
         0 * _
 
         expect:
-        ports*.name == ['name', 'age']
+        premises*.name == ['name', 'age']
     }
 
-    /** An {@link IncomingValues} resolving each port by its slot name, as an assembly operation does. */
+    /** An {@link IncomingValues} resolving each premise by its slot name, as an assembly operation does. */
     private static IncomingValues byName(final Map<String, CodeBlock> slots) {
         [byName: { String slot -> slots[slot] }] as IncomingValues
     }
