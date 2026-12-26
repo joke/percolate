@@ -33,6 +33,9 @@ class BuiltinServiceRegistrationSpec extends Specification {
         // A simple type to a text and from a text
         discovered.contains('io.github.joke.percolate.spi.builtins.text.TextConversion')
 
+        // A number to BigInteger and BigDecimal
+        discovered.contains('io.github.joke.percolate.spi.builtins.number.BigNumberConversion')
+
         // Constants, the default for an absent value, and the null-safe mapping
         discovered.contains('io.github.joke.percolate.spi.builtins.value.ConstantValue')
         discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
