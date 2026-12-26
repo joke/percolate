@@ -2,6 +2,28 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Temporal conversions route through two family hubs
+
+The `percolate-strategies-builtin` module SHALL resolve conversions among the temporal roster by authoring only
+**single-hop spoke conversions to and from two hub types**, letting the expansion engine compose multi-hop
+chains through intermediate goals (as it already does for `int → Long` = widen-then-box). The two
+hubs SHALL be `java.time.Instant` for the **absolute** family (`java.util.Date`, `java.sql.Timestamp`,
+`OffsetDateTime`, `ZonedDateTime`) and `java.time.LocalDateTime` for the **local** family (`LocalDate`).
+Spoke↔hub conversions **within** a family SHALL require no zone. No conversion strategy SHALL enumerate the
+N×N pairs directly.
+
+#### Scenario: An absolute-family pair composes through Instant with no zone
+
+- **WHEN** a mapper method demands `Instant` from a `java.util.Date` source
+- **THEN** the generated code produces the `Instant` via `Date.toInstant()` (the `Date → Instant` spoke)
+- **AND** the result equals the source's instant with no zone applied
+
+#### Scenario: A cross-spoke absolute pair composes through the hub
+
+- **WHEN** a mapper method demands `java.util.Date` from an `OffsetDateTime` source
+- **THEN** the generated code routes `OffsetDateTime → Instant → java.util.Date` (spoke to hub, hub to spoke)
+- **AND** the produced `Date` represents the same instant as the source
+
 ### Requirement: The zone bridge is the only zone-consuming hop
 
 The single `Instant ⇄ LocalDateTime` **zone bridge** SHALL be the only hop between two temporal types that reads a zone; it SHALL

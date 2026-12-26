@@ -90,59 +90,45 @@ A `BodyCodegen` SHALL render against a context that is a **superset of `Incoming
 - **WHEN** an `OperationCodegen` renders
 - **THEN** its only argument is an `IncomingValues`
 
-## REMOVED Requirements
+### Requirement: Each built-in strategy binds to ExpansionStrategy
 
-### Requirement: ExpansionStrategy has two questions and no priority
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A strategy answers for one goal" and "A strategy reads one step of a source path".
+Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the container strategies, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Container` / `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
 
-### Requirement: A strategy can ask for one argument
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: The engine creates the goal for a default. A strategy uses the premise for the same source.
+`DirectAssign` SHALL be target-driven: for any goal, except one for a container that percolate copies (see `container-expansion`), it emits a single identity `Rule` (label `assign`, weight `Weights.NOOP`) whose lone premise is a `source` premise, nullness-transparent to the goal — the engine uses the source as it is if it fits, and else the rule does not apply.
 
-### Requirement: Directive type
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: A goal gives the options of its binding.
+#### Scenario: built-ins register under the unified service type
+- **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
+- **THEN** it carries `@AutoService(ExpansionStrategy.class)`
+- **AND** it implements `ExpansionStrategy` directly or through a base
 
-### Requirement: OperationSpec carries consumed option keys
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A rule states the options that it used".
+#### Scenario: The builder strategies bind like every other built-in
+- **WHEN** the sources of `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, and `SideLocatedBuilder` are inspected
+- **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
 
-### Requirement: OperationSpec may request a deduplicated class member
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A rule can request a member of the generated class".
+#### Scenario: DirectAssign emits a zero-cost identity for the goal
+- **WHEN** `DirectAssign` is asked for a goal with a type that percolate does not copy
+- **THEN** it emits one `Rule` of weight `Weights.NOOP` with a single `source` premise carrying the type and nullness of the target
+- **AND** the rule applies only if the source of the goal fits that premise
 
-### Requirement: OperationSpec result type
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A rule states what it needs".
+#### Scenario: DirectAssign makes no offer for a copied container
+- **WHEN** `DirectAssign` is asked for a goal with a `List`, `Set`, `Collection`, `Map` or an array
+- **THEN** it emits no rule, and the strategy for the copy emits one with a non-null premise
 
-### Requirement: Demand decision context
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A strategy answers for one goal".
+### Requirement: Defaults, null-safe mappings and accessors are strategies
 
-### Requirement: The produce demand shows its one declared source
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: The source is a part of the goal.
+The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer `rules` and read only the goal. An accessor SHALL answer `reads` with one `Read` for one segment of one parent.
 
-### Requirement: TypeProbe and Containers forward to the ResolveCtx seam
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: Use the methods of `ResolveCtx`.
+#### Scenario: The nullness strategies are service-loadable
+- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
+- **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
 
-### Requirement: Two strategy questions, both candidate-free and myopic
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: See "A strategy answers for one goal".
+#### Scenario: A default accepts a produced value
+- **WHEN** the source has not the target type, a rule can give it as `NULLABLE`, and a default is declared
+- **THEN** the default consumes the result of that rule
 
-### Requirement: Port declares an explicit sourcing mode
-**Reason**: The strategy interface has new questions and answers.
-**Migration**: The kind of a premise states it.
-
-### Requirement: BodyCodegen complete-body codegen shape
-**Reason**: It names types of the old engine or the old SPI.
-**Migration**: See "BodyCodegen gives a complete method body".
-
-### Requirement: Source-aware render context for BodyCodegen
-**Reason**: It names types of the old engine or the old SPI.
-**Migration**: See "The render context of a BodyCodegen".
+#### Scenario: An accessor reads one segment
+- **WHEN** the engine reads the `street` segment of `address.street`
+- **THEN** an accessor strategy gives one `Read` of `getStreet()` from the type of `address`
 
 ## MODIFIED Requirements
 
@@ -192,30 +178,6 @@ The `percolate-spi` module SHALL provide the abstract `Container` base for decla
 #### Scenario: A conversion or accessor is authored on its archetype base
 - **WHEN** a developer declares a unary conversion or a source accessor
 - **THEN** it extends `Conversion` (supplying the input-typed conversion steps) or `Accessor` (supplying the member match for the segment), and the base wires the rule or the read — the author reads no candidates
-
-### Requirement: Built-in strategies bind to ExpansionStrategy
-
-Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the container strategies, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Container` / `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
-
-`DirectAssign` SHALL be target-driven: for any goal, except one for a container that percolate copies (see `container-expansion`), it emits a single identity `Rule` (label `assign`, weight `Weights.NOOP`) whose lone premise is a `source` premise, nullness-transparent to the goal — the engine uses the source as it is if it fits, and else the rule does not apply.
-
-#### Scenario: built-ins register under the unified service type
-- **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
-- **THEN** it carries `@AutoService(ExpansionStrategy.class)`
-- **AND** it implements `ExpansionStrategy` directly or through a base
-
-#### Scenario: The builder strategies bind like every other built-in
-- **WHEN** the sources of `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, and `SideLocatedBuilder` are inspected
-- **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
-
-#### Scenario: DirectAssign emits a zero-cost reuse-only identity for the demand
-- **WHEN** `DirectAssign.expand` processes a demand for a type that percolate does not copy
-- **THEN** it emits one `Rule` of weight `Weights.NOOP` with a single `source` premise carrying the type and nullness of the target
-- **AND** the rule applies only if the source of the goal fits that premise
-
-#### Scenario: DirectAssign makes no offer for a copied container
-- **WHEN** `DirectAssign.expand` processes a demand for a `List`, `Set`, `Collection`, `Map` or an array
-- **THEN** it emits no rule, and the strategy for the copy emits one with a non-null premise
 
 ### Requirement: ResolveCtx is the narrow type-query seam
 
@@ -335,22 +297,6 @@ The percolate-spi module SHALL expose a constant `CONTAINER` (a positive `int`) 
 - **WHEN** `Weights.CONTAINER` is read
 - **THEN** the value is `2000`
 
-### Requirement: Nullness handling and source accessors are strategies
-
-The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer a produce demand and read only that demand. An accessor SHALL answer a descend demand with one unary Operation for one segment, and SHALL NOT demand a shallower segment again.
-
-#### Scenario: The nullness strategies are service-loadable
-- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
-- **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
-
-#### Scenario: A default accepts a produced value
-- **WHEN** no in-scope source has the demanded type, an operation can produce it as `NULLABLE`, and a default is declared
-- **THEN** the default consumes the result of that operation
-
-#### Scenario: An accessor descends from an already-landed parent
-- **WHEN** the engine reads the `street` segment of
-- **THEN** an accessor strategy emits the `getStreet()` Operation from the landed `address` parent, and demands no parent segment again
-
 ### Requirement: Source-facing SourceProjection SPI
 
 The `percolate-spi` module SHALL ship a second author interface, `io.github.joke.percolate.spi.SourceProjection`, discovered the same way as `ExpansionStrategy` (`ServiceLoader`). A `SourceProjection` answers "what other types may this source be viewed as?". `ResolveCtx.viewsOf(source)` SHALL give the source and each projected type, and a strategy that maps elements SHALL read it. A projection SHALL return an empty stream for a source it does not recognise. The engine SHALL name no container kind.
@@ -374,3 +320,65 @@ The SPI SHALL have one immutable value for the use of a type. It SHALL contain t
 #### Scenario: Two equal types
 - **WHEN** two values have the same type and the same nullness in each part, but one has an annotation and the other one only the mark of its class
 - **THEN** the two values are equal
+
+## REMOVED Requirements
+
+### Requirement: ExpansionStrategy has two questions and no priority
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A strategy answers for one goal" and "A strategy reads one step of a source path".
+
+### Requirement: A strategy can ask for one argument
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: The engine creates the goal for a default. A strategy uses the premise for the same source.
+
+### Requirement: Directive type
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: A goal gives the options of its binding.
+
+### Requirement: OperationSpec carries consumed option keys
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A rule states the options that it used".
+
+### Requirement: OperationSpec may request a deduplicated class member
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A rule can request a member of the generated class".
+
+### Requirement: OperationSpec result type
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A rule states what it needs".
+
+### Requirement: Demand decision context
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A strategy answers for one goal".
+
+### Requirement: The produce demand shows its one declared source
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: The source is a part of the goal.
+
+### Requirement: TypeProbe and Containers forward to the ResolveCtx seam
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: Use the methods of `ResolveCtx`.
+
+### Requirement: Two strategy questions, both candidate-free and myopic
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: See "A strategy answers for one goal".
+
+### Requirement: Port declares an explicit sourcing mode
+**Reason**: The strategy interface has new questions and answers.
+**Migration**: The kind of a premise states it.
+
+### Requirement: BodyCodegen complete-body codegen shape
+**Reason**: It names types of the old engine or the old SPI.
+**Migration**: See "BodyCodegen gives a complete method body".
+
+### Requirement: Source-aware render context for BodyCodegen
+**Reason**: It names types of the old engine or the old SPI.
+**Migration**: See "The render context of a BodyCodegen".
+
+### Requirement: Built-in strategies bind to ExpansionStrategy
+**Reason**: Replaced by "Each built-in strategy binds to ExpansionStrategy", which states the behaviour in the terms of goals and rules.
+**Migration**: None for users.
+
+### Requirement: Nullness handling and source accessors are strategies
+**Reason**: Replaced by "Defaults, null-safe mappings and accessors are strategies", which states the behaviour in the terms of goals and rules.
+**Migration**: None for users.
