@@ -232,29 +232,27 @@ the compiler warns that no processor recognises it.
 
 === Changes for strategy authors
 
-* `ExpansionStrategy.priority()` no longer exists. Remove the method, and state a preference with the weight of the
-  `OperationSpec`. The order of the strategies has no effect on the generated code.
-* The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number.
-* A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Port`, `OperationSpec`,
-  `ChildScopeSpec`, `PortType`, `Container` and `SourceProjection` use it. `ProduceDemand.target()` replaces
-  `targetType()` and `targetNullness()`, and `DescendDemand.parent()` replaces `parentType()` and `parentNullness()`.
-* `ResolveCtx.typeUse(type, declaration)` replaces `nullnessOf`. `target().argument(0).getNullness()` replaces
-  `elementNullness`.
-* `ProduceDemand.source()` gives the type use of the one source of the demand. It replaces `DeclaredSource`.
-* `ProduceDemand.bindingName()` is now `declaredTarget()`. It gives the words for the target in the text of a refusal.
+The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
+written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the
+demand-based SPI] shows each type that changes, with examples. In addition:
+
+* `ExpansionStrategy.priority()` no longer exists. State a preference with the weight of the `Rule`. The order of the
+  strategies has no effect on the generated code.
+* The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number. A
+  weight is never negative.
+* If your strategy gives a second rule with the same number of steps, add `Weights.TIE_BREAK` to the worse one. Two
+  equal routes are a compile error for the user of your strategy.
+* A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Goal`, `Premise`, `Read`,
+  `Container` and `SourceProjection` use it. `target().argument(0)` is the element of a container, also of an array.
+  `ResolveCtx.arrayComponent` and `ResolveCtx.isTypeVariable` no longer exist.
+* `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
-* `ResolveCtx.fits(source, needed)` answers if a source can feed a port, and `isAssignable(result, needed)` answers it for
-  a result. Both compare the type arguments with their nullness. `ResolveCtx.asSuper` reads a subtype as its supertype.
-  The utility class `Widening` gives the additional weight for a source of a subtype.
-* `ResolveCtx.arrayComponent` no longer exists. Use `target().argument(0)`, also for an array.
-* `ProduceDemand.isElement()` answers if the demand is for an element of a container.
-* `Container.collect(target, ctx)` gets the demanded container. `Container.produceMyKind` gets the demand as its first
-  parameter.
-* `ChildScopeSpec.lifted(template, elementOut)` takes the nullness of the source element from the match.
-* If the content of your container is never `null`, declare its type with a service `NonNullContent`.
-* `Container.unwrap()` gives a `UnarySnippet`. It must give `null` for an empty container and must not throw.
-  `UnwrapSnippet` no longer exists.
+* `ResolveCtx.fits(source, needed)` answers if a source can be used for a premise, and `isAssignable(result, needed)`
+  answers it for a result. Both compare the type arguments with their nullness. `ResolveCtx.asSuper` reads a subtype as
+  its supertype. The utility class `Widening` gives the additional weight for a source of a subtype.
+* `goal.isElement()` answers if the goal is for an element of a container.
+* `BodyRenderContext.portType` and `BodyRenderContext.resolveCtx` no longer exist. A strategy writes the concrete types
+  into its code when it makes the rule.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
-* If your strategy offers a second route with the same number of steps, add `Weights.TIE_BREAK` to the worse one.
-  Two equal routes are a compile error for the user of your strategy.
+* If the content of your container is never `null`, declare its type with a service `NonNullContent`.

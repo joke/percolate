@@ -52,14 +52,13 @@ Prefer a `protected` instance method (with `@VisibleForTesting` when no producti
 ArchUnit Rule C). `static` is correct only for:
 
 - a **public** static on the published `spi` surface, which third-party strategy authors already call:
-  the factories on `Port`, `PortType`, `OperationSpec`, `Offer`, `Nullability`, `DirectiveInput`,
-  `ChildScopeSpec`, plus all of `LiteralCoercion` and `Subjects`. Converting these breaks the API.
+  the factories on `Rule`, `Premise`, `Refusal`, `TypeUse`, `MemberRequest`, `DirectiveInput`,
+  plus all of `LiteralCoercion`, `Widening` and `Subjects`. Converting these breaks the API.
 - a Dagger `@Provides` method
 - vendored third-party sources under `lib/`
 - a genuine static context — a `main` entry point, a static initializer helper
 - a method that reads or writes a `static` field of its own class
-- a **named constructor** — the body is one `new` of the declaring type (`Diagnostic.error`, `Cost.finite`,
-  `Dep.port`, `AccessPath.of`). Nothing to intercept: a double could only return what the constructor
+- a **named constructor** — the body is one `new` of the declaring type (`Diagnostic.error`, `Cost.finite`). Nothing to intercept: a double could only return what the constructor
   already returns. A factory that carries real logic in helpers is a different thing — decompose it into
   an injectable factory collaborator, even though Rule D cannot tell the two apart and won't flag it
 - a **stateless all-static utility holder**: a `final` class, private constructor, no instance state,
