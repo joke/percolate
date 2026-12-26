@@ -7,7 +7,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 1.1 Add `@MapSubtype` and its container `@MapSubtypeList` with Javadoc. Verify that a method with two of them compiles.
 - [x] 1.2 Add `DirectiveSink.branch`, and carry the branches through `DirectiveSinkImpl`, `MethodDirectives`, `BindingTree` and `Binding` to `Goal.branches()` (design D2). Verify with unit specs that a branch is no option, also with a named method.
 - [x] 1.3 Add the reader of `@MapSubtype`. Verify with a spec that both class names arrive, also for a nested class, and that the service is registered.
-- [ ] 1.4 Include the branches in the comparison of inherited declarations and in the check for unused declarations. Verify with compile tests for two supertypes with different branches, and for a branch that no strategy uses.
+- [x] 1.4 Include the branches in the comparison of inherited declarations and in the check for unused declarations. Verify with compile tests for two supertypes with different branches, and for a branch that no strategy uses.
 
 ## 2. The rule and its goals
 

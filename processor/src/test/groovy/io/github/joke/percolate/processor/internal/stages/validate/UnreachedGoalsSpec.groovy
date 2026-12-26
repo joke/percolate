@@ -75,4 +75,43 @@ class UnreachedGoalsSpec extends Specification {
         goals.closest(lonely, spot).goal.is(lonely)
         goals.next(new UnreachedGoals.Miss(lonely, spot)).empty
     }
+
+    def 'without a selection on the way, the reasons start at the root'() {
+        expect:
+        goals.starts(root, spot) == [new UnreachedGoals.Miss(root, spot)]
+        !goals.isSelection(root)
+        !goals.isSelection(node(number: 6))
+    }
+
+    def 'below a selection, the reasons start at each body without a plan'() {
+        def outer = node(number: 7)
+        def selection = node(number: 8)
+        def dog = node(number: 9)
+        def cat = node(number: 10)
+        land(outer, rule('around', 1, Premise.from(type('A'))), [selection])
+        land(selection,
+                rule('select', 1, Premise.branch(type('Dog'), type('A')), Premise.branch(type('Cat'), type('A')),
+                        Premise.from(type('A'))),
+                [dog, cat, reached])
+
+        when:
+        def starts = goals.starts(outer, spot)
+
+        then:
+        0 * _
+
+        expect:
+        goals.isSelection(selection)
+        starts*.goal == [dog, cat]
+    }
+
+    def 'a cycle of goals without a selection ends at the root'() {
+        def a = node(number: 11)
+        def b = node(number: 12)
+        land(a, rule('there', 1, Premise.from(type('A'))), [b])
+        land(b, rule('back', 1, Premise.from(type('A'))), [a])
+
+        expect:
+        goals.starts(a, spot)*.goal == [a]
+    }
 }

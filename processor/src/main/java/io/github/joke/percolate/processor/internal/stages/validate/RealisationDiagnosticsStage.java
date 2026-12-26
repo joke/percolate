@@ -93,11 +93,13 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     void explain(final MapperContext ctx, final MethodPlan plan) {
         final var root = Spot.root(plan.signature());
-        final var miss = unreachedGoals.closest(plan.getRoot(), root);
         nullResult(plan.getRoot(), root)
                 .ifPresentOrElse(
                         found -> report(ctx, plan, placeOf(ctx, plan, found.getValue()), found.getKey()),
-                        () -> explain(ctx, plan, root, miss));
+                        () -> unreachedGoals
+                                .starts(plan.getRoot(), root)
+                                .forEach(top ->
+                                        explain(ctx, plan, top, unreachedGoals.closest(top.getGoal(), top.getSpot()))));
     }
 
     // A named method can return null where no null can stand. The reasons of the other goals would name its source.
@@ -124,9 +126,13 @@ public final class RealisationDiagnosticsStage implements Stage {
     }
 
     @VisibleForTesting
-    void explain(final MapperContext ctx, final MethodPlan plan, final Spot root, final UnreachedGoals.Miss miss) {
-        final var reasons = reasons(plan.getRoot(), root, miss);
-        final var named = named(ctx, plan.getRoot(), root, miss.getSpot());
+    void explain(
+            final MapperContext ctx,
+            final MethodPlan plan,
+            final UnreachedGoals.Miss top,
+            final UnreachedGoals.Miss miss) {
+        final var reasons = reasons(top.getGoal(), top.getSpot(), miss);
+        final var named = named(ctx, top.getGoal(), top.getSpot(), miss.getSpot());
         if (reasons.isEmpty()) {
             final var text = miss.getGoal()
                     .getGoal()
