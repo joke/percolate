@@ -61,6 +61,7 @@ class Graphs {
                 .chain((values.chain ?: GoalKey.Chain.NO_STEP) as GoalKey.Chain)
                 .caller(Optional.ofNullable(values.caller))
                 .ceiling((values.ceiling ?: 1) as int)
+                .defaulted((values.defaulted ?: false) as boolean)
                 .build()
     }
 

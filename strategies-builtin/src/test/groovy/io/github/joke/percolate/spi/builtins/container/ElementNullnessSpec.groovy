@@ -89,7 +89,7 @@ class ElementNullnessSpec extends Specification {
         source                               | target                         | members  | code
         'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [CONV]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())'
         'List<@Nullable String>'             | 'List<Integer>'                | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
-        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())'
+        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
         'List<@Nullable Person>'             | 'List<@Nullable View>'         | [VIEW]   | 's.stream().map(person -> Optional.ofNullable(person).map(person_ -> this.view(person_)).orElse(null)).collect(Collectors.toList())'
         'List<String>'                       | 'List<@Nullable String>'       | []       | 's.stream().collect(Collectors.toList())'
         'List<String>'                       | 'Set<@Nullable String>'        | []       | 's.stream().collect(Collectors.toSet())'

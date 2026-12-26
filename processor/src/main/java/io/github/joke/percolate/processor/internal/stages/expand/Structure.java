@@ -21,6 +21,7 @@ import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Rule.Kind.USE;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
+import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The types of source and target decide the structure of a mapping (design D1 of change structure-by-type). Of the
@@ -28,7 +29,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // case. Cost only selects between the offers that are left. The cases, for a source without declared members:
 //
 //   1 the same type            use or copy it
-//   2 a method for this pair   call it
+//   2 a method for this pair   call it; for a @Nullable target the result can also be non-null
 //   3 the source can be absent map the present value
 //   4 a supertype              use or copy it
 //   5 a method fits as in Java call the most specific one
@@ -100,25 +101,43 @@ class Structure {
     @VisibleForTesting
     List<Offer> converted(
             final GoalKey goal, final TypeUse source, final List<Offer> all, final Consumer<Refusal> refuse) {
-        return same(source, goal.target(), all).orElseGet(() -> different(goal, source, all, refuse));
+        return source.equals(goal.target()) ? same(all) : different(goal, source, all, refuse);
     }
 
-    // A value of the same type that can be absent can also need its own method.
+    // No method is called for equal types. A value that can be absent and has no use or copy of its own is copied
+    // when it is present.
     @VisibleForTesting
-    Optional<List<Offer>> same(final TypeUse source, final TypeUse target, final List<Offer> all) {
-        if (!source.equals(target)) {
-            return Optional.empty();
-        }
+    List<Offer> same(final List<Offer> all) {
         final var same = offers.of(all, USE, COPY);
-        return Optional.of(same).filter(found -> !found.isEmpty() || !shapes.canBeAbsent(source));
+        return same.isEmpty() ? offers.of(all, PRESENT) : same;
     }
 
     // Case 2: a method for exactly this pair.
     @VisibleForTesting
     List<Offer> different(
             final GoalKey goal, final TypeUse source, final List<Offer> all, final Consumer<Refusal> refuse) {
-        final var exact = fit.exact(source, goal.target(), offers.of(all, CALL));
+        final var exact = exact(goal, source, offers.of(all, CALL));
         return exact.isEmpty() ? later(goal, source, all, refuse) : exact;
+    }
+
+    // A target that can be null is also this pair with a result that is never null. Such a method is second to one
+    // with the exact result.
+    @VisibleForTesting
+    List<Offer> exact(final GoalKey goal, final TypeUse source, final List<Offer> calls) {
+        final var exact = fit.exact(source, goal.target(), calls);
+        return exact.isEmpty() && takesNonNullResult(goal, source)
+                ? fit.exact(source, goal.target().withNullness(NON_NULL), calls)
+                : exact;
+    }
+
+    // A method for equal types never replaces the use or the copy. An absent value that a default replaces is given to
+    // no method with a non-null result, because the default would then have no effect.
+    @VisibleForTesting
+    boolean takesNonNullResult(final GoalKey goal, final TypeUse source) {
+        final var target = goal.target();
+        return target.isNullable()
+                && !source.equals(target.withNullness(NON_NULL))
+                && !(goal.isDefaulted() && shapes.canBeAbsent(source));
     }
 
     // Cases 3 and 4: an absent source, and a supertype.

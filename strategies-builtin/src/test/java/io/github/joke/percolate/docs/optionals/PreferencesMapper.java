@@ -17,7 +17,8 @@ public interface PreferencesMapper {
     String unwrapHandle(Optional<String> handle);
 
     // unwrap into a nullable target: an empty Optional gives null — Optional.orElse(null).
+    // Not Optional<String>: percolate would call unwrapHandle for that pair, with its default.
     @Nullable
-    String unwrapNickname(Optional<String> nickname);
+    Integer unwrapAge(Optional<Integer> age);
 }
 // end::mapper[]

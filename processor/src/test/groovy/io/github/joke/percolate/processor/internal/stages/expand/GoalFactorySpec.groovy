@@ -297,6 +297,25 @@ class GoalFactorySpec extends Specification {
         'NAMED'   | Premise.named('n', type('T'), 'k')    | { f, g -> Optional.empty() }
     }
 
+    def 'the value of the argument of a default is marked, and the value of another member is not: #name'() {
+        def member = key(target: type('T'))
+
+        expect:
+        factory.fed(member, name).defaulted == defaulted
+
+        where:
+        name         | defaulted
+        '<argument>' | true
+        'name'       | false
+    }
+
+    def 'an element of a defaulted value feeds no default itself'() {
+        def goal = key(source: type('List', type('A')), defaulted: true, inputs: parameters)
+
+        expect:
+        !factory.element(goal, type('A'), type('C')).defaulted
+    }
+
     def 'the parameter of a called method raises the ceiling'() {
         def deep = type('List', type('List', type('A')))
         def called = rule('m', 1).calling(call(method('m', null)))

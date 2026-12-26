@@ -159,6 +159,71 @@ class StructureSpec extends Specification {
         'two plain values'             | type('A')               | type('C')                   | [offer(Rule.Kind.CONVERT), offer(Rule.Kind.WRAP)]                    | ['CONVERT']
     }
 
+    def 'no method is called for equal types: #offered gives #expected'() {
+        def offers = offered.collect { offer(it) }
+
+        when:
+        def selected = structure.same(offers)
+
+        then:
+        0 * _
+
+        expect:
+        labels(selected) == expected
+
+        where:
+        offered                                    | expected
+        [Rule.Kind.CALL, Rule.Kind.USE]            | ['USE']
+        [Rule.Kind.PRESENT, Rule.Kind.COPY]        | ['COPY']
+        [Rule.Kind.CALL, Rule.Kind.PRESENT]        | ['PRESENT']
+        [Rule.Kind.CALL, Rule.Kind.WRAP]           | []
+    }
+
+    def 'a method with the exact result wins over one with a result that is never null: #results'() {
+        def goal = key(source: nullable('A'), target: nullable('C'))
+        def calls = results.collect { method(nullable('A'), it) }
+
+        when:
+        def selected = structure.exact(goal, nullable('A'), calls)
+
+        then:
+        _ * callRules.argument { it instanceof Rule } >> { Rule rule -> Optional.of(rule.premises[0].type) }
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
+        0 * _
+
+        expect:
+        selected*.rule*.result*.get() == expected
+
+        where:
+        results                       | expected
+        [type('C'), nullable('C')]    | [nullable('C')]
+        [type('C')]                   | [type('C')]
+        [type('D')]                   | []
+    }
+
+    def 'a result that is never null fits a target only if the target can be null: #target from #source'() {
+        def goal = key(source: source, target: target, defaulted: defaulted)
+
+        when:
+        def takes = structure.takesNonNullResult(goal, source)
+
+        then:
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
+        0 * _
+
+        expect:
+        takes == expected
+
+        where:
+        source        | target        | defaulted | expected
+        type('A')     | nullable('C') | false     | true
+        nullable('A') | nullable('C') | false     | true
+        nullable('A') | type('C')     | false     | false
+        type('A')     | nullable('A') | false     | false
+        type('A')     | nullable('C') | true      | true
+        nullable('A') | nullable('C') | true      | false
+    }
+
     def 'a case that applies and has no solution has no solution at all: #cases'() {
         def goal = key(source: source, target: target)
 

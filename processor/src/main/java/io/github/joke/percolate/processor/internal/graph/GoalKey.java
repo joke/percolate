@@ -47,6 +47,9 @@ public class GoalKey implements Goal {
     // never ends then.
     Optional<ResolvedMethod> caller;
 
+    // Whether the value feeds a default. An absent value then takes the default.
+    boolean defaulted;
+
     // The depth of the deepest type that a declaration on the way to this goal names (design D4 of change
     // conversion-goals). It limits the types of the premises. It is a part of the key, so that an error does not depend
     // on the goal that is asked first.
