@@ -42,10 +42,12 @@ class NonNullContentSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.startsWith("'conv(…)' cannot produce an element of the return value") }
+        compilation.errors()*.getMessage(null).any { it.startsWith("'conv(…)' cannot produce ${place}") }
 
         where:
-        kind << ['Mono', 'Flux']
+        kind   | place
+        'Mono' | 'the return value'
+        'Flux' | 'an element of the return value'
     }
 
     private static Compilation compile(final String... members) {

@@ -41,15 +41,16 @@ class ReactorBlockingDocExampleSpec extends Specification {
             'package examples.reactorblocking;',
             'import io.github.joke.percolate.Map;',
             'import io.github.joke.percolate.Mapper;',
+            'import java.util.Optional;',
             'import reactor.core.publisher.Mono;',
             '@Mapper',
             'public interface PersonMapper {',
-            '    PersonDAO map(Mono<PersonDTO> source);',
+            '    Optional<PersonDAO> map(Mono<PersonDTO> source);',
             '    @Map(target = "name", source = "dto.name")',
             '    PersonDAO toDao(PersonDTO dto);',
             '}')
 
-    def 'a Mono<DTO> source reduces to a scalar DAO target via block-then-map'() {
+    def 'a Mono<DTO> source gives an Optional<DAO> by block-then-map'() {
         when:
         Compilation compilation = PercolateCompiler.compileWith(['-Apercolate.docTags=true'], DTO, DAO, MAPPER)
 
@@ -61,7 +62,7 @@ class ReactorBlockingDocExampleSpec extends Specification {
         def generated = compilation.generatedSourceFile('examples.reactorblocking.PersonMapperImpl')
         generated.present
         def content = generated.get().getCharContent(true).toString()
-        content.contains('.block()')
+        content.contains('.blockOptional()')
 
         and:
         materialise('PersonMapperImpl.java', content)

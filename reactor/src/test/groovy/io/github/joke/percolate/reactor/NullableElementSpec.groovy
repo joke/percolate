@@ -30,9 +30,9 @@ class NullableElementSpec extends Specification {
         }
     }
 
-    def 'a #source source that is absent gives an empty #target, and the conversion is not called'() {
+    def 'a #source source that is absent gives an empty Mono, and the conversion is not called'() {
         when:
-        Compilation compilation = compile(CONV, "${target}<Integer> map(${source} source);")
+        Compilation compilation = compile(CONV, "Mono<Integer> map(${source} source);")
 
         then:
         0 * _
@@ -42,10 +42,29 @@ class NullableElementSpec extends Specification {
         generated(compilation).contains("return ${expected};")
 
         where:
-        source             | target | expected
-        'Optional<String>' | 'Mono' | 'Mono.justOrEmpty(source.map(string -> this.conv(string)))'
-        '@Nullable String' | 'Mono' | "Mono.justOrEmpty(${NULL_SAFE})"
-        '@Nullable String' | 'Flux' | "Mono.justOrEmpty(${NULL_SAFE}).flux()"
+        source             | expected
+        'Optional<String>' | 'Mono.justOrEmpty(source.map(string -> this.conv(string)))'
+        '@Nullable String' | 'Mono.justOrEmpty(source).map(string -> this.conv(string))'
+    }
+
+    def 'a source that can be absent is refused for a Flux: #method'() {
+        when:
+        Compilation compilation = compile(conv, method)
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().any {
+            it.getMessage(null).startsWith('the source of the return value in map(') &&
+                    it.getMessage(null).contains('can be null')
+        }
+
+        where:
+        conv                                                     | method
+        CONV                                                     | 'Flux<Integer> map(@Nullable String source);'
+        ''                                                       | 'Flux<String> map(@Nullable String source);'
+        'default Integer conv(@Nullable String t) { return 1; }' | 'Flux<Integer> map(@Nullable String source);'
     }
 
     def 'one value of type #source becomes a #target directly'() {
@@ -64,22 +83,7 @@ class NullableElementSpec extends Specification {
         'String'                     | 'Mono<String>'           | 'Mono.just(source)'
         'String'                     | 'Flux<String>'           | 'Flux.just(source)'
         '@Nullable String'           | 'Mono<String>'           | 'Mono.justOrEmpty(source)'
-        '@Nullable String'           | 'Flux<String>'           | 'Mono.justOrEmpty(source).flux()'
         '@Nullable Optional<String>' | 'Mono<Optional<String>>' | 'Mono.justOrEmpty(Optional.ofNullable(source))'
-    }
-
-    def 'a method that accepts null wins over an empty Flux'() {
-        when:
-        Compilation compilation = compile(
-                'default Integer conv(@Nullable String text) { return 1; }',
-                'Flux<Integer> map(@Nullable String source);')
-
-        then:
-        0 * _
-
-        expect:
-        compilation.errors().empty
-        generated(compilation).contains('return Flux.just(this.conv(source));')
     }
 
     def 'an empty Optional does not disappear from a Flux: #method'() {
@@ -125,14 +129,14 @@ class NullableElementSpec extends Specification {
         expect:
         compilation.errors().any {
             it.getMessage(null).startsWith('the elements of the return value in map(')
-                    && it.getMessage(null).contains('a Flux cannot contain null')
+                    && it.getMessage(null).contains('cannot contain null')
         }
 
         where:
         source << ['Flux<String>', 'List<String>']
     }
 
-    def 'an element conversion that gives a Mono still feeds a Flux'() {
+    def 'an element conversion that gives a Mono does not feed a Flux, because the elements are not flattened'() {
         when:
         Compilation compilation = compile(
                 'default Mono<Integer> conv(String text) { return Mono.just(1); }',
@@ -142,8 +146,9 @@ class NullableElementSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors().empty
-        generated(compilation).contains('source.flatMap(string -> this.conv(string).flux())')
+        compilation.errors().any {
+            it.getMessage(null).startsWith('no conversion from reactor.core.publisher.Flux<java.lang.String>')
+        }
     }
 
     private static Compilation compile(final String... members) {

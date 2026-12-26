@@ -1,6 +1,7 @@
 package io.github.joke.percolate.reactor;
 
 import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.NonNullContent;
@@ -12,7 +13,6 @@ import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
-import reactor.core.publisher.Flux;
 
 // The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks, and it takes the
 // elements of a Stream. A Flux cannot contain null.
@@ -21,6 +21,9 @@ import reactor.core.publisher.Flux;
 public final class FluxContainer implements Sequence, NonNullContent {
 
     static final String FLUX = "reactor.core.publisher.Flux";
+
+    // By name, so that the processor path needs no reactor-core.
+    private static final ClassName TYPE = ClassName.get("reactor.core.publisher", "Flux");
     static final String STREAM = "java.util.stream.Stream";
 
     // tag::content[]
@@ -49,14 +52,14 @@ public final class FluxContainer implements Sequence, NonNullContent {
     public Optional<CodeBlock> close(
             final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
         if (STREAM.equals(intermediate)) {
-            return Optional.of(CodeBlock.of("$T.fromStream($L)", Flux.class, elements));
+            return Optional.of(CodeBlock.of("$T.fromStream($L)", TYPE, elements));
         }
         return Optional.of(elements).filter(code -> FLUX.equals(intermediate));
     }
 
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.just($L)", Flux.class, value);
+        return CodeBlock.of("$T.just($L)", TYPE, value);
     }
 
     @Override

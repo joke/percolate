@@ -44,17 +44,17 @@ class ReactorContainerEndToEndSpec extends Specification {
         !body.contains('.block(')
     }
 
-    def 'Mono<DTO> field to Flux<DAO> field crosses to the shared Flux intermediate via mono.flux()'() {
+    def 'Mono<DTO> field to Flux<DAO> field is refused, because an empty sequence does not stand for an absent value'() {
         when:
-        def body = body(compileFieldMapper('Mono<PersonDTO>', 'Flux<PersonDAO>'))
+        def compilation = compileFieldMapper('Mono<PersonDTO>', 'Flux<PersonDAO>')
 
         then:
         0 * _
 
-        expect: 'the Mono is opened to a Flux, then mapped — non-blocking'
-        body.contains('.flux()')
-        body.contains('.map(')
-        !body.contains('.block(')
+        expect:
+        compilation.errors().any {
+            it.getMessage(null).contains('Make the target @Nullable') && it.getMessage(null).contains('add a method such as')
+        }
     }
 
     def 'Optional<DTO> field to Mono<DAO> field bridges via Mono.justOrEmpty'() {
@@ -93,18 +93,17 @@ class ReactorContainerEndToEndSpec extends Specification {
         !body.contains('.block(')
     }
 
-    def 'Flux<DTO> field to Mono<DAO> field reduces via single() and never next/last'() {
+    def 'Flux<DTO> field to Mono<DAO> field is refused, because a sequence never becomes one value'() {
         when:
-        def body = body(compileFieldMapper('Flux<PersonDTO>', 'Mono<PersonDAO>'))
+        def compilation = compileFieldMapper('Flux<PersonDTO>', 'Mono<PersonDAO>')
 
         then:
         0 * _
 
         expect:
-        body.contains('.single()')
-        !body.contains('.next(')
-        !body.contains('.last(')
-        !body.contains('.block(')
+        compilation.errors().any {
+            it.getMessage(null).contains('a sequence never becomes one value') && it.getMessage(null).contains('Add a method such as')
+        }
     }
 
     def 'Mono<DTO> field to Mono<Optional<DAO>> field uses singleOptional'() {

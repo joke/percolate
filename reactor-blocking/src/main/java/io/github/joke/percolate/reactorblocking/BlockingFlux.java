@@ -38,6 +38,7 @@ public final class BlockingFlux implements ExpansionStrategy {
                 .filter(view -> ctx.isType(view.getType().getType(), FLUX))
                 .stream()
                 .flatMap(flux -> ctx.containerOf(target).filter(ContainerView::isSequence).stream()
+                        .filter(sequence -> !ctx.isType(sequence.getType().getType(), FLUX))
                         .filter(sequence -> isClosable(sequence, ctx))
                         .map(sequence -> ruleFor(flux, sequence, ctx)));
     }

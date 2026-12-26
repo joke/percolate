@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.builtins.container.OptionalContainer;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -55,20 +56,46 @@ public final class PresentValue implements ExpansionStrategy {
         if (target.isNullable()) {
             return Optional.of(rule(source, value, target, nullableToNullable(value, target, ctx)));
         }
-        return to.map(presence -> {
-            final var type = (Presence) presence.getContainer();
-            final var isContainer =
-                    ctx.containerOf(value).filter(ContainerView::isPresence).isPresent();
-            final var content = isContainer ? target : presence.element();
-            final var same = !isContainer && ctx.isSameType(value.getType(), content.getType());
-            return rule(source, value, content, (operand, variable, body) -> {
-                final var wrapped = type.ofNullable(operand);
-                if (same && isPassedOn(body, variable)) {
-                    return wrapped;
-                }
-                return isContainer ? type.flatMap(wrapped, variable, body) : type.map(wrapped, variable, body);
-            });
+        return to.map(presence -> intoNullable(source, value, target, presence, ctx));
+    }
+
+    // A nullable value into a presence type. A value that is a presence type itself is flattened, unless the elements
+    // of
+    // the target are presence types too.
+    @VisibleForTesting
+    Rule intoNullable(
+            final TypeUse source,
+            final TypeUse value,
+            final TypeUse target,
+            final ContainerView to,
+            final ResolveCtx ctx) {
+        final var type = (Presence) to.getContainer();
+        final var isContainer =
+                ctx.containerOf(value).filter(ContainerView::isPresence).isPresent();
+        final var isFlat = isContainer
+                && ctx.containerOf(to.element())
+                        .filter(ContainerView::isPresence)
+                        .isEmpty();
+        final var content = isFlat ? target : to.element();
+        final var same = !isFlat && ctx.isSameType(value.getType(), content.getType());
+        return rule(source, value, content, (operand, variable, body) -> {
+            final var wrapped = isContainer ? wrapContainer(type, operand) : type.ofNullable(operand);
+            if (same && isPassedOn(body, variable)) {
+                return wrapped;
+            }
+            return isFlat ? type.flatMap(wrapped, variable, body) : type.map(wrapped, variable, body);
         });
+    }
+
+    // A nullable value that is a container. Mono.justOrEmpty would take an Optional as its content, so the value gets
+    // an
+    // Optional of its own first.
+    @VisibleForTesting
+    CodeBlock wrapContainer(final Presence type, final CodeBlock value) {
+        if (type instanceof OptionalContainer) {
+            return type.ofNullable(value);
+        }
+        return type.adopt(new OptionalContainer(), CodeBlock.of("$T.ofNullable($L)", Optional.class, value));
     }
 
     // Null stays null. A value that only is passed on needs no code.

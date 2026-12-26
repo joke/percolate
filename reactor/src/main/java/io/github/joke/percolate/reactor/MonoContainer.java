@@ -1,6 +1,7 @@
 package io.github.joke.percolate.reactor;
 
 import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.NonNullContent;
@@ -12,7 +13,6 @@ import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
-import reactor.core.publisher.Mono;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
@@ -23,6 +23,9 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 public final class MonoContainer implements Presence, NonNullContent {
 
     static final String MONO = "reactor.core.publisher.Mono";
+
+    // By name, so that the processor path needs no reactor-core.
+    private static final ClassName TYPE = ClassName.get("reactor.core.publisher", "Mono");
 
     // A Mono never emits null.
     @Override
@@ -47,12 +50,12 @@ public final class MonoContainer implements Presence, NonNullContent {
 
     @Override
     public CodeBlock wrap(final CodeBlock value) {
-        return CodeBlock.of("$T.just($L)", Mono.class, value);
+        return CodeBlock.of("$T.just($L)", TYPE, value);
     }
 
     @Override
     public CodeBlock ofNullable(final CodeBlock value) {
-        return CodeBlock.of("$T.justOrEmpty($L)", Mono.class, value);
+        return CodeBlock.of("$T.justOrEmpty($L)", TYPE, value);
     }
 
     // Mono.justOrEmpty also takes an Optional.

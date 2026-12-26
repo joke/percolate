@@ -31,6 +31,7 @@ class ElementNullnessSpec extends Specification {
         'Flux<List<@Nullable String>>' | 'Flux<List<@Nullable Integer>>' | CONV   | 's.map(list -> list.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList()))'
         'List<@Nullable String>'       | 'Flux<Integer>'                 | SAFE   | 'Flux.fromStream(s.stream().map(string -> this.conv(string)))'
         'List<String>'                 | 'Flux<String>'                  | ''     | 'Flux.fromStream(s.stream())'
+        'Mono<@Nullable Mono<String>>' | 'Mono<String>'                  | ''     | 's.flatMap(mono -> mono)'
     }
 
     def 'a #source for a #target is an error, because an element would disappear or be null'() {
@@ -49,7 +50,6 @@ class ElementNullnessSpec extends Specification {
         'List<@Nullable String>'       | 'Flux<Integer>' | CONV
         'Flux<@Nullable Flux<String>>' | 'Flux<String>'  | ''
         'Flux<@Nullable Mono<String>>' | 'Flux<String>'  | ''
-        'Mono<@Nullable Mono<String>>' | 'Mono<String>'  | ''
     }
 
     def 'a list without a mark feeds a Flux only if its elements are never null: #options'() {

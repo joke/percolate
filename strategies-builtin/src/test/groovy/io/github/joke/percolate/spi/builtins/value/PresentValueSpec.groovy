@@ -98,6 +98,58 @@ class PresentValueSpec extends Specification {
         'a converted one' | false | 'java.util.Optional.ofNullable(x).map(v -> v)'
     }
 
+    def 'a nullable Optional is flattened into an Optional'() {
+        def inner = TypeUse.nonNull(optional, TypeUse.nonNull(value))
+        def to = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))
+        def source = TypeUse.nullable(optional, TypeUse.nonNull(value))
+
+        when:
+        def rule = strategy.intoNullable(source, inner, to, new ContainerView(new OptionalContainer(), to), ctx)
+
+        then:
+        1 * ctx.containerOf(inner) >> Optional.of(optionalView)
+        1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.empty()
+        0 * _
+
+        expect:
+        rule.premises[1] == Premise.present(inner, to)
+        render(rule, 'o', 'v') == 'java.util.Optional.ofNullable(o).flatMap(v -> v)'
+    }
+
+    def 'a nullable Optional stays an element of an Optional of Optionals'() {
+        def inner = TypeUse.nonNull(optional, TypeUse.nonNull(value))
+        def to = TypeUse.nonNull(wanted, inner)
+
+        when:
+        def rule = strategy.intoNullable(
+                TypeUse.nullable(value), inner, to, new ContainerView(new OptionalContainer(), to), ctx)
+
+        then:
+        1 * ctx.containerOf(inner) >> Optional.of(optionalView)
+        1 * ctx.containerOf(inner) >> Optional.of(optionalView)
+        1 * ctx.isSameType(optional, optional) >> true
+        0 * _
+
+        expect:
+        rule.premises[1] == Premise.present(inner, inner)
+        render(rule, 'o', 'v') == 'java.util.Optional.ofNullable(o)'
+    }
+
+    def 'another presence type takes a container as a value of an Optional of its own'() {
+        Presence type = Mock()
+
+        when:
+        def code = strategy.wrapContainer(type, CodeBlock.of('o'))
+
+        then:
+        1 * type.adopt({ it instanceof OptionalContainer }, { it.toString() == 'java.util.Optional.ofNullable(o)' })
+                >> CodeBlock.of('adopted')
+        0 * _
+
+        expect:
+        code.toString() == 'adopted'
+    }
+
     def 'a value that is always present and no container gets no rule'() {
         when:
         def rule = strategy.mapping(TypeUse.nonNull(value), TypeUse.nonNull(wanted), ctx)
