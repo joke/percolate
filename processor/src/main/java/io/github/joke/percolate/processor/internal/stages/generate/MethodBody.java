@@ -1,9 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.BodyCodegen;
+import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -21,6 +23,8 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
 // result; a chain with one input stays inline, so a fluent pipeline is one expression.
@@ -189,13 +193,16 @@ final class MethodBody {
 
     @VisibleForTesting
     CodeBlock inline(final Expr value) {
-        return value.getStep().map(this::render).orElseGet(() -> locals.reference(value));
+        return value.getStep()
+                .map(step ->
+                        step.getRule().getCodegen() instanceof BodyCodegen ? helperCall(value, step) : render(step))
+                .orElseGet(() -> locals.reference(value));
     }
 
     @VisibleForTesting
     CodeBlock render(final Step step) {
         if (step.getBody().isEmpty()) {
-            return expression(step);
+            return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
         }
         final var operand = operand(step.getOperands().get(0));
         final var body = step.getBody().get();
@@ -203,15 +210,30 @@ final class MethodBody {
         return ((ScopeCodegen) step.getRule().getCodegen()).weave(operand, variable, lambdaBody(body.getResult()));
     }
 
-    // Statements can only be a complete body, of a method or of a lambda, and here an expression is necessary.
+    // Statements can only be a complete body. Where an expression is necessary, they become the body of a helper
+    // method, and the expression calls it.
     @VisibleForTesting
-    CodeBlock expression(final Step step) {
-        final var codegen = step.getRule().getCodegen();
-        if (codegen instanceof BodyCodegen) {
-            throw new IllegalStateException("'" + step.getRule().getLabel() + "' generates statements, which cannot be"
-                    + " a part of a larger expression. Declare a mapper method for this conversion");
-        }
-        return ((OperationCodegen) codegen).render(incoming(step));
+    CodeBlock helperCall(final Expr value, final Step step) {
+        final var names = new NameAllocator();
+        final var parameters = range(0, step.getOperands().size())
+                .mapToObj(index -> new MemberRequest.Parameter(
+                        typeNames.render(premise(step, index).getType().getType()), names.newName("source")))
+                .collect(toUnmodifiableList());
+        final var body = ((BodyCodegen) step.getRule().getCodegen())
+                .render(new BodyRenderContextImpl(
+                        incoming(
+                                step,
+                                index ->
+                                        CodeBlock.of("$N", parameters.get(index).getName())),
+                        sourceVersion));
+        final var name = members.bodyHelper(
+                "to" + ctx.simpleName(typeOf(value)), typeNames.render(typeOf(value)), parameters, body);
+        final var arguments = range(0, step.getOperands().size())
+                .mapToObj(index -> typed(
+                        step.getOperands().get(index),
+                        premise(step, index).getType().getType()))
+                .collect(toUnmodifiableList());
+        return CodeBlock.of("$N($L)", name, CodeBlock.join(arguments, ",$W"));
     }
 
     @VisibleForTesting

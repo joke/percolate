@@ -3,7 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.FieldSpec;
 import io.github.joke.percolate.lib.javapoet.MethodSpec;
+import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.lib.javapoet.ParameterSpec;
+import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.HelperStyle;
 import io.github.joke.percolate.spi.MemberRequest;
 import java.util.List;
@@ -24,6 +26,7 @@ final class MemberPlan {
     private final Map<String, String> namesByDedupKey;
     private final Map<String, MemberRequest> requestByDedupKey;
     private final HelperStyle style;
+    private final NameAllocator names;
 
     @VisibleForTesting
     CodeBlock reference(final String dedupKey) {
@@ -32,6 +35,18 @@ final class MemberPlan {
             throw new IllegalStateException("no member registered for dedup key: " + dedupKey);
         }
         return CodeBlock.of("$N", name);
+    }
+
+    // The name of a helper method with this body. It is made while the bodies are rendered, and equal bodies share one.
+    @VisibleForTesting
+    String bodyHelper(
+            final String nameHint,
+            final TypeName returnType,
+            final List<MemberRequest.Parameter> parameters,
+            final CodeBlock body) {
+        final var key = "body " + returnType + parameters + body;
+        requestByDedupKey.put(key, MemberRequest.method(nameHint, returnType, parameters, body, key));
+        return namesByDedupKey.computeIfAbsent(key, ignored -> names.newName(nameHint));
     }
 
     // Every field request, in allocation order.

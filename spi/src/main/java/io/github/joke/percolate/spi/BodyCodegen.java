@@ -8,8 +8,8 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
  * {@link OperationCodegen}: the engine renders it verbatim as the body (see the {@code code-generation} capability)
  * and makes no code-generation choice of its own.
  *
- * <p>A {@code BodyCodegen} can stand only at the return value of a method: statements have no place inside an
- * expression.
+ * <p>Statements have no place inside an expression. Where the result is a part of a larger expression, the engine
+ * renders them as the body of a helper method of the generated class and calls it.
  */
 public interface BodyCodegen extends Codegen {
 

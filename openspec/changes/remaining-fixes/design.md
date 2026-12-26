@@ -50,6 +50,7 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 ## Corrections while implementing
 
 - **1.2 (to D6).** Three forms were wrong. `Flux.just(array)` took an array as its elements, so it has a type argument now. An array of a generic type was made raw (`new Optional[] {..}`), which Java does not compile, so it is made with wildcards and cast: `(Optional<String>[]) new Optional<?>[] {v}`. No Java code creates a generic array without an unchecked cast, so a method of the generated class with such a value has `@SuppressWarnings("unchecked")`.
+- **1.3 (to D1).** The names of the helpers do not take the name of a method of the mapper (also an inherited one). This also protects the helpers of the setter assembly. A mapper bean needs no new option: the helper follows `percolate.helpers.*`.
 
 ## Changed tests
 
@@ -60,3 +61,7 @@ The code uses a type argument (`Stream.<String[]>of(array)`, `List.<String[]>of(
 | `ArrayContainerSpec` | An array of a generic type is made with wildcards and cast | announced (defect 1.2) |
 | `CopiedSourceSpec`, array of a generic type | The code has the cast, and now compiles without a warning | announced (defect 1.2) |
 | `FluxContainerSpec` | `wrap` asks if the element is an array | same meaning |
+| `MethodBodySpec`, statements below the root | A helper method is called instead of a failure | announced (defect 1.3) |
+| `MemberPlanSpec` | The factory reserves the method names of the mapper, so it has `Elements` | same meaning |
+| `PlaceMatrixSpec`, `Kind` to `Other` as a property | The column of the present outcomes is removed: the crash is gone | announced (defect 1.3) |
+| `MapperRunnerSpec`, internal failure | The enum property does not crash now, so an existing implementation class makes the failure | same meaning |

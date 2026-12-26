@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -20,6 +22,7 @@ import static io.github.joke.percolate.spi.Subjects.none;
 import static java.lang.Character.toLowerCase;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static javax.lang.model.util.ElementFilter.methodsIn;
 
 // Builds a MemberPlan — the class-wide MemberRequest walk, the dedup-key conflict report, and member naming.
 // The conflict rule (requests sharing a dedup key must agree on (fieldType, initializer), first-seen wins the field)
@@ -32,6 +35,7 @@ final class MemberPlanFactory {
     private static final int ONE_DEFINITION = 1;
 
     private final HelperStyle helperStyle;
+    private final Elements elements;
 
     // Builds the member plan for every MemberRequest of the rules of the method bodies. Requests sharing a dedup key
     // must agree on (fieldType, initializer); a disagreement is reported at the mapper type and the first-seen request
@@ -47,11 +51,20 @@ final class MemberPlanFactory {
 
         final var names = new NameAllocator();
         ctx.getUsedTypes().forEach(used -> names.newName(used.getFieldName()));
+        // A helper must not overload or override a method that the mapper has.
+        methodNames(ctx).forEach(names::newName);
         final var namesByDedupKey = new LinkedHashMap<String, String>();
         final var requestByDedupKey = new LinkedHashMap<String, MemberRequest>();
         byDedupKey.forEach(
                 (key, attributions) -> allocateMember(key, attributions, names, namesByDedupKey, requestByDedupKey));
-        return new MemberPlan(namesByDedupKey, requestByDedupKey, helperStyle);
+        return new MemberPlan(namesByDedupKey, requestByDedupKey, helperStyle, names);
+    }
+
+    @VisibleForTesting
+    Stream<String> methodNames(final MapperContext ctx) {
+        return methodsIn(elements.getAllMembers(ctx.getMapperType())).stream()
+                .map(method -> method.getSimpleName().toString())
+                .distinct();
     }
 
     // The first attribution wins the key (conflicts were already reported), and allocates the field's name.

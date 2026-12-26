@@ -11,7 +11,6 @@ import static io.github.joke.percolate.matrix.Vocabulary.CONVERSION
 /**
  * One pair of types at each place that can hold it. The place must not change the converted value. A primitive type
  * cannot be the element of a list or the content of an {@code Optional}, so those rows are not in the product.
- * The column {@code todayAt} names the places where percolate behaves differently today.
  */
 @Tag('integration')
 class PlaceMatrixSpec extends Specification {
@@ -23,32 +22,23 @@ class PlaceMatrixSpec extends Specification {
             'public enum Other { ONE }',
     ]
 
-    // An enum without a declared method crashes the generator wherever it is a property.
-    private static final Map<String, String> CRASHES_AS_PROPERTY = [
-            'constructor property': MapperRunner.CRASH,
-            'setter property'     : MapperRunner.CRASH,
-            'nested property'     : MapperRunner.CRASH,
-    ]
-
-    def '#source to #target as #place gives #expected#difference'() {
+    def '#source to #target as #place gives #expected'() {
         expect:
-        run(source, target, argument, place) == (today ?: expected)
+        run(source, target, argument, place) == expected
 
         where:
-        source    | target          | argument            | value                  | todayAt
-        'Integer' | 'Long'          | '1'                 | '1' | [:]
-        'int'     | 'long'          | '1'                 | '1' | [:]
-        'Instant' | 'ZonedDateTime' | 'Instant.EPOCH'     | '1970-01-01T00:00Z' | [:]
-        'A'       | 'C'             | 'new A(1)'          | 'C1' | [:]
-        'List<A>' | 'List<C>'       | 'List.of(new A(1))' | '[C1]' | [:]
-        'Kind'    | 'Other'         | 'Kind.ONE'          | 'ONE' | CRASHES_AS_PROPERTY
+        source    | target          | argument            | value
+        'Integer' | 'Long'          | '1'                 | '1'
+        'int'     | 'long'          | '1'                 | '1'
+        'Instant' | 'ZonedDateTime' | 'Instant.EPOCH'     | '1970-01-01T00:00Z'
+        'A'       | 'C'             | 'new A(1)'          | 'C1'
+        'List<A>' | 'List<C>'       | 'List.of(new A(1))' | '[C1]'
+        'Kind'    | 'Other'         | 'Kind.ONE'          | 'ONE'
 
         combined:
         place << ['return value', 'constructor property', 'setter property', 'nested property', 'list element', 'content of an Optional']
 
         expected = wrapped(value, place)
-        today = todayAt[place]
-        difference = today ? ", today ${today}" : ''
 
         filter:
         !(source == 'int' && place in ['list element', 'content of an Optional'])
