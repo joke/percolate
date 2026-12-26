@@ -3,11 +3,15 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.CostSettler
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
+import io.github.joke.percolate.processor.internal.graph.Spot
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
+import static io.github.joke.percolate.processor.test.Graphs.CODE
+import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.FirstStrategy
 import static io.github.joke.percolate.processor.test.Graphs.SecondStrategy
 import static io.github.joke.percolate.processor.test.Graphs.call
@@ -23,6 +27,7 @@ import static io.github.joke.percolate.processor.test.Graphs.rule
 class ValidateAmbiguityStageSpec extends Specification {
 
     MapperContext context = Mock()
+    CostSettler settler = Mock()
     @Subject
     ValidateAmbiguityStage stage = new ValidateAmbiguityStage(new CostSettler(), new PlanWalk())
 
@@ -67,6 +72,61 @@ class ValidateAmbiguityStageSpec extends Specification {
 
         expect:
         messages == [:]
+    }
+
+    def 'a method can be named if the names tell the routes apart: #names, element #element'() {
+        def root = node()
+        def routes = names.collect { land(root, rule(it).calling(call(method(it, null)))) }
+
+        expect:
+        stage.naming(routes, new Spot('map()', element ? 1 : 0, [], [], false)) ==
+                (hinted ? 'name one of the methods with using in @Map, ' : '')
+
+        where:
+        names      | element || hinted
+        ['a', 'b'] | false   || true
+        ['a', 'b'] | true    || false
+        ['a', 'a'] | false   || false
+        []         | false   || false
+    }
+
+    def 'two methods of one name with a plan are an error: #count'() {
+        def root = node(binding: binding().withUsing(Optional.of('conv')))
+        def routes = (1..count).collect { land(root, rule('route' + it)) }
+        ValidateAmbiguityStage spied = Spy(constructorArgs: [settler, new PlanWalk()])
+        def messages = []
+
+        when:
+        spied.checkNamed(root, new Spot('map()', 0, [], [], false), messages.&add)
+
+        then:
+        1 * settler.reached(root) >> routes
+        asked * spied.routes(routes) >> ["'X.conv(A)'", "'Y.conv(A)'"]
+        1 * spied.checkNamed(root, _ as Spot, _ as java.util.function.Consumer)
+        0 * _
+
+        expect:
+        messages == expected
+
+        where:
+        count | asked || expected
+        1     | 0     || []
+        2     | 1     || ['ambiguous method for the return value in map(): using = "conv" names \'X.conv(A)\' and ' +
+                                 '\'Y.conv(A)\', and both can take the source. Give the methods different names']
+    }
+
+    def 'a goal with a name whose winner is a call is checked by its name: #using, #kind'() {
+        def root = node(binding: binding().withUsing(Optional.ofNullable(using)))
+        root.settle(land(root, Rule.of(kind, 'route', 1, CODE)))
+
+        expect:
+        stage.isNamedCall(root) == named
+
+        where:
+        using  | kind              || named
+        'conv' | Rule.Kind.CALL    || true
+        'conv' | Rule.Kind.PRESENT || false
+        null   | Rule.Kind.CALL    || false
     }
 
     def 'equal names state the strategy'() {

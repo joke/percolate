@@ -155,8 +155,17 @@ class UsingSpec extends Specification {
                 'interface Second { @Map(target = "v", source = "s.v", using = "lower") Out map(Src s); }').errors()*.getMessage(null)
 
         expect:
-        found.size() == 1
-        found.first().contains('map')
+        found == ["'map(test.Src)' is declared by two supertypes with different mapping declarations. Declare the method in the mapper"]
+    }
+
+    def 'a method that two interfaces inherit is one method with the name'() {
+        def mapper = '@Mapper public interface TheMapper extends First, Second { ' +
+                '@Map(source = "s", using = "other") Out map(Src s); }'
+        def first = 'public interface First { @io.github.joke.percolate.Map(target = "v", source = "s.v") Out other(Src s); }'
+        def second = 'public interface Second { @io.github.joke.percolate.Map(target = "v", source = "s.v") Out other(Src s); }'
+
+        expect:
+        new MapperRunner().run([mapper, first, second, SRC, ITEM, OUT], 'map', 'new Src()') == 'x'
     }
 
     private static List<String> errors(final List<String> methods) {

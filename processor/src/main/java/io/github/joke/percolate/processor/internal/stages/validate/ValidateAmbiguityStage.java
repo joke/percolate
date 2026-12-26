@@ -83,12 +83,16 @@ public final class ValidateAmbiguityStage implements Stage {
         }
     }
 
-    // A method can be named for a declared target only, not for an element.
+    // A method can be named for a declared target only, not for an element. A name helps only if it tells the routes
+    // apart.
     @VisibleForTesting
     String naming(final List<RuleNode> routes, final Spot spot) {
-        final var isCall =
-                routes.stream().anyMatch(rule -> rule.getRule().getCall().isPresent());
-        return isCall && !spot.isElement() ? "name one of the methods with using in @Map, " : "";
+        final var names = routes.stream()
+                .flatMap(rule -> rule.getRule().getCall().stream())
+                .map(call -> call.getMethod().getMethod().getSimpleName().toString())
+                .collect(toUnmodifiableList());
+        final var tellsApart = !names.isEmpty() && names.stream().distinct().count() == names.size();
+        return tellsApart && !spot.isElement() ? "name one of the methods with using in @Map, " : "";
     }
 
     // The names of the routes. Two strategies can give equal names, which then also state the strategy.
