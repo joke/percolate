@@ -354,6 +354,100 @@ class MemberMatrixSpec extends Specification {
         'a part of a primitive type' | 'x.y'    | 'public int getX() { return 1; }'
     }
 
+    def 'a member with a type that the mapper cannot write is not used: #kind'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") Target map(dto.Far a); }'
+        def far = "package dto; public class Far { ${member} } class Hidden {}"
+        def target = 'public class Target { public void setX(Object x) {} }'
+
+        expect:
+        run([mapper, target, far], 'new dto.Far()') == REFUSED
+
+        where:
+        kind              | member
+        'the result'      | 'public Hidden getX() { return new Hidden(); }'
+        'a type argument' | 'public java.util.List<Hidden> getX() { return null; }'
+        'a wildcard'      | 'public java.util.List<? extends Hidden> getX() { return null; }'
+        'an array'        | 'public Hidden[] getX() { return new Hidden[0]; }'
+        'a field'         | 'public Hidden x;'
+    }
+
+    def 'a public field is used beside a getter with a type that the mapper cannot write'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") Target map(dto.Far a); }'
+        def far = 'package dto; public class Far { public String x = "field"; Hidden getX() { return null; } } class Hidden {}'
+        def target = 'public class Target { String x; public void setX(String x) { this.x = x; } public String toString() { return x; } }'
+
+        expect:
+        run([mapper, target, far], 'new dto.Far()') == 'field'
+    }
+
+    def 'a field that a class below hides with a #modifier field is not read through it'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "x", source = "a.x") Target map(Sub a); }'
+        def base = 'public class Base { public String x = "base"; }'
+        def sub = "public class Sub extends Base { ${modifier} String x = \"sub\"; }"
+        def target = 'public class Target { String x; public void setX(String x) { this.x = x; } public String toString() { return x; } }'
+
+        expect:
+        run([mapper, target, base, sub], 'new Sub()') == REFUSED
+
+        where:
+        modifier << ['private', 'public static']
+    }
+
+    def 'the elements of a sequence of a source with the wildcard #wildcard give #expected as #element'() {
+        def mapper = "@Mapper public interface TheMapper { @Map(target = \"items\", source = \"a.items\") Target map(Items<${wildcard}> a); ${method} }"
+        def items = 'public class Items<T extends Number> { public java.util.List<T> getItems() { return java.util.List.of((T) Integer.valueOf(1)); } }'
+        def target = "public class Target { java.util.List<${element}> items; public void setItems(java.util.List<${element}> v) { items = v; } " +
+                'public String toString() { return String.valueOf(items); } }'
+
+        expect:
+        run([mapper, target, items], 'new Items<Integer>()') == expected
+
+        where:
+        wildcard           | element  | method                                         | expected
+        '? extends Number' | 'Number' | ''                                             | '[1]'
+        '?'                | 'Object' | ''                                             | '[1]'
+        '? extends Number' | 'String' | 'default String one(Number n) { return "n" + n; }' | '[n1]'
+    }
+
+    def 'setters of #types with a default give #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", source = "a.v", defaultValue = "7") Target map(Source a); }'
+        def target = 'public class Target { String seen; public void setV(Integer v) { seen = "int " + v; } ' +
+                'public void setV(String v) { seen = "text " + v; } public String toString() { return seen; } }'
+        def source = 'public class Source { public @org.jspecify.annotations.Nullable String getV() { return null; } }'
+
+        expect:
+        run([mapper, target, source], 'new Source()') == expected
+
+        where:
+        types               | expected
+        'Integer or String' | 'text 7'
+    }
+
+    def 'setters of #types with a source that can be absent, #source, give #expected'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", source = "a.v") Target map(Source a); }'
+        def setters = types.collect { "public void setV(${it} v) { seen = \"${it.tokenize(' ').last()}\"; }" }.join(' ')
+
+        expect:
+        run([mapper, "public class Target { String seen; ${setters} public String toString() { return seen; } }",
+             "public class Source { public ${source} getV() { return ${value}; } }"], 'new Source()') == expected
+
+        where:
+        types                                                        | source                                          | value                     | expected
+        ['java.util.Optional<String>', 'String']                     | 'java.util.Optional<String>'                    | 'java.util.Optional.empty()' | 'java.util.Optional<String>'
+        ['String', '@org.jspecify.annotations.Nullable Object']      | '@org.jspecify.annotations.Nullable String'     | 'null'                    | 'Object'
+    }
+
+    def 'declared parts select the setter type that can have them'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v.x", source = "a.v") Target map(Source a); }'
+        def target = 'public class Target { String seen; public void setV(String v) { seen = v; } ' +
+                'public void setV(Inner v) { seen = "Inner " + v.x; } public String toString() { return seen; } }'
+        def inner = 'public class Inner { String x; public void setX(String x) { this.x = x; } }'
+
+        expect:
+        run([mapper, target, inner, 'public class Source { public String getV() { return "1"; } }'], 'new Source()') ==
+                'Inner 1'
+    }
+
     private static String run(List<String> declarations, String argument) {
         new MapperRunner().run(declarations, 'map', argument)
     }

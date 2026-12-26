@@ -51,6 +51,13 @@ class MemberDiagnosticsSpec extends Specification {
                 ["map(test.Near): the target 'x' accepts java.lang.Integer and java.lang.Long, and the source type java.lang.String does not select one of them. Add a method of your own that gives one of these types, or one that creates the object"]
     }
 
+    def 'the error of a member with a type that the mapper cannot write'() {
+        expect:
+        errors('@Map(target = "x", source = "a.x") test.Near map(dto.Far a);',
+                'public Hidden[] getX() { return null; } } class Hidden {') ==
+                ["map(dto.Far): the source 'a.x' cannot be read: getX() of dto.Far has a type that is not accessible from the generated class"]
+    }
+
     private static List<String> errors(String method, String far, String... others) {
         def sources = [
                 source('test.Near', NEAR),
