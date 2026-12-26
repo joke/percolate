@@ -2,13 +2,13 @@
 
 ## Purpose
 
-This spec defines the callable method discovery stage that walks the `@Mapper` interface's full method linearisation and produces an index of single-parameter methods available for method-call bridge expansion.
+This spec defines the callable method discovery stage that walks the `@Mapper` interface's full method linearisation and produces an index of the methods that percolate can call: by the type of their result for a conversion, and by their name for a binding with `@Map(using)`.
 
 ## Requirements
 
 ### Requirement: DiscoverCallableMethodsStage exists and runs after MapperShape discovery
 
-The processor SHALL define a stage `DiscoverCallableMethodsStage` in package `io.github.joke.percolate.processor.stages.discover` that consumes the discovered `@Mapper` `TypeElement` (already available via `MapperContext.getMapperType()`) and produces a `CallableMethods` instance, attached to the per-mapper context.
+The processor SHALL define a stage `DiscoverCallableMethodsStage` in package `io.github.joke.percolate.processor.internal.stages.discover` that consumes the discovered `@Mapper` `TypeElement` (already available via `MapperContext.getMapperType()`) and produces a `CallableMethods` instance, attached to the per-mapper context.
 
 `DiscoverCallableMethodsStage` SHALL run before `ExpandStage` so the `CallableMethods` index is available to expansion phases via `ResolveCtx`. The stage SHALL be `@Inject`-constructed via Lombok `@RequiredArgsConstructor(onConstructor_ = @Inject)`.
 
@@ -205,13 +205,13 @@ The `DiscoverCallableMethodsStage` stage SHALL NOT precompute, cache, or attach 
 
 ### Requirement: SPI types live in processor.spi and respect the package boundary
 
-The new types `CallableMethods`, `MethodCandidate`, `Receiver`, `ThisReceiver` SHALL reside in `io.github.joke.percolate.spi`, which ships as the dedicated `percolate-spi` Gradle module (not as a sub-package of `percolate-processor`). They SHALL NOT import any class from `io.github.joke.percolate.processor.graph` or `io.github.joke.percolate.processor.stages.*`. This package boundary is enforced by the compile graph of the multi-module split: the `percolate-spi` module has no compile dependency on `percolate-processor`, so engine internals are unreachable from SPI sources.
+The new types `CallableMethods`, `MethodCandidate`, `Receiver`, `ThisReceiver` SHALL reside in `io.github.joke.percolate.spi`, which ships as the dedicated `percolate-spi` Gradle module (not as a sub-package of `percolate-processor`). They SHALL NOT import any class from `io.github.joke.percolate.processor.internal.graph` or `io.github.joke.percolate.processor.internal.stages.*`. This package boundary is enforced by the compile graph of the multi-module split: the `percolate-spi` module has no compile dependency on `percolate-processor`, so engine internals are unreachable from SPI sources.
 
 The package SHALL declare `@NullMarked` via `package-info.java` (already declared; the relocated types simply respect the existing declaration).
 
 #### Scenario: New SPI types have no forbidden imports
 - **WHEN** the import statements of `CallableMethods`, `MethodCandidate`, `Receiver`, and `ThisReceiver` are inspected
-- **THEN** none reference any class in `io.github.joke.percolate.processor.graph.*` or `io.github.joke.percolate.processor.stages.*`
+- **THEN** none reference any class in `io.github.joke.percolate.processor.internal.graph.*` or `io.github.joke.percolate.processor.internal.stages.*`
 - **AND** the enforcement is structural: `percolate-spi`'s `build.gradle` declares no compile dependency on `percolate-processor`, so attempting such an import fails compilation
 
 #### Scenario: SPI types live in the percolate-spi module
