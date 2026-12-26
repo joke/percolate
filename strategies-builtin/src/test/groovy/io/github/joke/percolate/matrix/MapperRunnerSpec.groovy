@@ -40,18 +40,12 @@ class MapperRunnerSpec extends Specification {
         new MapperRunner().run([mapper, A], 'map', 'new A(1)') == MapperRunner.INVALID_CODE
     }
 
+    // The class of the implementation exists already, so percolate cannot write it.
     def 'an internal failure of the processor is a crash'() {
-        def mapper = '@Mapper public interface TheMapper { @Map(target = "kind", source = "a.kind") Target map(Source a); }'
+        def mapper = '@Mapper public interface TheMapper { C map(A a); default C c(A a) { return new C(1); } }'
 
         expect:
-        new MapperRunner().run(
-                [mapper,
-                 'public class Source { public Kind getKind() { return Kind.ONE; } }',
-                 'public class Target { public Target(Other kind) {} }',
-                 'public enum Kind { ONE }',
-                 'public enum Other { ONE }'],
-                'map',
-                'new Source()') == MapperRunner.CRASH
+        new MapperRunner().run([mapper, A, C, 'public class TheMapperImpl {}'], 'map', 'new A(1)') == MapperRunner.CRASH
     }
 
     def 'a mapper that throws names the exception'() {

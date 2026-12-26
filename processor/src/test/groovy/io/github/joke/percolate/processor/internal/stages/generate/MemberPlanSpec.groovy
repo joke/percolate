@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.lib.javapoet.NameAllocator
 import io.github.joke.percolate.lib.javapoet.TypeName
 import io.github.joke.percolate.processor.HelperStyle
 import io.github.joke.percolate.processor.MapperContext
@@ -12,7 +13,12 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import javax.lang.model.element.ElementKind
+import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
+import javax.lang.model.element.Name
+import javax.lang.model.element.TypeElement
+import javax.lang.model.util.Elements
 
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -25,8 +31,10 @@ class MemberPlanSpec extends Specification {
 
     HelperStyle style = Mock()
     MapperContext context = Mock()
+    Elements elements = Mock()
+    TypeElement mapperType = Mock()
     @Subject
-    MemberPlanFactory factory = new MemberPlanFactory(style)
+    MemberPlanFactory factory = new MemberPlanFactory(style, elements)
 
     def field = MemberRequest.field(ClassName.get('p', 'Formatter'), CodeBlock.of('null'), 'f')
     def helper = MemberRequest.method(
@@ -43,6 +51,8 @@ class MemberPlanSpec extends Specification {
 
         then:
         1 * context.usedTypes >> []
+        1 * context.mapperType >> mapperType
+        1 * elements.getAllMembers(mapperType) >> []
         0 * _
 
         expect:
@@ -59,6 +69,8 @@ class MemberPlanSpec extends Specification {
         then:
         1 * context.usedTypes >> [used]
         1 * used.fieldName >> 'formatter'
+        1 * context.mapperType >> mapperType
+        1 * elements.getAllMembers(mapperType) >> []
         0 * _
 
         expect:
@@ -73,6 +85,8 @@ class MemberPlanSpec extends Specification {
 
         then:
         1 * context.usedTypes >> []
+        1 * context.mapperType >> mapperType
+        1 * elements.getAllMembers(mapperType) >> []
         1 * context.report {
             verifyAll(it) {
                 permanent
@@ -95,7 +109,7 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'a plan gives fields and methods with the configured modifiers'() {
-        def plan = new MemberPlan([f: 'formatter', m: 'build'], [f: field, m: helper], style)
+        def plan = new MemberPlan([f: 'formatter', m: 'build'], [f: field, m: helper], style, new NameAllocator())
 
         when:
         def fields = plan.fields()
@@ -112,7 +126,7 @@ class MemberPlanSpec extends Specification {
     }
 
     def 'an unknown key fails'() {
-        def plan = new MemberPlan([:], [:], style)
+        def plan = new MemberPlan([:], [:], style, new NameAllocator())
 
         when:
         plan.reference('x')
@@ -120,5 +134,35 @@ class MemberPlanSpec extends Specification {
         then:
         thrown(IllegalStateException)
         0 * _
+    }
+
+    def 'a name that a method of the mapper has is not taken for a helper'() {
+        ExecutableElement own = Mock()
+        Name name = Mock()
+
+        when:
+        def plan = factory.forMapper([using('one', helper)], context)
+
+        then:
+        1 * context.usedTypes >> []
+        1 * context.mapperType >> mapperType
+        1 * elements.getAllMembers(mapperType) >> [own]
+        1 * own.kind >> ElementKind.METHOD
+        1 * own.simpleName >> name
+        1 * name.toString() >> 'build'
+        0 * _
+
+        expect:
+        plan.reference('m').toString() == 'build_'
+    }
+
+    def 'equal bodies share one helper, and different bodies have names of their own'() {
+        def plan = new MemberPlan([:], [:], style, new NameAllocator())
+        def parameters = [new MemberRequest.Parameter(TypeName.LONG, 'source')]
+
+        expect:
+        plan.bodyHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 1;\n')) == 'toT'
+        plan.bodyHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 1;\n')) == 'toT'
+        plan.bodyHelper('toT', TypeName.INT, parameters, CodeBlock.of('return 2;\n')) == 'toT_'
     }
 }

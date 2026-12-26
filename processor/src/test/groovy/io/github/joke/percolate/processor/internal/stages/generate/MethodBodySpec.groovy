@@ -116,21 +116,26 @@ class MethodBodySpec extends Specification {
         body(result).statements(leaf('x')).empty
     }
 
-    def 'a rule that renders statements below the root fails with a reason'() {
-        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
-        def below = step('i', Rule.statements(Rule.Kind.CONVERT, 'enum conversion', 1, codegen), [])
-        def result = step('r', unary(), [below])
+    def 'statements below the root become a helper method that the expression calls'() {
+        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s($L);\n', context.single()) } as BodyCodegen
+        def rule = Rule.statements(Rule.Kind.CONVERT, 'enum conversion', 1, codegen, Premise.from(A))
+        def below = step('i', rule, [leaf('x')])
+        def result = step('r', unary(JOIN, T), [below])
+        def parameter = new MemberRequest.Parameter(ClassName.get('p', 'A'), 'source')
 
         when:
-        body(result).render(result)
+        def code = body(result).render(result).toString()
 
         then:
-        def error = thrown(IllegalStateException)
+        1 * typeNames.render(A.type) >> ClassName.get('p', 'A')
+        1 * ctx.simpleName(below.type.type) >> 'T'
+        1 * typeNames.render(below.type.type) >> ClassName.get('p', 'T')
+        1 * members.bodyHelper('toT', ClassName.get('p', 'T'), [parameter], CodeBlock.of('s($L);\n', CodeBlock.of('$N', 'source'))) >> 'toT'
+        1 * ctx.isSameType(A.type, A.type) >> true
         0 * _
 
         expect:
-        error.message == ("'enum conversion' generates statements, which cannot be a part of a larger expression."
-                + ' Declare a mapper method for this conversion')
+        code == 'return f(toT(x));\n'
     }
 
     def 'a lambda body with statements or variables is a block'() {
