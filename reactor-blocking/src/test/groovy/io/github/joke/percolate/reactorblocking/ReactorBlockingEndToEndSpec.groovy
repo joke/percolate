@@ -18,17 +18,15 @@ import javax.tools.JavaFileObject
 @Tag('integration')
 class ReactorBlockingEndToEndSpec extends Specification {
 
-    def 'Mono<DTO> source to scalar DAO field blocks via .block() then maps the element'() {
+    def 'Mono<DTO> source to a scalar DAO field is refused, because the Mono can be empty'() {
         when:
-        def body = body(compileFieldMapper('Mono<PersonDTO>', 'PersonDAO'))
+        def compilation = compileFieldMapper('Mono<PersonDTO>', 'PersonDAO')
 
         then:
         0 * _
 
         expect:
-        body.contains('.block()')
-        body.contains('mapOne(')
-        !body.contains('.single()')
+        compilation.errors().any { it.getMessage(null).contains('can be empty, but the target is not @Nullable') }
     }
 
     def 'Mono<T> source to Optional<T> field bridges via .blockOptional() (total beats partial block)'() {
@@ -43,16 +41,15 @@ class ReactorBlockingEndToEndSpec extends Specification {
         !body.contains('ofNullable')
     }
 
-    def 'Flux<DTO> source to scalar DAO field reduces via single().block()'() {
+    def 'Flux<DTO> source to a scalar DAO field is refused, because a sequence never becomes one value'() {
         when:
-        def body = body(compileFieldMapper('Flux<PersonDTO>', 'PersonDAO'))
+        def compilation = compileFieldMapper('Flux<PersonDTO>', 'PersonDAO')
 
         then:
         0 * _
 
         expect:
-        body.contains('.single().block()')
-        body.contains('mapOne(')
+        compilation.errors().any { it.getMessage(null).contains('a sequence never becomes one value') }
     }
 
     def 'Flux<T> source to List<T> field buffers via collectList().block() (total beats partial single)'() {

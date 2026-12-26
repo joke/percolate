@@ -6,9 +6,8 @@ asynchronous `Flux`/`Mono` into a synchronous target is a deliberate, opt-in cho
 `reactor-blocking` module adds exactly that: the upward bridge from a reactive source to a
 blocking, synchronous target.
 
-Add it alongside `reactor` on the `annotationProcessor` classpath and a reactive source can feed a
-plain scalar, `List`, `Optional`, or `Stream` target — percolate blocks only at that one boundary, then maps
-as usual:
+Add it alongside `reactor` on the `annotationProcessor` classpath, and a reactive source can feed a target of the
+JDK. Percolate blocks only at that one boundary, and then maps as usual:
 
 [source,java]
 ----
@@ -17,18 +16,24 @@ include::example$reactor-blocking/PersonMapperImpl.java[tag=map,indent=0]
 include::example$reactor-blocking/PersonMapperImpl.java[tag=toDao,indent=0]
 ----
 
-A `Mono<PersonDTO>` source reduces to a scalar `PersonDAO` target via `.block()`, then the blocked value is
-converted through `toDao` exactly like any other xref:conversion-methods.adoc[conversion method] — the
-blocking bridge and the element conversion are two independent, composed steps.
+A `Mono<PersonDTO>` source gives an `Optional<PersonDAO>`: `.blockOptional()` waits for the value, and `toDao` converts
+it exactly like any other xref:conversion-methods.adoc[conversion method].
 
-== Every upward crossing is reuse-only, and never out-prices a lazy path
+== What the module adds
 
-Each blocking bridge only fires against an *already in-scope* reactive source — it never invents one — and
-is weighted strictly above any non-blocking alternative. So percolate never blocks when a lazy, fully
-reactive path exists; blocking is chosen only when the target genuinely demands a synchronous value.
-Depending on the source/target shape, the bridge takes one of a few forms: a plain `.block()`, the
-empty-safe `.blockOptional()`, `Flux`'s `.single().block()` reduction, `.collectList().block()` for a
-`List` target, or the lazily-streaming `.toStream()` for a `Stream` target.
+[cols="1,1,2"]
+|===
+| Source | Target | Generated code
+
+| `Mono<A>` | `Optional<B>` | `blockOptional()`, then the value is converted
+| `Mono<A>` | `@Nullable B` | `block()`, or `blockOptional().map(...).orElse(null)`
+| `Flux<A>` | `List<B>`, `Set<B>`, `B[]` | `toStream()`, each element is converted, and the result is collected
+| `Flux<A>` | `Stream<B>` | `toStream()`, and each element is converted
+| `Mono<A>` | `B` | A compile error, because the `Mono` can be empty
+| `Flux<A>` | `B`, `Optional<B>` | A compile error, because a sequence never becomes one value
+|===
+
+A route that does not block wins, if it exists. A `Flux<A>` for a `Mono<List<B>>` thus uses `collectList`.
 
 == Where to next
 

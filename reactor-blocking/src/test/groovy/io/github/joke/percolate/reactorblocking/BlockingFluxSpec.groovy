@@ -49,6 +49,7 @@ class BlockingFluxSpec extends Specification {
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
         1 * ctx.isType(flux, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
+        1 * ctx.isType(list, FLUX) >> false
         1 * sequence.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.of(CodeBlock.of('closed'))
         1 * ctx.isSameType(item, other) >> false
         1 * ctx.isList(list) >> true
@@ -72,6 +73,25 @@ class BlockingFluxSpec extends Specification {
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
         1 * ctx.isType(flux, FLUX) >> false
+        0 * _
+
+        expect:
+        rules.empty
+    }
+
+    def 'a Flux target gets no rule, because nothing needs to block'() {
+        def view = new ContainerView(sequence, targetType)
+
+        when:
+        def rules = strategy.rules(goal, ctx).toList()
+
+        then:
+        1 * goal.target() >> targetType
+        1 * goal.source() >> Optional.of(sourceType)
+        1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
+        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.containerOf(targetType) >> Optional.of(view)
+        1 * ctx.isType(list, FLUX) >> true
         0 * _
 
         expect:

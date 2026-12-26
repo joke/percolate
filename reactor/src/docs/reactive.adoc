@@ -28,13 +28,18 @@ include::example$reactive/FeedMapperImpl.java[tag=map,indent=0]
 Percolate composes a `flux.map(...)` over the element method: the `Flux<Article>` is mapped element-wise
 through `toView`, and the result is still a `Flux<ArticleView>` — nothing is blocked or buffered, so
 backpressure and laziness are preserved. The same holds for `Mono`, and for bridges between the container
-kinds (a `Mono` opens to a `Flux` via `flux()`, a `List` enters a `Flux` via `fromStream`, and a `Flux`
-reduces to a `Mono` via `single()` or `collectList()`) — always without leaving the reactive world.
+kinds (a `List` enters a `Flux` via `fromStream`, and a `Flux` is collected into a `Mono<List<B>>` via
+`collectList()`) — always without leaving the reactive world.
+
+A `Flux` is a sequence and a `Mono` is a value that can be absent, and the cases of
+xref:structure.adoc[the structure of a mapping] apply to them without an exception. A `Flux` never becomes one value
+of a `Mono<B>`, and a `Mono<A>` does not feed a `Flux<B>`. To do one of these, write a method such as
+`Mono<B> first(Flux<A> source)` or `Flux<B> many(Mono<A> source)`.
 
 == Values that can be absent
 
-A `Mono` and a `Flux` can be empty, so a value that is absent can become an empty one. A conversion runs only if the
-value is present.
+A `Mono` can be empty, so a value that is absent can become an empty one. A conversion runs only if the value is
+present. An empty `Flux` does not stand for an absent value.
 
 [cols="1,1,2"]
 |===
@@ -42,9 +47,10 @@ value is present.
 
 | `String` | `Mono<String>`, `Flux<String>` | `Mono.just(s)`, `Flux.just(s)`
 | `@Nullable String` | `Mono<String>` | `Mono.justOrEmpty(s)`
-| `@Nullable String` | `Flux<String>` | `Mono.justOrEmpty(s).flux()`
+| `@Nullable String` | `Flux<String>` | A compile error
 | `Optional<String>` | `Mono<String>` | `Mono.justOrEmpty(s)`
 | `Optional<String>` | `Flux<String>` | A compile error, as for a `List<String>`
+| `Flux<String>` | `Mono<String>` | A compile error, because a sequence never becomes one value
 | `Flux<Optional<String>>` | `Flux<Mono<String>>` | `s.map(optional -> Mono.justOrEmpty(optional))`
 | `Flux<Optional<String>>` | `Flux<String>` | A compile error, because the empty elements would disappear
 |===

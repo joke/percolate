@@ -316,7 +316,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        def error = compilation.errors().find { it.getMessage(null).contains("port 'zone'") }
+        def error = compilation.errors().find { it.getMessage(null).contains("needs the ambient value 'zone'") }
         error.getMessage(null).contains('(required by view(…))')
         error.source.name.endsWith('OrderMapper.java')
     }

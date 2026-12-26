@@ -33,7 +33,7 @@ class ReactorSelfCallSpec extends Specification {
         !messages.any { it.contains('self-call') }
     }
 
-    def 'a Flux and a Mono method that call each other are one error that names both'() {
+    def 'a Flux and a Mono method do not call each other: each names the conversion that it misses'() {
         when:
         def messages = errors('Flux<B> many(Flux<A> source);', 'Mono<B> single(Mono<A> source);')
 
@@ -41,11 +41,9 @@ class ReactorSelfCallSpec extends Specification {
         0 * _
 
         expect:
-        messages.count { it.contains('call each other') } == 1
-        messages.any {
-            it.startsWith('many(reactor.core.publisher.Flux<examples.Types.A>), ' +
-                    'single(reactor.core.publisher.Mono<examples.Types.A>) call each other')
-        }
+        !messages.any { it.contains('call each other') }
+        messages.any { it.startsWith('no conversion from reactor.core.publisher.Flux<examples.Types.A>') }
+        messages.any { it.startsWith('no conversion from reactor.core.publisher.Mono<examples.Types.A>') }
     }
 
     private List<String> errors(final String... members) {

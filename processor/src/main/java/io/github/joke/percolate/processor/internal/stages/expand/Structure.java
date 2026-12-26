@@ -159,7 +159,12 @@ class Structure {
         final var isSequence = isSequence(source);
         if (!each.isEmpty() || (isSequence && isSequenceItself(target))) {
             if (each.isEmpty()) {
-                refuse(goal, source, "percolate cannot map these sequences element by element", refuse);
+                // A strategy that knows why says so itself.
+                refuse(
+                        goal,
+                        source,
+                        "percolate cannot map these sequences element by element",
+                        refusal -> refuse.accept(refusal.asFallback(true)));
             }
             return each;
         }
