@@ -279,4 +279,39 @@ class RealisationDiagnosticsStageSpec extends Specification {
         true  | false
         false | true
     }
+
+    def 'the text of a named method names the source, the target and each method of the name'() {
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
+        def subject = plan(mapping, node())
+
+        when:
+        def text = spied.misfit(context, subject, miss, 'conv')
+
+        then:
+        1 * spied.what(miss.spot) >> 'the return value'
+        1 * spied.sourceOf(subject.binding, miss.spot) >> " (source 'a')"
+        1 * spied.methods(context, 'conv') >> "'conv(B)' returns C"
+        1 * spied._
+        0 * _
+
+        expect:
+        text == "no conversion${from} to Target for the return value (source 'a') with using = \"conv\": " +
+                "'conv(B)' returns C"
+
+        where:
+        source    | from
+        type('A') | ' from A'
+        null      | ''
+    }
+
+    def 'a text that says what using does is complete'() {
+        expect:
+        stage.naming(text, ' named') == expected
+
+        where:
+        text                  | expected
+        'other'               | 'other named'
+        'using = "f" is this' | 'using = "f" is this'
+    }
 }

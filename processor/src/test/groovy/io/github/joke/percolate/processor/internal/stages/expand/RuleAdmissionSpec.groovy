@@ -3,10 +3,12 @@ package io.github.joke.percolate.processor.internal.stages.expand
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import static io.github.joke.percolate.processor.test.Graphs.CODE
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.key
 import static io.github.joke.percolate.processor.test.Graphs.rule
@@ -136,5 +138,32 @@ class RuleAdmissionSpec extends Specification {
 
         where:
         passes << [true, false]
+    }
+
+    def 'a rule is a call of the named method if the goal names one and the rule is a call: #using, #kind'() {
+        def goal = key(binding: binding().withUsing(Optional.ofNullable(using)))
+
+        expect:
+        admission.isNamedCall(goal, Rule.of(kind, 'm', 1, CODE)) == named
+
+        where:
+        using  | kind              | named
+        'conv' | Rule.Kind.CALL    | true
+        'conv' | Rule.Kind.CONVERT | false
+        null   | Rule.Kind.CALL    | false
+    }
+
+    def 'the result of a named call does not have to fit'() {
+        def goal = key(binding: binding().withUsing(Optional.of('conv')))
+        def call = Rule.of(Rule.Kind.CALL, 'm', 1, CODE)
+
+        when:
+        def refusal = admission.refusalOf(goal, call)
+
+        then:
+        0 * _
+
+        expect:
+        refusal.empty
     }
 }
