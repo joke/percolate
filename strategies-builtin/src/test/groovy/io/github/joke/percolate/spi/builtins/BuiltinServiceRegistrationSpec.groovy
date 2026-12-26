@@ -57,12 +57,16 @@ class BuiltinServiceRegistrationSpec extends Specification {
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
     }
 
-    def 'ServiceLoader discovers the reader of @MapSubtype'() {
+    def 'ServiceLoader discovers one reader for each annotation'() {
         expect:
+        // The test classpath has a reader of its own for the page about extensions.
         ServiceLoader.load(DirectiveReader).stream()
-                .map { it.get().class.name }
-                .collect(Collectors.toSet())
-                .contains('io.github.joke.percolate.spi.builtins.subtype.MapSubtypeDirectiveReader')
+                .map { it.get().class }
+                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
+                .map { it.simpleName }
+                .collect(Collectors.toSet()) ==
+                ['MapDirectiveReader', 'MapAllDirectiveReader', 'MapEnumDirectiveReader', 'MapSubtypeDirectiveReader',
+                 'UnsetDirectiveReader', 'AmbientDirectiveReader'] as Set
     }
 
     def 'ServiceLoader discovers each container as data for the strategies'() {

@@ -6,6 +6,8 @@ import io.github.joke.percolate.spi.Subject
 import spock.lang.Specification
 import spock.lang.Tag
 
+import java.util.stream.Stream
+
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -35,7 +37,8 @@ class SupplyCheckSpec extends Specification {
     }
 
     static EqualNames.Result result(final Map values = [:]) {
-        new EqualNames.Result([], (values.settled ?: []) as Set, values.idle ?: [], values.sources ?: [], false)
+        new EqualNames.Result([], (values.settled ?: []) as Set, values.idle ?: [], values.sources ?: [],
+                values.unreadable ?: [], false)
     }
 
     TargetCheck.Scope scope() {
@@ -69,12 +72,12 @@ class SupplyCheckSpec extends Specification {
         errors*.subject.every { it.is(method) }
     }
 
-    def 'a mapping without an effect is a part of the error for missing properties: unknown name #unknown'() {
+    def 'a mapping without an effect is a part of the error for missing properties: faulty #faulty'() {
         def built = target([required('a')])
         def idle = new NameError(declared, 'no effect')
 
         when:
-        check.report(scope(), built, [], [] as Set, result(idle: [idle]), unknown)
+        check.report(scope(), built, [], [] as Set, result(idle: [idle]), faulty)
 
         then:
         0 * _
@@ -83,17 +86,17 @@ class SupplyCheckSpec extends Specification {
         errors*.message == ['nothing sets \'a\' of T. Add @Map(target = "a", ...)' + end]
 
         where:
-        unknown | end
+        faulty | end
         false   | '. no effect'
         true    | ''
     }
 
-    def 'a mapping without an effect is its own error if no property is missing: unknown name #unknown'() {
+    def 'a mapping without an effect is its own error if no property is missing: faulty #faulty'() {
         def built = target([optional('a')])
         def idle = new NameError(declared, 'no effect')
 
         when:
-        check.report(scope(), built, [], ['a'] as Set, result(idle: [idle]), unknown)
+        check.report(scope(), built, [], ['a'] as Set, result(idle: [idle]), faulty)
 
         then:
         0 * _
@@ -103,29 +106,36 @@ class SupplyCheckSpec extends Specification {
         errors*.subject.every { it.is(declared) }
 
         where:
-        unknown | expected
+        faulty | expected
         false   | ['no effect. Remove it']
         true    | []
     }
 
-    def 'the error for missing properties ends with the proposals'() {
+    def 'the error for missing properties ends with the proposals and the names that cannot be read'() {
         def built = target([required('a')])
         SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions()])
         def target = scope()
         def sources = [source('person')]
 
         when:
-        spied.report(target, built, ['in'], [] as Set, result(sources: sources), false)
+        spied.report(target, built, ['in'], [] as Set, result(sources: sources, unreadable: ['Hidden']), false)
 
         then:
-        1 * spied.proposals(target, ['in'], built.properties, built.properties, sources) >> '. Hint'
+        1 * spied.proposals(target, ['in'], built.properties, built.properties, sources) >> ['Hint?']
         1 * spied.open([] as Set, built.properties) >> built.properties
         1 * spied.nothingSets(target, built.properties, 'T', ['in']) >> 'text'
+        1 * spied.sentences { it.toList() == ['text', 'Hint?', 'Hidden'] } >> 'all'
         1 * spied._
         0 * _
 
         expect:
-        errors*.message == ['text. Hint']
+        errors*.message == ['all']
+    }
+
+    def 'each sentence stands one time, and a question keeps its mark'() {
+        expect:
+        check.sentences(Stream.of('a', 'b?', 'b?', 'c', 'a', 'd')) == 'a. b? c. d'
+        check.sentences(Stream.empty()) == ''
     }
 
     def 'the text for missing properties proposes a way for each'() {
@@ -138,9 +148,9 @@ class SupplyCheckSpec extends Specification {
 
     def 'a parameter with the name of a property is proposed'() {
         expect:
-        check.parameter(scope(), ['in'], 'person')
-                == '. The parameter \'person\' is a source only with @Map(target = "in.person", source = "person")'
-        check.parameter(scope(), [], 'name') == ''
+        check.parameter(scope(), ['in'], 'person') == Optional.of(
+                'The parameter \'person\' is a source only with @Map(target = "in.person", source = "person")')
+        check.parameter(scope(), [], 'name') == Optional.empty()
     }
 
     def 'a property of a source with a similar name is proposed, apart from one that the target has too'() {
@@ -156,7 +166,7 @@ class SupplyCheckSpec extends Specification {
         0 * _
 
         expect:
-        texts == [". Did you mean 'person.userName'?", '']
+        texts == [Optional.of("Did you mean 'person.userName'?"), Optional.empty()]
     }
 
     def 'each missing property has its proposals, and without a mapping there are none'() {
@@ -171,14 +181,14 @@ class SupplyCheckSpec extends Specification {
                 spied.proposals(target, [], properties, properties, [])]
 
         then:
-        1 * spied.parameter(target, [], 'name') >> 'a'
-        1 * spied.similar(target, 'name', ['name', 'zip'] as Set, sources) >> 'b'
-        1 * spied.parameter(target, [], 'zip') >> 'c'
-        1 * spied.similar(target, 'zip', ['name', 'zip'] as Set, sources) >> 'd'
+        1 * spied.parameter(target, [], 'name') >> Optional.of('a')
+        1 * spied.similar(target, 'name', ['name', 'zip'] as Set, sources) >> Optional.of('b')
+        1 * spied.parameter(target, [], 'zip') >> Optional.empty()
+        1 * spied.similar(target, 'zip', ['name', 'zip'] as Set, sources) >> Optional.of('d')
         2 * spied._
         0 * _
 
         expect:
-        texts == ['abcd', '']
+        texts == [['a', 'b', 'd'], []]
     }
 }

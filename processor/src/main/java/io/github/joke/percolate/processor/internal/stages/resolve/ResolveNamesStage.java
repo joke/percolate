@@ -7,6 +7,7 @@ import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree;
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory;
+import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
@@ -27,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
@@ -81,6 +83,9 @@ public final class ResolveNamesStage implements Stage {
         directives.getBinds().stream()
                 .filter(bind -> !scope.isInSequence(bind.getTargetPath()))
                 .forEach(bind -> sourcePaths.check(bind, inputs, resolveCtx).ifPresent(errors::add));
+        directives.getFills().stream()
+                .filter(fill -> fill.getTargetPath().contains(ARGUMENT))
+                .forEach(fill -> errors.add(noProperty(fill)));
         directives.getMethods().values().forEach(named -> namedMethods
                 .check(named, ctx)
                 .ifPresent(errors::add));
@@ -88,6 +93,13 @@ public final class ResolveNamesStage implements Stage {
         errors.forEach(found ->
                 ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));
         return ctx.isBroken(element) ? Optional.empty() : Optional.of(new MethodTree(method, binding, inputs));
+    }
+
+    // The argument of a default is a part of a target in the tree, but no object that properties can fill.
+    @VisibleForTesting
+    NameError noProperty(final Fill fill) {
+        return new NameError(
+                fill.getSubject(), "the target '" + join(".", fill.getTargetPath()) + "' is not a property");
     }
 
     // The place of the first declaration of each target path.

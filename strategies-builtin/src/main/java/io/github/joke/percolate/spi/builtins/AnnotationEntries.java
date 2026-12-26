@@ -74,6 +74,13 @@ public class AnnotationEntries {
         return ((TypeElement) element).getQualifiedName().toString();
     }
 
+    // The path that member declares, or the empty path if the author did not write it or wrote it empty.
+    public static List<String> pathOf(final Map<String, AnnotationValue> written, final String member) {
+        final var value = written.get(member);
+        final var path = value == null ? "" : value.getValue().toString();
+        return path.isEmpty() ? List.of() : List.of(path.split("\\.", -1));
+    }
+
     // mirror's written members only, keyed by simple name — never a member left at its declared default.
     public static Map<String, AnnotationValue> writtenMembers(final AnnotationMirror mirror) {
         final var written = new LinkedHashMap<String, AnnotationValue>();

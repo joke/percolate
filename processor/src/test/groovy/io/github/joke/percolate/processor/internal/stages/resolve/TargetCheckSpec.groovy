@@ -51,7 +51,7 @@ class TargetCheckSpec extends Specification {
 
     static EqualNames.Result nothing(final Map values = [:]) {
         new EqualNames.Result(values.supplied ?: [], (values.settled ?: []) as Set, values.idle ?: [],
-                values.sources ?: [], values.broken ?: false)
+                values.sources ?: [], [], values.broken ?: false)
     }
 
     TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
@@ -230,12 +230,6 @@ class TargetCheckSpec extends Specification {
         check.named(['Name', 'agee', 'zzzzz'].stream(), [optional('name'), optional('age')]) == ['name', 'age'] as Set
     }
 
-    def 'a name that no property has is unknown'() {
-        expect:
-        check.hasUnknown(['name'], [optional('name')]) == false
-        check.hasUnknown(['name', 'zip'], [optional('name')])
-    }
-
     def 'the open properties get the supplies of the mappings of equal names, and the tree has no fill'() {
         def fill = new Fill([], ['p'], declared)
         def found = new EqualNames.Supplied(optional('age'), binding(path: ['p', 'age'], bound: true))
@@ -257,6 +251,20 @@ class TargetCheckSpec extends Specification {
         result.members.keySet() as List == ['name', 'age']
         result.fills == []
         errors.empty
+    }
+
+    def 'an error that was there before is no wrong declaration of a part'() {
+        def named = target([optional('name')])
+        errors.add(new NameError(declared, 'earlier'))
+
+        when:
+        check.properties(scope(), binding(), named, [])
+
+        then:
+        1 * supplies.open([] as Set, named.properties) >> named.properties
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], named.properties, [], 'T')) >> nothing()
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], [] as Set, nothing(), false)
+        0 * _
     }
 
     def 'nothing is said about missing properties if a mapping of equal names has a wrong source'() {

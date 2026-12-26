@@ -5,12 +5,15 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.String.join;
+import static java.util.function.Function.identity;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -32,7 +35,8 @@ public class SupplyCheck {
     }
 
     // One error names all properties without a supply. A mapping of equal names without an effect is a part of it, so
-    // that the two are not two errors. A wrong name can be the reason for no effect, so that is not said then.
+    // that the two are not two errors. A wrong declaration of a part can be the reason for no effect, so that is not
+    // said then.
     @VisibleForTesting
     void report(
             final TargetCheck.Scope scope,
@@ -40,11 +44,11 @@ public class SupplyCheck {
             final List<String> path,
             final Set<String> named,
             final EqualNames.Result equal,
-            final boolean unknown) {
+            final boolean faulty) {
         final var missing = open(named, built.getProperties()).stream()
                 .filter(property -> !equal.getSettled().contains(property.getName()))
                 .collect(toUnmodifiableList());
-        final var idle = unknown ? List.<NameError>of() : equal.getIdle();
+        final var idle = faulty ? List.<NameError>of() : equal.getIdle();
         if (missing.isEmpty()) {
             idle.forEach(found ->
                     scope.getErrors().add(new NameError(found.getSubject(), found.getMessage() + ". Remove it")));
@@ -52,9 +56,20 @@ public class SupplyCheck {
         }
         scope.report(
                 path,
-                nothingSets(scope, missing, built.getName(), path)
-                        + proposals(scope, path, missing, built.getProperties(), equal.getSources())
-                        + idle.stream().map(found -> ". " + found.getMessage()).collect(joining()));
+                sentences(Stream.of(
+                                Stream.of(nothingSets(scope, missing, built.getName(), path)),
+                                proposals(scope, path, missing, built.getProperties(), equal.getSources()).stream(),
+                                equal.getUnreadable().stream(),
+                                idle.stream().map(NameError::getMessage))
+                        .flatMap(identity())));
+    }
+
+    // Each sentence one time. A question has its own mark at its end.
+    @VisibleForTesting
+    String sentences(final Stream<String> texts) {
+        return texts.distinct()
+                .reduce((text, next) -> text + (text.endsWith("?") ? " " : ". ") + next)
+                .orElse("");
     }
 
     @VisibleForTesting
@@ -87,33 +102,33 @@ public class SupplyCheck {
     // of a mapping of equal names with a similar name. A property that the target has too is none, because it is the
     // supply of that one.
     @VisibleForTesting
-    String proposals(
+    List<String> proposals(
             final TargetCheck.Scope scope,
             final List<String> path,
             final List<Property> missing,
             final List<Property> properties,
             final List<EqualNames.Source> sources) {
         if (sources.isEmpty()) {
-            return "";
+            return List.of();
         }
         final var taken = properties.stream().map(Property::getName).collect(toUnmodifiableSet());
         return missing.stream()
                 .map(Property::getName)
-                .map(name -> parameter(scope, path, name) + similar(scope, name, taken, sources))
-                .collect(joining());
+                .flatMap(name -> Stream.concat(
+                        parameter(scope, path, name).stream(), similar(scope, name, taken, sources).stream()))
+                .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    String parameter(final TargetCheck.Scope scope, final List<String> path, final String name) {
+    Optional<String> parameter(final TargetCheck.Scope scope, final List<String> path, final String name) {
         return scope.getInputs()
                 .published(name)
-                .map(input -> ". The parameter '" + name + "' is a source only with @Map(target = \""
-                        + scope.dotted(path, name) + "\", source = \"" + name + "\")")
-                .orElse("");
+                .map(input -> "The parameter '" + name + "' is a source only with @Map(target = \""
+                        + scope.dotted(path, name) + "\", source = \"" + name + "\")");
     }
 
     @VisibleForTesting
-    String similar(
+    Optional<String> similar(
             final TargetCheck.Scope scope,
             final String name,
             final Set<String> taken,
@@ -124,8 +139,7 @@ public class SupplyCheck {
                         .flatMap(type -> suggestions.similar(name, others(type, taken, ctx)).stream())
                         .map(found -> scope.dotted(source.getPath(), found)))
                 .findFirst()
-                .map(found -> ". Did you mean '" + found + "'?")
-                .orElse("");
+                .map(found -> "Did you mean '" + found + "'?");
     }
 
     // The properties of a source that no property of the target has.

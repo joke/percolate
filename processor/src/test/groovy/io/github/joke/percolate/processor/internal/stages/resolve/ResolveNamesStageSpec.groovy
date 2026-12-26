@@ -157,6 +157,28 @@ class ResolveNamesStageSpec extends Specification {
         reported == ['map(Person): source', 'map(Person): target']
     }
 
+    def 'a mapping of equal names for the argument of a default is an error'() {
+        Subject place = Stub()
+        def declared = directives(fills: [new Fill(['a', '<argument>'], [], place), new Fill(['a'], [], Stub(Subject))])
+
+        when:
+        stage.resolve(context, declared, resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * bindingTree.of(declared) >> binding()
+        1 * targets.check({ !it.rejected }, binding(), type('T'), []) >> binding()
+        2 * context.isBroken(mapping) >>> [false, true]
+        1 * context.report(mapping) {
+            verifyAll(it) {
+                position.is(place)
+                message == "map(Person): the target 'a.<argument>' is not a property"
+            }
+        }
+        0 * _
+    }
+
     def 'the first declaration of each target is its place'() {
         Subject first = Stub()
         Subject second = Stub()

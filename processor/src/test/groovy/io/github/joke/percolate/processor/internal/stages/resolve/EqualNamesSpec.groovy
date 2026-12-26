@@ -5,7 +5,6 @@ import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
-import java.util.stream.Collectors
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -133,19 +132,57 @@ class EqualNamesSpec extends Specification {
         errors.empty
     }
 
-    def 'a source that is declared two times counts one time'() {
-        def person = source('person')
+    def 'a repeated mapping is an error at the second declaration'() {
+        def one = new Fill([], ['person'], first)
 
         when:
-        def result = names.distinct(scope(), [person, source('person', second), source('home')])
+        names.refuseRepeated(scope(), ['person'], [one])
+        names.refuseRepeated(scope(), ['person'], [one, new Fill([], [], second)])
 
         then:
         0 * _
 
         expect:
-        result == [person, source('home')]
+        names.isOnce([one])
+        !names.isOnce([one, one])
         errors*.message == ["@MapAll from 'person' is declared two times. Remove one of them"]
         errors*.subject.every { it.is(second) }
+    }
+
+    def 'a name that a source cannot read is said with the words of a declared source path'() {
+        def person = new EqualNames.Source(['person'], [type('A'), type('B')], first)
+
+        when:
+        def texts = [names.cannotRead(scope(), person, 'name'), names.cannotRead(scope(), person, 'age')]
+
+        then:
+        1 * sourcePaths.hiddenReason(type('A'), 'name', ctx) >> Optional.empty()
+        1 * sourcePaths.hiddenReason(type('B'), 'name', ctx) >> Optional.of('it is private')
+        1 * sourcePaths.hiddenReason(type('A'), 'age', ctx) >> Optional.empty()
+        1 * sourcePaths.hiddenReason(type('B'), 'age', ctx) >> Optional.empty()
+        0 * _
+
+        expect:
+        texts == [Optional.of("cannot read 'person.name': it is private"), Optional.empty()]
+    }
+
+    def 'only an unsupplied name of a source that has an effect is said to be unreadable'() {
+        def person = source('person')
+        def home = source('home', second)
+        EqualNames spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        def target = scope()
+
+        when:
+        def texts = spied.unreadable(target, [property('id'), property('name')], ['id'] as Set, [person, home],
+                [new EqualNames.Offer(property('id'), [person])])
+
+        then:
+        1 * spied.cannotRead(target, person, 'name') >> Optional.of('cannot read it')
+        1 * spied._
+        0 * _
+
+        expect:
+        texts == ['@MapAll cannot read it']
     }
 
     def 'a source has a property if one of its types reads the name'() {
@@ -229,11 +266,13 @@ class EqualNamesSpec extends Specification {
         def used = source('person')
         def unused = source('home', second)
         def request = new EqualNames.Request([], [property('name')], [], 'Human')
+        def target = scope()
 
         when:
-        def idle = names.idle(request, [used, unused], [new EqualNames.Offer(property('name'), [used])])
+        def idle = names.idle(target, request, [used, unused], [new EqualNames.Offer(property('name'), [used])])
 
         then:
+        1 * sourcePaths.hiddenReason(type('Person'), 'name', ctx) >> Optional.empty()
         0 * _
 
         expect:
@@ -244,12 +283,28 @@ class EqualNamesSpec extends Specification {
 
     def 'a source of a target without an open property says so'() {
         expect:
-        names.noEffect(new EqualNames.Request([], [], [], 'Human'), source('person'))
+        names.noEffect(scope(), new EqualNames.Request([], [], [], 'Human'), source('person'))
                 == "@MapAll from 'person' has no effect: Human has no property without a declaration"
     }
 
-    def 'the open properties get the sources, without the duplicates'() {
-        def fills = [new Fill([], ['person'], first), new Fill([], ['home'], second), new Fill([], ['nope'], second)]
+    def 'a source without an effect names the member that it cannot read'() {
+        def request = new EqualNames.Request([], [property('id'), property('name')], [], 'Human')
+
+        when:
+        def text = names.noEffect(scope(), request, source('person'))
+
+        then:
+        1 * sourcePaths.hiddenReason(type('Person'), 'id', ctx) >> Optional.empty()
+        1 * sourcePaths.hiddenReason(type('Person'), 'name', ctx) >> Optional.of('it is private')
+        0 * _
+
+        expect:
+        text == "@MapAll from 'person' has no effect: it cannot read 'person.name': it is private"
+    }
+
+    def 'the open properties get the sources, without the duplicates and the repeated mappings'() {
+        def fills = [new Fill([], ['person'], first), new Fill([], ['home'], second), new Fill([], ['nope'], second),
+                     new Fill([], ['home'], first)]
         def request = new EqualNames.Request(fills, [property('id'), property('name'), property('age')], [], 'Human')
         def person = source('person')
         def home = source('home', second)
@@ -263,16 +318,21 @@ class EqualNamesSpec extends Specification {
         def result = spied.supply(target, request)
 
         then:
+        4 * spied.pathOf(target) { it in fills } >> { _, Fill fill -> fill.sourcePath }
         1 * spied.source(target, fills[0]) >> Optional.of(person)
         1 * spied.source(target, fills[1]) >> Optional.of(home)
         1 * spied.source(target, fills[2]) >> Optional.empty()
-        1 * spied.distinct(target, [person, home]) >> [person, home]
+        1 * spied.refuseRepeated(target, ['person'], [fills[0]]) >> {}
+        1 * spied.refuseRepeated(target, ['home'], [fills[1], fills[3]]) >> {}
         1 * spied.offer(ctx, property('id'), [person, home]) >> new EqualNames.Offer(property('id'), [person, home])
         1 * spied.offer(ctx, property('name'), [person, home]) >> new EqualNames.Offer(property('name'), [home])
         1 * spied.offer(ctx, property('age'), [person, home]) >> new EqualNames.Offer(property('age'), [])
         1 * spied.duplicates(target, [], offered) >> {}
+        1 * spied.isOnce([fills[0]]) >> true
+        1 * spied.isOnce([fills[1], fills[3]]) >> false
         1 * spied.supplied(target, [], offered[1]) >> supplied
-        1 * spied.idle(request, [person, home], offered) >> []
+        1 * spied.idle(target, request, [person], offered) >> []
+        1 * spied.unreadable(target, request.open, ['id', 'name'] as Set, [person, home], offered) >> ['hidden']
         1 * spied._
         0 * _
 
@@ -281,6 +341,7 @@ class EqualNamesSpec extends Specification {
         result.settled == ['id', 'name'] as Set
         result.idle == []
         result.sources == [person, home]
+        result.unreadable == ['hidden']
         result.broken
     }
 
@@ -292,32 +353,54 @@ class EqualNamesSpec extends Specification {
         0 * _
 
         expect:
-        result == new EqualNames.Result([], [] as Set, [], [], false)
+        result == new EqualNames.Result([], [] as Set, [], [], [], false)
         errors.empty
     }
 
-    def 'a mapping whose source cannot be read is broken: #broken'() {
+    def 'a mapping whose source cannot be read is broken'() {
         def fill = new Fill([], ['person'], first)
+        def request = new EqualNames.Request([fill], [], [], 'Human')
         EqualNames spied = Spy(constructorArgs: [reads, sourcePaths, creation])
         def target = scope()
 
         when:
-        def result = spied.supply(target, new EqualNames.Request([fill], [], [], 'Human'))
+        def result = spied.supply(target, request)
 
         then:
-        1 * spied.source(target, fill) >> resolved
-        1 * spied.distinct(target, resolved.stream().collect(Collectors.toList())) >> []
+        1 * spied.pathOf(target, fill) >> ['person']
+        1 * spied.source(target, fill) >> Optional.empty()
         1 * spied.duplicates(target, [], []) >> {}
-        1 * spied.idle(new EqualNames.Request([fill], [], [], 'Human'), [], []) >> []
+        1 * spied.idle(target, request, [], []) >> []
+        1 * spied.unreadable(target, [], [] as Set, [], []) >> []
         1 * spied._
         0 * _
 
         expect:
-        result.broken == broken
+        result.broken
+    }
 
-        where:
-        resolved                                        | broken
-        Optional.empty()                                | true
-        Optional.of(new EqualNames.Source([], [], null)) | false
+    def 'a mapping whose source is read is not broken'() {
+        def fill = new Fill([], ['person'], first)
+        def request = new EqualNames.Request([fill], [], [], 'Human')
+        def person = source('person')
+        EqualNames spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        def target = scope()
+
+        when:
+        def result = spied.supply(target, request)
+
+        then:
+        1 * spied.pathOf(target, fill) >> ['person']
+        1 * spied.source(target, fill) >> Optional.of(person)
+        1 * spied.refuseRepeated(target, ['person'], [fill]) >> {}
+        1 * spied.duplicates(target, [], []) >> {}
+        1 * spied.isOnce([fill]) >> true
+        1 * spied.idle(target, request, [person], []) >> []
+        1 * spied.unreadable(target, [], [] as Set, [person], []) >> []
+        1 * spied._
+        0 * _
+
+        expect:
+        !result.broken
     }
 }

@@ -144,13 +144,14 @@ public class TargetCheck {
         final var properties = built.getProperties();
         final var members = new LinkedHashMap<String, Binding>();
         final var selected = new LinkedHashMap<String, TypeUse>();
+        final var before = scope.getErrors().size();
         binding.getMembers().forEach((name, member) -> member(scope, members, selected, name, member, built, path));
         final var unset = new LinkedHashSet<String>();
         binding.getUnset().forEach(name -> unset(scope, members.keySet(), name, built, path)
                 .ifPresent(unset::add));
-        final var names = concat(binding.declaredMembers().stream(), binding.getUnset().stream())
-                .collect(toUnmodifiableList());
-        final var named = named(names.stream(), properties);
+        // A wrong declaration of a part can be the reason why a mapping of equal names has no effect.
+        final var faulty = scope.getErrors().size() > before;
+        final var named = named(concat(binding.declaredMembers().stream(), binding.getUnset().stream()), properties);
         final var equal = equalNames.supply(
                 scope,
                 new EqualNames.Request(binding.getFills(), supplies.open(named, properties), path, built.getName()));
@@ -158,15 +159,10 @@ public class TargetCheck {
                 .forEach(found -> supply(scope, members, selected, found.getProperty(), found.getBinding(), path));
         // A rejected declaration is missing from the tree, so its target would look like one without a supply.
         if (!scope.isRejected() && !equal.isBroken()) {
-            supplies.report(scope, built, path, named, equal, hasUnknown(names, properties));
+            supplies.report(scope, built, path, named, equal, faulty);
         }
         return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset, selected)
                 .withBranches(binding.getBranches());
-    }
-
-    @VisibleForTesting
-    boolean hasUnknown(final List<String> names, final List<Property> properties) {
-        return names.stream().anyMatch(name -> match(name, properties).isEmpty());
     }
 
     // Adds the member under the name of its property.

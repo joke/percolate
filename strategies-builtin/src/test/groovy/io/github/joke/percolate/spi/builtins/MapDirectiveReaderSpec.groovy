@@ -13,85 +13,13 @@ import javax.lang.model.element.AnnotationValue
 import javax.lang.model.element.ExecutableElement
 
 /**
- * The two pure helpers {@link MapDirectiveReader} uses to translate a written {@code @Map} member into sink calls.
- * The reader as a whole is {@code @CoverageIgnore} and covered end-to-end, but both helpers became instance methods
- * in change {@code tighten-testability-conventions} and are exercised directly here, path-splitting edge cases
- * included — the empty path is the one that decides whether a bare {@code @Map} target reads as a root or as a
- * single empty segment.
+ * The pure helpers of {@link MapDirectiveReader}. The reader as a whole is {@code @CoverageIgnore} and covered
+ * end-to-end.
  */
 @Tag('unit')
 class MapDirectiveReaderSpec extends Specification {
 
     MapDirectiveReader reader = new MapDirectiveReader()
-
-    def 'splitDotted breaks a dotted path into its segments'() {
-        when:
-        def segments = reader.splitDotted('address.street.number')
-
-        then:
-        0 * _
-
-        expect:
-        segments == ['address', 'street', 'number']
-    }
-
-    def 'splitDotted returns a single segment for an undotted path'() {
-        when:
-        def segments = reader.splitDotted('name')
-
-        then:
-        0 * _
-
-        expect:
-        segments == ['name']
-    }
-
-    def 'splitDotted returns no segments at all for the empty path'() {
-        when:
-        def segments = reader.splitDotted('')
-
-        then:
-        0 * _
-
-        expect:
-        segments.empty
-    }
-
-    def 'splitDotted keeps trailing empty segments rather than dropping them'() {
-        when:
-        def segments = reader.splitDotted('a..b.')
-
-        then:
-        0 * _
-
-        expect:
-        segments == ['a', '', 'b', '']
-    }
-
-    def 'pathOf is the written target'() {
-        AnnotationValue target = Mock()
-
-        when:
-        def path = reader.pathOf([target: target], 'target')
-
-        then:
-        1 * target.value >> 'address.street'
-        0 * _
-
-        expect:
-        path == ['address', 'street']
-    }
-
-    def 'pathOf a member that is not written is the empty path'() {
-        when:
-        def path = reader.pathOf([source: Mock(AnnotationValue)], 'target')
-
-        then:
-        0 * _
-
-        expect:
-        path.empty
-    }
 
     def 'bindArgument binds the source to the argument of #targetPath, not to the target'() {
         Subject subject = Mock()

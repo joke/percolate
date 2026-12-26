@@ -18,8 +18,11 @@ import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.String.join;
+import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
@@ -36,24 +39,78 @@ public class EqualNames {
 
     @VisibleForTesting
     Result supply(final TargetCheck.Scope scope, final Request request) {
-        final var resolved = request.getFills().stream()
-                .flatMap(fill -> source(scope, fill).stream())
+        // By the path that each mapping reads, so that a declaration that is repeated gives each error one time.
+        final var declared = request.getFills().stream()
+                .collect(groupingBy(fill -> pathOf(scope, fill), LinkedHashMap::new, toList()));
+        final var sources = declared.values().stream()
+                .flatMap(same -> source(scope, same.get(0)).stream())
                 .collect(toUnmodifiableList());
-        final var sources = distinct(scope, resolved);
+        sources.forEach(
+                source -> refuseRepeated(scope, source.getPath(), requireNonNull(declared.get(source.getPath()))));
         final var offers = request.getOpen().stream()
                 .map(property -> offer(scope.getCtx(), property, sources))
                 .filter(offer -> !offer.getSources().isEmpty())
                 .collect(toUnmodifiableList());
         duplicates(scope, request.getPath(), offers);
+        final var settled =
+                offers.stream().map(offer -> offer.getProperty().getName()).collect(toUnmodifiableSet());
+        // A repeated mapping has its error, so it is not also one without an effect.
+        final var once = sources.stream()
+                .filter(source -> isOnce(requireNonNull(declared.get(source.getPath()))))
+                .collect(toUnmodifiableList());
+        final var idle = idle(scope, request, once, offers);
         return new Result(
                 offers.stream()
                         .filter(not(Offer::isDuplicate))
                         .map(offer -> supplied(scope, request.getPath(), offer))
                         .collect(toUnmodifiableList()),
-                offers.stream().map(offer -> offer.getProperty().getName()).collect(toUnmodifiableSet()),
-                idle(request, sources, offers),
+                settled,
+                idle,
                 sources,
-                resolved.size() < request.getFills().size());
+                unreadable(scope, request.getOpen(), settled, sources, offers),
+                sources.size() < declared.size());
+    }
+
+    @VisibleForTesting
+    boolean isOnce(final List<Fill> same) {
+        return same.stream().skip(1).findAny().isEmpty();
+    }
+
+    @VisibleForTesting
+    void refuseRepeated(final TargetCheck.Scope scope, final List<String> path, final List<Fill> same) {
+        same.stream().skip(1).findFirst().ifPresent(again -> scope.getErrors()
+                .add(new NameError(
+                        again.getSubject(),
+                        "@MapAll from '" + join(".", path) + "' is declared two times. Remove one of them")));
+    }
+
+    // Why a source does not have a property that nothing supplies, although its class has the name. A source without
+    // an effect says this in its own text.
+    @VisibleForTesting
+    List<String> unreadable(
+            final TargetCheck.Scope scope,
+            final List<Property> open,
+            final Set<String> settled,
+            final List<Source> sources,
+            final List<Offer> offers) {
+        return open.stream()
+                .map(Property::getName)
+                .filter(name -> !settled.contains(name))
+                .flatMap(name -> sources.stream()
+                        .filter(source -> offers.stream()
+                                .anyMatch(offer -> offer.getSources().contains(source)))
+                        .flatMap(source -> cannotRead(scope, source, name).stream()))
+                .map(text -> "@MapAll " + text)
+                .collect(toUnmodifiableList());
+    }
+
+    // The words of the error of a declared source path for a member that the generated class cannot use.
+    @VisibleForTesting
+    Optional<String> cannotRead(final TargetCheck.Scope scope, final Source source, final String name) {
+        return source.getTypes().stream()
+                .flatMap(type -> sourcePaths.hiddenReason(type, name, scope.getCtx()).stream())
+                .findFirst()
+                .map(reason -> "cannot read '" + scope.dotted(source.getPath(), name) + "': " + reason);
     }
 
     // The source of a mapping with its types, or empty if it is wrong; that is reported.
@@ -115,25 +172,6 @@ public class EqualNames {
                 + " element";
     }
 
-    // Each source one time. A repeated declaration is reported, so it is no duplicate of its own properties.
-    @VisibleForTesting
-    List<Source> distinct(final TargetCheck.Scope scope, final List<Source> sources) {
-        final var found = new LinkedHashMap<List<String>, Source>();
-        sources.forEach(source -> keep(scope, found, source));
-        return List.copyOf(found.values());
-    }
-
-    @VisibleForTesting
-    void keep(final TargetCheck.Scope scope, final Map<List<String>, Source> found, final Source source) {
-        if (found.putIfAbsent(source.getPath(), source) != null) {
-            scope.getErrors()
-                    .add(new NameError(
-                            source.getSubject(),
-                            "@MapAll from '" + join(".", source.getPath())
-                                    + "' is declared two times. Remove one of them"));
-        }
-    }
-
     // The sources that have the property, by the question that a declared source path asks.
     @VisibleForTesting
     Offer offer(final ResolveCtx ctx, final Property property, final List<Source> sources) {
@@ -189,21 +227,32 @@ public class EqualNames {
 
     // Each mapping that has none of the open properties.
     @VisibleForTesting
-    List<NameError> idle(final Request request, final List<Source> sources, final List<Offer> offers) {
+    List<NameError> idle(
+            final TargetCheck.Scope scope,
+            final Request request,
+            final List<Source> sources,
+            final List<Offer> offers) {
         return sources.stream()
                 .filter(source ->
                         offers.stream().noneMatch(offer -> offer.getSources().contains(source)))
-                .map(source -> new NameError(source.getSubject(), noEffect(request, source)))
+                .map(source -> new NameError(source.getSubject(), noEffect(scope, request, source)))
                 .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting
-    String noEffect(final Request request, final Source source) {
+    String noEffect(final TargetCheck.Scope scope, final Request request, final Source source) {
         final var from = join(".", source.getPath());
-        return "@MapAll from '" + from + "' has no effect: "
-                + (request.getOpen().isEmpty()
-                        ? request.getType() + " has no property without a declaration"
-                        : "'" + from + "' has no property with the name of an open property of " + request.getType());
+        final var prefix = "@MapAll from '" + from + "' has no effect: ";
+        if (request.getOpen().isEmpty()) {
+            return prefix + request.getType() + " has no property without a declaration";
+        }
+        return prefix
+                + request.getOpen().stream()
+                        .flatMap(property -> cannotRead(scope, source, property.getName()).stream())
+                        .findFirst()
+                        .map(text -> "it " + text)
+                        .orElseGet(() -> "'" + from + "' has no property with the name of an open property of "
+                                + request.getType());
     }
 
     // The mappings of equal names of a target, and what they can supply: its properties without a declaration.
@@ -253,6 +302,9 @@ public class EqualNames {
         List<NameError> idle;
 
         List<Source> sources;
+
+        // Why a source does not have a property that nothing supplies, although its class has the name.
+        List<String> unreadable;
 
         // Whether a mapping has a wrong source, so that its properties are not known.
         boolean broken;
