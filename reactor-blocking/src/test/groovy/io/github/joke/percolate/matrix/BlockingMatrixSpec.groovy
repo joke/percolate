@@ -129,6 +129,40 @@ class BlockingMatrixSpec extends Specification {
         'Mono<List<A>>' | 'Mono<List<C>>'         | 'Mono.error(new IllegalStateException())'
     }
 
+    def 'a property #target from #source is built without a subscription and without a blocking call'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "items", source = "a.items") Out map(In a); ' +
+                'default String built(In a) { map(a); return "built"; } default C c(A a) { return new C("" + a.id); } }'
+        def in_ = "public class In { private final ${source} items; public In(${source} items) { this.items = items; } " +
+                "public ${source} getItems() { return items; } }"
+        def out = "public class Out { private final ${target} items; public Out(${target} items) { this.items = items; } " +
+                "public ${target} getItems() { return items; } }"
+
+        expect:
+        new MapperRunner().run([mapper, qualified(in_), qualified(out), A, C], 'built', qualified(argument)) == 'built'
+
+        where:
+        source    | target          | argument
+        'Flux<A>' | 'Flux<C>'       | 'new In(Flux.error(new IllegalStateException()))'
+        'Flux<A>' | 'Mono<List<C>>' | 'new In(Flux.error(new IllegalStateException()))'
+        'Mono<A>' | 'Mono<C>'       | 'new In(Mono.error(new IllegalStateException()))'
+    }
+
+    // Only a value that is made first gives these targets, so the mapper method itself blocks. The manual warns.
+    def 'a #target from #source blocks when the mapper method is called'() {
+        def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a); " +
+                "default String built(${source} a) { map(a); return \"built\"; } " +
+                'default C c(A a) { return new C("" + a.id); } }'
+
+        expect:
+        compileAndRun(mapper, 'built', argument) == 'throws IllegalStateException'
+
+        where:
+        source          | target                    | argument
+        'Flux<A>'       | 'Mono<Optional<List<C>>>' | 'Flux.error(new IllegalStateException())'
+        'List<Mono<A>>' | 'Mono<List<@Nullable C>>' | 'List.of(Mono.error(new IllegalStateException()))'
+        'Mono<A>'       | '@Nullable Flux<C>'       | 'Mono.error(new IllegalStateException())'
+    }
+
     private static String run(String source, String target, String argument) {
         def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a); " +
                 'default C c(A a) { return new C("" + a.id); } }'
