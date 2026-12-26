@@ -25,7 +25,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 4. Robustness
 
 - [x] 4.1 Report an exception of a strategy with the name of its class. Verify with strategies that throw in a question and in their code.
-- [ ] 4.2 Load the processor on JDK 11 (design D4). Verify with a run on a real JDK 11 (a downloaded archive in the scratchpad), and check the class file version of each artifact and of its dependencies on the processor path.
+- [x] 4.2 Load the processor on JDK 11 (design D4). Verify with a run on a real JDK 11 (a downloaded archive in the scratchpad), and check the class file version of each artifact and of its dependencies on the processor path.
 
 ## 5a. Defects that the verification of the earlier changes found
 

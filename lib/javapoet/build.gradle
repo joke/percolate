@@ -4,6 +4,9 @@
 // would trip the "no production class imports the unrelocated upstream JavaPoet package" rule against the
 // overlay's dependencies on its own package siblings. Everything else the rules protect is absent from this
 // module - it is vendored third-party code, not percolate's own.
+import java.nio.file.FileSystems
+import java.nio.file.Files
+
 plugins {
     id 'java-library'
     id 'com.gradleup.shadow'
@@ -27,6 +30,39 @@ tasks.named('shadowJar') {
     relocate 'com.palantir.javapoet', 'io.github.joke.percolate.lib.javapoet'
     filesMatching('com/palantir/javapoet/MethodSpec*.class') {
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
+    // Upstream JavaPoet is compiled for Java 17, and the processor must load on Java 11. Two changes of the class
+    // files are enough, because the classes use no other API and no instruction that is newer than Java 11:
+    //  - the version number of each class file becomes the number of Java 11;
+    //  - the builder of TypeSpec asks whether a type has the modifier SEALED, which a compiler of Java 11 does not
+    //    have. It asks for NATIVE instead, a modifier that no type has, so the answer stays "no". Percolate generates
+    //    no sealed type.
+    // A new JavaPoet version needs this check again, with a run of the processor on JDK 11.
+    doLast {
+        def java11 = 55
+        // One text of the constant pool: the tag 1, the length 6 and the six characters.
+        def constant = { String text -> new String([1, 0, 6] as byte[], 'ISO-8859-1') + text }
+        def renamed = 0
+        FileSystems.newFileSystem(archiveFile.get().asFile.toPath(), (ClassLoader) null).withCloseable { jar ->
+            Files.walk(jar.getPath('/')).withCloseable { entries ->
+                entries.iterator().findAll { it.toString().endsWith('.class') }.each { entry ->
+                    // ISO-8859-1 maps each byte to one character and back.
+                    def text = new String(Files.readAllBytes(entry), 'ISO-8859-1')
+                    if (entry.toString().endsWith('/TypeSpec$Builder.class')) {
+                        renamed += text.count(constant('SEALED'))
+                        text = text.replace(constant('SEALED'), constant('NATIVE'))
+                    }
+                    def bytes = text.getBytes('ISO-8859-1')
+                    if ((bytes[7] & 0xff) > java11) {
+                        bytes[7] = java11 as byte
+                    }
+                    Files.write(entry, bytes)
+                }
+            }
+        }
+        if (renamed != 1) {
+            throw new GradleException("TypeSpec.Builder of JavaPoet names SEALED $renamed times, and not once")
+        }
     }
 }
 

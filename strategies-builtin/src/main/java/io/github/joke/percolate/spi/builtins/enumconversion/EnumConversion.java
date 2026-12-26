@@ -63,10 +63,9 @@ public final class EnumConversion implements ExpansionStrategy {
     // in the feature that owns the option's meaning, rather than in a core class.
     private static final String SWITCH_STYLE_OPTION = "percolate.switch.style";
 
-    // SourceVersion.RELEASE_14 cannot be referenced as a compile-time symbol under this module's --release 11
-    // target (it postdates the JDK 11 platform API `--release` restricts compilation to); the toolchain JDK the
-    // processor actually runs on always has it, so a runtime valueOf lookup resolves it safely.
-    private static final SourceVersion JAVA_14 = SourceVersion.valueOf("RELEASE_14");
+    // The first Java version with switch expressions. It is a number: SourceVersion has no constant RELEASE_14 on a
+    // compiler of a JDK below 14. The number of SourceVersion.RELEASE_n is the end of its name.
+    private static final int SWITCH_EXPRESSIONS = 14;
 
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
@@ -202,7 +201,8 @@ public final class EnumConversion implements ExpansionStrategy {
         if (style != AUTO) {
             return style;
         }
-        return sourceVersion.compareTo(JAVA_14) >= 0 ? SwitchStyle.ARROW : CLASSIC;
+        final var number = Integer.parseInt(sourceVersion.name().substring("RELEASE_".length()));
+        return number >= SWITCH_EXPRESSIONS ? SwitchStyle.ARROW : CLASSIC;
     }
 
     // An absent switch.style is AUTO. The processor refuses a value that this strategy does not declare.
