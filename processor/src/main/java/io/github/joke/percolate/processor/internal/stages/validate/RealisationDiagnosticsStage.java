@@ -66,12 +66,18 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     Optional<String> undeclaredSource(final MethodPlan plan) {
         final var goal = plan.getRoot().getGoal();
-        final var binding = plan.getBinding();
-        final var isDeclared = binding.isBound() || binding.isStructural() || !binding.getBranches().isEmpty();
-        if (goal.source().isPresent() || isDeclared) {
+        if (goal.source().isPresent() || isDeclared(plan.getBinding())) {
             return Optional.empty();
         }
         return Optional.of(noSource(plan));
+    }
+
+    // Whether the author said where the return value comes from. Branches that have no source explain that themselves.
+    @VisibleForTesting
+    boolean isDeclared(final Binding binding) {
+        return binding.isBound()
+                || binding.isStructural()
+                || !binding.getBranches().isEmpty();
     }
 
     @VisibleForTesting

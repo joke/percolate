@@ -2,7 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.generate
 
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.BranchCodegen
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -93,5 +95,14 @@ class LocalsSpec extends Specification {
         name == 'person'
         locals.reference(variable).toString() == 'person'
         locals.lambdaName(FakeType.marker(javax.lang.model.type.TypeKind.INT)) == 'element'
+    }
+
+    def 'the source of a step with branches gets a variable, although the step has one argument'() {
+        def source = value('pet', [])
+        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(type('A'))])
+        def locals = new Locals(new Expr(type('A'), 'result', Optional.of(new Expr.Step(rule, [source], []))), [])
+
+        expect:
+        locals.isLocal(source)
     }
 }

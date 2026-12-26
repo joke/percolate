@@ -116,4 +116,22 @@ class RuleSpec extends Specification {
         1 * rules.accept(rule)
         0 * _
     }
+
+    def 'a rule with branches has the kind of branches and its code'() {
+        BranchCodegen codegen = Mock()
+        def premises = [Premise.source(TypeUse.nonNull(Mock(TypeMirror)))]
+
+        when:
+        def rule = Rule.branching('b', 3, codegen, premises)
+
+        then:
+        0 * _
+
+        expect:
+        rule.kind == Rule.Kind.BRANCH
+        rule.label == 'b'
+        rule.weight == 3
+        rule.codegen.is(codegen)
+        rule.premises == premises
+    }
 }

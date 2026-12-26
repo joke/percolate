@@ -204,8 +204,8 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         1 * subject.problems(later, caller, true, ctx) >> Stream.of('later')
         1 * subject.problems(mapped, caller, true, ctx) >> Stream.of('mapped')
         1 * subject.problems(direct, caller, deferred, ctx) >> Stream.of('direct')
-        1 * subject.isLambda({ it.kind == Premise.Kind.PRESENT }) >> true
-        1 * subject.isLambda({ it.kind == Premise.Kind.OTHERWISE }) >> false
+        1 * subject.isLambda { it.kind == Premise.Kind.PRESENT } >> true
+        1 * subject.isLambda { it.kind == Premise.Kind.OTHERWISE } >> false
         1 * subject._
         0 * _
 

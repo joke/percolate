@@ -19,6 +19,7 @@ import java.util.stream.Stream
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.type.TypeMirror
+import static io.github.joke.percolate.processor.test.Graphs.binding
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -26,7 +27,6 @@ import spock.lang.Tag
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.param
 import static io.github.joke.percolate.processor.test.FakeElements.resolved
-import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.land
@@ -629,4 +629,15 @@ class RealisationDiagnosticsStageSpec extends Specification {
         [Stub(javax.lang.model.element.TypeParameterElement)] | ' and has type parameters, which percolate does not fill in'
     }
 
+    def 'a return value is declared by a binding, by its parts and by branches'() {
+        expect:
+        stage.isDeclared(binding) == expected
+
+        where:
+        binding                                                    | expected
+        binding()                                           | false
+        binding(path: ['a'], bound: true)                   | true
+        binding(members: [a: binding()])             | true
+        binding().withBranches([DirectiveInput.structured('b', [:], Subjects.none())]) | true
+    }
 }

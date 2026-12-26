@@ -24,6 +24,11 @@ public class HelperStyle {
 
     boolean membersStatic;
 
+    /** The configured visibility alone, for a method that uses the instance and so cannot be {@code static}. */
+    public Modifier[] instanceModifiers() {
+        return visibility.modifiers().toArray(new Modifier[0]);
+    }
+
     /** The configured visibility, plus {@code static} when {@code percolate.helpers.static} is on. */
     public Modifier[] memberModifiers() {
         final var modifiers = new ArrayList<>(visibility.modifiers());

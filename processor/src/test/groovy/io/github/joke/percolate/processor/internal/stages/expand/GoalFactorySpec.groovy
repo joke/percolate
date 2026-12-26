@@ -22,7 +22,6 @@ import static io.github.joke.percolate.processor.test.Graphs.call
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.key
-import static io.github.joke.percolate.processor.test.Graphs.nullable
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
 
@@ -34,8 +33,9 @@ class GoalFactorySpec extends Specification {
 
     ResolveCtx ctx = Mock()
     TypeShapes shapes = Mock()
+    BodyGoals bodies = new BodyGoals(shapes)
     @Subject
-    GoalFactory factory = new GoalFactory(ctx, new TypeDepth(Stub(Types)), shapes)
+    GoalFactory factory = new GoalFactory(ctx, new TypeDepth(Stub(Types)), bodies)
 
     def person = input('person', type('Person'))
     def zone = input('zone', type('Zone'), true)
@@ -124,32 +124,6 @@ class GoalFactorySpec extends Specification {
         child.ceiling == 3
         child.chain == GoalKey.Chain.NO_STEP
         factory.member(key(ceiling: 1), binding(), type('List', type('A'))).ceiling == 2
-    }
-
-    def 'an element has its own source, only the ambient inputs and no caller'() {
-        def parent = key(path: ['x'], inputs: parameters, caller: caller, chain: GoalKey.Chain.STEP)
-
-        def child = factory.element(parent, type('E'), type('T'))
-
-        expect:
-        child.source() == Optional.of(type('E'))
-        child.path == []
-        child.target() == type('T')
-        child.inputs == inputs(zone)
-        child.binding.is(Binding.NONE)
-        child.caller.empty
-        child.chain == GoalKey.Chain.NO_STEP
-    }
-
-    def 'the content of a source that can be absent replaces the implicit input'() {
-        def parent = key(inputs: parameters, source: nullable('Person'))
-
-        def child = factory.content(parent, type('Person'), type('T'))
-
-        expect:
-        child.source() == Optional.of(type('Person'))
-        child.inputs == inputs(input('person', type('Person')), zone)
-        factory.content(key(), type('Person'), type('T')).inputs == inputs()
     }
 
     def 'a source passes as a type only if it fits'() {
@@ -290,8 +264,8 @@ class GoalFactorySpec extends Specification {
 
         where:
         kind      | premise                               | expected
-        'EACH'    | Premise.each(type('E'), type('T'))    | { f, g -> Optional.of(f.element(g, type('E'), type('T'))) }
-        'PRESENT' | Premise.present(type('C'), type('T')) | { f, g -> Optional.of(f.content(g, type('C'), type('T'))) }
+        'EACH'    | Premise.each(type('E'), type('T'))    | { f, g -> Optional.of(f.bodies.element(g, type('E'), type('T'))) }
+        'PRESENT' | Premise.present(type('C'), type('T')) | { f, g -> Optional.of(f.bodies.content(g, type('C'), type('T'))) }
         'MEMBER'  | Premise.member('name', type('T'))     | { f, g -> Optional.of(f.member(g, binding(), type('T'))) }
         'unbound' | Premise.member('other', type('T'))    | { f, g -> Optional.empty() }
         'SOURCE'  | Premise.source(type('T'))             | { f, g -> Optional.empty() }
@@ -308,13 +282,6 @@ class GoalFactorySpec extends Specification {
         name         | defaulted
         '<argument>' | true
         'name'       | false
-    }
-
-    def 'an element of a defaulted value feeds no default itself'() {
-        def goal = key(source: type('List', type('A')), defaulted: true, inputs: parameters)
-
-        expect:
-        !factory.element(goal, type('A'), type('C')).defaulted
     }
 
     def 'the parameter of a called method raises the ceiling'() {
@@ -348,8 +315,8 @@ class GoalFactorySpec extends Specification {
         where:
         name      | make                                                        | path  | returnedBy
         'to'      | { f, g -> f.to(g, type('T')) }                              | ['x'] | Optional.of('conv')
-        'element' | { f, g -> f.element(g, type('E'), type('T')) }              | []    | Optional.empty()
-        'content' | { f, g -> f.content(g, type('C'), type('T')) }              | []    | Optional.of('conv')
+        'element' | { f, g -> f.bodies.element(g, type('E'), type('T')) }              | []    | Optional.empty()
+        'content' | { f, g -> f.bodies.content(g, type('C'), type('T')) }              | []    | Optional.of('conv')
     }
 
     def 'the rest of a path is no step of a chain'() {
@@ -381,32 +348,6 @@ class GoalFactorySpec extends Specification {
         goal.inputs == inputs(zone)
     }
 
-    def 'the content of a named method is nullable if the target takes a null content: #takes'() {
-        def goal = key(binding: binding().withUsing(Optional.of('conv')), target: nullable('T'))
-
-        when:
-        def content = factory.contentTarget(goal, type('T'))
-
-        then:
-        1 * shapes.takesNull(nullable('T'), type('T')) >> takes
-        0 * _
-
-        expect:
-        content == (takes ? nullable('T') : type('T'))
-
-        where:
-        takes << [true, false]
-    }
-
-    def 'the content of a goal without a name is as the rule declares it'() {
-        expect:
-        factory.contentTarget(key(target: nullable('T')), type('T')) == type('T')
-    }
-
-    private static Rule ruleOf(final Rule.Kind kind) {
-        Rule.of(kind, 'r', 1, CODE)
-    }
-
     def 'a binding with a branch is known, and its goal has the branch and no option of a named method'() {
         def option = DirectiveInput.scalar('format', 'x', Subjects.none())
         def branch = DirectiveInput.structured('@MapSubtype', [source: 'a.B', target: 'a.C'], Subjects.none())
@@ -421,33 +362,6 @@ class GoalFactorySpec extends Specification {
         goal.branches() == [branch]
         goal.options() == []
         goal.using() == Optional.of('unknown')
-    }
-
-    def 'the goal of a branch has the subtype, keeps the caller and has only the ambient inputs'() {
-        def branch = DirectiveInput.structured('@MapSubtype', [:], Subjects.none())
-        def goal = key(source: type('Person'), target: nullable('Target'), caller: caller, inputs: parameters,
-                binding: binding().withBranches([branch]), ceiling: 1)
-
-        def needed = factory.branch(goal, type('Sub'), type('Narrow'))
-
-        expect:
-        needed.source() == Optional.of(type('Sub'))
-        needed.target() == nullable('Narrow')
-        needed.binding.is(Binding.NONE)
-        needed.inputs == inputs(zone)
-        needed.caller == Optional.of(caller)
-        needed.path == []
-    }
-
-    def 'the goal for a value without a branch is the same goal without its branches'() {
-        def branch = DirectiveInput.structured('@MapSubtype', [:], Subjects.none())
-        def declared = binding().withUsing(Optional.of('x'))
-        def goal = key(source: type('Person'), caller: caller, inputs: parameters,
-                binding: declared.withBranches([branch]))
-
-        expect:
-        factory.otherwise(goal) == key(source: type('Person'), caller: caller, inputs: parameters, binding: declared)
-        factory.otherwise(key(binding: binding(path: ['a'], bound: true).withBranches([branch]))).binding.is(Binding.NONE)
     }
 
     def 'the premise #name gives a goal of its own'() {
@@ -469,5 +383,9 @@ class GoalFactorySpec extends Specification {
 
         expect:
         factory.after(goal, new Read('get', 1, CODE, type('A'))).branches() == [branch]
+    }
+
+    private static Rule ruleOf(final Rule.Kind kind) {
+        Rule.of(kind, 'r', 1, CODE)
     }
 }

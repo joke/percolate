@@ -54,9 +54,7 @@ class Structure {
     // The offers that the goal can use. A method that is not used says why, as a fallback.
     @VisibleForTesting
     List<Offer> select(final GoalKey goal, final List<Offer> all, final Consumer<Refusal> refuse) {
-        return goal.branches().isEmpty()
-                ? withoutBranches(goal, all, refuse)
-                : branchCase.select(goal, all, refuse);
+        return goal.branches().isEmpty() ? withoutBranches(goal, all, refuse) : branchCase.select(goal, all, refuse);
     }
 
     @VisibleForTesting

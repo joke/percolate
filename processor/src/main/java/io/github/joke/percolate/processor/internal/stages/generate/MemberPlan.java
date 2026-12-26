@@ -24,6 +24,9 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor
 final class MemberPlan {
 
+    // The start of the key of a helper that calls other methods of the class.
+    private static final String INSTANCE = "instance ";
+
     private final Map<String, String> namesByDedupKey;
     private final Map<String, MemberRequest> requestByDedupKey;
     private final HelperStyle style;
@@ -45,7 +48,27 @@ final class MemberPlan {
             final TypeName returnType,
             final List<MemberRequest.Parameter> parameters,
             final CodeBlock body) {
-        final var key = "body " + returnType + parameters + body;
+        return helper("body ", nameHint, returnType, parameters, body);
+    }
+
+    // The same for a body that calls methods of the class, so percolate.helpers.static does not apply to it.
+    @VisibleForTesting
+    String instanceHelper(
+            final String nameHint,
+            final TypeName returnType,
+            final List<MemberRequest.Parameter> parameters,
+            final CodeBlock body) {
+        return helper(INSTANCE, nameHint, returnType, parameters, body);
+    }
+
+    @VisibleForTesting
+    String helper(
+            final String kind,
+            final String nameHint,
+            final TypeName returnType,
+            final List<MemberRequest.Parameter> parameters,
+            final CodeBlock body) {
+        final var key = kind + returnType + parameters + body;
         requestByDedupKey.put(key, method(nameHint, returnType, parameters, body, key));
         return namesByDedupKey.computeIfAbsent(key, ignored -> names.newName(nameHint));
     }
@@ -83,8 +106,10 @@ final class MemberPlan {
 
     @VisibleForTesting
     MethodSpec methodFor(final String name, final MemberRequest.Method request) {
+        final var modifiers =
+                request.getDedupKey().startsWith(INSTANCE) ? style.instanceModifiers() : style.memberModifiers();
         final var builder = methodBuilder(name)
-                .addModifiers(style.memberModifiers())
+                .addModifiers(modifiers)
                 .returns(request.getReturnType())
                 .addCode(request.getBody());
         request.getParameters().forEach(parameter -> builder.addParameter(parameterSpec(parameter)));

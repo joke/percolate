@@ -22,8 +22,7 @@ class BranchCase {
     private final Offers offers;
 
     @VisibleForTesting
-    List<Structure.Offer> select(
-            final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
+    List<Structure.Offer> select(final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
         final var source = goal.source();
         if (source.isEmpty()) {
             refuse(
@@ -57,10 +56,9 @@ class BranchCase {
     // What the author declared for other values only. A source also says which value the branches read.
     @VisibleForTesting
     Optional<String> declaration(final GoalKey goal) {
-        return goal.using()
-                .map(name -> "using = \"" + name + "\"")
-                .or(() -> Optional.of("the declared parts of the target")
-                        .filter(parts -> goal.getBinding().isBuilt()));
+        return goal.using().map(name -> "using = \"" + name + "\"").or(() -> Optional.of(
+                        "the declared parts of the target")
+                .filter(parts -> goal.getBinding().isBuilt()));
     }
 
     @VisibleForTesting

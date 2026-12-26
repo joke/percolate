@@ -9,6 +9,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import lombok.With;
 
+import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
 import static lombok.AccessLevel.PRIVATE;
 
 /** One step that reaches a goal if each of its premises is reached. Its result has the target type of the goal. */
@@ -45,7 +46,10 @@ public class Rule extends Answer {
     String label;
     int weight;
 
-    /** An {@link OperationCodegen} or a {@link BodyCodegen}, or a {@link ScopeCodegen} if a premise is scoped. */
+    /**
+     * An {@link OperationCodegen} or a {@link BodyCodegen}, a {@link ScopeCodegen} if a premise is the content of a
+     * lambda, or a {@link BranchCodegen} for the kind {@code BRANCH}.
+     */
     Codegen codegen;
 
     List<Premise> premises;
@@ -91,6 +95,12 @@ public class Rule extends Answer {
             final BodyCodegen codegen,
             final Premise... premises) {
         return create(kind, label, weight, codegen, List.of(premises));
+    }
+
+    /** A step that selects one of the branches among {@code premises} by the subtype of the value. */
+    public static Rule branching(
+            final String label, final int weight, final BranchCodegen codegen, final List<Premise> premises) {
+        return create(BRANCH, label, weight, codegen, premises);
     }
 
     /** A step that maps the content of {@code operand} with {@code content}, a scoped premise. */

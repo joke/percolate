@@ -38,7 +38,8 @@ class RuleAdmission {
     @VisibleForTesting
     Optional<Refusal> undeclared(final GoalKey goal, final Rule rule) {
         final var binding = goal.getBinding();
-        final var isDeclared = binding.isBound() || binding.isBuilt() || goal.using().isPresent();
+        final var isDeclared =
+                binding.isBound() || binding.isBuilt() || goal.using().isPresent();
         return rule.getPremises().stream()
                 .filter(premise -> premise.getKind() == OTHERWISE && !isDeclared)
                 .map(premise -> Refusal.of(Subjects.none(), premise.getKey()))

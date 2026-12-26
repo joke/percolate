@@ -254,6 +254,19 @@ public interface ResolveCtx {
         return named != null && isAssignable(erasure(type), erasure(named.asType()));
     }
 
+    /**
+     * The direct subtypes that the sealed type {@code type} permits, in the order of their declaration. It is empty for
+     * a type that is not sealed, and for a compiler that does not know sealed types.
+     */
+    default List<TypeMirror> permittedSubtypes(final TypeMirror type) {
+        return List.of();
+    }
+
+    /** Whether the generated class can use the name of {@code type}. */
+    default boolean isNameable(final TypeMirror type) {
+        return true;
+    }
+
     // ---- members ---------------------------------------------------------------------------------------------
 
     /**

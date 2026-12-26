@@ -713,4 +713,19 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
             Optional.empty()
         }
     }
+
+    def 'without an answer of the compiler, no type permits a subtype and each type can be named'() {
+        TypeMirror type = Mock()
+
+        when:
+        def permitted = ctx.permittedSubtypes(type)
+        def nameable = ctx.isNameable(type)
+
+        then:
+        0 * _
+
+        expect:
+        permitted == []
+        nameable
+    }
 }

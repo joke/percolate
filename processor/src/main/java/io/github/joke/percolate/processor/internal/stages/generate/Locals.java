@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
+import io.github.joke.percolate.spi.BranchCodegen;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -41,11 +42,21 @@ final class Locals {
         step.getBodies().forEach(body -> count(body.getResult()));
     }
 
+    // The source of branches is read by the test of each branch and by its cast, so it gets a variable.
     @VisibleForTesting
     int weight(final Expr.Step step, final int index) {
-        final var isShared = step.getOperands().size() > 1
+        return isReadOften(step) || isShared(step, index) ? 2 : 1;
+    }
+
+    @VisibleForTesting
+    boolean isReadOften(final Expr.Step step) {
+        return step.getRule().getCodegen() instanceof BranchCodegen;
+    }
+
+    @VisibleForTesting
+    boolean isShared(final Expr.Step step, final int index) {
+        return step.getOperands().size() > 1
                 && step.getRule().getPremises().get(index).getKind() != TEXT;
-        return isShared ? 2 : 1;
     }
 
     @VisibleForTesting

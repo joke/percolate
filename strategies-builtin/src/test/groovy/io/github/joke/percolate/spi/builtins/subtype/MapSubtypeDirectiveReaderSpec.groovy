@@ -40,7 +40,10 @@ class MapSubtypeDirectiveReaderSpec extends Specification {
 
         then:
         1 * sink.branch { DirectiveInput input ->
-            input.key == '@MapSubtype' && input.members == [source: 'examples.Pets.DogDto', target: 'examples.Pets.Dog']
+            verifyAll(input) {
+                key == '@MapSubtype'
+                members == [source: 'examples.Pets.DogDto', target: 'examples.Pets.Dog']
+            }
         }
         1 * sink.branch { DirectiveInput input ->
             input.members == [source: 'java.lang.Integer', target: 'java.lang.Long']
