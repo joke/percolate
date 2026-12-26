@@ -31,6 +31,24 @@ class PresenceSpec extends Specification {
         result.toString() == 'Box.ofNullable(optional.orElse(null))'
     }
 
+    def 'it has no default by default, because its value cannot be read'() {
+        expect:
+        presence.withDefault(CodeBlock.of('box'), CodeBlock.of('d')).empty
+    }
+
+    def 'a presence type whose value can be read wraps the value or the default'() {
+        Presence readable = new TestPresence() {
+            @Override
+            Optional<CodeBlock> valueOrNull(final CodeBlock container) {
+                Optional.of(CodeBlock.of('$L.orNull()', container))
+            }
+        }
+
+        expect:
+        readable.withDefault(CodeBlock.of('box'), CodeBlock.of('d')).get().toString() ==
+                'Box.of(java.util.Objects.requireNonNullElse(box.orNull(), d))'
+    }
+
     def 'map and flatMap call the method of the container'() {
         def container = CodeBlock.of('box')
         def body = CodeBlock.of('convert(v)')

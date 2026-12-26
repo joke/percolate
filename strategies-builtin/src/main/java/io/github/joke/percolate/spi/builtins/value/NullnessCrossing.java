@@ -10,6 +10,7 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -58,7 +59,73 @@ public final class NullnessCrossing implements ExpansionStrategy {
         if (raw.isEmpty()) {
             return contradiction(goal, ctx).stream();
         }
-        return defaults(target, raw.orElseThrow(), defaultInput.orElseThrow(), ctx);
+        final var presence = ctx.containerOf(target).filter(ContainerView::isPresence);
+        return presence.isPresent()
+                ? contentDefaults(target, presence.get(), raw.orElseThrow(), defaultInput.orElseThrow(), ctx)
+                : defaults(target, raw.orElseThrow(), defaultInput.orElseThrow(), ctx);
+    }
+
+    // The default of a presence type is its content if it is empty. An absent container counts as an empty one.
+    @VisibleForTesting
+    Stream<Answer> contentDefaults(
+            final TypeUse target,
+            final ContainerView view,
+            final String raw,
+            final DirectiveInput input,
+            final ResolveCtx ctx) {
+        final var presence = (Presence) view.getContainer();
+        if (presence.withDefault(CodeBlock.of(""), CodeBlock.of("")).isEmpty()) {
+            return Stream.of(Refusal.of(
+                    input.getSubject(),
+                    "'defaultValue' cannot be applied: " + ctx.simpleName(target.getType())
+                            + " cannot give a value if it is empty"));
+        }
+        final var content = view.element().withNullness(NON_NULL);
+        final var refusal =
+                Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(content.getType()));
+        final var argument = member(ARGUMENT, target.withNullness(NULLABLE));
+        if (hasLiterals(content.getType())) {
+            return coerce(raw, content.getType())
+                    .map(literal -> literalContent(presence, argument, literal, input))
+                    .orElseGet(() -> Stream.of(refusal));
+        }
+        return ctx.isReferenceType(content.getType())
+                ? concat(textContent(presence, argument, content, raw, input, ctx), Stream.of(refusal.asFallback(true)))
+                : Stream.of(refusal);
+    }
+
+    @VisibleForTesting
+    Stream<Answer> literalContent(
+            final Presence presence, final Premise argument, final CodeBlock literal, final DirectiveInput input) {
+        return Stream.of(
+                coalesceRule(TIE_BREAK, inputs -> filled(presence, inputs.single(), literal), input, argument));
+    }
+
+    @VisibleForTesting
+    Stream<Answer> textContent(
+            final Presence presence,
+            final Premise argument,
+            final TypeUse content,
+            final String raw,
+            final DirectiveInput input,
+            final ResolveCtx ctx) {
+        final var string =
+                Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
+        final var text = text("fallback", nonNull(string.asType()), content, raw);
+        return Stream.of(coalesceRule(
+                TIE_BREAK,
+                inputs -> filled(presence, inputs.byName(ARGUMENT), inputs.byName("fallback")),
+                input,
+                argument,
+                text));
+    }
+
+    // The container of the source, or one with the value if the source is null or empty.
+    @VisibleForTesting
+    CodeBlock filled(final Presence presence, final CodeBlock container, final CodeBlock value) {
+        final var present =
+                CodeBlock.of("$T.requireNonNullElseGet($L, () -> $L)", Objects.class, container, presence.wrap(value));
+        return presence.withDefault(present, value).orElseThrow();
     }
 
     // A type with literals gets a literal. Each other type gets its value from the text, which is a goal of its own.

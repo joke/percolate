@@ -371,6 +371,7 @@ class NullnessCrossingSpec extends Specification {
         _ * integerType.kind >> TypeKind.DECLARED
         _ * integerType.asElement() >> integerElement
         _ * integerElement.qualifiedName >> nameOf('java.lang.Integer')
+        1 * ctx.containerOf({ it.type.is(integerType) }) >> Optional.empty()
         1 * ctx.isPrimitive(integerType) >> false
         1 * ctx.simpleName(integerType) >> 'Integer'
         0 * _
@@ -462,6 +463,7 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         _ * type.kind >> TypeKind.NONE
+        1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
         1 * ctx.simpleName(type) >> 'T'
         1 * ctx.isPrimitive(type) >> false
         1 * ctx.isReferenceType(type) >> true
@@ -516,5 +518,71 @@ class NullnessCrossingSpec extends Specification {
 
     private static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
+    }
+
+    def 'a presence type that cannot give a value if empty refuses the default'() {
+        Presence presence = Mock()
+        TypeMirror type = Mock()
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def answers = crossing.contentDefaults(target, new ContainerView(presence, target), 'd', defaultInput(), ctx).toList()
+
+        then:
+        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.empty()
+        1 * ctx.simpleName(type) >> 'Latch'
+        0 * _
+
+        expect:
+        answers.size() == 1
+        answers[0] instanceof Refusal
+    }
+
+    def 'a literal default of a presence type is its content, from the container of the source'() {
+        Presence presence = Mock()
+        def argument = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
+
+        when:
+        def rules = crossing.literalContent(presence, argument, CodeBlock.of('7'), defaultInput()).toList()
+        def code = rules[0].codegen.render(singleInput(CodeBlock.of('a'))).toString()
+
+        then:
+        1 * presence.wrap(CodeBlock.of('7')) >> CodeBlock.of('wrap(7)')
+        1 * presence.withDefault(
+                { it.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> wrap(7))' }, CodeBlock.of('7')) >>
+                Optional.of(CodeBlock.of('filled'))
+        0 * _
+
+        expect:
+        rules.size() == 1
+        rules[0].weight == Weights.TIE_BREAK
+        rules[0].premises == [argument]
+        code == 'filled'
+    }
+
+    def 'a text default of a presence type converts the text to its content'() {
+        Presence presence = Mock()
+        TypeMirror string = Mock()
+        TypeElement stringElement = Mock()
+        def content = TypeUse.nonNull(Mock(TypeMirror))
+        def argument = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
+
+        when:
+        def rules = crossing.textContent(presence, argument, content, 'x', defaultInput(), ctx).toList()
+        def code = rules[0].codegen.render(byNameInput((Goal.ARGUMENT): CodeBlock.of('a'), fallback: CodeBlock.of('f')))
+
+        then:
+        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
+        1 * stringElement.asType() >> string
+        1 * presence.wrap(CodeBlock.of('f')) >> CodeBlock.of('wrap(f)')
+        1 * presence.withDefault(
+                { it.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> wrap(f))' }, CodeBlock.of('f')) >>
+                Optional.of(CodeBlock.of('filled'))
+        0 * _
+
+        expect:
+        rules[0].premises[0] == argument
+        rules[0].premises[1].type == content
+        code.toString() == 'filled'
     }
 }
