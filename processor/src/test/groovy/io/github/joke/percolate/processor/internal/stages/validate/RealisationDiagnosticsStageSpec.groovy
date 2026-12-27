@@ -199,7 +199,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def declared = binding(members: [x: binding(path: ['a', 'b']), y: binding(members: [(Goal.ARGUMENT): binding(path: ['c'])]), z: binding()])
 
         expect:
-        stage.sourceOf(declared, new Spot('m', 0, path, path, true)) == text
+        stage.sourceOf(declared, new Spot('m', [], path, path, true)) == text
 
         where:
         path          | text
@@ -214,7 +214,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def declared = binding(members: [x: binding(path: ['a'])])
 
         expect:
-        stage.sourceOf(declared, new Spot('m', 1, ['x'], ['x'], true)) == ''
+        stage.sourceOf(declared, new Spot('m', ['element'], ['x'], ['x'], true)) == ''
     }
 
     def 'a method that the generated class cannot call is named if it converts the source to the target: #modifiers'() {
@@ -248,7 +248,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         ExecutableElement element = Mock()
         Name name = Mock()
         def source = type('A')
-        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
+        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', [], [], [], false))
         RealisationDiagnosticsStage subject = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
@@ -306,14 +306,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'the text of a named method names the source, the target and each method of the name'() {
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
-        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
+        def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', [], [], [], false))
         def subject = plan(mapping, node())
 
         when:
         def text = spied.misfit(context, subject, miss, 'conv')
 
         then:
-        1 * spied.what(miss.spot) >> 'the return value'
         1 * spied.sourceOf(subject.binding, miss.spot) >> " (source 'a')"
         1 * spied.methods(context, 'conv') >> "'conv(B)' returns C"
         1 * spied._
@@ -346,52 +345,40 @@ class RealisationDiagnosticsStageSpec extends Specification {
         0 * _
     }
 
-    def 'a target is below a spot of its own path or of a part above it: #path, #elements'() {
+    def 'a target is below a spot of its own path or of a part above it: #path, #parts'() {
         expect:
-        stage.isAbove(new Spot('m', elements, path, path, true), ['a', 'b']) == expected
+        stage.isAbove(new Spot('m', parts, path, path, true), ['a', 'b']) == expected
 
         where:
-        path            | elements | expected
-        []              | 0        | true
-        ['a']           | 0        | true
-        ['a', 'b']      | 0        | true
-        ['b']           | 0        | false
-        ['a', 'c']      | 0        | false
-        ['a', 'b', 'c'] | 0        | false
-        ['a']           | 1        | false
+        path            | parts       | expected
+        []              | []          | true
+        ['a']           | []          | true
+        ['a', 'b']      | []          | true
+        ['b']           | []          | false
+        ['a', 'c']      | []          | false
+        ['a', 'b', 'c'] | []          | false
+        ['a']           | ['element'] | false
     }
 
-    def 'two spots are one place if the path and the depth of elements are equal: #path, #elements'() {
-        def spot = new Spot('m', 0, ['a'], ['a'], true)
+    def 'two spots are one place if the path and the parts are equal: #path, #parts'() {
+        def spot = new Spot('m', [], ['a'], ['a'], true)
 
         expect:
-        stage.isAt(spot, new Spot('m', elements, path, path, false)) == expected
+        stage.isAt(spot, new Spot('m', parts, path, path, false)) == expected
 
         where:
-        path  | elements | expected
-        ['a'] | 0        | true
-        ['b'] | 0        | false
-        ['a'] | 1        | false
-    }
-
-    def 'a spot is described by its target: #target, #elements'() {
-        expect:
-        stage.what(new Spot('m', elements, target, target, true)) == expected
-
-        where:
-        target     | elements | expected
-        []         | 0        | 'the return value'
-        ['a', 'b'] | 0        | "the target 'a.b'"
-        []         | 1        | 'an element of the return value'
-        ['a']      | 2        | "an element of an element of the target 'a'"
+        path  | parts     | expected
+        ['a'] | []        | true
+        ['b'] | []        | false
+        ['a'] | ['value'] | false
     }
 
     def 'the named method of a binding above the miss is named: #above'() {
-        def spot = new Spot('map', 0, [], [], true)
-        def miss = new Spot('map', elements, ['v'], elements == 0 ? ['v'] : [], true)
+        def spot = new Spot('map', [], [], [], true)
+        def miss = new Spot('map', parts, ['v'], parts ? [] : ['v'], true)
         def plain = node(source: type('A'))
         def bound = node(number: 1, binding: binding().withUsing(Optional.of('conv')))
-        def position = new Spot('map', 0, ['v'], ['v'], true)
+        def position = new Spot('map', [], ['v'], ['v'], true)
         UnreachedGoals unreached = Mock()
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
 
@@ -410,10 +397,10 @@ class RealisationDiagnosticsStageSpec extends Specification {
         text == expected
 
         where:
-        elements | above | asked | expected
-        0        | true  | 1     | ". @Map names 'conv' with using: the methods"
-        1        | true  | 1     | ". @Map names 'conv' with using: the methods"
-        0        | false | 0     | ''
+        parts       | above | asked | expected
+        []          | true  | 1     | ". @Map names 'conv' with using: the methods"
+        ['element'] | true  | 1     | ". @Map names 'conv' with using: the methods"
+        []          | false | 0     | ''
     }
 
     def 'each method of a name is listed with its result, in the order of the texts'() {
@@ -446,7 +433,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         io.github.joke.percolate.spi.Subject own = Mock()
         io.github.joke.percolate.spi.Subject missed = Mock()
         def subject = plan(mapping, node())
-        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], true))
+        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', [], [], [], true))
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
@@ -511,13 +498,13 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def goal = key().toBuilder().returnedBy(Optional.of('conv')).build()
 
         expect:
-        stage.nullResultText(goal, new Spot('map', 0, ['v'], ['v'], false)) ==
+        stage.nullResultText(goal, new Spot('map', [], ['v'], ['v'], false)) ==
                 'using = "conv": the method can return null, and the target \'v\' does not accept null here. Name a ' +
                 'method whose result is not @Nullable, or let the target accept null'
     }
 
     def 'the first goal with a null result of a named method is reported'() {
-        def spot = new Spot('map', 0, ['v'], ['v'], false)
+        def spot = new Spot('map', [], ['v'], ['v'], false)
         def plain = node(source: type('A'))
         def rest = node(number: 1, source: nullable('R'))
         UnreachedGoals unreached = Mock()
@@ -540,7 +527,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'a null result is reported instead of the reasons of the goals'() {
         def subject = plan(mapping, node())
-        def spot = new Spot('map', 0, ['v'], ['v'], false)
+        def spot = new Spot('map', [], ['v'], ['v'], false)
         UnreachedGoals unreached = Mock()
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
         io.github.joke.percolate.spi.Subject place = Mock()
@@ -558,7 +545,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'without a null result, the goals say why the method has no plan'() {
         def subject = plan(mapping, node())
-        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], false))
+        def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', [], [], [], false))
         def top = new UnreachedGoals.Miss(subject.root, Spot.root('map(A)'))
         UnreachedGoals unreached = Mock()
         RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])

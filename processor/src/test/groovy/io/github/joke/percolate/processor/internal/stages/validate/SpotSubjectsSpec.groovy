@@ -41,7 +41,7 @@ class SpotSubjectsSpec extends Specification {
                         [new Bind(['y'], [], other), new Bind(['x'], [], wanted)], [:], [], [])]
 
         when:
-        def found = subjects.of(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+        def found = subjects.of(context, plan(mapping, node()), new Spot('m', [], ['x'], ['x'], true))
 
         then:
         1 * context.methodDirectives >> directives
@@ -57,7 +57,7 @@ class SpotSubjectsSpec extends Specification {
                 new ResolvedMethod(mapping, type('T').type, [], []), [], [:], [], [], [:], [], [new Fill([], ['person'], wanted)])]
 
         when:
-        def found = subjects.of(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+        def found = subjects.of(context, plan(mapping, node()), new Spot('m', [], ['x'], ['x'], true))
 
         then:
         1 * context.methodDirectives >> directives
@@ -92,7 +92,7 @@ class SpotSubjectsSpec extends Specification {
 
     def 'a spot without a declaration has the place of its method'() {
         when:
-        def found = subjects.of(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
+        def found = subjects.of(context, plan(mapping, node()), new Spot('m', [], ['x'], ['x'], true))
 
         then:
         1 * context.methodDirectives >> []

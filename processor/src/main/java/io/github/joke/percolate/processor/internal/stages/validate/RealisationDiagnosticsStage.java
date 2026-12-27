@@ -120,7 +120,7 @@ public final class RealisationDiagnosticsStage implements Stage {
 
     @VisibleForTesting
     String nullResultText(final GoalKey goal, final Spot spot) {
-        return "using = \"" + goal.getReturnedBy().orElseThrow() + "\": the method can return null, and " + what(spot)
+        return "using = \"" + goal.getReturnedBy().orElseThrow() + "\": the method can return null, and " + spot.what()
                 + " does not accept null here. Name a method whose result is not @Nullable, or let the target accept"
                 + " null";
     }
@@ -236,7 +236,7 @@ public final class RealisationDiagnosticsStage implements Stage {
     // The same place: a reason about a list says nothing about a missing conversion of its elements.
     @VisibleForTesting
     boolean isAt(final Spot spot, final Spot other) {
-        return spot.getPath().equals(other.getPath()) && spot.getElements() == other.getElements();
+        return spot.getPath().equals(other.getPath()) && spot.getParts().equals(other.getParts());
     }
 
     // The texts of the first goal that has one.
@@ -265,7 +265,7 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var from = goal.source().map(source -> " from " + source.text()).orElse("");
         final var parameter =
                 goal.source().map(source -> source.text() + " source").orElse("");
-        return "no conversion" + from + " to " + target + " for " + what(spot)
+        return "no conversion" + from + " to " + target + " for " + spot.what()
                 + sourceOf(plan.getBinding(), spot)
                 + ". Add a method such as '" + target + " convert(" + parameter + ")'";
     }
@@ -275,8 +275,9 @@ public final class RealisationDiagnosticsStage implements Stage {
     String misfit(final MapperContext ctx, final MethodPlan plan, final UnreachedGoals.Miss miss, final String name) {
         final var goal = miss.getGoal().getGoal();
         final var from = goal.source().map(source -> " from " + source.text()).orElse("");
-        return "no conversion" + from + " to " + goal.target().text() + " for " + what(miss.getSpot())
-                + sourceOf(plan.getBinding(), miss.getSpot()) + " with using = \"" + name + "\": " + methods(ctx, name);
+        return "no conversion" + from + " to " + goal.target().text() + " for "
+                + miss.getSpot().what() + sourceOf(plan.getBinding(), miss.getSpot()) + " with using = \"" + name
+                + "\": " + methods(ctx, name);
     }
 
     // The method that would give the missing conversion, if the generated class could call it.
@@ -304,13 +305,6 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     String whyUnusable(final ResolvedMethod method) {
         return Signatures.whyUnusable(method);
-    }
-
-    @VisibleForTesting
-    String what(final Spot spot) {
-        final var target =
-                spot.getTarget().isEmpty() ? "the return value" : "the target '" + join(".", spot.getTarget()) + "'";
-        return "an element of ".repeat(spot.getElements()) + target;
     }
 
     // The source path that the author declared for the target of the spot, if it has one.

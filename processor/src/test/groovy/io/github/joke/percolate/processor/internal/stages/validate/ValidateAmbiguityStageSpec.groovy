@@ -79,7 +79,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         def routes = names.collect { land(root, rule(it).calling(call(method(it, null)))) }
 
         expect:
-        stage.naming(routes, new Spot('map()', element ? 1 : 0, [], [], false)) ==
+        stage.naming(routes, new Spot('map()', element ? ['element'] : [], [], [], false)) ==
                 (hinted ? 'name one of the methods with using in @Map, ' : '')
 
         where:
@@ -97,7 +97,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         def messages = []
 
         when:
-        spied.checkNamed(root, new Spot('map()', 0, [], [], false), messages.&add)
+        spied.checkNamed(root, new Spot('map()', [], [], [], false), messages.&add)
 
         then:
         1 * settler.reached(root) >> routes

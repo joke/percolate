@@ -28,10 +28,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The errors
 
-- [ ] 4.1 Replace the number of elements in `Spot` with the list of parts, and use its text in `RealisationDiagnosticsStage` (design D5). Verify with unit specs that each present text for an element is the same as before.
-- [ ] 4.2 Verify with compile tests for each scenario of "An error names the key or the value" that there is exactly one error with the correct text.
-- [ ] 4.3 Extend `Structure.isSaidForSequences` to two maps. Verify with a compile test that a generated method between two maps with a missing conversion gives only the error for the missing conversion.
-- [ ] 4.4 Verify with a compile test that a difference of only the nullness of a value gives one error that names the target and both types.
+- [x] 4.1 Replace the number of elements in `Spot` with the list of parts, and use its text in `RealisationDiagnosticsStage` (design D5). Verify with unit specs that each present text for an element is the same as before.
+- [x] 4.2 Verify with compile tests for each scenario of "An error names the key or the value" that there is exactly one error with the correct text.
+- [x] 4.3 Extend `Structure.isSaidForSequences` to two maps. Verify with a compile test that a generated method between two maps with a missing conversion gives only the error for the missing conversion.
+- [x] 4.4 Verify with a compile test that a difference of only the nullness of a value gives one error that names the target and both types.
 
 ## 5. Documentation
 

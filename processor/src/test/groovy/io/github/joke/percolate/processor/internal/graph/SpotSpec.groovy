@@ -57,6 +57,36 @@ class SpotSpec extends Specification {
         spot.element
     }
 
+    def 'each part is named from the inside to the outside: #parts'() {
+        def spot = new Spot('m', parts, ['a'], [], true)
+
+        expect:
+        spot.what() == expected
+        spot.description() == "${expected} in m"
+
+        where:
+        parts                | expected
+        []                   | "the target 'a'"
+        ['element']          | "an element of the target 'a'"
+        ['key']              | "a key of the target 'a'"
+        ['element', 'value'] | "a value of an element of the target 'a'"
+        ['value', 'element'] | "an element of a value of the target 'a'"
+    }
+
+    def 'a key of an element has the parts from the outside to the inside'() {
+        def spot = root.of(new Operand(Premise.each(type('A'), type('B')), Optional.empty()))
+                .of(new Operand(Premise.each('key', type('A'), type('B')), Optional.empty()))
+
+        expect:
+        spot.parts == ['element', 'key']
+        spot.element
+    }
+
+    def 'the return value has no target name'() {
+        expect:
+        root.what() == 'the return value'
+    }
+
     def 'the argument of a default stands at the place of the target'() {
         expect:
         root.member('a').member(Goal.ARGUMENT).label() == 'tgt[a]'
