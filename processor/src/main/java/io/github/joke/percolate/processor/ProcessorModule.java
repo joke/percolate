@@ -21,7 +21,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jav
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel;
 import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage;
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage;
-import io.github.joke.percolate.processor.internal.stages.validate.ReportRuleWarningsStage;
+import io.github.joke.percolate.processor.internal.stages.validate.ReportWarningsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateCheckedExceptionsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage;
@@ -221,7 +221,7 @@ public final class ProcessorModule {
             final ValidateAmbiguityStage validateAmbiguity,
             final ValidateMethodCyclesStage validateMethodCycles,
             final ValidateCheckedExceptionsStage validateCheckedExceptions,
-            final ReportRuleWarningsStage reportRuleWarnings,
+            final ReportWarningsStage reportWarnings,
             final DumpPlanStage dumpPlan,
             final GenerateStage generateStage) {
         return concat(
@@ -243,7 +243,7 @@ public final class ProcessorModule {
                                 validateMethodCycles,
                                 validateCheckedExceptions,
                                 // After the last error: a warning is only about a mapper that is generated.
-                                reportRuleWarnings,
+                                reportWarnings,
                                 dumpPlan,
                                 generateStage))
                 .collect(toUnmodifiableList());

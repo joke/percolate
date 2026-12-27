@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.UnmappedLevel;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,8 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
+import static io.github.joke.percolate.spi.UnmappedLevel.WARN;
 import static java.lang.String.join;
 import static java.util.function.Function.identity;
 import static java.util.function.Predicate.not;
@@ -34,11 +37,12 @@ public class SupplyCheck {
                 .collect(toUnmodifiableList());
     }
 
-    // One error names all properties without a supply. A mapping of equal names without an effect is a part of it, so
-    // that the two are not two errors. A wrong declaration of a part can be the reason for no effect, so that is not
-    // said then.
+    // Reports the properties without a supply, and gives the names of those that keep the default of their class,
+    // because the level of the target is no error. A property that the target cannot be created without is always
+    // one. One error names all of them. A mapping of equal names without an effect is a part of it, so that the two
+    // are not two errors. A wrong declaration of a part can be the reason for no effect, so that is not said then.
     @VisibleForTesting
-    void report(
+    Set<String> report(
             final TargetCheck.Scope scope,
             final TargetCheck.Built built,
             final List<String> path,
@@ -49,19 +53,67 @@ public class SupplyCheck {
                 .filter(property -> !equal.getSettled().contains(property.getName()))
                 .collect(toUnmodifiableList());
         final var idle = faulty ? List.<NameError>of() : equal.getIdle();
+        final var left = leftOut(scope.getTargetLevel(), missing);
+        refuse(scope, built, path, without(missing, left), equal, idle);
+        warn(scope, built, path, left, equal);
+        return left.stream().map(Property::getName).collect(toUnmodifiableSet());
+    }
+
+    // The properties that keep the default of their class without a declaration.
+    @VisibleForTesting
+    List<Property> leftOut(final UnmappedLevel level, final List<Property> missing) {
+        return level == ERROR
+                ? List.of()
+                : missing.stream().filter(not(Property::isMandatory)).collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    List<Property> without(final List<Property> missing, final List<Property> left) {
+        return missing.stream().filter(not(left::contains)).collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    void refuse(
+            final TargetCheck.Scope scope,
+            final TargetCheck.Built built,
+            final List<String> path,
+            final List<Property> missing,
+            final EqualNames.Result equal,
+            final List<NameError> idle) {
         if (missing.isEmpty()) {
             idle.forEach(found ->
                     scope.getErrors().add(new NameError(found.getSubject(), found.getMessage() + ". Remove it")));
             return;
         }
-        scope.report(
-                path,
-                sentences(Stream.of(
-                                Stream.of(nothingSets(scope, missing, built.getName(), path)),
-                                proposals(scope, path, missing, built.getProperties(), equal.getSources()).stream(),
-                                equal.getUnreadable().stream(),
-                                idle.stream().map(NameError::getMessage))
-                        .flatMap(identity())));
+        scope.report(path, text(scope, built, path, missing, equal, idle));
+    }
+
+    @VisibleForTesting
+    void warn(
+            final TargetCheck.Scope scope,
+            final TargetCheck.Built built,
+            final List<String> path,
+            final List<Property> left,
+            final EqualNames.Result equal) {
+        if (scope.getTargetLevel() == WARN && !left.isEmpty()) {
+            scope.warn(path, text(scope, built, path, left, equal, List.of()));
+        }
+    }
+
+    @VisibleForTesting
+    String text(
+            final TargetCheck.Scope scope,
+            final TargetCheck.Built built,
+            final List<String> path,
+            final List<Property> missing,
+            final EqualNames.Result equal,
+            final List<NameError> idle) {
+        return sentences(Stream.of(
+                        Stream.of(nothingSets(scope, missing, built.getName(), path)),
+                        proposals(scope, path, missing, built.getProperties(), equal.getSources()).stream(),
+                        equal.getUnreadable().stream(),
+                        idle.stream().map(NameError::getMessage))
+                .flatMap(identity()));
     }
 
     // Each sentence one time. A question has its own mark at its end.

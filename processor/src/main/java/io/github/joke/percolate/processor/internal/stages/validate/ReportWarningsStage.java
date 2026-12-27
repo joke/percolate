@@ -14,10 +14,11 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.warning;
 import static java.util.Objects.requireNonNull;
 
-// Reports the warnings of the rules that the plans use. A rule that no plan selected says nothing, and a mapper with
-// an error is not generated, so it has no warnings.
+// Reports all warnings of a mapper: those of the check of the names, and those of the rules that the plans use. A rule
+// that no plan selected says nothing, and a mapper with an error is not generated, so it has no warnings. A mapper that
+// waits for a later round has an error, so it gives each warning one time.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public final class ReportRuleWarningsStage implements Stage {
+public final class ReportWarningsStage implements Stage {
 
     private final PlanWalk walk;
     private final SpotSubjects subjects;
@@ -27,6 +28,7 @@ public final class ReportRuleWarningsStage implements Stage {
         if (ctx.hasErrors()) {
             return;
         }
+        ctx.getTrees().forEach(tree -> tree.getWarnings().forEach(ctx::report));
         ctx.getPlans().stream().filter(plan -> plan.getRoot().isReached()).forEach(plan -> report(ctx, plan));
     }
 

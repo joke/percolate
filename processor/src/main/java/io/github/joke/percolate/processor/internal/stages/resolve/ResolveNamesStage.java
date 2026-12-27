@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
+import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
@@ -13,6 +14,7 @@ import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.Visibility;
@@ -28,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.processor.Diagnostic.warning;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -76,7 +79,9 @@ public final class ResolveNamesStage implements Stage {
                 Subjects.of(element, null, null),
                 targetErrors,
                 ctx.isBroken(element),
-                inputs);
+                inputs,
+                directives.getLevels().getTarget(),
+                new ArrayList<>());
         final var target = resolveCtx.typeUse(method.getReturnType(), element);
         final var binding = targets.check(scope, bindingTree.of(directives), target, List.of());
         final var errors = new ArrayList<NameError>();
@@ -90,9 +95,23 @@ public final class ResolveNamesStage implements Stage {
                 .check(named, ctx)
                 .ifPresent(errors::add));
         errors.addAll(targetErrors);
-        errors.forEach(found ->
-                ctx.report(element, error(found.getSubject(), Signatures.of(method) + ": " + found.getMessage())));
-        return ctx.isBroken(element) ? Optional.empty() : Optional.of(new MethodTree(method, binding, inputs));
+        errors.forEach(found -> ctx.report(element, error(found.getSubject(), named(method, found))));
+        return ctx.isBroken(element)
+                ? Optional.empty()
+                : Optional.of(new MethodTree(method, binding, inputs, warnings(method, scope.getWarnings())));
+    }
+
+    @VisibleForTesting
+    List<Diagnostic> warnings(final ResolvedMethod method, final List<NameError> found) {
+        return found.stream()
+                .map(warning -> warning(warning.getSubject(), named(method, warning)))
+                .collect(toUnmodifiableList());
+    }
+
+    // Each text names its method.
+    @VisibleForTesting
+    String named(final ResolvedMethod method, final NameError found) {
+        return Signatures.of(method) + ": " + found.getMessage();
     }
 
     // The argument of a default is a part of a target in the tree, but no object that properties can fill.

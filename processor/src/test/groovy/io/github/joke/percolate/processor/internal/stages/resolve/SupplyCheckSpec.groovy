@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
@@ -23,6 +24,7 @@ class SupplyCheckSpec extends Specification {
     Subject method = Mock()
     Subject declared = Mock()
     List<NameError> errors = []
+    List<NameError> warnings = []
 
     static Property optional(final String name) {
         Property.optional(name, type('String'))
@@ -41,8 +43,8 @@ class SupplyCheckSpec extends Specification {
                 values.unreadable ?: [], false)
     }
 
-    TargetCheck.Scope scope() {
-        new TargetCheck.Scope(ctx, [:], method, errors, false, inputs(input('person', type('Person'))))
+    TargetCheck.Scope scope(final UnmappedLevel level = UnmappedLevel.ERROR) {
+        new TargetCheck.Scope(ctx, [:], method, errors, false, inputs(input('person', type('Person'))), level, warnings)
     }
 
     EqualNames.Source source(final String path) {
@@ -116,11 +118,17 @@ class SupplyCheckSpec extends Specification {
         SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions()])
         def target = scope()
         def sources = [source('person')]
+        def equal = result(sources: sources, unreadable: ['Hidden'])
 
         when:
-        spied.report(target, built, ['in'], [] as Set, result(sources: sources, unreadable: ['Hidden']), false)
+        spied.report(target, built, ['in'], [] as Set, equal, false)
 
         then:
+        1 * spied.leftOut(UnmappedLevel.ERROR, built.properties) >> { callRealMethod() }
+        1 * spied.without(built.properties, []) >> { callRealMethod() }
+        1 * spied.refuse(target, built, ['in'], built.properties, equal, []) >> { callRealMethod() }
+        1 * spied.text(target, built, ['in'], built.properties, equal, []) >> { callRealMethod() }
+        1 * spied.warn(target, built, ['in'], [], equal) >> { callRealMethod() }
         1 * spied.proposals(target, ['in'], built.properties, built.properties, sources) >> ['Hint?']
         1 * spied.open([] as Set, built.properties) >> built.properties
         1 * spied.nothingSets(target, built.properties, 'T', ['in']) >> 'text'
@@ -130,6 +138,64 @@ class SupplyCheckSpec extends Specification {
 
         expect:
         errors*.message == ['all']
+    }
+
+    def 'at the level #level the optional properties keep their default: #expected'() {
+        expect:
+        check.leftOut(level, [required('a'), optional('b')])*.name == expected
+
+        where:
+        level                | expected
+        UnmappedLevel.ERROR  | []
+        UnmappedLevel.WARN   | ['b']
+        UnmappedLevel.IGNORE | ['b']
+    }
+
+    def 'the properties that are not left out stay'() {
+        def all = [required('a'), optional('b')]
+
+        expect:
+        check.without(all, [all[1]]) == [all[0]]
+        check.without(all, []) == all
+    }
+
+    def 'at the level #level the report gives the names that are left out, with #errorCount errors and #warningCount warnings'() {
+        def built = target([required('a'), optional('b')])
+
+        when:
+        def left = check.report(scope(level), built, [], [] as Set, result(), false)
+
+        then:
+        0 * _
+
+        expect:
+        left == names as Set
+        errors.size() == errorCount
+        warnings*.message == expected
+        warnings.size() == warningCount
+
+        where:
+        level                | names | errorCount | warningCount | expected
+        UnmappedLevel.ERROR  | []    | 1          | 0            | []
+        UnmappedLevel.WARN   | ['b'] | 1          | 1            | ['nothing sets \'b\' of T. Add @Map(target = "b", ...), or keep the'
+                + ' default of the class with @Ignore(target = "b")']
+        UnmappedLevel.IGNORE | ['b'] | 1          | 0            | []
+    }
+
+    def 'a mapping without an effect stays an error beside a property that is left out'() {
+        def built = target([optional('a')])
+        def idle = new NameError(declared, 'no effect')
+
+        when:
+        def left = check.report(scope(UnmappedLevel.IGNORE), built, [], [] as Set, result(idle: [idle]), false)
+
+        then:
+        0 * _
+
+        expect:
+        left == ['a'] as Set
+        errors*.message == ['no effect. Remove it']
+        warnings == []
     }
 
     def 'each sentence stands one time, and a question keeps its mark'() {

@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.processor.Diagnostic
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
@@ -100,6 +102,28 @@ class ResolveNamesStageSpec extends Specification {
         expect:
         result.get().binding.is(checked)
         result.get().inputs.all*.name == ['person']
+    }
+
+    def 'a warning of the check of the target goes into the tree with the signature'() {
+        Subject place = Stub()
+
+        when:
+        def result = stage.resolve(context, directives(), resolveCtx)
+
+        then:
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * bindingTree.of(directives()) >> binding()
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * targets.check({ TargetCheck.Scope scope -> scope.targetLevel == UnmappedLevel.ERROR }, binding(), type('T'), []) >> {
+            TargetCheck.Scope scope, found, use, path ->
+                scope.warnings << new NameError(place, 'odd')
+                binding()
+        }
+        2 * context.isBroken(mapping) >> false
+        0 * _
+
+        expect:
+        result.get().warnings == [Diagnostic.warning(place, 'map(Person): odd')]
     }
 
     def 'each error is reported with the signature, and the method gets no tree'() {

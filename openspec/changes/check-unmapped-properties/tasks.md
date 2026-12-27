@@ -19,9 +19,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. The check of the target
 
-- [ ] 3.1 Use the level in `SupplyCheck` (design D3). Verify with matrix rows for each level with a record, a constructor with setters, a bean, a builder and a nested target, and that `WARN` and `IGNORE` give the same code as `@Ignore`.
-- [ ] 3.2 Verify with compile tests that a mandatory property and a `@MapAll` without an effect stay errors at each level, and that one error names only the mandatory properties at the level `WARN`.
-- [ ] 3.3 Collect the warnings in `MethodTree`, and report them at the end (design D6). Rename `ReportRuleWarningsStage`. Verify with a compile test with a class that a second processor generates that each warning is reported one time, and that a mapper with an error has no warning.
+- [x] 3.1 Use the level in `SupplyCheck` (design D3). Verify with matrix rows for each level with a record, a constructor with setters, a bean, a builder and a nested target, and that `WARN` and `IGNORE` give the same code as `@Ignore`.
+- [x] 3.2 Verify with compile tests that a mandatory property and a `@MapAll` without an effect stay errors at each level, and that one error names only the mandatory properties at the level `WARN`.
+- [x] 3.3 Collect the warnings in `MethodTree`, and report them at the end (design D6). Rename `ReportRuleWarningsStage`. Verify with a compile test with a class that a second processor generates that each warning is reported one time, and that a mapper with an error has no warning.
 
 ## 4. The check of the source
 

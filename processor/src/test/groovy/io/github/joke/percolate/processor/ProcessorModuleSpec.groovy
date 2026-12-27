@@ -21,7 +21,7 @@ import io.github.joke.percolate.processor.internal.stages.generate.component.Jak
 import io.github.joke.percolate.processor.internal.stages.generate.component.JavaxComponentModel
 import io.github.joke.percolate.processor.internal.stages.generate.component.SpringComponentModel
 import io.github.joke.percolate.processor.internal.stages.validate.RealisationDiagnosticsStage
-import io.github.joke.percolate.processor.internal.stages.validate.ReportRuleWarningsStage
+import io.github.joke.percolate.processor.internal.stages.validate.ReportWarningsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateAmbiguityStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateCheckedExceptionsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateMethodCyclesStage
@@ -229,7 +229,7 @@ class ProcessorModuleSpec extends Specification {
         ValidateAmbiguityStage ambiguity = Mock()
         ValidateMethodCyclesStage methodCycles = Mock()
         ValidateCheckedExceptionsStage checkedExceptions = Mock()
-        ReportRuleWarningsStage ruleWarnings = Mock()
+        ReportWarningsStage ruleWarnings = Mock()
         GenerateStage generate = Mock()
 
         when:

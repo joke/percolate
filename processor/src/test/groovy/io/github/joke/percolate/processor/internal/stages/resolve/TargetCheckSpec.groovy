@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Property
@@ -55,7 +56,7 @@ class TargetCheckSpec extends Specification {
     }
 
     TargetCheck.Scope scope(final Map<String, Subject> subjects = [:], final boolean rejected = false) {
-        new TargetCheck.Scope(ctx, subjects, method, errors, rejected, inputs())
+        new TargetCheck.Scope(ctx, subjects, method, errors, rejected, inputs(), UnmappedLevel.ERROR, [])
     }
 
     def 'a binding that declares no part is not checked'() {
@@ -156,7 +157,7 @@ class TargetCheckSpec extends Specification {
         1 * ctx.simpleName(target.type) >> 'T'
         1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> Optional.of(type('String'))
         1 * supplies.open(['name', 'age'] as Set, shape.properties) >> []
-        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', shape.properties), [], ['name', 'age'] as Set, nothing(), false)
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', shape.properties), [], ['name', 'age'] as Set, nothing(), false) >> ([] as Set)
         1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
@@ -242,7 +243,7 @@ class TargetCheckSpec extends Specification {
         then:
         1 * propertyTypes.typeOf({ it.errors.is(errors) }, optional('name'), parts.members.name) { it == ['in', 'name'] } >> Optional.of(type('String'))
         1 * supplies.open(['name'] as Set, named.properties) >> [optional('age')]
-        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), ['in'], ['name'] as Set, nothing(supplied: [found], settled: ['age']), false)
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), ['in'], ['name'] as Set, nothing(supplied: [found], settled: ['age']), false) >> ([] as Set)
         1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([fill], [optional('age')], ['in'], 'T')) >> nothing(supplied: [found], settled: ['age'])
         1 * propertyTypes.typeOf({ it.errors.is(errors) }, optional('age'), found.binding) { it == ['in', 'age'] } >> Optional.of(type('String'))
         0 * _
@@ -263,7 +264,7 @@ class TargetCheckSpec extends Specification {
         then:
         1 * supplies.open([] as Set, named.properties) >> named.properties
         1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], named.properties, [], 'T')) >> nothing()
-        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], [] as Set, nothing(), false)
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], [] as Set, nothing(), false) >> ([] as Set)
         0 * _
     }
 
@@ -402,7 +403,7 @@ class TargetCheckSpec extends Specification {
         then:
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         1 * supplies.open(['name'] as Set, named.properties) >> []
-        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], ['name'] as Set, nothing(), true)
+        1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], ['name'] as Set, nothing(), true) >> ([] as Set)
         1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [], [], 'T')) >> nothing()
         0 * _
 
@@ -411,6 +412,22 @@ class TargetCheckSpec extends Specification {
         result.ignored == ['name'] as Set
         errors.size() == 1
         errors[0].message.startsWith("the target 'zip' does not exist")
+    }
+
+    def 'the properties that the level leaves out are ignored as the declared ones are'() {
+        def named = target([optional('name'), optional('age')])
+
+        when:
+        def result = check.properties(scope(), binding(ignored: ['name']), named, [])
+
+        then:
+        1 * supplies.open(['name'] as Set, named.properties) >> [named.properties[1]]
+        1 * supplies.report({ it.errors.is(errors) }, named, [], ['name'] as Set, nothing(), false) >> (['age'] as Set)
+        1 * equalNames.supply({ it.errors.is(errors) }, new EqualNames.Request([], [named.properties[1]], [], 'T')) >> nothing()
+        0 * _
+
+        expect:
+        result.ignored == ['name', 'age'] as Set
     }
 
     def 'the question for a hidden property asks the shapes of the revealed context'() {

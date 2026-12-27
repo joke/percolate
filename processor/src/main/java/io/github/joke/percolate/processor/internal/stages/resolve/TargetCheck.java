@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.UnmappedLevel;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -159,7 +160,7 @@ public class TargetCheck {
                 .forEach(found -> supply(scope, members, selected, found.getProperty(), found.getBinding(), path));
         // A rejected declaration is missing from the tree, so its target would look like one without a supply.
         if (!scope.isRejected() && !equal.isBroken()) {
-            supplies.report(scope, built, path, named, equal, faulty);
+            ignored.addAll(supplies.report(scope, built, path, named, equal, faulty));
         }
         return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), ignored, selected)
                 .withBranches(binding.getBranches());
@@ -334,6 +335,12 @@ public class TargetCheck {
 
         MethodInputs inputs;
 
+        // How a property of the target that nothing sets is reported.
+        UnmappedLevel targetLevel;
+
+        // What the check found that is no error.
+        List<NameError> warnings;
+
         // The paths of the sequences that a target path goes into.
         Set<String> sequences = new LinkedHashSet<>();
 
@@ -354,6 +361,12 @@ public class TargetCheck {
         @VisibleForTesting
         void report(final List<String> path, final String message) {
             errors.add(new NameError(subjectOf(join(".", path)), message));
+        }
+
+        // The warning stands where the error would stand.
+        @VisibleForTesting
+        void warn(final List<String> path, final String message) {
+            warnings.add(new NameError(subjectOf(join(".", path)), message));
         }
 
         @VisibleForTesting
