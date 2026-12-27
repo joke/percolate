@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.Modifiability
+import java.util.function.UnaryOperator
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Premise
@@ -155,6 +157,7 @@ class MapMappingSpec extends Specification {
         MapMapping subject = Spy()
         def target = new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
         def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.OperationCodegen)
+        UnaryOperator<CodeBlock> finished = { it }
 
         when:
         def answer = subject.answer(from, targetType, from, ctx)
@@ -168,7 +171,8 @@ class MapMappingSpec extends Specification {
         1 * ctx.erasure(keyMirror) >> erasure
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         1 * subject.targetContent(targetType, from, ctx) >> target
-        1 * subject.rule(from, target, { it.className == 'java.util.EnumMap' }, ctx) >> rule
+        1 * subject.finish(targetType, ctx) >> finished
+        1 * subject.rule(from, target, { it.className == 'java.util.EnumMap' }, finished, ctx) >> rule
         1 * subject._
         0 * _
 
@@ -180,9 +184,10 @@ class MapMappingSpec extends Specification {
         def from = TypeUse.nonNull(sourceMirror, key, value)
         def target = new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
         def created = new MapCreation.Created('p.Own', CodeBlock.of('Own::new'))
+        UnaryOperator<CodeBlock> finished = { it }
 
         when:
-        def rule = strategy.rule(from, target, created, ctx)
+        def rule = strategy.rule(from, target, created, finished, ctx)
 
         then:
         1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
@@ -197,6 +202,7 @@ class MapMappingSpec extends Specification {
             codegen instanceof MapEntries
             codegen.result.is(targetMirror)
             codegen.supplier == created.supplier
+            codegen.finished.is(finished)
             premises == [
                     Premise.source(from),
                     Premise.each('key', key, targetType.arguments[0]),
@@ -209,9 +215,10 @@ class MapMappingSpec extends Specification {
         def from = TypeUse.nonNull(sourceMirror, key, value)
         def target = new MapMapping.Result(targetMirror, TypeUse.nullable(otherKey), TypeUse.nullable(otherValue))
         def created = new MapCreation.Created('java.util.concurrent.ConcurrentHashMap', CodeBlock.of('x'))
+        UnaryOperator<CodeBlock> finished = { it }
 
         when:
-        def rule = strategy.rule(from, target, created, ctx)
+        def rule = strategy.rule(from, target, created, finished, ctx)
 
         then:
         1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
@@ -235,5 +242,38 @@ class MapMappingSpec extends Specification {
 
         expect:
         result == new MapMapping.Result(targetMirror, sourceType.arguments[0], sourceType.arguments[1])
+    }
+
+    def 'the collected map of an unmarked target is the result as it is'() {
+        when:
+        def code = strategy.finish(targetType, ctx).apply(CodeBlock.of('m'))
+
+        then:
+        0 * _
+
+        expect:
+        code == CodeBlock.of('m')
+    }
+
+    def 'the collected map of a marked target gets its wrapper'() {
+        TypeElement declaration = Mock()
+        Name name = Mock()
+        def target = targetType.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def code = strategy.finish(target, ctx).apply(CodeBlock.of('m'))
+
+        then:
+        1 * ctx.asTypeElement(targetMirror) >> Optional.of(declaration)
+        1 * declaration.qualifiedName >> name
+        1 * name.toString() >> 'java.util.Map'
+        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
+        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
+        1 * otherKey.accept({ it != null }, null) >> ClassName.get('p', 'K')
+        1 * otherValue.accept({ it != null }, null) >> ClassName.get('p', 'V')
+        0 * _
+
+        expect:
+        code.toString() == 'java.util.Collections.<p.K, p.V>unmodifiableMap(m)'
     }
 }

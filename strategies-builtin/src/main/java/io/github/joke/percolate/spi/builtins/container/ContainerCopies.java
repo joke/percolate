@@ -8,14 +8,19 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import javax.lang.model.type.TypeMirror;
 import lombok.experimental.UtilityClass;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // The containers that percolate copies, and the code of each copy (design D5 of change element-nullness): each
 // Sequence that states a copy, and Collection and Map. ContainerCopy makes an offer for
 // them and DirectAssign makes none, so a value of such a type has exactly one of the two offers. Each copy
-// keeps the order of the source.
+// keeps the order of the source. A copy for a target that is marked as unmodifiable is wrapped.
+//
+// A sorted or sequenced map is passed on for a target without a mark. It is copied for a target whose mark needs a new
+// map (design D5 of change add-unmodifiable-collections).
 //
 @UtilityClass
 public class ContainerCopies {
@@ -23,6 +28,18 @@ public class ContainerCopies {
     private static final Map<String, Class<?>> COPIES = Map.of(
             "java.util.Collection", ArrayList.class,
             "java.util.Map", LinkedHashMap.class);
+
+    private static final Map<String, Class<?>> UNMODIFIABLE_COPIES = Map.of(
+            "java.util.SequencedMap", LinkedHashMap.class,
+            "java.util.SortedMap", TreeMap.class,
+            "java.util.NavigableMap", TreeMap.class);
+
+    // Whether the source itself is the value of a target that is marked as unmodifiable: both have the same type, and
+    // the source never changes.
+    public static boolean isPassedOn(final TypeUse source, final TypeUse target) {
+        return source.getModifiability().passesOn(target.getModifiability())
+                && source.equals(target.withNullness(source.getNullness()));
+    }
 
     // The code that copies a value of type, or empty if percolate passes on such a value.
     public static Optional<UnaryOperator<CodeBlock>> copyCode(
@@ -35,7 +52,17 @@ public class ContainerCopies {
                         .map(probe -> value ->
                                 ((Sequence) sequence).copy(value, target, ctx).orElseThrow()))
                 .or(() -> ctx.asTypeElement(type)
-                        .map(element -> COPIES.get(element.getQualifiedName().toString()))
-                        .map(copy -> value -> CodeBlock.of("new $T<>($L)", copy, value)));
+                        .flatMap(element -> mapCopy(element.getQualifiedName().toString(), type, target, ctx))
+                        .map(copy -> value ->
+                                new Unmodifiables().applied(target, CodeBlock.of("new $T<>($L)", copy, value), ctx)));
+    }
+
+    // The class that copies a Collection or a map of the type with this name.
+    @VisibleForTesting
+    static Optional<Class<?>> mapCopy(
+            final String name, final TypeMirror type, final TypeUse target, final ResolveCtx ctx) {
+        return Optional.<Class<?>>ofNullable(COPIES.get(name)).or(() -> Optional.<Class<?>>ofNullable(
+                        UNMODIFIABLE_COPIES.get(name))
+                .filter(copy -> ctx.isSameType(type, target.getType()) && new Unmodifiables().isWrapped(target, ctx)));
     }
 }

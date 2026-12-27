@@ -15,12 +15,14 @@ import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.USE;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
+import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.isPassedOn;
 
 // Uses the source of a goal as the target, if Java accepts it there. It costs nothing. Its premise is the source
 // itself: a value is never created only to use it.
 //
 // It gives no rule if the source or the target is a container that percolate copies, so such a value is never passed
-// on (design D5 of change element-nullness).
+// on (design D5 of change element-nullness). The one exception is a value that never changes, for a target of the same
+// type that is marked as unmodifiable (ContainerCopies).
 //
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
@@ -36,8 +38,12 @@ public final class DirectAssign implements ExpansionStrategy {
 
     @VisibleForTesting
     boolean isUsable(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isAssignable(source, target)
-                && copyCode(target.getType(), target, ctx).isEmpty()
-                && copyCode(source.getType(), target, ctx).isEmpty();
+        return ctx.isAssignable(source, target) && (isPassedOn(source, target) || !isCopied(source, target, ctx));
+    }
+
+    @VisibleForTesting
+    boolean isCopied(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+        return copyCode(target.getType(), target, ctx).isPresent()
+                || copyCode(source.getType(), target, ctx).isPresent();
     }
 }

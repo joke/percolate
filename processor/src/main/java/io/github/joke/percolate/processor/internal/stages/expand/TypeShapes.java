@@ -24,6 +24,13 @@ class TypeShapes {
         return type.canBeAbsent(ctx);
     }
 
+    // Whether a part has a mark for modifiability that only a mapping of it can give. A value that can be absent is not
+    // mapped as it is: its present value is.
+    @VisibleForTesting
+    boolean hasPartToMap(final TypeUse source, final TypeUse target) {
+        return !canBeAbsent(source) && !source.partsAgree(target);
+    }
+
     // Whether the value of a type that can be absent can be read without blocking.
     @VisibleForTesting
     boolean isReadable(final TypeUse type) {

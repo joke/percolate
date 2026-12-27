@@ -105,6 +105,14 @@ class TypeUseSpec extends Specification {
         nonNull(STRING, nonNull(STRING)).partsAgree(marked)
     }
 
+    def 'parts that the other use does not have are not compared'() {
+        def marked = new TypeUse(STRING, NON_NULL, [], Modifiability.VIEW)
+
+        expect:
+        nonNull(STRING, nonNull(STRING), marked).partsAgree(nonNull(STRING, nonNull(STRING)))
+        nonNull(STRING, nonNull(STRING)).partsAgree(nonNull(STRING, nonNull(STRING), marked))
+    }
+
     def 'the marks of a use name each part'() {
         def marked = new TypeUse(STRING, NON_NULL, [], Modifiability.UNMODIFIABLE)
 

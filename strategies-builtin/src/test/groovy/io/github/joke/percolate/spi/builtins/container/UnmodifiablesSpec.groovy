@@ -1,0 +1,99 @@
+package io.github.joke.percolate.spi.builtins.container
+
+import io.github.joke.percolate.lib.javapoet.ClassName
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Modifiability
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
+import spock.lang.Specification
+import spock.lang.Subject
+import spock.lang.Tag
+
+import javax.lang.model.element.Name
+import javax.lang.model.element.TypeElement
+import javax.lang.model.type.TypeKind
+import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.TypeVisitor
+
+/** {@link Unmodifiables}: the wrapper for a target that is marked as unmodifiable. */
+@Tag('unit')
+class UnmodifiablesSpec extends Specification {
+
+    ResolveCtx ctx = Mock()
+    TypeMirror type = Mock()
+    TypeElement declaration = Mock()
+    Name name = Mock()
+
+    @Subject
+    Unmodifiables unmodifiables = new Unmodifiables()
+
+    def 'the wrapper of #declared is #expected'() {
+        def target = TypeUse.nonNull(type).withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def wrapper = unmodifiables.wrapper(target, ctx)
+
+        then:
+        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * declaration.qualifiedName >> name
+        1 * name.toString() >> declared
+        0 * _
+
+        expect:
+        wrapper == Optional.ofNullable(expected)
+
+        where:
+        declared                  | expected
+        'java.util.List'          | 'unmodifiableList'
+        'java.util.Set'           | 'unmodifiableSet'
+        'java.util.Collection'    | 'unmodifiableCollection'
+        'java.util.Map'           | 'unmodifiableMap'
+        'java.util.SequencedMap'  | 'unmodifiableSequencedMap'
+        'java.util.SortedMap'     | 'unmodifiableSortedMap'
+        'java.util.NavigableMap'  | 'unmodifiableNavigableMap'
+        'java.util.ArrayList'     | null
+        'java.lang.Object'        | null
+    }
+
+    def 'a target without a mark has no wrapper'() {
+        when:
+        def wrapped = unmodifiables.isWrapped(TypeUse.nonNull(type), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        !wrapped
+    }
+
+    def 'the value is wrapped with the type arguments of the target'() {
+        TypeMirror key = Mock()
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(key), TypeUse.nonNull(key))
+                .withModifiability(Modifiability.VIEW)
+
+        when:
+        def code = unmodifiables.applied(target, CodeBlock.of('m'), ctx)
+
+        then:
+        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * declaration.qualifiedName >> name
+        1 * name.toString() >> 'java.util.Map'
+        2 * ctx.kind(key) >> TypeKind.DECLARED
+        2 * key.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'K')
+        0 * _
+
+        expect:
+        code.toString() == 'java.util.Collections.<p.K, p.K>unmodifiableMap(m)'
+    }
+
+    def 'a raw target has no type arguments'() {
+        when:
+        def code = unmodifiables.typeArguments(TypeUse.nonNull(type), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        code.toString() == ''
+    }
+}
