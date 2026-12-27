@@ -62,6 +62,9 @@ the elements, and to one value that percolate wraps, unless the target says some
 This applies also if the source is a parameter of the method. The one exception is a source that is marked as
 unmodifiable for a target that is marked the same way. The copy is not deep: a list in a list is passed on. An
 `Optional`, a `Stream`, a `Mono`, a `Flux` and each type that is not in the table, such as `ArrayList`, are passed on.
+A `SortedMap`, a `NavigableMap` and a `SequencedMap` are passed on, too, unless the source or the target has a mark for
+unmodifiable (see <<_modifiability>>). Thus a target without a mark gets the map of the source itself, which you can
+change only if you can change the source.
 
 Percolate does not copy the argument or the result of a
 xref:conversion-methods.adoc[conversion method], because you decide there. A method that returns its argument unchanged,
@@ -120,7 +123,11 @@ For a `List`, `Set`, `Collection`, `Map`, `SequencedMap`, `SortedMap` or `Naviga
 |===
 | Source | Target | Result
 
-| any
+| no mark
+| no mark
+| a new collection that can be changed. A `SortedMap`, `NavigableMap` or `SequencedMap` of the source is passed on
+
+| unmodifiable or a view
 | no mark
 | a new collection that can be changed
 
@@ -133,18 +140,29 @@ For a `List`, `Set`, `Collection`, `Map`, `SequencedMap`, `SortedMap` or `Naviga
 | a new collection in a wrapper of `Collections`
 |===
 
+A copy of a sorted map for a map of the same type keeps the comparator of the source.
+
 The result of an unmodifiable target is thus a copy and not a view: a later change of the source does not change it.
 Percolate passes on a source only if the source itself says that it never changes.
 
 If a source and a target differ only in the mark of a part, percolate maps each element or entry, so that each part gets
-the collection that its mark asks for. A part that is a view is always mapped.
+the collection that its mark asks for. A part that is a view is always mapped. The part of a value that can be absent,
+such as the list in an `Optional` or a `@Nullable` list, follows its mark in the same way.
 
 === Limits
 
 * A wrapper is not deep. An `@Unmodifiable List<List<A>>` cannot be changed, but its inner lists can be changed unless
   they are marked, too.
 * Only the types in the list above get a wrapper. A mark at another type, such as `ArrayList`, `HashMap`,
-  `ConcurrentMap`, an array, an `Optional`, a `Stream` or a bean, has no effect.
+  `ConcurrentMap`, an array, an `Optional`, a `Stream` or a bean, has no effect. A type that percolate does not copy,
+  such as `SortedSet`, is passed on, also from an unmodifiable source to a target without a mark.
+* A mark at a part that is an array, or a class without type arguments, has no effect at all. A mark at a part that is an
+  interface or a class with type arguments, but has no wrapper, such as `List<@Unmodifiable ArrayList<A>>`, can make
+  percolate map each element. The values are equal, but a map is then built again, so a sorted map has the natural order
+  of its keys.
+* A mark at a part works only where percolate can map the parts one by one. It has no effect in a `Collection` or an
+  `Iterable`, in a class with type arguments such as `Box<List<A>>`, and behind a wildcard of a sequence, such as
+  `List<? extends @Unmodifiable List<A>>`.
 * Percolate uses the result of your own method as it is, also for a marked target. A
   xref:conversion-methods.adoc[method] that returns a list that can be changed gives such a list.
 * A mark is never an error or a warning, and it never selects a method.
@@ -153,8 +171,8 @@ the collection that its mark asks for. A part that is a view is always mapped.
 * The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class (see
   xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations]).
   Percolate then does not see such a mark, and the result can be changed. It does not report this. The compiler argument
-  `-XDaddTypeAnnotationsToSymbol=true` shows the annotations. An annotation that stands only at a method, field or
-  parameter is not hidden.
+  `-XDaddTypeAnnotationsToSymbol=true` makes these compilers show the annotations. Some early updates of JDK 17 ignore
+  it. An annotation that is permitted only on methods, fields and parameters is never hidden.
 
 == Cross-kind: `Set` to `List`
 
