@@ -85,7 +85,8 @@ side-located, with-style.
 == Properties that keep the default
 
 A builder offers more than a constructor: each of its setters can be left out. percolate does not do that by
-itself. A property without `@Map` is an error, and `@Ignore` states that it keeps the default of the builder:
+itself. At the default xref:unmapped-properties.adoc[level], a property without `@Map` is an error, and `@Ignore`
+states that it keeps the default of the builder:
 
 [source,java]
 ----

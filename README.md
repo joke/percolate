@@ -19,6 +19,8 @@ manual.
   (`"address.city"`) on either side.
 - **Equal names** — `@MapAll` maps all properties with the same name in one declaration. A property without a supply
   stays a compile error, and two sources for one property are an error.
+- **Unmapped properties** — a property of the target without a supply is an error, and percolate can also report a
+  property of the source that nothing reads. Each side has a level: error, warning or ignore.
 - **Constants** — supply a fixed literal for a target with `constant()`, independent of any source.
 - **Defaults & null-safety** — `defaultValue` fallbacks for absent sources (`null` or empty `Optional`),
   with nullability read from [JSpecify](https://jspecify.dev/) `@Nullable`/`@NullMarked` annotations

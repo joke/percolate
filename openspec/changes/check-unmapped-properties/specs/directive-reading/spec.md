@@ -22,7 +22,7 @@ strategies it serves.
 
 ### Requirement: A reader can read the mapper type
 
-Percolate SHALL give the type with `@Mapper` to each reader one time. A reader SHALL be able to declare only a level for unmapped properties there. A reader that does not use the type SHALL work without a change. The `processor` module SHALL NOT read an annotation for a level itself.
+Percolate SHALL give the type with `@Mapper` to each reader one time. A reader SHALL be able to declare there only a level for unmapped properties, or reject what the author wrote. A reader that does not use the type SHALL work without a change. The `processor` module SHALL NOT read an annotation for a level itself.
 
 #### Scenario: A level at the mapper
 - **WHEN** a mapper type has `@Unmapped(source = ERROR)`

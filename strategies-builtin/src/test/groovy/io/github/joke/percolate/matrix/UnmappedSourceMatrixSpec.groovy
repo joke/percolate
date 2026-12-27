@@ -58,6 +58,8 @@ class UnmappedSourceMatrixSpec extends Specification {
                 ['the method without a message', [], '', IGNORES, SILENT],
                 ['the mapper with an error', [], FAILS, '', REFUSED],
                 ['the mapper with a warning', [], WARNS, '', WARNING],
+                ['the mapper without a message', [], IGNORES, '', SILENT],
+                ['the option without a message', ['-Apercolate.unmapped.source=ignore'], '', '', SILENT],
                 ['the option with an error', ['-Apercolate.unmapped.source=error'], '', '', REFUSED],
                 ['the option with a warning', ['-Apercolate.unmapped.source=warn'], '', '', WARNING],
                 ['the method over the mapper', [], FAILS, IGNORES, SILENT],

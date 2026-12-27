@@ -392,6 +392,10 @@ left it out without a message. Add a `@Map`, or keep the default of the class wi
 Person toPerson(PersonDto dto);
 ----
 
+To get a warning instead of this error while you migrate, set `-Apercolate.unmapped.target=warn`, see
+xref:unmapped-properties.adoc[Unmapped properties]. The same page shows how to find properties of a source that nothing
+reads.
+
 A method of a builder with one parameter is a property too, such as the additional setters of a protobuf builder.
 Name each one that you do not set. A method that is no property of the class, such as the `tag` of a Lombok
 `@Singular` field `tags`, is not asked for, see
@@ -573,7 +577,8 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   `candidate.getMethod().getMethod()` gives the element.
 * `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
   `DirectiveSink` has the abstract methods `using`, `ignoreTarget`, `ignoreSource`, `branch` and `bindAll`. Only a class that implements one of
-  these interfaces must add them.
+  these interfaces must add them. `DirectiveSink` extends the new `LevelSink`, and `DirectiveReader` has the default
+  method `readMapper`.
 * `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
   `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].
 
