@@ -201,7 +201,7 @@ class StructureSpec extends Specification {
         def offers = offered.collect { offer(it) }
 
         when:
-        def selected = picker.keeping(offers, mapParts)
+        def selected = picker.keeping(offers, mapParts, mapping)
 
         then:
         0 * _
@@ -210,10 +210,11 @@ class StructureSpec extends Specification {
         labels(selected) == expected
 
         where:
-        name                  | mapParts | offered                          | expected
-        'no part to map'      | false    | [Rule.Kind.COPY, Rule.Kind.EACH] | ['COPY']
-        'a part to map'       | true     | [Rule.Kind.USE, Rule.Kind.EACH]  | ['EACH']
-        'nothing to map with' | true     | [Rule.Kind.COPY, Rule.Kind.WRAP] | ['COPY']
+        name                    | mapParts | mapping           | offered                             | expected
+        'no part to map'        | false    | Rule.Kind.EACH    | [Rule.Kind.COPY, Rule.Kind.EACH]    | ['COPY']
+        'a part to map'         | true     | Rule.Kind.EACH    | [Rule.Kind.USE, Rule.Kind.EACH]     | ['EACH']
+        'a present value'       | true     | Rule.Kind.PRESENT | [Rule.Kind.USE, Rule.Kind.PRESENT]  | ['PRESENT']
+        'nothing to map with'   | true     | Rule.Kind.EACH    | [Rule.Kind.COPY, Rule.Kind.WRAP]    | ['COPY']
     }
 
     def 'a method with the exact result wins over one with a result that is never null: #results'() {

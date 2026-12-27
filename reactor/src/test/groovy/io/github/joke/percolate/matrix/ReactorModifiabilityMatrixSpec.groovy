@@ -37,4 +37,33 @@ class ReactorModifiabilityMatrixSpec extends Specification {
         'reactor.core.publisher.Mono<@Unmodifiable List<C>>' | 'refused [C1]'
         'reactor.core.publisher.Mono<@Unmodifiable Set<C>>'  | 'refused [C1]'
     }
+
+    def 'the list inside of a #source follows the mark of #target'() {
+        def mapper = "@Mapper public interface TheMapper { ${target} map(${source} a);" +
+                ' default String check() { var inner = new ArrayList<>(List.of(new A(1)));' +
+                " var result = map(${argument}).${read};" +
+                ' try { result.add(null); return "accepted " + (result == inner); }' +
+                ' catch (UnsupportedOperationException e) { return "refused " + (result == inner); } } }'
+
+        expect:
+        new MapperRunner().run([mapper, A, UNMODIFIABLE], 'check', '') == outcome
+
+        where:
+        source                                               | target
+                | argument                                | read          | outcome
+        'reactor.core.publisher.Mono<List<A>>'               | 'reactor.core.publisher.Mono<@Unmodifiable List<A>>'
+                | 'reactor.core.publisher.Mono.just(inner)' | 'block()'     | 'refused false'
+        'reactor.core.publisher.Mono<@Unmodifiable List<A>>' | 'reactor.core.publisher.Mono<List<A>>'
+                | 'reactor.core.publisher.Mono.just(inner)' | 'block()'     | 'accepted false'
+        'reactor.core.publisher.Flux<List<A>>'               | 'reactor.core.publisher.Flux<@Unmodifiable List<A>>'
+                | 'reactor.core.publisher.Flux.just(inner)' | 'blockFirst()' | 'refused false'
+    }
+
+    def 'a sequence that does not examine the mark compiles as without it'() {
+        def mapper = '@Mapper public interface TheMapper { reactor.core.publisher.@Unmodifiable Flux<A> map(List<A> a);' +
+                ' default String check() { return String.valueOf(map(List.of(new A(1))).collectList().block()); } }'
+
+        expect:
+        new MapperRunner().run([mapper, A, UNMODIFIABLE], 'check', '') == '[A1]'
+    }
 }

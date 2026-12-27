@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
@@ -25,6 +26,8 @@ class Unmodifiables {
             "java.util.SortedMap", "unmodifiableSortedMap",
             "java.util.NavigableMap", "unmodifiableNavigableMap");
 
+    private static final Set<String> SORTED = Set.of("unmodifiableSortedMap", "unmodifiableNavigableMap");
+
     private final Wildcards wildcards = new Wildcards();
 
     // Whether the code for this target is wrapped.
@@ -37,7 +40,8 @@ class Unmodifiables {
     @VisibleForTesting
     CodeBlock applied(final TypeUse target, final CodeBlock value, final ResolveCtx ctx) {
         return wrapper(target, ctx)
-                .map(name -> CodeBlock.of("$T.$L$L($L)", Collections.class, typeArguments(target, ctx), name, value))
+                .map(name -> CodeBlock.of(
+                        "$T.$L$L($L)", Collections.class, wrapperArguments(name, target, ctx), name, value))
                 .orElse(value);
     }
 
@@ -47,6 +51,22 @@ class Unmodifiables {
                 .filter(TypeUse::isUnmodifiable)
                 .flatMap(use -> ctx.asTypeElement(use.getType()))
                 .map(element -> WRAPPERS.get(element.getQualifiedName().toString()));
+    }
+
+    // A sorted map with a wildcard key names no type arguments: its copy has the captured key of the source, which a
+    // named key does not accept, and without them the copy keeps the comparator.
+    @VisibleForTesting
+    CodeBlock wrapperArguments(final String wrapper, final TypeUse target, final ResolveCtx ctx) {
+        return SORTED.contains(wrapper) && hasWildcardKey(target, ctx) ? CodeBlock.of("") : typeArguments(target, ctx);
+    }
+
+    // A raw type has no key.
+    @VisibleForTesting
+    boolean hasWildcardKey(final TypeUse target, final ResolveCtx ctx) {
+        return target.getArguments().stream()
+                .findFirst()
+                .filter(key -> wildcards.isWildcard(key, ctx))
+                .isPresent();
     }
 
     // The type arguments of the target as the code writes them, or nothing for a raw type.

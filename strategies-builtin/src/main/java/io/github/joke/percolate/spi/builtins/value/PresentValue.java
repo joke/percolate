@@ -56,8 +56,9 @@ public final class PresentValue implements ExpansionStrategy {
             final TypeUse source, final TypeUse target, final Optional<ContainerView> to, final ResolveCtx ctx) {
         final var value = source.withNullness(NON_NULL);
         if (target.isNullable()) {
-            // For equal types the present value is mapped as a value of equal types, so no method takes it.
-            final var content = source.equals(target) ? value : target;
+            // For equal types the present value is mapped as a value of equal types, so no method takes it. The content
+            // is that of the target, because equal types can have different marks for modifiability.
+            final var content = source.equals(target) ? target.withNullness(NON_NULL) : target;
             return Optional.of(rule(source, value, content, nullableToNullable(value, content, ctx)));
         }
         return to.map(presence -> intoNullable(source, value, target, presence, ctx));

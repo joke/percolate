@@ -38,12 +38,12 @@ public final class DirectAssign implements ExpansionStrategy {
 
     @VisibleForTesting
     boolean isUsable(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isAssignable(source, target) && (isPassedOn(source, target) || !isCopied(source, target, ctx));
+        return ctx.isAssignable(source, target) && (isPassedOn(source, target, ctx) || !isCopied(source, target, ctx));
     }
 
     @VisibleForTesting
     boolean isCopied(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        return copyCode(target.getType(), target, ctx).isPresent()
-                || copyCode(source.getType(), target, ctx).isPresent();
+        return copyCode(target.getType(), source, target, ctx).isPresent()
+                || copyCode(source.getType(), source, target, ctx).isPresent();
     }
 }

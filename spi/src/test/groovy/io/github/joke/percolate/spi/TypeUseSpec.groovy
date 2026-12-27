@@ -5,6 +5,7 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.AnnotationMirror
+import javax.lang.model.element.ElementKind
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.TypeParameterElement
 import javax.lang.model.type.DeclaredType
@@ -35,6 +36,7 @@ class TypeUseSpec extends Specification {
             getEnclosingType: { -> FakeType.marker(TypeKind.NONE) },
             toString        : { -> 'java.lang.@org.jspecify.annotations.Nullable String' }])
     static final TypeElement LIST = named('java.util.List')
+    static final TypeMirror BOX = FakeType.declared(LIST, STRING)
 
     def 'nonNull and nullable hold the type, its nullness and its parts'() {
         def element = nullable(STRING)
@@ -84,8 +86,8 @@ class TypeUseSpec extends Specification {
     }
 
     def 'the parts agree if each mark does, at each depth: #name'() {
-        def sourceUse = nonNull(STRING, nonNull(STRING, new TypeUse(STRING, NON_NULL, [], source)))
-        def targetUse = nonNull(STRING, nonNull(STRING, new TypeUse(STRING, NON_NULL, [], target)))
+        def sourceUse = nonNull(BOX, nonNull(BOX, new TypeUse(BOX, NON_NULL, [], source)))
+        def targetUse = nonNull(BOX, nonNull(BOX, new TypeUse(BOX, NON_NULL, [], target)))
 
         expect:
         sourceUse.partsAgree(targetUse) == agree
@@ -99,18 +101,66 @@ class TypeUseSpec extends Specification {
     }
 
     def 'the mark of the type itself is no mark of a part'() {
-        def marked = new TypeUse(STRING, NON_NULL, [nonNull(STRING)], Modifiability.UNMODIFIABLE)
+        def marked = new TypeUse(BOX, NON_NULL, [nonNull(BOX)], Modifiability.UNMODIFIABLE)
 
         expect:
-        nonNull(STRING, nonNull(STRING)).partsAgree(marked)
+        nonNull(BOX, nonNull(BOX)).partsAgree(marked)
     }
 
     def 'parts that the other use does not have are not compared'() {
-        def marked = new TypeUse(STRING, NON_NULL, [], Modifiability.VIEW)
+        def marked = new TypeUse(BOX, NON_NULL, [], Modifiability.VIEW)
 
         expect:
-        nonNull(STRING, nonNull(STRING), marked).partsAgree(nonNull(STRING, nonNull(STRING)))
-        nonNull(STRING, nonNull(STRING)).partsAgree(nonNull(STRING, nonNull(STRING), marked))
+        nonNull(BOX, nonNull(BOX), marked).partsAgree(nonNull(BOX, nonNull(BOX)))
+        nonNull(BOX, nonNull(BOX)).partsAgree(nonNull(BOX, nonNull(BOX), marked))
+    }
+
+    def 'the part of a wildcard is its bound: #name'() {
+        def marked = new TypeUse(BOX, NON_NULL, [], Modifiability.UNMODIFIABLE)
+        def wildcard = nonNull(FakeType.marker(TypeKind.WILDCARD), bound == 'marked' ? marked : nonNull(BOX))
+
+        expect:
+        nonNull(BOX, nonNull(BOX)).partsAgree(nonNull(BOX, wildcard)) == agree
+
+        where:
+        name                 | bound    | agree
+        'a marked bound'     | 'marked' | false
+        'a bound, no mark'   | 'plain'  | true
+    }
+
+    def 'a wildcard without a bound stands for itself, as does a type with parts'() {
+        def wildcard = nonNull(FakeType.marker(TypeKind.WILDCARD))
+        def box = nonNull(BOX, nonNull(BOX))
+
+        expect:
+        wildcard.bound().is(wildcard)
+        box.bound().is(box)
+    }
+
+    def 'the bound of a wildcard of a source counts too'() {
+        def marked = new TypeUse(BOX, NON_NULL, [], Modifiability.UNMODIFIABLE)
+        def wildcard = nonNull(FakeType.marker(TypeKind.WILDCARD), marked)
+
+        expect:
+        !nonNull(BOX, wildcard).partsAgree(nonNull(BOX, nonNull(BOX)))
+    }
+
+    def 'the mark of #kind counts: #counts'() {
+        TypeMirror type = typeOf
+
+        expect:
+        new TypeUse(type, NON_NULL, []).takesMark() == counts
+
+        and:
+        nonNull(BOX, nonNull(BOX)).partsAgree(nonNull(BOX, new TypeUse(type, NON_NULL, [], Modifiability.VIEW))) == !counts
+
+        where:
+        kind                              | typeOf                                                  | counts
+        'an interface'                    | FakeType.declared(element(ElementKind.INTERFACE))       | true
+        'a class with a type argument'    | FakeType.declared(element(ElementKind.CLASS), STRING)   | true
+        'a class without a type argument' | FakeType.declared(element(ElementKind.CLASS))           | false
+        'an array'                        | FakeType.marker(TypeKind.ARRAY)                         | false
+        'a type variable'                 | FakeType.marker(TypeKind.TYPEVAR)                       | true
     }
 
     def 'the marks of a use name each part'() {
@@ -291,8 +341,12 @@ class TypeUseSpec extends Specification {
                 toString       : { -> '?' }])
     }
 
+    private static TypeElement element(final ElementKind kind) {
+        standIn(TypeElement, [getKind: { -> kind }, toString: { -> 'Some' }])
+    }
+
     private static TypeElement named(final String name) {
-        standIn(TypeElement, [toString: { -> name }])
+        standIn(TypeElement, [toString: { -> name }, getKind: { -> ElementKind.CLASS }])
     }
 
     /** A coerced stand-in: only the members listed are answered. */

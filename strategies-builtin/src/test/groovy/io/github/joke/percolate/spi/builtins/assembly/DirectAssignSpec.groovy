@@ -99,12 +99,17 @@ class DirectAssignSpec extends Specification {
     def 'a source that never changes is used although percolate copies its type'() {
         def marked = TypeUse.nonNull(target)
                 .withModifiability(io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE)
+        javax.lang.model.element.TypeElement list = Mock()
+        javax.lang.model.element.Name name = Mock()
 
         when:
         def usable = new DirectAssign().isUsable(marked, marked, ctx)
 
         then:
         1 * ctx.isAssignable(marked, marked) >> true
+        1 * ctx.asTypeElement(target) >> Optional.of(list)
+        1 * list.qualifiedName >> name
+        1 * name.toString() >> 'java.util.List'
         0 * _
 
         expect:
