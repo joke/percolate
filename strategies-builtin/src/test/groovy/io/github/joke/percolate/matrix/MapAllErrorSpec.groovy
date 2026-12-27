@@ -310,6 +310,196 @@ class MapAllErrorSpec extends Specification {
         texts(errors).first().contains('@MapAll has an empty over')
     }
 
+    private static final String OVER = '@MapAll(source = "patch", over = "current")'
+    private static final String PATCHED = 'Human map(Current current, Patch patch);'
+    private static final String NO_EFFECT = 'the over \'current\' of @MapAll from \'patch\' has no effect: '
+
+    def 'a null of the patch that the target does not accept fails as with a @Map'() {
+        def types = patchTypes('String id, String name', '@org.jspecify.annotations.Nullable String name',
+                '@org.jspecify.annotations.NonNull String id, @org.jspecify.annotations.NonNull String name')
+
+        when:
+        def layered = texts(compile(types, [OVER], PATCHED))
+        def declared = texts(compile(types, ['@Map(target = "id", source = "current.id")',
+                                             '@Map(target = "name", source = "patch.name")'], PATCHED))
+
+        then:
+        0 * _
+
+        expect:
+        layered.size() == 1
+        layered.first().contains('the source of the target \'name\'')
+        layered == declared
+    }
+
+    def 'a patch with #name fails'() {
+        def errors = compile(patchTypes(current, patch, human), [OVER], PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains(problem)
+
+        where:
+        name | current | patch | human | problem
+        'a type without a conversion' | 'String id, java.util.Locale born' | 'Thread born' |
+                'String id, java.util.Locale born' | 'no conversion from java.lang.Thread to java.util.Locale'
+        'a property that neither object has' | 'String id' | 'String name' |
+                'String id, String name, String country' | 'nothing sets \'country\' of Human'
+    }
+
+    def 'an over with #name is an error'() {
+        def errors = compile(patchTypes('String id', 'String name', 'String id, String name') +
+                ['public record Holder(java.util.List<Current> all) {}'],
+                ["@MapAll(source = \"patch\", over = \"${over}\")"], "Human map(${parameters});")
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains(problem)
+        errors.first().lineNumber == METHOD_LINE
+
+        where:
+        name | over | parameters | problem
+        'a wrong name' | 'curent' | 'Current current, Patch patch' | 'Did you mean \'current\'?'
+        'a sequence' | 'holder.all' | 'Holder holder, Patch patch' | 'and @MapAll reads the properties of one object'
+    }
+
+    def 'a property of the patch that #name is not replaced by the current one'() {
+        def patch = "public class Patch { ${member} public String getFirstName() { return \"\"; } }"
+        def types = ['public record Current(String id, String firstName, String lastName) {}', patch.toString(),
+                     'public record Human(String id, String firstName, String lastName) {}']
+
+        expect:
+        def errors = texts(compile(types, [OVER], PATCHED))
+        errors.size() == 1
+        errors.first().contains('@MapAll cannot read \'patch.lastName\': ')
+        compile(types, [OVER, '@Map(target = "lastName", source = "current.lastName")'], PATCHED).empty
+
+        where:
+        name | member
+        'is a private field without an accessor' | 'private String lastName;'
+        'has a private accessor' | 'private String getLastName() { return ""; }'
+    }
+
+    def 'a package-private accessor of a patch in a different package is not replaced'() {
+        def sources = [
+                PercolateCompiler.source('m.Current', 'package m;',
+                        'public record Current(String firstName, String lastName) {}'),
+                PercolateCompiler.source('other.Patch', 'package other;',
+                        'public class Patch { String getLastName() { return ""; } ' +
+                                'public String getFirstName() { return ""; } }'),
+                PercolateCompiler.source('m.Human', 'package m;',
+                        'public record Human(String firstName, String lastName) {}'),
+                PercolateCompiler.source('m.M', 'package m;', 'import io.github.joke.percolate.*;',
+                        '@Mapper public interface M {', OVER, 'Human map(Current current, other.Patch patch);', '}')]
+
+        when:
+        def errors = texts(PercolateCompiler.compileWith(['--release', '17'], sources as JavaFileObject[]).errors())
+
+        then:
+        0 * _
+
+        expect:
+        errors.size() == 1
+        errors.first().contains('@MapAll cannot read \'patch.lastName\': getLastName() of other.Patch is not accessible')
+    }
+
+    def 'an over has no effect, because #name'() {
+        def errors = compile(patchTypes(current, patch, human), annotations, PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains(problem)
+
+        where:
+        name | current | patch | human | annotations | problem
+        'the patch supplies all' | 'String id' | 'String id' | 'String id' | [OVER] |
+                NO_EFFECT + '\'patch\' or a different declaration supplies all that \'current\' has for Human. Remove it'
+        'no name is equal' | 'String title' | 'String id' | 'String id' | [OVER] |
+                NO_EFFECT + '\'current\' has no property with the name of an open property of Human. Remove it'
+        'a @Map supplies the only one' | 'String id' | 'String name' | 'String id, String name' |
+                [OVER, '@Map(target = "id", source = "current.id")'] |
+                NO_EFFECT + '\'current\' has no property with the name of an open property of Human. Remove it'
+        'both paths are equal' | 'String id' | 'String id' | 'String id' |
+                ['@MapAll(source = "patch", over = "patch")'] |
+                'the over \'patch\' of @MapAll from \'patch\' has no effect: \'patch\' or a different declaration'
+        'the patch supplies nothing' | 'String id' | 'String title' | 'String id' | [OVER] |
+                '@MapAll from \'patch\' has no effect: \'patch\' has no property with the name of an open property'
+        'there is no open property' | 'String id' | 'String id' | 'String id' |
+                [OVER, '@Map(target = "id", source = "current.id")'] |
+                '@MapAll from \'patch\' has no effect: Human has no property without a declaration'
+    }
+
+    def 'a wrong declaration is not also an over without an effect'() {
+        def errors = compile(patchTypes('String id', 'String id', 'String id'),
+                [OVER, '@Map(target = "nmae", constant = "n")'], PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('the target \'nmae\' does not exist')
+    }
+
+    def 'an over without an effect is a part of the error for a missing supply'() {
+        def errors = compile(patchTypes('String title', 'String id', 'String id, String name'), [OVER], PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('nothing sets \'name\' of Human')
+        texts(errors).first().contains(NO_EFFECT)
+    }
+
+    def 'an over that cannot be read says so'() {
+        def types = ['public class Current { private String getId() { return ""; } }',
+                     'public record Patch(String name) {}',
+                     'public class Human { public void setId(String id) {} public void setName(String name) {} }']
+        def errors = compile(types, [OVER], PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('nothing sets \'id\' of Human')
+        texts(errors).first().contains(NO_EFFECT + 'it cannot read \'current.id\': ')
+    }
+
+    def 'two sources without an over are told about it'() {
+        def errors = compile(patchTypes('String name', 'String name', 'String name'),
+                ['@MapAll(source = "current")', '@MapAll(source = "patch")'], PATCHED)
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().endsWith('more than one @MapAll supplies \'name\' (current.name, patch.name). Add a @Map ' +
+                'for each, such as @Map(target = "name", source = "current.name"), or declare with \'over\' which ' +
+                'object wins')
+    }
+
+    def 'a third source beside an over is a duplicate, also with a @Map'() {
+        def types = patchTypes('String name, String status', 'String name', 'String name, String status') +
+                ['public record Defaults(String status, String extra) {}']
+        def parameters = 'Human map(Current current, Patch patch, Defaults defaults);'
+        def all = [OVER, '@MapAll(source = "defaults")']
+
+        when:
+        def errors = texts(compile(types, all, parameters))
+
+        then:
+        0 * _
+
+        expect:
+        errors.size() == 1
+        errors.first().endsWith('more than one @MapAll supplies \'status\' (current.status, defaults.status). Add a ' +
+                '@Map for each, such as @Map(target = "status", source = "current.status")')
+    }
+
+    def 'two mappings with the same over name its path one time'() {
+        def types = patchTypes('String status', 'String name', 'String name, String status, String city') +
+                ['public record Other(String city) {}']
+        def errors = compile(types, [OVER, '@MapAll(source = "other", over = "current")'],
+                'Human map(Current current, Patch patch, Other other);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('more than one @MapAll supplies \'status\' (current.status). Add a @Map')
+        !texts(errors).first().contains('which object wins')
+    }
+
     def 'a missing conversion stands at the mapping of all equal names, and names source and target'() {
         def errors = compile(['public record Human(Customer address, String name) {}'],
                 [ALL, '@Deprecated'], 'Human map(Person person);')
@@ -318,6 +508,11 @@ class MapAllErrorSpec extends Specification {
         texts(errors).size() == 1
         texts(errors).first().contains('for the target \'address\' (source \'person.address\')')
         errors.first().lineNumber == METHOD_LINE
+    }
+
+    private static List<String> patchTypes(final String current, final String patch, final String human) {
+        ["public record Current(${current}) {}".toString(), "public record Patch(${patch}) {}".toString(),
+         "public record Human(${human}) {}".toString()]
     }
 
     private static List compile(final List<String> types, final List<String> annotations, final String method) {

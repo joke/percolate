@@ -29,12 +29,12 @@ class SourceCheckSpec extends Specification {
     }
 
     SourcePathCheck sourcePaths = Mock()
-    EqualNames equalNames = Mock()
+    MappingSources mappings = Mock()
     SourceData data = Mock()
     PathMatch match = Mock()
     ResolveCtx ctx = Mock()
-    SourceCheck check = new SourceCheck(sourcePaths, equalNames, data, match)
-    SourceCheck spied = Spy(constructorArgs: [sourcePaths, equalNames, data, match])
+    SourceCheck check = new SourceCheck(sourcePaths, mappings, data, match)
+    SourceCheck spied = Spy(constructorArgs: [sourcePaths, mappings, data, match])
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -59,7 +59,7 @@ class SourceCheckSpec extends Specification {
     // With the real rules for the names of paths.
     SourceCheck real() {
         SourceData rules = new SourceData(Stub(SourceReads))
-        new SourceCheck(sourcePaths, equalNames, data, new PathMatch(rules))
+        new SourceCheck(sourcePaths, mappings, data, new PathMatch(rules))
     }
 
     def 'no level and no ignored source: nothing to do'() {
@@ -187,7 +187,7 @@ class SourceCheckSpec extends Specification {
         def found = check.objects(target, [fill])
 
         then:
-        1 * equalNames.pathOf(target, fill) >> ['person', 'address']
+        1 * mappings.pathOf(target, fill) >> ['person', 'address']
         1 * sourcePaths.types(['person', 'address'], published, ctx) >> [type('Address')]
         0 * _
 
@@ -323,7 +323,7 @@ class SourceCheckSpec extends Specification {
     }
 
     def 'a name without data is no data'() {
-        SourceCheck partial = Spy(constructorArgs: [sourcePaths, equalNames, data, match])
+        SourceCheck partial = Spy(constructorArgs: [sourcePaths, mappings, data, match])
         def target = scope()
         def object = checked('person')
 

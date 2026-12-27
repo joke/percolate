@@ -102,6 +102,48 @@ class SameModuleLombokSpec extends Specification {
         compilation.generatedSourceFile('test.TheMapperImpl').get().getCharContent(true).contains('.builder()')
     }
 
+    def 'a patch waits for an accessor of Lombok, and does not take the current value, with #first first'() {
+        def lombok = lombok()
+        def percolate = new PercolateProcessor()
+
+        when:
+        def compilation = Compiler.javac()
+                .withProcessors(first == 'lombok' ? [lombok, percolate] : [percolate, lombok])
+                .compile(
+                        JavaFileObjects.forSourceLines('test.Person',
+                                'package test;',
+                                'public class Person { public String getName() { return "old"; } ' +
+                                        'public String getId() { return "i"; } }'),
+                        JavaFileObjects.forSourceLines('test.Patch',
+                                'package test;',
+                                'public class Patch { @lombok.Getter private String name; ' +
+                                        'public String getNote() { return "n"; } }'),
+                        JavaFileObjects.forSourceLines('test.Human',
+                                'package test;',
+                                'public class Human { public Human(String name, String id, String note) {} }'),
+                        JavaFileObjects.forSourceLines('test.TheMapper',
+                                'package test;',
+                                '@io.github.joke.percolate.Mapper',
+                                'public interface TheMapper {',
+                                '    @io.github.joke.percolate.MapAll(source = "patch", over = "person")',
+                                '    Human map(Person person, Patch patch);',
+                                '}'))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors() == []
+        verifyAll(compilation.generatedSourceFile('test.TheMapperImpl').get().getCharContent(true).toString()) {
+            it.contains('patch.getName()')
+            it.contains('person.getId()')
+            !it.contains('person.getName()')
+        }
+
+        where:
+        first << ['lombok', 'percolate']
+    }
+
     private static List<String> errorsOf(final List<String> targets, final String... types) {
         def maps = targets.collect { "@io.github.joke.percolate.Map(target = \"${it}\", source = \"source.${it}\")" }
         def sources = [

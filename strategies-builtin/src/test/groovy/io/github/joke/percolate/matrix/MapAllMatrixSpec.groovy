@@ -192,6 +192,151 @@ class MapAllMatrixSpec extends Specification {
                 ', String note' | REFUSED
     }
 
+    private static final String OVER = '@MapAll(source = "patch", over = "current") '
+    private static final String APPLY = 'Customer map(Customer current, CustomerPatch patch);'
+    private static final String REVERSED = 'Customer map(CustomerPatch patch, Customer current);'
+
+    private static final String CUSTOMER = 'public record Customer(String id, Long version, String firstName, ' +
+            '@Nullable String lastName) {}'
+    private static final String PATCH = 'public record CustomerPatch(String firstName, @Nullable String lastName) {}'
+    private static final String CURRENT = 'new Customer("c1", 3L, "old", "name")'
+
+    def 'a patch over the current object gives #form the same values as with #declarations'() {
+        def current = 'public class Current { public String getName() { return "old"; } ' +
+                'public int getAge() { return 7; } }'
+        def patch = 'public class Patch { public String getName() { return "new"; } }'
+        def method = declarations + 'Human map(Current current, Patch patch);'
+
+        expect:
+        run([mapper(method), current, patch, FORMS[form]], 'new Current(), new Patch()') == 'new 7'
+
+        where:
+        [form, row] << [FORMS.keySet(), [
+                ['a patch', OVER],
+                ['a declaration for each property',
+                 '@Map(target = "name", source = "patch.name") @Map(target = "age", source = "current.age") '],
+        ]].combinations()
+        declarations = row[1]
+    }
+
+    def 'a patch over the current object with #values gives #expected: #declarations'() {
+        expect:
+        run([mapper(declarations + method), CUSTOMER, PATCH], arguments) == expected
+
+        where:
+        values          | declarations | method   | patched                       | expected
+        'two new names' | OVER         | APPLY    | 'new CustomerPatch("new", "n")' | 'Customer[id=c1, version=3, firstName=new, lastName=n]'
+        'two new names' | OVER         | REVERSED | 'new CustomerPatch("new", "n")' | 'Customer[id=c1, version=3, firstName=new, lastName=n]'
+        'a null'        | OVER         | APPLY    | 'new CustomerPatch("new", null)' | 'Customer[id=c1, version=3, firstName=new, lastName=null]'
+        'a null'        | '@Map(target = "id", source = "current.id") @Map(target = "version", source = "current.version") ' +
+                '@Map(target = "firstName", source = "patch.firstName") ' +
+                '@Map(target = "lastName", source = "patch.lastName") ' | APPLY | 'new CustomerPatch("new", null)' |
+                'Customer[id=c1, version=3, firstName=new, lastName=null]'
+        arguments = method == REVERSED ? "${patched}, ${CURRENT}" : "${CURRENT}, ${patched}"
+    }
+
+    def 'a patch supplies a property that the current object does not have'() {
+        def current = 'public record Current(String id) {}'
+        def patch = 'public record Patch(String email) {}'
+        def human = 'public record Human(String id, String email) {}'
+        def method = '@MapAll(source = "patch", over = "current") Human map(Current current, Patch patch);'
+
+        expect:
+        run([mapper(method), current, patch, human], 'new Current("c"), new Patch("e")') == 'Human[id=c, email=e]'
+    }
+
+    def 'a patch over an ambient object, without a source'() {
+        def method = '@MapAll(over = "current") Customer map(@Ambient Customer current, CustomerPatch patch);'
+
+        expect:
+        run([mapper(method), CUSTOMER, PATCH], "${CURRENT}, new CustomerPatch(\"new\", \"n\")") ==
+                'Customer[id=c1, version=3, firstName=new, lastName=n]'
+    }
+
+    def 'a patch over a nested object, from #source'() {
+        def types = [
+                'public record Address(String city, String country) {}',
+                'public record Customer(String name, Address address) {}',
+                'public record AddressPatch(String city) {}',
+                'public record CustomerPatch(AddressPatch address) {}',
+        ]
+        def method = '@MapAll(source = "current") ' +
+                "@MapAll(target = \"address\", source = \"${source}\", over = \"current.address\") " +
+                "Customer map(Customer current, ${parameter} patch);"
+
+        expect:
+        run([mapper(method)] + types, "new Customer(\"c\", new Address(\"old\", \"it\")), ${argument}") ==
+                'Customer[name=c, address=Address[city=rome, country=it]]'
+
+        where:
+        source          | parameter       | argument
+        'patch'         | 'AddressPatch'  | 'new AddressPatch("rome")'
+        'patch.address' | 'CustomerPatch' | 'new CustomerPatch(new AddressPatch("rome"))'
+    }
+
+    def 'a list of the patch replaces the complete list'() {
+        def types = [
+                'public record Current(String id, java.util.List<String> tags) {}',
+                'public record Patch(java.util.List<String> tags) {}',
+                'public @interface Unmodifiable {}',
+                'public record Human(String id, @Unmodifiable java.util.List<String> tags) {}',
+        ]
+        def method = '@MapAll(source = "patch", over = "current") Human map(Current current, Patch patch);'
+
+        expect:
+        run([mapper(method)] + types,
+                'new Current("c", java.util.List.of("a")), new Patch(java.util.List.of("b"))') == 'Human[id=c, tags=[b]]'
+    }
+
+    def 'a different name in the patch takes its @Map'() {
+        def patch = 'public record CustomerPatch(String firstName, String surname) {}'
+        def method = OVER + '@Map(target = "lastName", source = "patch.surname") ' + APPLY
+
+        expect:
+        run([mapper(method), CUSTOMER, patch], "${CURRENT}, new CustomerPatch(\"new\", \"sur\")") ==
+                'Customer[id=c1, version=3, firstName=new, lastName=sur]'
+    }
+
+    def 'the current version stays with a @Map and an @Ignore'() {
+        def patch = 'public record CustomerPatch(String firstName, Long version) {}'
+        def method = OVER + '@Map(target = "version", source = "current.version") @Ignore(source = "patch.version") ' +
+                APPLY
+
+        expect:
+        run([mapper(method), CUSTOMER, patch], "${CURRENT}, new CustomerPatch(\"new\", 9L)") ==
+                'Customer[id=c1, version=3, firstName=new, lastName=name]'
+    }
+
+    def 'a part of a nested object comes from the patch'() {
+        def types = [
+                'public record Address(String street, String city) {}',
+                'public record Customer(String id, String name, Address address) {}',
+                'public record CustomerPatch(String name, String city) {}',
+        ]
+        def method = OVER + '@MapAll(target = "address", source = "current.address") ' +
+                '@Map(target = "address.city", source = "patch.city") ' + APPLY
+
+        expect:
+        run([mapper(method)] + types,
+                'new Customer("i", "c", new Address("main", "old")), new CustomerPatch("new", "rome")') ==
+                'Customer[id=i, name=new, address=Address[street=main, city=rome]]'
+    }
+
+    def 'an ignored property keeps its default, and not the value of the current object'() {
+        def current = 'public class Current { public String getName() { return "old"; } ' +
+                'public String getId() { return "i"; } public Long getVersion() { return 3L; } }'
+        def patch = 'public class Patch { public String getName() { return "new"; } }'
+        def human = 'public class Human { String id; String name; Long version = 0L; ' +
+                'public void setId(String id) { this.id = id; } ' +
+                'public void setName(String name) { this.name = name; } ' +
+                'public void setVersion(Long version) { this.version = version; } ' +
+                'public String toString() { return id + " " + name + " " + version; } }'
+        def method = OVER + '@Ignore(target = "version") Human map(Current current, Patch patch);'
+
+        expect:
+        run([mapper(method), current, patch, human], 'new Current(), new Patch()') == 'i new 0'
+    }
+
     private static String run(final List<String> declarations, final String arguments) {
         new MapperRunner({ List<JavaFileObject> sources ->
             PercolateCompiler.compileWith(['--release', '17'], sources as JavaFileObject[])
