@@ -167,7 +167,7 @@ A method of the mapper that has a body and carries a mapping declaration SHALL b
 - **THEN** the only error is that the annotations of the method have no effect
 
 #### Scenario: An inherited method
-- **WHEN** a mapper extends an interface with a `default` method that carries `@Unset("name")`
+- **WHEN** a mapper extends an interface with a `default` method that carries `@Ignore(target = "name")` or `@Unmapped(source = ERROR)`
 - **THEN** the compilation of the mapper fails with this error
 
 #### Scenario: An overridden declaration

@@ -128,7 +128,7 @@ The matrix SHALL contain rows for a source of each declared subtype, a subtype o
 
 ### Requirement: The matrix covers mappings of equal names
 
-The matrix SHALL contain rows for a `@MapAll` with each form of construction, with a `@Map` and with an `@Unset` for one property, with a nested target, and with two sources. For a duplicate between two sources, it SHALL contain a row with a declaration that resolves it and a row without one.
+The matrix SHALL contain rows for a `@MapAll` with each form of construction, with a `@Map` and with an `@Ignore` for one property, with a nested target, and with two sources. For a duplicate between two sources, it SHALL contain a row with a declaration that resolves it and a row without one.
 
 #### Scenario: The same result as single declarations
 - **WHEN** one row uses `@MapAll`, and a second row uses a `@Map` for each property
@@ -189,3 +189,15 @@ The matrix SHALL contain rows that change the returned collection. It SHALL run 
 #### Scenario: A later change of the source
 - **WHEN** a row changes the source after the mapping
 - **THEN** the row expects that the result stays as it was
+
+### Requirement: The matrix covers unmapped properties
+
+The matrix SHALL contain rows for each side with each level, set by the option, by the mapper and by the method. For the source, it SHALL contain rows for a record, a class with getters, a class with public fields, an interface and a class with a superclass. Each row SHALL state if the mapper is refused, has a warning, or has no message.
+
+#### Scenario: The same mapper with each level
+- **WHEN** three rows differ only in the level of the source, and nothing reads one property
+- **THEN** the rows expect "refused", a warning and no message, and the two generated mappers give the same value
+
+#### Scenario: A property that is left out
+- **WHEN** a row adds an `@Ignore` for the property
+- **THEN** the row expects no message at each level

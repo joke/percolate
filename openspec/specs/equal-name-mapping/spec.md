@@ -8,7 +8,7 @@ Defines how an author maps all properties with equal names in one declaration, w
 
 ### Requirement: One declaration supplies all properties with equal names
 
-`@MapAll` SHALL supply each open property of its target from the property with the same name of its source. A property SHALL be open if completeness demands it and no `@Map`, `@Unset` or more exact `@MapAll` names it or a part of it. The names SHALL be equal, including their case. The result SHALL be the same as with one `@Map` for each supplied property, written after the other declarations in the order of the properties of the class.
+`@MapAll` SHALL supply each open property of its target from the property with the same name of its source. A property SHALL be open if it is no extra of the form, and no `@Map`, `@Ignore` or more exact `@MapAll` names it or a part of it. The names SHALL be equal, including their case. The result SHALL be the same as with one `@Map` for each supplied property, written after the other declarations in the order of the properties of the class.
 
 #### Scenario: Equal names
 - **WHEN** `Person` and `Human` both have `name` and `age`, and `@MapAll(source = "person") Human map(Person person)` is declared
@@ -36,7 +36,7 @@ Defines how an author maps all properties with equal names in one declaration, w
 
 ### Requirement: A property without a supply stays an error
 
-A property that no `@Map`, `@Unset` or `@MapAll` supplies SHALL be a compile error. The error SHALL name each such property. If a property of a declared source has a similar name, or if a parameter has the name of the property, the error SHALL propose it.
+A property that no `@Map` or `@MapAll` supplies and no `@Ignore` names SHALL be reported with the level of the target (see `unmapped-properties`), which is an error by default. The message SHALL name each such property. If a property of a declared source has a similar name, or if a parameter has the name of the property, the message SHALL propose it.
 
 #### Scenario: The target gets a new property that the source does not have
 - **WHEN** a method has a `@MapAll`, and `version` is added to the target only
@@ -56,14 +56,14 @@ A property that no `@Map`, `@Unset` or `@MapAll` supplies SHALL be a compile err
 
 ### Requirement: A more exact declaration wins
 
-A `@Map` or an `@Unset` for a property or for a part of it SHALL win over a `@MapAll` for the object that has the property. A `@MapAll` with the property as its target SHALL win in the same way.
+A `@Map` or an `@Ignore` for a property or for a part of it SHALL win over a `@MapAll` for the object that has the property. A `@MapAll` with the property as its target SHALL win in the same way.
 
 #### Scenario: A different source for one property
 - **WHEN** a method declares `@MapAll(source = "person")` and `@Map(target = "name", source = "person.nickname")`
 - **THEN** `name` gets the nickname, and the other properties get the values with their names
 
 #### Scenario: A property that is left out
-- **WHEN** a method declares `@MapAll(source = "person")` and `@Unset("version")`, and both classes have `version`
+- **WHEN** a method declares `@MapAll(source = "person")` and `@Ignore(target = "version")`, and both classes have `version`
 - **THEN** the generated code does not set `version`
 
 #### Scenario: A part of a property
@@ -95,7 +95,7 @@ If more than one `@MapAll` for the same target can supply an open property, the 
 - **THEN** the compilation fails, and the source of `city` does not change without a decision of the author
 
 #### Scenario: The author decides
-- **WHEN** both sources have `id`, and the method also declares `@Map(target = "id", source = "customer.id")` or `@Unset("id")`
+- **WHEN** both sources have `id`, and the method also declares `@Map(target = "id", source = "customer.id")` or `@Ignore(target = "id")`
 - **THEN** `id` is no duplicate
 
 #### Scenario: The target does not have the property
@@ -155,7 +155,7 @@ A `@MapAll` that supplies no property and takes part in no duplicate SHALL be an
 - **THEN** the compilation fails, and the error says that the `@MapAll` has no effect
 
 #### Scenario: Each property is declared
-- **WHEN** each property of the target has a `@Map` or is named in `@Unset`, and the method also declares a `@MapAll`
+- **WHEN** each property of the target has a `@Map` or is named in `@Ignore`, and the method also declares a `@MapAll`
 - **THEN** the compilation fails
 
 #### Scenario: The same declaration two times

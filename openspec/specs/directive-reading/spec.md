@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method; they publish bindings, mappings of equal names, directive inputs, named methods, unset properties, branches for subtypes, scope inputs and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Six built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Unset`, `@Ambient`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
+Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, scope inputs and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Seven built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
 
 ## Requirements
 
@@ -30,14 +30,15 @@ decides **what to generate** rather than how a mapping behaves.
 
 ### Requirement: One built-in reader for each annotation
 
-`strategies-builtin` SHALL ship exactly six readers, one per annotation: a `@Map`/`@MapList` reader, a
+`strategies-builtin` SHALL ship exactly seven readers, one per annotation: a `@Map`/`@MapList` reader, a
 `@MapAll`/`@MapAllList` reader, a
-`@MapEnum`/`@MapEnumList` reader, a `@MapSubtype`/`@MapSubtypeList` reader, an `@Unset` reader, and an `@Ambient` reader. Each SHALL live in the feature package of the
+`@MapEnum`/`@MapEnumList` reader, a `@MapSubtype`/`@MapSubtypeList` reader, an
+`@Ignore`/`@IgnoreList` reader, an `@Unmapped` reader, and an `@Ambient` reader. Each SHALL live in the feature package of the
 strategies it serves.
 
 #### Scenario: One reader per annotation
 - **WHEN** the built-in readers are enumerated
-- **THEN** exactly six are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Unset`, and `@Ambient` respectively
+- **THEN** exactly seven are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Unmapped`, and `@Ambient` respectively
 
 #### Scenario: A reader ships beside its strategies
 - **WHEN** the `@MapEnum` reader is located
@@ -159,3 +160,23 @@ Percolate SHALL call each reader also for the methods of the mapper with a body,
 #### Scenario: A scope input
 - **WHEN** a reader only publishes a scope input for a `default` method
 - **THEN** percolate reports no error
+
+### Requirement: A reader can read the mapper type
+
+Percolate SHALL give the type with `@Mapper` to each reader one time. A reader SHALL be able to declare there only a level for unmapped properties, or reject what the author wrote. A reader that does not use the type SHALL work without a change. The `processor` module SHALL NOT read an annotation for a level itself.
+
+#### Scenario: A level at the mapper
+- **WHEN** a mapper type has `@Unmapped(source = ERROR)`
+- **THEN** the reader of `@Unmapped` declares the level, and it applies to each method without a level of its own
+
+#### Scenario: A reader of a third party
+- **WHEN** a reader reads only methods
+- **THEN** it compiles without a method for the mapper type
+
+### Requirement: A reader declares levels and ignored properties
+
+A reader SHALL be able to declare for a method a level for each side, a target path that is ignored, and a source path that is ignored. If two inherited declarations of one method differ in one of them, this SHALL be the same error as for a different `@Map`.
+
+#### Scenario: Two supertypes with a different level
+- **WHEN** two supertypes declare the same method, one with `@Unmapped(source = ERROR)` and one without it
+- **THEN** the compilation fails as for a different `@Map`
