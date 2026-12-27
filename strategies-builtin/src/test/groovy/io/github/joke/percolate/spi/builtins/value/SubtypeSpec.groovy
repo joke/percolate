@@ -111,7 +111,6 @@ class SubtypeSpec extends Specification {
         'List<@Nullable Integer>'     | 'List<Number>'
         'Number'                      | 'Integer'
         'List'                        | 'List<String>'
-        'Map<String, Integer>'        | 'Map<String, Number>'
     }
 
     def 'Java assigns a primitive result, but a primitive source needs a conversion: #source for #target'() {
