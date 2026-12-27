@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
-import io.github.joke.percolate.spi.BranchBody
+import io.github.joke.percolate.spi.ScopeBody
 import io.github.joke.percolate.spi.BranchCodegen
 import io.github.joke.percolate.spi.BranchRenderContext
 import io.github.joke.percolate.spi.MemberRequest
@@ -83,7 +83,7 @@ class BranchStatementsSpec extends Specification {
         context.branches()*.variable == ['sub']
         context.branches()[0].type.is(SUB.type)
         context.branches()[0].cast.toString() == 'p.Sub sub = (p.Sub) pet;\n'
-        context.branches()[0].body == new BranchBody(CodeBlock.builder().build(), CodeBlock.of('mapped()'))
+        context.branches()[0].body == new ScopeBody(CodeBlock.builder().build(), CodeBlock.of('mapped()'))
         context.otherwise().get().value.toString() == 'spare()'
     }
 

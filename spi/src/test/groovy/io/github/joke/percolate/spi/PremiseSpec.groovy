@@ -36,6 +36,8 @@ class PremiseSpec extends Specification {
         ({ t, i -> Premise.from('first', t) })       | Premise.Kind.FROM    | 'first'   | false  | ''
         ({ t, i -> Premise.source(t) })              | Premise.Kind.SOURCE  | 'source'  | false  | ''
         ({ t, i -> Premise.each(i, t) })             | Premise.Kind.EACH    | 'element' | true   | ''
+        ({ t, i -> Premise.each('key', i, t) })      | Premise.Kind.EACH    | 'key'     | true   | ''
+        ({ t, i -> Premise.each('value', i, t) })    | Premise.Kind.EACH    | 'value'   | true   | ''
         ({ t, i -> Premise.present(i, t) })          | Premise.Kind.PRESENT | 'content' | true   | ''
         ({ t, i -> Premise.named('z', t, 'zone') })  | Premise.Kind.NAMED   | 'z'       | false  | 'zone'
         ({ t, i -> Premise.member('city', t) })      | Premise.Kind.MEMBER  | 'city'    | false  | ''

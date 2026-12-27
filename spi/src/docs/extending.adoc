@@ -58,6 +58,7 @@ before it can generate its code. The strategy writes concrete types, because it 
 | `Premise.from(type)` | the same source as a value of `type`
 | `Premise.source(type)` | the source as it is, and it must already fit `type`
 | `Premise.each(element, target)` | the content of a lambda that turns one element into `target`
+| `Premise.each(name, element, target)` | the same under a name, for a step with a `key` and a `value`
 | `Premise.present(content, target)` | the content of a lambda that turns the present value of an absent source into `target`
 | `Premise.named(name, type, key)` | the ambient value `key`
 | `Premise.member(name, type)` | the declared member `name` of the target, with its own source
@@ -68,8 +69,36 @@ before it can generate its code. The strategy writes concrete types, because it 
 |===
 
 `Rule.of` makes a rule with one expression, `Rule.mapping` a rule with a lambda, `Rule.statements` a rule whose
-code is a complete method body, and `Rule.branching` a rule that selects one of its branches. The code of the last one
-is a `BranchCodegen`: percolate gives it the source expression, the source level and the body of each branch.
+code is a complete method body, `Rule.entries` a rule that converts a key and a value, and `Rule.branching` a rule
+that selects one of its branches. The code of the last one is a `BranchCodegen`: percolate gives it the source
+expression, the source level and the body of each branch.
+
+=== A step with a key and a value
+
+A `Rule.entries` step has the source and two premises with the names `key` and `value`, both made with
+`Premise.each(name, element, target)`. An entry is an element of the source, so the kind is `EACH`. Its code is an
+`EntryCodegen`, and it holds the complete syntax around the two conversions:
+
+[cols="1,2"]
+|===
+| Method | Answer
+
+| `key(entry)`, `value(entry)` | how the key and the value are read from the variable `entry`
+| `weave(context)` | the complete expression of the result
+|===
+
+The `EntryRenderContext` of `weave` gives the source, the name of the entry, a new name for the variable of the result,
+and a `ScopeBody` for the key and for the value. A `ScopeBody` has the local variables that its value needs, and the
+value as one expression. Declare no other name: percolate selects the names, so that a map in a map compiles. The
+built-in conversion of a map is such a step, and a strategy of yours can give one for your own type with keys and
+values.
+
+=== A warning
+
+`rule.warning(place -> "...")` states a warning with a step, for example that the type that the code creates cannot
+hold each value of the target. percolate reports it only if the step is a part of the plan of a generated method, and
+one time for each position. It changes no selection, and the mapper is generated. The function gets the `Place` of the
+step, as the text of a `Refusal` does.
 
 === The kind of a rule
 
@@ -87,7 +116,7 @@ rules of the same case. A strategy states the kind and does not know the order.
 | `COPY` | copies a container with its content
 | `CALL` | calls a method of the mapper or of a used type
 | `PRESENT` | maps a value that can be absent, and keeps the absence
-| `EACH` | maps each element of a sequence
+| `EACH` | maps each element of a sequence, or each key and value of a map
 | `WRAP` | puts one value into a container
 | `CONVERT` | converts one plain value into another one
 |===

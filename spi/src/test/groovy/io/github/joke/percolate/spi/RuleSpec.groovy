@@ -36,6 +36,7 @@ class RuleSpec extends Specification {
             consumed.empty
             memberRequests.empty
             result.empty
+            warnings.empty
         }
     }
 
@@ -133,5 +134,44 @@ class RuleSpec extends Specification {
         rule.weight == 3
         rule.codegen.is(codegen)
         rule.premises == premises
+    }
+
+    def 'a rule for entries maps each key and each value of the source'() {
+        EntryCodegen codegen = Mock()
+        def source = Premise.source(TypeUse.nonNull(Mock(TypeMirror)))
+        def key = Premise.each('key', TypeUse.nonNull(Mock(TypeMirror)), TypeUse.nonNull(Mock(TypeMirror)))
+        def value = Premise.each('value', TypeUse.nonNull(Mock(TypeMirror)), TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def rule = Rule.entries('entries', 3, codegen, source, key, value)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(rule) {
+            kind == Rule.Kind.EACH
+            label == 'entries'
+            weight == 3
+            it.codegen.is(codegen)
+            premises == [source, key, value]
+        }
+    }
+
+    def 'each warning of a rule makes its text from the place, in the order of the warnings'() {
+        Place place = Mock()
+
+        when:
+        def rule = Rule.of(Rule.Kind.CONVERT, 'label', 1, operation, first)
+                .warning { Place at -> "first for ${at.description()}".toString() }
+                .warning { Place at -> 'second' }
+        def texts = rule.warnings*.apply(place)
+
+        then:
+        1 * place.description() >> 'the target'
+        0 * _
+
+        expect:
+        texts == ['first for the target', 'second']
     }
 }

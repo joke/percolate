@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.subtype
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Branch
-import io.github.joke.percolate.spi.BranchBody
+import io.github.joke.percolate.spi.ScopeBody
 import io.github.joke.percolate.spi.BranchRenderContext
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -29,9 +29,9 @@ class SubtypeRenderingSpec extends Specification {
         code.toString()
     }
 
-    static BranchBody body(final String value, final String declarations = null) {
+    static ScopeBody body(final String value, final String declarations = null) {
         def declared = declarations == null ? EMPTY : CodeBlock.builder().addStatement(declarations).build()
-        new BranchBody(declared, CodeBlock.of(value))
+        new ScopeBody(declared, CodeBlock.of(value))
     }
 
     // JavaPoet asks a mirror for its name through a visitor.

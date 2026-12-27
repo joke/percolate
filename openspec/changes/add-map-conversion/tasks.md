@@ -4,11 +4,11 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The SPI
 
-- [ ] 1.1 Give `BranchBody` the name `ScopeBody` and correct its Javadoc (design D2). Verify that no source, test or page contains the old name, and that the unit specs pass.
-- [ ] 1.2 Add `EntryCodegen` and `EntryRenderContext` with Javadoc, and extend the Javadoc of `Codegen`. Verify that the module `spi` compiles and that its checks pass.
-- [ ] 1.3 Add the premises for a key and a value, and `Rule.entries` (design D2). Verify with unit specs that both premises are `EACH`, have a scope and have their names, and that the source is the first premise.
-- [ ] 1.4 Add the warnings of a rule (design D7). Verify with a unit spec that a rule has none by default, and that a text can use the place.
-- [ ] 1.5 Describe the new form and the warning on the page for extensions, in the table of the kinds and in the part about code. Verify that the Antora build passes.
+- [x] 1.1 Give `BranchBody` the name `ScopeBody` and correct its Javadoc (design D2). Verify that no source, test or page contains the old name, and that the unit specs pass.
+- [x] 1.2 Add `EntryCodegen` and `EntryRenderContext` with Javadoc, and extend the Javadoc of `Codegen`. Verify that the module `spi` compiles and that its checks pass.
+- [x] 1.3 Add the premises for a key and a value, and `Rule.entries` (design D2). Verify with unit specs that both premises are `EACH`, have a scope and have their names, and that the source is the first premise.
+- [x] 1.4 Add the warnings of a rule (design D7). Verify with a unit spec that a rule has none by default, and that a text can use the place.
+- [x] 1.5 Describe the new form and the warning on the page for extensions, in the table of the kinds and in the part about code. Verify that the Antora build passes.
 
 ## 2. The code generation
 

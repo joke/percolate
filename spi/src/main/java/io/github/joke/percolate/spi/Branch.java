@@ -20,5 +20,5 @@ public class Branch {
      */
     CodeBlock cast;
 
-    BranchBody body;
+    ScopeBody body;
 }

@@ -4,12 +4,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import lombok.With;
 
 import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
+import static io.github.joke.percolate.spi.Rule.Kind.EACH;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 import static lombok.AccessLevel.PRIVATE;
 
 /** One step that reaches a goal if each of its premises is reached. Its result has the target type of the goal. */
@@ -48,7 +53,8 @@ public class Rule extends Answer {
 
     /**
      * An {@link OperationCodegen} or a {@link BodyCodegen}, a {@link ScopeCodegen} if a premise is the content of a
-     * lambda, or a {@link BranchCodegen} for the kind {@code BRANCH}.
+     * lambda, an {@link EntryCodegen} if the premises are a key and a value, or a {@link BranchCodegen} for the kind
+     * {@code BRANCH}.
      */
     Codegen codegen;
 
@@ -69,6 +75,12 @@ public class Rule extends Answer {
      * step if this value does not fit the target.
      */
     Optional<TypeUse> result;
+
+    /**
+     * The warnings of the step, each as a function from its place to its text. percolate reports them only if the step
+     * is a part of the plan of a generated method.
+     */
+    List<Function<Place, String>> warnings;
 
     public static Rule of(
             final Kind kind,
@@ -114,6 +126,21 @@ public class Rule extends Answer {
         return create(kind, label, weight, codegen, List.of(operand, content));
     }
 
+    /**
+     * A step that converts the key and the value of each entry of {@code operand}. {@code key} and {@code value} are
+     * made with {@link Premise#each(String, TypeUse, TypeUse)} under the names {@code "key"} and {@code "value"}. An
+     * entry is an element of the source, so the kind is {@link Kind#EACH}.
+     */
+    public static Rule entries(
+            final String label,
+            final int weight,
+            final EntryCodegen codegen,
+            final Premise operand,
+            final Premise key,
+            final Premise value) {
+        return create(EACH, label, weight, codegen, List.of(operand, key, value));
+    }
+
     @Override
     public void match(final Consumer<Rule> onRule, final Consumer<Refusal> onRefusal) {
         onRule.accept(this);
@@ -125,6 +152,11 @@ public class Rule extends Answer {
 
     public Rule returning(final TypeUse type) {
         return withResult(Optional.of(type));
+    }
+
+    /** This step with one more warning, which percolate reports if the step is used. */
+    public Rule warning(final Function<Place, String> text) {
+        return withWarnings(concat(warnings.stream(), Stream.of(text)).collect(toUnmodifiableList()));
     }
 
     private static Rule create(
@@ -143,6 +175,7 @@ public class Rule extends Answer {
                 Optional.empty(),
                 Set.of(),
                 List.of(),
-                Optional.empty());
+                Optional.empty(),
+                List.of());
     }
 }

@@ -18,5 +18,5 @@ public interface BranchRenderContext {
     List<Branch> branches();
 
     /** The body for a value without a branch, or empty if the rule has no premise for it. */
-    Optional<BranchBody> otherwise();
+    Optional<ScopeBody> otherwise();
 }

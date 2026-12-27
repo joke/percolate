@@ -4,11 +4,11 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.Branch;
-import io.github.joke.percolate.spi.BranchBody;
 import io.github.joke.percolate.spi.BranchCodegen;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ScopeBody;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +41,7 @@ class BranchStatements {
         final var scoped =
                 step.getRule().getPremises().stream().filter(Premise::isScoped).collect(toUnmodifiableList());
         final var branches = new ArrayList<Branch>();
-        final var otherwise = new ArrayList<BranchBody>();
+        final var otherwise = new ArrayList<ScopeBody>();
         for (var index = 0; index < scoped.size(); index++) {
             final var found = step.getBodies().get(index);
             if (found.getVariable().isPresent()) {
@@ -76,9 +76,9 @@ class BranchStatements {
     }
 
     @VisibleForTesting
-    BranchBody branchBody(final Expr result) {
+    ScopeBody branchBody(final Expr result) {
         final var declarations = body.declarations(result).build();
-        return new BranchBody(declarations, body.inline(result));
+        return new ScopeBody(declarations, body.inline(result));
     }
 
     // Branches are statements, too. Their helper takes the source and each variable and parameter that a body reads,

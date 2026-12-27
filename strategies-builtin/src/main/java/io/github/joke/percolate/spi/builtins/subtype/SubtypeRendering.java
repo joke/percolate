@@ -2,9 +2,9 @@ package io.github.joke.percolate.spi.builtins.subtype;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Branch;
-import io.github.joke.percolate.spi.BranchBody;
 import io.github.joke.percolate.spi.BranchRenderContext;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ScopeBody;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -44,7 +44,7 @@ class SubtypeRendering {
 
     // A body without local variables is one expression, else a block that yields.
     @VisibleForTesting
-    CodeBlock arm(final CodeBlock label, final BranchBody body) {
+    CodeBlock arm(final CodeBlock label, final ScopeBody body) {
         if (body.getDeclarations().isEmpty()) {
             return CodeBlock.builder()
                     .addStatement("$L -> $L", label, body.getValue())
@@ -83,7 +83,7 @@ class SubtypeRendering {
     }
 
     @VisibleForTesting
-    CodeBlock returned(final BranchBody body) {
+    CodeBlock returned(final ScopeBody body) {
         return CodeBlock.builder()
                 .add(body.getDeclarations())
                 .addStatement("return $L", body.getValue())
