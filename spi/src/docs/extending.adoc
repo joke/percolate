@@ -169,7 +169,8 @@ registered with `@AutoService(Container.class)`:
 
 | `Sequence`
 | Any number of elements in an order. It names the `intermediate()` type on which the elements are mapped, and says
-  how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements.
+  how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements. `close`, `wrap`
+  and `copy` get the complete type of the target.
 
 | `Presence`
 | One value or none. It says how to `wrap` a value, to make an empty one from `null` with `ofNullable`, and to `map`

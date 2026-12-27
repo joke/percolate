@@ -121,13 +121,13 @@ class UnmarkedMapperSpec extends Specification {
             public List<String> map(List<Optional<String>> source) {
               return Optional.ofNullable(source).map(list -> list.stream()
                   .map(optional -> Optional.ofNullable(optional).map(optional_ -> optional_.orElse(null))
-                  .orElse(null)).collect(Collectors.toList())).orElse(null);
+                  .orElse(null)).<List<String>>collect(ArrayList::new, List::add, List::addAll)).orElse(null);
             }'''
         'a nullable conversion'  |
                 ['default Types.@Nullable B conv(Types.A a) { return null; }', 'List<Types.B> map(List<Types.A> source);'] | '''\
             public List<Types.B> map(List<Types.A> source) {
               return Optional.ofNullable(source).map(list -> list.stream().map(a -> this.conv(a))
-                  .collect(Collectors.toList())).orElse(null);
+                  .<List<Types.B>>collect(ArrayList::new, List::add, List::addAll)).orElse(null);
             }'''
     }
 
@@ -146,12 +146,13 @@ class UnmarkedMapperSpec extends Specification {
         code        | options   | expected
         'direct'    | []        | '''\
             public List<Types.B> map(List<Types.A> source) {
-              return source.stream().map(a -> this.conv(a)).collect(Collectors.toList());
+              return source.stream().map(a -> this.conv(a))
+                  .<List<Types.B>>collect(ArrayList::new, List::add, List::addAll);
             }'''
         'defensive' | DEFENSIVE | '''\
             public List<Types.B> map(List<Types.A> source) {
               return Optional.ofNullable(source).map(list -> list.stream().map(a -> this.conv(a))
-                  .collect(Collectors.toList())).orElse(null);
+                  .<List<Types.B>>collect(ArrayList::new, List::add, List::addAll)).orElse(null);
             }'''
     }
 
@@ -226,7 +227,7 @@ class UnmarkedMapperSpec extends Specification {
         DEFENSIVE | true
     }
 
-    def 'a mapper without annotations generates the code of the release before the option'() {
+    def 'a mapper without annotations generates direct code'() {
         when:
         Compilation compilation = compile(
                 [],
@@ -245,9 +246,10 @@ class UnmarkedMapperSpec extends Specification {
             public Types.View map(Types.Source source) {
               String name = source.getName();
               List<Types.B> items = source.getItems().stream().map(a -> this.conv(a))
-                  .collect(Collectors.toList());
+                  .<List<Types.B>>collect(ArrayList::new, List::add, List::addAll);
               List<List<Types.B>> groups = source.getGroups().stream().map(list -> list.stream()
-                  .map(a_ -> this.conv(a_)).collect(Collectors.toList())).collect(Collectors.toList());
+                  .map(a_ -> this.conv(a_)).<List<Types.B>>collect(ArrayList::new, List::add, List::addAll))
+                  .<List<List<Types.B>>>collect(ArrayList::new, List::add, List::addAll);
               return new Types.View(name, items, groups);
             }'''.stripIndent()
     }

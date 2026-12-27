@@ -73,7 +73,7 @@ class ValueWrappingSpec extends Specification {
         then:
         1 * sequence.acceptsNullElements() >> accepts
         1 * inputs.single() >> CodeBlock.of('x')
-        1 * sequence.wrap(CodeBlock.of('x'), new TypeUse(item, nullness, []), ctx) >> CodeBlock.of('wrapped')
+        1 * sequence.wrap(CodeBlock.of('x'), view.type, ctx) >> CodeBlock.of('wrapped')
         0 * _
 
         expect:

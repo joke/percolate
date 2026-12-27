@@ -85,7 +85,7 @@ class DirectAssignSpec extends Specification {
         1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
         _ * ctx.containers() >> [sequence]
         _ * sequence.matches({ it.is(target) || it.is(sourceType) }, ctx) >> { args -> args[0].is(copied) }
-        1 * sequence.copy(CodeBlock.of('')) >> Optional.of(CodeBlock.of('copy'))
+        1 * sequence.copy(CodeBlock.of(''), TypeUse.nonNull(target), ctx) >> Optional.of(CodeBlock.of('copy'))
         _ * ctx.asTypeElement { it.is(target) || it.is(sourceType) } >> Optional.empty()
         0 * _
 

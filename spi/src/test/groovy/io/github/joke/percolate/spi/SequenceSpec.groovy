@@ -26,7 +26,7 @@ class SequenceSpec extends Specification {
 
     def 'a sequence has no copy by default, and its elements can be null'() {
         expect:
-        sequence.copy(CodeBlock.of('items')).empty
+        sequence.copy(CodeBlock.of('items'), TypeUse.nonNull(Mock(TypeMirror)), Mock(ResolveCtx)).empty
         sequence.acceptsNullElements()
     }
 }

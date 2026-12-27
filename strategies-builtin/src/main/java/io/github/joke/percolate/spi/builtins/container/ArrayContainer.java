@@ -58,13 +58,14 @@ public final class ArrayContainer implements Sequence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
+    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
+        final var element = target.argument(0);
         final var creatable = creatable(element, ctx);
         return typed(CodeBlock.of("new $T[] {$L}", creatable, value), element, creatable);
     }
 
     @Override
-    public Optional<CodeBlock> copy(final CodeBlock sequence) {
+    public Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
         return Optional.of(CodeBlock.of("$L$Z.clone()", sequence));
     }
 

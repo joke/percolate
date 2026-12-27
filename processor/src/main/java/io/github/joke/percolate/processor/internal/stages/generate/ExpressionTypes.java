@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
+import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 
 // Which type the compiler gives to a generated expression, and whether it is the declared one.
 @RequiredArgsConstructor
@@ -28,7 +29,8 @@ class ExpressionTypes {
                 .orElse(type);
     }
 
-    // A copy of a container is made with the diamond. Without a target type, its type is the class of the copy, for
+    // A copy of a container, and a List or a Set with one value, are made with the diamond. Without a target type, its
+    // type is the class of the result, for
     // example ArrayList for a List, and a container of such values is no container of the declared type. An array is
     // copied as its own type. A step that maps a value to a copy of itself and gives it back gives the type of that
     // copy, too.
@@ -40,9 +42,16 @@ class ExpressionTypes {
     @VisibleForTesting
     boolean makesCopy(final Expr value, final Step step) {
         return step.getRule().getKind() == COPY
+                || isNewCollection(value, step)
                 || step.getBodies().stream()
                         .filter(body -> givesBack(value, step))
                         .anyMatch(body -> isCopyOf(step.getOperands().get(0), body.getResult()));
+    }
+
+    // Whether the step puts one value into a List or a Set, which is a new collection.
+    @VisibleForTesting
+    boolean isNewCollection(final Expr value, final Step step) {
+        return step.getRule().getKind() == WRAP && (ctx.isList(typeOf(value)) || ctx.isSet(typeOf(value)));
     }
 
     // Whether the step gives the type of its operand back. A step to an Optional or a Mono of the copy does not.

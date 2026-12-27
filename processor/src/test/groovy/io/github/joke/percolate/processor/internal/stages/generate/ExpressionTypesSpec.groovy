@@ -133,6 +133,41 @@ class ExpressionTypesSpec extends Specification {
         declared << [true, false]
     }
 
+    def 'one value in a new collection is a copy: #name'() {
+        def rule = Rule.of(Rule.Kind.WRAP, 'wrap', 1, JOIN, Premise.from(A))
+        def wrap = step('r', rule, [leaf('x')])
+
+        when:
+        def result = types.makesCopy(wrap, wrap.step.get())
+
+        then:
+        1 * ctx.isList(T.type) >> list
+        (list ? 0 : 1) * ctx.isSet(T.type) >> set
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        name       | list  | set   | expected
+        'a List'   | true  | false | true
+        'a Set'    | false | true  | true
+        'no class' | false | false | false
+    }
+
+    def 'a step that wraps nothing makes no new collection'() {
+        def converted = step('r', unary(), [leaf('x')])
+
+        when:
+        def result = types.isNewCollection(converted, converted.step.get())
+
+        then:
+        0 * _
+
+        expect:
+        !result
+    }
+
     def 'a step gives its operand back if both have one type: #same'() {
         def operand = leaf('x')
         def result = step('r', unary(), [operand])

@@ -36,9 +36,12 @@ public final class ContainerCopy implements ExpansionStrategy {
                 .filter(source -> !source.isNullable())
                 .filter(source -> isCopyable(source, target, ctx))
                 .stream()
-                .flatMap(source -> copyCode(target.getType(), ctx).or(() -> copyCode(source.getType(), ctx)).stream()
-                        .map(copy ->
-                                Rule.of(COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
+                .flatMap(source ->
+                        copyCode(target.getType(), target, ctx)
+                                .or(() -> copyCode(source.getType(), target, ctx))
+                                .stream()
+                                .map(copy -> Rule.of(
+                                        COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
     }
 
     @VisibleForTesting

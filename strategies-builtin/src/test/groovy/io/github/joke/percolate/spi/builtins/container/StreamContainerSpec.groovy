@@ -56,12 +56,12 @@ class StreamContainerSpec extends Specification {
         stream.intermediate() == 'java.util.stream.Stream'
         stream.close(stream.intermediate(), CodeBlock.of('s'), target, ctx) == Optional.of(CodeBlock.of('s'))
         stream.close('reactor.core.publisher.Flux', CodeBlock.of('s'), target, ctx).empty
-        stream.copy(CodeBlock.of('s')).empty
+        stream.copy(CodeBlock.of('s'), target, ctx).empty
     }
 
     def 'one value becomes a stream with that element: #array'() {
         when:
-        def code = stream.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
+        def code = stream.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
 
         then:
         1 * ctx.isArray(type) >> array
@@ -74,5 +74,9 @@ class StreamContainerSpec extends Specification {
         array | factory
         false | 'of'
         true  | 'ofNullable'
+    }
+
+    private TypeUse of(final TypeUse element) {
+        TypeUse.nonNull(Mock(TypeMirror), element)
     }
 }

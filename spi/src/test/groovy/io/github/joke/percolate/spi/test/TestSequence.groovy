@@ -33,7 +33,7 @@ class TestSequence implements Sequence {
     }
 
     @Override
-    CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
+    CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
         value
     }
 }

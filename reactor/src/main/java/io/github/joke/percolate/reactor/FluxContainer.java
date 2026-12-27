@@ -69,7 +69,8 @@ public final class FluxContainer implements Sequence, NonNullContent {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
+    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
+        final var element = target.argument(0);
         // just takes an array as a list of elements, unless the type argument says that it is one element.
         return ctx.isArray(element.getType())
                 ? CodeBlock.of("$T.<$T>just($L)", TYPE, element.getType(), value)

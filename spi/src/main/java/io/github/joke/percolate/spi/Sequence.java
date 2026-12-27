@@ -40,11 +40,18 @@ public interface Sequence extends Container {
      */
     Optional<CodeBlock> close(String intermediate, CodeBlock elements, TypeUse target, ResolveCtx ctx);
 
-    /** A sequence with the one element {@code value}, which has the type {@code element}. */
-    CodeBlock wrap(CodeBlock value, TypeUse element, ResolveCtx ctx);
+    /**
+     * A sequence of the type {@code target} with the one element {@code value}, which has the type of the element of
+     * {@code target}.
+     */
+    CodeBlock wrap(CodeBlock value, TypeUse target, ResolveCtx ctx);
 
-    /** A copy of {@code sequence}, or empty if percolate passes such a value on. */
-    default Optional<CodeBlock> copy(final CodeBlock sequence) {
+    /**
+     * A copy of {@code sequence} that feeds {@code target}, or empty if percolate passes such a value on. The type of
+     * {@code target} can be a supertype of this sequence, such as {@code Object}. Whether there is a copy must not
+     * depend on the arguments, because percolate asks one time without a value.
+     */
+    default Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
     }
 

@@ -37,19 +37,19 @@ class SubtypeSpec extends Specification {
         'LinkedHashSet<String>'       | 'Set<String>'            | 'new LinkedHashSet<>(s)'
         'Swapped<Integer, String>'    | 'Map<String, Integer>'   | 'new LinkedHashMap<>(s)'
         'List<Integer>'               | 'List<? extends Number>' | 'new ArrayList<>(s)'
-        'List<Integer>'               | 'List<Number>'           | 's.stream().map(integer -> (Number) integer).collect(Collectors.toList())'
-        'List<@Nullable Integer>'     | 'List<@Nullable Number>' | 's.stream().map(integer -> (Number) integer).collect(Collectors.toList())'
-        'List<String>'                | 'List<Object>'           | 's.stream().map(string -> (Object) string).collect(Collectors.toList())'
+        'List<Integer>'               | 'List<Number>'           | 's.stream().map(integer -> (Number) integer).<List<Number>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<@Nullable Integer>'     | 'List<@Nullable Number>' | 's.stream().map(integer -> (Number) integer).<List<Number>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<String>'                | 'List<Object>'           | 's.stream().map(string -> (Object) string).<List<Object>>collect(ArrayList::new, List::add, List::addAll)'
         'List<String>'                | 'Object[]'               | 's.stream().map(string -> (Object) string).toArray(Object[]::new)'
-        'Names'                       | 'Set<String>'            | 's.stream().collect(Collectors.toSet())'
+        'Names'                       | 'Set<String>'            | 's.stream().<Set<String>>collect(LinkedHashSet::new, Set::add, Set::addAll)'
         'Integer[]'                   | 'Number[]'               | 'Arrays.stream(s).map(integer -> (Number) integer).toArray(Number[]::new)'
-        'Integer[]'                   | 'List<Number>'           | 'Arrays.stream(s).map(integer -> (Number) integer).collect(Collectors.toList())'
+        'Integer[]'                   | 'List<Number>'           | 'Arrays.stream(s).map(integer -> (Number) integer).<List<Number>>collect(ArrayList::new, List::add, List::addAll)'
         'int'                         | 'Number'                 | 's'
         'List<String>'                | 'Object'                 | 'new ArrayList<>(s)'
         'List<String>'                | 'Iterable<String>'       | 'new ArrayList<>(s)'
         'Stream<Integer>'             | 'Stream<Number>'         | 's.map(integer -> (Number) integer)'
         'Integer'                     | 'Optional<Number>'       | 'Optional.ofNullable(s)'
-        'Integer'                     | 'List<Number>'           | 'List.of(s)'
+        'Integer'                     | 'List<Number>'           | 'new ArrayList<>(Collections.singletonList(s))'
     }
 
     def 'the elements of a class that implements a container are converted: #source for #target'() {
@@ -61,13 +61,13 @@ class SubtypeSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains("return s.stream().map(string -> this.conv(string)).collect(${collector});")
+        generated(compilation).contains("return s.stream().map(string -> this.conv(string)).${collector};")
 
         where:
         source              | target          | collector
-        'List<String>'      | 'List<Integer>' | 'Collectors.toList()'
-        'ArrayList<String>' | 'List<Integer>' | 'Collectors.toList()'
-        'Names'             | 'Set<Integer>'  | 'Collectors.toSet()'
+        'List<String>'      | 'List<Integer>' | '<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
+        'ArrayList<String>' | 'List<Integer>' | '<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
+        'Names'             | 'Set<Integer>'  | '<Set<Integer>>collect(LinkedHashSet::new, Set::add, Set::addAll)'
     }
 
     def 'the lambda of a nested mapping has the type of the target: #source for #target'() {
@@ -83,13 +83,13 @@ class SubtypeSpec extends Specification {
 
         where:
         source                          | target                       | code
-        'List<List<Integer>>'           | 'List<List<Number>>'         | 's.stream().map(list -> list.stream().map(integer -> (Number) integer).collect(Collectors.toList())).collect(Collectors.toList())'
-        'List<Set<Integer>>'            | 'List<Set<Number>>'          | 's.stream().map(set -> set.stream().map(integer -> (Number) integer).collect(Collectors.toSet())).collect(Collectors.toList())'
-        'List<Optional<Integer>>'       | 'List<Optional<Number>>'     | 's.stream().map(optional -> optional.map(integer -> (Number) integer)).collect(Collectors.toList())'
+        'List<List<Integer>>'           | 'List<List<Number>>'         | 's.stream().map(list -> list.stream().map(integer -> (Number) integer).<List<Number>>collect(ArrayList::new, List::add, List::addAll)).<List<List<Number>>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<Set<Integer>>'            | 'List<Set<Number>>'          | 's.stream().map(set -> set.stream().map(integer -> (Number) integer).<Set<Number>>collect(LinkedHashSet::new, Set::add, Set::addAll)).<List<Set<Number>>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<Optional<Integer>>'       | 'List<Optional<Number>>'     | 's.stream().map(optional -> optional.map(integer -> (Number) integer)).<List<Optional<Number>>>collect(ArrayList::new, List::add, List::addAll)'
         'Optional<Optional<Integer>>'   | 'Optional<Optional<Number>>' | 's.map(optional -> optional.map(integer -> (Number) integer))'
-        'Optional<List<Integer>>'       | 'Optional<List<Number>>'     | 's.map(list -> list.stream().map(integer -> (Number) integer).collect(Collectors.toList()))'
-        'List<List<ArrayList<String>>>' | 'List<List<List<String>>>'   | 's.stream().map(list -> list.stream().map(arrayList -> (List<String>) new ArrayList<>(arrayList)).collect(Collectors.toList())).collect(Collectors.toList())'
-        'List<Integer[]>'               | 'List<Number[]>'             | 's.stream().map(element -> Arrays.stream(element).map(integer -> (Number) integer).toArray(Number[]::new)).collect(Collectors.toList())'
+        'Optional<List<Integer>>'       | 'Optional<List<Number>>'     | 's.map(list -> list.stream().map(integer -> (Number) integer).<List<Number>>collect(ArrayList::new, List::add, List::addAll))'
+        'List<List<ArrayList<String>>>' | 'List<List<List<String>>>'   | 's.stream().map(list -> list.stream().map(arrayList -> (List<String>) new ArrayList<>(arrayList)).<List<List<String>>>collect(ArrayList::new, List::add, List::addAll)).<List<List<List<String>>>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<Integer[]>'               | 'List<Number[]>'             | 's.stream().map(element -> Arrays.stream(element).map(integer -> (Number) integer).toArray(Number[]::new)).<List<Number[]>>collect(ArrayList::new, List::add, List::addAll)'
     }
 
     def 'a source #source for a target #target is an error'() {

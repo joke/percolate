@@ -85,7 +85,7 @@ class ReactorBlockingEndToEndSpec extends Specification {
 
         expect: 'the element type grounds against the Flux source, so elements map to DAO through the JDK container'
         body.contains('mapOne(')
-        body.contains('.collect(')
+        body.contains('.<List<PersonDAO>>collect(ArrayList::new, List::add, List::addAll)')
         body.contains('toStream()') || body.contains('collectList().block()')
     }
 
@@ -98,7 +98,7 @@ class ReactorBlockingEndToEndSpec extends Specification {
 
         expect:
         body.contains('mapOne(')
-        body.contains('.collect(')
+        body.contains('.<List<PersonDAO>>collect(ArrayList::new, List::add, List::addAll)')
         body.contains('toStream()') || body.contains('collectList().block()')
     }
 

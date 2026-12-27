@@ -106,7 +106,7 @@ class FluxContainerSpec extends Specification {
 
     def 'one value becomes a Flux with that element'() {
         when:
-        def code = flux.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
+        def code = flux.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
 
         then:
         1 * ctx.isArray(type) >> false
@@ -118,7 +118,7 @@ class FluxContainerSpec extends Specification {
 
     def 'an array becomes one element by the type argument'() {
         when:
-        def code = flux.wrap(CodeBlock.of('x'), TypeUse.nonNull(type), ctx)
+        def code = flux.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
 
         then:
         1 * ctx.isArray(type) >> true
@@ -127,5 +127,9 @@ class FluxContainerSpec extends Specification {
 
         expect:
         code.toString() == 'reactor.core.publisher.Flux.<p.T>just(x)'
+    }
+
+    private TypeUse of(final TypeUse element) {
+        TypeUse.nonNull(Mock(TypeMirror), element)
     }
 }

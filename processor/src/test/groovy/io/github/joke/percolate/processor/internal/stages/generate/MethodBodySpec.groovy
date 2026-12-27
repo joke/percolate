@@ -257,6 +257,8 @@ class MethodBodySpec extends Specification {
         1 * ctx.isSameType(dog.type, element.type) >> false
         1 * ctx.isDeclared(element.type) >> true
         1 * ctx.isPrimitive(dog.type) >> false
+        1 * ctx.isList(result.type.type) >> false
+        1 * ctx.isSet(result.type.type) >> false
         1 * typeNames.render(element.type) >> ClassName.get('p', 'Animal')
         1 * ctx.isSameType(element.type, result.type.type) >> false
         1 * ctx.isSameType(result.type.type, result.type.type) >> true
