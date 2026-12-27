@@ -10,7 +10,7 @@ Many mappers have two directions: an entity to a DTO, and the DTO back to the en
 
 - A method can declare that it is the inverse of a different method of the mapper, for example with `@InverseOf("toDto")`. The name is open.
 - Percolate derives the `@Map` lines of the inverse: it exchanges the source and the target of each line.
-- An own `@Map` or `@Unset` at the inverse method wins over a derived one.
+- An own `@Map` or `@Ignore(target = ...)` at the inverse method wins over a derived one.
 - The compilation fails if the way back loses information, and the error names the property and the reason. Reasons are: a property that the first method does not read, two enum constants that become one, and a `using` without a method for the way back.
 - An author can accept a loss with an explicit declaration.
 
@@ -22,7 +22,7 @@ Not in this change:
 ## Open questions
 
 - Is the check also useful without the derived lines, for two methods that the author writes in full?
-- How does an author accept a loss? `@Unset` names a property of the target. A property of the source that nothing reads needs a declaration of its own.
+- How does an author accept a loss? `@Ignore(target = ...)` names a property of the target. `@Ignore(source = ...)` names a property of the source that nothing reads.
 - What is the inverse of a `constant`, a `defaultValue`, an `@Ambient` value and a source path with more than one segment?
 - Which built-in conversions lose nothing? An `int` to a `String` and back is exact. A date with a `format` without a time is not.
 - Which direction must be exact: entity to DTO to entity, or both?
