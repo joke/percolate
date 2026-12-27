@@ -80,6 +80,18 @@ final class Locals {
         return name;
     }
 
+    // The variable of a body that the generated code does not declare itself: the strategy says how it is read.
+    @VisibleForTesting
+    void bind(final Expr variable, final CodeBlock reference) {
+        variables.put(variable, reference);
+    }
+
+    // A name that no other variable of the method has.
+    @VisibleForTesting
+    String newName(final String hint) {
+        return names.newName(hint);
+    }
+
     // The variable of a lambda, named after its type.
     @VisibleForTesting
     String declareElement(final Expr variable) {

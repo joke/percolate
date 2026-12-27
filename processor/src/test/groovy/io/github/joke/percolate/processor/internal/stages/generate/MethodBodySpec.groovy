@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BodyCodegen
 import io.github.joke.percolate.spi.BodyRenderContext
 import io.github.joke.percolate.spi.BranchCodegen
+import io.github.joke.percolate.spi.EntryCodegen
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MemberRequest
 import io.github.joke.percolate.spi.OperationCodegen
@@ -362,5 +363,29 @@ class MethodBodySpec extends Specification {
 
         expect:
         code == 'helper()'
+    }
+
+    def 'a step with a key and a value is rendered by what renders entries'() {
+        EntryCodegen codegen = Mock()
+        def rule = Rule.entries('entries', 1, codegen,
+                Premise.source(A), Premise.each('key', A, A), Premise.each('value', A, A))
+        def key = new Expr.Body(Optional.of(leaf('element')), leaf('k'))
+        def valueBody = new Expr.Body(Optional.of(leaf('element')), leaf('v'))
+        def result = new Expr(T, 'r', Optional.of(new Expr.Step(rule, [leaf('x')], [key, valueBody])))
+        MethodBody subject = Spy(constructorArgs: [
+                new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx, SourceVersion.RELEASE_11])
+        EntryExpression entries = Mock()
+
+        when:
+        def code = subject.expression(result, result.step.get())
+
+        then:
+        1 * subject.entries() >> entries
+        1 * entries.expression(result, result.step.get()) >> CodeBlock.of('mapped()')
+        1 * subject._
+        0 * _
+
+        expect:
+        code.toString() == 'mapped()'
     }
 }
