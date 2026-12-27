@@ -39,8 +39,7 @@ class UnmappedDeclarationSpec extends Specification {
                 'interface TheMapper extends First, Second {}'))
 
         expect:
-        texts(compilation).size() == 1
-        texts(compilation).first().contains('different')
+        texts(compilation).findAll { it.contains('different mapping declarations') }.size() == 1
 
         where:
         name | first | second

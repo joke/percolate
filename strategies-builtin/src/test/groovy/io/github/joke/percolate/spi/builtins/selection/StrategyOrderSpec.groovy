@@ -6,8 +6,11 @@ import io.github.joke.percolate.processor.ProcessorModule
 import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
+import spock.lang.Timeout
 
 import javax.tools.JavaFileObject
+
+import static java.util.concurrent.TimeUnit.MINUTES
 
 /**
  * The order in which the strategies are asked has no effect: all documentation mappers are compiled with the normal and
@@ -16,6 +19,8 @@ import javax.tools.JavaFileObject
 @Tag('integration')
 class StrategyOrderSpec extends Specification {
 
+    // compiles all documentation mappers two times, which takes about a minute beside the other compile tests
+    @Timeout(value = 5, unit = MINUTES)
     def 'the reversed strategy list generates the same code'() {
         SpyStatic(ProcessorModule)
         def sources = documentationMappers()
