@@ -204,7 +204,7 @@ class ResolveNamesStageSpec extends Specification {
 
     def 'a mapping of equal names for the argument of a default is an error'() {
         Subject place = Stub()
-        def declared = directives(fills: [new Fill(['a', '<argument>'], [], place), new Fill(['a'], [], Stub(Subject))])
+        def declared = directives(fills: [new Fill(['a', '<argument>'], [], [], place), new Fill(['a'], [], [], Stub(Subject))])
 
         when:
         stage.resolve(context, declared, resolveCtx)
@@ -235,7 +235,7 @@ class ResolveNamesStageSpec extends Specification {
         stage.subjectsOf(directives(
                 binds: [new Bind(['a', 'b'], [], first), new Bind(['a', 'b'], [], second)],
                 ignoredTargets: [new IgnoredPath(['c'], ignored), new IgnoredPath(['a', 'b'], ignored)],
-                fills: [new Fill(['c'], [], fill), new Fill([], ['p'], fill)])) == ['a.b': first, c: ignored, '': fill]
+                fills: [new Fill(['c'], [], [], fill), new Fill([], ['p'], [], fill)])) == ['a.b': first, c: ignored, '': fill]
     }
 
     def 'an input has its published name, and is ambient if it is inherited'() {

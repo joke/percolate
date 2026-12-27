@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins
 
+import com.google.testing.compile.Compilation
 import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
 import io.github.joke.percolate.spi.DirectiveReader
@@ -24,27 +25,39 @@ class MapAllDirectiveReaderSpec extends Specification {
     @Subject
     MapAllDirectiveReader reader = new MapAllDirectiveReader()
 
-    def 'each declaration gives both paths, and a member that is not written gives an empty one'() {
-        def source = JavaFileObjects.forSourceLines('examples.People',
-                'package examples;',
-                'import io.github.joke.percolate.MapAll;',
-                'interface People {',
-                '    @MapAll',
-                '    @MapAll(target = "address.home", source = "person.home")',
-                '    @MapAll(target = "", source = "")',
-                '    Object map(Object person);',
-                '}')
-
+    def 'a declaration with #declaration gives the paths #target, #from and #over'() {
         when:
-        def compilation = Compiler.javac().withProcessors(reading()).compile(source)
+        def compilation = compile(declaration)
 
         then:
-        2 * sink.bindAll([], []) { it != null }
-        1 * sink.bindAll(['address', 'home'], ['person', 'home']) { it != null }
+        1 * sink.bindAll(target, from, over) { it != null }
         0 * _
 
         expect:
         compilation.errors().empty
+
+        where:
+        declaration                                             | target              | from               | over
+        '@MapAll'                                               | []                  | []                 | []
+        '@MapAll(target = "address.home", source = "p.home")'   | ['address', 'home'] | ['p', 'home']      | []
+        '@MapAll(target = "", source = "")'                     | []                  | []                 | []
+        '@MapAll(over = "current")'                             | []                  | []                 | ['current']
+        '@MapAll(source = "patch", over = "current.address")'   | []                  | ['patch']          | ['current', 'address']
+    }
+
+    def 'an empty over is rejected, and declares nothing: #declaration'() {
+        when:
+        def compilation = compile(declaration)
+
+        then:
+        1 * sink.reject({ it != null }, '@MapAll has an empty over. Name the second object, or remove over')
+        0 * _
+
+        expect:
+        compilation.errors().empty
+
+        where:
+        declaration << ['@MapAll(over = "")', '@MapAll(source = "patch", over = "")']
     }
 
     def 'ServiceLoader discovers the reader'() {
@@ -53,6 +66,17 @@ class MapAllDirectiveReaderSpec extends Specification {
                 .map { it.get().class.name }
                 .collect(Collectors.toSet())
                 .contains('io.github.joke.percolate.spi.builtins.MapAllDirectiveReader')
+    }
+
+    private Compilation compile(final String declaration) {
+        def source = JavaFileObjects.forSourceLines('examples.People',
+                'package examples;',
+                'import io.github.joke.percolate.MapAll;',
+                'interface People {',
+                "    ${declaration}",
+                '    Object map(Object person);',
+                '}')
+        Compiler.javac().withProcessors(reading()).compile(source)
     }
 
     private AbstractProcessor reading() {

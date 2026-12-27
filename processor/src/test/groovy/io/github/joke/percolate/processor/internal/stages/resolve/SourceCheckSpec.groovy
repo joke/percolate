@@ -180,7 +180,7 @@ class SourceCheckSpec extends Specification {
     }
 
     def 'each parameter without @Ambient and each source of a mapping of equal names is checked'() {
-        def fill = new Fill([], ['person', 'address'], declared)
+        def fill = new Fill([], ['person', 'address'], [], declared)
         def target = scope()
 
         when:

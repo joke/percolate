@@ -72,7 +72,7 @@ class BindingTreeSpec extends Specification {
     }
 
     Fill fill(final List<String> target, final List<String> source) {
-        new Fill(target, source, Subjects.none())
+        new Fill(target, source, [], Subjects.none())
     }
 
     def 'a mapping of equal names stands at the return value'() {

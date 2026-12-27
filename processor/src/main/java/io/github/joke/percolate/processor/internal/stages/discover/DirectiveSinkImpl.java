@@ -50,8 +50,12 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @Override
-    public void bindAll(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
-        fills.add(new Fill(List.copyOf(targetPath), List.copyOf(sourcePath), subject));
+    public void bindAll(
+            final List<String> targetPath,
+            final List<String> sourcePath,
+            final List<String> overPath,
+            final Subject subject) {
+        fills.add(new Fill(List.copyOf(targetPath), List.copyOf(sourcePath), List.copyOf(overPath), subject));
     }
 
     @Override

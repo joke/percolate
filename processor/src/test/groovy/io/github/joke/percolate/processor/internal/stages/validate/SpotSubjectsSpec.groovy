@@ -54,7 +54,7 @@ class SpotSubjectsSpec extends Specification {
     def 'the place of a spot without a declaration is the mapping of equal names that fills its parent'() {
         io.github.joke.percolate.spi.Subject wanted = Mock()
         def directives = [new MethodDirectives(
-                new ResolvedMethod(mapping, type('T').type, [], []), [], [:], [], [], [:], [], [new Fill([], ['person'], wanted)])]
+                new ResolvedMethod(mapping, type('T').type, [], []), [], [:], [], [], [:], [], [new Fill([], ['person'], [], wanted)])]
 
         when:
         def found = subjects.of(context, plan(mapping, node()), new Spot('m', [], ['x'], ['x'], true))
@@ -70,7 +70,7 @@ class SpotSubjectsSpec extends Specification {
     def 'a spot below one mapping of equal names has its place: #name'() {
         io.github.joke.percolate.spi.Subject wanted = Mock()
         def declarations = [new MethodDirectives(plan(mapping, node()).method, [], [:], [], [], [:], [],
-                targets.collect { new Fill(it, ['p'], wanted) })]
+                targets.collect { new Fill(it, ['p'], [], wanted) })]
 
         when:
         def found = subjects.filled(declarations, path)

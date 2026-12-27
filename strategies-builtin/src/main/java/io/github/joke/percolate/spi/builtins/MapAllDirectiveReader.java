@@ -31,6 +31,13 @@ public final class MapAllDirectiveReader implements DirectiveReader {
     @VisibleForTesting
     void readEntry(final ExecutableElement method, final AnnotationMirror mirror, final DirectiveSink sink) {
         final var written = writtenMembers(mirror);
-        sink.bindAll(pathOf(written, "target"), pathOf(written, "source"), Subjects.of(method, mirror, null));
+        final var subject = Subjects.of(method, mirror, null);
+        final var over = written.get("over");
+        // A written empty text names no object. For target and source it means the same as no text.
+        if (over != null && over.getValue().toString().isEmpty()) {
+            sink.reject(subject, "@MapAll has an empty over. Name the second object, or remove over");
+            return;
+        }
+        sink.bindAll(pathOf(written, "target"), pathOf(written, "source"), pathOf(written, "over"), subject);
     }
 }

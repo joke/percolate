@@ -20,6 +20,11 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  * <p>If more than one {@code @MapAll} of one target can supply a property, the mapper does not compile. Neither the
  * order of the declarations nor a type decides. Only one level is filled: a nested object needs a conversion method or
  * its own {@code @MapAll}.
+ *
+ * <p>With {@link #over()}, the object at {@link #source()} is laid over a second one, such as a patch over the current
+ * object: a property comes from {@code source} if this object has the name, else from {@code over}. Only the names
+ * decide, when the mapper is compiled, so a {@code null} is a value. Each property of the object at {@code source}
+ * must be read by a declaration, or {@link Ignore @Ignore} must name it.
  */
 @Documented
 @Target(METHOD)
@@ -35,4 +40,11 @@ public @interface MapAll {
      * only parameter that is not {@link Ambient @Ambient}.
      */
     String source() default "";
+
+    /**
+     * The path of a second object, below the one at {@link #source()}, such as {@code "current"}. It supplies each
+     * property that the object at {@code source} does not have. Without it, there is no second object. The empty text
+     * is an error.
+     */
+    String over() default "";
 }

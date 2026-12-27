@@ -48,11 +48,11 @@ class DiscoverMappingsStageSpec extends Specification {
 
         then:
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bindAll([], ['p'], Subjects.none()) }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bindAll([], ['p'], [], Subjects.none()) }
         0 * _
 
         expect:
-        result.fills == [new Fill([], ['p'], Subjects.none())]
+        result.fills == [new Fill([], ['p'], [], Subjects.none())]
         result.method.is(method)
         result.binds == [new Bind(['first'], [], Subjects.none())]
         ctx.diagnostics.empty
