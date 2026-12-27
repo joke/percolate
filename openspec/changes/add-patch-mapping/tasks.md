@@ -11,13 +11,13 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. The selection of the object
 
-- [ ] 2.1 Let a mapping supply a property from its source, else from `over` (design D2). Verify with matrix rows for each scenario of "One object is laid over a second one" and for each form of construction, and with a twin row that has one `@Map` for each property.
-- [ ] 2.2 Verify with matrix rows each scenario of "An explicit declaration wins over both objects", and the two parameters in the opposite order.
-- [ ] 2.3 Check the path at `over`. Verify with compile tests for each scenario of "The second object is a path".
-- [ ] 2.4 Report a member of the source that cannot be read, if `over` has the property (design D3). Verify with compile tests for a private field, for a package-private accessor in a different package, and for an explicit `@Map` that resolves the error.
-- [ ] 2.5 Verify with a compile test that percolate waits for an accessor that a second processor adds in a later round, and that the value then comes from the patch.
-- [ ] 2.6 Report an `over` without an effect (design D5). Verify with compile tests for each scenario of "A second object without an effect is an error", and that a wrong declaration of the same method gives no second error.
-- [ ] 2.7 Extend the text for a duplicate. Verify with compile tests for the new scenarios of "Two sources for one property are an error", and for two mappings with the same `over`.
+- [x] 2.1 Let a mapping supply a property from its source, else from `over` (design D2). Verify with matrix rows for each scenario of "One object is laid over a second one" and for each form of construction, and with a twin row that has one `@Map` for each property.
+- [x] 2.2 Verify with matrix rows each scenario of "An explicit declaration wins over both objects", and the two parameters in the opposite order.
+- [x] 2.3 Check the path at `over`. Verify with compile tests for each scenario of "The second object is a path".
+- [x] 2.4 Report a member of the source that cannot be read, if `over` has the property (design D3). Verify with compile tests for a private field, for a package-private accessor in a different package, and for an explicit `@Map` that resolves the error.
+- [x] 2.5 Verify with a compile test that percolate waits for an accessor that a second processor adds in a later round, and that the value then comes from the patch.
+- [x] 2.6 Report an `over` without an effect (design D5). Verify with compile tests for each scenario of "A second object without an effect is an error", and that a wrong declaration of the same method gives no second error.
+- [x] 2.7 Extend the text for a duplicate. Verify with compile tests for the new scenarios of "Two sources for one property are an error", and for two mappings with the same `over`.
 
 ## 3. The check of the source
 

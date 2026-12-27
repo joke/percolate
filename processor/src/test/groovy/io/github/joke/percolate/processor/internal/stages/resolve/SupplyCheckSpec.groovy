@@ -48,7 +48,7 @@ class SupplyCheckSpec extends Specification {
     }
 
     EqualNames.Source source(final String path) {
-        new EqualNames.Source([path], [type('Person')], declared)
+        new EqualNames.Source([path], [type('Person')], declared, EqualNames.Role.ONLY)
     }
 
     def 'only a property that is asked for and that no declaration names is open'() {

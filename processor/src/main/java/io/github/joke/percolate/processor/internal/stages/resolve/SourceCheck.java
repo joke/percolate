@@ -35,7 +35,7 @@ public class SourceCheck {
     private static final String NOT_ASKED = "', which percolate does not ask for: ";
 
     private final SourcePathCheck sourcePaths;
-    private final EqualNames equalNames;
+    private final MappingSources mappings;
     private final SourceData data;
     private final PathMatch match;
 
@@ -125,7 +125,7 @@ public class SourceCheck {
 
     @VisibleForTesting
     Checked filled(final TargetCheck.Scope scope, final Fill fill) {
-        final var path = equalNames.pathOf(scope, fill);
+        final var path = mappings.pathOf(scope, fill);
         return new Checked(path, sourcePaths.types(path, scope.getInputs(), scope.getCtx()), fill.getSubject());
     }
 

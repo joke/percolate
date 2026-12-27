@@ -49,6 +49,20 @@ class MapAllCompilationSpec extends Specification {
         form << FORMS.keySet()
     }
 
+    def 'the class for a patch over #form is the same'() {
+        def patch = 'public class Patch { public String getName() { return "bob"; } }'
+        def types = [PERSON, ADDRESS, patch, FORMS[form]]
+
+        expect:
+        generated('@MapAll(source = "patch", over = "person") Human map(Person person, Patch patch);', types) ==
+                generated('@Map(target = "name", source = "patch.name") ' +
+                        '@Map(target = "age", source = "person.age") @Map(target = "note", source = "person.note") ' +
+                        'Human map(Person person, Patch patch);', types)
+
+        where:
+        form << FORMS.keySet()
+    }
+
     def 'the class for a path with an Optional step is the same'() {
         def types = [PERSON, ADDRESS, 'public record Place(@Nullable String city, @Nullable String zip) {}']
 
