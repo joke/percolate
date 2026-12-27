@@ -42,7 +42,8 @@ public final class StreamContainer implements Sequence {
 
     // Stream.of takes an array as a stream of its elements, so an array needs ofNullable.
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.$N($L)", Stream.class, ctx.isArray(element.getType()) ? "ofNullable" : "of", value);
+    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
+        final var isArray = ctx.isArray(target.argument(0).getType());
+        return CodeBlock.of("$T.$N($L)", Stream.class, isArray ? "ofNullable" : "of", value);
     }
 }

@@ -18,7 +18,6 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
-import javax.lang.model.type.WildcardType
 
 /** {@link MapMapping}: each entry of a map into another map. */
 @Tag('unit')
@@ -161,12 +160,12 @@ class MapMappingSpec extends Specification {
         def answer = subject.answer(from, targetType, from, ctx)
 
         then:
-        1 * subject.targetContent(key, ctx) >> targetType.arguments[0]
+        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
         1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
         1 * element.qualifiedName >> name
         1 * name.toString() >> 'java.util.EnumMap'
-        1 * ctx.isEnum(otherKey) >> true
-        1 * ctx.erasure(otherKey) >> erasure
+        1 * ctx.isEnum(keyMirror) >> true
+        1 * ctx.erasure(keyMirror) >> erasure
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         1 * subject.targetContent(targetType, from, ctx) >> target
         1 * subject.rule(from, target, { it.className == 'java.util.EnumMap' }, ctx) >> rule
@@ -224,139 +223,17 @@ class MapMappingSpec extends Specification {
     }
 
     def 'the created type has the parts of the key and of the value'() {
-        MapMapping subject = Spy()
-
         when:
-        def result = subject.targetContent(targetType, sourceType, ctx)
+        def result = strategy.targetContent(targetType, sourceType, ctx)
 
         then:
-        1 * subject.writable(targetType, ctx) >> targetMirror
-        1 * subject.targetContent(key, ctx) >> targetType.arguments[0]
-        1 * subject.targetContent(value, ctx) >> targetType.arguments[1]
-        1 * subject._
+        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
+        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
+        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
+        1 * ctx.kind(valueMirror) >> TypeKind.DECLARED
         0 * _
 
         expect:
-        result == new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
-    }
-
-    def 'a type without a wildcard is written as it is'() {
-        MapMapping subject = Spy()
-
-        when:
-        def written = subject.writable(targetType, ctx)
-
-        then:
-        1 * subject.isWildcard(targetType.arguments[0], ctx) >> false
-        1 * subject.isWildcard(targetType.arguments[1], ctx) >> false
-        1 * subject._
-        0 * _
-
-        expect:
-        written.is(targetMirror)
-    }
-
-    def 'a type with a wildcard is written with the bounds'() {
-        MapMapping subject = Spy()
-        TypeElement element = Mock()
-        TypeMirror declared = Mock()
-
-        when:
-        def written = subject.writable(targetType, ctx)
-
-        then:
-        1 * subject.isWildcard(targetType.arguments[0], ctx) >> true
-        1 * subject.targetContent(targetType.arguments[0], ctx) >> key
-        1 * subject.targetContent(targetType.arguments[1], ctx) >> value
-        1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
-        1 * ctx.declaredType(element, keyMirror, valueMirror) >> declared
-        1 * subject._
-        0 * _
-
-        expect:
-        written.is(declared)
-    }
-
-    def 'a wildcard is known by its kind: #kind'() {
-        when:
-        def found = strategy.isWildcard(key, ctx)
-
-        then:
-        1 * ctx.kind(keyMirror) >> kind
-        0 * _
-
-        expect:
-        found == expected
-
-        where:
-        kind              | expected
-        TypeKind.WILDCARD | true
-        TypeKind.DECLARED | false
-    }
-
-    def 'a part that is no wildcard is read and written as it is'() {
-        when:
-        def read = strategy.sourceContent(key, ctx)
-        def written = strategy.targetContent(key, ctx)
-
-        then:
-        2 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        0 * _
-
-        expect:
-        read.is(key)
-        written.is(key)
-    }
-
-    def 'an upper bound is what a wildcard of the source gives'() {
-        WildcardType wildcard = Mock()
-        def use = TypeUse.nonNull(wildcard, key)
-
-        when:
-        def read = strategy.sourceContent(use, ctx)
-
-        then:
-        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
-        1 * wildcard.extendsBound >> keyMirror
-        0 * _
-
-        expect:
-        read.is(key)
-    }
-
-    def 'a wildcard of the source without an upper bound gives an Object'() {
-        WildcardType wildcard = Mock()
-        def use = TypeUse.nullable(wildcard, key)
-
-        when:
-        def read = strategy.sourceContent(use, ctx)
-
-        then:
-        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
-        1 * wildcard.extendsBound >> null
-        1 * ctx.typeElementNamed('java.lang.Object') >> object
-        1 * object.asType() >> objectMirror
-        0 * _
-
-        expect:
-        read == TypeUse.nullable(objectMirror)
-    }
-
-    def 'a wildcard of the target takes its bound, or else an Object'() {
-        WildcardType wildcard = Mock()
-
-        when:
-        def bounded = strategy.targetContent(TypeUse.nonNull(wildcard, key), ctx)
-        def unbounded = strategy.targetContent(TypeUse.nonNull(wildcard), ctx)
-
-        then:
-        2 * ctx.kind(wildcard) >> TypeKind.WILDCARD
-        1 * ctx.typeElementNamed('java.lang.Object') >> object
-        1 * object.asType() >> objectMirror
-        0 * _
-
-        expect:
-        bounded.is(key)
-        unbounded == TypeUse.nonNull(objectMirror)
+        result == new MapMapping.Result(targetMirror, sourceType.arguments[0], sourceType.arguments[1])
     }
 }

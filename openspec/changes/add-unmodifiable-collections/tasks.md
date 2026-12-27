@@ -4,12 +4,12 @@ Implement `add-map-conversion` first. Load the convention skills and `percolate-
 
 ## 1. The default
 
-- [ ] 1.1 Add the matrix rows that change a result without a mark: a copy, a conversion and one wrapped value, for each type of the spec, and the order of a `Set`. Verify that exactly the rows for one wrapped value and for the order fail, and correct the design if others fail.
-- [ ] 1.2 Give `Sequence.wrap` and `Sequence.copy` the complete target (design D5), and correct the page for extensions. Verify that all containers compile and that no test has a different result.
-- [ ] 1.3 Use the new forms for a `List` and a `Set` (design D4), with one helper for the type argument that `MapMapping` also uses. Verify with compile tests with `-Xlint:all -Werror` and the level 11: a list in an `Optional` in a list, a wildcard in the target, an array as the element, a `null` element.
-- [ ] 1.4 Correct the casts in `ExpressionTypes` for one value in a list. Verify with a compile test for each place of a type, with and without `percolate.locals.var`.
-- [ ] 1.5 Correct the generated examples of the manual and the specs that compare the text of the code. Verify that all rows of 1.1 pass, that each other matrix row has the same result as before, and that the Antora build passes.
-- [ ] 1.6 Commit this group with `/commit-commands:commit`, signed off. Verify that `./gradlew check --no-configuration-cache` passes for it.
+- [x] 1.1 Add the matrix rows that change a result without a mark: a copy, a conversion and one wrapped value, for each type of the spec, and the order of a `Set`. Verify that exactly the rows for one wrapped value and for the order fail, and correct the design if others fail.
+- [x] 1.2 Give `Sequence.wrap` and `Sequence.copy` the complete target (design D5), and correct the page for extensions. Verify that all containers compile and that no test has a different result.
+- [x] 1.3 Use the new forms for a `List` and a `Set` (design D4), with one helper for the type argument that `MapMapping` also uses. Verify with compile tests with `-Xlint:all -Werror` and the level 11: a list in an `Optional` in a list, a wildcard in the target, an array as the element, a `null` element.
+- [x] 1.4 Correct the casts in `ExpressionTypes` for one value in a list. Verify with a compile test for each place of a type, with and without `percolate.locals.var`.
+- [x] 1.5 Correct the generated examples of the manual and the specs that compare the text of the code. Verify that all rows of 1.1 pass, that each other matrix row has the same result as before, and that the Antora build passes.
+- [x] 1.6 Commit this group with `/commit-commands:commit`, signed off. Verify that `./gradlew check --no-configuration-cache` passes for it.
 
 ## 2. The mark
 

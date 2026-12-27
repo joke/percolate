@@ -53,7 +53,7 @@ class ArrayContainerSpec extends Specification {
         expect:
         array.intermediate() == 'java.util.stream.Stream'
         CodeBlock.of('$L\n', array.open(CodeBlock.of('x'))).toString() == 'java.util.Arrays.stream(x)\n'
-        CodeBlock.of('$L\n', array.copy(CodeBlock.of('x')).get()).toString() == 'x.clone()\n'
+        CodeBlock.of('$L\n', array.copy(CodeBlock.of('x'), of(TypeUse.nonNull(element)), ctx).get()).toString() == 'x.clone()\n'
     }
 
     def 'it makes an array of the component from a stream'() {
@@ -85,7 +85,7 @@ class ArrayContainerSpec extends Specification {
 
     def 'one value becomes an array'() {
         when:
-        def code = array.wrap(CodeBlock.of('x'), TypeUse.nonNull(element), ctx)
+        def code = array.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(element)), ctx)
 
         then:
         1 * ctx.isArray(element) >> false
@@ -102,7 +102,7 @@ class ArrayContainerSpec extends Specification {
         TypeMirror argument = Mock()
 
         when:
-        def code = array.wrap(CodeBlock.of('x'), TypeUse.nonNull(element, TypeUse.nonNull(argument)), ctx)
+        def code = array.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(element, TypeUse.nonNull(argument))), ctx)
 
         then:
         1 * ctx.isArray(element) >> false
@@ -131,5 +131,9 @@ class ArrayContainerSpec extends Specification {
 
         expect:
         name.toString() == 'p.T[]'
+    }
+
+    private TypeUse of(final TypeUse element) {
+        TypeUse.nonNull(Mock(TypeMirror), element)
     }
 }

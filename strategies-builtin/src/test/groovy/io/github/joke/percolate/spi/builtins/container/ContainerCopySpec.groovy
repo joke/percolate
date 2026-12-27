@@ -25,10 +25,11 @@ class ContainerCopySpec extends Specification {
     ResolveCtx ctx = Mock()
     TypeMirror type = Mock()
     TypeMirror element = Mock()
+    TypeUse demanded = TypeUse.nonNull(type)
 
     def 'a #name of the same type gets a copy'() {
         TypeElement typeElement = Mock()
-        def demanded = TypeUse.nonNull(type, TypeUse.nullable(element))
+        demanded = TypeUse.nonNull(type, TypeUse.nullable(element))
 
         when:
         def rules = new ContainerCopy().rules(Goals.demanding(TypeUse.nullable(type, demanded.arguments[0]), demanded), ctx)
@@ -61,19 +62,19 @@ class ContainerCopySpec extends Specification {
         Sequence sequence = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, ctx)
+        def copy = ContainerCopies.copyCode(type, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [sequence]
         1 * sequence.matches(type, ctx) >> true
-        1 * sequence.copy(CodeBlock.of('')) >> Optional.of(CodeBlock.of('any'))
+        1 * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.of(CodeBlock.of('any'))
         0 * _
 
         when:
         def code = copy.get().apply(CodeBlock.of('s'))
 
         then:
-        1 * sequence.copy(CodeBlock.of('s')) >> Optional.of(CodeBlock.of('copy(s)'))
+        1 * sequence.copy(CodeBlock.of('s'), demanded, ctx) >> Optional.of(CodeBlock.of('copy(s)'))
         0 * _
 
         expect:
@@ -85,12 +86,12 @@ class ContainerCopySpec extends Specification {
         Sequence sequence = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, ctx)
+        def copy = ContainerCopies.copyCode(type, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [sequence]
         1 * sequence.matches(type, ctx) >> matches
-        (matches ? 1 : 0) * sequence.copy(CodeBlock.of('')) >> Optional.empty()
+        (matches ? 1 : 0) * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.empty()
         1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)
         0 * _
@@ -109,7 +110,7 @@ class ContainerCopySpec extends Specification {
         Presence presence = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, ctx)
+        def copy = ContainerCopies.copyCode(type, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [presence]
@@ -124,7 +125,6 @@ class ContainerCopySpec extends Specification {
         TypeMirror sourceType = Mock()
         TypeElement typeElement = Mock()
         def source = TypeUse.nonNull(sourceType)
-        def demanded = TypeUse.nonNull(type)
 
         when:
         def rules = new ContainerCopy().rules(Goals.demanding(demanded, source), ctx).toList()
@@ -159,7 +159,7 @@ class ContainerCopySpec extends Specification {
 
     def 'a type that is no class gets no copy'() {
         when:
-        def copy = ContainerCopies.copyCode(type, ctx)
+        def copy = ContainerCopies.copyCode(type, demanded, ctx)
 
         then:
         1 * ctx.containers() >> []

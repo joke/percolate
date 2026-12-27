@@ -79,12 +79,12 @@ class SpecificMethodSpec extends Specification {
 
         where:
         member                                                                       | source               | target                | code
-        'default Integer f(Object o) { return 1; }'                                  | 'List<String>'       | 'List<Integer>'       | 's.stream().map(string -> this.f(string)).collect(Collectors.toList())'
+        'default Integer f(Object o) { return 1; }'                                  | 'List<String>'       | 'List<Integer>'       | 's.stream().map(string -> this.f(string)).<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
         'default Integer f(Object o) { return 1; }'                                  | 'List<String>'       | 'Integer'             | 'this.f(s)'
         'default Number f(Integer i) { return 1; }'                                  | 'Integer'            | 'Number'              | 'this.f(s)'
-        'default Number f(Integer i) { return 1; }'                                  | 'List<Integer>'      | 'List<Number>'        | 's.stream().map(integer -> this.f(integer)).collect(Collectors.toList())'
+        'default Number f(Integer i) { return 1; }'                                  | 'List<Integer>'      | 'List<Number>'        | 's.stream().map(integer -> this.f(integer)).<List<Number>>collect(ArrayList::new, List::add, List::addAll)'
         'default Integer f(Object[] o) { return 1; }'                                | 'String[]'           | 'Integer'             | 'this.f(s)'
-        'default ArrayList<Integer> f(List<String> l) { return new ArrayList<>(); }' | 'List<List<String>>' | 'List<List<Integer>>' | 's.stream().map(list -> (List<Integer>) this.f(list)).collect(Collectors.toList())'
+        'default ArrayList<Integer> f(List<String> l) { return new ArrayList<>(); }' | 'List<List<String>>' | 'List<List<Integer>>' | 's.stream().map(list -> (List<Integer>) this.f(list)).<List<List<Integer>>>collect(ArrayList::new, List::add, List::addAll)'
     }
 
     private static Compilation compile(final String... members) {

@@ -24,11 +24,6 @@ public final class ListContainer extends CollectionContainer {
     }
 
     @Override
-    protected String collector() {
-        return "toList";
-    }
-
-    @Override
     protected String singleton() {
         return "singletonList";
     }

@@ -72,7 +72,7 @@ class SelectionByCostSpec extends Specification {
 
         expect:
         compilation.errors().empty
-        generated(compilation).contains('.map(uUID -> List.of(')
+        generated(compilation).contains('.map(uUID -> (List<String>) new ArrayList<>(Collections.singletonList(')
     }
 
     def 'a method without a plan reports only the missing plan'() {

@@ -151,7 +151,7 @@ the mapper does not compile:
 [source,java]
 ----
 List<View> all(List<Item> items); // calls one(item) for each item
-List<View> one(Item item);        // calls all(List.of(item))
+List<View> one(Item item);        // calls all with a list of this one item
 ----
 
 To correct this, add a method that converts the element, for example `View map(Item item)`.

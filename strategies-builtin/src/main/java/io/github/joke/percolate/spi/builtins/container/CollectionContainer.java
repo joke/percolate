@@ -6,24 +6,22 @@ import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Collections;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import javax.lang.model.element.TypeElement;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.builtins.container.StreamContainer.STREAM;
 
 // What List and Set share: they differ only by their names.
 abstract class CollectionContainer implements Sequence {
 
-    // The interface of the collection, which also has the factory of.
+    private final Wildcards wildcards = new Wildcards();
+
+    // The interface of the collection.
     @OverrideOnly
     protected abstract Class<?> collectionType();
 
-    // The name of the factory of Collectors.
-    @OverrideOnly
-    protected abstract String collector();
-
-    // The name of the factory of Collections for one element that can be null.
+    // The name of the factory of Collections for one element. It takes null, and an array as one element.
     @OverrideOnly
     protected abstract String singleton();
 
@@ -46,26 +44,36 @@ abstract class CollectionContainer implements Sequence {
         return CodeBlock.of("$L$Z.stream()", sequence);
     }
 
+    // The type argument is necessary: without it, javac finds the class of the result in some places, such as a list in
+    // an Optional. Not toList of the collectors, which does not promise that the result can be changed, and not toSet,
+    // which also loses the order of the source.
     @Override
     public Optional<CodeBlock> close(
             final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L$Z.collect($T.$N())", elements, Collectors.class, collector()))
-                .filter(code -> STREAM.equals(intermediate));
+        return Optional.of(intermediate).filter(STREAM::equals).map(name -> collect(elements, target, ctx));
     }
 
-    // of rejects null, and takes an array as a list of elements.
+    @VisibleForTesting
+    CodeBlock collect(final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+        return CodeBlock.of(
+                "$L$Z.<$T<$T>>collect($T::new, $T::add, $T::addAll)",
+                elements,
+                collectionType(),
+                wildcards.targetContent(target.argument(0), ctx).getType(),
+                copyType(),
+                collectionType(),
+                collectionType());
+    }
+
+    // A list and a set of one element refuse each change, so the value goes into a new collection. Their factories take
+    // null, and an array as one element.
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        if (element.isNullable()) {
-            return CodeBlock.of("$T.$N($L)", Collections.class, singleton(), value);
-        }
-        return ctx.isArray(element.getType())
-                ? CodeBlock.of("$T.<$T>of($L)", collectionType(), element.getType(), value)
-                : CodeBlock.of("$T.of($L)", collectionType(), value);
+    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
+        return CodeBlock.of("new $T<>($T.$N($L))", copyType(), Collections.class, singleton(), value);
     }
 
     @Override
-    public Optional<CodeBlock> copy(final CodeBlock sequence) {
+    public Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
         return Optional.of(CodeBlock.of("new $T<>($L)", copyType(), sequence));
     }
 }

@@ -88,18 +88,18 @@ class ElementNullnessSpec extends Specification {
 
         where:
         source                               | target                         | members  | code
-        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [CONV]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())'
-        'List<@Nullable String>'             | 'List<Integer>'                | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
-        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> this.conv(string)).collect(Collectors.toList())'
-        'List<@Nullable Person>'             | 'List<@Nullable View>'         | [VIEW]   | 's.stream().map(person -> Optional.ofNullable(person).map(person_ -> this.view(person_)).orElse(null)).collect(Collectors.toList())'
-        'List<String>'                       | 'List<@Nullable String>'       | []       | 's.stream().collect(Collectors.toList())'
-        'List<String>'                       | 'Set<@Nullable String>'        | []       | 's.stream().collect(Collectors.toSet())'
+        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [CONV]   | 's.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<@Nullable String>'             | 'List<Integer>'                | [SAFE]   | 's.stream().map(string -> this.conv(string)).<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<@Nullable String>'             | 'List<@Nullable Integer>'      | [SAFE]   | 's.stream().map(string -> this.conv(string)).<List<Integer>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<@Nullable Person>'             | 'List<@Nullable View>'         | [VIEW]   | 's.stream().map(person -> Optional.ofNullable(person).map(person_ -> this.view(person_)).orElse(null)).<List<Types.View>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<String>'                       | 'List<@Nullable String>'       | []       | 's.stream().<List<String>>collect(ArrayList::new, List::add, List::addAll)'
+        'List<String>'                       | 'Set<@Nullable String>'        | []       | 's.stream().<Set<String>>collect(LinkedHashSet::new, Set::add, Set::addAll)'
         'String[]'                           | '@Nullable String[]'           | []       | 'Arrays.stream(s).toArray(String[]::new)'
-        'List<List<String>>'                 | 'List<List<@Nullable String>>' | []       | 's.stream().map(list -> list.stream().collect(Collectors.toList())).collect(Collectors.toList())'
+        'List<List<String>>'                 | 'List<List<@Nullable String>>' | []       | 's.stream().map(list -> list.stream().<List<String>>collect(ArrayList::new, List::add, List::addAll)).<List<List<String>>>collect(ArrayList::new, List::add, List::addAll)'
         'List<@Nullable String>'             | 'List<@Nullable String>'       | []       | 'new ArrayList<>(s)'
         'List<String>'                       | 'List<? extends @Nullable String>' | []   | 'new ArrayList<>(s)'
         'java.util.Map<String, @Nullable A>' | 'java.util.Map<String, A>'     | ['default java.util.Map<String, A> present(java.util.Map<String, @Nullable A> m) { return new java.util.HashMap<>(); }'] | 'this.present(s)'
-        'List<List<@Nullable String>>'       | 'List<List<@Nullable Integer>>' | [CONV]  | 's.stream().map(list -> list.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).collect(Collectors.toList())).collect(Collectors.toList())'
+        'List<List<@Nullable String>>'       | 'List<List<@Nullable Integer>>' | [CONV]  | 's.stream().map(list -> list.stream().map(string -> Optional.ofNullable(string).map(string_ -> this.conv(string_)).orElse(null)).<List<Integer>>collect(ArrayList::new, List::add, List::addAll)).<List<List<Integer>>>collect(ArrayList::new, List::add, List::addAll)'
         'Optional<@Nullable String>'         | 'Optional<Integer>'            | [SAFE]   | 's.map(string -> this.conv(string))'
     }
 
@@ -133,10 +133,10 @@ class ElementNullnessSpec extends Specification {
 
         where:
         mark          | options            | source             | target                             | code
-        ''            | [DEFAULT_NULLABLE] | 'String'           | 'List<String>'                     | 'Optional.ofNullable(s).map(string -> Collections.singletonList(string)).orElse(null)'
-        ''            | [DEFAULT_NULLABLE] | 'String'           | 'Set<String>'                      | 'Optional.ofNullable(s).map(string -> Collections.singleton(string)).orElse(null)'
-        '@NullMarked' | []                 | '@Nullable String' | '@Nullable List<@Nullable String>' | 'Optional.ofNullable(s).map(string -> Collections.singletonList(string)).orElse(null)'
-        '@NullMarked' | []                 | 'String'           | 'List<@Nullable String>'           | 'Collections.singletonList(s)'
+        ''            | [DEFAULT_NULLABLE] | 'String'           | 'List<String>'                     | 'Optional.ofNullable(s).map(string -> (List<String>) new ArrayList<>(Collections.singletonList(string))).orElse(null)'
+        ''            | [DEFAULT_NULLABLE] | 'String'           | 'Set<String>'                      | 'Optional.ofNullable(s).map(string -> (Set<String>) new LinkedHashSet<>(Collections.singleton(string))).orElse(null)'
+        '@NullMarked' | []                 | '@Nullable String' | '@Nullable List<@Nullable String>' | 'Optional.ofNullable(s).map(string -> (List<String>) new ArrayList<>(Collections.singletonList(string))).orElse(null)'
+        '@NullMarked' | []                 | 'String'           | 'List<@Nullable String>'           | 'new ArrayList<>(Collections.singletonList(s))'
     }
 
     // A list is mapped element by element, so a method that only handles a null list is not a step before it.

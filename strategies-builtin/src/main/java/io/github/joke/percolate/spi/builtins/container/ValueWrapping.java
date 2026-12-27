@@ -35,7 +35,11 @@ public final class ValueWrapping implements ExpansionStrategy {
                 ? target.element()
                 : target.element().withNullness(NON_NULL);
         return Rule.of(
-                WRAP, "wrap", STEP, inputs -> sequence.wrap(inputs.single(), element, ctx), Premise.from(element));
+                WRAP,
+                "wrap",
+                STEP,
+                inputs -> sequence.wrap(inputs.single(), target.getType(), ctx),
+                Premise.from(element));
     }
 
     @VisibleForTesting

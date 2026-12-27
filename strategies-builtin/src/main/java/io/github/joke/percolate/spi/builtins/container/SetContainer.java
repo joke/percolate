@@ -24,11 +24,6 @@ public final class SetContainer extends CollectionContainer {
     }
 
     @Override
-    protected String collector() {
-        return "toSet";
-    }
-
-    @Override
     protected String singleton() {
         return "singleton";
     }
