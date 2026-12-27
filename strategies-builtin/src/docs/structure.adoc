@@ -6,8 +6,9 @@ and takes the first one that applies. If that case has no solution, the mapper d
 a later case, so a new helper method cannot change a mapping into one with a different meaning.
 
 The same type and an exact pair include the nullness at each depth. A _container_ is a _sequence_ (`List`, `Set`,
-an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A `Collection` or a `Map` is only copied. A value can be _absent_ if it is
-`@Nullable` or has a presence type.
+an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A _map_ is a `Map` or a subtype of it. It has two
+contents, a key and a value. A `Collection` is only copied. A value can be _absent_ if it is `@Nullable` or has a presence
+type.
 
 [cols="1,3,3"]
 |===
@@ -19,7 +20,7 @@ an array, `Stream`, `Flux`) or a _presence_ type (`Optional`, `Mono`). A `Collec
 | 3 | the source can be absent | the present value is mapped. An absent value gives `null`, an empty presence or the `defaultValue`, else the mapper does not compile
 | 4 | the target is a supertype of the source | the value is used
 | 5 | a method accepts the source and gives the target, as in Java | the most specific one is called
-| 6 | both are sequences | each element is mapped with the same cases
+| 6 | both are sequences, or both are maps | each element, or each key and each value, is mapped with the same cases. See xref:collections.adoc#_maps[Maps]
 | 7 | the target is a container | the value is converted and wrapped
 | 8 | the source is a sequence | the mapper does not compile
 | 9 | both are plain values | the cheapest chain of conversions is used

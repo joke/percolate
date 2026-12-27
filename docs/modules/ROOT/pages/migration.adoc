@@ -256,12 +256,13 @@ it, and the target could contain a `null` that it does not permit. These mapping
 | a `null` list threw an exception
 | `flat`
 
-| A `Map<K, V>` with a different nullness of the keys or values, also from non-null to `@Nullable`
+| A `Map<K, @Nullable V>` for a `Map<K, V>`, and the same for the keys
 | the target got the map of the source
 | `known`
 |===
 
-`List<T>` for a `List<@Nullable T>` is not an error: percolate maps each element. For a conversion of the elements, a
+`List<T>` for a `List<@Nullable T>` is not an error: percolate maps each element. It maps each entry of a `Map<K, V>`
+for a `Map<K, @Nullable V>` in the same way. For a conversion of the elements, a
 `null` element stays `null` if the target permits it, and percolate does not call the conversion. Before 2.0.0, the
 conversion got the `null`.
 
@@ -298,6 +299,9 @@ equal, and a later change of one of them also changed the other one. The element
 | a clone, or a new array if the source is an array of a subtype
 |===
 
+A `Map` whose keys or values need a conversion is mapped entry by entry (see
+xref:collections.adoc#_maps[Maps]).
+
 A target of a different class, such as `ArrayList` or `SortedSet`, and an `Optional`, a `Stream`, a `Mono` and a `Flux`
 still get the object of the source. A result of a conversion method is not copied.
 
@@ -307,6 +311,21 @@ An unmodifiable list, a sorted set or a set without a defined order of the sourc
 table, so the target can now be changed. Percolate calls no method for equal types, so a method cannot keep the object
 of the source.
 ====
+
+=== A `Map` is mapped entry by entry
+
+Before 2.0.0, percolate did not convert the keys or values of a `Map`. A mapper could still get from one `Map` type to
+another through a chain of two or more of its methods, such as a method from `Map<String, A>` to `Map<String, B>` and a
+method from `Map<String, B>` to `Map<String, C>`. Percolate now maps such a pair entry by entry and does not call the
+chain (see xref:collections.adoc#_maps[Maps]). If no conversion from `A` to `C` exists, the mapper does not compile. To
+keep the chain, write one method from `Map<String, A>` to `Map<String, C>` that calls both:
+
+[source,java]
+----
+default Map<String, C> convert(Map<String, A> source) {
+    return second(first(source));
+}
+----
 
 === A method that accepts `null`
 

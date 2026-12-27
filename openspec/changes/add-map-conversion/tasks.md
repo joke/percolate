@@ -35,9 +35,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Documentation
 
-- [ ] 5.1 Add the conversion of a map to the page for collections with a compiled example and its generated output. Add the table of the created classes. Say what occurs for equal keys, for a comparator and for a map that refuses `null`, show the method for a merge, and correct the table of the containers. Verify that the example specs and the Antora build pass.
-- [ ] 5.2 Correct the other pages: the cases and the first paragraph of `structure.adoc`, the elements in `defaults-and-nullness.adoc`, the row for `Map` on the migration page, and the comment in `SurveyMapper`. Add the chain of two methods to the migration page. Verify with a search for `Map` that no page says that percolate only copies or never converts it.
-- [ ] 5.3 Add the feature to the `README.md` if it lists the containers. Verify by reading the list.
+- [x] 5.1 Add the conversion of a map to the page for collections with a compiled example and its generated output. Add the table of the created classes. Say what occurs for equal keys, for a comparator and for a map that refuses `null`, show the method for a merge, and correct the table of the containers. Verify that the example specs and the Antora build pass.
+- [x] 5.2 Correct the other pages: the cases and the first paragraph of `structure.adoc`, the elements in `defaults-and-nullness.adoc`, the row for `Map` on the migration page, and the comment in `SurveyMapper`. Add the chain of two methods to the migration page. Verify with a search for `Map` that no page says that percolate only copies or never converts it.
+- [x] 5.3 Add the feature to the `README.md` if it lists the containers. Verify by reading the list.
 
 ## 6. Full verification
 

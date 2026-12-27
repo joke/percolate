@@ -25,7 +25,7 @@ public interface SurveyMapper {
         return comments.stream().filter(Objects::nonNull).collect(Collectors.toList());
     }
 
-    // Map<String, @Nullable String> to Map<String, String>: percolate converts no Map.
+    // Map<String, @Nullable String> to Map<String, String>: the author decides what a null room becomes.
     default java.util.Map<String, String> known(java.util.Map<String, @Nullable String> rooms) {
         return rooms.entrySet().stream()
                 .collect(Collectors.toMap(
