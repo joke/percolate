@@ -32,7 +32,7 @@ If a class has no builder and no constructor without parameters, and has more th
 
 ### Requirement: Each property of a target has a supply
 
-Each property of the form of a target class that is no extra SHALL have a binding, SHALL get one from a mapping of equal names (see `equal-name-mapping`), or SHALL be named in `@Unset`. A property without any of them SHALL be an error, for each form of construction.
+Each property of the form of a target class that is no extra SHALL have a binding, SHALL get one from a mapping of equal names (see `equal-name-mapping`), or SHALL be named in `@Ignore(target = …)`. A property without any of them SHALL be reported with the level of the target (see `unmapped-properties`), which is an error by default, for each form of construction. If this is no error, the default of the class SHALL stay.
 
 #### Scenario: A forgotten property of a bean
 - **WHEN** a bean has `setName` and `setVersion`, and the method declares only `name`
@@ -80,16 +80,16 @@ If a supertype of a type does not exist yet, percolate SHALL NOT generate a mapp
 
 ### Requirement: An author can leave out a property
 
-`@Unset` SHALL name one or more optional properties of the target. The generated code SHALL NOT set them, so the default of the class stays. A name that does not exist, that has a binding, or that is a parameter of the constructor SHALL be an error.
+`@Ignore` SHALL name with its member `target` one or more optional properties of the target. The generated code SHALL NOT set them, so the default of the class stays. A name that does not exist, that has a binding, or that is a parameter of the constructor SHALL be an error.
 
 #### Scenario: A property with a default in the builder
-- **WHEN** a method declares `@Unset("version")`, and the builder has a default for `version`
+- **WHEN** a method declares `@Ignore(target = "version")`, and the builder has a default for `version`
 - **THEN** the result has the default of the builder
 
 #### Scenario: A parameter of a constructor
-- **WHEN** a method declares `@Unset("id")`, and `id` is a parameter of the constructor
+- **WHEN** a method declares `@Ignore(target = "id")`, and `id` is a parameter of the constructor
 - **THEN** the compilation fails
 
 #### Scenario: A nested target
-- **WHEN** a method binds `address.zip` and declares `@Unset("address.city")`
+- **WHEN** a method binds `address.zip` and declares `@Ignore(target = "address.city")`
 - **THEN** the generated code builds the address without the city
