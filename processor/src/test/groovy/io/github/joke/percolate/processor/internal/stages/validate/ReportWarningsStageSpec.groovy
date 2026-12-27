@@ -2,6 +2,10 @@ package io.github.joke.percolate.processor.internal.stages.validate
 
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.graph.Binding
+import io.github.joke.percolate.processor.internal.graph.MethodInputs
+import io.github.joke.percolate.processor.model.MethodTree
+import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.spi.Place
@@ -19,17 +23,17 @@ import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
 
 /**
- * The warnings of the rules that the plans use.
+ * All warnings of a mapper: of the check of the names, and of the rules that the plans use.
  */
 @Tag('unit')
-class ReportRuleWarningsStageSpec extends Specification {
+class ReportWarningsStageSpec extends Specification {
 
     MapperContext context = Mock()
     SpotSubjects subjects = Mock()
     io.github.joke.percolate.spi.Subject position = Mock()
 
     @Subject
-    ReportRuleWarningsStage stage = new ReportRuleWarningsStage(new PlanWalk(), subjects)
+    ReportWarningsStage stage = new ReportWarningsStage(new PlanWalk(), subjects)
 
     def mapping = method('map', null)
 
@@ -46,6 +50,7 @@ class ReportRuleWarningsStageSpec extends Specification {
 
         then:
         1 * context.hasErrors() >> false
+        1 * context.trees >> []
         1 * context.plans >> [plan(mapping, root)]
         1 * subjects.of(context, { it.root.is(root) }, Spot.root('map()')) >> position
         1 * context.report(Diagnostic.warning(position, 'the return value in map() is odd'))
@@ -63,6 +68,7 @@ class ReportRuleWarningsStageSpec extends Specification {
 
         then:
         1 * context.hasErrors() >> false
+        1 * context.trees >> []
         1 * context.plans >> [plan(mapping, root)]
         0 * _
     }
@@ -100,6 +106,22 @@ class ReportRuleWarningsStageSpec extends Specification {
         'odd in map()' | 'odd in map()'
     }
 
+    def 'the warnings of the check of the names are reported as they are'() {
+        def warning = Diagnostic.warning(position, 'map(): nothing reads it')
+        def tree = new MethodTree(new ResolvedMethod(mapping, type('T').type, [], []), Binding.NONE,
+                new MethodInputs([]), [warning])
+
+        when:
+        stage.run(context)
+
+        then:
+        1 * context.hasErrors() >> false
+        1 * context.trees >> [tree]
+        1 * context.plans >> []
+        1 * context.report(warning)
+        0 * _
+    }
+
     def 'a mapper with an error is not generated and has no warnings'() {
         when:
         stage.run(context)
@@ -115,6 +137,7 @@ class ReportRuleWarningsStageSpec extends Specification {
 
         then:
         1 * context.hasErrors() >> false
+        1 * context.trees >> []
         1 * context.plans >> [plan(mapping, node())]
         0 * _
     }

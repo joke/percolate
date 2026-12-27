@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
@@ -42,7 +43,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     TargetCheck.Scope scope() {
-        new TargetCheck.Scope(ctx, [:], method, errors, false, inputs())
+        new TargetCheck.Scope(ctx, [:], method, errors, false, inputs(), UnmappedLevel.ERROR, [])
     }
 
     def 'a property with one type takes it, without a look at the source'() {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.Read
@@ -39,7 +40,7 @@ class EqualNamesSpec extends Specification {
 
     TargetCheck.Scope scope(final Map values = [:]) {
         new TargetCheck.Scope(ctx, values.subjects == null ? [:] : values.subjects, method, errors,
-                values.rejected ?: false, values.inputs ?: inputs(input('person', type('Person'))))
+                values.rejected ?: false, values.inputs ?: inputs(input('person', type('Person'))), UnmappedLevel.ERROR, [])
     }
 
     EqualNames.Source source(final String path, final Subject subject = first) {

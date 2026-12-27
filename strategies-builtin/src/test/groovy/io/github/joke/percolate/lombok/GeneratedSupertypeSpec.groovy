@@ -41,10 +41,27 @@ class GeneratedSupertypeSpec extends Specification {
         'last'  | ['name']           | [MISSING]
     }
 
+    def 'a warning of a mapper that waits for a later round is reported one time, with percolate #order'() {
+        when:
+        def compilation = compile(order, ['name'], '@io.github.joke.percolate.Unmapped(' +
+                'target = io.github.joke.percolate.Unmapped.Level.WARN)')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        compilation.warnings()*.getMessage(null) == ['map(test.Source): nothing sets \'note\' of Target. Add ' +
+                '@Map(target = "note", ...), or keep the default of the class with @Ignore(target = "note")']
+
+        where:
+        order << ['first', 'last']
+    }
+
     private static final String MISSING = 'map(test.Source): nothing sets \'note\' of Target. Add @Map(target = "note", ' +
             '...), or keep the default of the class with @Ignore(target = "note")'
 
-    private static Compilation compile(final String order, final List<String> targets) {
+    private static Compilation compile(final String order, final List<String> targets, final String level = '') {
         def percolate = new PercolateProcessor()
         def generator = new BaseGenerator()
         def processors = order == 'first' ? [percolate, generator] : [generator, percolate]
@@ -61,6 +78,7 @@ class GeneratedSupertypeSpec extends Specification {
                         '@io.github.joke.percolate.Mapper',
                         'public interface TheMapper {',
                         *maps,
+                        level,
                         '    Target map(Source source);',
                         '}'))
     }
