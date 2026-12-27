@@ -76,7 +76,7 @@ If the element of a source is `NULLABLE`, the rules for a single value SHALL app
 
 ### Requirement: A source container never becomes a target
 
-If a source and a target have the same content, and the target is a `List`, `Set`, `Collection`, `Map` or an array, the generated code SHALL make a new container, also if the target is only a supertype of the container and SHALL keep the order of the source. It SHALL NOT assign the source. The elements SHALL be passed on.
+If a source and a target have the same content, and the target is a `List`, `Set`, `Collection`, `Map` or an array, the generated code SHALL make a new container, also if the target is only a supertype of the container and SHALL keep the order of the source. It SHALL NOT assign the source, unless the source and the target are both marked as unmodifiable (see `collection-modifiability`). The elements SHALL be passed on.
 
 #### Scenario: Each kind of container
 - **WHEN** the source and the target have the same type `List<A>`, `Set<A>`, `Collection<A>`, `Map<K, V>` or `A[]`
@@ -106,13 +106,17 @@ If a source and a target have the same content, and the target is a `List`, `Set
 - **WHEN** a mapper declares `Object m(List<String> s)`
 - **THEN** the target is a copy of the list
 
+#### Scenario: Both are unmodifiable
+- **WHEN** a mapper declares `@Unmodifiable List<String> m(@Unmodifiable List<String> s)`
+- **THEN** the generated code is `return s;`
+
 ### Requirement: A container with a different element nullness is mapped by element
 
 If a container of non-null elements feeds a container of nullable elements, the generated code SHALL make a new container. It SHALL NOT contain a mapping that returns its own parameter.
 
 #### Scenario: A list
 - **WHEN** a mapper declares `List<@Nullable String> m(List<String> s)`
-- **THEN** the generated code is `s.stream().collect(Collectors.toList())`
+- **THEN** the generated code collects the elements of `s` into a new `ArrayList` and calls no conversion
 
 #### Scenario: The result of a method
 - **WHEN** `List<String> names(Person p)` is the only route to a `List<@Nullable String>`
