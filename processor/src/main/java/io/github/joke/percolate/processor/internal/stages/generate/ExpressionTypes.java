@@ -45,10 +45,9 @@ class ExpressionTypes {
     }
 
     // A copy of a container, and a List or a Set with one value, are made with the diamond. Without a target type, its
-    // type is the class of the result, for
-    // example ArrayList for a List, and a container of such values is no container of the declared type. An array is
-    // copied as its own type. A step that maps a value to a copy of itself and gives it back gives the type of that
-    // copy, too.
+    // type is the class of the result, for example ArrayList for a List, and a container of such values is no container
+    // of the declared type. An array is copied as its own type. A step that maps a value to a copy of itself and gives
+    // it back gives the type of that copy, too.
     @VisibleForTesting
     boolean isCopy(final Expr value, final TypeMirror declared) {
         return value.getStep()
@@ -58,8 +57,7 @@ class ExpressionTypes {
     }
 
     // A collection that is wrapped for a target that is marked as unmodifiable has the declared type: the code names
-    // its
-    // type arguments, and a cast around it is a warning.
+    // its type arguments, and a cast around it is a warning.
     @VisibleForTesting
     boolean isWrapped(final Expr value, final Step step) {
         return CREATING.contains(step.getRule().getKind())

@@ -5,7 +5,6 @@ import java.util.List;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Rule.Kind.USE;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -13,10 +12,10 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 class Offers {
 
     // Cases 1 and 4 use or copy the value. Parts whose marks for modifiability do not agree are mapped instead, if a
-    // strategy maps them (design D3 of change add-unmodifiable-collections).
+    // strategy maps them with an offer of the kind mapping (design D3 of change add-unmodifiable-collections).
     @VisibleForTesting
-    List<Structure.Offer> keeping(final List<Structure.Offer> offers, final boolean hasPartToMap) {
-        final var mapped = hasPartToMap ? of(offers, EACH) : List.<Structure.Offer>of();
+    List<Structure.Offer> keeping(final List<Structure.Offer> offers, final boolean hasPartToMap, final Kind mapping) {
+        final var mapped = hasPartToMap ? of(offers, mapping) : List.<Structure.Offer>of();
         return mapped.isEmpty() ? of(offers, COPY, USE) : mapped;
     }
 

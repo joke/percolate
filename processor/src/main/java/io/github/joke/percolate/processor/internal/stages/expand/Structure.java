@@ -126,10 +126,11 @@ class Structure {
     }
 
     // No method is called for equal types. A value that can be absent and has no use or copy of its own is copied
-    // when it is present.
+    // when it is present. So is one with a part whose mark does not agree: its present value is mapped.
     @VisibleForTesting
     List<Offer> same(final TypeUse source, final TypeUse target, final List<Offer> all) {
-        final var same = offers.keeping(all, shapes.hasPartToMap(source, target));
+        final var mapping = shapes.canBeAbsent(source) ? PRESENT : EACH;
+        final var same = offers.keeping(all, shapes.hasPartToMap(source, target), mapping);
         return same.isEmpty() ? offers.of(all, PRESENT) : same;
     }
 
@@ -168,7 +169,7 @@ class Structure {
             return absent(source, goal.target(), all);
         }
         return shapes.isSupertype(source, goal.target())
-                ? offers.keeping(all, shapes.hasPartToMap(source, goal.target()))
+                ? offers.keeping(all, shapes.hasPartToMap(source, goal.target()), EACH)
                 : structured(goal, source, all, refuse);
     }
 

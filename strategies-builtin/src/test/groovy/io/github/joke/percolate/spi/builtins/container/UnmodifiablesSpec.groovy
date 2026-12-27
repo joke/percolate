@@ -86,6 +86,40 @@ class UnmodifiablesSpec extends Specification {
         code.toString() == 'java.util.Collections.<p.K, p.K>unmodifiableMap(m)'
     }
 
+    def 'a #wrapper with a #key key names its type arguments: #named'() {
+        TypeMirror keyType = Mock()
+        def target = TypeUse.nonNull(type, TypeUse.nonNull(keyType))
+
+        when:
+        def code = unmodifiables.wrapperArguments(wrapper, target, ctx)
+
+        then:
+        (sorted ? 1 : 0) * ctx.kind(keyType) >> key
+        (named ? 1 : 0) * ctx.kind(keyType) >> key
+        (named ? 1 : 0) * keyType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'K')
+        0 * _
+
+        expect:
+        code.toString() == (named ? '<p.K>' : '')
+
+        where:
+        wrapper                    | key               | sorted | named
+        'unmodifiableSortedMap'    | TypeKind.DECLARED | true   | true
+        'unmodifiableSortedMap'    | TypeKind.WILDCARD | true   | false
+        'unmodifiableNavigableMap' | TypeKind.WILDCARD | true   | false
+    }
+
+    def 'a raw sorted map has no type arguments'() {
+        when:
+        def code = unmodifiables.wrapperArguments('unmodifiableSortedMap', TypeUse.nonNull(type), ctx)
+
+        then:
+        0 * _
+
+        expect:
+        code.toString() == ''
+    }
+
     def 'a raw target has no type arguments'() {
         when:
         def code = unmodifiables.typeArguments(TypeUse.nonNull(type), ctx)

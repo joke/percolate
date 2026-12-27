@@ -36,15 +36,14 @@ public final class ContainerCopy implements ExpansionStrategy {
         final var target = goal.target().withNullness(NON_NULL);
         return goal
                 .source()
-                .filter(source -> !source.isNullable() && !isPassedOn(source, target))
+                .filter(source -> !source.isNullable() && !isPassedOn(source, target, ctx))
                 .filter(source -> isCopyable(source, target, ctx))
                 .stream()
-                .flatMap(source ->
-                        copyCode(target.getType(), target, ctx)
-                                .or(() -> copyCode(source.getType(), target, ctx))
-                                .stream()
-                                .map(copy -> Rule.of(
-                                        COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
+                .flatMap(source -> copyCode(target.getType(), source, target, ctx)
+                        .or(() -> copyCode(source.getType(), source, target, ctx))
+                        .stream()
+                        .map(copy ->
+                                Rule.of(COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
     }
 
     @VisibleForTesting

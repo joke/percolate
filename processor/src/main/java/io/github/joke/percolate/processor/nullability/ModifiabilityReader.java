@@ -16,11 +16,9 @@ import static io.github.joke.percolate.spi.Modifiability.VIEW;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // The one reader of the marks for modifiability (design D6 of change add-unmodifiable-collections). Only the simple
-// name
-// of an annotation counts, from each package. The places are those of the nullness, in the same order, and the first
-// one
-// with an answer decides. A mark of a class or a package does not count. Contradictory annotations at one place give no
-// answer at this place.
+// name of an annotation counts, from each package. The places are those of the nullness, in the same order, and the
+// first one with an answer decides. A mark of a class or a package does not count. Contradictory annotations at one
+// place give no answer at this place.
 final class ModifiabilityReader {
 
     private static final Map<String, Modifiability> NAMES = Map.of(

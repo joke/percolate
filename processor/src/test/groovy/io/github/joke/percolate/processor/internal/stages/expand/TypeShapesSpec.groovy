@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Presence
@@ -120,24 +121,15 @@ class TypeShapesSpec extends Specification {
     }
 
     def 'a value has a part to map if #name'() {
-        TypeShapes spied = Spy(constructorArgs: [ctx])
-        def source = TypeUse.nonNull(type('List').type, type('A').withModifiability(mark))
-
-        when:
-        def result = spied.hasPartToMap(source, source)
-
-        then:
-        1 * spied.canBeAbsent(source) >> absent
-        1 * spied._
-        0 * _
+        def part = TypeUse.nonNull(FakeType.declared('Set', type('A').type)).withModifiability(mark)
+        def source = TypeUse.nonNull(type('List').type, part)
 
         expect:
-        result == expected
+        new TypeShapes(ctx).hasPartToMap(source, source) == expected
 
         where:
-        name                                 | mark                       | absent | expected
-        'a part is a view'                   | Modifiability.VIEW         | false  | true
-        'no part has a different mark'       | Modifiability.MODIFIABLE   | false  | false
-        'it can be absent, so no' | Modifiability.VIEW         | true   | false
+        name                           | mark                     | expected
+        'a part is a view'             | Modifiability.VIEW       | true
+        'no part has a different mark' | Modifiability.MODIFIABLE | false
     }
 }

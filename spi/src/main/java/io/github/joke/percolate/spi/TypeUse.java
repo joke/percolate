@@ -22,6 +22,10 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
+import static javax.lang.model.element.ElementKind.INTERFACE;
+import static javax.lang.model.type.TypeKind.ARRAY;
+import static javax.lang.model.type.TypeKind.DECLARED;
+import static javax.lang.model.type.TypeKind.WILDCARD;
 
 /**
  * The use of a type: the type of the compiler, its nullness, and the same value for each part of it. It is the only
@@ -96,12 +100,37 @@ public class TypeUse {
 
     /**
      * Whether no part needs a mapping of its own to get the mark of the same part of {@code target}, at each depth. The
-     * mark of the type itself does not count.
+     * mark of the type itself does not count. The part of a wildcard is its bound. The mark of an array, and of a class
+     * without type arguments, does not count, because no code can wrap such a value.
      */
     public boolean partsAgree(final TypeUse target) {
-        return range(0, min(arguments.size(), target.arguments.size()))
-                .allMatch(index -> argument(index).modifiability.agreesWith(target.argument(index).modifiability)
-                        && argument(index).partsAgree(target.argument(index)));
+        return range(0, min(arguments.size(), target.arguments.size())).allMatch(index -> argument(index)
+                .bound()
+                .agreesWith(target.argument(index).bound()));
+    }
+
+    // Whether this part needs no mapping of its own for the part target.
+    @VisibleForTesting
+    boolean agreesWith(final TypeUse target) {
+        return (!target.takesMark() || modifiability.agreesWith(target.modifiability)) && partsAgree(target);
+    }
+
+    // What the part of a wildcard holds: its bound.
+    @VisibleForTesting
+    TypeUse bound() {
+        return type.getKind() == WILDCARD && !arguments.isEmpty() ? argument(0) : this;
+    }
+
+    // Whether a value of this type can have a wrapper: not an array, and not a class without type arguments, such as
+    // a bean or a text. A container of another library can be a class with type arguments, so such a class counts.
+    @VisibleForTesting
+    boolean takesMark() {
+        if (type.getKind() != DECLARED) {
+            return type.getKind() != ARRAY;
+        }
+        final var declared = (DeclaredType) type;
+        return declared.asElement().getKind() == INTERFACE
+                || !declared.getTypeArguments().isEmpty();
     }
 
     /** The mark of the type and of each part, the parts of a type after the type itself. */

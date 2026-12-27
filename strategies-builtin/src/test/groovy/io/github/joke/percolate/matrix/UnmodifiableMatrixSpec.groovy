@@ -321,6 +321,142 @@ class UnmodifiableMatrixSpec extends Specification {
         'List<String> map(List<@Unmodifiable String> a);'            | 'List.of("a")'
     }
 
+    def 'a modifiable mark changes no code: #mark'() {
+        expect:
+        generated("${mark} List<C> map(List<A> a);") == generated('List<C> map(List<A> a);')
+
+        where:
+        mark << ['@Modifiable', '@Mutable']
+    }
+
+    def 'two unmodifiable sides of the same type are passed on as they are'() {
+        expect:
+        generated('@Unmodifiable List<String> map(@Unmodifiable List<String> s);').contains('return s;')
+    }
+
+    def 'a property that is set by a #kind gets a list that refuses a change'() {
+        def mapper = '@Mapper public interface TheMapper { @Map(target = "v", source = "a.v") T map(S a);' +
+                CONVERSION + ' default String check() { var result = map(new S());' +
+                ' try { result.v.add(null); return "accepted"; }' +
+                ' catch (UnsupportedOperationException e) { return "refused " + result.v; } } }'
+        def from = 'public class S { public List<A> getV() { return List.of(new A(1)); } }'
+
+        expect:
+        new MapperRunner(strict()).run([mapper, from, to, A, C, *MARKS], 'check', '') == 'refused [C1]'
+
+        where:
+        kind             | to
+        'setter'         | 'public class T { List<C> v; public List<C> getV() { return v; }' +
+                ' public void setV(@Unmodifiable List<C> v) { this.v = v; } }'
+        'builder method' | 'public class T { final List<C> v; private T(List<C> v) { this.v = v; }' +
+                ' public static B builder() { return new B(); }' +
+                ' public static final class B { private List<C> v;' +
+                ' public B v(@Unmodifiable List<C> v) { this.v = v; return this; }' +
+                ' public T build() { return new T(v); } } }'
+    }
+
+    def 'a nullable source gives a list that refuses a change, not only null'() {
+        expect:
+        run('@Unmodifiable @Nullable List<C> map(@Nullable List<A> a);',
+                'var result = map(List.of(new A(1))); try { result.add(null); return "accepted"; }' +
+                        ' catch (UnsupportedOperationException e) { return "refused " + result + " " + map(null); }') ==
+                'refused [C1] null'
+    }
+
+    def 'a method for equal lists is not called for a marked target'() {
+        expect:
+        run('@Unmodifiable List<A> map(List<A> a); default List<A> sorted(List<A> a) { return new ArrayList<>(); }',
+                'var result = map(List.of(new A(1))); try { result.add(null); return "accepted"; }' +
+                        ' catch (UnsupportedOperationException e) { return "refused " + result; }') == 'refused [A1]'
+    }
+
+    def 'a mark at a part that percolate cannot map has no effect: #source to #target'() {
+        expect:
+        run("${target} map(${source} a);",
+                'var inner = new ArrayList<>(List.of(new A(1)));' +
+                        ' return String.valueOf(map(List.of(inner)).iterator().next() == inner);') == 'true'
+
+        where:
+        source                | target
+        'List<List<A>>'       | 'Iterable<@Unmodifiable List<A>>'
+        'Collection<List<A>>' | 'Collection<@Unmodifiable List<A>>'
+        'List<List<A>>'       | 'List<? extends @Unmodifiable List<A>>'
+    }
+
+    def 'a part of a value that can be absent follows its mark: #source to #target'() {
+        expect:
+        run("${target} map(${source} a);",
+                'var inner = new ArrayList<>(List.of(new A(1))); var result = map(' + argument + ');' +
+                        " var part = ${part};" +
+                        ' try { part.add(null); return "accepted " + (part == inner); }' +
+                        ' catch (UnsupportedOperationException e) { return "refused " + (part == inner); }') == outcome
+
+        where:
+        source                              | target                                          | argument                      | part                    | outcome
+        'Optional<List<A>>'                 | 'Optional<@Unmodifiable List<A>>'               | 'Optional.of(inner)'          | 'result.get()'          | 'refused false'
+        'Optional<@Unmodifiable List<A>>'   | 'Optional<List<A>>'                             | 'Optional.of(inner)'          | 'result.get()'          | 'accepted false'
+        '@Nullable Optional<List<A>>'       | '@Nullable Optional<@Unmodifiable List<A>>'     | 'Optional.of(inner)'          | 'result.get()'          | 'refused false'
+        'List<Optional<List<A>>>'           | 'List<Optional<@Unmodifiable List<A>>>'         | 'List.of(Optional.of(inner))' | 'result.get(0).get()'   | 'refused false'
+        '@Nullable List<List<A>>'           | '@Nullable List<@Unmodifiable List<A>>'         | 'List.of(inner)'              | 'result.get(0)'         | 'refused false'
+        'List<@Nullable List<A>>'           | 'List<@Unmodifiable @Nullable List<A>>'         | 'List.of(inner)'              | 'result.get(0)'         | 'refused false'
+        'java.util.Map<String, List<A>>'    | 'java.util.Map<String, ? extends @Unmodifiable List<A>>' | 'java.util.Map.of("x", inner)' | '(List<A>) result.get("x")' | 'refused false'
+    }
+
+    def 'a mark at a part without a wrapper changes no code: #source to #target'() {
+        expect:
+        generated("${target} map(${source} a);") == generated("${unmarked(target)} map(${unmarked(source)} a);")
+
+        where:
+        source                         | target
+        'List<C>'                      | 'List<@Immutable C>'
+        'List<@Unmodifiable C>'        | 'List<C>'
+        'List<String>'                 | 'List<@Immutable String>'
+        'List<A[]>'                    | 'List<A @Unmodifiable []>'
+        'List<int[]>'                  | 'List<int @Unmodifiable []>'
+        'java.util.Map<String, C>'     | 'java.util.Map<String, @Immutable C>'
+        'java.util.SortedMap<String, C>' | 'java.util.SortedMap<String, @Immutable C>'
+    }
+
+    def 'two unmodifiable arrays give a copy'() {
+        expect:
+        run('int @Unmodifiable [] map(int @Unmodifiable [] a);',
+                'var source = new int[] {1}; return String.valueOf(map(source) == source);') == 'false'
+    }
+
+    def 'a mark at one side of a sorted map gives a copy: #source to #target'() {
+        expect:
+        run("${target} map(${source} a);",
+                'var source = new java.util.TreeMap<String, A>(Comparator.reverseOrder());' +
+                        ' source.put("a", new A(1)); source.put("b", new A(2)); var result = map(source);' +
+                        ' var same = (Object) result == source; source.clear();' +
+                        ' try { result.put("c", null); } catch (UnsupportedOperationException e) { return "refused " + same; }' +
+                        ' return "accepted " + same + " " + result;') == outcome
+
+        where:
+        source                                                  | target                                     | outcome
+        'java.util.@Unmodifiable SortedMap<String, A>'          | 'java.util.SortedMap<String, A>'           | 'accepted false {c=null, b=A2, a=A1}'
+        'java.util.@Unmodifiable NavigableMap<String, A>'       | 'java.util.NavigableMap<String, A>'        | 'accepted false {c=null, b=A2, a=A1}'
+        'java.util.@UnmodifiableView SortedMap<String, A>'      | 'java.util.SortedMap<String, A>'           | 'accepted false {c=null, b=A2, a=A1}'
+        'java.util.@Unmodifiable @Nullable SortedMap<String, A>' | 'java.util.@Nullable SortedMap<String, A>' | 'accepted false {c=null, b=A2, a=A1}'
+        'java.util.SortedMap<String, A>'                        | 'java.util.SortedMap<String, A>'           | 'accepted true {c=null}'
+    }
+
+    def 'a marked sorted map with a wildcard key compiles and keeps its order: #type, locals.var=#var'() {
+        def mapper = mapper("@Unmodifiable ${type} map(${type} a);".replace('@Unmodifiable java.util.', 'java.util.@Unmodifiable '),
+                'var source = new java.util.TreeMap<String, A>(Comparator.reverseOrder());' +
+                        ' source.put("a", new A(1)); source.put("b", new A(2)); var result = map(source);' +
+                        ' try { result.clear(); return "accepted"; }' +
+                        ' catch (UnsupportedOperationException e) { return "refused " + result; }')
+
+        expect:
+        new MapperRunner(strict("-Apercolate.locals.var=$var" as String)).run([mapper, A, C, *MARKS], 'check', '') ==
+                'refused {b=A2, a=A1}'
+
+        where:
+        [type, var] << [['java.util.SortedMap<? extends String, A>', 'java.util.NavigableMap<? extends String, ? extends A>'],
+                        [false, true]].combinations()
+    }
+
     private static String add(String target) {
         target.startsWith('Map<') ? 'result.put("added", null)' : 'result.add(null)'
     }
@@ -333,6 +469,18 @@ class UnmodifiableMatrixSpec extends Specification {
         run("${qualified(target)} map(${qualified(source)} a);",
                 "var result = map(${argument}); try { ${add}; return \"accepted\"; }" +
                         ' catch (UnsupportedOperationException e) { return "refused"; }')
+    }
+
+    private static String unmarked(String type) {
+        type.replaceAll('@(Unmodifiable|Immutable) ?', '')
+    }
+
+    private static String generated(String methods) {
+        def compilation = null
+        new MapperRunner({ sources -> compilation = strict().call(sources) })
+                .run([mapper(methods, 'return "";'), A, C, *MARKS], 'check', '')
+        assert compilation.errors().empty
+        compilation.generatedSourceFiles().first().getCharContent(false).toString()
     }
 
     private static String mapper(String methods, String body) {
