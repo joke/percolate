@@ -1,0 +1,152 @@
+= Unmapped properties
+:navtitle: Unmapped properties
+
+Percolate can report two things: a property of the target that nothing sets, and a property of the source that nothing
+reads. Each side has its own level. The level does not change the generated code.
+
+[cols="1,3"]
+|===
+| Level | Effect
+
+| `ERROR`
+| the compilation fails
+
+| `WARN`
+| the mapper is generated, and the compiler gives a warning
+
+| `IGNORE`
+| nothing
+|===
+
+The default is `ERROR` for the target and `IGNORE` for the source.
+
+== Setting the levels
+
+For each side on its own, the first of these places that states a level wins:
+
+. `@Unmapped` at the method
+. `@Unmapped` at the type with `@Mapper`
+. the compiler options `percolate.unmapped.target` and `percolate.unmapped.source`, each with the value `error`, `warn`
+  or `ignore`
+
+[source,java]
+----
+include::example$unmapped/AccountMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$unmapped/AccountMapper.java[tag=model]
+----
+
+percolate generates:
+
+[source,java]
+----
+include::example$unmapped/AccountMapperImpl.java[tag=map,indent=0]
+----
+
+Here the level of the source is `ERROR`, so each property of `user` must be read or left out with `@Ignore`. Remove the
+`@Ignore`, and the compiler says:
+
+[source,text]
+----
+nothing reads 'user.password' of User. Map it with @Map(target = "...", source = "user.password"), or leave it out with
+@Ignore(source = "user.password")
+----
+
+To set a level for one method only, for example for a source of a library that must not add a field without your
+decision, put the annotation at this method:
+
+[source,java]
+----
+@Unmapped(source = Unmapped.Level.ERROR)
+@Map(target = "login", source = "user.name")
+Account map(User user);
+----
+
+`@Unmapped` without a level is an error. Percolate does not read `@Unmapped` from a supertype of the mapper. An
+inherited method keeps its own `@Unmapped`.
+
+== Leaving out a property
+
+`@Ignore` names properties by their path: `target` for properties of the result, or `source` for parameters and their
+properties. A source path starts with the parameter, as in a `@Map`. The annotation is repeatable and takes lists, but
+one annotation cannot name both sides.
+
+[source,java]
+----
+@Ignore(source = {"user.password", "user.salt"})
+@Ignore(target = "version")
+----
+
+A wrong name is an error at each level, also `IGNORE`. Thus a property that is removed from a class does not stay in
+an `@Ignore` without a message. For a source, the error gives one of these reasons:
+
+* the name does not exist, or it does not start with a parameter;
+* a `@Map` or a `@MapAll` reads it;
+* the parameter has `@Ambient`;
+* it is a property of an object that is not checked, such as an object that a path only goes through;
+* nothing reads its parameter, so only the parameter itself can be left out;
+* it is no data of the class, such as a calculated value;
+* the method has no declaration that builds its target from parts.
+
+== The target
+
+`ERROR` is the rule that xref:target-construction.adoc[Building the target] describes: each property needs a supply.
+With `WARN` and `IGNORE`, a property without a supply keeps the default of its class, exactly as with `@Ignore`. A
+property that the class cannot be created without, such as a parameter of a constructor, is an error at each level.
+
+== The source
+
+=== Which objects are checked
+
+The check applies to a method that builds its target from parts. It checks:
+
+* each parameter without xref:ambient-parameters.adoc[`@Ambient`]. If nothing reads a parameter, the message names the
+  parameter and not its properties;
+* the object at the `source` of each xref:map-all-annotation.adoc[`@MapAll`].
+
+It does *not* check an object that a path only goes through. With `source = "order.customer.id"`, percolate asks for
+the properties of `order`, but not for those of `customer`. To check such an object too, declare it with `@MapAll`, for
+example `@MapAll(source = "order.customer")`.
+
+A method that converts its complete source, for example with one call of a method of yours, has no check. A method with
+only xref:subtype-mapping.adoc[branches for subtypes] has none either.
+
+=== When a property is read
+
+A property is read if a source path of the method, also one from a `@MapAll`, ends at it, goes through it, or ends at
+an object that contains it. Thus a method of yours that gets a complete object reads all its properties: percolate
+cannot see what the method does with it, and a new property of this object is not reported.
+
+=== Which names are properties
+
+Percolate asks for a name only if a path can read it and it is data: the class or a superclass has an instance field
+with this name that is not `transient`, or the name belongs to an abstract accessor, as in an interface, whose result
+is not the class itself. The case of the letters has no effect. A calculated value such as `getFullName()` is thus not
+asked for, but a path can read it.
+
+This rule has limits. In each of these cases percolate is silent about the property:
+
+* a field with a different name than its accessor, such as `mName`, or a field `isActive` with `isActive()`;
+* a Protobuf message, whose fields have names such as `name_`;
+* an accessor that a processor, such as Lombok, adds after percolate ran. Put this processor before percolate on the
+  processor path;
+* a class of the JDK, whose private fields the compiler does not always show.
+
+An abstract method such as `toBuilder()` of an AutoValue class is asked for if its result is not the class itself.
+Leave it out with `@Ignore`.
+
+=== The message
+
+Each checked object has one message with all its properties that nothing reads. It stands at the `@MapAll` that reads
+the object, or else at the method. A method with a wrong declaration, or with a property of the target that has no
+supply, is not checked until you correct it.
+
+With the level `WARN`, a build with `-Werror` fails, as for each other warning.
+
+== Where to next
+
+* xref:map-all-annotation.adoc[The `@MapAll` annotation]
+* xref:compile-time-switches.adoc[Compile-time switches]

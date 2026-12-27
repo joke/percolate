@@ -149,3 +149,14 @@ Alternative: permit the short form if the method has one parameter. Rejected: th
 ## Migration Plan
 
 A mapper of the release 1.3.2 needs no change for this. A mapper that already uses `@Unset` replaces `@Unset("x")` with `@Ignore(target = "x")`. An own `DirectiveReader` that calls `unset` calls `ignoreTarget`.
+
+## Corrections during the implementation
+
+- `DirectiveSink.ignoreSource` came with the rename, in task group 1, not in group 2. The reader of `@Ignore` needs both methods.
+- The interface of the type for a level is `LevelSink`. It has `unmapped` and also `reject`, because the reader of `@Unmapped` must refuse an annotation without a level at the mapper type. `DirectiveSink` extends `LevelSink`. The enums are `UnmappedSide` and `UnmappedLevel`.
+- One class, `IgnoredPath`, holds an ignored path of the two sides.
+- The check of the source is `SourceCheck`. The names of the data are in `SourceData`. A datum has one name: the property of the accessor, else the name of the method.
+- With the level `IGNORE` and no `@Ignore` for a source, the check reads no type. Thus the default levels cannot cause a new message.
+- A property of the target that is an error because nothing supplies it also suppresses the check of the source. The mapping for this property does not exist yet, so its source would look like a property that nothing reads.
+- A branch of `@MapSubtype` reads no property for this check. Only source paths count, as the spec says.
+- `StrategyOrderSpec` compiles all documentation mappers two times. Beside the other compile tests, it came near the global time limit of one minute and one time went over it. It has its own limit of five minutes now.

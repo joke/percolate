@@ -55,6 +55,8 @@ include::example$construction/ConstructionMapperImpl.java[tag=toProfile,indent=0
 A property of the form is a parameter of the constructor, a method of the builder or a setter. Each one needs a
 `@Map`, or `@Ignore` names it, or a xref:map-all-annotation.adoc[`@MapAll`] supplies it from the property with the same
 name. This is the same for each form. An error names all properties without a supply.
+xref:unmapped-properties.adoc[Unmapped properties] shows how to change this error to a warning, or to switch it off.
+A property that the class cannot be created without always needs a supply.
 
 `@Ignore` states that the default of the class stays:
 
@@ -83,7 +85,8 @@ field, such as `zip(...)` for a field `zipCode`.
 === Errors of `@Ignore`
 
 It is an error if a name does not exist, if a property has a `@Map` or a `@MapAll` too, or if the class cannot be created without
-it. A parameter of a constructor cannot be left out.
+it. A parameter of a constructor cannot be left out. These errors do not depend on the
+xref:unmapped-properties.adoc[level].
 
 A conversion method of your own creates its result itself, so percolate checks nothing there.
 

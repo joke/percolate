@@ -68,7 +68,7 @@ Contact map(Person person);
 
 The names must be equal, including their case: `userName` does not supply `username`, and the error proposes it.
 
-A property that no declaration supplies stays a compile error, and the error names it. A parameter is never a source
+A property that no declaration supplies stays a compile error at the default level, and the error names it. A parameter is never a source
 by its own name. If a parameter has the name of a missing property, the error proposes the `@Map` line, such as
 `@Map(target = "nickname", source = "nickname")`.
 
@@ -85,7 +85,7 @@ Each row is for a method with one `@MapAll`.
 | none
 
 | the source only
-| yes
+| yes, unless the level of the source is `ERROR`
 | nothing reads it
 
 | the source and the target
@@ -115,7 +115,8 @@ For a method with two `@MapAll`:
 A property with an equal name and a different meaning is also mapped without a question. This is what `@MapAll` asks
 for. If you do not want this, write `@Map` lines.
 
-Percolate does *not* report a property of the source that nothing reads.
+By default, percolate does not report a property of the source that nothing reads. Set the level of the source to
+`ERROR` or `WARN` to get a message, see xref:unmapped-properties.adoc[Unmapped properties].
 
 Percolate reads each class as it is when percolate runs. If a different annotation processor, such as Lombok, adds
 members to a class of the same compilation, put this processor before percolate on the processor path. Else a source

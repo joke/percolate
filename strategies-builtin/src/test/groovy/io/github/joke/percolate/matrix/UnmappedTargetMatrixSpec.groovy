@@ -56,6 +56,8 @@ class UnmappedTargetMatrixSpec extends Specification {
                 ['the method with an error', [], '', FAILS, REFUSED],
                 ['the method with a warning', [], '', WARNS, 'warning'],
                 ['the method without a message', [], '', IGNORES, 'silent'],
+                ['the mapper with an error', [], FAILS, '', REFUSED],
+                ['the option with an error', ['-Apercolate.unmapped.target=error'], '', '', REFUSED],
                 ['the mapper with a warning', [], WARNS, '', 'warning'],
                 ['the mapper without a message', [], IGNORES, '', 'silent'],
                 ['the option with a warning', ['-Apercolate.unmapped.target=warn'], '', '', 'warning'],

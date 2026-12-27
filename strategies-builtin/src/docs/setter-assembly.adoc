@@ -45,7 +45,8 @@ the names distinct.
 
 == Properties that keep their value
 
-A property without `@Map` is an error. `@Ignore` states that it keeps the initial value of the field:
+At the default xref:unmapped-properties.adoc[level], a property without `@Map` is an error. `@Ignore` states that it
+keeps the initial value of the field:
 
 [source,java]
 ----

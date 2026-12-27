@@ -34,12 +34,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Documentation
 
-- [ ] 5.1 Add the page for unmapped properties with a compiled example, and put it into the navigation. Verify that it names each limit of the spec, that it has the hint for an object that a path goes through, and that the example specs and the Antora build pass.
-- [ ] 5.2 Correct the pages for the construction of the target, for `@MapAll`, for builders and setters, for the compiler options, for extensions and for the migration, and the `README.md`. Verify with a search for `@Unset` and for "nothing reads" that no page contradicts the new one.
+- [x] 5.1 Add the page for unmapped properties with a compiled example, and put it into the navigation. Verify that it names each limit of the spec, that it has the hint for an object that a path goes through, and that the example specs and the Antora build pass.
+- [x] 5.2 Correct the pages for the construction of the target, for `@MapAll`, for builders and setters, for the compiler options, for extensions and for the migration, and the `README.md`. Verify with a search for `@Unset` and for "nothing reads" that no page contradicts the new one.
 
 ## 6. Full verification
 
-- [ ] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
 - [ ] 6.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up

@@ -176,16 +176,24 @@ An `@Ignore` for a source SHALL be an error if the name does not exist, if a sou
 
 ### Requirement: One message names all properties of an object
 
-Percolate SHALL give one message for each checked object of a source, with all its properties that nothing reads. The message SHALL propose a `@Map` and an `@Ignore` with the names. It SHALL stand at the `@MapAll` that reads the object, or else at the method. A warning SHALL be reported one time, and only if the mapper is generated. A rejected or wrong declaration of the method SHALL suppress the check of the source.
+Percolate SHALL give one message for each checked object of a source, with all its properties that nothing reads. The message SHALL propose a `@Map` and an `@Ignore` with the names. It SHALL stand at the `@MapAll` that reads the object, or else at the method. A warning SHALL be reported one time, and only if the mapper is generated.
 
 #### Scenario: Two properties
 - **WHEN** nothing reads `person.password` and `person.age`
 - **THEN** one message names both, and proposes `@Ignore(source = {"person.password", "person.age"})`
 
+#### Scenario: A mapper that is completed in a later round
+- **WHEN** a mapper waits for a class that a different annotation processor generates, and the level is `WARN`
+- **THEN** each warning is reported one time
+
+### Requirement: A missing path suppresses the check of the source
+
+A rejected or wrong declaration of the method, and also a property of the target that is an error because nothing supplies it, SHALL suppress the check of the source. A name in `@Ignore` that does not exist SHALL still be reported then.
+
 #### Scenario: A wrong declaration
 - **WHEN** a method has a `@Map` with a source that does not exist, and the level of the source is `ERROR`
 - **THEN** only the wrong source is reported for this method
 
-#### Scenario: A mapper that is completed in a later round
-- **WHEN** a mapper waits for a class that a different annotation processor generates, and the level is `WARN`
-- **THEN** each warning is reported one time
+#### Scenario: A property of the target without a supply
+- **WHEN** a mandatory property of the target has no supply, and the level of the source is `ERROR`
+- **THEN** only the property of the target is reported for this method
