@@ -1,5 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.model.IgnoredPath
+import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.UnmappedSide
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Visibility
@@ -119,8 +122,24 @@ class DirectiveSinkImplSpec extends Specification {
         'an input'       | { it.input([], DirectiveInput.scalar('k', '1', Subjects.none())) }               | true
         'a named method' | { it.using([], 'convert', Subjects.none()) }                                     | true
         'an ignored name' | { it.ignoreTarget(['a'], Subjects.none()) }                                             | true
+        'an ignored source' | { it.ignoreSource(['a'], Subjects.none()) }                                  | true
+        'a level'        | { it.unmapped(UnmappedSide.TARGET, UnmappedLevel.WARN) }                         | true
         'a branch'       | { it.branch(DirectiveInput.scalar('k', '1', Subjects.none())) }                  | true
         'a rejection'    | { it.reject(Subjects.none(), 'malformed') }                                      | true
+    }
+
+    def 'the first level of a side and each ignored source are kept'() {
+        when:
+        sink.unmapped(UnmappedSide.SOURCE, UnmappedLevel.WARN)
+        sink.unmapped(UnmappedSide.SOURCE, UnmappedLevel.ERROR)
+        sink.ignoreSource(['person', 'age'], Subjects.none())
+
+        then:
+        0 * _
+
+        expect:
+        sink.levels == [(UnmappedSide.SOURCE): UnmappedLevel.WARN]
+        sink.ignoredSources == [new IgnoredPath(['person', 'age'], Subjects.none())]
     }
 
     def 'a name for a parameter declares no mapping'() {

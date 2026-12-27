@@ -26,6 +26,8 @@ public class ProcessorOptions {
     public static final String HELPERS_VISIBILITY = "percolate.helpers.visibility";
     public static final String HELPERS_STATIC = "percolate.helpers.static";
     public static final String COMPONENT_MODEL = "percolate.component.model";
+    public static final String UNMAPPED_TARGET = "percolate.unmapped.target";
+    public static final String UNMAPPED_SOURCE = "percolate.unmapped.source";
 
     boolean debugGraphs;
     NullnessOptions nullness;

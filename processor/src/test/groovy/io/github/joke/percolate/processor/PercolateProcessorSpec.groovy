@@ -76,7 +76,9 @@ class PercolateProcessorSpec extends Specification {
                 'percolate.switch.style',
                 'percolate.helpers.visibility',
                 'percolate.helpers.static',
-                'percolate.component.model'
+                'percolate.component.model',
+                'percolate.unmapped.target',
+                'percolate.unmapped.source'
         ] as Set
     }
 

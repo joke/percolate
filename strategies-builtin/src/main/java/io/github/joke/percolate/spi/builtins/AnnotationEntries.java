@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
-import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -20,7 +20,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The one thin javax.lang.model helper shared by every built-in io.github.joke.percolate.spi.DirectiveReader
 // (design D4/D7 of change decouple-engine-from-strategy-semantics): finds every mirror of a mapping annotation
-// among a method's own annotations — classified by qualified name (every built-in mapping annotation is a top-
+// among the own annotations of a method or a type — classified by qualified name (every built-in mapping annotation is
+// a top-
 // level type, so this needs no Elements.getBinaryName compiler service) — unwrapping its @Repeatable container
 // generically, and reads only the written members of each match via AnnotationMirror.getElementValues() (never
 // AnnotationMirrors.getAnnotationValue, which fills in defaults). It decides nothing about presence beyond
@@ -29,12 +30,12 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @CoverageIgnore
 public class AnnotationEntries {
 
-    // Every mirror of annotationClass on method, its own repeatable container unwrapped.
+    // Every mirror of annotationClass on the method or type, its own repeatable container unwrapped.
     public static List<AnnotationMirror> entriesOf(
-            final Class<? extends Annotation> annotationClass, final ExecutableElement method) {
+            final Class<? extends Annotation> annotationClass, final Element element) {
         final var fqn = annotationClass.getCanonicalName();
         final var containerFqn = containerFqn(annotationClass);
-        return method.getAnnotationMirrors().stream()
+        return element.getAnnotationMirrors().stream()
                 .flatMap(mirror -> matching(mirror, fqn, containerFqn))
                 .collect(toUnmodifiableList());
     }

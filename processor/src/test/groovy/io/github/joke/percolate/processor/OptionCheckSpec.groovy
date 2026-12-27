@@ -75,6 +75,8 @@ class OptionCheckSpec extends Specification {
                 'percolate.nullness.default',
                 'percolate.nullness.unreadable',
                 'percolate.helpers.visibility',
+                'percolate.unmapped.target',
+                'percolate.unmapped.source',
         ] as Set
     }
 }

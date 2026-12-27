@@ -11,11 +11,11 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. The levels
 
-- [ ] 2.1 Add the type for the level to the SPI, `LevelSink`, `DirectiveReader.readMapper` and `DirectiveSink.ignoreSource` with their Javadoc (design D2). Verify that a reader without `readMapper` compiles.
-- [ ] 2.2 Add `@Unmapped` and its reader. Verify with unit specs for each member, for `INHERIT`, for an annotation without a level, for a type and for a method.
-- [ ] 2.3 Add the two options as a value of its own beside `ProcessorOptions`. Verify with unit specs for each value, the upper case, an empty value and an unknown value, and with a compile test that `javac` accepts both options without a warning.
-- [ ] 2.4 Put the levels together in `DiscoverMappingsStage`. Verify with unit specs for each scenario of "The most exact place sets the level", also for an inherited method and for a supertype with `@Unmapped`.
-- [ ] 2.5 Compare the levels and the ignored sources in `SharedSignatures`, and count them in `declaresMapping`. Verify with compile tests for two supertypes with different levels, and for a method with a body that has `@Unmapped` or `@Ignore`.
+- [x] 2.1 Add the type for the level to the SPI, `LevelSink`, `DirectiveReader.readMapper` and `DirectiveSink.ignoreSource` with their Javadoc (design D2). Verify that a reader without `readMapper` compiles.
+- [x] 2.2 Add `@Unmapped` and its reader. Verify with unit specs for each member, for `INHERIT`, for an annotation without a level, for a type and for a method.
+- [x] 2.3 Add the two options as a value of its own beside `ProcessorOptions`. Verify with unit specs for each value, the upper case, an empty value and an unknown value, and with a compile test that `javac` accepts both options without a warning.
+- [x] 2.4 Put the levels together in `DiscoverMappingsStage`. Verify with unit specs for each scenario of "The most exact place sets the level", also for an inherited method and for a supertype with `@Unmapped`.
+- [x] 2.5 Compare the levels and the ignored sources in `SharedSignatures`, and count them in `declaresMapping`. Verify with compile tests for two supertypes with different levels, and for a method with a body that has `@Unmapped` or `@Ignore`.
 
 ## 3. The check of the target
 

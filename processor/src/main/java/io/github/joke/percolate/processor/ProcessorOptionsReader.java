@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor;
 
+import io.github.joke.percolate.processor.model.UnmappedLevels;
 import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.UnmappedLevel;
 import jakarta.inject.Inject;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +24,9 @@ import static io.github.joke.percolate.processor.ProcessorOptions.NULLABLE_ANNOT
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_SOURCE;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_TARGET;
+import static io.github.joke.percolate.processor.model.UnmappedLevels.DEFAULTS;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static java.util.Arrays.stream;
@@ -112,6 +117,27 @@ public class ProcessorOptionsReader {
         final var wanted =
                 requireNonNullElse(options.get(COMPONENT_MODEL), "").strip().toLowerCase(ROOT);
         return wanted.isEmpty() ? "default" : wanted;
+    }
+
+    /**
+     * The levels for unmapped properties that the options select. It is provided on its own, like
+     * {@link #helperStyle}: only the discovery of the declarations reads it.
+     */
+    public UnmappedLevels unmappedLevels(final Map<String, String> options) {
+        return new UnmappedLevels(
+                level(options, UNMAPPED_TARGET, DEFAULTS.getTarget()),
+                level(options, UNMAPPED_SOURCE, DEFAULTS.getSource()));
+    }
+
+    // The level of key in upper or lower case, or the fallback if the option is absent or empty. The validation of the
+    // options reports an unknown value, so the fallback only lets the round continue.
+    @VisibleForTesting
+    UnmappedLevel level(final Map<String, String> options, final String key, final UnmappedLevel fallback) {
+        final var wanted = requireNonNullElse(options.get(key), "");
+        return stream(UnmappedLevel.values())
+                .filter(candidate -> candidate.name().equalsIgnoreCase(wanted))
+                .findFirst()
+                .orElse(fallback);
     }
 
     // The helper-member visibility, private when absent or empty. The validation of the options reports an unknown

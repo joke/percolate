@@ -6,11 +6,19 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MapperShape
+import io.github.joke.percolate.processor.model.UnmappedLevels
+import io.github.joke.percolate.spi.LevelSink
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
+
+import static io.github.joke.percolate.spi.UnmappedLevel.ERROR
+import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE
+import static io.github.joke.percolate.spi.UnmappedLevel.WARN
+import static io.github.joke.percolate.spi.UnmappedSide.SOURCE
+import static io.github.joke.percolate.spi.UnmappedSide.TARGET
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
@@ -27,7 +35,7 @@ class DiscoverMappingsStageSpec extends Specification {
 
     DirectiveReader readerA = Mock()
     DirectiveReader readerB = Mock()
-    DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB])
+    DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB], UnmappedLevels.DEFAULTS)
 
     def 'readMethod runs every reader against the same sink'() {
         ExecutableElement element = Mock()
@@ -36,7 +44,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def ctx = new MapperContext(mapperType)
 
         when:
-        def result = stage.readMethod(method, ctx)
+        def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
@@ -57,7 +65,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def ctx = new MapperContext(mapperType)
 
         when:
-        def result = stage.readMethod(method, ctx)
+        def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
@@ -86,6 +94,8 @@ class DiscoverMappingsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
+        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
+        1 * readerB.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
         1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
         0 * _
@@ -93,6 +103,59 @@ class DiscoverMappingsStageSpec extends Specification {
         expect:
         ctx.methodDirectives*.method == [method]
         ctx.methodDirectives*.binds == [[new Bind(['first'], [], Subjects.none())]]
+    }
+
+    def 'the levels of a method come from the most exact place: #name'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
+        TypeElement mapperType = Mock()
+        def ctx = new MapperContext(mapperType)
+        ctx.shape = new MapperShape(mapperType, [method])
+        def stage = new DiscoverMappingsStage([readerA], new UnmappedLevels(*option))
+
+        when:
+        stage.run(ctx)
+
+        then:
+        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl } >> { type, LevelSink sink ->
+            atMapper.each { sink.unmapped(it.key, it.value) }
+        }
+        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { read, DirectiveSink sink ->
+            atMethod.each { sink.unmapped(it.key, it.value) }
+        }
+        0 * _
+
+        expect:
+        ctx.methodDirectives*.levels == [new UnmappedLevels(*expected)]
+
+        where:
+        name | option | atMapper | atMethod | expected
+        'no declaration' | [ERROR, IGNORE] | [:] | [:] | [ERROR, IGNORE]
+        'the option' | [WARN, ERROR] | [:] | [:] | [WARN, ERROR]
+        'the method wins' | [ERROR, IGNORE] | [(SOURCE): ERROR] | [(SOURCE): IGNORE] | [ERROR, IGNORE]
+        'the sides are independent' | [ERROR, IGNORE] | [(SOURCE): ERROR] | [(TARGET): WARN] | [WARN, ERROR]
+        'the mapper wins over the option' | [ERROR, ERROR] | [(SOURCE): IGNORE] | [:] | [ERROR, IGNORE]
+    }
+
+    def 'a level that the reader of the mapper type rejects is an error of the mapper'() {
+        TypeElement mapperType = Mock()
+        def ctx = new MapperContext(mapperType)
+
+        when:
+        def levels = stage.readMapper(ctx)
+
+        then:
+        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl } >> { type, LevelSink sink ->
+            sink.reject(Subjects.none(), 'no level')
+        }
+        1 * readerB.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
+        0 * _
+
+        expect:
+        levels == UnmappedLevels.DEFAULTS
+        ctx.diagnostics*.message == ['no level']
+        ctx.diagnostics*.permanent == [true]
+        ctx.hasErrors()
     }
 
     def 'run is a no-op when discovery produced no shape'() {

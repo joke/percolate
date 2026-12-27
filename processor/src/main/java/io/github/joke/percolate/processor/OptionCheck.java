@@ -23,6 +23,8 @@ import static io.github.joke.percolate.processor.ProcessorOptions.METHODS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_DEFAULT;
 import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREADABLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_SOURCE;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_TARGET;
 import static io.github.joke.percolate.spi.CompilerOption.oneOf;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
@@ -81,6 +83,8 @@ class OptionCheck {
                 Stream.of(
                         oneOf(NULLNESS_DEFAULT, "nonnull", "nullable"),
                         oneOf(NULLNESS_UNREADABLE, "error", "ignore"),
-                        oneOf(HELPERS_VISIBILITY, "private", "package", "protected", "public")));
+                        oneOf(HELPERS_VISIBILITY, "private", "package", "protected", "public"),
+                        oneOf(UNMAPPED_TARGET, "error", "warn", "ignore"),
+                        oneOf(UNMAPPED_SOURCE, "error", "warn", "ignore")));
     }
 }
