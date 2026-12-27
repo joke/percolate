@@ -220,6 +220,20 @@ class MapMatrixSpec extends Specification {
         'java.util.Map<String, C>' | ''                                                                                             | '{x=C1}'
     }
 
+    def 'a chain of two methods for the complete map is not called: #conversion'() {
+        def chain = 'default java.util.Map<String, Integer> first(java.util.Map<String, A> a) { return java.util.Map.of(); }' +
+                ' default java.util.Map<String, C> second(java.util.Map<String, Integer> a) { return java.util.Map.of(); }'
+
+        expect:
+        map("java.util.Map<String, C> map(java.util.Map<String, A> a); ${chain}", 'java.util.Map.of("x", new A(1))',
+                conversion) == expected
+
+        where:
+        conversion | expected
+        CONVERSION | '{x=C1}'
+        ''         | MapperRunner.REFUSED
+    }
+
     def 'a raw map is not mapped entry by entry: #source to #target'() {
         expect:
         new MapperRunner().run(

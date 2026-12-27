@@ -25,6 +25,8 @@ manual.
   (among others) on the source model, not just from `Optional`.
 - **Collections** — `List`, `Set`, and other container types are mapped element-by-element, including
   nested element mapping.
+- **Maps** — a `Map` is mapped entry by entry: each key and each value is converted, and the target type selects the
+  class of the result.
 - **Optionals** — `Optional` sources and targets are unwrapped and rewrapped automatically.
 - **Temporal mapping** — conversions between `Instant`, `LocalDateTime`, and related date/time types,
   including time zone handling.

@@ -33,7 +33,7 @@ public interface OrderMapper {
                 .collect(Collectors.toList());
     }
 
-    // The nullness of the values is different, and percolate does not convert the values of a Map.
+    // Values that can be null for a map without null: percolate never leaves out an entry.
     default java.util.Map<String, Integer> known(java.util.Map<String, @Nullable Integer> prices) {
         final var known = new LinkedHashMap<String, Integer>();
         prices.forEach((name, price) -> {

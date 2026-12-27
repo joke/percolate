@@ -53,6 +53,28 @@ class CollectionsDocExampleSpec extends Specification {
         mapper.toRoster(squads).get()*.name == [['Ada'], [], ['Grace']]
     }
 
+    def 'byNumber converts each key and each value of a Map into a sorted map'() {
+        CatalogMapper catalog = new CatalogMapperImpl()
+
+        when:
+        def labels = catalog.byNumber(['10': new Product('Dune'), '9': new Product('Emma')])
+
+        then:
+        0 * _
+
+        expect:
+        labels instanceof TreeMap
+        labels.keySet().toList() == [9, 10]
+        labels.values()*.name == ['Emma', 'Dune']
+    }
+
+    def 'summed is handwritten and adds the counts of keys that become equal'() {
+        CatalogMapper catalog = new CatalogMapperImpl()
+
+        expect:
+        catalog.toStock(new Delivery(['1': 2, '01': 3])).counts == [1: 5]
+    }
+
     def 'a container with the same content is a copy that keeps the order, and a later change has no effect on it'() {
         def titles = ['Dune', 'Emma']
         def stock = [Dune: 1, Emma: 2]

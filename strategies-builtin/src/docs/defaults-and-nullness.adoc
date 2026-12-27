@@ -69,7 +69,7 @@ If a method with a non-null result can also do the conversion, percolate calls t
 [#_elements]
 == Elements
 
-The rules for one value also apply to each element of a container. `answers` is a `List<@Nullable Answer>` and `scores`
+The rules for one value also apply to each element of a container, and to each key and each value of a `Map`. `answers` is a `List<@Nullable Answer>` and `scores`
 is a `List<@Nullable Score>`. For `comments` and `rooms`, only the source permits `null`:
 
 [source,java]

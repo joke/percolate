@@ -3,7 +3,8 @@
 
 The types of the source and the target decide how percolate maps a container (see
 xref:structure.adoc[How percolate decides]). Two sequences are mapped element by element, with one element for each
-source element. One value for a container is wrapped. Percolate never flattens, and a sequence never becomes one value.
+source element. A <<_maps,`Map`>> is mapped entry by entry. One value for a container is wrapped. Percolate never
+flattens, and a sequence never becomes one value.
 Each mechanism is shown below with one worked example; see xref:conversion-methods.adoc[Conversion methods] for how the
 element itself is converted.
 
@@ -105,6 +106,96 @@ percolate maps the lists into its content and wraps the result:
 include::example$collections/TeamMapperImpl.java[tag=toRoster,indent=0]
 ----
 
+[#_maps]
+== A `Map` is mapped entry by entry
+
+If the source and the target are maps with different keys or values, percolate converts each key and each value with
+the same rules as an element of a sequence. The result is a new map, and percolate puts the entries into it in the order
+of the source. A method that takes the complete map comes first, as `summed` does here:
+
+[source,java]
+----
+include::example$collections/CatalogMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$collections/CatalogMapperImpl.java[tag=byNumber,indent=0]
+----
+
+The source can be each subtype of `Map`. A raw `Map` is not mapped entry by entry. Nesting stays: a list or a map as a
+key or a value is mapped with the same rules.
+
+=== The class of the result
+
+The type of the target selects the class that percolate creates:
+
+[cols="1,2"]
+|===
+| Target | Created class
+
+| `Map`, `SequencedMap`
+| `LinkedHashMap`
+
+| `SortedMap`, `NavigableMap`
+| `TreeMap`
+
+| `ConcurrentMap`
+| `ConcurrentHashMap`
+
+| `ConcurrentNavigableMap`
+| `ConcurrentSkipListMap`
+
+| `EnumMap`
+| an `EnumMap` for the class of its key
+
+| a class that implements `Map`, such as `HashMap` or a class of your own
+| this class, with its constructor without parameters
+|===
+
+For each other target you need a method for the complete map: an interface that is not a map interface of the JDK, an
+abstract class, and a class without a constructor without parameters that the generated class can call, such as a
+class with a static factory.
+
+A sorted result has the natural order of its keys. Percolate does not keep the comparator of the source. If you need a
+comparator, write a method for the complete map.
+
+=== Equal keys
+
+If two keys of the source become equal through their conversion, the last entry in the order of the source wins, as with
+`Map.put`. Percolate does not check for this and does not report it. For a source without a defined order, such as a
+`HashMap`, it is not defined which entry is the last one. If you need an error or a merge, write a method for the
+complete map, such as `summed` above.
+
+=== `null`
+
+A `null` key or a `null` value follows the rules for a `null` element (see
+xref:defaults-and-nullness.adoc#_elements[Elements]): it stays `null` if the target permits it, else the mapper does not
+compile.
+
+Some classes of the JDK cannot hold each key or value. If percolate creates one of them, and the target declares such a
+content, percolate gives a warning and generates the mapper:
+
+[cols="2,3"]
+|===
+| Class | Warning for
+
+| `TreeMap`
+| a `@Nullable` key, and a key that is not `Comparable`
+
+| `ConcurrentSkipListMap`
+| a `@Nullable` key, a `@Nullable` value, and a key that is not `Comparable`
+
+| `ConcurrentHashMap`, `Hashtable`
+| a `@Nullable` key and a `@Nullable` value
+
+| `EnumMap`
+| a `@Nullable` key
+|===
+
+For each other class, such as a class of your own, you are responsible that it accepts the content. A build with
+`-Werror` fails for such a warning. Then declare the content without `@Nullable`, or write a method for the complete map.
+
 == No element disappears
 
 An `Optional` is presence and not a sequence. Percolate does not flatten a `List<Optional<String>>` into a
@@ -114,7 +205,7 @@ An `Optional` is presence and not a sequence. Percolate does not flatten a `List
 
 The same rule applies to a `null` element, and to a `null` result of an element conversion. A `List<@Nullable T>` is
 no source for a `List<T>`. See xref:defaults-and-nullness.adoc#_elements[Elements] for a method that leaves out the
-`null` elements, and for a method that converts a `Map`.
+`null` elements, and for a method that replaces the `null` values of a `Map`.
 
 == Supported containers
 
@@ -138,7 +229,11 @@ no source for a `List<T>`. See xref:defaults-and-nullness.adoc#_elements[Element
 | presence
 | Maps the value if it is present. See xref:optionals.adoc[Optionals].
 
-| `Collection`, `Map`
+| `Map`
+| map
+| Mapped entry by entry, see <<_maps>>.
+
+| `Collection`
 | none
 | Only copied. To convert the elements, write a conversion method.
 
