@@ -127,3 +127,19 @@ A class of its own reads the marks, and the resolver of a type uses it, so that 
 ## Migration Plan
 
 No mapper must change. An own `Sequence` changes the parameters of `wrap` and `copy`. An author who wants to change a result removes the annotation from the target.
+
+## Corrections during the implementation
+
+These points differ from the text above, or the text above does not say them.
+
+- `Collection` is no sequence. A `Collection` target has thus no element conversion and no single wrapped value. The behaviour matrix runs `Collection` with a copy only, from a `Collection` and from a `List`. A `Map` has no single wrapped value.
+- A sequence is never wrapped into another sequence. An array or `null` as the one value of a list comes only from a method of the author.
+- The helper for the bound of a wildcard is the class `Wildcards`. The helper for the wrappers of `Collections` is the class `Unmodifiables`.
+- `ContainerCopies.copyCode` gets the target. It gets the target of the goal also if it copies by the type of the source. That target can be a type such as `Object`, which has no wrapper.
+- `SortedMap`, `NavigableMap` and `SequencedMap` are not copied without a mark. A source of such a type is passed on to a target without a mark, as before. For a target that is marked as unmodifiable, and that has the type of the copy, percolate copies into a `TreeMap` or a `LinkedHashMap` and wraps the result. Without this copy, the specified result was not possible for equal types.
+- A mark can stand at a part that percolate cannot wrap. Such a part can lead to a mapping of each element. If the mapping of an element only reads the element, `ScopeCodegen.passingOn` writes no call of `map`. No change was necessary for this.
+- A value that can be absent is not mapped by element in case 1 and case 4. Its present value is mapped, and the parts then follow their marks.
+- `ValueWrapping` gives the complete target to `Sequence.wrap`.
+- The generated examples of the manual are not files of the repository. `compileTestJava` makes them. No example had to be changed by hand.
+- The new class `ModifiabilityReader` reads the marks. `NullabilityResolver` got the method `annotatedModifiability`, because `Supertypes` reads an annotation of a type variable.
+- A copy of a `SortedMap` whose key type is a wildcard, for a target that is marked as unmodifiable, has the natural order of the keys and not the comparator of the source. Java selects the constructor `TreeMap(Map)` there. This was read in the Java rules and not tested.

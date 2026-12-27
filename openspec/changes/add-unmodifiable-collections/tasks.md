@@ -34,8 +34,8 @@ Implement `add-map-conversion` first. Load the convention skills and `percolate-
 
 ## 5. Full verification
 
-- [ ] 5.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 5.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for a type that already has such an annotation. Verify with `git log -1` that the sign-off exists.
+- [x] 5.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 5.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for a type that already has such an annotation. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
