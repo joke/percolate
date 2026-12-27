@@ -25,12 +25,12 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The check of the source
 
-- [ ] 4.1 Add the class for the data of a source (design D4). Verify with compile tests for a record, a class with getters, a class with public fields, a `transient` and a `static` field, an interface, an abstract class, an `Optional`, a generic class, and a class in a compiled library with private fields in a superclass.
-- [ ] 4.2 Add the check (design D5). Verify with matrix rows for each scenario of "The complete sources of a method are checked" and of "A path reads a property".
-- [ ] 4.3 Check the names of `@Ignore(source = …)`. Verify with compile tests for each scenario of "A wrong name in Ignore is an error", each with the level `ERROR` and `IGNORE`, and for a name without its parameter.
-- [ ] 4.4 Write the message with its place. Verify with compile tests that one message names all properties, that its proposal compiles if it is copied into the mapper, and that a wrong declaration suppresses the check.
-- [ ] 4.5 Verify with compile tests a method with `@MapSubtype` with and without `@Map` lines, a method that converts its complete source, a parameter that is a sequence, and a parameter that nothing reads.
-- [ ] 4.6 Verify that all existing matrix rows and generated examples stay the same with the defaults.
+- [x] 4.1 Add the class for the data of a source (design D4). Verify with compile tests for a record, a class with getters, a class with public fields, a `transient` and a `static` field, an interface, an abstract class, an `Optional`, a generic class, and a class in a compiled library with private fields in a superclass.
+- [x] 4.2 Add the check (design D5). Verify with matrix rows for each scenario of "The complete sources of a method are checked" and of "A path reads a property".
+- [x] 4.3 Check the names of `@Ignore(source = …)`. Verify with compile tests for each scenario of "A wrong name in Ignore is an error", each with the level `ERROR` and `IGNORE`, and for a name without its parameter.
+- [x] 4.4 Write the message with its place. Verify with compile tests that one message names all properties, that its proposal compiles if it is copied into the mapper, and that a wrong declaration suppresses the check.
+- [x] 4.5 Verify with compile tests a method with `@MapSubtype` with and without `@Map` lines, a method that converts its complete source, a parameter that is a sequence, and a parameter that nothing reads.
+- [x] 4.6 Verify that all existing matrix rows and generated examples stay the same with the defaults.
 
 ## 5. Documentation
 

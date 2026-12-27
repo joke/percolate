@@ -48,6 +48,7 @@ public final class ResolveNamesStage implements Stage {
     private final TargetCheck targets;
     private final StrategyGuard strategyGuard;
     private final NamedMethodCheck namedMethods;
+    private final SourceCheck sourceCheck;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -94,11 +95,22 @@ public final class ResolveNamesStage implements Stage {
         directives.getMethods().values().forEach(named -> namedMethods
                 .check(named, ctx)
                 .ifPresent(errors::add));
+        // After a wrong declaration, also an unset property of the target, a path is missing: the source is not
+        // checked.
+        sourceCheck.check(scope, directives, binding, isFaulty(scope, errors));
         errors.addAll(targetErrors);
         errors.forEach(found -> ctx.report(element, error(found.getSubject(), named(method, found))));
         return ctx.isBroken(element)
                 ? Optional.empty()
                 : Optional.of(new MethodTree(method, binding, inputs, warnings(method, scope.getWarnings())));
+    }
+
+    // Whether a declaration of the method is wrong or rejected, or a property of its target is unset.
+    @VisibleForTesting
+    boolean isFaulty(final TargetCheck.Scope scope, final List<NameError> wrongSources) {
+        return scope.isRejected()
+                || !wrongSources.isEmpty()
+                || !scope.getErrors().isEmpty();
     }
 
     @VisibleForTesting

@@ -35,9 +35,10 @@ class ResolveNamesStageSpec extends Specification {
     SourcePathCheck sourcePaths = Mock()
     TargetCheck targets = Mock()
     NamedMethodCheck namedMethods = Mock()
+    SourceCheck sourceCheck = Mock()
     ResolveCtx resolveCtx = Mock()
     MapperContext context = Mock()
-    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods)
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck)
 
     def parameter = param('person', type('Person').type)
     def mapping = method('map', type('T').type, parameter)
@@ -60,7 +61,7 @@ class ResolveNamesStageSpec extends Specification {
         def good = directives()
         def bad = directives()
         def tree = new MethodTree(resolved(mapping), binding(), inputs())
-        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods])
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck])
 
         when:
         spied.run(context)
@@ -74,6 +75,22 @@ class ResolveNamesStageSpec extends Specification {
         1 * context.setTrees([tree])
         1 * spied._
         0 * _
+    }
+
+    def 'rejected #rejected, wrong sources #sources and target errors #unset are a fault: #expected'() {
+        def found = new NameError(Stub(Subject), 'wrong')
+        def scope = new TargetCheck.Scope(resolveCtx, [:], null, unset ? [found] : [], rejected, inputs(),
+                UnmappedLevel.ERROR, [])
+
+        expect:
+        stage.isFaulty(scope, sources ? [found] : []) == expected
+
+        where:
+        rejected | sources | unset | expected
+        false    | false   | false   | false
+        true     | false   | false   | true
+        false    | true    | false   | true
+        false    | false   | true    | true
     }
 
     def 'a method with a correct declaration gets its tree'() {
@@ -97,6 +114,7 @@ class ResolveNamesStageSpec extends Specification {
                 !rejected
             }
         }, tree, type('T'), []) >> checked
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, declared, checked, false)
         0 * _
 
         expect:
@@ -119,6 +137,7 @@ class ResolveNamesStageSpec extends Specification {
                 scope.warnings << new NameError(place, 'odd')
                 binding()
         }
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, directives(), binding(), false)
         2 * context.isBroken(mapping) >> false
         0 * _
 
@@ -140,6 +159,7 @@ class ResolveNamesStageSpec extends Specification {
         1 * bindingTree.of(declared) >> binding()
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
         1 * targets.check({ it.rejected }, binding(), type('T'), []) >> binding()
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, declared, binding(), true)
         2 * context.isBroken(mapping) >> true
         1 * context.report(mapping) {
             verifyAll(it) {
@@ -171,6 +191,7 @@ class ResolveNamesStageSpec extends Specification {
             scope.sequences.add('a')
             scope.errors.add(target)
         }, binding(), type('T'), []) >> binding()
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, declared, binding(), true)
         1 * sourcePaths.check(declared.binds[1], { it.all*.name == ['person'] }, resolveCtx) >> Optional.of(source)
         2 * context.isBroken(mapping) >>> [false, true]
         2 * context.report(mapping) { reported.add(it.message) }
@@ -193,6 +214,7 @@ class ResolveNamesStageSpec extends Specification {
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
         1 * bindingTree.of(declared) >> binding()
         1 * targets.check({ !it.rejected }, binding(), type('T'), []) >> binding()
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, declared, binding(), true)
         2 * context.isBroken(mapping) >>> [false, true]
         1 * context.report(mapping) {
             verifyAll(it) {

@@ -149,4 +149,16 @@ class SourceReadsSpec extends Specification {
         expect:
         results == [true, false, false]
     }
+    def 'the value of a parent without a presence is the parent itself'() {
+        when:
+        def found = reads.value(type('A'), ctx)
+
+        then:
+        1 * ctx.containerOf(type('A')) >> Optional.empty()
+        0 * _
+
+        expect:
+        found == type('A')
+    }
+
 }

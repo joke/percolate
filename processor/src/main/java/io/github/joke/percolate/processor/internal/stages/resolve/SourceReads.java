@@ -39,11 +39,17 @@ public class SourceReads {
 
     // The segments that the parent has, each one time.
     public List<String> properties(final TypeUse parent, final ResolveCtx ctx) {
-        final var type = present(parent, ctx).map(Present::getType).orElse(parent);
+        final var type = value(parent, ctx);
         return strategies.stream()
                 .flatMap(strategy -> strategy.properties(type, ctx))
                 .distinct()
                 .collect(toUnmodifiableList());
+    }
+
+    // The type that the next segment reads: the value of a presence type, else the parent itself.
+    @VisibleForTesting
+    TypeUse value(final TypeUse parent, final ResolveCtx ctx) {
+        return present(parent, ctx).map(Present::getType).orElse(parent);
     }
 
     public boolean isSequence(final TypeUse type, final ResolveCtx ctx) {

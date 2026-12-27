@@ -1,0 +1,372 @@
+package io.github.joke.percolate.processor.internal.stages.resolve
+
+import io.github.joke.percolate.processor.internal.graph.MethodInputs
+import io.github.joke.percolate.processor.model.Fill
+import io.github.joke.percolate.processor.model.IgnoredPath
+import io.github.joke.percolate.processor.model.MethodDirectives
+import io.github.joke.percolate.processor.model.UnmappedLevels
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.UnmappedSide
+import spock.lang.Specification
+import spock.lang.Tag
+
+import static io.github.joke.percolate.processor.test.Graphs.binding
+import static io.github.joke.percolate.processor.test.Graphs.input
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.type
+import static io.github.joke.percolate.spi.UnmappedLevel.ERROR
+import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE
+import static io.github.joke.percolate.spi.UnmappedLevel.WARN
+
+/** What nothing reads of the sources, and which ignored sources the check asks for. */
+@Tag('unit')
+class SourceCheckSpec extends Specification {
+
+    static SourceCheck.Checked checked(final String path, final Subject subject = null) {
+        new SourceCheck.Checked(path.split('\\.').toList(), [type('Person')], subject)
+    }
+
+    SourcePathCheck sourcePaths = Mock()
+    EqualNames equalNames = Mock()
+    SourceData data = Mock()
+    ResolveCtx ctx = Mock()
+    SourceCheck check = new SourceCheck(sourcePaths, equalNames, data)
+    SourceCheck spied = Spy(constructorArgs: [sourcePaths, equalNames, data])
+
+    Subject method = Stub()
+    Subject declared = Stub()
+    List<NameError> errors = []
+    List<NameError> warnings = []
+    MethodInputs published = inputs(input('person', type('Person')), input('locale', type('Locale'), true))
+
+    TargetCheck.Scope scope() {
+        new TargetCheck.Scope(ctx, [:], method, errors, false, published, ERROR, warnings)
+    }
+
+    IgnoredPath ignored(final String path) {
+        new IgnoredPath(path.split('\\.').toList(), declared)
+    }
+
+    MethodDirectives directives(final UnmappedLevel level, final List<IgnoredPath> left = [],
+                                final List<Fill> fills = []) {
+        new MethodDirectives(null, [], [:], [], [], [:], [], fills, left,
+                UnmappedLevels.DEFAULTS.with([(UnmappedSide.SOURCE): level]))
+    }
+
+    def 'no level and no ignored source: nothing to do'() {
+        when:
+        spied.check(scope(), directives(IGNORE), binding(), false)
+
+        then:
+        1 * spied.isIdle(IGNORE, []) >> true
+        1 * spied._
+        0 * _
+    }
+
+    def 'idle only without a level and without an ignored source'() {
+        expect:
+        check.isIdle(IGNORE, [])
+        !check.isIdle(IGNORE, [ignored('person.a')])
+        !check.isIdle(ERROR, [])
+    }
+
+    def 'the names are checked first, and the rest only without a fault'() {
+        def left = [ignored('person.fax')]
+        def wrong = new NameError(declared, 'wrong')
+        def target = scope()
+
+        when:
+        spied.check(target, directives(level, left), binding(), faulty)
+
+        then:
+        1 * spied.isIdle(level, left) >> false
+        1 * spied.unknown(target, left) >> (unknown ? [wrong] : [])
+        checks * spied.resolved(target, _ as MethodDirectives, binding(), level) >> { }
+        1 * spied._
+        0 * _
+
+        expect:
+        errors == (unknown ? [wrong] : [])
+
+        where:
+        level  | faulty | unknown | checks
+        IGNORE | false  | false   | 1
+        ERROR  | false  | false   | 1
+        ERROR  | true   | false   | 0
+        ERROR  | false  | true    | 0
+    }
+
+    def 'a method that converts its complete source asks for nothing'() {
+        def left = [ignored('person.name')]
+        def error = new NameError(declared, 'no')
+
+        when:
+        spied.resolved(scope(), directives(ERROR, left), binding(), ERROR)
+
+        then:
+        1 * spied.isAssembled(binding()) >> false
+        1 * spied.notAsked(left[0], 'the method has no declaration that builds its target from parts') >> error
+        1 * spied._
+        0 * _
+
+        expect:
+        errors == [error]
+    }
+
+    def 'the unread are reported if no ignored source is wrong and the level says something'() {
+        def left = [ignored('person.fax')]
+        def target = scope()
+        def paths = [['person', 'name']]
+        def objects = [(['person']): checked('person')]
+        def error = new NameError(declared, 'no')
+
+        when:
+        spied.resolved(target, directives(level, left), binding(), level)
+
+        then:
+        1 * spied.isAssembled(binding()) >> true
+        1 * spied.paths(binding()) >> paths.stream()
+        1 * spied.objects(target, []) >> objects
+        1 * spied.refusal(target, left[0], paths, objects) >> (refused ? Optional.of(error) : Optional.empty())
+        reports * spied.report(target, level, objects, paths, left) >> { }
+        1 * spied._
+        0 * _
+
+        where:
+        level  | refused | reports
+        ERROR  | false   | 1
+        WARN   | false   | 1
+        IGNORE | false   | 0
+        ERROR  | true    | 0
+    }
+
+    def 'a name that does not exist has the text of a source path'() {
+        def left = [ignored('person.fax'), ignored('person.name')]
+
+        when:
+        def found = check.unknown(scope(), left)
+
+        then:
+        1 * sourcePaths.text(['person', 'fax'], published, ctx) >> Optional.of('there is none')
+        1 * sourcePaths.text(['person', 'name'], published, ctx) >> Optional.empty()
+        0 * _
+
+        expect:
+        found == [new NameError(declared, '@Ignore: there is none')]
+    }
+
+    def 'only a target that is built from its parts is checked'() {
+        expect:
+        check.isAssembled(binding(members: [a: binding(bound: true)]))
+        !check.isAssembled(binding())
+        !check.isAssembled(binding(bound: true, members: [a: binding(bound: true)]))
+    }
+
+    def 'each source path of the tree'() {
+        def tree = binding(members: [a: binding(path: ['person', 'name']),
+                                     b: binding(members: [c: binding(path: ['person'])])])
+
+        expect:
+        check.paths(tree).toList() == [['person', 'name'], ['person']]
+    }
+
+    def 'each parameter without @Ambient and each source of a mapping of equal names is checked'() {
+        def fill = new Fill([], ['person', 'address'], declared)
+        def target = scope()
+
+        when:
+        def found = check.objects(target, [fill])
+
+        then:
+        1 * equalNames.pathOf(target, fill) >> ['person', 'address']
+        1 * sourcePaths.types(['person', 'address'], published, ctx) >> [type('Address')]
+        0 * _
+
+        expect:
+        found.keySet().toList() == [['person'], ['person', 'address']]
+        found[['person']] == new SourceCheck.Checked(['person'], [type('Person')], method)
+        found[['person', 'address']] == new SourceCheck.Checked(['person', 'address'], [type('Address')], declared)
+    }
+
+    def 'the property #property is read by #path: #expected'() {
+        expect:
+        check.isRead(property, [path]) == expected
+
+        where:
+        property             | path                        | expected
+        ['person', 'name']   | ['person', 'name']          | true
+        ['person', 'name']   | ['person', 'getName', 'x']  | true
+        ['person', 'open']   | ['person', 'isOpen']        | true
+        ['person', 'name']   | ['person']                  | true
+        ['person', 'name']   | ['person', 'age']           | false
+        ['person', 'name']   | ['other']                   | false
+    }
+
+    def 'why an ignored path is not asked for: #why'() {
+        def left = ignored(path)
+        def target = scope()
+        def error = new NameError(declared, why)
+
+        when:
+        spied.refusal(target, left, [['person', 'name']], [:])
+
+        then:
+        1 * spied.isRead(left.path, [['person', 'name']]) >> read
+        ambient * spied.notAsked(left, 'it is a parameter with @Ambient') >> error
+        parts * spied.partRefusal(target, left.path, [['person', 'name']], [:]) >> Optional.empty()
+        1 * spied._
+        0 * _
+
+        where:
+        why      | path          | read  | ambient | parts
+        'unread' | 'person'      | false | 0       | 0
+        'a part' | 'person.name' | false | 0       | 1
+    }
+
+    def 'an ambient parameter and a path that is read are refused'() {
+        when:
+        def ambient = check.refusal(scope(), ignored('locale'), [], [:])
+        def read = check.refusal(scope(), ignored('person.name'), [['person', 'name']], [:])
+
+        then:
+        0 * _
+
+        expect:
+        ambient.get().message == "@Ignore names 'locale', which percolate does not ask for: it is a parameter with @Ambient"
+        read.get().message == "@Ignore names 'person.name', which the method reads. Remove it from @Ignore"
+    }
+
+    def 'the reason of a property follows what is checked'() {
+        def target = scope()
+        def objects = [(['person']): checked('person')]
+
+        when:
+        def noObject = spied.partRefusal(target, ['other', 'x'], [], objects)
+        def unread = spied.partRefusal(target, ['person', 'x'], [], objects)
+        def noData = spied.partRefusal(target, ['person', 'x'], [['person', 'name']], objects)
+
+        then:
+        1 * spied.isRead(['person'], []) >> false
+        1 * spied.isRead(['person'], [['person', 'name']]) >> true
+        1 * spied.noData(target, checked('person'), 'x') >> Optional.of('none')
+        3 * spied._
+        0 * _
+
+        expect:
+        noObject.get() == 'it asks for the properties of a parameter and of a source of @MapAll only, and ' +
+                "'other' is none"
+        unread.get() == "nothing reads 'person', so only 'person' itself can be left out"
+        noData.get() == 'none'
+    }
+
+    def 'a name without data is no data'() {
+        SourceCheck partial = Spy(constructorArgs: [sourcePaths, equalNames, data])
+        def target = scope()
+        def object = checked('person')
+
+        when:
+        def found = partial.noData(target, object, 'NAME')
+        def none = partial.noData(target, object, 'full')
+
+        then:
+        2 * data.names([type('Person')], ctx) >> ['name']
+        1 * partial.simpleName(target, object) >> 'Person'
+        2 * partial._
+        0 * _
+
+        expect:
+        found.empty
+        none.get() == 'it is no data of Person, because it has no field and no abstract accessor'
+    }
+
+    def 'the simple name of the type of an object, or nothing'() {
+        def object = checked('person')
+
+        when:
+        def name = check.simpleName(scope(), object)
+        def none = check.simpleName(scope(), new SourceCheck.Checked(['person'], [], null))
+
+        then:
+        1 * ctx.simpleName(object.types[0].type) >> 'Person'
+        0 * _
+
+        expect:
+        name == 'Person'
+        none == ''
+    }
+
+    def 'each object has its message at its place, as #level says'() {
+        def person = checked('person', method)
+        def filled = checked('person.address', declared)
+        def target = scope()
+        def left = [ignored('person.a')]
+
+        when:
+        spied.report(target, level, [(['person']): person, (['person', 'address']): filled], [], left)
+
+        then:
+        1 * spied.message(target, person, [], [['person', 'a']]) >> Optional.of('one')
+        1 * spied.message(target, filled, [], [['person', 'a']]) >> Optional.empty()
+        1 * spied._
+        0 * _
+
+        expect:
+        errors == (level == ERROR ? [new NameError(method, 'one')] : [])
+        warnings == (level == WARN ? [new NameError(method, 'one')] : [])
+
+        where:
+        level << [ERROR, WARN]
+    }
+
+    def 'a parameter that nothing reads is named itself'() {
+        def target = scope()
+
+        when:
+        def found = check.message(target, checked('person'), [], [])
+        def left = check.message(target, checked('person'), [], [['person']])
+
+        then:
+        0 * _
+
+        expect:
+        found.get() == "nothing reads the parameter 'person'. Map it with @Map(target = \"...\", source = " +
+                '"person"), or leave it out with @Ignore(source = "person")'
+        left.empty
+    }
+
+    def 'an object that is read names what nothing reads of it'() {
+        def target = scope()
+        def object = checked('person')
+        def person = object.types[0].type
+
+        when:
+        def found = check.message(target, object, [['person', 'name']], [['person', 'age']])
+        def none = check.message(target, object, [['person']], [])
+
+        then:
+        1 * data.names(object.types, ctx) >> ['name', 'age', 'password']
+        1 * ctx.simpleName(person) >> 'Person'
+        1 * data.names(object.types, ctx) >> ['name']
+        0 * _
+
+        expect:
+        found.get() == "nothing reads 'person.password' of Person. Map it with @Map(target = \"...\", source = " +
+                '"person.password"), or leave it out with @Ignore(source = "person.password")'
+        none.empty
+    }
+
+    def 'a path is left out only by itself'() {
+        expect:
+        check.isLeftOut(['person', 'name'], [['person', 'Name']])
+        !check.isLeftOut(['person', 'name'], [['person'], ['person', 'age']])
+    }
+
+    def 'several properties are proposed as a list'() {
+        expect:
+        check.unreadProperties(['p.a', 'p.b'], 'P') == "nothing reads 'p.a', 'p.b' of P. Map them with " +
+                '@Map(target = "...", source = "p.a") and one for each other name, or leave them out with ' +
+                '@Ignore(source = {"p.a", "p.b"})'
+    }
+}

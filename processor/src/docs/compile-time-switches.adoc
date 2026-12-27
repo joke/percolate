@@ -52,6 +52,15 @@ and `percolate.component.model` decides how a DI framework sees the mapper. This
 | `error`
 | `error` or `ignore`: what happens if the compiler hides the annotations of a compiled class that a mapper reads.
 
+| `percolate.unmapped.target`
+| `error`
+| `error`, `warn` or `ignore`: the level for a property of a target that nothing sets. See
+  xref:unmapped-properties.adoc[Unmapped properties].
+
+| `percolate.unmapped.source`
+| `ignore`
+| `error`, `warn` or `ignore`: the level for a property of a source that nothing reads.
+
 | `percolate.debug.graphs`
 | `false`
 | Writes one GraphViz `.dot` file per generated method (and per container-element scope) to the
