@@ -13,9 +13,9 @@ Implement `add-map-conversion` first. Load the convention skills and `percolate-
 
 ## 2. The mark
 
-- [ ] 2.1 Add the mark to `TypeUse` with its Javadoc, and the question if two marks agree (design D1, D3). Verify with unit specs for the default, for `withNullness`, and that equality and the text ignore the mark.
-- [ ] 2.2 Read the mark by the simple name (design D6). Verify with unit specs for each name, for an annotation of the type and of the member, for a type variable, for a part, and for a contradiction.
-- [ ] 2.3 Carry the mark through `Supertypes` and `MemberReader`. Verify with unit specs for a subtype, a type argument and a captured wildcard. Search for each other place that creates a `TypeUse`, and verify each of them.
+- [x] 2.1 Add the mark to `TypeUse` with its Javadoc, and the question if two marks agree (design D1, D3). Verify with unit specs for the default, for `withNullness`, and that equality and the text ignore the mark.
+- [x] 2.2 Read the mark by the simple name (design D6). Verify with unit specs for each name, for an annotation of the type and of the member, for a type variable, for a part, and for a contradiction.
+- [x] 2.3 Carry the mark through `Supertypes` and `MemberReader`. Verify with unit specs for a subtype, a type argument and a captured wildcard. Search for each other place that creates a `TypeUse`, and verify each of them.
 - [ ] 2.4 Add the marks to `GoalKey` (design D2). Verify with a compile test that a target with a marked and an unmarked property from one source gets two different lists, also if only an inner list has the mark.
 
 ## 3. The behaviour

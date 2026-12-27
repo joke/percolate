@@ -8,6 +8,8 @@ import spock.lang.Tag
 
 import javax.annotation.processing.ProcessingEnvironment
 import javax.lang.model.util.ElementFilter
+import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
 
 /**
  * {@link NullnessRelation} and {@link Supertypes} over the real compiler: which value fits which demand, and what a type
@@ -106,6 +108,33 @@ class NullnessRelationSpec extends Specification {
         'List<String>'                          | 'java.lang.Object'    | ['java.lang.Object']
     }
 
+    def 'the marks of #type as #supertype are #expected'() {
+        when:
+        def marks = CompilerProbe.ask(source(type, 'Object')) { ProcessingEnvironment env ->
+            def use = uses(env)[0]
+            new Supertypes(env.typeUtils, resolver())
+                    .asSuper(use, env.elementUtils.getTypeElement(supertype))
+                    .get()
+                    .modifiabilities()
+        }
+
+        then:
+        0 * _
+
+        expect:
+        marks == expected
+
+        where:
+        type                                        | supertype        | expected
+        '@Unmodifiable ArrayList<String>'           | 'java.util.List' | [UNMODIFIABLE, MODIFIABLE]
+        'ArrayList<@Unmodifiable String>'           | 'java.util.List' | [MODIFIABLE, UNMODIFIABLE]
+        '@Unmodifiable Names'                       | 'java.util.List' | [UNMODIFIABLE, MODIFIABLE]
+        'Frozen<String>'                            | 'java.util.List' | [MODIFIABLE, UNMODIFIABLE]
+        'Nested<@Unmodifiable String>'              | 'java.util.List' | [MODIFIABLE, MODIFIABLE, UNMODIFIABLE]
+        'Writable<@Unmodifiable String>'            | 'java.util.List' | [MODIFIABLE, MODIFIABLE]
+        'ArrayList<? extends @Unmodifiable String>' | 'java.util.List' | [MODIFIABLE, MODIFIABLE, UNMODIFIABLE]
+    }
+
     // The two parameters of the method, with the nullness that the class declares.
     private static List<TypeUse> uses(final ProcessingEnvironment env) {
         def type = env.elementUtils.getTypeElement('test.Test')
@@ -133,6 +162,16 @@ class NullnessRelationSpec extends Specification {
             abstract class Nested<E> implements List<Set<E>> {}
 
             abstract class Array<E> implements List<E[]> {}
+
+            abstract class Frozen<E> implements List<@Unmodifiable E> {}
+
+            abstract class Writable<E> implements List<@Modifiable E> {}
+
+            @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)
+            @interface Unmodifiable {}
+
+            @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)
+            @interface Modifiable {}
         }"""
     }
 }

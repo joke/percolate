@@ -2,7 +2,9 @@ package io.github.joke.percolate.processor.internal.graph
 
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -46,6 +48,22 @@ class GoalKeySpec extends Specification {
         'caller'      | [caller: resolved(method('map', null))]
     }
 
+    def 'a different mark of the #part, at any depth, makes a different goal'() {
+        def plain = use('List', type('Element'))
+        def marked = use('List', type('Element').withModifiability(Modifiability.UNMODIFIABLE))
+
+        expect:
+        key(asKey(plain)) == key(asKey(plain))
+        key(asKey(marked)) != key(asKey(plain))
+        key(asKey(plain.withModifiability(Modifiability.VIEW))) != key(asKey(plain))
+
+        where:
+        part     | asKey
+        'source' | { use -> [source: use] }
+        'target' | { use -> [target: use] }
+        'inputs' | { use -> [inputs: inputs(input('a', use))] }
+    }
+
     def 'the goal answers a strategy from its binding'() {
         def subject = key(
                 source: type('A'),
@@ -66,5 +84,9 @@ class GoalKeySpec extends Specification {
         values                                        | text
         [:]                                           | '() → Target'
         [source: type('A'), path: ['b', 'c']]         | 'A.b.c → Target'
+    }
+
+    private static TypeUse use(final String name, final TypeUse element) {
+        TypeUse.nonNull(type(name).type, element)
     }
 }

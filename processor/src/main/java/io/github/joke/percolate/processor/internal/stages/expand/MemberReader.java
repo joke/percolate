@@ -180,7 +180,7 @@ class MemberReader {
                 .mapToObj(index ->
                         captured(use.argument(index), site.getTypeArguments().get(index)))
                 .collect(toUnmodifiableList());
-        return new TypeUse(site, use.getNullness(), arguments);
+        return new TypeUse(site, use.getNullness(), arguments, use.getModifiability());
     }
 
     @VisibleForTesting
@@ -189,10 +189,8 @@ class MemberReader {
         if (!(type instanceof WildcardType)) {
             return argument;
         }
-        final var nullness = ((WildcardType) type).getExtendsBound() == null
-                ? argument.getNullness()
-                : argument.argument(0).getNullness();
-        return new TypeUse(captured, nullness, List.of());
+        final var bound = ((WildcardType) type).getExtendsBound() == null ? argument : argument.argument(0);
+        return new TypeUse(captured, bound.getNullness(), List.of(), bound.getModifiability());
     }
 
     // The type argument for each type variable of the class that declares a member. A raw type has none.
@@ -262,6 +260,7 @@ class MemberReader {
     @VisibleForTesting
     TypeUse upperBound(final TypeUse captured, final Element scope) {
         final var bound = ((TypeVariable) captured.getType()).getUpperBound();
-        return resolver.resolve(bound, scope).withNullness(captured.getNullness());
+        final var use = resolver.resolve(bound, scope).withNullness(captured.getNullness());
+        return captured.isUnmodifiable() ? use.withModifiability(captured.getModifiability()) : use;
     }
 }

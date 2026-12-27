@@ -52,6 +52,67 @@ class TypeUseSpec extends Specification {
         nullable(list, element).nullable
     }
 
+    def 'a use can be changed if nothing says something else'() {
+        expect:
+        use.modifiability == Modifiability.MODIFIABLE
+        !use.unmodifiable
+
+        where:
+        use << [nonNull(STRING), nullable(STRING), new TypeUse(STRING, NON_NULL, [])]
+    }
+
+    def 'a mark stays when the nullness changes'() {
+        def marked = new TypeUse(STRING, NON_NULL, [], mark)
+
+        expect:
+        marked.withNullness(NULLABLE).modifiability == mark
+        marked.unmodifiable
+
+        where:
+        mark << [Modifiability.UNMODIFIABLE, Modifiability.VIEW]
+    }
+
+    def 'equality and the texts ignore the mark'() {
+        def plain = nonNull(STRING)
+        def marked = plain.withModifiability(Modifiability.UNMODIFIABLE)
+
+        expect:
+        marked == plain
+        marked.hashCode() == plain.hashCode()
+        marked.toString() == plain.toString()
+        marked.text() == plain.text()
+    }
+
+    def 'the parts agree if each mark does, at each depth: #name'() {
+        def sourceUse = nonNull(STRING, nonNull(STRING, new TypeUse(STRING, NON_NULL, [], source)))
+        def targetUse = nonNull(STRING, nonNull(STRING, new TypeUse(STRING, NON_NULL, [], target)))
+
+        expect:
+        sourceUse.partsAgree(targetUse) == agree
+
+        where:
+        name                       | source                     | target                     | agree
+        'no marks'                 | Modifiability.MODIFIABLE   | Modifiability.MODIFIABLE   | true
+        'a marked target'          | Modifiability.MODIFIABLE   | Modifiability.UNMODIFIABLE | false
+        'both unmodifiable'        | Modifiability.UNMODIFIABLE | Modifiability.UNMODIFIABLE | true
+        'a view'                   | Modifiability.VIEW         | Modifiability.UNMODIFIABLE | false
+    }
+
+    def 'the mark of the type itself is no mark of a part'() {
+        def marked = new TypeUse(STRING, NON_NULL, [nonNull(STRING)], Modifiability.UNMODIFIABLE)
+
+        expect:
+        nonNull(STRING, nonNull(STRING)).partsAgree(marked)
+    }
+
+    def 'the marks of a use name each part'() {
+        def marked = new TypeUse(STRING, NON_NULL, [], Modifiability.UNMODIFIABLE)
+
+        expect:
+        nonNull(STRING, nonNull(STRING), marked).modifiabilities() == [
+                Modifiability.MODIFIABLE, Modifiability.MODIFIABLE, Modifiability.UNMODIFIABLE]
+    }
+
     def 'the parts are a copy that cannot be changed'() {
         def parts = [nonNull(STRING)]
         def use = new TypeUse(FakeType.declared(LIST, STRING), NON_NULL, parts)
