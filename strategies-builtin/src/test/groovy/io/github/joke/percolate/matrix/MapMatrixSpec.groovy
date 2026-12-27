@@ -27,12 +27,17 @@ class MapMatrixSpec extends Specification {
             ' public static <T> Factory<T> create() { return new Factory<>(); }' +
             ' @Override public Set<java.util.Map.Entry<String, T>> entrySet() { return Set.of(); } }'
 
+    private static final String BOUNDED = 'public class Bounded<T extends Number> extends java.util.HashMap<String, T> {' +
+            ' private static final long serialVersionUID = 1L; }'
+
     private static final List<String> TYPES = [
             A,
             C,
             'public enum Color { RED, GREEN }',
             'public enum Paint { RED, GREEN }',
             NAMES,
+            FACTORY,
+            BOUNDED,
             'public class Bean { private String id; public void setId(String id) { this.id = id; }' +
                     ' public String getId() { return id; } public String toString() { return "Bean" + id; } }',
             'public class Dto { final String id; public Dto(String id) { this.id = id; }' +
@@ -67,6 +72,29 @@ class MapMatrixSpec extends Specification {
         'java.util.Map<String, Integer>'     | 'java.util.Map<String, ? extends Number>' | 'java.util.Map.of("x", 1)' | '{x=1}'
         'java.util.Map<String, ? extends A>' | 'java.util.Map<String, C>'           | 'java.util.Map.of("x", new A(1))' | '{x=C1}'
         'java.util.Map<String, Integer>'     | 'java.util.Map<String, Number>'      | 'java.util.Map.of("x", 1)' | '{x=1}'
+        'java.util.Map<String, Integer>'     | 'java.util.SortedMap<Integer, Integer>' | 'java.util.Map.of("3", 3, "1", 1)' | '{1=1, 3=3}'
+        'java.util.Map<String, Integer>'     | 'Bounded<? extends Integer>'         | 'java.util.Map.of("x", 1)' | '{x=1}'
+        'java.util.Map<String, Integer>'     | 'Bounded<? super Integer>'           | 'java.util.Map.of("x", 1)' | '{x=1}'
+        'java.util.Map<Color, A>'            | 'java.util.EnumMap<? extends Color, C>' | 'java.util.Map.of(Color.RED, new A(1))' | '{RED=C1}'
+    }
+
+    def 'a wildcard in a map inside of a container: #source to #target'() {
+        expect:
+        map("${target} map(${source} a);", argument) == expected
+
+        where:
+        source | target | argument | expected
+        'List<java.util.Map<String, A>>' | 'List<java.util.Map<String, ? extends C>>' | 'List.of(java.util.Map.of("x", new A(1)))' | '[{x=C1}]'
+        'List<java.util.Map<String, A>>' | 'List<java.util.Map<? extends String, ? super C>>' | 'List.of(java.util.Map.of("x", new A(1)))' | '[{x=C1}]'
+        'Optional<java.util.Map<String, A>>' | 'Optional<java.util.Map<String, ? extends C>>' | 'Optional.of(java.util.Map.of("x", new A(1)))' | 'Optional[{x=C1}]'
+        'java.util.Map<String, java.util.Map<String, A>>' | 'java.util.Map<String, java.util.Map<String, ? extends C>>' | 'java.util.Map.of("x", java.util.Map.of("y", new A(1)))' | '{x={y=C1}}'
+    }
+
+    def 'a map for a target that only differs in the nullness is a new one'() {
+        expect:
+        run('java.util.Map<String, @Nullable String> map(java.util.Map<String, String> a);' +
+                ' default boolean same() { var source = java.util.Map.of("x", "1"); return map(source) == source; }',
+                'same', '', '') == 'false'
     }
 
     def 'an array as the value is mapped element by element'() {
@@ -207,7 +235,36 @@ class MapMatrixSpec extends Specification {
         !compilation.errors().empty
 
         where:
-        target << ['Own', 'Factory<Integer>', 'java.util.AbstractMap<String, Integer>']
+        target << [
+                'Own',
+                'Factory<Integer>',
+                'java.util.AbstractMap<String, Integer>',
+        ]
+    }
+
+    def 'a wildcard that the class does not accept is refused: #target'() {
+        def compilation = PercolateCompiler.compile(
+                PercolateCompiler.source('m.package-info', '@org.jspecify.annotations.NullMarked', 'package m;'),
+                PercolateCompiler.source('m.Bounded', 'package m;', BOUNDED),
+                PercolateCompiler.source(
+                        'm.M',
+                        'package m;',
+                        '@io.github.joke.percolate.Mapper',
+                        "public interface M { ${target} map(java.util.Map<String, Long> a); }"))
+        def errors = compilation.errors()*.getMessage(Locale.ROOT)
+
+        expect:
+        errors.size() == 1
+        errors.first().contains('percolate cannot create')
+        errors.first().contains('write a type argument in place of each wildcard')
+
+        where:
+        target << [
+                'Bounded<?>',
+                'Bounded<? extends Object>',
+                'java.util.EnumMap<?, Long>',
+                'java.util.EnumMap<? extends Enum<?>, Long>',
+        ]
     }
 
     def 'a method that gives the complete map is called: #target'() {
@@ -218,6 +275,7 @@ class MapMatrixSpec extends Specification {
         target                     | method                                                                                         | expected
         'java.util.Map<String, C>' | 'default java.util.Map<String, C> all(java.util.Map<String, A> a) { return java.util.Map.of("own", new C("9")); }' | '{own=C9}'
         'java.util.Map<String, C>' | ''                                                                                             | '{x=C1}'
+        'Factory<C>'               | 'default Factory<C> all(java.util.Map<String, A> a) { return Factory.create(); }'            | '{}'
     }
 
     def 'a chain of two methods for the complete map is not called: #conversion'() {
@@ -244,6 +302,18 @@ class MapMatrixSpec extends Specification {
         source                     | target
         'java.util.Map'            | 'java.util.Map<String, C>'
         'java.util.Map<String, A>' | 'java.util.LinkedHashMap'
+    }
+
+    def 'a type of a third party with keys and values has them converted by the engine'() {
+        def table = 'package tables; public class Table<K, V> {' +
+                ' private final java.util.Map<K, V> cells; public Table(java.util.Map<K, V> cells) { this.cells = cells; }' +
+                ' public java.util.Map<K, V> cells() { return cells; } public String toString() { return cells.toString(); } }'
+        def mapper = '@Mapper public interface TheMapper { Table<Integer, Table<String, C>> map(Table<String, Table<String, A>> a); ' +
+                "${CONVERSION} }"
+
+        expect:
+        new MapperRunner().run([mapper.toString(), table] + TYPES, 'map',
+                'new Table<>(java.util.Map.of("7", new Table<>(java.util.Map.of("x", new A(1)))))') == '{7={x=C1}}'
     }
 
     private static String run(String methods, String method, String argument, String conversion = CONVERSION) {

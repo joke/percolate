@@ -12,6 +12,9 @@ import java.util.stream.Stream
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.TypeParameterElement
+import javax.lang.model.type.DeclaredType
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 /** {@link MapCreation}: how the result of a map mapping is created. */
@@ -60,7 +63,7 @@ class MapCreationSpec extends Specification {
         then:
         1 * element.qualifiedName >> qualified
         1 * qualified.toString() >> 'java.util.EnumMap'
-        1 * ctx.isDeclared(key) >> true
+        1 * ctx.isEnum(key) >> true
         1 * ctx.erasure(key) >> erasure
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         0 * _
@@ -70,12 +73,12 @@ class MapCreationSpec extends Specification {
         result.get().supplier.toString() == '() -> new java.util.EnumMap<>(p.Color.class)'
     }
 
-    def 'an EnumMap with a key that names no class cannot be created'() {
+    def 'an EnumMap with a key that names no enum cannot be created'() {
         when:
         def result = creation.enumMap(key, ctx)
 
         then:
-        1 * ctx.isDeclared(key) >> false
+        1 * ctx.isEnum(key) >> false
         0 * _
 
         expect:
@@ -93,6 +96,7 @@ class MapCreationSpec extends Specification {
         1 * qualified.toString() >> 'p.Own'
         1 * element.kind >> ElementKind.CLASS
         1 * subject.hasNoArgConstructor(use, ctx) >> true
+        1 * subject.acceptsWildcards(use, element, ctx) >> true
         1 * ctx.erasure(target) >> erasure
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Own')
         1 * subject._
@@ -124,6 +128,175 @@ class MapCreationSpec extends Specification {
         name                                                     | kind
         'an interface of its own'                                | ElementKind.INTERFACE
         'an abstract class or one without an accessible constructor' | ElementKind.CLASS
+    }
+
+    def 'no class is created for a wildcard that the class does not accept'() {
+        MapCreation subject = Spy()
+
+        when:
+        def result = subject.of(use, element, key, ctx)
+
+        then:
+        1 * element.qualifiedName >> qualified
+        1 * qualified.toString() >> 'p.Own'
+        1 * element.kind >> ElementKind.CLASS
+        1 * subject.hasNoArgConstructor(use, ctx) >> true
+        1 * subject.acceptsWildcards(use, element, ctx) >> false
+        1 * subject._
+        0 * _
+
+        expect:
+        result.empty
+    }
+
+    def 'each bound of the parameter of a wildcard must accept it: #answers gives #expected'() {
+        MapCreation subject = Spy()
+        TypeParameterElement parameter = Mock()
+        TypeParameterElement other = Mock()
+        TypeMirror wildcard = Mock(name: 'wildcard')
+        TypeMirror plain = Mock(name: 'plain')
+        TypeMirror first = Mock(name: 'first')
+        TypeMirror second = Mock(name: 'second')
+        def written = TypeUse.nonNull(target, TypeUse.nonNull(plain), TypeUse.nonNull(wildcard))
+
+        when:
+        def accepted = subject.acceptsWildcards(written, element, ctx)
+
+        then:
+        1 * element.typeParameters >> [other, parameter]
+        1 * ctx.kind(plain) >> TypeKind.DECLARED
+        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
+        1 * parameter.bounds >> [first, second]
+        1 * subject.accepts(first, written.arguments[1], ctx) >> answers[0]
+        (answers[0] ? 1 : 0) * subject.accepts(second, written.arguments[1], ctx) >> answers[1]
+        1 * subject._
+        0 * _
+
+        expect:
+        accepted == expected
+
+        where:
+        answers        | expected
+        [true, true]   | true
+        [true, false]  | false
+        [false, true]  | false
+    }
+
+    def 'a bound of Object accepts each wildcard'() {
+        MapCreation subject = Spy()
+        TypeMirror bound = Mock(name: 'bound')
+
+        when:
+        def accepted = subject.accepts(bound, use, ctx)
+
+        then:
+        1 * ctx.isType(bound, 'java.lang.Object') >> true
+        1 * subject._
+        0 * _
+
+        expect:
+        accepted
+    }
+
+    def 'each other bound must be satisfied: #satisfied'() {
+        MapCreation subject = Spy()
+        TypeMirror bound = Mock(name: 'bound')
+
+        when:
+        def accepted = subject.accepts(bound, use, ctx)
+
+        then:
+        1 * ctx.isType(bound, 'java.lang.Object') >> false
+        1 * subject.satisfies(use, bound, ctx) >> satisfied
+        1 * subject._
+        0 * _
+
+        expect:
+        accepted == satisfied
+
+        where:
+        satisfied << [true, false]
+    }
+
+    def 'a wildcard without a bound satisfies no bound'() {
+        when:
+        def satisfied = creation.satisfies(use, key, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        !satisfied
+    }
+
+    def 'a bound that is not plain is not satisfied'() {
+        MapCreation subject = Spy()
+        TypeMirror bound = Mock(name: 'bound')
+
+        when:
+        def satisfied = subject.satisfies(TypeUse.nonNull(target, TypeUse.nonNull(key)), bound, ctx)
+
+        then:
+        1 * subject.isPlain(bound, ctx) >> false
+        1 * subject._
+        0 * _
+
+        expect:
+        !satisfied
+    }
+
+    def 'a plain bound is satisfied if the bound of the wildcard is assignable to it: #assignable'() {
+        MapCreation subject = Spy()
+        TypeMirror bound = Mock(name: 'bound')
+
+        when:
+        def satisfied = subject.satisfies(TypeUse.nonNull(target, TypeUse.nonNull(key)), bound, ctx)
+
+        then:
+        1 * subject.isPlain(bound, ctx) >> true
+        1 * ctx.isAssignable(key, bound) >> assignable
+        1 * subject._
+        0 * _
+
+        expect:
+        satisfied == assignable
+
+        where:
+        assignable << [true, false]
+    }
+
+    def 'a bound is plain if it is a declared type without type arguments: #arguments'() {
+        DeclaredType bound = Mock()
+
+        when:
+        def plain = creation.isPlain(bound, ctx)
+
+        then:
+        1 * ctx.isDeclared(bound) >> true
+        1 * bound.typeArguments >> arguments
+        0 * _
+
+        expect:
+        plain == expected
+
+        where:
+        arguments          | expected
+        []                 | true
+        [Stub(TypeMirror)] | false
+    }
+
+    def 'a type variable is no plain bound'() {
+        TypeMirror bound = Mock(name: 'bound')
+
+        when:
+        def plain = creation.isPlain(bound, ctx)
+
+        then:
+        1 * ctx.isDeclared(bound) >> false
+        0 * _
+
+        expect:
+        !plain
     }
 
     def 'a type that is no class has no way to be created'() {

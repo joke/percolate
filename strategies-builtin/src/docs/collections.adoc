@@ -157,6 +157,12 @@ For each other target you need a method for the complete map: an interface that 
 abstract class, and a class without a constructor without parameters that the generated class can call, such as a
 class with a static factory.
 
+For a wildcard in a class target, percolate writes its bound, or `Object`, as the type argument: a
+`HashMap<String, ? extends Number>` is created as a `HashMap<String, Number>`. If the class does not accept this type,
+you also need a method, or a type argument in place of the wildcard. This applies to a class with a bounded type
+parameter, such as `Bounded<?>` for a `Bounded<T extends Number>`, and to an `EnumMap` whose key is not an enum, such
+as `EnumMap<?, V>`.
+
 A sorted result has the natural order of its keys. Percolate does not keep the comparator of the source. If you need a
 comparator, write a method for the complete map.
 
@@ -195,6 +201,9 @@ content, percolate gives a warning and generates the mapper:
 
 For each other class, such as a class of your own, you are responsible that it accepts the content. A build with
 `-Werror` fails for such a warning. Then declare the content without `@Nullable`, or write a method for the complete map.
+In code without null marking, the option `percolate.nullness.default=nullable` makes each key and value nullable (see
+xref:defaults-and-nullness.adoc[Defaults and nullness]). Mark that code with `@NullMarked` to declare them without
+`null`.
 
 == No element disappears
 
