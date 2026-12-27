@@ -288,6 +288,28 @@ class MapAllErrorSpec extends Specification {
         texts(errors).any { it.contains('with different mapping declarations') }
     }
 
+    def 'two supertypes that differ only in over are an error'() {
+        def errors = compile(['public record Human(String name) {}',
+                              'interface Left { @io.github.joke.percolate.MapAll(source = "patch", over = "current") ' +
+                                      'Human make(Person current, Person patch); }',
+                              'interface Right { @io.github.joke.percolate.MapAll(source = "patch") ' +
+                                      'Human make(Person current, Person patch); }',
+                              '@io.github.joke.percolate.Mapper interface Child extends Left, Right {}'],
+                [], '')
+
+        expect:
+        texts(errors).any { it.contains('with different mapping declarations') }
+    }
+
+    def 'an empty over is an error'() {
+        def errors = compile(['public record Human(String name) {}'], ['@MapAll(source = "person", over = "")'],
+                'Human map(Person person);')
+
+        expect:
+        texts(errors).size() == 1
+        texts(errors).first().contains('@MapAll has an empty over')
+    }
+
     def 'a missing conversion stands at the mapping of all equal names, and names source and target'() {
         def errors = compile(['public record Human(Customer address, String name) {}'],
                 [ALL, '@Deprecated'], 'Human map(Person person);')

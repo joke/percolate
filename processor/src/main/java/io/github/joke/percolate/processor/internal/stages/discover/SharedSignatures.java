@@ -145,7 +145,7 @@ final class SharedSignatures {
 
     @VisibleForTesting
     String fillText(final Fill fill) {
-        return "bindAll " + fill.getTargetPath() + " " + fill.getSourcePath();
+        return "bindAll " + fill.getTargetPath() + " " + fill.getSourcePath() + " " + fill.getOverPath();
     }
 
     @VisibleForTesting

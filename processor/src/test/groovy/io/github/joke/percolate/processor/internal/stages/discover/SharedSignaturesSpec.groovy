@@ -383,16 +383,16 @@ class SharedSignaturesSpec extends Specification {
 
         then:
         1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
-            sink.bindAll(['t'], ['s'], Subjects.none())
+            sink.bindAll(['t'], ['s'], ['o'], Subjects.none())
         }
         1 * element.parameters >> []
-        1 * signatures.fillText(new Fill(['t'], ['s'], Subjects.none())) >> { callRealMethod() }
+        1 * signatures.fillText(new Fill(['t'], ['s'], ['o'], Subjects.none())) >> { callRealMethod() }
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures._
         0 * _
 
         expect:
-        actual == '[bindAll [t] [s]] []'
+        actual == '[bindAll [t] [s] [o]] []'
     }
 
     def 'the branches are written in the order of their declaration'() {

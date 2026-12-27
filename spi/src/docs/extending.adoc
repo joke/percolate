@@ -236,7 +236,8 @@ Producing a value and reading an annotation are two different jobs, so they are 
 | `DirectiveReader`
 | Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
   `bind` (a target is produced, optionally from a source path), `bindAll` (each open property of a target gets the
-  property of a source with the same name), `input` (an author-declared configuration
+  property of a source with the same name; a second path, empty for none, names an object below that source, which
+  supplies what the source does not have), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
   `ignoreTarget` (a property keeps the default of its class),
   `ignoreSource` (a property of a source that nothing needs to read),

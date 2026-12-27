@@ -232,7 +232,7 @@ class TargetCheckSpec extends Specification {
     }
 
     def 'the open properties get the supplies of the mappings of equal names, and the tree has no fill'() {
-        def fill = new Fill([], ['p'], declared)
+        def fill = new Fill([], ['p'], [], declared)
         def found = new EqualNames.Supplied(optional('age'), binding(path: ['p', 'age'], bound: true))
         def parts = binding(members: [name: binding(bound: true)]).withFills([fill])
         def named = target([optional('name'), optional('age')])
@@ -284,7 +284,7 @@ class TargetCheckSpec extends Specification {
     }
 
     def 'a mapping of equal names beside a source of the same target is an error: #path'() {
-        def bound = binding(bound: true).withFills([new Fill(path, ['p'], declared)])
+        def bound = binding(bound: true).withFills([new Fill(path, ['p'], [], declared)])
 
         when:
         def result = check.check(scope(), bound, type('T'), path)
@@ -304,7 +304,7 @@ class TargetCheckSpec extends Specification {
     }
 
     def 'a target that only a mapping of equal names declares has its own texts'() {
-        def filled = binding().withFills([new Fill([], ['p'], declared)])
+        def filled = binding().withFills([new Fill([], ['p'], [], declared)])
 
         when:
         check.built(scope(), filled, type('List'), [])
@@ -593,7 +593,7 @@ class TargetCheckSpec extends Specification {
         Subject mapped = Mock()
         TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
         def target = scope()
-        def bound = binding(members: members, ignored: ignored, path: ['a'], bound: true).withFills([new Fill([], ['person'], mapped)])
+        def bound = binding(members: members, ignored: ignored, path: ['a'], bound: true).withFills([new Fill([], ['person'], [], mapped)])
 
         when:
         spied.refuseBound(target, bound, ['t'])

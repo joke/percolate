@@ -4,10 +4,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. The declaration
 
-- [ ] 1.1 Add `over` to `@MapAll` with its Javadoc, and add the path to `DirectiveSink.bindAll` and to `Fill` (design D1). Adapt all callers. Verify that all existing specs pass, and that no result is different for a `@MapAll` without an `over`.
-- [ ] 1.2 Read `over` in `MapAllDirectiveReader`, and refuse an empty text. Verify with unit specs for a written, a missing and an empty `over`, each with and without a `source`.
-- [ ] 1.3 Put the path into the text of `SharedSignatures`. Verify with a compile test for two supertypes that differ only in `over`, and with unit specs of `SharedSignatures` and `DirectiveSinkImpl`.
-- [ ] 1.4 Correct the page for extensions, which describes `bindAll`. Verify that the example for a third-party reader compiles.
+- [x] 1.1 Add `over` to `@MapAll` with its Javadoc, and add the path to `DirectiveSink.bindAll` and to `Fill` (design D1). Adapt all callers. Verify that all existing specs pass, and that no result is different for a `@MapAll` without an `over`.
+- [x] 1.2 Read `over` in `MapAllDirectiveReader`, and refuse an empty text. Verify with unit specs for a written, a missing and an empty `over`, each with and without a `source`.
+- [x] 1.3 Put the path into the text of `SharedSignatures`. Verify with a compile test for two supertypes that differ only in `over`, and with unit specs of `SharedSignatures` and `DirectiveSinkImpl`.
+- [x] 1.4 Correct the page for extensions, which describes `bindAll`. Verify that the example for a third-party reader compiles.
 
 ## 2. The selection of the object
 

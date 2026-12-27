@@ -9,7 +9,8 @@ import javax.lang.model.element.VariableElement;
  * engine assembles without ever learning the annotation vocabulary behind it.
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
- * open property of a target gets the property of a source that has the same name; {@link #input} attaches an
+ * open property of a target gets the property of a source that has the same name, optionally with a second object below
+ * that source; {@link #input} attaches an
  * author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
  * publishes a mapper-method parameter as a named scope input; {@link #ignoreTarget} leaves a property to
  * the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
@@ -35,8 +36,11 @@ public interface DirectiveSink extends LevelSink {
      * Declares that each open property of the target at {@code targetPath} is bound to the property with the same name
      * of the object at {@code sourcePath}. An empty {@code sourcePath} is the implicit source of the method. A property
      * is open if it is asked for, and no other declaration names it or a part of it.
+     *
+     * <p>If {@code overPath} is not empty, the object at {@code sourcePath} is laid over the object at
+     * {@code overPath}: a property that the first one does not have comes from the second one.
      */
-    void bindAll(List<String> targetPath, List<String> sourcePath, Subject subject);
+    void bindAll(List<String> targetPath, List<String> sourcePath, List<String> overPath, Subject subject);
 
     /** Attaches {@code input} — scalar or structured — to the binding at {@code targetPath}. */
     void input(List<String> targetPath, DirectiveInput input);

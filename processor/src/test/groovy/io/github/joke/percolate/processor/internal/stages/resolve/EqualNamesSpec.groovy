@@ -50,11 +50,11 @@ class EqualNamesSpec extends Specification {
     def 'a mapping without a source takes the one parameter that is not ambient'() {
         expect:
         names.pathOf(scope(inputs: inputs(input('person', type('Person')), input('locale', type('L'), true))),
-                new Fill([], [], first)) == ['person']
-        names.pathOf(scope(), new Fill([], ['a', 'b'], first)) == ['a', 'b']
-        names.pathOf(scope(inputs: inputs(input('a', type('A')), input('b', type('B')))), new Fill([], [], first)) == []
-        names.pathOf(scope(inputs: inputs(input('a', type('A'), true))), new Fill([], [], first)) == []
-        names.pathOf(scope(inputs: inputs(input('a', type('A'), true))), new Fill([], ['a'], first)) == ['a']
+                new Fill([], [], [], first)) == ['person']
+        names.pathOf(scope(), new Fill([], ['a', 'b'], [], first)) == ['a', 'b']
+        names.pathOf(scope(inputs: inputs(input('a', type('A')), input('b', type('B')))), new Fill([], [], [], first)) == []
+        names.pathOf(scope(inputs: inputs(input('a', type('A'), true))), new Fill([], [], [], first)) == []
+        names.pathOf(scope(inputs: inputs(input('a', type('A'), true))), new Fill([], ['a'], [], first)) == ['a']
     }
 
     def 'a method without one such parameter needs a source'() {
@@ -69,7 +69,7 @@ class EqualNamesSpec extends Specification {
         def two = scope(inputs: inputs(input('a', type('A')), input('b', type('B'))))
 
         when:
-        def result = names.source(two, new Fill([], [], first))
+        def result = names.source(two, new Fill([], [], [], first))
 
         then:
         0 * _
@@ -84,7 +84,7 @@ class EqualNamesSpec extends Specification {
         def target = scope()
 
         when:
-        def result = names.source(target, new Fill([], ['person', 'adress'], first))
+        def result = names.source(target, new Fill([], ['person', 'adress'], [], first))
 
         then:
         1 * sourcePaths.text(['person', 'adress'], target.inputs, ctx) >> Optional.of('wrong')
@@ -100,7 +100,7 @@ class EqualNamesSpec extends Specification {
         def target = scope()
 
         when:
-        def result = names.source(target, new Fill([], ['person', 'pets'], first))
+        def result = names.source(target, new Fill([], ['person', 'pets'], [], first))
 
         then:
         1 * sourcePaths.text(['person', 'pets'], target.inputs, ctx) >> Optional.empty()
@@ -119,7 +119,7 @@ class EqualNamesSpec extends Specification {
         def target = scope()
 
         when:
-        def result = names.source(target, new Fill([], ['person'], first))
+        def result = names.source(target, new Fill([], ['person'], [], first))
 
         then:
         1 * sourcePaths.text(['person'], target.inputs, ctx) >> Optional.empty()
@@ -134,11 +134,11 @@ class EqualNamesSpec extends Specification {
     }
 
     def 'a repeated mapping is an error at the second declaration'() {
-        def one = new Fill([], ['person'], first)
+        def one = new Fill([], ['person'], [], first)
 
         when:
         names.refuseRepeated(scope(), ['person'], [one])
-        names.refuseRepeated(scope(), ['person'], [one, new Fill([], [], second)])
+        names.refuseRepeated(scope(), ['person'], [one, new Fill([], [], [], second)])
 
         then:
         0 * _
@@ -304,8 +304,8 @@ class EqualNamesSpec extends Specification {
     }
 
     def 'the open properties get the sources, without the duplicates and the repeated mappings'() {
-        def fills = [new Fill([], ['person'], first), new Fill([], ['home'], second), new Fill([], ['nope'], second),
-                     new Fill([], ['home'], first)]
+        def fills = [new Fill([], ['person'], [], first), new Fill([], ['home'], [], second), new Fill([], ['nope'], [], second),
+                     new Fill([], ['home'], [], first)]
         def request = new EqualNames.Request(fills, [property('id'), property('name'), property('age')], [], 'Human')
         def person = source('person')
         def home = source('home', second)
@@ -359,7 +359,7 @@ class EqualNamesSpec extends Specification {
     }
 
     def 'a mapping whose source cannot be read is broken'() {
-        def fill = new Fill([], ['person'], first)
+        def fill = new Fill([], ['person'], [], first)
         def request = new EqualNames.Request([fill], [], [], 'Human')
         EqualNames spied = Spy(constructorArgs: [reads, sourcePaths, creation])
         def target = scope()
@@ -381,7 +381,7 @@ class EqualNamesSpec extends Specification {
     }
 
     def 'a mapping whose source is read is not broken'() {
-        def fill = new Fill([], ['person'], first)
+        def fill = new Fill([], ['person'], [], first)
         def request = new EqualNames.Request([fill], [], [], 'Human')
         def person = source('person')
         EqualNames spied = Spy(constructorArgs: [reads, sourcePaths, creation])
