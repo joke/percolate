@@ -56,7 +56,7 @@ public final class MapMapping implements ExpansionStrategy {
     Answer answer(final TypeUse from, final TypeUse target, final TypeUse to, final ResolveCtx ctx) {
         return creation.of(target, targetContent(to.argument(0), ctx).getType(), ctx)
                 .<Answer>map(created -> rule(from, targetContent(target, to, ctx), created, ctx))
-                .orElseGet(() -> refusal(from, target));
+                .orElseGet(() -> refusal(from, target, ctx));
     }
 
     // The goal of the key and of the value, and the warnings of the class that the step creates.
@@ -123,12 +123,15 @@ public final class MapMapping implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Refusal refusal(final TypeUse from, final TypeUse target) {
+    Refusal refusal(final TypeUse from, final TypeUse target, final ResolveCtx ctx) {
+        final var wildcard = target.getArguments().stream().anyMatch(argument -> isWildcard(argument, ctx))
+                ? ", or write a type argument in place of each wildcard"
+                : "";
         return Refusal.of(
                 none(),
                 "percolate cannot create " + target.text() + ": it creates the map interfaces of the JDK, an EnumMap,"
                         + " and a class with a constructor without parameters that the generated class can call. Add a"
-                        + " method such as '" + target.text() + " convert(" + from.text() + " source)'");
+                        + " method such as '" + target.text() + " convert(" + from.text() + " source)'" + wildcard);
     }
 
     // The type of the result as the code writes it, and the types of its key and its value.

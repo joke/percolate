@@ -201,3 +201,13 @@ No mapper must change, except the chain of two methods that `proposal.md` names.
 - The warning names a return value as "the return value".
 - `SubtypeSpec` expected an error for a `Map<String, Integer>` to a `Map<String, Number>`. This pair now has a result,
   and the row moved to `MapMatrixSpec`.
+
+## Corrections after the verification
+
+- D3 replaced each wildcard of the target with its bound, or with `Object`, and did not examine the type parameter of
+  the class. For `Bounded<?>` with `Bounded<T extends Number>`, and for `EnumMap<?, C>`, the generated code did not
+  compile. `MapCreation` now refuses such a target (D6), and the refusal says to write a type argument.
+  - A bound of the parameter accepts a wildcard only if it is `Object`, or if it has no type arguments and the bound of
+    the wildcard satisfies it. This also refuses some targets that Java permits, such as a wildcard for a parameter
+    `T extends Comparable<T>`. An exact test needs the other type arguments, and percolate does not do it.
+  - The key of an `EnumMap` must be an enum. Before, a declared type was sufficient.

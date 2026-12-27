@@ -106,6 +106,18 @@ A target that is a class SHALL be created with its constructor without parameter
 - **WHEN** the mapper has a method that takes the source map and returns the class with the static factory
 - **THEN** the generated code calls this method
 
+### Requirement: A wildcard of a class target must name a type that the class accepts
+
+For a class with a wildcard as a type argument, percolate SHALL write the bound of the wildcard, or `Object`, in its place. A type parameter SHALL accept it only if it has no bound, or bounds without type arguments that this type satisfies. The key of an `EnumMap` SHALL be an enum. Else the compilation SHALL fail unless a method of the author gives the target.
+
+#### Scenario: A wildcard that the class accepts
+- **WHEN** a class `Bounded<T extends Number>` implements `Map<String, T>`, and the target is `Bounded<? extends Integer>` or `Bounded<? super Integer>`
+- **THEN** the result is a `Bounded` with each value
+
+#### Scenario: A wildcard that the class does not accept
+- **WHEN** the target is `Bounded<?>`, `Bounded<? extends Object>`, `EnumMap<?, C>` or `EnumMap<? extends Enum<?>, C>`, and no method gives this type
+- **THEN** the compilation fails with one error that says to add a method or to write a type argument
+
 ### Requirement: Null keys and null values follow the rules for elements
 
 The key and the value of a map SHALL each have a nullness, from the annotations and the null marking at the declaration of the type (see `nullability`). A `null` key or a `null` value SHALL follow the rules for a `null` element of a list (see `container-expansion`). It SHALL stay `null` if the target permits it. If the target does not permit it, the compilation SHALL fail.

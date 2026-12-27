@@ -122,6 +122,8 @@ class MapMappingSpec extends Specification {
         1 * element.qualifiedName >> name
         1 * name.toString() >> 'p.Own'
         1 * element.kind >> javax.lang.model.element.ElementKind.INTERFACE
+        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
+        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -130,6 +132,20 @@ class MapMappingSpec extends Specification {
         answer.text.apply(null).get().startsWith("percolate cannot create ${targetType.text()}: ")
         answer.text.apply(null).get().endsWith(
                 "Add a method such as '${targetType.text()} convert(${from.text()} source)'")
+    }
+
+    def 'the refusal of a target with a wildcard names the type argument as a second way'() {
+        def from = TypeUse.nonNull(sourceMirror, key, value)
+
+        when:
+        def refusal = strategy.refusal(from, targetType, ctx)
+
+        then:
+        1 * ctx.kind(otherKey) >> TypeKind.WILDCARD
+        0 * _
+
+        expect:
+        refusal.text.apply(null).get().endsWith(', or write a type argument in place of each wildcard')
     }
 
     def 'a class that can be created gives a rule with the key and the value'() {
@@ -149,7 +165,7 @@ class MapMappingSpec extends Specification {
         1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
         1 * element.qualifiedName >> name
         1 * name.toString() >> 'java.util.EnumMap'
-        1 * ctx.isDeclared(otherKey) >> true
+        1 * ctx.isEnum(otherKey) >> true
         1 * ctx.erasure(otherKey) >> erasure
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         1 * subject.targetContent(targetType, from, ctx) >> target
