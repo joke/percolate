@@ -92,7 +92,7 @@ For a target that is marked as unmodifiable, percolate SHALL give a `List`, `Set
 
 ### Requirement: An unmodifiable source is passed on
 
-If source and target have the same type, the source is marked as unmodifiable and is no view, and the target is marked as unmodifiable, percolate SHALL pass on the source. In each other case it SHALL make a copy. `UnmodifiableView` SHALL be a view.
+If source and target have the same type, the source is marked as unmodifiable and is no view, and the target is marked as unmodifiable, percolate SHALL pass on the source. In each other case of a `List`, `Set`, `Collection` or `Map` it SHALL make a copy. `UnmodifiableView` SHALL be a view.
 
 #### Scenario: Both are unmodifiable
 - **WHEN** an `@Unmodifiable List<A>` feeds an `@Immutable List<A>`
@@ -106,9 +106,25 @@ If source and target have the same type, the source is marked as unmodifiable an
 - **WHEN** an `@Unmodifiable List<A>` feeds a `List<A>`
 - **THEN** the target gets a copy that can be changed
 
+### Requirement: A sorted map with a mark is copied
+
+A `SortedMap`, `NavigableMap` or `SequencedMap` SHALL be copied if the source or the target is marked as unmodifiable and the source is not passed on. If neither has such a mark, it SHALL be passed on to a target of its type. A copy of a sorted map for a map of the same type SHALL keep the comparator of the source.
+
+#### Scenario: Only the source is an unmodifiable sorted map
+- **WHEN** an `@Unmodifiable SortedMap<K, V>` with a comparator feeds a `SortedMap<K, V>`
+- **THEN** the target gets a copy that can be changed and has the same comparator
+
+#### Scenario: A sorted map without a mark
+- **WHEN** a `SortedMap<K, V>` feeds a `SortedMap<K, V>`
+- **THEN** the target gets the object of the source
+
+#### Scenario: A wildcard as the key of a sorted map
+- **WHEN** a `SortedMap<? extends String, A>` feeds an `@Unmodifiable SortedMap<? extends String, A>`
+- **THEN** the generated code compiles, and the result refuses a change
+
 ### Requirement: A part with a different mark is mapped
 
-If a source and a target are sequences or maps, and they differ only in the marks of their parts, percolate SHALL map each element or entry, so that each part follows its mark. If all marks of the parts are equal, the parts SHALL be passed on as before, except for a view.
+If a source and a target are sequences or maps, and they differ only in the marks of their parts, percolate SHALL map each element or entry, so that each part follows its mark. If all marks of the parts are equal, the parts SHALL be passed on as before, except for a view. For a value that can be absent, percolate SHALL map the present value in the same way.
 
 #### Scenario: Only the inner list of the target is unmodifiable
 - **WHEN** a `List<List<A>>` feeds a `List<@Unmodifiable List<A>>`
@@ -122,9 +138,25 @@ If a source and a target are sequences or maps, and they differ only in the mark
 - **WHEN** a `List<List<A>>` feeds a `List<List<A>>`
 - **THEN** the outer list is a copy, and the inner lists are passed on
 
+#### Scenario: A part of a value that can be absent
+- **WHEN** an `Optional<List<A>>` feeds an `Optional<@Unmodifiable List<A>>`, or a `@Nullable List<List<A>>` feeds a `@Nullable List<@Unmodifiable List<A>>`
+- **THEN** each inner list refuses a change
+
+### Requirement: A mark at some parts has no effect
+
+A mark at a part that is an array, or a class without type arguments, SHALL have no effect on the generated code. A mark has no effect at a part that percolate cannot map on its own: a part of a `Collection`, of a type that is no sequence or map and can not be absent, or behind a wildcard of a sequence.
+
+#### Scenario: A marked class as a part
+- **WHEN** a `List<A>` feeds a `List<@Immutable A>`, or a `List<int[]>` feeds a `List<int @Unmodifiable []>`
+- **THEN** the generated code is the same as without the mark
+
+#### Scenario: A part that cannot be mapped
+- **WHEN** a `Collection<List<A>>` feeds a `Collection<@Unmodifiable List<A>>`
+- **THEN** the mapper compiles, and the inner lists are passed on
+
 ### Requirement: A mark never refuses a mapping
 
-A mark SHALL NOT cause an error or a warning, and SHALL NOT select or exclude a method. The result of a method of the author SHALL be used as it is, also for a target that is marked as unmodifiable. A mark at a type that percolate cannot wrap SHALL have no effect.
+A mark SHALL NOT cause an error or a warning, and SHALL NOT select or exclude a method. The result of a method of the author SHALL be used as it is, also for a target that is marked as unmodifiable. A mark at a type that percolate cannot wrap SHALL not wrap it. At the top of a source and a target, such a mark SHALL have no effect. As a part, a mark at an interface or a class with type arguments can lead to a mapping of each element with equal values.
 
 #### Scenario: A method for the pair
 - **WHEN** a mapper has `List<C> all(List<A> a)`, and a `List<A>` feeds an `@Unmodifiable List<C>`
@@ -137,6 +169,10 @@ A mark SHALL NOT cause an error or a warning, and SHALL NOT select or exclude a 
 #### Scenario: A type that is no collection
 - **WHEN** a mark stands at an array, an `Optional`, a `Stream` or a bean
 - **THEN** the mapper compiles as without the annotation
+
+#### Scenario: Two arrays that are both marked
+- **WHEN** a mapper declares `int @Unmodifiable [] m(int @Unmodifiable [] s)`
+- **THEN** the target gets a copy of the array
 
 #### Scenario: Two goals that differ only in a mark
 - **WHEN** one target of a mapper has the properties `List<C> open` and `@Unmodifiable List<C> closed`, both from one `List<A>`

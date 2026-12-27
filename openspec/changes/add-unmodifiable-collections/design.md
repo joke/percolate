@@ -143,3 +143,19 @@ These points differ from the text above, or the text above does not say them.
 - The generated examples of the manual are not files of the repository. `compileTestJava` makes them. No example had to be changed by hand.
 - The new class `ModifiabilityReader` reads the marks. `NullabilityResolver` got the method `annotatedModifiability`, because `Supertypes` reads an annotation of a type variable.
 - A copy of a `SortedMap` whose key type is a wildcard, for a target that is marked as unmodifiable, has the natural order of the keys and not the comparator of the source. Java selects the constructor `TreeMap(Map)` there. This was read in the Java rules and not tested.
+
+## Corrections after the verification
+
+The verification found these defects. They are corrected, and each one has a test. Where a point above says something different, this section applies.
+
+- A value that can be absent did not give its parts their marks. `Optional<List<A>>` to `Optional<@Unmodifiable List<A>>` gave the source, and a `@Nullable` list or a nullable element lost the marks of the target. Case 1 now takes the `PRESENT` offer for such a value, and `PresentValue` takes the content type from the target for equal types.
+- A mark at a part that is an array caused a `clone` of each element. A mark at a part that is a class without type arguments caused a mapping of each element. `TypeUse.partsAgree` now ignores the mark of such a part, because no code can wrap it. This needs no list of containers: it asks the language only. A sequence of a third party has a type argument or is an interface, so it can react, also as a part. A generic class or an interface without a wrapper as a part, such as `ArrayList<A>`, still causes a mapping of each element.
+- `partsAgree` compared the parts of a wildcard by their position. The part of a wildcard is now its bound.
+- Two arrays that were both marked were passed on. A source is now passed on only for a target type that percolate wraps.
+- An unmodifiable `SortedMap`, `NavigableMap` or `SequencedMap` was passed on to a target without a mark. It is now copied. Without a mark, it is passed on as before.
+- The copy of a sorted map with a wildcard key, for a marked target, did not compile. This corrects the point above about the comparator, which was wrong. The wrapper now names no type arguments for such a key. The copy compiles and keeps the comparator.
+
+Limits that stay:
+
+- A sequence whose argument is a wildcard has no mapping of its elements, with or without a mark. A mark at its bound thus has no effect, for example in `List<? extends @Unmodifiable List<A>>` as the target.
+- A part of a `Collection`, of an `Iterable` or of a class with type arguments has no mapping of its own, so its mark has no effect.
