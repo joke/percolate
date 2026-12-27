@@ -309,8 +309,19 @@ still get the object of the source. A result of a conversion method is not copie
 ====
 An unmodifiable list, a sorted set or a set without a defined order of the source becomes one of the classes in the
 table, so the target can now be changed. Percolate calls no method for equal types, so a method cannot keep the object
-of the source.
+of the source. Mark the target as unmodifiable to get a collection that refuses a change, see below.
 ====
+
+=== An annotation for modifiability now has an effect
+
+Percolate now reads an annotation with the simple name `Unmodifiable`, `Unmutable`, `Immutable` or `UnmodifiableView`,
+from each package, at the types and members of a mapping. A `List`, `Set`, `Collection` or map for such a target refuses
+each change. If your type already has such an annotation, and code changes the result, this code now throws an
+`UnsupportedOperationException`. Remove the annotation from the target to get a collection that can be changed. See
+xref:collections.adoc#_modifiability[Modifiable and unmodifiable results].
+
+Each `List` and `Set` that percolate creates for a target without such an annotation can be changed, also a list with
+one value.
 
 === A `Map` is mapped entry by entry
 
