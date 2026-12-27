@@ -27,6 +27,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static java.util.Objects.requireNonNull;
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableMap;
 import static java.util.stream.IntStream.range;
@@ -35,7 +36,6 @@ import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
 import static javax.lang.model.element.ElementKind.ENUM_CONSTANT;
 import static javax.lang.model.element.ElementKind.FIELD;
 import static javax.lang.model.element.ElementKind.METHOD;
-import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
 
 // Reads the members of one use of a class, with the type arguments of the use in place of the type variables (design D1
@@ -64,8 +64,7 @@ class MemberReader {
     }
 
     // Java reads the field of the class that is nearest to type, so a field of a superclass with the same name cannot
-    // be
-    // read through type, whatever the access or the static modifier of the nearer one. getAllMembers lists both.
+    // be read through type, whatever the access or the static modifier of the nearer one. getAllMembers lists both.
     @VisibleForTesting
     boolean isHidden(final Element member, final TypeElement type) {
         return member.getKind() == FIELD && isDeclaredBelow(member, type);
@@ -87,20 +86,21 @@ class MemberReader {
                         member.getKind() == FIELD && member.getSimpleName().equals(field.getSimpleName()));
     }
 
-    // As members, and the private fields of the superclasses, which Java does not count as members.
+    // As members, and the fields of the superclasses that Java does not count as members: the private ones, and the
+    // package-private ones of a different package.
     @VisibleForTesting
     Stream<Member> everyMember(final TypeUse use, final TypeElement type) {
-        return read(use, type, concat(elements.getAllMembers(type).stream(), hiddenFields(type)));
+        final var members = elements.getAllMembers(type);
+        final var hidden = superFields(type).filter(not(members::contains));
+        return read(use, type, concat(members.stream(), hidden));
     }
 
     @VisibleForTesting
-    Stream<? extends Element> hiddenFields(final TypeElement type) {
+    Stream<? extends Element> superFields(final TypeElement type) {
         return superclassOf(type).stream()
                 .flatMap(parent -> concat(
-                        parent.getEnclosedElements().stream()
-                                .filter(member -> member.getKind() == FIELD
-                                        && member.getModifiers().contains(PRIVATE)),
-                        hiddenFields(parent)));
+                        parent.getEnclosedElements().stream().filter(member -> member.getKind() == FIELD),
+                        superFields(parent)));
     }
 
     @VisibleForTesting
@@ -169,8 +169,7 @@ class MemberReader {
 
     // The use of the captured type: each wildcard is replaced by its captured type, as javac sees the value. Its
     // nullness is that of an upper bound. The description must not name the bound itself, because a List of the
-    // captured
-    // type is no List of the bound.
+    // captured type is no List of the bound.
     @VisibleForTesting
     TypeUse captured(final TypeUse use, final DeclaredType site) {
         if (!hasWildcard(use)) {

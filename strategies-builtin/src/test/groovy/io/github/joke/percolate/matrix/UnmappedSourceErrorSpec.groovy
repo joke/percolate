@@ -96,6 +96,162 @@ class UnmappedSourceErrorSpec extends Specification {
         method = row[2]
     }
 
+    def 'a property of an ambient source of @MapAll is reported, and @Ignore of #path leaves it out'() {
+        def types = [
+                'public record Person(String name) {}',
+                'public record Customer(String region, String user) {}',
+                'public record Context(Customer customer) {}',
+                'public record Human(String name, String region) {}',
+        ]
+        def mapper = { String left ->
+            '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                    "@MapAll(source = \"person\") @MapAll(source = \"${object}\") ${left} " +
+                    'Human map(Person person, @Ambient Context context); }'
+        }
+
+        when:
+        def messages = errors(compile([], [mapper('').toString()] + types))
+
+        then:
+        0 * _
+
+        expect:
+        messages.size() == 1
+        messages.first().contains("nothing reads '${path}'")
+        errors(compile([], [mapper("@Ignore(source = \"${path}\")").toString()] + types)).empty
+
+        where:
+        object             | path
+        'context.customer' | 'context.customer.user'
+    }
+
+    def 'a property of an ambient parameter that no @MapAll reads cannot be left out: #path'() {
+        def types = [
+                'public record Person(String name) {}',
+                'public record Customer(String region) {}',
+                'public record Context(Customer customer, String user) {}',
+                'public record Human(String name, String region) {}',
+        ]
+        def mapper = '@Mapper public interface TheMapper { @MapAll(source = "person") ' +
+                '@MapAll(source = "context.customer") ' + "@Ignore(source = \"${path}\") " +
+                'Human map(Person person, @Ambient Context context); }'
+
+        expect:
+        errors(compile([], [mapper.toString()] + types)) == ['map(m.Person,m.Context): @Ignore names \'' + path +
+                '\', which percolate does not ask for: it is a parameter with @Ambient']
+
+        where:
+        path << ['context.user']
+    }
+
+    def '@Ignore of a property by the name of its getter leaves it out at the level #level'() {
+        def mapper = "@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.${level}) " +
+                '@Map(target = "name", source = "person.getName") ' +
+                '@Ignore(source = {"person.getPassword", "person.getAge"}) Human map(Person person); }'
+        def person = 'public class Person { private String name; private String password; private int age; ' +
+                'public String getName() { return name; } public String getPassword() { return password; } ' +
+                'public int getAge() { return age; } }'
+
+        expect:
+        errors(compile([], [mapper.toString(), person, 'public record Human(String name) {}'])).empty
+
+        where:
+        level << ['ERROR', 'WARN', 'IGNORE']
+    }
+
+    def 'a source of @MapAll with the name of a getter is read by a path with the name of the property'() {
+        def types = [
+                'public class Customer { private String id; private String name; ' +
+                        'public String getId() { return id; } public String getName() { return name; } }',
+                'public class Order { private Customer customer; private String number; ' +
+                        'public Customer getCustomer() { return customer; } public String getNumber() { return number; } }',
+                'public record Human(String id, String number, String name) {}',
+        ]
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                '@MapAll(source = "order") @MapAll(source = "order.getCustomer") ' +
+                '@Map(target = "name", source = "order.customer.name") Human map(Order order); }'
+
+        expect:
+        errors(compile([], [mapper] + types)).empty
+    }
+
+    def 'a name that only looks like a getter of a different name does not read it: #read'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                "@Map(target = \"name\", source = \"${read}\") ${method} }"
+
+        when:
+        def messages = errors(compile([], [mapper.toString(), 'public record Human(String name) {}',
+                'public class Person { public String issue; public String sue; }']))
+
+        then:
+        0 * _
+
+        expect:
+        messages.size() == 1
+        messages.first().contains(problem)
+
+        where:
+        read           | method                                  | problem
+        'person.issue' | 'Human map(Person person);'             | 'nothing reads \'person.sue\' of Person.'
+        'isActive'     | 'Human map(String active, String isActive);' | 'nothing reads the parameter \'active\''
+    }
+
+    def 'the message of an Optional source names the class of its value'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                '@Map(target = "name", source = "person.name") Human map(Optional<Person> person); }'
+        def types = ['public record Person(String name, String password) {}',
+                     'public record Human(@Nullable String name) {}']
+
+        expect:
+        errors(compile([], [mapper] + types)).first().contains('nothing reads \'person.password\' of Person.')
+    }
+
+    def 'the check runs if a missing supply of the target is no error: #level'() {
+        def mapper = "@Mapper public interface TheMapper { @Unmapped(target = Unmapped.Level.${level}, " +
+                'source = Unmapped.Level.ERROR) @Map(target = "name", source = "person.name") ' +
+                '@Ignore(source = "person.age") Bean map(Person person); }'
+        def bean = 'public class Bean { public void setName(String name) {} public void setVersion(String version) {} }'
+
+        expect:
+        errors(compile([], [mapper.toString(), bean] + TYPES)).size() == 1
+        errors(compile([], [mapper.toString(), bean] + TYPES)).first().contains('nothing reads \'person.password\'')
+
+        where:
+        level << ['WARN', 'IGNORE']
+    }
+
+    def 'a mandatory property without a supply is the only error of its method'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(target = Unmapped.Level.IGNORE, ' +
+                'source = Unmapped.Level.ERROR) @Map(target = "id", source = "order.number") View map(Order order); }'
+
+        expect:
+        errors(compile([], [mapper] + TYPES)) == ['map(m.Order): nothing sets \'number\' of View. Add ' +
+                '@Map(target = "number", ...)']
+    }
+
+    def 'an @Ignore for each side has its effect'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                NAME + '@Ignore(source = {"person.password", "person.age"}) @Ignore(target = "version") ' +
+                'Bean map(Person person); }'
+        def bean = 'public class Bean { public void setName(String name) {} public void setVersion(String version) {} }'
+        def compilation = compile([], [mapper, bean] + TYPES)
+
+        expect:
+        compilation.errors().empty
+        compilation.warnings().empty
+    }
+
+    def 'a level is no declaration for the other values of a method with branches'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(target = Unmapped.Level.IGNORE) ' +
+                '@MapSubtype(source = Dog.class, target = DogView.class) View map(Animal animal); ' +
+                'default DogView dog(Dog dog) { return new DogView(); } }'
+        def types = ['public class Animal {}', 'public class Dog extends Animal {}', 'public class View {}',
+                     'public class DogView extends View {}']
+
+        expect:
+        errors(compile([], [mapper] + types)).size() == 1
+    }
+
     def 'one message names all properties, and the @Ignore that it proposes compiles'() {
         def mapper = { String added ->
             '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +

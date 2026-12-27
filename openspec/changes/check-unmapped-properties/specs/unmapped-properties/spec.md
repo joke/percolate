@@ -82,13 +82,17 @@ If declarations build the target of a method from its parts, percolate SHALL che
 - **WHEN** no source path starts with an `@Ambient` parameter
 - **THEN** nothing is reported for it
 
+#### Scenario: An ambient source of a mapping of equal names
+- **WHEN** a method declares `@MapAll(source = "context.customer")` for an `@Ambient` parameter `context`, and nothing reads `context.customer.user`
+- **THEN** the message names `context.customer.user`, and `@Ignore(source = "context.customer.user")` leaves it out
+
 #### Scenario: A method without a declaration for the parts
 - **WHEN** a method has only `@MapSubtype` declarations for a sealed source
 - **THEN** its source is not checked
 
 ### Requirement: A path reads a property
 
-A property SHALL count as read if a source path of the method, also one from a `@MapAll`, ends at it, goes through it, or ends at an object that contains it. If a method of the author gets a complete object, each property of this object SHALL thus count as read.
+A property SHALL count as read if a source path of the method, also one from a `@MapAll`, ends at it, goes through it, or ends at an object that contains it. If a method of the author gets a complete object, each property of this object SHALL thus count as read. A segment of a path, also one in `@Ignore`, MAY be the name of the getter of the property. The first segment SHALL be the name of the parameter as it is.
 
 #### Scenario: A value of a mapping of equal names
 - **WHEN** `@MapAll` supplies `name` from `person.name`
@@ -97,6 +101,14 @@ A property SHALL count as read if a source path of the method, also one from a `
 #### Scenario: An equal name with a different supply
 - **WHEN** a method declares `@MapAll(source = "person")` and `@Map(target = "id", source = "customer.id")`, and `Person` has an `id` too
 - **THEN** `person.id` is not read
+
+#### Scenario: The name of a getter
+- **WHEN** a method declares `@Map(target = "name", source = "person.getName")` and `@Ignore(source = "person.getPassword")`
+- **THEN** `person.name` is read, and `person.password` is left out
+
+#### Scenario: A name that only looks like a getter
+- **WHEN** a class has the fields `issue` and `sue`, and a path reads `person.issue`
+- **THEN** `person.sue` is not read
 
 #### Scenario: A method that gets the complete object
 - **WHEN** a method declares `@Map(target = "label", source = "person", using = "label")`
@@ -120,6 +132,10 @@ Percolate SHALL ask for a name of a source only if a source path can read it and
 
 #### Scenario: A field of a superclass in a compiled library
 - **WHEN** a compiled superclass has the private field `id` and the method `getId()`
+- **THEN** percolate asks for `id`
+
+#### Scenario: A package-private field of a superclass in a different package
+- **WHEN** a superclass in a different package has the package-private field `id` and the public method `getId()`
 - **THEN** percolate asks for `id`
 
 #### Scenario: An interface

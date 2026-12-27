@@ -23,7 +23,6 @@ import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 
 // Which properties of a source nothing reads (design D5 of change check-unmapped-properties), and whether each ignored
@@ -38,6 +37,7 @@ public class SourceCheck {
     private final SourcePathCheck sourcePaths;
     private final EqualNames equalNames;
     private final SourceData data;
+    private final PathMatch match;
 
     // Adds each violation to the errors or the warnings of the scope. A wrong or rejected declaration leaves a path out
     // of the tree, which would look like a property that nothing reads, so only the names are checked then.
@@ -143,14 +143,7 @@ public class SourceCheck {
     // paths starts with the other.
     @VisibleForTesting
     boolean isRead(final List<String> property, final List<List<String>> paths) {
-        return paths.stream().anyMatch(path -> range(0, Math.min(path.size(), property.size()))
-                .allMatch(index -> isSameName(path.get(index), property.get(index))));
-    }
-
-    // A segment can be written as the name of the getter.
-    @VisibleForTesting
-    boolean isSameName(final String segment, final String name) {
-        return Stream.of(name, "get" + name, "is" + name).anyMatch(segment::equalsIgnoreCase);
+        return paths.stream().anyMatch(path -> match.isSameStart(path, property));
     }
 
     // Why the check does not ask for an ignored path, or empty if it does. Its existence is checked before.
@@ -161,7 +154,7 @@ public class SourceCheck {
             final List<List<String>> paths,
             final Map<List<String>, Checked> objects) {
         final var path = ignored.getPath();
-        if (scope.getInputs().published(path.get(0)).filter(Input::isAmbient).isPresent()) {
+        if (isUncheckedAmbient(scope, path, objects)) {
             return Optional.of(notAsked(ignored, "it is a parameter with @Ambient"));
         }
         if (isRead(path, paths)) {
@@ -174,6 +167,14 @@ public class SourceCheck {
                 : partRefusal(scope, path, paths, objects).map(reason -> notAsked(ignored, reason));
     }
 
+    // An @Ambient parameter is checked only where a mapping of equal names reads it, or a part of it.
+    @VisibleForTesting
+    boolean isUncheckedAmbient(
+            final TargetCheck.Scope scope, final List<String> path, final Map<List<String>, Checked> objects) {
+        return scope.getInputs().published(path.get(0)).filter(Input::isAmbient).isPresent()
+                && objects.keySet().stream().noneMatch(object -> match.startsWith(path, object));
+    }
+
     // Why a property that nothing reads is not asked for.
     @VisibleForTesting
     Optional<String> partRefusal(
@@ -182,7 +183,10 @@ public class SourceCheck {
             final List<List<String>> paths,
             final Map<List<String>, Checked> objects) {
         final var parent = path.subList(0, path.size() - 1);
-        final var object = objects.get(parent);
+        final var object = objects.values().stream()
+                .filter(found -> match.isSamePath(found.getPath(), parent))
+                .findFirst()
+                .orElse(null);
         final var owner = join(".", parent);
         if (object == null) {
             return Optional.of("it asks for the properties of a parameter and of a source of @MapAll only, and '"
@@ -195,7 +199,7 @@ public class SourceCheck {
 
     @VisibleForTesting
     Optional<String> noData(final TargetCheck.Scope scope, final Checked object, final String property) {
-        return data.names(object.getTypes(), scope.getCtx()).stream().anyMatch(property::equalsIgnoreCase)
+        return data.names(object.getTypes(), scope.getCtx()).stream().anyMatch(name -> match.isSameName(property, name))
                 ? Optional.empty()
                 : Optional.of("it is no data of " + simpleName(scope, object)
                         + ", because it has no field and no abstract accessor");
@@ -203,8 +207,9 @@ public class SourceCheck {
 
     @VisibleForTesting
     String simpleName(final TargetCheck.Scope scope, final Checked object) {
+        final var ctx = scope.getCtx();
         return object.getTypes().stream()
-                .map(type -> scope.getCtx().simpleName(type.getType()))
+                .map(type -> ctx.simpleName(data.value(type, ctx).getType()))
                 .findFirst()
                 .orElse("");
     }
@@ -261,10 +266,7 @@ public class SourceCheck {
 
     @VisibleForTesting
     boolean isLeftOut(final List<String> property, final List<List<String>> left) {
-        return left.stream()
-                .anyMatch(path -> path.size() == property.size()
-                        && range(0, path.size())
-                                .allMatch(index -> path.get(index).equalsIgnoreCase(property.get(index))));
+        return left.stream().anyMatch(path -> match.isSamePath(path, property));
     }
 
     @VisibleForTesting

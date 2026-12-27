@@ -49,6 +49,18 @@ class SourceDataSpec extends Specification {
         found == ['a', 'b', 'c']
     }
 
+    def 'the class of a type is that of its value'() {
+        when:
+        def found = data.value(type('Optional'), ctx)
+
+        then:
+        1 * reads.value(type('Optional'), ctx) >> type('P')
+        0 * _
+
+        expect:
+        found == type('P')
+    }
+
     def 'the data of the value of a type, in the order of the properties that a path can read'() {
         def full = method('getFull', 'String', [] as Set)
 

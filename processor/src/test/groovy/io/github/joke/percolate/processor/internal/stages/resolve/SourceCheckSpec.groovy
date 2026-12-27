@@ -31,9 +31,10 @@ class SourceCheckSpec extends Specification {
     SourcePathCheck sourcePaths = Mock()
     EqualNames equalNames = Mock()
     SourceData data = Mock()
+    PathMatch match = Mock()
     ResolveCtx ctx = Mock()
-    SourceCheck check = new SourceCheck(sourcePaths, equalNames, data)
-    SourceCheck spied = Spy(constructorArgs: [sourcePaths, equalNames, data])
+    SourceCheck check = new SourceCheck(sourcePaths, equalNames, data, match)
+    SourceCheck spied = Spy(constructorArgs: [sourcePaths, equalNames, data, match])
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -53,6 +54,12 @@ class SourceCheckSpec extends Specification {
                                 final List<Fill> fills = []) {
         new MethodDirectives(null, [], [:], [], [], [:], [], fills, left,
                 UnmappedLevels.DEFAULTS.with([(UnmappedSide.SOURCE): level]))
+    }
+
+    // With the real rules for the names of paths.
+    SourceCheck real() {
+        SourceData rules = new SourceData(Stub(SourceReads))
+        new SourceCheck(sourcePaths, equalNames, data, new PathMatch(rules))
     }
 
     def 'no level and no ignored source: nothing to do'() {
@@ -192,7 +199,7 @@ class SourceCheckSpec extends Specification {
 
     def 'the property #property is read by #path: #expected'() {
         expect:
-        check.isRead(property, [path]) == expected
+        real().isRead(property, [path]) == expected
 
         where:
         property             | path                        | expected
@@ -207,28 +214,80 @@ class SourceCheckSpec extends Specification {
     def 'why an ignored path is not asked for: #why'() {
         def left = ignored(path)
         def target = scope()
-        def error = new NameError(declared, why)
 
         when:
         spied.refusal(target, left, [['person', 'name']], [:])
 
         then:
+        1 * spied.isUncheckedAmbient(target, left.path, [:]) >> false
         1 * spied.isRead(left.path, [['person', 'name']]) >> read
-        ambient * spied.notAsked(left, 'it is a parameter with @Ambient') >> error
         parts * spied.partRefusal(target, left.path, [['person', 'name']], [:]) >> Optional.empty()
         1 * spied._
         0 * _
 
         where:
-        why      | path          | read  | ambient | parts
-        'unread' | 'person'      | false | 0       | 0
-        'a part' | 'person.name' | false | 0       | 1
+        why      | path          | read  | parts
+        'unread' | 'person'      | false | 0
+        'a part' | 'person.name' | false | 1
+    }
+
+    def 'a property that is not asked for is refused with the reason'() {
+        def left = ignored('person.name')
+        def target = scope()
+        def error = new NameError(declared, 'no data')
+
+        when:
+        def found = spied.refusal(target, left, [], [:])
+
+        then:
+        1 * spied.isUncheckedAmbient(target, left.path, [:]) >> false
+        1 * spied.isRead(left.path, []) >> false
+        1 * spied.partRefusal(target, left.path, [], [:]) >> Optional.of('why')
+        1 * spied.notAsked(left, 'why') >> error
+        1 * spied._
+        0 * _
+
+        expect:
+        found.get() == error
+    }
+
+    def 'an ambient parameter that is not checked has its own reason'() {
+        def left = ignored('locale')
+        def target = scope()
+        def error = new NameError(declared, 'ambient')
+
+        when:
+        def found = spied.refusal(target, left, [], [:])
+
+        then:
+        1 * spied.isUncheckedAmbient(target, left.path, [:]) >> true
+        1 * spied.notAsked(left, 'it is a parameter with @Ambient') >> error
+        1 * spied._
+        0 * _
+
+        expect:
+        found.get() == error
+    }
+
+    def 'an ambient parameter is checked only at or below a checked object: #path'() {
+        def objects = [(['locale', 'region']): checked('locale.region')]
+
+        expect:
+        real().isUncheckedAmbient(scope(), path.split('\\.').toList(), objects) == expected
+
+        where:
+        path                 | expected
+        'locale'             | true
+        'locale.other'       | true
+        'locale.region'      | false
+        'locale.region.code' | false
+        'person'             | false
     }
 
     def 'an ambient parameter and a path that is read are refused'() {
         when:
-        def ambient = check.refusal(scope(), ignored('locale'), [], [:])
-        def read = check.refusal(scope(), ignored('person.name'), [['person', 'name']], [:])
+        def ambient = real().refusal(scope(), ignored('locale'), [], [:])
+        def read = real().refusal(scope(), ignored('person.name'), [['person', 'name']], [:])
 
         then:
         0 * _
@@ -252,6 +311,8 @@ class SourceCheckSpec extends Specification {
         1 * spied.isRead(['person'], [['person', 'name']]) >> true
         1 * spied.noData(target, checked('person'), 'x') >> Optional.of('none')
         3 * spied._
+        1 * match.isSamePath(['person'], ['other']) >> false
+        2 * match.isSamePath(['person'], ['person']) >> true
         0 * _
 
         expect:
@@ -262,7 +323,7 @@ class SourceCheckSpec extends Specification {
     }
 
     def 'a name without data is no data'() {
-        SourceCheck partial = Spy(constructorArgs: [sourcePaths, equalNames, data])
+        SourceCheck partial = Spy(constructorArgs: [sourcePaths, equalNames, data, match])
         def target = scope()
         def object = checked('person')
 
@@ -273,6 +334,8 @@ class SourceCheckSpec extends Specification {
         then:
         2 * data.names([type('Person')], ctx) >> ['name']
         1 * partial.simpleName(target, object) >> 'Person'
+        1 * match.isSameName('NAME', 'name') >> true
+        1 * match.isSameName('full', 'name') >> false
         2 * partial._
         0 * _
 
@@ -283,13 +346,15 @@ class SourceCheckSpec extends Specification {
 
     def 'the simple name of the type of an object, or nothing'() {
         def object = checked('person')
+        def value = type('Value')
 
         when:
         def name = check.simpleName(scope(), object)
         def none = check.simpleName(scope(), new SourceCheck.Checked(['person'], [], null))
 
         then:
-        1 * ctx.simpleName(object.types[0].type) >> 'Person'
+        1 * data.value(object.types[0], ctx) >> value
+        1 * ctx.simpleName(value.type) >> 'Person'
         0 * _
 
         expect:
@@ -324,8 +389,8 @@ class SourceCheckSpec extends Specification {
         def target = scope()
 
         when:
-        def found = check.message(target, checked('person'), [], [])
-        def left = check.message(target, checked('person'), [], [['person']])
+        def found = real().message(target, checked('person'), [], [])
+        def left = real().message(target, checked('person'), [], [['person']])
 
         then:
         0 * _
@@ -342,11 +407,12 @@ class SourceCheckSpec extends Specification {
         def person = object.types[0].type
 
         when:
-        def found = check.message(target, object, [['person', 'name']], [['person', 'age']])
-        def none = check.message(target, object, [['person']], [])
+        def found = real().message(target, object, [['person', 'name']], [['person', 'age']])
+        def none = real().message(target, object, [['person']], [])
 
         then:
         1 * data.names(object.types, ctx) >> ['name', 'age', 'password']
+        1 * data.value(object.types[0], ctx) >> object.types[0]
         1 * ctx.simpleName(person) >> 'Person'
         1 * data.names(object.types, ctx) >> ['name']
         0 * _
@@ -359,8 +425,9 @@ class SourceCheckSpec extends Specification {
 
     def 'a path is left out only by itself'() {
         expect:
-        check.isLeftOut(['person', 'name'], [['person', 'Name']])
-        !check.isLeftOut(['person', 'name'], [['person'], ['person', 'age']])
+        real().isLeftOut(['person', 'name'], [['person', 'Name']])
+        real().isLeftOut(['person', 'name'], [['person', 'getName']])
+        !real().isLeftOut(['person', 'name'], [['person'], ['person', 'age']])
     }
 
     def 'several properties are proposed as a list'() {
