@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactorblocking
 
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Goal
@@ -160,6 +161,23 @@ class BlockingFluxSpec extends Specification {
         closed                          | closable
         Optional.of(CodeBlock.of('c')) | true
         Optional.empty()                | false
+    }
+
+    def 'a list that is marked as unmodifiable is made by its sequence'() {
+        def marked = targetType.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def codegen = strategy.codegen(sequence, marked, true, ctx)
+        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of('item'))
+
+        then:
+        1 * ctx.isList(list) >> true
+        1 * sequence.close(STREAM, { CodeBlock.of('$L\n', it).toString() == 'f.toStream()\n' }, marked, ctx) >>
+                Optional.of(CodeBlock.of('made'))
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == 'made\n'
     }
 
     def 'the code blocks on the elements: #name'() {

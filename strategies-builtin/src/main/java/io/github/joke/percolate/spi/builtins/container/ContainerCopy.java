@@ -15,6 +15,7 @@ import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.copyCode;
+import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.isPassedOn;
 
 // Copies a source container with the same content, so that a later change of one of them does not change the other one.
 // The elements are passed on. The copy is the one of the target type, or else the one of the source type, so that a
@@ -23,6 +24,8 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.co
 //
 // The clone of an Integer[] is an Integer[], and it throws if a Double is put into it. An
 // array of a subtype thus gets no copy.
+//
+// A source that never changes is not copied for a target of the same type that is marked as unmodifiable.
 //
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
@@ -33,7 +36,7 @@ public final class ContainerCopy implements ExpansionStrategy {
         final var target = goal.target().withNullness(NON_NULL);
         return goal
                 .source()
-                .filter(source -> !source.isNullable())
+                .filter(source -> !source.isNullable() && !isPassedOn(source, target))
                 .filter(source -> isCopyable(source, target, ctx))
                 .stream()
                 .flatMap(source ->

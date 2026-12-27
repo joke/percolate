@@ -16,21 +16,21 @@ Implement `add-map-conversion` first. Load the convention skills and `percolate-
 - [x] 2.1 Add the mark to `TypeUse` with its Javadoc, and the question if two marks agree (design D1, D3). Verify with unit specs for the default, for `withNullness`, and that equality and the text ignore the mark.
 - [x] 2.2 Read the mark by the simple name (design D6). Verify with unit specs for each name, for an annotation of the type and of the member, for a type variable, for a part, and for a contradiction.
 - [x] 2.3 Carry the mark through `Supertypes` and `MemberReader`. Verify with unit specs for a subtype, a type argument and a captured wildcard. Search for each other place that creates a `TypeUse`, and verify each of them.
-- [ ] 2.4 Add the marks to `GoalKey` (design D2). Verify with a compile test that a target with a marked and an unmarked property from one source gets two different lists, also if only an inner list has the mark.
+- [x] 2.4 Add the marks to `GoalKey` (design D2). Verify with a compile test that a target with a marked and an unmarked property from one source gets two different lists, also if only an inner list has the mark.
 
 ## 3. The behaviour
 
-- [ ] 3.1 Wrap in `CollectionContainer`, `ContainerCopies` and `MapMapping` (design D5). Verify with the matrix rows for a marked target, and with a compile test for each map interface with and without a wrapper.
-- [ ] 3.2 Pass on an unmodifiable source (design D3). Verify with rows for each combination of a source and a target: no mark, unmodifiable, view.
-- [ ] 3.3 Map each element if the marks of the parts do not agree (design D3). Verify with rows for a list in a list, a list in a map, and a class with a type argument, which stays as it is.
-- [ ] 3.4 Correct the casts for a wrapped copy. Verify with compile tests with `-Xlint:all -Werror` at each place of a type.
-- [ ] 3.5 Verify with compile tests each scenario of "A mark never refuses a mapping", and that no diagnostic is reported.
-- [ ] 3.6 Correct the short forms of `CollectList` and `BlockingFlux`. Verify with tests that run each scenario of `reactor-containers`, and that a list from `collectList` can be changed.
+- [x] 3.1 Wrap in `CollectionContainer`, `ContainerCopies` and `MapMapping` (design D5). Verify with the matrix rows for a marked target, and with a compile test for each map interface with and without a wrapper.
+- [x] 3.2 Pass on an unmodifiable source (design D3). Verify with rows for each combination of a source and a target: no mark, unmodifiable, view.
+- [x] 3.3 Map each element if the marks of the parts do not agree (design D3). Verify with rows for a list in a list, a list in a map, and a class with a type argument, which stays as it is.
+- [x] 3.4 Correct the casts for a wrapped copy. Verify with compile tests with `-Xlint:all -Werror` at each place of a type.
+- [x] 3.5 Verify with compile tests each scenario of "A mark never refuses a mapping", and that no diagnostic is reported.
+- [x] 3.6 Correct the short forms of `CollectList` and `BlockingFlux`. Verify with tests that run each scenario of `reactor-containers`, and that a list from `collectList` can be changed.
 
 ## 4. Documentation
 
-- [ ] 4.1 Add the part about modifiable and unmodifiable collections to the page for collections, with the names, the table and a compiled example. Verify that it names each limit of the spec, and that the example specs and the Antora build pass.
-- [ ] 4.2 Correct the other pages: the table of the copies, the cases in `structure.adoc`, the warning about unmodifiable lists on the migration page, and the page for Reactor. Add the migration of a type that already has such an annotation. Verify with a search for "copy" and "unmodifiable" that no page contradicts the table.
+- [x] 4.1 Add the part about modifiable and unmodifiable collections to the page for collections, with the names, the table and a compiled example. Verify that it names each limit of the spec, and that the example specs and the Antora build pass.
+- [x] 4.2 Correct the other pages: the table of the copies, the cases in `structure.adoc`, the warning about unmodifiable lists on the migration page, and the page for Reactor. Add the migration of a type that already has such an annotation. Verify with a search for "copy" and "unmodifiable" that no page contradicts the table.
 
 ## 5. Full verification
 

@@ -180,9 +180,10 @@ class StructureSpec extends Specification {
         def offers = offered.collect { offer(it) }
 
         when:
-        def selected = structure.same(offers)
+        def selected = structure.same(type('A'), type('A'), offers)
 
         then:
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         0 * _
 
         expect:
@@ -194,6 +195,25 @@ class StructureSpec extends Specification {
         [Rule.Kind.PRESENT, Rule.Kind.COPY]        | ['COPY']
         [Rule.Kind.CALL, Rule.Kind.PRESENT]        | ['PRESENT']
         [Rule.Kind.CALL, Rule.Kind.WRAP]           | []
+    }
+
+    def 'the parts are mapped instead, if a mark asks for it: #name'() {
+        def offers = offered.collect { offer(it) }
+
+        when:
+        def selected = picker.keeping(offers, mapParts)
+
+        then:
+        0 * _
+
+        expect:
+        labels(selected) == expected
+
+        where:
+        name                  | mapParts | offered                          | expected
+        'no part to map'      | false    | [Rule.Kind.COPY, Rule.Kind.EACH] | ['COPY']
+        'a part to map'       | true     | [Rule.Kind.USE, Rule.Kind.EACH]  | ['EACH']
+        'nothing to map with' | true     | [Rule.Kind.COPY, Rule.Kind.WRAP] | ['COPY']
     }
 
     def 'a method with the exact result wins over one with a result that is never null: #results'() {

@@ -96,6 +96,21 @@ class DirectAssignSpec extends Specification {
         side << ['target', 'source']
     }
 
+    def 'a source that never changes is used although percolate copies its type'() {
+        def marked = TypeUse.nonNull(target)
+                .withModifiability(io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE)
+
+        when:
+        def usable = new DirectAssign().isUsable(marked, marked, ctx)
+
+        then:
+        1 * ctx.isAssignable(marked, marked) >> true
+        0 * _
+
+        expect:
+        usable
+    }
+
     private static io.github.joke.percolate.spi.IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as io.github.joke.percolate.spi.IncomingValues
     }

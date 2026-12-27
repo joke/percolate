@@ -1,5 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.spi.Modifiability
+import javax.lang.model.element.Name
+import javax.lang.model.element.TypeElement
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeElements
@@ -205,5 +208,69 @@ class ExpressionTypesSpec extends Specification {
 
         where:
         same << [true, false]
+    }
+
+    def 'a #kind step for a marked #declared is wrapped: #wrapped'() {
+        TypeElement declaration = Mock()
+        Name name = Mock()
+        def target = T.withModifiability(Modifiability.UNMODIFIABLE)
+        def rule = Rule.of(kind, 'r', 1, JOIN, Premise.from(A))
+        def value = new Expr(target, 'r', Optional.of(new Expr.Step(rule, [leaf('x')], [])))
+
+        when:
+        def result = types.isWrapped(value, value.step.get())
+
+        then:
+        asked * ctx.asTypeElement(T.type) >> Optional.of(declaration)
+        asked * declaration.qualifiedName >> name
+        asked * name.toString() >> declared
+        0 * _
+
+        expect:
+        result == wrapped
+
+        where:
+        kind           | declared           | asked | wrapped
+        Rule.Kind.COPY | 'java.util.List'   | 1     | true
+        Rule.Kind.WRAP | 'java.util.Set'    | 1     | true
+        Rule.Kind.COPY | 'java.lang.Object' | 1     | false
+        Rule.Kind.USE  | 'java.util.List'   | 0     | false
+    }
+
+    def 'a wrapped copy has the declared type and no cast'() {
+        ExpressionTypes subject = Spy(constructorArgs: [ctx])
+        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(T))
+        def value = step('r', rule, [leaf('x')])
+
+        when:
+        def actual = subject.actualType(value)
+
+        then:
+        1 * subject.typeOf(value) >> T.type
+        1 * subject.passedOn(value.step.get(), T.type) >> Optional.of(A.type)
+        1 * subject.isWrapped(value, value.step.get()) >> true
+        1 * subject._
+        0 * _
+
+        expect:
+        actual == T.type
+    }
+
+    def 'a wrapped copy is no copy that needs a cast'() {
+        ExpressionTypes subject = Spy(constructorArgs: [ctx])
+        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(T))
+        def value = step('r', rule, [leaf('x')])
+
+        when:
+        def cast = subject.isCopy(value, T.type)
+
+        then:
+        1 * subject.makesCopy(value, value.step.get()) >> true
+        1 * subject.isWrapped(value, value.step.get()) >> true
+        1 * subject._
+        0 * _
+
+        expect:
+        !cast
     }
 }

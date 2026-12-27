@@ -29,7 +29,8 @@ import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Collects the elements of a Flux into a Mono of a sequence, without blocking: each element is converted on the Flux,
-// and collectList gathers them. A List is the result of collectList itself, each other sequence is made from it.
+// and collectList gathers them. A List that can be changed is the result of collectList itself, each other sequence is
+// made from it.
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class CollectList implements ExpansionStrategy {
@@ -71,7 +72,7 @@ public final class CollectList implements ExpansionStrategy {
 
     @VisibleForTesting
     ScopeCodegen codegen(final Sequence target, final TypeUse targetType, final boolean isSame, final ResolveCtx ctx) {
-        final var isList = ctx.isList(targetType.getType());
+        final var isList = ctx.isList(targetType.getType()) && !targetType.isUnmodifiable();
         final UnaryOperator<CodeBlock> collected = elements -> collect(elements, target, targetType, isList, ctx);
         return passingOn(
                 isSame,
@@ -80,7 +81,7 @@ public final class CollectList implements ExpansionStrategy {
                         collected.apply(CodeBlock.of("$L$Z.map($N -> $L)", operand, variable, body)));
     }
 
-    // A List is the result of collectList itself, each other sequence is made from it.
+    // A List that can be changed is the result of collectList itself, each other sequence is made from it.
     @VisibleForTesting
     CodeBlock collect(
             final CodeBlock elements,

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.reactor
 
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.reactor.test.Goals
 import io.github.joke.percolate.spi.ContainerView
@@ -156,6 +157,22 @@ class CollectListSpec extends Specification {
 
         where:
         declared << [true, false]
+    }
+
+    def 'a list that is marked as unmodifiable is made by its sequence'() {
+        def marked = targetList.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        ScopeCodegen codegen = strategy.codegen(sequence, marked, true, ctx)
+        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of('item'))
+
+        then:
+        1 * ctx.isList(list) >> true
+        1 * sequence.close(STREAM, CodeBlock.of('collected.stream()'), marked, ctx) >> Optional.of(CodeBlock.of('made'))
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == 'f.collectList().map(collected -> made)\n'
     }
 
     def 'the code maps each element and collects them: #name'() {

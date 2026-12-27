@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
@@ -9,6 +10,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
@@ -33,6 +35,7 @@ public final class MapMapping implements ExpansionStrategy {
     private final MapCreation creation = new MapCreation();
     private final MapLimits limits = new MapLimits();
     private final Wildcards wildcards = new Wildcards();
+    private final Unmodifiables unmodifiables = new Unmodifiables();
 
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
@@ -52,21 +55,32 @@ public final class MapMapping implements ExpansionStrategy {
     @VisibleForTesting
     Answer answer(final TypeUse from, final TypeUse target, final TypeUse to, final ResolveCtx ctx) {
         return creation.of(target, wildcards.targetContent(to.argument(0), ctx).getType(), ctx)
-                .<Answer>map(created -> rule(from, targetContent(target, to, ctx), created, ctx))
+                .<Answer>map(created -> rule(from, targetContent(target, to, ctx), created, finish(target, ctx), ctx))
                 .orElseGet(() -> refusal(from, target, ctx));
     }
 
     // The goal of the key and of the value, and the warnings of the class that the step creates.
     @VisibleForTesting
-    Rule rule(final TypeUse from, final Result target, final MapCreation.Created created, final ResolveCtx ctx) {
+    Rule rule(
+            final TypeUse from,
+            final Result target,
+            final MapCreation.Created created,
+            final UnaryOperator<CodeBlock> finished,
+            final ResolveCtx ctx) {
         final var rule = entries(
                 "entries",
                 STEP,
-                new MapEntries(target.getType(), created.getSupplier()),
+                new MapEntries(target.getType(), created.getSupplier(), finished),
                 source(from),
                 each("key", wildcards.sourceContent(from.argument(0), ctx), target.getKey()),
                 each("value", wildcards.sourceContent(from.argument(1), ctx), target.getValue()));
         return limits.warned(rule, created.getClassName(), target.getKey(), target.getValue(), ctx);
+    }
+
+    // What happens to the collected map: a target that is marked as unmodifiable gets a wrapper.
+    @VisibleForTesting
+    UnaryOperator<CodeBlock> finish(final TypeUse target, final ResolveCtx ctx) {
+        return collected -> unmodifiables.applied(target, collected, ctx);
     }
 
     // The type that the code creates, with its key and its value.

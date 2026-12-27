@@ -4,6 +4,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.EntryCodegen;
 import io.github.joke.percolate.spi.EntryRenderContext;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -15,6 +16,7 @@ class MapEntries implements EntryCodegen {
 
     private final TypeMirror result;
     private final CodeBlock supplier;
+    private final UnaryOperator<CodeBlock> finished;
 
     @Override
     public CodeBlock key(final String entry) {
@@ -30,13 +32,13 @@ class MapEntries implements EntryCodegen {
     // collectors, which throws for a null value and for equal keys.
     @Override
     public CodeBlock weave(final EntryRenderContext context) {
-        return CodeBlock.of(
+        return finished.apply(CodeBlock.of(
                 "$L$Z.entrySet()$Z.stream()$Z.<$T>collect($L, $L, $T::putAll)",
                 context.source(),
                 result,
                 supplier,
                 put(context),
-                Map.class);
+                Map.class));
     }
 
     // The lambda that puts one converted entry into the result. It has a block if a body has local variables.

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import java.util.function.UnaryOperator
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.EntryRenderContext
@@ -18,7 +19,7 @@ class MapEntriesSpec extends Specification {
     EntryRenderContext context = Mock()
 
     @Subject
-    MapEntries entries = new MapEntries(result, CodeBlock.of('Own::new'))
+    MapEntries entries = new MapEntries(result, CodeBlock.of('Own::new'), { it } as UnaryOperator<CodeBlock>)
 
     static ScopeBody body(final String value, final String declaration = null) {
         def declarations = CodeBlock.builder()
@@ -35,7 +36,8 @@ class MapEntriesSpec extends Specification {
     }
 
     def 'the converted entries are collected into the created class'() {
-        MapEntries subject = Spy(constructorArgs: [result, CodeBlock.of('Own::new')])
+        UnaryOperator<CodeBlock> seal = { CodeBlock.of('seal($L)', it) }
+        MapEntries subject = Spy(constructorArgs: [result, CodeBlock.of('Own::new'), seal])
 
         when:
         def code = CodeBlock.of('$L\n', subject.weave(context)).toString()
@@ -48,7 +50,7 @@ class MapEntriesSpec extends Specification {
         0 * _
 
         expect:
-        code == 'prices.entrySet().stream().<p.Own>collect(Own::new, accumulator, java.util.Map::putAll)\n'
+        code == 'seal(prices.entrySet().stream().<p.Own>collect(Own::new, accumulator, java.util.Map::putAll))\n'
     }
 
     def 'bodies without variables give a lambda with one expression'() {

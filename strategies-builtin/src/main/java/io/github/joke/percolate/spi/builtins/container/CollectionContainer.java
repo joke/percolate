@@ -16,6 +16,7 @@ import static io.github.joke.percolate.spi.builtins.container.StreamContainer.ST
 abstract class CollectionContainer implements Sequence {
 
     private final Wildcards wildcards = new Wildcards();
+    private final Unmodifiables unmodifiables = new Unmodifiables();
 
     // The interface of the collection.
     @OverrideOnly
@@ -50,7 +51,9 @@ abstract class CollectionContainer implements Sequence {
     @Override
     public Optional<CodeBlock> close(
             final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(intermediate).filter(STREAM::equals).map(name -> collect(elements, target, ctx));
+        return Optional.of(intermediate)
+                .filter(STREAM::equals)
+                .map(name -> unmodifiables.applied(target, collect(elements, target, ctx), ctx));
     }
 
     @VisibleForTesting
@@ -65,15 +68,18 @@ abstract class CollectionContainer implements Sequence {
                 collectionType());
     }
 
-    // A list and a set of one element refuse each change, so the value goes into a new collection. Their factories take
-    // null, and an array as one element.
+    // A list and a set of one element refuse each change, so the value of a modifiable target goes into a new
+    // collection. Their factories take null, and an array as one element.
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return CodeBlock.of("new $T<>($T.$N($L))", copyType(), Collections.class, singleton(), value);
+        return unmodifiables.isWrapped(target, ctx)
+                ? CodeBlock.of(
+                        "$T.$L$N($L)", Collections.class, unmodifiables.typeArguments(target, ctx), singleton(), value)
+                : CodeBlock.of("new $T<>($T.$N($L))", copyType(), Collections.class, singleton(), value);
     }
 
     @Override
     public Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("new $T<>($L)", copyType(), sequence));
+        return Optional.of(unmodifiables.applied(target, CodeBlock.of("new $T<>($L)", copyType(), sequence), ctx));
     }
 }

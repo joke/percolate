@@ -17,7 +17,6 @@ import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TE
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.Rule.Kind.COPY;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Rule.Kind.USE;
@@ -123,14 +122,14 @@ class Structure {
     @VisibleForTesting
     List<Offer> converted(
             final GoalKey goal, final TypeUse source, final List<Offer> all, final Consumer<Refusal> refuse) {
-        return source.equals(goal.target()) ? same(all) : different(goal, source, all, refuse);
+        return source.equals(goal.target()) ? same(source, goal.target(), all) : different(goal, source, all, refuse);
     }
 
     // No method is called for equal types. A value that can be absent and has no use or copy of its own is copied
     // when it is present.
     @VisibleForTesting
-    List<Offer> same(final List<Offer> all) {
-        final var same = offers.of(all, USE, COPY);
+    List<Offer> same(final TypeUse source, final TypeUse target, final List<Offer> all) {
+        final var same = offers.keeping(all, shapes.hasPartToMap(source, target));
         return same.isEmpty() ? offers.of(all, PRESENT) : same;
     }
 
@@ -169,7 +168,7 @@ class Structure {
             return absent(source, goal.target(), all);
         }
         return shapes.isSupertype(source, goal.target())
-                ? offers.of(all, USE, COPY)
+                ? offers.keeping(all, shapes.hasPartToMap(source, goal.target()))
                 : structured(goal, source, all, refuse);
     }
 

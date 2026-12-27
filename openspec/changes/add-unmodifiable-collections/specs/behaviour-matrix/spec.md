@@ -4,7 +4,7 @@
 
 ### Requirement: The matrix covers changes of a result
 
-The matrix SHALL contain rows that change the returned collection. It SHALL run them for `List`, `Set`, `Collection` and `Map`, each with a copy, with a conversion and, for a `List` and a `Set`, with one wrapped value. It SHALL run each of them without a mark and with a mark for unmodifiable.
+The matrix SHALL contain rows that change the returned collection. It SHALL run them for `List`, `Set`, `Collection` and `Map`, each with a copy. It SHALL run them for `List`, `Set` and `Map` with a conversion, and for `List` and `Set` with one wrapped value. A `Collection` has no element conversion, so its rows are copies. It SHALL run each of them without a mark and with a mark for unmodifiable.
 
 #### Scenario: Without a mark
 - **WHEN** a row adds an element to a result without a mark

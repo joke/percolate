@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Premise
@@ -218,6 +219,99 @@ class ContainerCopySpec extends Specification {
 
         expect:
         error.cause instanceof UnsupportedOperationException
+    }
+
+    def 'a source that never changes is passed on, so it gets no copy'() {
+        def marked = demanded.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def rules = new ContainerCopy().rules(Goals.demanding(marked, marked), ctx).toList()
+
+        then:
+        0 * _
+
+        expect:
+        rules.empty
+    }
+
+    def 'a #source source is passed on to a #target target of the same type: #passed'() {
+        expect:
+        ContainerCopies.isPassedOn(demanded.withModifiability(source), demanded.withModifiability(target)) == passed
+        ContainerCopies.isPassedOn(demanded.withModifiability(source),
+                TypeUse.nullable(type).withModifiability(target)) == passed
+        ContainerCopies.isPassedOn(TypeUse.nullable(type).withModifiability(source),
+                TypeUse.nullable(type).withModifiability(target)) == passed
+
+        where:
+        source                     | target                     | passed
+        Modifiability.UNMODIFIABLE | Modifiability.UNMODIFIABLE | true
+        Modifiability.VIEW         | Modifiability.UNMODIFIABLE | false
+        Modifiability.UNMODIFIABLE | Modifiability.MODIFIABLE   | false
+    }
+
+    def 'a source of another type is not passed on'() {
+        TypeMirror other = Mock()
+        def source = TypeUse.nonNull(other).withModifiability(Modifiability.UNMODIFIABLE)
+
+        expect:
+        !ContainerCopies.isPassedOn(source, demanded.withModifiability(Modifiability.UNMODIFIABLE))
+    }
+
+    def 'a #name is copied only for a target of its type that is wrapped: #copied'() {
+        TypeElement declaration = Mock()
+        Name declared = Mock()
+        def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def copy = ContainerCopies.mapCopy(name, type, target, ctx)
+
+        then:
+        1 * ctx.isSameType(type, type) >> same
+        (same ? 1 : 0) * ctx.asTypeElement(type) >> Optional.of(declaration)
+        (same ? 1 : 0) * declaration.qualifiedName >> declared
+        (same ? 1 : 0) * declared.toString() >> name
+        0 * _
+
+        expect:
+        copy == Optional.ofNullable(copied)
+
+        where:
+        name                     | same  | copied
+        'java.util.SortedMap'    | true  | TreeMap
+        'java.util.NavigableMap' | true  | TreeMap
+        'java.util.SequencedMap' | true  | LinkedHashMap
+        'java.util.SortedMap'    | false | null
+    }
+
+    def 'a sorted map is not copied for a target without a mark'() {
+        when:
+        def copy = ContainerCopies.mapCopy('java.util.SortedMap', type, demanded, ctx)
+
+        then:
+        1 * ctx.isSameType(type, type) >> true
+        0 * _
+
+        expect:
+        copy.empty
+    }
+
+    def 'the copy of a map for a marked target is wrapped'() {
+        TypeElement declaration = Mock()
+        Name declared = Mock()
+        def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def code = ContainerCopies.copyCode(type, target, ctx).get().apply(CodeBlock.of('s'))
+
+        then:
+        1 * ctx.containers() >> []
+        2 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        2 * declaration.qualifiedName >> declared
+        2 * declared.toString() >> 'java.util.Map'
+        0 * _
+
+        expect:
+        code.toString() == 'java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(s))'
     }
 
     private static IncomingValues single() {

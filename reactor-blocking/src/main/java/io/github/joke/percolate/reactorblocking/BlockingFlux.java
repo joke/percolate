@@ -24,7 +24,7 @@ import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps a Flux into a sequence that is no Flux, and blocks for it: the elements are converted on the stream of the Flux.
-// A List whose elements are only passed on is collectList().block().
+// A List that can be changed and whose elements are only passed on is collectList().block().
 @AutoService(ExpansionStrategy.class)
 @NoArgsConstructor
 public final class BlockingFlux implements ExpansionStrategy {
@@ -68,7 +68,7 @@ public final class BlockingFlux implements ExpansionStrategy {
 
     @VisibleForTesting
     ScopeCodegen codegen(final Sequence target, final TypeUse targetType, final boolean isSame, final ResolveCtx ctx) {
-        final var isList = ctx.isList(targetType.getType());
+        final var isList = ctx.isList(targetType.getType()) && !targetType.isUnmodifiable();
         final UnaryOperator<CodeBlock> closed =
                 elements -> target.close(STREAM, elements, targetType, ctx).orElseThrow();
         return passingOn(
