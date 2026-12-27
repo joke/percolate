@@ -183,3 +183,21 @@ Alternative: refuse such a target. Rejected by the author of this project: a rem
 ## Migration Plan
 
 No mapper must change, except the chain of two methods that `proposal.md` names. A method that converts a complete map stays in use, and the author can remove it if percolate gives the same result. The migration page says for the nullness of a `Map` which methods are not necessary any more.
+
+## Corrections during the implementation
+
+- The new stage for warnings (D7) needs the position of a step. The code for this position moved from
+  `RealisationDiagnosticsStage` into the new class `SpotSubjects`. Errors and warnings use the same positions.
+- Percolate reports the warnings only if the mapper has no error.
+- `Spot.what()` gives the words for the place (D5). `RealisationDiagnosticsStage.what` is removed.
+- D5 said that `Structure.isSaidForSequences` must also apply to two maps. It is not changed. The text for a generated
+  method is a fallback reason. Percolate shows it only at the place of the missing conversion. For two maps, that place
+  is a key or a value, and never the place of the maps. A compile test verifies that there is one error.
+- `MapMapping` has three helpers: `MapCreation` selects the class (D6), `MapLimits` gives the warnings (D7), and
+  `MapEntries` writes the code (D3).
+- `Premise.each(name, element, target)` is the factory for the premise of a key and of a value.
+- For a wildcard in the source, percolate reads the upper bound. Without an upper bound, it reads `Object`.
+- The variable for the result gets its name from its type, for example `map`, or `map_` if `map` is in use.
+- The warning names a return value as "the return value".
+- `SubtypeSpec` expected an error for a `Map<String, Integer>` to a `Map<String, Number>`. This pair now has a result,
+  and the row moved to `MapMatrixSpec`.

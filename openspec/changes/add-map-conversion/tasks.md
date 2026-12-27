@@ -41,8 +41,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 6. Full verification
 
-- [ ] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 6.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for the chain of two methods. Verify with `git log -1` that the sign-off exists.
+- [x] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 6.2 Commit with `/commit-commands:commit`, signed off, as `feat!` with a `BREAKING CHANGE` footer for the chain of two methods. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
