@@ -109,7 +109,7 @@ public final class ResolveNamesStage implements Stage {
         directives.getBinds().forEach(bind -> subjects.putIfAbsent(join(".", bind.getTargetPath()), bind.getSubject()));
         directives
                 .getIgnoredTargets()
-                .forEach(ignored -> subjects.putIfAbsent(join(".", ignored.getTargetPath()), ignored.getSubject()));
+                .forEach(ignored -> subjects.putIfAbsent(join(".", ignored.getPath()), ignored.getSubject()));
         directives.getFills().forEach(fill -> subjects.putIfAbsent(join(".", fill.getTargetPath()), fill.getSubject()));
         return subjects;
     }

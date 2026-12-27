@@ -11,6 +11,8 @@ import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.UnmappedLevel;
+import io.github.joke.percolate.spi.UnmappedSide;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +28,9 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Comparator.comparing;
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
-import static java.util.stream.Stream.concat;
 
 // A type can inherit one method from two supertypes. Both declarations are then one method of the type, and one of
 // them must satisfy both: its result fits each declared result, it takes each value that a declaration takes, and it
@@ -115,20 +117,17 @@ final class SharedSignatures {
         final var sink = new DirectiveSinkImpl();
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
         final var parameters = method.getMethod().getParameters();
-        final var declared = concat(
-                        concat(
-                                concat(
-                                        sink.getBinds().stream().map(this::bindText),
-                                        sink.getFills().stream().map(this::fillText)),
-                                concat(
-                                        sink.getIgnoredTargets().stream().map(this::ignoredTargetText),
-                                        sink.getMethods().entrySet().stream().map(this::methodText))),
-                        concat(
-                                sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
-                                concat(
-                                        branchTexts(sink.getBranches()),
-                                        sink.getScopeInputOverrides().stream()
-                                                .map(override -> parameterText(override, parameters)))))
+        final var declared = Stream.of(
+                        sink.getBinds().stream().map(this::bindText),
+                        sink.getFills().stream().map(this::fillText),
+                        sink.getIgnoredTargets().stream().map(this::ignoredTargetText),
+                        sink.getIgnoredSources().stream().map(this::ignoredSourceText),
+                        sink.getLevels().entrySet().stream().map(this::levelText),
+                        sink.getMethods().entrySet().stream().map(this::methodText),
+                        sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
+                        branchTexts(sink.getBranches()),
+                        sink.getScopeInputOverrides().stream().map(override -> parameterText(override, parameters)))
+                .flatMap(identity())
                 .sorted()
                 .collect(toUnmodifiableList());
         return declared.isEmpty()
@@ -156,7 +155,17 @@ final class SharedSignatures {
 
     @VisibleForTesting
     String ignoredTargetText(final IgnoredPath ignored) {
-        return "ignore target " + ignored.getTargetPath();
+        return "ignore target " + ignored.getPath();
+    }
+
+    @VisibleForTesting
+    String ignoredSourceText(final IgnoredPath ignored) {
+        return "ignore source " + ignored.getPath();
+    }
+
+    @VisibleForTesting
+    String levelText(final Map.Entry<UnmappedSide, UnmappedLevel> level) {
+        return "unmapped " + level.getKey() + " " + level.getValue();
     }
 
     @VisibleForTesting

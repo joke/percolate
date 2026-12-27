@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.processor.model.UnmappedLevels
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
@@ -443,5 +445,27 @@ class ProcessorOptionsReaderSpec extends Specification {
 
         expect:
         options == ['percolate.time.zone': 'UTC']
+    }
+
+    def 'the level options #options select #target for the target and #source for the source'() {
+        when:
+        def levels = reader.unmappedLevels(options)
+
+        then:
+        0 * _
+
+        expect:
+        levels == new UnmappedLevels(target, source)
+
+        where:
+        options                                                                  | target              | source
+        [:]                                                                      | UnmappedLevel.ERROR | UnmappedLevel.IGNORE
+        ['percolate.unmapped.target': '', 'percolate.unmapped.source': '']       | UnmappedLevel.ERROR | UnmappedLevel.IGNORE
+        ['percolate.unmapped.target': null, 'percolate.unmapped.source': null]   | UnmappedLevel.ERROR | UnmappedLevel.IGNORE
+        ['percolate.unmapped.target': 'error', 'percolate.unmapped.source': 'error'] | UnmappedLevel.ERROR | UnmappedLevel.ERROR
+        ['percolate.unmapped.target': 'warn', 'percolate.unmapped.source': 'warn']   | UnmappedLevel.WARN  | UnmappedLevel.WARN
+        ['percolate.unmapped.target': 'ignore', 'percolate.unmapped.source': 'ignore'] | UnmappedLevel.IGNORE | UnmappedLevel.IGNORE
+        ['percolate.unmapped.target': 'WARN', 'percolate.unmapped.source': 'Error']  | UnmappedLevel.WARN  | UnmappedLevel.ERROR
+        ['percolate.unmapped.target': 'strict', 'percolate.unmapped.source': 'no']   | UnmappedLevel.ERROR | UnmappedLevel.IGNORE
     }
 }

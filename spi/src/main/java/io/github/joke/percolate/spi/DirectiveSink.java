@@ -5,7 +5,7 @@ import javax.lang.model.element.VariableElement;
 
 /**
  * What a {@link DirectiveReader} declares about one mapper method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}): exactly nine entry points, each a neutral structural fact the
+ * {@code decouple-engine-from-strategy-semantics}): exactly ten entry points, each a neutral structural fact the
  * engine assembles without ever learning the annotation vocabulary behind it.
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
@@ -13,7 +13,8 @@ import javax.lang.model.element.VariableElement;
  * author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
  * publishes a mapper-method parameter as a named scope input; {@link #ignoreTarget} leaves a property to
  * the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
- * a mapping of its own for a subtype of the source of the return value; {@link #reject} states that what the author
+ * a mapping of its own for a subtype of the source of the return value; {@link #unmapped} sets how unmapped properties of
+ * the method are reported; {@link #reject} states that what the author
  * wrote is malformed on the reader's own terms.
  *
  * <p>A rejection is <b>unconditional</b>: the declaration itself is wrong, so it is reported whether or not anything
@@ -25,7 +26,7 @@ import javax.lang.model.element.VariableElement;
  * <p>If only one kind of operation may read the declared source, a reader binds the target without a source and binds the
  * source to its child {@link Goal#ARGUMENT}. No other route to the target then has a source.
  */
-public interface DirectiveSink {
+public interface DirectiveSink extends LevelSink {
 
     /** Declares a target binding at {@code targetPath}, optionally pinned to {@code sourcePath} (empty for none). */
     void bind(List<String> targetPath, List<String> sourcePath, Subject subject);
@@ -64,11 +65,4 @@ public interface DirectiveSink {
 
     /** Publishes {@code parameter} as a named scope input with the declared {@code visibility}. */
     void scopeInput(VariableElement parameter, String name, Visibility visibility);
-
-    /**
-     * Rejects what the author wrote, with {@code message} reported verbatim at {@code subject} as a permanent error.
-     * The core neither interprets nor rewords it, so the reader — not the core — owns the vocabulary of its own
-     * annotation's rules.
-     */
-    void reject(Subject subject, String message);
 }

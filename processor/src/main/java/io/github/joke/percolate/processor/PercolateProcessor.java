@@ -31,6 +31,8 @@ import static io.github.joke.percolate.processor.ProcessorOptions.NULLNESS_UNREA
 import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FINAL;
 import static io.github.joke.percolate.processor.ProcessorOptions.SWITCH_STYLE;
 import static io.github.joke.percolate.processor.ProcessorOptions.TIME_ZONE;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_SOURCE;
+import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_TARGET;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
@@ -76,7 +78,9 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 SWITCH_STYLE,
                 HELPERS_VISIBILITY,
                 HELPERS_STATIC,
-                COMPONENT_MODEL);
+                COMPONENT_MODEL,
+                UNMAPPED_TARGET,
+                UNMAPPED_SOURCE);
         // The compiler asks after init, so the component and with it the strategies are there.
         final var declared = Optional.ofNullable(component).stream()
                 .flatMap(built -> built.optionCheck().strategyOptions().stream());

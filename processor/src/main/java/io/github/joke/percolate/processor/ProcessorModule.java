@@ -28,6 +28,7 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateMetho
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage;
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage;
+import io.github.joke.percolate.processor.model.UnmappedLevels;
 import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullabilityAnnotations;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
@@ -125,6 +126,14 @@ public final class ProcessorModule {
     @Named("componentModel")
     String componentModel(final ProcessorOptionsReader reader) {
         return reader.componentModel(processingEnvironment.getOptions());
+    }
+
+    // The levels of the options for unmapped properties. Provided on its own, like HelperStyle: only the discovery of
+    // the declarations reads them.
+    @VisibleForTesting
+    @Provides
+    UnmappedLevels unmappedLevels(final ProcessorOptionsReader reader) {
+        return reader.unmappedLevels(processingEnvironment.getOptions());
     }
 
     // The supported component models, in the order an unknown-token error lists them.

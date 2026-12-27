@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.UnmappedSide
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.ScopeInputOverride
@@ -312,6 +314,8 @@ class SharedSignaturesSpec extends Specification {
         then:
         1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
             sink.ignoreTarget(['u'], subject)
+            sink.ignoreSource(['v'], subject)
+            sink.unmapped(UnmappedSide.TARGET, UnmappedLevel.WARN)
             sink.bind(['t'], ['s'], subject)
             sink.input(['t'], DirectiveInput.scalar('format', 'yy', subject))
             sink.scopeInput(parameter, 'tenant', Visibility.INHERITED)
@@ -319,7 +323,9 @@ class SharedSignaturesSpec extends Specification {
         1 * element.parameters >> [parameter]
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures.bindText { Bind bind -> bind.targetPath == ['t'] } >> 'c'
-        1 * signatures.ignoredTargetText { IgnoredPath path -> path.targetPath == ['u'] } >> 'd'
+        1 * signatures.ignoredTargetText { IgnoredPath path -> path.path == ['u'] } >> 'd'
+        1 * signatures.ignoredSourceText { IgnoredPath path -> path.path == ['v'] } >> 'e'
+        1 * signatures.levelText { Map.Entry entry -> entry.key == UnmappedSide.TARGET } >> 'f'
         1 * signatures.texts { Map.Entry entry -> entry.key == 't' } >> Stream.of('a')
         1 * signatures.parameterText({ ScopeInputOverride override -> override.name == 'tenant' }, [parameter]) >> 'b'
         1 * parameter.simpleName >> name
@@ -328,7 +334,22 @@ class SharedSignaturesSpec extends Specification {
         0 * _
 
         expect:
-        actual == '[a, b, c, d] [source]'
+        actual == '[a, b, c, d, e, f] [source]'
+    }
+
+    def 'a level and an ignored source are written without their position'() {
+        when:
+        def level = signatures.levelText(Map.entry(UnmappedSide.SOURCE, UnmappedLevel.ERROR))
+        def ignored = signatures.ignoredSourceText(new IgnoredPath(['p', 'age'], Mock(Subject)))
+
+        then:
+        1 * signatures._
+        1 * signatures._
+        0 * _
+
+        expect:
+        level == 'unmapped SOURCE ERROR'
+        ignored == 'ignore source [p, age]'
     }
 
     def 'a bind, an ignored path, an input and a parameter are written without their position'() {

@@ -1,5 +1,7 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.processor.model.UnmappedLevels
+import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage
 import io.github.joke.percolate.processor.internal.stages.Stage
@@ -389,6 +391,18 @@ class ProcessorModuleSpec extends Specification {
 
         expect:
         token == 'spring'
+    }
+
+    def 'unmappedLevels reads the levels from the environment options'() {
+        when:
+        def levels = module.unmappedLevels(new ProcessorOptionsReader())
+
+        then:
+        1 * env.options >> ['percolate.unmapped.source': 'warn']
+        0 * _
+
+        expect:
+        levels == new UnmappedLevels(UnmappedLevel.ERROR, UnmappedLevel.WARN)
     }
 
     def 'componentModels lists default, spring, jakarta, javax and cdi in order'() {

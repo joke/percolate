@@ -92,7 +92,7 @@ public class BindingTree {
     Set<String> ignoredAt(final List<String> path, final List<IgnoredPath> ignoredTargets) {
         final var names = new LinkedHashSet<String>();
         ignoredTargets.stream()
-                .map(IgnoredPath::getTargetPath)
+                .map(IgnoredPath::getPath)
                 .filter(found -> found.size() == path.size() + 1)
                 .forEach(found -> names.add(found.get(path.size())));
         return unmodifiableSet(names);
@@ -111,8 +111,8 @@ public class BindingTree {
                 .filter(bind -> bind.getTargetPath().size() > path.size())
                 .collect(groupingBy(bind -> bind.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
         final var ignored = ignoredTargets.stream()
-                .filter(entry -> entry.getTargetPath().size() > path.size() + 1)
-                .collect(groupingBy(entry -> entry.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
+                .filter(entry -> entry.getPath().size() > path.size() + 1)
+                .collect(groupingBy(entry -> entry.getPath().get(path.size()), LinkedHashMap::new, toList()));
         final var filled = fills.stream()
                 .filter(fill -> fill.getTargetPath().size() > path.size())
                 .collect(groupingBy(fill -> fill.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));

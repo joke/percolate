@@ -7,6 +7,6 @@ import lombok.Value;
 // One DirectiveSink.ignoreTarget or ignoreSource call recorded by a reader: the path that the author leaves out.
 @Value
 public class IgnoredPath {
-    List<String> targetPath;
+    List<String> path;
     Subject subject;
 }

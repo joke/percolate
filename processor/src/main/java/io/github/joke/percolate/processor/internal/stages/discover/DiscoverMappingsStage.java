@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.processor.model.UnmappedLevels;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
@@ -25,20 +26,34 @@ public final class DiscoverMappingsStage implements Stage {
 
     private final List<DirectiveReader> readers;
 
+    // The levels that the compiler options select, for a method and a mapper without a declaration.
+    private final UnmappedLevels options;
+
     @Override
     public void run(final MapperContext ctx) {
         final var shape = ctx.getShape();
         if (shape == null) {
             return;
         }
+        final var mapperLevels = readMapper(ctx);
         final var methodDirectives = shape.getAbstractMethods().stream()
-                .map(method -> readMethod(method, ctx))
+                .map(method -> readMethod(method, mapperLevels, ctx))
                 .collect(toUnmodifiableList());
         ctx.setMethodDirectives(methodDirectives);
     }
 
+    // The levels of the mapper type over the ones of the options. Only the type with @Mapper is read, one time.
     @VisibleForTesting
-    MethodDirectives readMethod(final ResolvedMethod method, final MapperContext ctx) {
+    UnmappedLevels readMapper(final MapperContext ctx) {
+        final var sink = new DirectiveSinkImpl();
+        readers.forEach(reader -> reader.readMapper(ctx.getMapperType(), sink));
+        sink.getRejections().forEach(ctx::report);
+        return options.with(sink.getLevels());
+    }
+
+    @VisibleForTesting
+    MethodDirectives readMethod(
+            final ResolvedMethod method, final UnmappedLevels mapperLevels, final MapperContext ctx) {
         final var sink = new DirectiveSinkImpl();
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
         sink.getRejections().forEach(rejection -> ctx.report(method.getMethod(), rejection));
@@ -51,6 +66,7 @@ public final class DiscoverMappingsStage implements Stage {
                 sink.getMethods(),
                 sink.getBranches(),
                 sink.getFills(),
-                sink.getIgnoredSources());
+                sink.getIgnoredSources(),
+                mapperLevels.with(sink.getLevels()));
     }
 }

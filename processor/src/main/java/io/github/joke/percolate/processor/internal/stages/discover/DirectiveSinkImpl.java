@@ -9,9 +9,12 @@ import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.UnmappedLevel;
+import io.github.joke.percolate.spi.UnmappedSide;
 import io.github.joke.percolate.spi.Visibility;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
     private final List<DirectiveInput> branches = new ArrayList<>();
     private final List<Fill> fills = new ArrayList<>();
+    private final Map<UnmappedSide, UnmappedLevel> levels = new EnumMap<>(UnmappedSide.class);
 
     @Override
     public void bind(final List<String> targetPath, final List<String> sourcePath, final Subject subject) {
@@ -83,6 +87,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @Override
+    public void unmapped(final UnmappedSide side, final UnmappedLevel level) {
+        levels.putIfAbsent(side, level);
+    }
+
+    @Override
     public void reject(final Subject subject, final String message) {
         rejections.add(error(subject, message).asPermanent());
     }
@@ -91,7 +100,16 @@ final class DirectiveSinkImpl implements DirectiveSink {
     // names a parameter.
     @VisibleForTesting
     boolean declaresMapping() {
-        return Stream.of(binds, fills, inputsByTarget.keySet(), methods.keySet(), ignoredTargets, branches, rejections)
+        return Stream.of(
+                        binds,
+                        fills,
+                        inputsByTarget.keySet(),
+                        methods.keySet(),
+                        ignoredTargets,
+                        ignoredSources,
+                        levels.keySet(),
+                        branches,
+                        rejections)
                 .anyMatch(not(Collection::isEmpty));
     }
 
@@ -128,6 +146,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @VisibleForTesting
     List<IgnoredPath> getIgnoredSources() {
         return List.copyOf(ignoredSources);
+    }
+
+    @VisibleForTesting
+    Map<UnmappedSide, UnmappedLevel> getLevels() {
+        return Map.copyOf(levels);
     }
 
     @VisibleForTesting
