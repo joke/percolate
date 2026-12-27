@@ -58,7 +58,7 @@ public class TargetCheck {
     // A target with a source has no declared parts, and no mapping of equal names fills it.
     @VisibleForTesting
     void refuseBound(final Scope scope, final Binding binding, final List<String> path) {
-        if (binding.declaredMembers().isEmpty() && binding.getUnset().isEmpty()) {
+        if (binding.declaredMembers().isEmpty() && binding.getIgnored().isEmpty()) {
             scope.getErrors()
                     .add(new NameError(
                             binding.getFills().get(0).getSubject(),
@@ -75,7 +75,7 @@ public class TargetCheck {
 
     @VisibleForTesting
     String contradiction(final Binding binding, final List<String> path) {
-        final var part = concat(binding.declaredMembers().stream(), binding.getUnset().stream())
+        final var part = concat(binding.declaredMembers().stream(), binding.getIgnored().stream())
                 .findFirst()
                 .orElse("");
         return (path.isEmpty()
@@ -91,7 +91,7 @@ public class TargetCheck {
     @VisibleForTesting
     Binding built(final Scope scope, final Binding binding, final TypeUse type, final List<String> path) {
         final var ctx = scope.getCtx();
-        final var first = concat(binding.declaredMembers().stream(), binding.getUnset().stream())
+        final var first = concat(binding.declaredMembers().stream(), binding.getIgnored().stream())
                 .findFirst()
                 .map(name -> scope.dotted(path, name))
                 .orElse("");
@@ -146,12 +146,12 @@ public class TargetCheck {
         final var selected = new LinkedHashMap<String, TypeUse>();
         final var before = scope.getErrors().size();
         binding.getMembers().forEach((name, member) -> member(scope, members, selected, name, member, built, path));
-        final var unset = new LinkedHashSet<String>();
-        binding.getUnset().forEach(name -> unset(scope, members.keySet(), name, built, path)
-                .ifPresent(unset::add));
+        final var ignored = new LinkedHashSet<String>();
+        binding.getIgnored().forEach(name -> ignore(scope, members.keySet(), name, built, path)
+                .ifPresent(ignored::add));
         // A wrong declaration of a part can be the reason why a mapping of equal names has no effect.
         final var faulty = scope.getErrors().size() > before;
-        final var named = named(concat(binding.declaredMembers().stream(), binding.getUnset().stream()), properties);
+        final var named = named(concat(binding.declaredMembers().stream(), binding.getIgnored().stream()), properties);
         final var equal = equalNames.supply(
                 scope,
                 new EqualNames.Request(binding.getFills(), supplies.open(named, properties), path, built.getName()));
@@ -161,7 +161,7 @@ public class TargetCheck {
         if (!scope.isRejected() && !equal.isBroken()) {
             supplies.report(scope, built, path, named, equal, faulty);
         }
-        return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), unset, selected)
+        return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), ignored, selected)
                 .withBranches(binding.getBranches());
     }
 
@@ -270,9 +270,9 @@ public class TargetCheck {
                 : " " + suggestions.properties(type, names) + suggestions.proposal(prefix, name, names);
     }
 
-    // The canonical name of an unset property, or empty if it cannot be left out.
+    // The canonical name of an ignored property, or empty if it cannot be left out.
     @VisibleForTesting
-    Optional<String> unset(
+    Optional<String> ignore(
             final Scope scope,
             final Set<String> supplied,
             final String name,
@@ -282,7 +282,7 @@ public class TargetCheck {
         final var full = scope.dotted(path, name);
         final var below = concat(path.stream(), Stream.of(name)).collect(toUnmodifiableList());
         final var reason = property.map(found -> unusable(found, supplied, built.getName(), full))
-                .orElseGet(() -> Optional.of("@Unset names '" + full + "': " + unknown(scope, name, built, path)));
+                .orElseGet(() -> Optional.of("@Ignore names '" + full + "': " + unknown(scope, name, built, path)));
         reason.ifPresent(text -> scope.report(below, text));
         return reason.isPresent() ? Optional.empty() : property.map(Property::getName);
     }
@@ -291,11 +291,11 @@ public class TargetCheck {
     Optional<String> unusable(
             final Property property, final Set<String> supplied, final String type, final String full) {
         if (supplied.contains(property.getName())) {
-            return Optional.of("@Unset names '" + full + "', which has a @Map or a @MapAll too. Remove one of them");
+            return Optional.of("@Ignore names '" + full + "', which has a @Map or a @MapAll too. Remove one of them");
         }
         return property.isMandatory()
-                ? Optional.of("@Unset names '" + full + "', and " + type + " cannot be created without it. Add"
-                        + " @Map(target = \"" + full + "\", ...) and remove it from @Unset")
+                ? Optional.of("@Ignore names '" + full + "', and " + type + " cannot be created without it. Add"
+                        + " @Map(target = \"" + full + "\", ...) and remove it from @Ignore")
                 : Optional.empty();
     }
 

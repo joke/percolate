@@ -246,9 +246,9 @@ class PropertyTypesSpec extends Specification {
         none == []
     }
 
-    def 'a type has all declared names, the unset ones too: #names'() {
+    def 'a type has all declared names, the ignored ones too: #names'() {
         expect:
-        check.hasAll(names.collect { optional(it) }, binding(members: [B: binding()], unset: ['c'])) == all
+        check.hasAll(names.collect { optional(it) }, binding(members: [B: binding()], ignored: ['c'])) == all
 
         where:
         names      | all

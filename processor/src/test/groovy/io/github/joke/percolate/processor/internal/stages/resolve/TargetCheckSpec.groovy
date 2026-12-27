@@ -73,7 +73,7 @@ class TargetCheckSpec extends Specification {
     }
 
     def 'a bound target with a declared part is a contradiction'() {
-        def both = binding(bound: true, unset: ['a'])
+        def both = binding(bound: true, ignored: ['a'])
 
         when:
         def result = check.check(scope(), both, type('T'), [])
@@ -143,7 +143,7 @@ class TargetCheckSpec extends Specification {
     def 'the tree gets the names of the shape'() {
         def target = type('T')
         def member = binding(bound: true)
-        def parts = binding(members: [Name: member], unset: ['age'])
+        def parts = binding(members: [Name: member], ignored: ['age'])
         def shape = Shape.of(1, [optional('name'), optional('age')]) { null }
 
         when:
@@ -163,7 +163,7 @@ class TargetCheckSpec extends Specification {
         expect:
         errors.empty
         result.members == [name: member]
-        result.unset == ['age'] as Set
+        result.ignored == ['age'] as Set
     }
 
     def 'an argument of a conversion keeps its name, an unknown member is an error, and so is a second one'() {
@@ -201,15 +201,15 @@ class TargetCheckSpec extends Specification {
         check.capitalized('ab') == 'Ab'
     }
 
-    def 'an unset name must be a property that can be left out and has no supply'() {
+    def 'an ignored name must be a property that can be left out and has no supply'() {
         def named = target([optional('name'), required('id')])
 
         when:
         def results = [
-                check.unset(scope(), [] as Set, 'Name', named, []),
-                check.unset(scope(), ['name'] as Set, 'name', named, []),
-                check.unset(scope(), [] as Set, 'id', named, ['in']),
-                check.unset(scope(), [] as Set, 'zip', named, [])]
+                check.ignore(scope(), [] as Set, 'Name', named, []),
+                check.ignore(scope(), ['name'] as Set, 'name', named, []),
+                check.ignore(scope(), [] as Set, 'id', named, ['in']),
+                check.ignore(scope(), [] as Set, 'zip', named, [])]
 
         then:
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
@@ -218,10 +218,10 @@ class TargetCheckSpec extends Specification {
         expect:
         results == [Optional.of('name'), Optional.empty(), Optional.empty(), Optional.empty()]
         errors*.message == [
-                "@Unset names 'name', which has a @Map or a @MapAll too. Remove one of them",
-                "@Unset names 'in.id', and T cannot be created without it. Add @Map(target = \"in.id\", ...) and remove"
-                        + ' it from @Unset',
-                "@Unset names 'zip': the target 'zip' does not exist: T has no property 'zip'. T has the properties"
+                "@Ignore names 'name', which has a @Map or a @MapAll too. Remove one of them",
+                "@Ignore names 'in.id', and T cannot be created without it. Add @Map(target = \"in.id\", ...) and remove"
+                        + ' it from @Ignore',
+                "@Ignore names 'zip': the target 'zip' does not exist: T has no property 'zip'. T has the properties"
                         + ' name, id.']
     }
 
@@ -392,7 +392,7 @@ class TargetCheckSpec extends Specification {
     }
 
     def 'the properties of a shape are checked together'() {
-        def parts = binding(members: [zip: binding(bound: true)], unset: ['name'])
+        def parts = binding(members: [zip: binding(bound: true)], ignored: ['name'])
 
         def named = target([optional('name'), optional('age')])
 
@@ -408,7 +408,7 @@ class TargetCheckSpec extends Specification {
 
         expect:
         result.members == [:]
-        result.unset == ['name'] as Set
+        result.ignored == ['name'] as Set
         errors.size() == 1
         errors[0].message.startsWith("the target 'zip' does not exist")
     }
@@ -485,9 +485,9 @@ class TargetCheckSpec extends Specification {
         result.is(checked)
     }
 
-    def 'a part that is only unset is named by the contradiction'() {
+    def 'a part that is only ignored is named by the contradiction'() {
         expect:
-        check.contradiction(binding(unset: ['z']), []).contains("its part 'z' is declared too")
+        check.contradiction(binding(ignored: ['z']), []).contains("its part 'z' is declared too")
     }
 
     def 'the checked tree keeps the path and the source of the target'() {
@@ -513,7 +513,7 @@ class TargetCheckSpec extends Specification {
         when:
         check.add(scope(['in.name': declared]), members, optional('name'), binding(), ['in'])
         check.member(scope(['in.zip': declared]), [:], [:], 'zip', binding(), target([]), ['in'])
-        check.unset(scope(['in.zip': declared]), [] as Set, 'zip', target([]), ['in'])
+        check.ignore(scope(['in.zip': declared]), [] as Set, 'zip', target([]), ['in'])
 
         then:
         2 * hidden.reason(ctx) { it != null } >> Optional.empty()
@@ -523,7 +523,7 @@ class TargetCheckSpec extends Specification {
         errors*.message == [
                 "duplicate target 'in.name'",
                 "the target 'in.zip' does not exist: T has no property 'zip'.",
-                "@Unset names 'in.zip': the target 'in.zip' does not exist: T has no property 'zip'."]
+                "@Ignore names 'in.zip': the target 'in.zip' does not exist: T has no property 'zip'."]
         errors*.subject.every { it.is(declared) }
     }
 
@@ -576,7 +576,7 @@ class TargetCheckSpec extends Specification {
         Subject mapped = Mock()
         TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
         def target = scope()
-        def bound = binding(members: members, unset: unset, path: ['a'], bound: true).withFills([new Fill([], ['person'], mapped)])
+        def bound = binding(members: members, ignored: ignored, path: ['a'], bound: true).withFills([new Fill([], ['person'], mapped)])
 
         when:
         spied.refuseBound(target, bound, ['t'])
@@ -591,9 +591,9 @@ class TargetCheckSpec extends Specification {
         errors*.message == [text]
 
         where:
-        name      | members           | unset   | count | text
+        name      | members           | ignored | count | text
         'nothing' | [:]               | []      | 0     | 'the target has a @Map and a @MapAll. Remove one of them'
         'a part'  | [x: binding()]    | []      | 1     | 'parts'
-        'unset'   | [:]               | ['x']   | 1     | 'parts'
+        'ignored' | [:]               | ['x']   | 1     | 'parts'
     }
 }

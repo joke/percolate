@@ -1,8 +1,8 @@
 package io.github.joke.percolate.docs.builders;
 
+import io.github.joke.percolate.Ignore;
 import io.github.joke.percolate.Map;
 import io.github.joke.percolate.Mapper;
-import io.github.joke.percolate.Unset;
 
 // tag::mapper[]
 @Mapper
@@ -12,7 +12,7 @@ public interface BuilderMapper {
     // Person.builder().name(…).age(…).build()
     @Map(target = "name", source = "dto.name")
     @Map(target = "age", source = "dto.age")
-    @Unset("nickname")
+    @Ignore(target = "nickname")
     Person toPerson(PersonDto dto);
 
     // Protobuf: Message.newBuilder().setSubject(…).build()
@@ -28,9 +28,9 @@ public interface BuilderMapper {
     @Map(target = "label", source = "dto.label")
     Widget toWidget(WidgetDto dto);
 
-    // Each property needs a supply. @Unset names the ones that keep the default of the builder.
+    // Each property needs a supply. @Ignore names the ones that keep the default of the builder.
     @Map(target = "name", source = "dto.name")
-    @Unset({"age", "nickname"})
+    @Ignore(target = {"age", "nickname"})
     Person toNameOnlyPerson(PersonDto dto);
 }
 // end::mapper[]

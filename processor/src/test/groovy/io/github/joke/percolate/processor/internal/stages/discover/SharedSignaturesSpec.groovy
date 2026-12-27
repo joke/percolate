@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.discover
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.ScopeInputOverride
-import io.github.joke.percolate.processor.model.UnsetPath
+import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullnessRelation
 import io.github.joke.percolate.spi.DirectiveInput
@@ -311,7 +311,7 @@ class SharedSignaturesSpec extends Specification {
 
         then:
         1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
-            sink.unset(['u'], subject)
+            sink.ignoreTarget(['u'], subject)
             sink.bind(['t'], ['s'], subject)
             sink.input(['t'], DirectiveInput.scalar('format', 'yy', subject))
             sink.scopeInput(parameter, 'tenant', Visibility.INHERITED)
@@ -319,7 +319,7 @@ class SharedSignaturesSpec extends Specification {
         1 * element.parameters >> [parameter]
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures.bindText { Bind bind -> bind.targetPath == ['t'] } >> 'c'
-        1 * signatures.unsetText { UnsetPath unset -> unset.targetPath == ['u'] } >> 'd'
+        1 * signatures.ignoredTargetText { IgnoredPath path -> path.targetPath == ['u'] } >> 'd'
         1 * signatures.texts { Map.Entry entry -> entry.key == 't' } >> Stream.of('a')
         1 * signatures.parameterText({ ScopeInputOverride override -> override.name == 'tenant' }, [parameter]) >> 'b'
         1 * parameter.simpleName >> name
@@ -331,14 +331,14 @@ class SharedSignaturesSpec extends Specification {
         actual == '[a, b, c, d] [source]'
     }
 
-    def 'a bind, an unset path, an input and a parameter are written without their position'() {
+    def 'a bind, an ignored path, an input and a parameter are written without their position'() {
         VariableElement parameter = Mock()
         Subject subject = Mock()
         def structured = DirectiveInput.structured('enum', [target: 'B', source: 'A'], subject)
 
         when:
         def bind = signatures.bindText(new Bind(['a'], ['b'], subject))
-        def unset = signatures.unsetText(new UnsetPath(['c'], subject))
+        def ignored = signatures.ignoredTargetText(new IgnoredPath(['c'], subject))
         def inputs = signatures.texts(Map.entry('t', [structured])).toList()
         def override = signatures.parameterText(new ScopeInputOverride(parameter, 'n', Visibility.INHERITED), [parameter])
 
@@ -348,7 +348,7 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         bind == 'bind [a] [b]'
-        unset == 'unset [c]'
+        ignored == 'ignore target [c]'
         inputs == ['input t enum Optional.empty {source=A, target=B}']
         override == 'parameter 0 n INHERITED'
     }

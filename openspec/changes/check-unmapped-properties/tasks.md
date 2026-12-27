@@ -4,10 +4,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. Ignore replaces Unset
 
-- [ ] 1.1 Add `@Ignore` with its container and its Javadoc, and remove `@Unset` (design D1). Replace the reader, and refuse both sides, no side and an empty list. Verify with unit specs of the reader for each case, and that seven readers are registered after task 2.2.
-- [ ] 1.2 Rename `DirectiveSink.unset` to `ignoreTarget`, and rename the values and texts that belong to it (design D2). Verify that a search for `Unset` and `unset(` finds nothing in the sources, the tests and the pages of the manual, apart from words with a different meaning.
-- [ ] 1.3 Correct the texts of the errors that propose `@Unset`. Verify with the existing compile tests, whose rows use the new annotation, that no result is different.
-- [ ] 1.4 Commit this group with `/commit-commands:commit`, signed off. Verify that `./gradlew check --no-configuration-cache` passes for it.
+- [x] 1.1 Add `@Ignore` with its container and its Javadoc, and remove `@Unset` (design D1). Replace the reader, and refuse both sides, no side and an empty list. Verify with unit specs of the reader for each case, and that seven readers are registered after task 2.2.
+- [x] 1.2 Rename `DirectiveSink.unset` to `ignoreTarget`, and rename the values and texts that belong to it (design D2). Verify that a search for `Unset` and `unset(` finds nothing in the sources, the tests and the pages of the manual, apart from words with a different meaning.
+- [x] 1.3 Correct the texts of the errors that propose `@Unset`. Verify with the existing compile tests, whose rows use the new annotation, that no result is different.
+- [x] 1.4 Commit this group with `/commit-commands:commit`, signed off. Verify that `./gradlew check --no-configuration-cache` passes for it.
 
 ## 2. The levels
 

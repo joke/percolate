@@ -42,7 +42,7 @@ A sealed type that cannot have an object of its own is complete if each permitte
 it. Else the compilation fails. You can declare one of these:
 
 * `@Map(source = "…", using = "…")` for the return value, which names a method for such a value
-* `@Map` or `@Unset` lines for the parts of the target, which then apply only to such a value
+* `@Map` or `@Ignore` lines for the parts of the target, which then apply only to such a value
 
 [source,java]
 ----

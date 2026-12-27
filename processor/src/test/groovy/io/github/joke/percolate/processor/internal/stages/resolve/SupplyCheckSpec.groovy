@@ -68,7 +68,7 @@ class SupplyCheckSpec extends Specification {
 
         expect:
         errors*.message == ["nothing sets 'b' of T. Add @Map(target = \"b\", ...), or keep the default of the class"
-                + ' with @Unset("b")']
+                + ' with @Ignore(target = "b")']
         errors*.subject.every { it.is(method) }
     }
 
@@ -143,7 +143,7 @@ class SupplyCheckSpec extends Specification {
         check.nothingSets(scope(), [required('a')], 'T', ['x']) == "nothing sets 'x.a' of T. Add @Map(target = \"x.a\", ...)"
         check.nothingSets(scope(), [optional('a'), required('b'), optional('c')], 'T', []) == (
                 "nothing sets 'a', 'b', 'c' of T. Add @Map(target = \"a\", ...) and one for each other name, or keep the"
-                + ' default of the class with @Unset({"a", "c"})')
+                + ' default of the class with @Ignore(target = {"a", "c"})')
     }
 
     def 'a parameter with the name of a property is proposed'() {

@@ -60,7 +60,7 @@ class SameModuleLombokSpec extends Specification {
         errorsOf(['tags'], '@lombok.Builder public class Target { ' +
                 '@lombok.Singular java.util.List<String> tags; String name; }') == [
                 'map(test.Source): nothing sets \'name\' of Target. Add @Map(target = "name", ...), or keep the default of '
-                        + 'the class with @Unset("name")']
+                        + 'the class with @Ignore(target = "name")']
     }
 
     def 'an inherited property of a @SuperBuilder needs a supply too'() {
@@ -74,7 +74,7 @@ class SameModuleLombokSpec extends Specification {
         ['name', 'tags'] | []
         ['name']         | [
                 'map(test.Source): nothing sets \'tags\' of Target. Add @Map(target = "tags", ...), or keep the default of '
-                        + 'the class with @Unset("tags")']
+                        + 'the class with @Ignore(target = "tags")']
     }
 
     def 'a builder of a class in a different package is used, because its constructor is not accessible'() {

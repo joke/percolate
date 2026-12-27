@@ -33,7 +33,7 @@ import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
-// Resolves all names of each method before the search: each source path, each target path and each unset property. A
+// Resolves all names of each method before the search: each source path, each target path and each ignored property. A
 // wrong name never reaches the search, all of them are reported in one compilation, and a method with such an error is
 // not searched. The errors are transient, because a later round can add members.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -108,8 +108,8 @@ public final class ResolveNamesStage implements Stage {
         final var subjects = new LinkedHashMap<String, Subject>();
         directives.getBinds().forEach(bind -> subjects.putIfAbsent(join(".", bind.getTargetPath()), bind.getSubject()));
         directives
-                .getUnsets()
-                .forEach(unset -> subjects.putIfAbsent(join(".", unset.getTargetPath()), unset.getSubject()));
+                .getIgnoredTargets()
+                .forEach(ignored -> subjects.putIfAbsent(join(".", ignored.getTargetPath()), ignored.getSubject()));
         directives.getFills().forEach(fill -> subjects.putIfAbsent(join(".", fill.getTargetPath()), fill.getSubject()));
         return subjects;
     }

@@ -13,7 +13,7 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  * one {@link Map @Map} for each of these properties. Repeatable, so one method can fill more than one target, or one
  * target from more than one source.
  *
- * <p>A property is open if the class of the target asks for it, and no {@link Map @Map}, {@link Unset @Unset} or more
+ * <p>A property is open if the class of the target asks for it, and no {@link Map @Map}, {@link Ignore @Ignore} or more
  * exact {@code @MapAll} names it or a part of it. The names must be equal, including their case. A property that no
  * declaration supplies stays a compile error.
  *

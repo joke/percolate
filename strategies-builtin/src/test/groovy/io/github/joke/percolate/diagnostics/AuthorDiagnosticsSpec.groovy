@@ -51,10 +51,10 @@ class AuthorDiagnosticsSpec extends Specification {
         'a target that is no path'    | ['@Map(target = "name.", source = "person.name") Item map(Person person);']              | "map(test.Person): the target 'name.' is not a path. A path is names with a dot between them"
         'a path into a source list'   | ['@Map(target = "name", source = "person.homes.zip") Item map(Person person);']          | "map(test.Person): the source 'person.homes.zip' continues after 'person.homes', which is a java.util.List<test.Address>. A path cannot go into a sequence. Read 'person.homes', and add a method that converts one element"
         'an empty segment'            | ['@Map(target = "name", source = "person..name") Item map(Person person);']              | "map(test.Person): the source 'person..name' is not a path. A path is names with a dot between them"
-        'a forgotten property'        | ['@Map(target = "name", source = "person.name") Bean map(Person person);']               | "map(test.Person): nothing sets 'version', 'note' of Bean. Add @Map(target = \"version\", ...) and one for each other name, or keep the default of the class with @Unset({\"version\", \"note\"})"
-        'an unknown unset name'       | ['@Map(target = "id", source = "person.name") @Unset({"note", "nope"}) Order map(Person person);'] | "map(test.Person): @Unset names 'nope': the target 'nope' does not exist: Order has no property 'nope'. Order has the properties id, note. Did you mean 'note'?"
-        'an unset parameter'          | ['@Map(target = "note", source = "person.name") @Unset("id") Order map(Person person);'] | "map(test.Person): @Unset names 'id', and Order cannot be created without it. Add @Map(target = \"id\", ...) and remove it from @Unset"
-        'an unset bound property'     | ['@Map(target = "id", source = "person.name") @Map(target = "note", source = "person.name") @Unset("note") Order map(Person person);'] | "map(test.Person): @Unset names 'note', which has a @Map or a @MapAll too. Remove one of them"
+        'a forgotten property'        | ['@Map(target = "name", source = "person.name") Bean map(Person person);']               | "map(test.Person): nothing sets 'version', 'note' of Bean. Add @Map(target = \"version\", ...) and one for each other name, or keep the default of the class with @Ignore(target = {\"version\", \"note\"})"
+        'an unknown ignored name'       | ['@Map(target = "id", source = "person.name") @Ignore(target = {"note", "nope"}) Order map(Person person);'] | "map(test.Person): @Ignore names 'nope': the target 'nope' does not exist: Order has no property 'nope'. Order has the properties id, note. Did you mean 'note'?"
+        'an ignored parameter'        | ['@Map(target = "note", source = "person.name") @Ignore(target = "id") Order map(Person person);'] | "map(test.Person): @Ignore names 'id', and Order cannot be created without it. Add @Map(target = \"id\", ...) and remove it from @Ignore"
+        'an ignored bound property'   | ['@Map(target = "id", source = "person.name") @Map(target = "note", source = "person.name") @Ignore(target = "note") Order map(Person person);'] | "map(test.Person): @Ignore names 'note', which has a @Map or a @MapAll too. Remove one of them"
         'two constructors'            | ['@Map(target = "a", source = "person.name") Two map(Person person);'] | 'map(test.Person): percolate cannot create test.Two: Two has more than one constructor: Two(java.lang.String) and Two(java.lang.String, java.lang.String). Add a method of your own that creates it'
         'a class without a form'      | ['@Map(target = "name", source = "person.name") Face map(Person person);']               | "map(test.Person): percolate cannot create test.Face: it is an interface without a builder. Add a method of your own that creates it, and remove 'name'"
         'an unknown source constant'  | ['@MapEnum(source = "NOPE", target = "ONE") Other map(Kind kind);'] | 'map(test.Kind): @MapEnum names NOPE, and Kind has no such constant. It has ONE, TWO'
@@ -136,7 +136,7 @@ class AuthorDiagnosticsSpec extends Specification {
                 'import io.github.joke.percolate.Map;',
                 'import io.github.joke.percolate.MapEnum;',
                 'import io.github.joke.percolate.Mapper;',
-                'import io.github.joke.percolate.Unset;',
+                'import io.github.joke.percolate.Ignore;',
                 '@org.jspecify.annotations.NullMarked @Mapper',
                 'interface TheMapper {',
                 *methods,

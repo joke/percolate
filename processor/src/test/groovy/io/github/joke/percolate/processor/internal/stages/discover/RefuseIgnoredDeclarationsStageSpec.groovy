@@ -58,7 +58,7 @@ class RefuseIgnoredDeclarationsStageSpec extends Specification {
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl }
         1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
             if (declares) {
-                sink.unset(['a'], Subjects.none())
+                sink.ignoreTarget(['a'], Subjects.none())
             }
         }
         1 * stage._

@@ -62,10 +62,10 @@ class DeclarationMatrixSpec extends Specification {
         '@Map(target = "zip", source = "a.none.zip") Label map(Person a);'                                   | 'new Person()'            | 'null'
         '@Map(target = "names", source = "a.items.name") Names map(Basket a);'                               | 'new Basket()'            || REFUSED
         '@Map(target = "name", source = "a.name") List<Item> map(Item a);'                                   | 'new Item("x")'           || REFUSED
-        '@Map(target = "id", source = "a.name") @Unset("colour") Parcel map(Item a);'                        | 'new Item("x")'           || REFUSED
-        '@Map(target = "id", source = "a.name") @Unset("id") Parcel map(Item a);'                            | 'new Item("x")'           || REFUSED
-        '@Map(target = "id", source = "a.name") @Map(target = "note", constant = "n") @Unset("note") Parcel map(Item a);' | 'new Item("x")' || REFUSED
-        '@Map(target = "id", source = "a.name") @Unset("note") Parcel map(Item a);'                          | 'new Item("x")'           | 'x,-'
+        '@Map(target = "id", source = "a.name") @Ignore(target = "colour") Parcel map(Item a);'                        | 'new Item("x")'           || REFUSED
+        '@Map(target = "id", source = "a.name") @Ignore(target = "id") Parcel map(Item a);'                            | 'new Item("x")'           || REFUSED
+        '@Map(target = "id", source = "a.name") @Map(target = "note", constant = "n") @Ignore(target = "note") Parcel map(Item a);' | 'new Item("x")' || REFUSED
+        '@Map(target = "id", source = "a.name") @Ignore(target = "note") Parcel map(Item a);'                          | 'new Item("x")'           | 'x,-'
     }
 
     def 'a nested mapper whose class name is taken is refused'() {

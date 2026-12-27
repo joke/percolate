@@ -53,23 +53,23 @@ include::example$construction/ConstructionMapperImpl.java[tag=toProfile,indent=0
 == Each property needs a supply
 
 A property of the form is a parameter of the constructor, a method of the builder or a setter. Each one needs a
-`@Map`, or `@Unset` names it, or a xref:map-all-annotation.adoc[`@MapAll`] supplies it from the property with the same
+`@Map`, or `@Ignore` names it, or a xref:map-all-annotation.adoc[`@MapAll`] supplies it from the property with the same
 name. This is the same for each form. An error names all properties without a supply.
 
-`@Unset` states that the default of the class stays:
+`@Ignore` states that the default of the class stays:
 
 [source,java]
 ----
-@Unset("version")
-@Unset({"createdAt", "updatedAt"})
-@Unset("address.zip")
+@Ignore(target = "version")
+@Ignore(target = {"createdAt", "updatedAt"})
+@Ignore(target = "address.zip")
 ----
 
 === Methods of a builder that are no property
 
 A builder can have a method that is no property of the class. A Lombok `@Singular` field `tags` has `tags(...)` for
 all elements and `tag(...)` for one. You can name such a method in a `@Map`, and nothing asks for it: there is no
-error if neither a `@Map` nor `@Unset` names `tag`.
+error if neither a `@Map` nor `@Ignore` names `tag`.
 
 percolate takes a method of a builder for no property only if both of these are true:
 
@@ -80,7 +80,7 @@ percolate takes a method of a builder for no property only if both of these are 
 Thus a method that is the only way to set a field stays a property, also if its name is different from that of the
 field, such as `zip(...)` for a field `zipCode`.
 
-=== Errors of `@Unset`
+=== Errors of `@Ignore`
 
 It is an error if a name does not exist, if a property has a `@Map` or a `@MapAll` too, or if the class cannot be created without
 it. A parameter of a constructor cannot be left out.

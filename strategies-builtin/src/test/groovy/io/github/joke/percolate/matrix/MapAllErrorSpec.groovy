@@ -64,7 +64,7 @@ class MapAllErrorSpec extends Specification {
         type | resolution
         'public record Human(String id, String name, String city) {}' | '@Map(target = "id", source = "customer.id")'
         'public class Human { public void setId(String id) {} public void setName(String name) {} ' +
-                'public void setCity(String city) {} }' | '@Unset("id")'
+                'public void setCity(String city) {} }' | '@Ignore(target = "id")'
     }
 
     def 'only one of two sources fits the type, and it is a duplicate'() {
@@ -117,8 +117,8 @@ class MapAllErrorSpec extends Specification {
         'each property declared' | 'public record Human(String name) {}' |
                 [ALL, '@Map(target = "name", source = "person.name")'] | 'Human map(Person person);' | 0 |
                 '@MapAll from \'person\' has no effect: Human has no property without a declaration'
-        'each property unset' | 'public class Human { public void setName(String name) {} }' |
-                [ALL, '@Unset("name")'] | 'Human map(Person person);' | 0 |
+        'each property ignored'| 'public class Human { public void setName(String name) {} }' |
+                [ALL, '@Ignore(target = "name")'] | 'Human map(Person person);' | 0 |
                 '@MapAll from \'person\' has no effect'
         'no effect and a wrong name' | 'public record Human(String name) {}' |
                 [ALL, '@Map(target = "nmae", source = "person.name")'] | 'Human map(Person person);' | 1 |
@@ -198,13 +198,13 @@ class MapAllErrorSpec extends Specification {
                 'String has no property without a declaration'
     }
 
-    def 'an unset property that cannot be left out is one error'() {
-        def errors = compile(['public record Human(String name) {}'], [ALL, '@Unset("name")'],
+    def 'an ignored property that cannot be left out is one error'() {
+        def errors = compile(['public record Human(String name) {}'], [ALL, '@Ignore(target = "name")'],
                 'Human map(Person person);')
 
         expect:
         texts(errors).size() == 1
-        texts(errors).first().contains('@Unset names \'name\'')
+        texts(errors).first().contains('@Ignore names \'name\'')
     }
 
     def 'a getter that the generated class cannot call is named: #name'() {

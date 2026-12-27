@@ -184,7 +184,7 @@ class RuleAdmissionSpec extends Specification {
         binding()                                      | [Optional.of('declare one')]
         binding(path: ['a'], bound: true)              | []
         binding(members: [x: binding()])               | []
-        binding(unset: ['x'])                          | []
+        binding(ignored: ['x'])                          | []
         binding().withUsing(Optional.of('m'))          | []
     }
 

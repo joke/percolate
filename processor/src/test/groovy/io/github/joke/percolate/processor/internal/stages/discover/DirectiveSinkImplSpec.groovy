@@ -118,7 +118,7 @@ class DirectiveSinkImplSpec extends Specification {
         'a fill'         | { it.bindAll([], [], Subjects.none()) }                                          | true
         'an input'       | { it.input([], DirectiveInput.scalar('k', '1', Subjects.none())) }               | true
         'a named method' | { it.using([], 'convert', Subjects.none()) }                                     | true
-        'an unset name'  | { it.unset(['a'], Subjects.none()) }                                             | true
+        'an ignored name' | { it.ignoreTarget(['a'], Subjects.none()) }                                             | true
         'a branch'       | { it.branch(DirectiveInput.scalar('k', '1', Subjects.none())) }                  | true
         'a rejection'    | { it.reject(Subjects.none(), 'malformed') }                                      | true
     }

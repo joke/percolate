@@ -153,7 +153,7 @@ The built-in forms use `Shape.BUILDER` (100), `Shape.RECORD` (200), `Shape.CONST
 include::example$extending/StaticFactory.java[tag=strategy,indent=0]
 ----
 
-A `Property` is required or optional. An author can name only an optional property in `@Unset`. A third kind,
+A `Property` is required or optional. An author can name only an optional property in `@Ignore`. A third kind,
 `Property.extra`, is a value that your form accepts but that is no property of the class: an author can supply it, and
 percolate does not ask for it. If a type has your
 form but cannot be built, return `Shape.refused(order, reason)`, and the error gives your reason.
@@ -237,11 +237,11 @@ Producing a value and reading an annotation are two different jobs, so they are 
   `bind` (a target is produced, optionally from a source path), `bindAll` (each open property of a target gets the
   property of a source with the same name), `input` (an author-declared configuration
   value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
-  `unset` (a property keeps the default of its class),
+  `ignoreTarget` (a property keeps the default of its class),
   `branch` (a subtype of the source has a mapping of its own),
   `scopeInput` (a mapper-method parameter becomes a
   named scope input) and `reject` (what the author wrote is
-  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Unset` and
+  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore` and
   `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
 |===

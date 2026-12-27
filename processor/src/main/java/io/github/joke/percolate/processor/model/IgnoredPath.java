@@ -4,9 +4,9 @@ import io.github.joke.percolate.spi.Subject;
 import java.util.List;
 import lombok.Value;
 
-// One DirectiveSink.unset call recorded by a reader: the property that the author leaves to the default of its class.
+// One DirectiveSink.ignoreTarget or ignoreSource call recorded by a reader: the path that the author leaves out.
 @Value
-public class UnsetPath {
+public class IgnoredPath {
     List<String> targetPath;
     Subject subject;
 }

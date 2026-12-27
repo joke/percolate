@@ -44,7 +44,7 @@ class IgnoredDeclarationSpec extends Specification {
         '@Map(target = "name")'                                  | 'Item copy(Item item)'    | 'copy(test.Item)'
         '@Map(target = "a", constant = "") @Map(target = "b", constant = "")' | 'Item copy(Item item)' | 'copy(test.Item)'
         '@MapEnum(source = "ONE", target = "ONE")'               | 'Other other(Kind kind)'  | 'other(test.Kind)'
-        '@Unset("name")'                                         | 'Item copy(Item item)'    | 'copy(test.Item)'
+        '@Ignore(target = "name")'                                         | 'Item copy(Item item)'    | 'copy(test.Item)'
         '@MapSubtype(source = Special.class, target = Special.class)' | 'Item copy(Item item)' | 'copy(test.Item)'
     }
 
@@ -52,7 +52,7 @@ class IgnoredDeclarationSpec extends Specification {
         when:
         def compilation = compile('abstract class TheMapper {', [
                 'abstract Special special(Special source);',
-                '@Unset("name")',
+                '@Ignore(target = "name")',
                 "$modifier Item copy(Item item) { return item; }"])
 
         then:
@@ -68,7 +68,7 @@ class IgnoredDeclarationSpec extends Specification {
     def 'an inherited method with a body is refused'() {
         when:
         def compilation = compile('interface TheMapper extends Base {', ['Special special(Special source);'],
-                ['interface Base { @Unset("name") default Item copy(Item item) { return item; } }'])
+                ['interface Base { @Ignore(target = "name") default Item copy(Item item) { return item; } }'])
 
         then:
         0 * _
@@ -107,9 +107,9 @@ class IgnoredDeclarationSpec extends Specification {
     def 'the errors of the other methods are still reported'() {
         when:
         def found = compile('interface TheMapper {', [
-                '@Unset("name") default Item copy(Item item) { return item; }',
+                '@Ignore(target = "name") default Item copy(Item item) { return item; }',
                 '@Map(target = "name", source = "item.nmae") Item map(Item item);',
-                '@Unset("name") default Item again(Item item) { return item; }']).errors()*.getMessage(null)
+                '@Ignore(target = "name") default Item again(Item item) { return item; }']).errors()*.getMessage(null)
 
         then:
         0 * _
@@ -132,7 +132,7 @@ class IgnoredDeclarationSpec extends Specification {
                 'import io.github.joke.percolate.MapEnum;',
                 'import io.github.joke.percolate.MapSubtype;',
                 'import io.github.joke.percolate.Mapper;',
-                'import io.github.joke.percolate.Unset;',
+                'import io.github.joke.percolate.Ignore;',
                 '@org.jspecify.annotations.NullMarked @Mapper',
                 declaration,
                 *members,

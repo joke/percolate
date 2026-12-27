@@ -17,7 +17,7 @@ public class MethodDirectives {
     List<Bind> binds;
     Map<String, List<DirectiveInput>> inputsByTarget;
     List<ScopeInputOverride> scopeInputOverrides;
-    List<UnsetPath> unsets;
+    List<IgnoredPath> ignoredTargets;
 
     // The named method of each target path that declares one.
     Map<String, NamedMethod> methods;
@@ -28,12 +28,27 @@ public class MethodDirectives {
     // The mappings of equal names.
     List<Fill> fills;
 
+    // The paths of the sources that the author leaves out on purpose.
+    List<IgnoredPath> ignoredSources;
+
     public MethodDirectives(
             final ResolvedMethod method,
             final List<Bind> binds,
             final Map<String, List<DirectiveInput>> inputsByTarget,
             final List<ScopeInputOverride> scopeInputOverrides,
-            final List<UnsetPath> unsets) {
-        this(method, binds, inputsByTarget, scopeInputOverrides, unsets, Map.of(), List.of(), List.of());
+            final List<IgnoredPath> ignoredTargets) {
+        this(method, binds, inputsByTarget, scopeInputOverrides, ignoredTargets, Map.of(), List.of(), List.of());
+    }
+
+    public MethodDirectives(
+            final ResolvedMethod method,
+            final List<Bind> binds,
+            final Map<String, List<DirectiveInput>> inputsByTarget,
+            final List<ScopeInputOverride> scopeInputOverrides,
+            final List<IgnoredPath> ignoredTargets,
+            final Map<String, NamedMethod> methods,
+            final List<DirectiveInput> branches,
+            final List<Fill> fills) {
+        this(method, binds, inputsByTarget, scopeInputOverrides, ignoredTargets, methods, branches, fills, List.of());
     }
 }

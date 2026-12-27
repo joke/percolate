@@ -85,17 +85,17 @@ public class SupplyCheck {
                 .collect(toUnmodifiableList());
         final var add = "nothing sets " + names + " of " + type + ". Add @Map(target = \"" + full.apply(missing.get(0))
                 + "\", ...)" + (missing.size() > 1 ? " and one for each other name" : "");
-        return add + unsetProposal(optional);
+        return add + ignoreProposal(optional);
     }
 
     // The second way for the properties that can be left out, each name with its quotes.
     @VisibleForTesting
-    String unsetProposal(final List<String> names) {
+    String ignoreProposal(final List<String> names) {
         if (names.isEmpty()) {
             return "";
         }
         final var list = names.stream().skip(1).findAny().isEmpty() ? names.get(0) : "{" + join(", ", names) + "}";
-        return ", or keep the default of the class with @Unset(" + list + ")";
+        return ", or keep the default of the class with @Ignore(target = " + list + ")";
     }
 
     // What the author probably wants for each missing property: a parameter with its name, or a property of a source

@@ -78,10 +78,10 @@ class MapAllCompilationSpec extends Specification {
                 'public static class Builder { public Builder name(String name) { return this; } ' +
                 'public Builder tags(java.util.List<String> tags) { return this; } ' +
                 'public Builder tag(String tag) { return this; } public Human build() { return new Human(); } } }'
-        def unset = '@Unset("tags") '
+        def ignored = '@Ignore(target = "tags") '
 
         expect:
-        !generated('@MapAll ' + unset + 'Human map(Person person);', [person, human]).contains('.tag(')
+        !generated('@MapAll ' + ignored + 'Human map(Person person);', [person, human]).contains('.tag(')
     }
 
     def 'two accessors of one name are one source'() {

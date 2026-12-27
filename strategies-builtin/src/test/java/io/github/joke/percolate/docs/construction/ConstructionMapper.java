@@ -1,8 +1,8 @@
 package io.github.joke.percolate.docs.construction;
 
+import io.github.joke.percolate.Ignore;
 import io.github.joke.percolate.Map;
 import io.github.joke.percolate.Mapper;
-import io.github.joke.percolate.Unset;
 
 // tag::mapper[]
 @Mapper
@@ -20,7 +20,7 @@ public interface ConstructionMapper {
 
     // A JavaBean: the constructor without parameters, then setters. nickname keeps its default.
     @Map(target = "name", source = "dto.name")
-    @Unset("nickname")
+    @Ignore(target = "nickname")
     Profile toProfile(PersonDto dto);
 }
 // end::mapper[]

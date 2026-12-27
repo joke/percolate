@@ -71,13 +71,13 @@ class MapAllMatrixSpec extends Specification {
         expected = row[2]
     }
 
-    def 'an unset property keeps its default, also beside a mapping of all equal names'() {
+    def 'an ignored property keeps its default, also beside a mapping of all equal names'() {
         def human = 'public class Human { String name = "none"; Long age; ' +
                 'public void setName(String name) { this.name = name; } public void setAge(Long age) { this.age = age; } ' +
                 TEXT
 
         expect:
-        run([mapper(ALL + '@Unset("name") Human map(Person person);'), PERSON, human], 'new Person()') == 'none 7'
+        run([mapper(ALL + '@Ignore(target = "name") Human map(Person person);'), PERSON, human], 'new Person()') == 'none 7'
     }
 
     def 'a nested target has its own source'() {

@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
+import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.spi.DirectiveInput;
@@ -121,7 +121,7 @@ final class SharedSignatures {
                                         sink.getBinds().stream().map(this::bindText),
                                         sink.getFills().stream().map(this::fillText)),
                                 concat(
-                                        sink.getUnsets().stream().map(this::unsetText),
+                                        sink.getIgnoredTargets().stream().map(this::ignoredTargetText),
                                         sink.getMethods().entrySet().stream().map(this::methodText))),
                         concat(
                                 sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
@@ -155,8 +155,8 @@ final class SharedSignatures {
     }
 
     @VisibleForTesting
-    String unsetText(final UnsetPath unset) {
-        return "unset " + unset.getTargetPath();
+    String ignoredTargetText(final IgnoredPath ignored) {
+        return "ignore target " + ignored.getTargetPath();
     }
 
     @VisibleForTesting

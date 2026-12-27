@@ -20,7 +20,7 @@ public class Property {
     /** Whether the object cannot be made without it. An author cannot leave such a property out. */
     boolean mandatory;
 
-    /** Whether a mapping is complete only with a supply for it, or with its name in {@code @Unset}. */
+    /** Whether a mapping is complete only with a supply for it, or with its name in {@code @Ignore}. */
     boolean demanded;
 
     /**

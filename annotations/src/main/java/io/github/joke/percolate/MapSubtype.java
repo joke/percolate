@@ -14,7 +14,7 @@ import static java.lang.annotation.RetentionPolicy.CLASS;
  *
  * <p>The source type is a real subtype of the source of the method, and the target type is the target of the method or
  * a subtype of it. If a value can arrive that no branch covers, the method declares what happens with it: with
- * {@code @Map} or {@code @Unset} for the parts of the target, or with a {@code @Map} for the return value itself. A
+ * {@code @Map} or {@code @Ignore} for the parts of the target, or with a {@code @Map} for the return value itself. A
  * sealed source whose subtypes are all covered needs no such declaration.
  */
 @Documented
