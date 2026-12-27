@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.BranchCodegen
@@ -104,5 +105,34 @@ class LocalsSpec extends Specification {
 
         expect:
         locals.isLocal(source)
+    }
+
+    def 'the variable of a body can be read with a reference that the strategy gives'() {
+        def locals = new Locals(value('r', []), [])
+        def variable = value('element')
+
+        when:
+        locals.bind(variable, CodeBlock.of('entry.getKey()'))
+
+        then:
+        0 * _
+
+        expect:
+        locals.isDeclared(variable)
+        !locals.isLocal(variable)
+        locals.reference(variable).toString() == 'entry.getKey()'
+    }
+
+    def 'a new name is not one that is already in use'() {
+        def locals = new Locals(value('r', []), ['entry'])
+
+        when:
+        def names = [locals.newName('entry'), locals.newName('entry'), locals.newName('map')]
+
+        then:
+        0 * _
+
+        expect:
+        names == ['entry_', 'entry__', 'map']
     }
 }

@@ -12,8 +12,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 2. The code generation
 
-- [ ] 2.1 Let `Locals` declare the variable of a body with a reference that the strategy gives. Verify with a unit spec that a read of the variable gives this reference.
-- [ ] 2.2 Render a step with an `EntryCodegen` in a class of its own, and call it from `MethodBody` (design D2). Verify with unit specs for bodies without variables, for a body with variables, and for names that are already in use.
+- [x] 2.1 Let `Locals` declare the variable of a body with a reference that the strategy gives. Verify with a unit spec that a read of the variable gives this reference.
+- [x] 2.2 Render a step with an `EntryCodegen` in a class of its own, and call it from `MethodBody` (design D2). Verify with unit specs for bodies without variables, for a body with variables, and for names that are already in use.
 
 - [ ] 2.3 Add the stage that reports the warnings of the selected plans (design D7). Verify with unit specs for a step that is used, a step that is not selected, a step in a body, and two equal warnings. Verify with a compile test that the mapper is generated.
 

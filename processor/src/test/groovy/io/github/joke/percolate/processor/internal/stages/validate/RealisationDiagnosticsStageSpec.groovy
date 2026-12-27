@@ -3,9 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
-import io.github.joke.percolate.processor.model.Bind
-import io.github.joke.percolate.processor.model.Fill
-import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
@@ -49,8 +46,9 @@ import static javax.lang.model.element.Modifier.STATIC
 class RealisationDiagnosticsStageSpec extends Specification {
 
     MapperContext context = Mock()
+    SpotSubjects subjects = Mock()
     @Subject
-    RealisationDiagnosticsStage stage = new RealisationDiagnosticsStage(new UnreachedGoals(new PlanWalk()))
+    RealisationDiagnosticsStage stage = new RealisationDiagnosticsStage(new UnreachedGoals(new PlanWalk()), new SpotSubjects())
 
     def mapping = method('map', type('T').type, param('a', type('A').type))
 
@@ -219,43 +217,6 @@ class RealisationDiagnosticsStageSpec extends Specification {
         stage.sourceOf(declared, new Spot('m', 1, ['x'], ['x'], true)) == ''
     }
 
-    def 'the place of a spot is the declaration of its target in the same method'() {
-        io.github.joke.percolate.spi.Subject wanted = Mock()
-        io.github.joke.percolate.spi.Subject other = Mock()
-        def another = method('other', type('T').type, param('a', type('A').type))
-        def directives = [
-                new MethodDirectives(new ResolvedMethod(another, type('T').type, [], []), [new Bind(['x'], [], other)], [:], [], []),
-                new MethodDirectives(
-                        new ResolvedMethod(mapping, type('T').type, [], []),
-                        [new Bind(['y'], [], other), new Bind(['x'], [], wanted)], [:], [], [])]
-
-        when:
-        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
-
-        then:
-        1 * context.methodDirectives >> directives
-        0 * _
-
-        expect:
-        found.is(wanted)
-    }
-
-    def 'the place of a spot without a declaration is the mapping of equal names that fills its parent'() {
-        io.github.joke.percolate.spi.Subject wanted = Mock()
-        def directives = [new MethodDirectives(
-                new ResolvedMethod(mapping, type('T').type, [], []), [], [:], [], [], [:], [], [new Fill([], ['person'], wanted)])]
-
-        when:
-        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
-
-        then:
-        1 * context.methodDirectives >> directives
-        0 * _
-
-        expect:
-        found.is(wanted)
-    }
-
     def 'a method that the generated class cannot call is named if it converts the source to the target: #modifiers'() {
         ResolvedMethod unusable = Mock()
         ExecutableElement element = Mock()
@@ -280,6 +241,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
     def 'a missing conversion names the first unusable method that would give it: #found'() {
         MapperContext context = Mock()
+    SpotSubjects subjects = Mock()
         ResolveCtx resolveCtx = Mock()
         ResolvedMethod other = Mock()
         ResolvedMethod hidden = Mock()
@@ -287,7 +249,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         Name name = Mock()
         def source = type('A')
         def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
-        RealisationDiagnosticsStage subject = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage subject = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
         def text = subject.unusable(context, miss)
@@ -343,7 +305,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
     }
 
     def 'the text of a named method names the source, the target and each method of the name'() {
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
         def miss = new UnreachedGoals.Miss(node(source: source), new Spot('map', 0, [], [], false))
         def subject = plan(mapping, node())
 
@@ -371,7 +333,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def reached = node(source: type('A'))
         reached.settle(land(reached, rule('leaf')))
         def open = plan(mapping, node(source: type('A')))
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
         spied.run(context)
@@ -431,7 +393,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def bound = node(number: 1, binding: binding().withUsing(Optional.of('conv')))
         def position = new Spot('map', 0, ['v'], ['v'], true)
         UnreachedGoals unreached = Mock()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
 
         when:
         def text = spied.named(context, plain, spot, miss)
@@ -459,7 +421,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         CallableMethods callables = Mock()
         def first = resolved(method('conv', type('R').type, param('a', type('B').type)))
         def second = resolved(method('conv', type('S').type, param('a', type('A').type)))
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
         def text = spied.methods(context, 'conv')
@@ -485,14 +447,14 @@ class RealisationDiagnosticsStageSpec extends Specification {
         io.github.joke.percolate.spi.Subject missed = Mock()
         def subject = plan(mapping, node())
         def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], true))
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
 
         when:
         def first = spied.subjectOf(context, subject, miss, Refusal.of(own, 'a'))
         def second = spied.subjectOf(context, subject, miss, refusal('b'))
 
         then:
-        1 * spied.placeOf(context, subject, miss.spot) >> missed
+        1 * subjects.of(context, subject, miss.spot) >> missed
         2 * spied._
         0 * _
 
@@ -501,47 +463,11 @@ class RealisationDiagnosticsStageSpec extends Specification {
         second.is(missed)
     }
 
-    def 'a spot below one mapping of equal names has its place: #name'() {
-        io.github.joke.percolate.spi.Subject wanted = Mock()
-        def declarations = [new MethodDirectives(plan(mapping, node()).method, [], [:], [], [], [:], [],
-                targets.collect { new Fill(it, ['p'], wanted) })]
-
-        when:
-        def found = stage.filled(declarations, path)
-
-        then:
-        0 * _
-
-        expect:
-        found.present == present
-
-        where:
-        name                 | targets     | path       | present
-        'the return value'   | [[]]        | ['x']      | true
-        'a nested target'    | [[], ['x']] | ['x', 'y'] | true
-        'another target'     | [['z']]     | ['x']      | false
-        'two of them'        | [[], []]    | ['x']      | false
-        'the spot of a root' | [[]]        | []         | false
-    }
-
-    def 'a spot without a declaration has the place of its method'() {
-        when:
-        def found = stage.placeOf(context, plan(mapping, node()), new Spot('m', 0, ['x'], ['x'], true))
-
-        then:
-        1 * context.methodDirectives >> []
-        0 * _
-
-        expect:
-        found != null
-        found != Subjects.none()
-    }
-
     def 'a miss of a named method without a reason says what the method gives'() {
         def missing = node(source: type('A'), binding: binding().withUsing(Optional.of('conv')))
         def subject = plan(mapping, missing)
         def miss = new UnreachedGoals.Miss(missing, Spot.root('map(A)'))
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), subjects])
         io.github.joke.percolate.spi.Subject place = Mock()
 
         when:
@@ -551,7 +477,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         1 * spied.reasons(missing, Spot.root('map(A)'), miss) >> [:]
         1 * spied.named(context, missing, Spot.root('map(A)'), miss.spot) >> ''
         1 * spied.misfit(context, subject, miss, 'conv') >> 'it does not fit'
-        1 * spied.placeOf(context, subject, miss.spot) >> place
+        1 * subjects.of(context, subject, miss.spot) >> place
         1 * spied.report(context, subject, place, 'it does not fit') >> {}
         1 * spied._
         0 * _
@@ -595,7 +521,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def plain = node(source: type('A'))
         def rest = node(number: 1, source: nullable('R'))
         UnreachedGoals unreached = Mock()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
 
         when:
         def found = spied.nullResult(plain, spot)
@@ -616,7 +542,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def subject = plan(mapping, node())
         def spot = new Spot('map', 0, ['v'], ['v'], false)
         UnreachedGoals unreached = Mock()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
         io.github.joke.percolate.spi.Subject place = Mock()
 
         when:
@@ -624,7 +550,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
 
         then:
         1 * spied.nullResult(subject.root, Spot.root(subject.signature())) >> Optional.of(Map.entry('why', spot))
-        1 * spied.placeOf(context, subject, spot) >> place
+        1 * subjects.of(context, subject, spot) >> place
         1 * spied.report(context, subject, place, 'why') >> {}
         1 * spied._
         0 * _
@@ -635,7 +561,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def miss = new UnreachedGoals.Miss(subject.root, new Spot('map', 0, [], [], false))
         def top = new UnreachedGoals.Miss(subject.root, Spot.root('map(A)'))
         UnreachedGoals unreached = Mock()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, subjects])
 
         when:
         spied.explain(context, subject)

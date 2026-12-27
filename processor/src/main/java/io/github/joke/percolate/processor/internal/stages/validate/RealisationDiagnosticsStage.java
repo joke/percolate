@@ -7,8 +7,6 @@ import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
-import io.github.joke.percolate.processor.model.Bind;
-import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Refusal;
@@ -22,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -36,17 +33,14 @@ import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
-import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Reports why a method has no plan. The nearest goal with a reason wins. A reason that is only a fallback counts only
 // if there is no other one. The error is transient, because a later round can add members.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RealisationDiagnosticsStage implements Stage {
 
-    // The number of mappings of equal names that gives a position.
-    private static final Set<Integer> SINGLE = Set.of(1);
-
     private final UnreachedGoals unreachedGoals;
+    private final SpotSubjects subjects;
 
     // A method with a wrong declaration is not searched, and it has no effect on the other ones. An error of the mapper
     // itself can be the reason why a method has no plan, so it stands alone.
@@ -101,7 +95,7 @@ public final class RealisationDiagnosticsStage implements Stage {
         final var root = Spot.root(plan.signature());
         nullResult(plan.getRoot(), root)
                 .ifPresentOrElse(
-                        found -> report(ctx, plan, placeOf(ctx, plan, found.getValue()), found.getKey()),
+                        found -> report(ctx, plan, subjects.of(ctx, plan, found.getValue()), found.getKey()),
                         () -> unreachedGoals
                                 .starts(plan.getRoot(), root)
                                 .forEach(top ->
@@ -145,7 +139,7 @@ public final class RealisationDiagnosticsStage implements Stage {
                     .using()
                     .map(name -> misfit(ctx, plan, miss, name))
                     .orElseGet(() -> noConversion(plan, miss) + unusable(ctx, miss) + named);
-            report(ctx, plan, placeOf(ctx, plan, miss.getSpot()), text);
+            report(ctx, plan, subjects.of(ctx, plan, miss.getSpot()), text);
         }
         // A fallback says only that a conversion is missing.
         reasons.forEach((text, refusal) -> report(
@@ -208,7 +202,7 @@ public final class RealisationDiagnosticsStage implements Stage {
     @VisibleForTesting
     Subject subjectOf(
             final MapperContext ctx, final MethodPlan plan, final UnreachedGoals.Miss miss, final Refusal refusal) {
-        return none().equals(refusal.getSubject()) ? placeOf(ctx, plan, miss.getSpot()) : refusal.getSubject();
+        return none().equals(refusal.getSubject()) ? subjects.of(ctx, plan, miss.getSpot()) : refusal.getSubject();
     }
 
     @VisibleForTesting
@@ -216,37 +210,6 @@ public final class RealisationDiagnosticsStage implements Stage {
         // Each error names the method; a text that names it already is not changed.
         final var named = text.contains(plan.signature()) ? text : plan.signature() + ": " + text;
         ctx.report(plan.getMethod().getMethod(), error(subject, named));
-    }
-
-    // The declaration of the target at the spot, else the mapping of equal names that fills its parent if there is one
-    // only, else the method.
-    @VisibleForTesting
-    Subject placeOf(final MapperContext ctx, final MethodPlan plan, final Spot spot) {
-        final var element = plan.getMethod().getMethod();
-        final var declarations = Optional.ofNullable(ctx.getMethodDirectives()).stream()
-                .flatMap(List::stream)
-                .filter(directives -> directives.getMethod().getMethod().equals(element))
-                .collect(toUnmodifiableList());
-        return declarations.stream()
-                .flatMap(directives -> directives.getBinds().stream())
-                .filter(bind -> bind.getTargetPath().equals(spot.getPath()))
-                .map(Bind::getSubject)
-                .findFirst()
-                .or(() -> filled(declarations, spot.getPath()))
-                .orElseGet(() -> Subjects.of(element, null, null));
-    }
-
-    @VisibleForTesting
-    Optional<Subject> filled(final List<MethodDirectives> declarations, final List<String> path) {
-        if (path.isEmpty()) {
-            return Optional.empty();
-        }
-        final var parent = path.subList(0, path.size() - 1);
-        final var fills = declarations.stream()
-                .flatMap(directives -> directives.getFills().stream())
-                .filter(fill -> fill.getTargetPath().equals(parent))
-                .collect(toUnmodifiableList());
-        return SINGLE.contains(fills.size()) ? Optional.of(fills.get(0).getSubject()) : Optional.empty();
     }
 
     @VisibleForTesting

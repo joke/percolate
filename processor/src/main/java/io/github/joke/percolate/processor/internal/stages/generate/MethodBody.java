@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.BodyCodegen;
 import io.github.joke.percolate.spi.BranchCodegen;
+import io.github.joke.percolate.spi.EntryCodegen;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -204,7 +205,16 @@ final class MethodBody {
         if (codegen instanceof BodyCodegen) {
             return helperCall(value, step);
         }
-        return codegen instanceof BranchCodegen ? branching().call(value, step) : render(value, step);
+        if (codegen instanceof BranchCodegen) {
+            return branching().call(value, step);
+        }
+        return codegen instanceof EntryCodegen ? entries().expression(value, step) : render(value, step);
+    }
+
+    // What renders a step with a key and a value, with the variables of this method.
+    @VisibleForTesting
+    EntryExpression entries() {
+        return new EntryExpression(this, locals);
     }
 
     @VisibleForTesting
