@@ -156,7 +156,7 @@ public class PropertyTypes {
     // Whether each declared name is that of a property. The case of a first letter does not matter here.
     @VisibleForTesting
     boolean hasAll(final List<Property> properties, final Binding member) {
-        return concat(member.declaredMembers().stream(), member.getUnset().stream())
+        return concat(member.declaredMembers().stream(), member.getIgnored().stream())
                 .allMatch(name -> properties.stream()
                         .anyMatch(property -> property.getName().equalsIgnoreCase(name)));
     }

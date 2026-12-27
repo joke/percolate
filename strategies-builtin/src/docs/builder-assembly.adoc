@@ -7,7 +7,7 @@ type, a protobuf message, a with-style immutable, or a side-located `<Target>Bui
 with no configuration.
 
 Whichever form is used, the whole assembly is generated as a single expression, and the ordinary rules apply:
-each property of the target needs a `@Map`, or `@Unset` names it. Percolate maps equal names only with
+each property of the target needs a `@Map`, or `@Ignore` names it. Percolate maps equal names only with
 xref:map-all-annotation.adoc[`@MapAll`].
 xref:target-construction.adoc[Building the target] describes the forms and their order.
 
@@ -85,7 +85,7 @@ side-located, with-style.
 == Properties that keep the default
 
 A builder offers more than a constructor: each of its setters can be left out. percolate does not do that by
-itself. A property without `@Map` is an error, and `@Unset` states that it keeps the default of the builder:
+itself. A property without `@Map` is an error, and `@Ignore` states that it keeps the default of the builder:
 
 [source,java]
 ----
@@ -97,4 +97,4 @@ include::example$builders/BuilderMapperImpl.java[tag=toNameOnlyPerson,indent=0]
 * xref:mapper-structure.adoc[Mapper structure] — what percolate discovers on a `@Mapper` type.
 * xref:map-annotation.adoc[The `@Map` annotation] — the directives that declare each produced member.
 * xref:setter-assembly.adoc[Setter assembly] — the same rule for a plain JavaBean.
-* xref:target-construction.adoc[Building the target] — the forms of construction and `@Unset`.
+* xref:target-construction.adoc[Building the target] — the forms of construction and `@Ignore`.

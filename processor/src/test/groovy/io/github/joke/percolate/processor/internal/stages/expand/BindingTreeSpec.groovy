@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.NamedMethod
-import io.github.joke.percolate.processor.model.UnsetPath
+import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -125,15 +125,15 @@ class BindingTreeSpec extends Specification {
         tree.longer(['a'], 'b') == ['a', 'b']
     }
 
-    def 'an unset path creates the parents of its name, and the name is unset there'() {
+    def 'an ignored path creates the parents of its name, and the name is ignored there'() {
         def root = tree.of(new MethodDirectives(resolved(method('map', null)), [], [:], [], [
-                new UnsetPath(['note'], Subjects.none()),
-                new UnsetPath(['address', 'city'], Subjects.none())]))
+                new IgnoredPath(['note'], Subjects.none()),
+                new IgnoredPath(['address', 'city'], Subjects.none())]))
 
         expect:
-        root.unset == ['note'] as Set
+        root.ignored == ['note'] as Set
         root.members.keySet() as List == ['address']
-        root.members.address.unset == ['city'] as Set
+        root.members.address.ignored == ['city'] as Set
         root.members.address.members == [:]
     }
 

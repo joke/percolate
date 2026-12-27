@@ -110,7 +110,7 @@ include::example$gettingstarted/PersonMapperImpl.java[tag=map,indent=0]
 [IMPORTANT]
 ====
 Each property of the target needs a supply: a `@Map` directive, or a xref:map-all-annotation.adoc[`@MapAll`] that
-maps the property with the same name. Or `@Unset` names it. A property without any of them is a compile error. See
+maps the property with the same name. Or `@Ignore` names it. A property without any of them is a compile error. See
 xref:map-annotation.adoc[The @Map annotation].
 ====
 

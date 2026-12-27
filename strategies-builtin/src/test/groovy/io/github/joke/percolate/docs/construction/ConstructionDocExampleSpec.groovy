@@ -28,7 +28,7 @@ class ConstructionDocExampleSpec extends Specification {
         ticket.age == 36
     }
 
-    def 'a property named in @Unset keeps the default of the class'() {
+    def 'a property named in @Ignore keeps the default of the class'() {
         def profile = mapper.toProfile(new PersonDto('Ada', 36))
 
         expect:

@@ -157,7 +157,7 @@ class BranchCaseSpec extends Specification {
         binding(path: ['a'], bound: true)                      | null
         binding().withUsing(Optional.of('x'))                  | 'using = "x"'
         binding(members: [a: binding()])            | 'the declared parts of the target'
-        binding(unset: ['a'])                                  | 'the declared parts of the target'
+        binding(ignored: ['a'])                                  | 'the declared parts of the target'
     }
 
     private static Structure.Offer offer(final Rule.Kind kind, final Premise... premises) {

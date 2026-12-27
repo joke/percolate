@@ -42,7 +42,7 @@ class GeneratedSupertypeSpec extends Specification {
     }
 
     private static final String MISSING = 'map(test.Source): nothing sets \'note\' of Target. Add @Map(target = "note", ' +
-            '...), or keep the default of the class with @Unset("note")'
+            '...), or keep the default of the class with @Ignore(target = "note")'
 
     private static Compilation compile(final String order, final List<String> targets) {
         def percolate = new PercolateProcessor()

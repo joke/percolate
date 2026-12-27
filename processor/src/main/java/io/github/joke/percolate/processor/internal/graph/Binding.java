@@ -43,7 +43,7 @@ public class Binding {
     boolean bound;
 
     // The properties that the author leaves to the default of the class.
-    Set<String> unset;
+    Set<String> ignored;
 
     // The type of each member property that accepts more than one, as the type of its source selects it.
     Map<String, TypeUse> selected;
@@ -66,8 +66,8 @@ public class Binding {
             final Map<String, Binding> members,
             final List<String> sourcePath,
             final boolean bound,
-            final Set<String> unset) {
-        this(options, members, sourcePath, bound, unset, Map.of());
+            final Set<String> ignored) {
+        this(options, members, sourcePath, bound, ignored, Map.of());
     }
 
     public Binding(
@@ -75,9 +75,9 @@ public class Binding {
             final Map<String, Binding> members,
             final List<String> sourcePath,
             final boolean bound,
-            final Set<String> unset,
+            final Set<String> ignored,
             final Map<String, TypeUse> selected) {
-        this(options, members, sourcePath, bound, unset, selected, Optional.empty());
+        this(options, members, sourcePath, bound, ignored, selected, Optional.empty());
     }
 
     public Binding(
@@ -85,20 +85,20 @@ public class Binding {
             final Map<String, Binding> members,
             final List<String> sourcePath,
             final boolean bound,
-            final Set<String> unset,
+            final Set<String> ignored,
             final Map<String, TypeUse> selected,
             final Optional<String> using) {
-        this(options, members, sourcePath, bound, unset, selected, using, List.of(), List.of());
+        this(options, members, sourcePath, bound, ignored, selected, using, List.of(), List.of());
     }
 
     // Whether the target is made from more goals than one, so that there is no one source.
     public boolean isStructural() {
-        return !members.isEmpty() || !unset.isEmpty();
+        return !members.isEmpty() || !ignored.isEmpty();
     }
 
     // Whether the author declared parts of the target, so that the target is built as its class says.
     public boolean isBuilt() {
-        return !declaredMembers().isEmpty() || !unset.isEmpty() || !fills.isEmpty();
+        return !declaredMembers().isEmpty() || !ignored.isEmpty() || !fills.isEmpty();
     }
 
     public Optional<Binding> member(final String name) {

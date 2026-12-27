@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
+import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.NamedMethod;
-import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.spi.DirectiveInput;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
@@ -36,7 +36,7 @@ public class BindingTree {
         final var tree = node(
                 List.of(),
                 directives.getBinds(),
-                directives.getUnsets(),
+                directives.getIgnoredTargets(),
                 directives.getFills(),
                 directives.getInputsByTarget());
         return named(tree, "", directives.getMethods()).withBranches(directives.getBranches());
@@ -54,7 +54,7 @@ public class BindingTree {
                         unmodifiableMap(members),
                         binding.getSourcePath(),
                         binding.isBound(),
-                        binding.getUnset(),
+                        binding.getIgnored(),
                         binding.getSelected(),
                         Optional.ofNullable(methods.get(path)).map(NamedMethod::getName))
                 .withFills(binding.getFills());
@@ -65,7 +65,7 @@ public class BindingTree {
     Binding node(
             final List<String> path,
             final List<Bind> below,
-            final List<UnsetPath> unsets,
+            final List<IgnoredPath> ignoredTargets,
             final List<Fill> fills,
             final Map<String, List<DirectiveInput>> inputs) {
         final var own = below.stream()
@@ -73,10 +73,10 @@ public class BindingTree {
                 .findFirst();
         return new Binding(
                         inputs.getOrDefault(join(".", path), List.of()),
-                        members(path, below, unsets, fills, inputs),
+                        members(path, below, ignoredTargets, fills, inputs),
                         own.map(Bind::getSourcePath).orElseGet(List::of),
                         own.isPresent(),
-                        unsetAt(path, unsets))
+                        ignoredAt(path, ignoredTargets))
                 .withFills(fillsAt(path, fills));
     }
 
@@ -87,14 +87,14 @@ public class BindingTree {
                 .collect(toUnmodifiableList());
     }
 
-    // The names that are unset directly below path.
+    // The names that are ignored directly below path.
     @VisibleForTesting
-    Set<String> unsetAt(final List<String> path, final List<UnsetPath> unsets) {
+    Set<String> ignoredAt(final List<String> path, final List<IgnoredPath> ignoredTargets) {
         final var names = new LinkedHashSet<String>();
-        unsets.stream()
-                .map(UnsetPath::getTargetPath)
-                .filter(unset -> unset.size() == path.size() + 1)
-                .forEach(unset -> names.add(unset.get(path.size())));
+        ignoredTargets.stream()
+                .map(IgnoredPath::getTargetPath)
+                .filter(found -> found.size() == path.size() + 1)
+                .forEach(found -> names.add(found.get(path.size())));
         return unmodifiableSet(names);
     }
 
@@ -104,27 +104,27 @@ public class BindingTree {
     Map<String, Binding> members(
             final List<String> path,
             final List<Bind> below,
-            final List<UnsetPath> unsets,
+            final List<IgnoredPath> ignoredTargets,
             final List<Fill> fills,
             final Map<String, List<DirectiveInput>> inputs) {
         final var binds = below.stream()
                 .filter(bind -> bind.getTargetPath().size() > path.size())
                 .collect(groupingBy(bind -> bind.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
-        final var unset = unsets.stream()
+        final var ignored = ignoredTargets.stream()
                 .filter(entry -> entry.getTargetPath().size() > path.size() + 1)
                 .collect(groupingBy(entry -> entry.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
         final var filled = fills.stream()
                 .filter(fill -> fill.getTargetPath().size() > path.size())
                 .collect(groupingBy(fill -> fill.getTargetPath().get(path.size()), LinkedHashMap::new, toList()));
         final var members = new LinkedHashMap<String, Binding>();
-        Stream.of(binds.keySet(), unset.keySet(), filled.keySet())
+        Stream.of(binds.keySet(), ignored.keySet(), filled.keySet())
                 .flatMap(Set::stream)
                 .forEach(name -> members.computeIfAbsent(
                         name,
                         member -> node(
                                 longer(path, member),
                                 binds.getOrDefault(member, List.of()),
-                                unset.getOrDefault(member, List.of()),
+                                ignored.getOrDefault(member, List.of()),
                                 filled.getOrDefault(member, List.of()),
                                 inputs)));
         return unmodifiableMap(members);

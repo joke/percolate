@@ -256,7 +256,7 @@ class EqualNamesSpec extends Specification {
         supplied.binding.bound
         supplied.binding.sourcePath == ['person', 'home', 'city']
         supplied.binding.members == [:]
-        supplied.binding.unset == [] as Set
+        supplied.binding.ignored == [] as Set
         supplied.binding.options == []
         subjects.keySet() == ['address.city'] as Set
         subjects['address.city'].is(first)

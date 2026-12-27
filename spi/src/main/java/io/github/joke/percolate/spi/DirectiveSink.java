@@ -5,14 +5,14 @@ import javax.lang.model.element.VariableElement;
 
 /**
  * What a {@link DirectiveReader} declares about one mapper method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}): exactly eight entry points, each a neutral structural fact the
+ * {@code decouple-engine-from-strategy-semantics}): exactly nine entry points, each a neutral structural fact the
  * engine assembles without ever learning the annotation vocabulary behind it.
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
  * open property of a target gets the property of a source that has the same name; {@link #input} attaches an
  * author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
- * publishes a mapper-method parameter as a named scope input; {@link #unset} leaves a property to
- * the default of its class; {@link #using} names the method that gives the value of a target; {@link #branch} declares
+ * publishes a mapper-method parameter as a named scope input; {@link #ignoreTarget} leaves a property to
+ * the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
  * a mapping of its own for a subtype of the source of the return value; {@link #reject} states that what the author
  * wrote is malformed on the reader's own terms.
  *
@@ -54,7 +54,13 @@ public interface DirectiveSink {
     void branch(DirectiveInput input);
 
     /** Declares that the property at {@code targetPath} is not set, so the default of its class stays. */
-    void unset(List<String> targetPath, Subject subject);
+    void ignoreTarget(List<String> targetPath, Subject subject);
+
+    /**
+     * Declares that the property or the parameter at {@code sourcePath} is left out on purpose, so it is not reported
+     * as a value that nothing reads. The path starts with a parameter.
+     */
+    void ignoreSource(List<String> sourcePath, Subject subject);
 
     /** Publishes {@code parameter} as a named scope input with the declared {@code visibility}. */
     void scopeInput(VariableElement parameter, String name, Visibility visibility);

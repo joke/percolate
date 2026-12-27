@@ -9,7 +9,7 @@ import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.MethodTree
 import io.github.joke.percolate.processor.model.ScopeInputOverride
-import io.github.joke.percolate.processor.model.UnsetPath
+import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.Visibility
@@ -41,7 +41,7 @@ class ResolveNamesStageSpec extends Specification {
     def mapping = method('map', type('T').type, parameter)
 
     MethodDirectives directives(final Map values = [:]) {
-        new MethodDirectives(resolved(mapping), values.binds ?: [], [:], values.overrides ?: [], values.unsets ?: [],
+        new MethodDirectives(resolved(mapping), values.binds ?: [], [:], values.overrides ?: [], values.ignoredTargets ?: [],
                 [:], [], values.fills ?: [])
     }
 
@@ -182,14 +182,14 @@ class ResolveNamesStageSpec extends Specification {
     def 'the first declaration of each target is its place'() {
         Subject first = Stub()
         Subject second = Stub()
-        Subject unset = Stub()
+        Subject ignored = Stub()
         Subject fill = Stub()
 
         expect:
         stage.subjectsOf(directives(
                 binds: [new Bind(['a', 'b'], [], first), new Bind(['a', 'b'], [], second)],
-                unsets: [new UnsetPath(['c'], unset), new UnsetPath(['a', 'b'], unset)],
-                fills: [new Fill(['c'], [], fill), new Fill([], ['p'], fill)])) == ['a.b': first, c: unset, '': fill]
+                ignoredTargets: [new IgnoredPath(['c'], ignored), new IgnoredPath(['a', 'b'], ignored)],
+                fills: [new Fill(['c'], [], fill), new Fill([], ['p'], fill)])) == ['a.b': first, c: ignored, '': fill]
     }
 
     def 'an input has its published name, and is ambient if it is inherited'() {

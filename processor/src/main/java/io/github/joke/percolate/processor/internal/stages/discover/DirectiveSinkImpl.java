@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
+import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.processor.model.UnsetPath;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
@@ -34,7 +34,8 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final Map<String, List<DirectiveInput>> inputsByTarget = new LinkedHashMap<>();
     private final List<ScopeInputOverride> scopeInputOverrides = new ArrayList<>();
     private final List<Diagnostic> rejections = new ArrayList<>();
-    private final List<UnsetPath> unsets = new ArrayList<>();
+    private final List<IgnoredPath> ignoredTargets = new ArrayList<>();
+    private final List<IgnoredPath> ignoredSources = new ArrayList<>();
     private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
     private final List<DirectiveInput> branches = new ArrayList<>();
     private final List<Fill> fills = new ArrayList<>();
@@ -72,8 +73,13 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @Override
-    public void unset(final List<String> targetPath, final Subject subject) {
-        unsets.add(new UnsetPath(List.copyOf(targetPath), subject));
+    public void ignoreTarget(final List<String> targetPath, final Subject subject) {
+        ignoredTargets.add(new IgnoredPath(List.copyOf(targetPath), subject));
+    }
+
+    @Override
+    public void ignoreSource(final List<String> sourcePath, final Subject subject) {
+        ignoredSources.add(new IgnoredPath(List.copyOf(sourcePath), subject));
     }
 
     @Override
@@ -85,7 +91,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     // names a parameter.
     @VisibleForTesting
     boolean declaresMapping() {
-        return Stream.of(binds, fills, inputsByTarget.keySet(), methods.keySet(), unsets, branches, rejections)
+        return Stream.of(binds, fills, inputsByTarget.keySet(), methods.keySet(), ignoredTargets, branches, rejections)
                 .anyMatch(not(Collection::isEmpty));
     }
 
@@ -115,8 +121,13 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @VisibleForTesting
-    List<UnsetPath> getUnsets() {
-        return List.copyOf(unsets);
+    List<IgnoredPath> getIgnoredTargets() {
+        return List.copyOf(ignoredTargets);
+    }
+
+    @VisibleForTesting
+    List<IgnoredPath> getIgnoredSources() {
+        return List.copyOf(ignoredSources);
     }
 
     @VisibleForTesting

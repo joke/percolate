@@ -372,7 +372,7 @@ Before 2.0.0, the `@Map` annotations selected the form of construction: one more
 constructor call, and with it the values of other properties. Now the class decides, see
 xref:target-construction.adoc[Building the target]. A class with a builder, such as a Lombok `@Builder` type, is built
 with its builder, also if it has a constructor for all properties. Thus a default of the builder can appear in a result
-where the constructor got a value before. Only a property that `@Unset` names gets such a default.
+where the constructor got a value before. Only a property that `@Ignore` names gets such a default.
 
 The option `percolate.construction.preference` no longer exists, and the compiler warns that no processor recognises
 it. To use a different form, write a method on the mapper that creates the object.
@@ -383,12 +383,12 @@ also if only one of them fits the declarations.
 === Each property needs a supply
 
 A property without `@Map` is now an error for each class, also for a bean and for a builder. Before 2.0.0, percolate
-left it out without a message. Add a `@Map`, or keep the default of the class with `@Unset`:
+left it out without a message. Add a `@Map`, or keep the default of the class with `@Ignore`:
 
 [source,java]
 ----
 @Map(target = "name", source = "dto.name")
-@Unset("version")
+@Ignore(target = "version")
 Person toPerson(PersonDto dto);
 ----
 
@@ -478,7 +478,7 @@ and `setX(Long)`
 | it compiled, with a raw type, if no method used the type variable, and else gave invalid code
 | a compile error. Declare a mapper without type parameters
 
-| `@Map`, `@MapEnum` or `@Unset` on a method with a body, such as a `default` method
+| `@Map`, `@MapEnum` or `@Ignore` on a method with a body, such as a `default` method
 | ignored
 | a compile error. Remove the annotation, or declare the method without a body
 
@@ -572,7 +572,7 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
 * A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
   `candidate.getMethod().getMethod()` gives the element.
 * `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
-  `DirectiveSink` has the abstract methods `using`, `unset`, `branch` and `bindAll`. Only a class that implements one of
+  `DirectiveSink` has the abstract methods `using`, `ignoreTarget`, `ignoreSource`, `branch` and `bindAll`. Only a class that implements one of
   these interfaces must add them.
 * `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
   `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].

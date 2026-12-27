@@ -52,7 +52,7 @@ A property is open if the class of the target asks for a supply (see xref:target
 target]), and none of these names it or a part of it:
 
 * a `@Map`
-* an `@Unset`
+* an `@Ignore`
 * a `@MapAll` with a longer target path
 
 Thus a single declaration always wins. This mapper takes `name` from a different property, and does not set
@@ -62,7 +62,7 @@ Thus a single declaration always wins. This mapper takes `name` from a different
 ----
 @MapAll(source = "person")
 @Map(target = "name", source = "person.nickname")
-@Unset("version")
+@Ignore(target = "version")
 Contact map(Person person);
 ----
 
@@ -134,7 +134,7 @@ such as @Map(target = "id", source = "customer.id")
 
 Neither the order of the declarations nor the order of the parameters decides, and a type also does not. With such a
 rule, a new property or a new conversion method could change the value of a target without a message. Thus you decide,
-with a `@Map` or an `@Unset` for the property:
+with a `@Map` or an `@Ignore` for the property:
 
 [source,java]
 ----

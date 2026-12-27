@@ -7,7 +7,7 @@ import spock.lang.Tag
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
- * Each form of construction with all properties, with a forgotten property and with {@code @Unset}. The class decides
+ * Each form of construction with all properties, with a forgotten property and with {@code @Ignore}. The class decides
  * how it is built: {@code b} has a default of its own where the form permits one.
  */
 @Tag('integration')
@@ -105,9 +105,9 @@ class ConstructionMatrixSpec extends Specification {
         'Face'     | REFUSED
     }
 
-    def 'an unset b of #type gives #expected'() {
+    def 'an ignored b of #type gives #expected'() {
         expect:
-        run(type, '@Map(target = "a", source = "s.a") @Unset("b")') == expected
+        run(type, '@Map(target = "a", source = "s.a") @Ignore(target = "b")') == expected
 
         where:
         type       | expected
