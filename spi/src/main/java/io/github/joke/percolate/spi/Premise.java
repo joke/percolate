@@ -75,7 +75,15 @@ public class Premise {
     }
 
     public static Premise each(final TypeUse element, final TypeUse target) {
-        return new Premise(EACH, "element", target, Optional.of(element), "", false);
+        return each("element", element, target);
+    }
+
+    /**
+     * {@link #each(TypeUse, TypeUse)} under the name {@code name}, for a step with more than one content, such as the
+     * key and the value of a map. An error of the content says the name.
+     */
+    public static Premise each(final String name, final TypeUse element, final TypeUse target) {
+        return new Premise(EACH, name, target, Optional.of(element), "", false);
     }
 
     public static Premise present(final TypeUse content, final TypeUse target) {
