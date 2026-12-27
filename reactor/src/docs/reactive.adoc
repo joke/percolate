@@ -37,6 +37,10 @@ xref:structure.adoc[the structure of a mapping] apply to them without an excepti
 of a `Mono<B>`, and a `Mono<A>` does not feed a `Flux<B>`. To do one of these, write a method such as
 `Mono<B> first(Flux<A> source)` or `Flux<B> many(Mono<A> source)`.
 
+A `List` or a `Set` that percolate collects from a `Flux` follows the same rules as any other (see
+xref:collections.adoc#_modifiability[Modifiable and unmodifiable results]): it can be changed, and with a mark such as
+`Mono<@Unmodifiable List<B>>` it refuses each change. The mark needs no blocking call.
+
 == More than one subscriber
 
 A `Flux` that percolate creates from a collection or an array gives the same elements to each subscriber. The elements

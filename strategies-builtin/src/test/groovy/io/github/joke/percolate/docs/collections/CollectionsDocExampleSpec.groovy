@@ -99,4 +99,38 @@ class CollectionsDocExampleSpec extends Specification {
             it.codes == [2, 1] as int[]
         }
     }
+
+    def 'a marked target refuses a change, and a target without a mark accepts it'() {
+        def titles = ['Dune', 'Emma']
+        def sides = [['Ulysses']]
+        PlaylistMapper playlists = new PlaylistMapperImpl()
+
+        when:
+        def view = playlists.map(new Playlist(titles, sides))
+        titles << 'Momo'
+        view.drafts << 'Draft'
+        view.sides << []
+
+        then:
+        0 * _
+
+        expect:
+        view.titles == ['Dune', 'Emma']
+        view.drafts == ['Dune', 'Emma', 'Draft']
+        view.sides == [['Ulysses'], []]
+
+        when:
+        view.titles << 'x'
+
+        then:
+        thrown(UnsupportedOperationException)
+        0 * _
+
+        when:
+        view.sides[0] << 'x'
+
+        then:
+        thrown(UnsupportedOperationException)
+        0 * _
+    }
 }

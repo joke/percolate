@@ -55,13 +55,106 @@ include::example$collections/ShelfMapperImpl.java[tag=map,indent=0]
 | `clone()`
 |===
 
-This applies also if the source is a parameter of the method. The copy is not deep: a list in a list is passed on. An
+Each `List`, `Set`, `Collection` and `Map` that percolate creates can be changed. This applies to a copy, to a mapping of
+the elements, and to one value that percolate wraps, unless the target says something else (see
+<<_modifiability>>).
+
+This applies also if the source is a parameter of the method. The one exception is a source that is marked as
+unmodifiable for a target that is marked the same way. The copy is not deep: a list in a list is passed on. An
 `Optional`, a `Stream`, a `Mono`, a `Flux` and each type that is not in the table, such as `ArrayList`, are passed on.
 
 Percolate does not copy the argument or the result of a
 xref:conversion-methods.adoc[conversion method], because you decide there. A method that returns its argument unchanged,
 such as `List<String> share(List<String> titles)`, is not called for two equal types: the types are equal, so percolate
 copies. Name it with xref:conversion-methods.adoc#_using[`using`] to call it, and it gets the list of the source itself.
+
+[#_modifiability]
+== Modifiable and unmodifiable results
+
+An annotation at a target says that its collection must not be changed. Percolate has no annotation of its own for this.
+It reads the simple name of an annotation, from each package, so you can use the annotations of your library or your own:
+
+[source,java]
+----
+include::example$collections/Unmodifiable.java[tag=annotation]
+----
+
+[source,java]
+----
+include::example$collections/PlaylistMapper.java[tag=mapper]
+----
+
+`PlaylistView` marks `titles` and the inner lists of `sides`, but not `drafts`:
+
+[source,java]
+----
+include::example$collections/PlaylistMapperImpl.java[tag=map,indent=0]
+----
+
+=== The names
+
+[cols="2,3"]
+|===
+| Simple name of the annotation | Meaning
+
+| `Unmodifiable`, `Unmutable`, `Immutable`
+| unmodifiable
+
+| `UnmodifiableView`
+| unmodifiable, but the content can change, because it shows another collection
+
+| `Modifiable`, `Mutable`
+| modifiable, the same as no annotation
+|===
+
+The annotation can stand at the type, or at the method, parameter or field that declares it. At a member it describes
+only the outermost type: `@Unmodifiable List<List<A>>` at a method says nothing about the inner lists. To mark a part,
+put the annotation at the type argument, as in `List<@Unmodifiable List<A>>`. An annotation at a class or a package does
+not count. Annotations at one place that contradict each other have no effect.
+
+=== What you get
+
+For a `List`, `Set`, `Collection`, `Map`, `SequencedMap`, `SortedMap` or `NavigableMap`:
+
+[cols="2,2,3"]
+|===
+| Source | Target | Result
+
+| any
+| no mark
+| a new collection that can be changed
+
+| unmodifiable, and the same type as the target
+| unmodifiable
+| the object of the source
+
+| each other source, also a view
+| unmodifiable
+| a new collection in a wrapper of `Collections`
+|===
+
+The result of an unmodifiable target is thus a copy and not a view: a later change of the source does not change it.
+Percolate passes on a source only if the source itself says that it never changes.
+
+If a source and a target differ only in the mark of a part, percolate maps each element or entry, so that each part gets
+the collection that its mark asks for. A part that is a view is always mapped.
+
+=== Limits
+
+* A wrapper is not deep. An `@Unmodifiable List<List<A>>` cannot be changed, but its inner lists can be changed unless
+  they are marked, too.
+* Only the types in the list above get a wrapper. A mark at another type, such as `ArrayList`, `HashMap`,
+  `ConcurrentMap`, an array, an `Optional`, a `Stream` or a bean, has no effect.
+* Percolate uses the result of your own method as it is, also for a marked target. A
+  xref:conversion-methods.adoc[method] that returns a list that can be changed gives such a list.
+* A mark is never an error or a warning, and it never selects a method.
+* A mark is a promise that you make. Percolate does not check it, and a source that is marked as unmodifiable and still
+  changed by its owner changes a target that got its object.
+* The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class (see
+  xref:defaults-and-nullness.adoc#_compiled_classes_with_hidden_annotations[Compiled classes with hidden annotations]).
+  Percolate then does not see such a mark, and the result can be changed. It does not report this. The compiler argument
+  `-XDaddTypeAnnotationsToSymbol=true` shows the annotations. An annotation that stands only at a method, field or
+  parameter is not hidden.
 
 == Cross-kind: `Set` to `List`
 

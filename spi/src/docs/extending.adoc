@@ -170,7 +170,9 @@ registered with `@AutoService(Container.class)`:
 | `Sequence`
 | Any number of elements in an order. It names the `intermediate()` type on which the elements are mapped, and says
   how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements. `close`, `wrap`
-  and `copy` get the complete type of the target.
+  and `copy` get the complete type of the target. The `modifiability()` of that type says if the result must be unmodifiable, as an
+  annotation at the target asks for it (see xref:collections.adoc#_modifiability[Modifiable and unmodifiable results]).
+  A sequence that does not read it creates the same value for each target.
 
 | `Presence`
 | One value or none. It says how to `wrap` a value, to make an empty one from `null` with `ofNullable`, and to `map`

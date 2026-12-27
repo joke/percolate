@@ -73,7 +73,8 @@ include::example$conversion/InvoiceMapperImpl.java[tag=map,indent=0]
   is a subtype of the other one, for example `CharSequence` and `Comparable<String>`, the mapper does not compile (see
   <<_two_equal_conversions>>).
 
-A container is different, because percolate always copies it (see xref:collections.adoc[Collections]). An
+A container is different, because percolate copies it, except for an unmodifiable source and target (see
+xref:collections.adoc[Collections]). An
 `ArrayList<A>` feeds a `List<A>` as a copy. A target such as `Object` or `Iterable<A>` accepts a list, but percolate
 does not know how to copy a list for it. The mapper does not compile, and a method solves it.
 

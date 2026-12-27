@@ -16,6 +16,7 @@ type.
 
 | 0 | the declaration names parts of the target | percolate builds the target from them
 | 1 | source and target have the same type | the value is used, and a `List`, `Set`, `Collection`, `Map` or array is copied
+(for marks of modifiability, see xref:collections.adoc#_modifiability[Modifiable and unmodifiable results])
 | 2 | a method takes exactly the source and gives exactly the target, see <<Methods for a pair>> | it is called. Two such methods are an ambiguity
 | 3 | the source can be absent | the present value is mapped. An absent value gives `null`, an empty presence or the `defaultValue`, else the mapper does not compile
 | 4 | the target is a supertype of the source | the value is used
