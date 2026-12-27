@@ -15,16 +15,16 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 2.1 Let `Locals` declare the variable of a body with a reference that the strategy gives. Verify with a unit spec that a read of the variable gives this reference.
 - [x] 2.2 Render a step with an `EntryCodegen` in a class of its own, and call it from `MethodBody` (design D2). Verify with unit specs for bodies without variables, for a body with variables, and for names that are already in use.
 
-- [ ] 2.3 Add the stage that reports the warnings of the selected plans (design D7). Verify with unit specs for a step that is used, a step that is not selected, a step in a body, and two equal warnings. Verify with a compile test that the mapper is generated.
+- [x] 2.3 Add the stage that reports the warnings of the selected plans (design D7). Verify with unit specs for a step that is used, a step that is not selected, a step in a body, and two equal warnings. Verify with a compile test that the mapper is generated.
 
 ## 3. The strategy
 
-- [ ] 3.1 Add `MapMapping` and register it (design D1). Verify with unit specs: two maps, a subtype as the source and as the target, a subtype with other type parameters, a raw type on each side, a target that is no map, and a source that is no map.
-- [ ] 3.2 Add the class that selects how the result is created (design D6). Verify with unit specs for each row of the table of interfaces, for `EnumMap`, for an own class, for an abstract class, for a constructor that is not accessible, and for an unknown interface.
-- [ ] 3.3 Make the generated form (design D3). Verify with compile tests with `-Xlint:all -Werror` and the level 11 for the scenarios of "Maps can be nested", for a wildcard in the target, for an array as the value and for an `@Ambient` value in the conversion of a value.
-- [ ] 3.4 Add the matrix rows of the spec. Verify that each row passes, and that the rows for equal types and for a method for the complete map have the same result as before this change.
-- [ ] 3.5 Add the warnings for the classes of the JDK (design D7). Verify with a compile test for each cell of the table, for a class that is not in the table, and for a method of the author.
-- [ ] 3.6 Add rows and compile tests for `null` keys, `null` values, a `null` map, and code without null marking. Correct the present specs that expect a refusal only because percolate converted no `Map`. Verify that each other present row stays as it is.
+- [x] 3.1 Add `MapMapping` and register it (design D1). Verify with unit specs: two maps, a subtype as the source and as the target, a subtype with other type parameters, a raw type on each side, a target that is no map, and a source that is no map.
+- [x] 3.2 Add the class that selects how the result is created (design D6). Verify with unit specs for each row of the table of interfaces, for `EnumMap`, for an own class, for an abstract class, for a constructor that is not accessible, and for an unknown interface.
+- [x] 3.3 Make the generated form (design D3). Verify with compile tests with `-Xlint:all -Werror` and the level 11 for the scenarios of "Maps can be nested", for a wildcard in the target, for an array as the value and for an `@Ambient` value in the conversion of a value.
+- [x] 3.4 Add the matrix rows of the spec. Verify that each row passes, and that the rows for equal types and for a method for the complete map have the same result as before this change.
+- [x] 3.5 Add the warnings for the classes of the JDK (design D7). Verify with a compile test for each cell of the table, for a class that is not in the table, and for a method of the author.
+- [x] 3.6 Add rows and compile tests for `null` keys, `null` values, a `null` map, and code without null marking. Correct the present specs that expect a refusal only because percolate converted no `Map`. Verify that each other present row stays as it is.
 
 ## 4. The errors
 

@@ -43,6 +43,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Containers: the elements of a sequence, and one value into a container
         discovered.contains('io.github.joke.percolate.spi.builtins.container.SequenceMapping')
+        discovered.contains('io.github.joke.percolate.spi.builtins.container.MapMapping')
         discovered.contains('io.github.joke.percolate.spi.builtins.container.ValueWrapping')
 
         // The copy of a container with the same content
