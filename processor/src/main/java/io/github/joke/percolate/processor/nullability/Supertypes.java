@@ -65,7 +65,9 @@ public final class Supertypes {
                 .map(type -> resolver.resolve(type, element))
                 .findFirst()
                 .orElse(unannotated);
-        return substitute(declared, unannotated, argumentsOf(use, element)).withNullness(use.getNullness());
+        return substitute(declared, unannotated, argumentsOf(use, element))
+                .withNullness(use.getNullness())
+                .withModifiability(use.getModifiability());
     }
 
     // The supertypes that the extends and the implements clause of a class have, or the bounds of a type variable.
@@ -95,15 +97,22 @@ public final class Supertypes {
         return Optional.ofNullable(types.asElement(declared.getType()))
                 .map(arguments::get)
                 .map(argument -> annotated(argument, declared))
-                .orElseGet(() ->
-                        new TypeUse(actual.getType(), declared.getNullness(), parts(declared, actual, arguments)));
+                .orElseGet(() -> new TypeUse(
+                        actual.getType(),
+                        declared.getNullness(),
+                        parts(declared, actual, arguments),
+                        declared.getModifiability()));
     }
 
-    // An annotation of the type variable wins over the type argument.
+    // An annotation of the type variable wins over the type argument. A mark of the member that declares the variable
+    // counts too, so it is read from the use.
     @VisibleForTesting
     TypeUse annotated(final TypeUse argument, final TypeUse variable) {
+        final var declaredMark = variable.isUnmodifiable() ? variable.getModifiability() : argument.getModifiability();
         return argument.withNullness(
-                resolver.annotatedNullness(variable.getType()).orElse(argument.getNullness()));
+                        resolver.annotatedNullness(variable.getType()).orElse(argument.getNullness()))
+                .withModifiability(
+                        resolver.annotatedModifiability(variable.getType()).orElse(declaredMark));
     }
 
     @VisibleForTesting

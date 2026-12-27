@@ -181,7 +181,7 @@ class ProcessorModuleSpec extends Specification {
 
         then:
         1 * type.kind >> TypeKind.DECLARED
-        2 * type.annotationMirrors >> []
+        3 * type.annotationMirrors >> []
         1 * scope.annotationMirrors >> []
         1 * scope.annotationMirrors >> []
         1 * scope.enclosingElement >> null
@@ -352,12 +352,12 @@ class ProcessorModuleSpec extends Specification {
         1 * others.typeNames() >> (['examples.Other'] as Set)
         1 * boxes.typeNames() >> (['examples.Box'] as Set)
         1 * box.kind >> TypeKind.DECLARED
-        2 * box.annotationMirrors >> []
+        3 * box.annotationMirrors >> []
         1 * box.asElement() >> boxElement
         1 * boxElement.toString() >> 'examples.Box'
         1 * box.typeArguments >> [content]
         1 * content.kind >> TypeKind.DECLARED
-        2 * content.annotationMirrors >> []
+        3 * content.annotationMirrors >> []
         2 * scope.annotationMirrors >> []
         1 * scope.enclosingElement >> null
         0 * _

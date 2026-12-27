@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.nullability;
 
+import io.github.joke.percolate.spi.Modifiability;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -36,24 +37,33 @@ import static javax.lang.model.type.TypeKind.VOID;
 // and then the default for unspecified nullness. Contradictory annotations at one place give no answer at this place.
 // JSpecify makes no difference between
 // @NullUnmarked and a missing mark, so both give the default. The rules apply to each part of a type.
+// The same places give each part its mark for modifiability, see ModifiabilityReader.
 @RequiredArgsConstructor
 public final class JspecifyNullabilityResolver implements NullabilityResolver {
 
     private final NullabilityAnnotations annotations;
     private final Set<String> nonNullContent;
     private final Nullability unspecified;
+    private final ModifiabilityReader marks = new ModifiabilityReader();
 
     @Override
     public TypeUse resolve(final TypeMirror type, final Element scope) {
+        final var places = annotatedPlaces(type, scope);
         return new TypeUse(
                 type,
-                nullness(type, annotatedPlaces(type, scope), Optional.empty(), scope),
-                arguments(type, writtenType(scope), Optional.empty(), scope));
+                nullness(type, places, Optional.empty(), scope),
+                arguments(type, writtenType(scope), Optional.empty(), scope),
+                marks.read(places));
     }
 
     @Override
     public Optional<Nullability> annotatedNullness(final TypeMirror type) {
         return annotatedNullness(List.of(type));
+    }
+
+    @Override
+    public Optional<Modifiability> annotatedModifiability(final TypeMirror type) {
+        return marks.annotated(List.of(type));
     }
 
     // content is the nullness that the type around this one declares for its content.
@@ -100,10 +110,12 @@ public final class JspecifyNullabilityResolver implements NullabilityResolver {
             final Optional<TypeMirror> written,
             final Optional<Nullability> content,
             final Element scope) {
+        final var places = partPlaces(part, written);
         return new TypeUse(
                 part,
-                nullness(part, partPlaces(part, written), content, scope),
-                arguments(part, written, content, scope));
+                nullness(part, places, content, scope),
+                arguments(part, written, content, scope),
+                marks.read(places));
     }
 
     // The nullness that type declares for its parts. The bound of a wildcard is the content of the type around it.

@@ -2,17 +2,22 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
+import io.github.joke.percolate.spi.Modifiability;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Value;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.lang.String.join;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 import static lombok.EqualsAndHashCode.CacheStrategy.LAZY;
 
 // The goal "the source becomes the target" with all that its answer can depend on (design D2 of change
@@ -57,6 +62,18 @@ public class GoalKey implements Goal {
     // conversion-goals). It limits the types of the premises. It is a part of the key, so that an error does not depend
     // on the goal that is asked first.
     int ceiling;
+
+    // The equality of a type ignores its mark for modifiability, so the marks are a part of the key of their own: two
+    // targets that differ only in a mark have different plans.
+    @EqualsAndHashCode.Include
+    @VisibleForTesting
+    List<List<Modifiability>> marks() {
+        return concat(
+                        concat(source.stream(), Stream.of(target)),
+                        inputs.getAll().stream().map(Input::getType))
+                .map(TypeUse::modifiabilities)
+                .collect(toUnmodifiableList());
+    }
 
     @Override
     public Optional<String> using() {

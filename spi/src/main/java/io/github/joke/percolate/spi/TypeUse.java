@@ -13,10 +13,15 @@ import lombok.Value;
 import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static java.lang.Math.min;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
+import static java.util.stream.Stream.concat;
 
 /**
  * The use of a type: the type of the compiler, its nullness, and the same value for each part of it. It is the only
@@ -30,8 +35,11 @@ import static java.util.stream.Collectors.joining;
  * {@link #nonNull} or {@link #nullable}, and gives the parts that it already has: {@code nonNull(stream, element)}. Each
  * question about the type itself goes to {@link ResolveCtx}.
  *
+ * <p>Each part also says if it can be changed, see {@link Modifiability}. A strategy that creates a collection reads it
+ * from the use, and never from an annotation.
+ *
  * <p>Two type uses are equal if their types have the same name and the nullness of each part is equal. An annotation and
- * the mark of a class thus have the same meaning.
+ * the mark of a class thus have the same meaning. Equality ignores the {@link Modifiability}, so it selects no method.
  */
 @Value
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
@@ -43,10 +51,23 @@ public class TypeUse {
 
     List<TypeUse> arguments;
 
+    @With
+    Modifiability modifiability;
+
+    /** A use that can be changed. */
     public TypeUse(final TypeMirror type, final Nullability nullness, final List<TypeUse> arguments) {
+        this(type, nullness, arguments, MODIFIABLE);
+    }
+
+    public TypeUse(
+            final TypeMirror type,
+            final Nullability nullness,
+            final List<TypeUse> arguments,
+            final Modifiability modifiability) {
         this.type = type;
         this.nullness = nullness;
         this.arguments = List.copyOf(arguments);
+        this.modifiability = modifiability;
     }
 
     /** A use of {@code type} that is never {@code null}, with its parts. */
@@ -66,6 +87,27 @@ public class TypeUse {
 
     public boolean isNullable() {
         return nullness == NULLABLE;
+    }
+
+    /** Whether the value refuses each change, as a view does, too. */
+    public boolean isUnmodifiable() {
+        return modifiability != MODIFIABLE;
+    }
+
+    /**
+     * Whether no part needs a mapping of its own to get the mark of the same part of {@code target}, at each depth. The
+     * mark of the type itself does not count.
+     */
+    public boolean partsAgree(final TypeUse target) {
+        return range(0, min(arguments.size(), target.arguments.size()))
+                .allMatch(index -> argument(index).modifiability.agreesWith(target.argument(index).modifiability)
+                        && argument(index).partsAgree(target.argument(index)));
+    }
+
+    /** The mark of the type and of each part, the parts of a type after the type itself. */
+    public List<Modifiability> modifiabilities() {
+        return concat(Stream.of(modifiability), arguments.stream().flatMap(part -> part.modifiabilities().stream()))
+                .collect(toUnmodifiableList());
     }
 
     /** Whether the value can be {@code null}, or is a {@link Presence} type that can be empty. */

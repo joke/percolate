@@ -9,6 +9,7 @@ import javax.annotation.processing.AbstractProcessor
 import javax.annotation.processing.ProcessingEnvironment
 import javax.annotation.processing.Processor
 import javax.annotation.processing.RoundEnvironment
+import javax.lang.model.AnnotatedConstruct
 import javax.lang.model.SourceVersion
 import javax.lang.model.element.AnnotationMirror
 import javax.lang.model.element.Element
@@ -25,6 +26,10 @@ import javax.tools.JavaFileObject
 import javax.tools.SimpleJavaFileObject
 import javax.tools.ToolProvider
 import java.util.concurrent.atomic.AtomicReference
+
+import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
+import static io.github.joke.percolate.spi.Modifiability.VIEW
 
 @Tag('unit')
 class JspecifyNullabilityResolverSpec extends Specification {
@@ -48,6 +53,13 @@ class JspecifyNullabilityResolverSpec extends Specification {
             ['org.jspecify.annotations.NullUnmarked'] as Set)
 
     private static final Set<String> NON_NULL_CONTENT = ['java.util.Optional'] as Set
+
+    private static final Map<String, String> MARKS = ['Unmodifiable', 'UnmodifiableView', 'Modifiable', 'Immutable']
+            .collectEntries { name ->
+                [("test.${name}".toString()): ('package test; import java.lang.annotation.ElementType; ' +
+                        '@java.lang.annotation.Target({ElementType.TYPE_USE, ElementType.METHOD}) ' +
+                        "public @interface ${name} {}").toString()]
+            } + ['test.OnlyMember': 'package test; public @interface OnlyMember {}']
 
     def 'the parameter of #declaration is #expected with the default #fallback'() {
         expect:
@@ -364,7 +376,7 @@ class JspecifyNullabilityResolverSpec extends Specification {
 
         then:
         1 * type.kind >> TypeKind.DECLARED
-        2 * type.annotationMirrors >> []
+        3 * type.annotationMirrors >> []
         2 * scope.annotationMirrors >> []
         1 * scope.enclosingElement >> module
         2 * module.annotationMirrors >> [mirror]
@@ -444,12 +456,87 @@ class JspecifyNullabilityResolverSpec extends Specification {
         result.empty
     }
 
+    def 'the mark of #declaration is #expected'() {
+        def resolved = resolveMarked(declaration)
+
+        expect:
+        resolved.modifiabilities() == expected
+
+        where:
+        declaration                                                | expected
+        'java.util.List<String> consume'                           | [MODIFIABLE, MODIFIABLE]
+        '@Unmodifiable java.util.List<String> consume'             | [UNMODIFIABLE, MODIFIABLE]
+        'java.util.@Unmodifiable List<String> consume'             | [UNMODIFIABLE, MODIFIABLE]
+        '@OnlyMember java.util.List<String> consume'               | [MODIFIABLE, MODIFIABLE]
+        '@UnmodifiableView java.util.List<String> consume'         | [VIEW, MODIFIABLE]
+        'java.util.List<java.util.@Unmodifiable List<String>> consume' | [MODIFIABLE, UNMODIFIABLE, MODIFIABLE]
+        '@Unmodifiable java.util.List<java.util.@Modifiable List<String>> consume' | [UNMODIFIABLE, MODIFIABLE, MODIFIABLE]
+        '@Modifiable @Unmodifiable java.util.List<String> consume' | [MODIFIABLE, MODIFIABLE]
+        '@Modifiable java.util.@Unmodifiable List<String> consume' | [MODIFIABLE, MODIFIABLE]
+        '@Unmodifiable String[] consume'                           | [UNMODIFIABLE, UNMODIFIABLE]
+        'String @Unmodifiable [] consume'                          | [UNMODIFIABLE, MODIFIABLE]
+    }
+
+    def 'the mark of the type argument of a type variable counts if the declaration has none: #declaration'() {
+        def resolved = resolveAt([
+                'test.Holder': "package test; public class Holder<T> { ${declaration} get() { return null; } }",
+                'test.Use': 'package test; public class Use { Holder<java.util.@Unmodifiable List<String>> holder; }',
+                *: MARKS]) { env ->
+            def holder = member(env, 'test.Use', 'holder').asType() as DeclaredType
+            [holder.typeArguments[0], method(env, 'test.Holder', 'get')]
+        }
+
+        expect:
+        resolved.modifiability == expected
+
+        where:
+        declaration                  | expected
+        'T'                          | UNMODIFIABLE
+        '@test.Modifiable T'         | MODIFIABLE
+        '@test.UnmodifiableView T'   | VIEW
+    }
+
+    def 'a mark of the class or the package does not count'() {
+        def resolved = resolveAt([
+                'test.Holder': 'package test; @Immutable public class Holder { java.util.List<String> consume() { return null; } }',
+                *: MARKS]) { env ->
+            def method = method(env, 'test.Holder', 'consume')
+            [method.returnType, method]
+        }
+
+        expect:
+        resolved.modifiability == MODIFIABLE
+    }
+
+    def 'the mark of an annotation of a type is its answer'() {
+        AnnotatedConstruct construct = Mock(TypeMirror)
+        def resolver = new JspecifyNullabilityResolver(ANNOTATIONS, NON_NULL_CONTENT, Nullability.NON_NULL)
+
+        when:
+        def mark = resolver.annotatedModifiability(construct)
+
+        then:
+        1 * construct.annotationMirrors >> []
+        0 * _
+
+        expect:
+        mark.empty
+    }
+
     private static ExecutableElement method(final ProcessingEnvironment env, final String type, final String name) {
         member(env, type, name) as ExecutableElement
     }
 
     private static Element member(final ProcessingEnvironment env, final String type, final String name) {
         env.elementUtils.getTypeElement(type).enclosedElements.find { it.simpleName.contentEquals(name) }
+    }
+
+    private TypeUse resolveMarked(final String declaration) {
+        resolveAt(['test.Holder': "package test; public class Holder { ${declaration}() { return null; } }",
+                *: MARKS]) { env ->
+            def method = method(env, 'test.Holder', 'consume')
+            [method.returnType, method]
+        }
     }
 
     private TypeUse resolveParameter(final String code, final Nullability fallback = Nullability.NON_NULL) {
