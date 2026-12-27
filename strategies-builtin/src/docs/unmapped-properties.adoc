@@ -85,7 +85,7 @@ an `@Ignore` without a message. For a source, the error gives one of these reaso
 
 * the name does not exist, or it does not start with a parameter;
 * a `@Map` or a `@MapAll` reads it;
-* the parameter has `@Ambient`;
+* the parameter has `@Ambient`, and no `@MapAll` reads it or a part of it;
 * it is a property of an object that is not checked, such as an object that a path only goes through;
 * nothing reads its parameter, so only the parameter itself can be left out;
 * it is no data of the class, such as a calculated value;
@@ -105,7 +105,8 @@ The check applies to a method that builds its target from parts. It checks:
 
 * each parameter without xref:ambient-parameters.adoc[`@Ambient`]. If nothing reads a parameter, the message names the
   parameter and not its properties;
-* the object at the `source` of each xref:map-all-annotation.adoc[`@MapAll`].
+* the object at the `source` of each xref:map-all-annotation.adoc[`@MapAll`], also if it is an `@Ambient` parameter or
+  a part of one.
 
 It does *not* check an object that a path only goes through. With `source = "order.customer.id"`, percolate asks for
 the properties of `order`, but not for those of `customer`. To check such an object too, declare it with `@MapAll`, for
@@ -133,7 +134,8 @@ This rule has limits. In each of these cases percolate is silent about the prope
 * a Protobuf message, whose fields have names such as `name_`;
 * an accessor that a processor, such as Lombok, adds after percolate ran. Put this processor before percolate on the
   processor path;
-* a class of the JDK, whose private fields the compiler does not always show.
+* a class of the JDK, if you compile with `--release`. The compiler then does not show its private fields. Without
+  `--release` it can show them, and percolate asks for them.
 
 An abstract method such as `toBuilder()` of an AutoValue class is asked for if its result is not the class itself.
 Leave it out with `@Ignore`.
@@ -141,8 +143,9 @@ Leave it out with `@Ignore`.
 === The message
 
 Each checked object has one message with all its properties that nothing reads. It stands at the `@MapAll` that reads
-the object, or else at the method. A method with a wrong declaration, or with a property of the target that has no
-supply, is not checked until you correct it.
+the object, or else at the method. A method with a wrong declaration, or with a property of the target that is an error
+because nothing supplies it, is not checked until you correct it. With the level `WARN` or `IGNORE` for the target, a
+property without a supply is no error, and the source is checked.
 
 With the level `WARN`, a build with `-Werror` fails, as for each other warning.
 

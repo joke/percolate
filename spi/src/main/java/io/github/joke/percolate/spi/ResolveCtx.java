@@ -287,8 +287,8 @@ public interface ResolveCtx {
     Stream<Member> members(TypeUse type);
 
     /**
-     * Each member of {@code type}, also the ones that the generated code cannot use and the private fields of its
-     * superclasses. It answers questions about the data that a class holds. Never write code that uses such a member.
+     * Each member of {@code type}, also the ones that the generated code cannot use and the fields of its
+     * superclasses that it does not inherit. It answers questions about the data that a class holds. Never write code that uses such a member.
      */
     Stream<Member> everyMember(TypeUse type);
 }

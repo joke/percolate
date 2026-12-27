@@ -1,9 +1,11 @@
 package io.github.joke.percolate.matrix
 
+import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 import spock.lang.TempDir
 
+import javax.tools.JavaFileObject
 import javax.tools.ToolProvider
 import java.nio.file.Files
 import java.nio.file.Path
@@ -85,6 +87,49 @@ class UnmappedSourceDataSpec extends Specification {
         expect:
         errors(compilation).size() == 1
         errors(compilation).first().contains('nothing reads \'person.id\' of Person.')
+    }
+
+    def 'a superclass in a different package is asked for its package-private field that has an accessor'() {
+        def library = compiled([
+                'lib/Base.java': 'package lib; public class Base { String id; String hidden; ' +
+                        'public String getId() { return id; } }',
+        ])
+        def classpath = System.getProperty('java.class.path') + File.pathSeparator + library
+
+        when:
+        def compilation = compile(['-classpath', classpath],
+                [MAPPER, OUT, 'public class Person extends lib.Base { public String key; }'])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).size() == 1
+        errors(compilation).first().contains('nothing reads \'person.id\' of Person.')
+    }
+
+    def 'a private field of a class of the JDK is asked for only without --release: #options'() {
+        def mapper = '@Mapper public interface TheMapper { @Unmapped(source = Unmapped.Level.ERROR) ' +
+                '@Map(target = "key", source = "date.year") Out map(java.time.LocalDate date); }'
+        def sources = [
+                PercolateCompiler.source('m.TheMapper', 'package m; import io.github.joke.percolate.*; ' +
+                        'import io.github.joke.percolate.Map; ' + mapper),
+                PercolateCompiler.source('m.Out', 'package m; public record Out(int key) {}'),
+        ]
+
+        when:
+        def compilation = PercolateCompiler.compileWith(options, sources as JavaFileObject[])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation)*.find(/nothing reads '[^ ]*'/) == reported
+
+        where:
+        options             | reported
+        ['--release', '17'] | []
+        []                  | ['nothing reads \'date.month\'']
     }
 
     private static List<String> names(List<String> declarations) {

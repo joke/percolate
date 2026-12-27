@@ -87,6 +87,18 @@ class UnmappedSourceMatrixSpec extends Specification {
         [source, level] << [SOURCES.keySet(), ['WARN', 'IGNORE']].combinations()
     }
 
+    def 'each side has the level of its own place'() {
+        def mapper = "@Mapper ${FAILS.replace('ERROR', 'WARN')}public interface TheMapper { ${NAME}" +
+                '@Unmapped(target = Unmapped.Level.WARN) Bean map(Person person); }'
+        def bean = 'public class Bean { public void setName(String name) {} public void setVersion(String version) {} }'
+        def found = warnings(compile([], [mapper.toString(), SOURCES['a record'][0], bean]))
+
+        expect:
+        found.size() == 2
+        found.any { it.contains('nothing sets \'version\'') }
+        found.any { it.contains('nothing reads \'person.password\'') }
+    }
+
     def 'an inherited method keeps its own level of the source'() {
         def mapper = '@Mapper public interface TheMapper extends Parent {}'
         def parent = "public interface Parent { ${NAME}${FAILS}Human map(Person person); }"

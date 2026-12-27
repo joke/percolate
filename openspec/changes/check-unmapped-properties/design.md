@@ -160,3 +160,18 @@ A mapper of the release 1.3.2 needs no change for this. A mapper that already us
 - A property of the target that is an error because nothing supplies it also suppresses the check of the source. The mapping for this property does not exist yet, so its source would look like a property that nothing reads.
 - A branch of `@MapSubtype` reads no property for this check. Only source paths count, as the spec says.
 - `StrategyOrderSpec` compiles all documentation mappers two times. Beside the other compile tests, it came near the global time limit of one minute and one time went over it. It has its own limit of five minutes now.
+
+## Corrections after the verification
+
+- An `@Ambient` parameter that a `@MapAll` reads is a checked object. `@Ignore` can name its properties. Before, each
+  `@Ignore` with such a root was refused, although the message of the check proposed it. A property of an ambient
+  parameter that is not at or below a source of a `@MapAll` is still refused.
+- Two segments of a path are equal if their names are equal without their case, or if one is the name of the getter of
+  the other one. A name of a getter has a capital letter after `get` or `is`. Thus `issue` is not the getter of `sue`,
+  and `isActive` as a parameter is not `active`: the first segment is the name of a parameter as it is. This rule
+  applies in both directions, to the paths of `@Map`, `@MapAll` and `@Ignore`. The class `PathMatch` holds it.
+- A message names the class of the value of an `Optional` source, not `Optional`.
+- `ResolveCtx.everyMember` also gives the package-private fields of a superclass in a different package. The check
+  thus finds such a field with an accessor.
+- A JDK class has no private fields for the compiler if `--release` is set. Without `--release`, the compiler can show
+  them, and the check asks for them. The page of the manual says it.

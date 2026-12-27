@@ -17,10 +17,9 @@ import static javax.lang.model.element.Modifier.TRANSIENT;
 import static javax.lang.model.type.TypeKind.VOID;
 
 // The properties of a source that percolate asks for (design D4 of change check-unmapped-properties): a name that a
-// path can read and that is data. Data is an instance field that is not transient, of the class or a superclass, or an
-// abstract accessor whose result is not the class itself. A name without a field is calculated, and a field that no
-// path
-// can read cannot be mapped. Names are compared without their case.
+// path can read and that is data. Data is an instance field that is not transient, of the class or a superclass, or
+// an abstract accessor whose result is not the class itself. A name without a field is calculated, and a field that
+// no path can read cannot be mapped. Names are compared without their case.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class SourceData {
 
@@ -30,6 +29,12 @@ public class SourceData {
     @VisibleForTesting
     List<String> names(final List<TypeUse> types, final ResolveCtx ctx) {
         return types.stream().flatMap(type -> of(type, ctx)).distinct().collect(toUnmodifiableList());
+    }
+
+    // The class whose data a source of the type has: that of the value of a presence type, else the type itself.
+    @VisibleForTesting
+    TypeUse value(final TypeUse type, final ResolveCtx ctx) {
+        return reads.value(type, ctx);
     }
 
     // In the order of the properties that a path can read. One datum is asked for under one name.
