@@ -62,7 +62,7 @@ A text dump with a reference in the error was planned. A check on 2026-12-28 wit
 - **The engine's decline (D4).** It is derived in the validate stage for the goal at the gap, not recorded in the search, so a mapper with a plan does not compute shapes for it. It declines a type whose form needs parts that nothing supplies.
 - **Declines of the built-ins.** The method call declines if no method takes the source and gives the target. The text conversion has a correction only if a form lacks the direction. The number conversion has none.
 - **Notes.** The note text is `[code] <location>`. `SourceTypes` holds the root types of each round, and replaces the set of `MapperStep`.
-- **Main specs.** Those that name an error were checked. None states the layout of a search error beyond what the deltas change, so there is no further delta.
+- **Main specs.** Those that name an error were checked. At the archive, four more requirements were found that the change contradicts, and were added to the deltas: the refusals of a return value are one error with a headline and routes (`strategy-refusals`); the signature in the first line can name an ambient type (the self-call error); an ambiguity stands at the method; and there is no generic "no plan" message (both in `realisation-validation`).
 
 ## Risks / Trade-offs
 

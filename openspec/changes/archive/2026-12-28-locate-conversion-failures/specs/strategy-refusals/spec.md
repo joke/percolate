@@ -48,3 +48,35 @@ Implementations MUST NOT throw on a non-applicable demand, and MUST NOT throw to
 #### Scenario: A production is carried by an offer
 - **WHEN** `WidenPrimitive` produces an `int → long` widening
 - **THEN** it returns a single `Rule`
+
+### Requirement: The nearest refusal explains an unreachable return root
+
+When a return value is unreachable, the headline of its error SHALL be the text of a selected refusal **instead of**
+the headline of a missing conversion. The requirement "The error names the nearest reason" in
+`realisation-validation` defines the selection. If more than one refusal is selected, the first one in the order of
+the texts SHALL be the headline, and the one error SHALL show all of them as routes.
+
+Refusals recorded on a goal that is reachable, or that no unreachable route from the return value contains, SHALL NOT
+be reported. Two refusals against the same `Subject` SHALL both be shown; only byte-identical messages SHALL be
+collapsed.
+
+#### Scenario: A refusal replaces the generic message
+- **WHEN** a return root is unreachable and the deepest miss carries the only refusal "cannot coerce 'abc' to int"
+- **THEN** that message is the headline, and the error stands at the refusal's subject
+- **AND** the headline of a missing conversion is not reported for that root
+
+#### Scenario: A miss with no refusal keeps the generic message
+- **WHEN** a return root is unreachable and no refusal is selected
+- **THEN** the headline is the one of a missing conversion, with both types
+
+#### Scenario: A refusal on an over-emitted intermediate is not reported
+- **WHEN** a strategy refuses a goal that no unreachable route from the return value contains
+- **THEN** that refusal produces no diagnostic
+
+#### Scenario: Two distinct refusals against one subject both surface
+- **WHEN** two strategies refuse the same `DirectiveInput` with different messages
+- **THEN** one error shows both messages as routes, and names that input
+
+#### Scenario: Identical refusal text is reported once
+- **WHEN** two refusals carry the same subject and byte-identical message text
+- **THEN** exactly one diagnostic is reported
