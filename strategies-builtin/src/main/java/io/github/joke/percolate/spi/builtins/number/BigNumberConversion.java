@@ -83,13 +83,11 @@ public final class BigNumberConversion implements ExpansionStrategy {
             final TypeMirror source,
             final TypeMirror target,
             final ResolveCtx ctx,
-            final BiFunction<TypeMirror, ResolveCtx, Stream<Rule>> rules) {
+            final BiFunction<TypeMirror, ResolveCtx, Stream<Answer>> rules) {
         if (authorMethods.converts(source, target, ctx)) {
             return Stream.empty();
         }
-        return isNumber(source, ctx)
-                ? rules.apply(target, ctx).map(Answer.class::cast)
-                : Stream.of(noNumber(source, target, ctx));
+        return isNumber(source, ctx) ? rules.apply(target, ctx) : Stream.of(noNumber(source, target, ctx));
     }
 
     @VisibleForTesting
@@ -106,12 +104,12 @@ public final class BigNumberConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Rule> integers(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<Answer> integers(final TypeMirror target, final ResolveCtx ctx) {
         return Stream.of(step(ctx.primitiveType(LONG), target, CodeBlock.of("$T.valueOf", INTEGER), false));
     }
 
     @VisibleForTesting
-    Stream<Rule> decimals(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<Answer> decimals(final TypeMirror target, final ResolveCtx ctx) {
         final var valueOf = CodeBlock.of("$T.valueOf", DECIMAL);
         final var constructor = CodeBlock.of("new $T", DECIMAL);
         final var integers = Stream.ofNullable(ctx.typeElementNamed(BigInteger.class.getName()))

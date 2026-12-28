@@ -312,6 +312,16 @@ class NullnessCrossingSpec extends Specification {
         false      | 'empty'
     }
 
+    def 'only the value of a binding can have a default: element #isElement'() {
+        expect:
+        new NullnessCrossing().defaultSolution(isElement) == expected
+
+        where:
+        isElement | expected
+        false     | 'declare a defaultValue in @Map, '
+        true      | ''
+    }
+
     def 'the solution for #what names the ways to solve it'() {
         NullnessCrossing crossing = Spy()
 
@@ -591,6 +601,7 @@ class NullnessCrossingSpec extends Specification {
         answers.size() == 1
         answers[0] instanceof Refusal
         answers[0].subject.is(Subjects.none())
+        answers[0].correction.apply(null) == Optional.of('Remove the defaultValue')
     }
 
     def 'a literal default of a presence type is its content, from the container of the source'() {

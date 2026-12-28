@@ -62,4 +62,25 @@ class PropertySpec extends Specification {
         [property.subject, property.overloaded([type]).subject, property.as(type).subject] == [declared] * 3
         property == Property.required('id', type)
     }
+
+    def 'a read and a step have no declaration until they are given one'() {
+        def type = TypeUse.nonNull(Mock(TypeMirror))
+        Subject declared = Mock()
+        OperationCodegen codegen = Mock()
+        def read = new Read('a()', 1, codegen, type)
+
+        when:
+        def placed = read.at(declared)
+
+        then:
+        0 * _
+
+        expect:
+        read.subject == Subjects.none()
+        new Accessor.Step(type, 'a()', 1, codegen).subject == Subjects.none()
+        [Property.optional('a', type).subject, Property.extra('a', type).subject] == [Subjects.none()] * 2
+        placed.subject.is(declared)
+        placed == read
+        new Accessor.Step(type, 'a()', 1, codegen).at(declared) == new Accessor.Step(type, 'a()', 1, codegen)
+    }
 }

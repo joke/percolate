@@ -71,7 +71,8 @@ class AccessorSpec extends Specification {
         TypeMirror outputType = Mock()
         TypeMirror wrapper = Mock()
         def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
-        def step = new Accessor.Step(TypeUse.nonNull(outputType, TypeUse.nonNull(stringType)), 'known()', 4, codegen)
+        Subject declared = Mock()
+        def step = new Accessor.Step(TypeUse.nonNull(outputType, TypeUse.nonNull(stringType)), 'known()', 4, codegen).at(declared)
         def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> parentType.is(t) ? 'p' : 'other' }] as IncomingValues
 
         when:
@@ -84,6 +85,7 @@ class AccessorSpec extends Specification {
 
         expect:
         read.label == 'known()'
+        read.subject.is(declared)
         read.weight == 4
         read.result == (boxed ? TypeUse.nullable(wrapper) : TypeUse.nullable(outputType, TypeUse.nonNull(stringType)))
         read.codegen.render(inputs) ==

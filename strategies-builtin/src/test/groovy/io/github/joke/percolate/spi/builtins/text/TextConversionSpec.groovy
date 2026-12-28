@@ -148,11 +148,37 @@ class TextConversionSpec extends Specification {
         answers.size() == 1
         answers[0] instanceof Decline
         answers[0].route == 'a text conversion'
-        answers[0].reason.startsWith('the text form cannot convert ')
-        answers[0].correction.get().startsWith('Add a method such as ')
+        answers[0].reason == "the text form cannot convert ${goal.source().get().text()} to ${goal.target().text()}".toString()
+        answers[0].correction.get() ==
+                "Add a method such as '${goal.target().text()} convert(${goal.source().get().text()} source)'".toString()
 
         where:
         toText << [true, false]
+    }
+
+    def 'a type without a text form is declined: to a text #toText'() {
+        def goal = toText
+                ? Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
+                : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
+
+        when:
+        def answers = conversion.rules(goal, ctx).toList()
+
+        then:
+        1 * ctx.isType(string, 'java.lang.String') >> true
+        1 * ctx.isType(other, 'java.lang.String') >> false
+        1 * ctx.callableMethods() >> null
+        1 * ctx.textFormsOf(other) >> []
+        1 * ctx.simpleName(other) >> 'Locale'
+        0 * _
+
+        expect:
+        answers == [Decline.of('a text conversion', "percolate ${direction} Locale".toString())]
+
+        where:
+        toText | direction
+        true   | 'writes no text for'
+        false  | 'reads no text as'
     }
 
     def 'two forms of the type are refused'() {
