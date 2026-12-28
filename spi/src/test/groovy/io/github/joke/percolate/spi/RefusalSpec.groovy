@@ -117,4 +117,17 @@ class RefusalSpec extends Specification {
         expect:
         correction == Optional.of('change the target')
     }
+
+    def 'a refusal that creates its text has no correction of its own'() {
+        def refusal = Refusal.at { Optional.of('reason') }
+
+        when:
+        def correction = refusal.correction.apply(place)
+
+        then:
+        0 * _
+
+        expect:
+        correction == Optional.empty()
+    }
 }

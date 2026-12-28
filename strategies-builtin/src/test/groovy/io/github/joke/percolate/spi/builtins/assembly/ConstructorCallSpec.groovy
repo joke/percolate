@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Element
 import javax.lang.model.element.VariableElement
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Property
@@ -280,7 +282,25 @@ class ConstructorCallSpec extends Specification {
 
         expect:
         property == Property.required('id', target)
-        property.subject != Subjects.none()
+        Subjects.resolve(property.subject, Mock(Element)).element.is(declared)
+    }
+
+    def 'the declaration of a parameter is the one of the constructor at its place'() {
+        ExecutableElement element = Mock()
+        VariableElement first = Mock()
+        VariableElement second = Mock()
+        def only = new Member(Member.Kind.CONSTRUCTOR, 'C', target, [], [], [] as Set, false, element)
+        ConstructorCall plain = new ConstructorCall()
+
+        when:
+        def declaration = plain.declaration(only, 1)
+
+        then:
+        1 * element.parameters >> [first, second]
+        0 * _
+
+        expect:
+        declaration == Optional.of(second)
     }
 
     def 'a constructor without an element has no declaration to name'() {

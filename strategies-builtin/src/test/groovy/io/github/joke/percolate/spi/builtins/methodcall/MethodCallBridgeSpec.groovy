@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.methodcall
 
+import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -65,6 +66,24 @@ class MethodCallBridgeSpec extends Specification {
 
         expect:
         specs.empty
+    }
+
+    def 'without a method for the target, the one for the source is named as the route to add'() {
+        CallableMethods callableMethods = Mock()
+        def from = TypeUse.nonNull([toString: { 'a.Source' }] as TypeMirror)
+        def to = TypeUse.nonNull([toString: { 'a.Target' }] as TypeMirror)
+
+        when:
+        def answers = new MethodCallBridge().rules(Goals.demanding(to, from), ctx).toList()
+
+        then:
+        1 * ctx.callableMethods() >> callableMethods
+        1 * callableMethods.producing(to.type) >> Stream.empty()
+        0 * _
+
+        expect:
+        answers == [Decline.of('a method of the mapper', 'no method takes a.Source and returns a.Target')
+                .correcting("Add a method such as 'a.Target convert(a.Source source)'")]
     }
 
     def 'emits a one-premise call operation when CallableMethods provides a matching candidate'() {

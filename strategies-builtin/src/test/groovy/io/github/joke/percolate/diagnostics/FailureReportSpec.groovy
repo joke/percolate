@@ -144,9 +144,9 @@ class FailureReportSpec extends Specification {
         note.source.name.endsWith('TheMapper.java')
     }
 
-    def 'a class that is not a source of the compilation is named, and has no note'() {
+    def 'a class that is not a source of the compilation is named, and has no note: #type'() {
         when:
-        def compilation = compile(['@Map(target = "amount", source = "uri.port") Total map(java.net.URI uri);'],
+        def compilation = compile(["@Map(target = \"amount\", source = \"from.port\") Total map(${type} from);".toString()],
                 ['class Money {}', 'class Total { public Total(Money amount) {} }'])
         def lines = lines(compilation.errors().first())
 
@@ -154,9 +154,12 @@ class FailureReportSpec extends Specification {
         0 * _
 
         expect:
-        lines.contains('| at: java.net.URI#getPort()')
-        !notes(compilation).any { it.contains('java.net.URI') }
+        lines.contains("| at: ${type}#getPort()".toString())
+        !notes(compilation).any { it.contains(type) }
         notes(compilation).any { it.endsWith('test.Total#amount') }
+
+        where:
+        type << ['java.net.URI', 'com.google.common.net.HostAndPort']
     }
 
     def 'without notes the error still names each location'() {
