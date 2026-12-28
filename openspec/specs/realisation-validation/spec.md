@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the validation stage that reports the goals without a solution. `RealisationDiagnosticsStage` follows the unreached goals from the root of each method and reports the nearest reason: a refusal of a strategy or of the engine, or else the missing conversion.
+This spec defines the validation stage that reports the goals without a solution. `RealisationDiagnosticsStage` follows the unreached goals from the root of each method to the gap, and reports the chain to it, the routes that stopped there and the nearest reason: a refusal of a strategy or of the engine, or else the missing conversion. `failure-report` defines the content of the error.
 
 ## Requirements
 
@@ -12,14 +12,12 @@ The realisation renderer SHALL **record** its outcome as diagnostic values on th
 than emitting, marked **transient** — an unreachable goal may become reachable in a later round once an
 upstream processor has generated the missing member.
 
-The generic "no plan" message, which is not tied to a single binding, SHALL carry `Subjects.none()` and
-therefore resolve to the mapper `TypeElement` at emission: an unreachable
-target often crosses multiple bindings and conversion hops, so the mapper class name is the stable locus. A
-rendered **refusal**, by contrast, SHALL carry the subject the refusal itself supplied and is not anchored at
+The error of a missing plan SHALL stand at the declaration that leads to the gap, else at the method. An error
+with a refusal that supplies a subject SHALL stand at that subject. A subject that names no element resolves to
 the mapper type.
 
 #### Scenario: The generic message anchors at the mapper type
-- **WHEN** a recorded generic realisation diagnostic is emitted
+- **WHEN** a recorded generic realisation diagnostic has no declaration and no method element
 - **THEN** it is positioned at the mapper's `TypeElement`
 
 #### Scenario: A rendered refusal anchors at its own subject
@@ -27,27 +25,22 @@ the mapper type.
 - **THEN** it is positioned at the token the refusal's subject names, which may lie outside the mapper type
 
 #### Scenario: Realisation diagnostics are transient
-- **WHEN** the renderer records a generic "no plan" outcome
+- **WHEN** the renderer records a missing plan
 - **THEN** the diagnostic is marked transient, so an otherwise clean mapper is deferred to a later round
 
 ### Requirement: The realisation renderer is the single renderer for refusals
 
-The realisation renderer SHALL be the only component that turns recorded refusals into diagnostics. For an
-unreachable return value, it SHALL report the refusals of the selected goal **instead of** its generic "no
-producer" message, each positioned at the refusal's own `Subject`. When no refusal is selected, the generic message
-SHALL be reported unchanged.
-
-The renderer SHALL treat a refusal as opaque text, a position, and the declaration of whether it is a fallback. The
-component that records the refusal makes this declaration. The renderer SHALL NOT inspect, classify, or special-case a
-refusal by its origin.
+The realisation renderer SHALL be the only component that turns recorded refusals and declines into diagnostics.
+It SHALL treat each as a reason, a correction, a position and the declaration of whether it is a fallback. It
+SHALL NOT inspect, classify, or special-case one by its origin.
 
 #### Scenario: Refusals replace the generic message at the miss
-- **WHEN** the deepest miss for an unreachable return root carries two refusals
-- **THEN** both are reported, each at its own subject, and the generic "no plan for …" message is not reported for that root
+- **WHEN** the last goal of the chain carries two refusals
+- **THEN** both are shown as routes, and the headline is not the one of a missing conversion
 
 #### Scenario: A miss with no refusal keeps the generic message
-- **WHEN** no unreachable value of the method carries a refusal that can be selected
-- **THEN** the generic message naming the miss and its type is reported unchanged
+- **WHEN** no goal of the chain carries a refusal that can be selected
+- **THEN** the headline is the one of a missing conversion, with both types
 
 #### Scenario: An intermediate has the refusal of its demand
 - **WHEN** a `List<B>` demand carries a refusal, and the deepest miss is its intermediate `Stream<B>` without a refusal
@@ -55,11 +48,11 @@ refusal by its origin.
 
 #### Scenario: A refusal at a different location does not explain the miss
 - **WHEN** the return value carries only a fallback refusal, and the deepest miss is its member `name` without a refusal
-- **THEN** the generic message names `name`
+- **THEN** the headline names `name`
 
 #### Scenario: The renderer does not classify refusals
 - **WHEN** the renderer processes a refusal
-- **THEN** it reads only the message, the subject and the fallback declaration, branching on neither the producing strategy nor the refusal's cause
+- **THEN** it reads only its values, branching on neither the producing strategy nor the refusal's cause
 
 #### Scenario: Refusals off the miss chain are not rendered
 - **WHEN** a reachable goal carries a refusal
@@ -79,7 +72,7 @@ The processor SHALL report an error when the winning plans of generated mapper m
 
 ### Requirement: A return value without a source is a specific error
 
-If a return value has no directive, no declared children and no implicit source, and no plan exists, the error SHALL state that the source of the return value is not declared. It SHALL name each parameter that the author can use and SHALL show `@Map(source = "…")` as the solution. The generic "no plan" message SHALL NOT replace it. The error SHALL name the method, because an error of a deferred mapper is positioned at the mapper type (see `processor`).
+If a return value has no directive, no declared children and no implicit source, and no plan exists, the error SHALL state that the source of the return value is not declared. It SHALL name each parameter that the author can use and SHALL show `@Map(source = "…")` as the solution. The error of a missing conversion SHALL NOT replace it. The error SHALL name the method.
 
 #### Scenario: Two mapped parameters
 - **WHEN** a mapper declares `String text(UUID id, String other)` without a directive
@@ -99,11 +92,11 @@ If a return value has no directive, no declared children and no implicit source,
 
 ### Requirement: The self-call error names the missing conversion
 
-If a method has no plan because only a call of itself has the correct types, the error SHALL name the type of the source and the type of the return value, and SHALL state that a conversion between them is missing. It SHALL name only the source of the return value, and not the other parameters.
+If a method has no plan because only a call of itself has the correct types, the error SHALL name the type of the source and the type of the return value, and SHALL state that a conversion between them is missing. Apart from the signature of the method, it SHALL name only the source of the return value, and not the other parameters.
 
 #### Scenario: A scalar conversion is missing
 - **WHEN** a mapper declares `String text(UUID id, @Ambient Locale locale)` and no conversion exists
-- **THEN** the error states that a conversion from `UUID` to `String` is missing, and it does not name `Locale`
+- **THEN** the error states that a conversion from `UUID` to `String` is missing, and it does not name `Locale` apart from the signature of the method
 
 #### Scenario: An element conversion is missing
 - **WHEN** a mapper declares a method from `List<A>` to `List<B>` and no conversion from `A` to `B` exists
@@ -123,7 +116,7 @@ The processor SHALL report an option without an effect only for a method that ha
 
 ### Requirement: The error names the nearest reason
 
-If the return value of a method has no plan, the processor SHALL report one error for the method. It SHALL search from the return value along the rules without a solution, and SHALL use the text of the nearest refusal. A refusal that is only a fallback SHALL be used only if no other one exists. If there is no refusal, the error SHALL name the target and the missing type.
+If the return value of a method has no plan, the processor SHALL report one error for the method, or one for each branch without a plan. The headline SHALL use the nearest refusal along the chain. A refusal that is only a fallback SHALL be used only if no other one exists. If there is no refusal, the headline SHALL name the target and the missing type.
 
 #### Scenario: A refusal in an element
 - **WHEN** a conversion with a `@Nullable` result feeds the elements of a null-marked `List`
@@ -135,11 +128,11 @@ If the return value of a method has no plan, the processor SHALL report one erro
 
 ### Requirement: An ambiguity is a compile error that names each route
 
-The processor SHALL report one error for each ambiguous goal of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the mapper method, the target, the type of the goal and each equal route. For a method call it SHALL name the method and its declaring type. The error SHALL be transient, as a missing plan is, so its position is the mapper type. A method without a plan SHALL give no ambiguity error.
+The processor SHALL report one error for each ambiguous goal of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the mapper method, the target, the type of the goal and each equal route. For a method call it SHALL name the method and its declaring type. The error SHALL be transient, as a missing plan is, and SHALL stand at the mapper method. A method without a plan SHALL give no ambiguity error.
 
 #### Scenario: The message names both methods
 - **WHEN** `a(UUID)` and `b(UUID)` are equal for the target `name`
-- **THEN** the error is at the mapper type and names the target `name`, `a` and `b`
+- **THEN** the error is at the mapper method and names the target `name`, `a` and `b`
 
 #### Scenario: A shared goal is reported one time
 - **WHEN** two parts of the plan use the same ambiguous goal

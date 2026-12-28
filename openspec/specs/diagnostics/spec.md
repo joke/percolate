@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Diagnostics are **values**, not emissions. A stage or strategy records a `Diagnostic` — severity, an opaque `Subject` position, a message, and whether the cause is permanent or transient — on the per-mapper `MapperContext`; nothing writes to the `Messager` mid-pipeline. A single `DiagnosticEmitter` resolves each `Subject` back to its `Element`/`AnnotationMirror`/`AnnotationValue` (falling back to the mapper type) and flushes a mapper's collected diagnostics once its outcome is final, so IDEs still underline the exact source token. Deferrability is a property of the individual diagnostic: a mapper is deferred to a later round only while it is unrealised **and** every diagnostic it collected is transient.
+Diagnostics are **values**, not emissions. A stage or strategy records a `Diagnostic` — severity, an opaque `Subject` position, a message, related locations that become notes, and whether the cause is permanent or transient — on the per-mapper `MapperContext`; nothing writes to the `Messager` mid-pipeline. A single `DiagnosticEmitter` resolves each `Subject` back to its `Element`/`AnnotationMirror`/`AnnotationValue` (falling back to the mapper type) and flushes a mapper's collected diagnostics once its outcome is final, so IDEs still underline the exact source token. Deferrability is a property of the individual diagnostic: a mapper is deferred to a later round only while it is unrealised **and** every diagnostic it collected is transient.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ diagnostic whose cause has no written token SHALL carry `Subjects.none()` and be
 ### Requirement: A diagnostic SHALL be a value whose position is independent of its attribution
 
 The processor SHALL represent a diagnostic as a value carrying a **severity**, an opaque **position**
-(`Subject`), a **message**, and a **permanent** flag. A diagnostic SHALL be **attributed** to the unit of work
+(`Subject`), a **message**, a list of **related locations**, each with a `Subject` and a text, and a **permanent** flag. A diagnostic SHALL be **attributed** to the unit of work
 that produced it — the mapper whose pipeline was running — by being collected on that mapper's context, never
 by inference from the position's enclosing element.
 
@@ -53,6 +53,8 @@ diagnostic values and SHALL NOT emit. The emitter SHALL resolve each diagnostic'
 `Element`, `AnnotationMirror`, and `AnnotationValue` the `Messager` requires, falling back to the mapper
 `TypeElement` for a subject that names no token.
 
+The emitter SHALL emit each related location of a diagnostic as a note, directly after the diagnostic.
+
 Diagnostics for one mapper SHALL be emitted together once that mapper's outcome is final. Emission order across
 mappers is not specified.
 
@@ -71,6 +73,10 @@ mappers is not specified.
 #### Scenario: A pipeline failure still reports what was found
 - **WHEN** a stage throws part-way through a mapper's pipeline
 - **THEN** the diagnostics collected before the failure are still emitted
+
+#### Scenario: Notes follow their error
+- **WHEN** an error has two related locations
+- **THEN** the emitter prints the error and then two notes, each with the position of its location
 
 ### Requirement: Deferrability SHALL be a property of the individual diagnostic
 

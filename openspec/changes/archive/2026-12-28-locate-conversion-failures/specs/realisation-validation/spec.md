@@ -65,3 +65,51 @@ If the return value of a method has no plan, the processor SHALL report one erro
 #### Scenario: No refusal
 - **WHEN** no strategy converts an `Instant` to a `Color`
 - **THEN** the error names the target and both types
+
+### Requirement: A return value without a source is a specific error
+
+If a return value has no directive, no declared children and no implicit source, and no plan exists, the error SHALL state that the source of the return value is not declared. It SHALL name each parameter that the author can use and SHALL show `@Map(source = "…")` as the solution. The error of a missing conversion SHALL NOT replace it. The error SHALL name the method.
+
+#### Scenario: Two mapped parameters
+- **WHEN** a mapper declares `String text(UUID id, String other)` without a directive
+- **THEN** the error names the method `text`, `id` and `other`, and shows `@Map(source = "id")`
+
+#### Scenario: A container with two mapped parameters
+- **WHEN** a mapper declares `List<String> list(List<String> a, List<String> b)` without a directive
+- **THEN** the error names `a` and `b`, and it does not name an intermediate type such as `Stream`
+
+#### Scenario: Only an ambient parameter
+- **WHEN** a mapper declares `String text(@Ambient String prefix)` without a directive
+- **THEN** the error states that the return value has no source and names `prefix`
+
+#### Scenario: A constant return value
+- **WHEN** a method with two mapped parameters declares `@Map(constant = "x")`
+- **THEN** the compilation succeeds
+
+### Requirement: The self-call error names the missing conversion
+
+If a method has no plan because only a call of itself has the correct types, the error SHALL name the type of the source and the type of the return value, and SHALL state that a conversion between them is missing. Apart from the signature of the method, it SHALL name only the source of the return value, and not the other parameters.
+
+#### Scenario: A scalar conversion is missing
+- **WHEN** a mapper declares `String text(UUID id, @Ambient Locale locale)` and no conversion exists
+- **THEN** the error states that a conversion from `UUID` to `String` is missing, and it does not name `Locale` apart from the signature of the method
+
+#### Scenario: An element conversion is missing
+- **WHEN** a mapper declares a method from `List<A>` to `List<B>` and no conversion from `A` to `B` exists
+- **THEN** the error also names a conversion of the element type as a solution
+
+### Requirement: An ambiguity is a compile error that names each route
+
+The processor SHALL report one error for each ambiguous goal of the selected plan, and SHALL NOT generate the mapper. The error SHALL name the mapper method, the target, the type of the goal and each equal route. For a method call it SHALL name the method and its declaring type. The error SHALL be transient, as a missing plan is, and SHALL stand at the mapper method. A method without a plan SHALL give no ambiguity error.
+
+#### Scenario: The message names both methods
+- **WHEN** `a(UUID)` and `b(UUID)` are equal for the target `name`
+- **THEN** the error is at the mapper method and names the target `name`, `a` and `b`
+
+#### Scenario: A shared goal is reported one time
+- **WHEN** two parts of the plan use the same ambiguous goal
+- **THEN** one error is reported
+
+#### Scenario: No plan exists
+- **WHEN** a method has no plan and contains two equal rules
+- **THEN** only the error about the missing plan is reported
