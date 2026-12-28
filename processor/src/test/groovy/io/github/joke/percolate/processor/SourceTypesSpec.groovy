@@ -6,6 +6,8 @@ import spock.lang.Tag
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 
+import static io.github.joke.percolate.processor.test.FakeElements.name
+
 /**
  * The types that come from a source of the compilation.
  */
@@ -15,8 +17,8 @@ class SourceTypesSpec extends Specification {
     def 'each root type of each round is kept by its name'() {
         TypeElement first = Mock()
         TypeElement second = Mock()
-        Name one = Stub { toString() >> 'a.One' }
-        Name two = Stub { toString() >> 'a.Two' }
+        Name one = name('a.One')
+        Name two = name('a.Two')
         def types = new SourceTypes()
 
         when:

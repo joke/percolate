@@ -33,7 +33,7 @@ public class UnreachedGoals {
     List<Map<GoalNode, Spot>> levels(final GoalNode root, final Spot spot) {
         final var levels = new ArrayList<Map<GoalNode, Spot>>();
         final var seen = new LinkedHashMap<GoalNode, Spot>(Map.of(root, spot));
-        Map<GoalNode, Spot> level = Map.of(root, spot);
+        var level = Map.of(root, spot);
         while (!level.isEmpty()) {
             levels.add(level);
             level = next(level, seen.keySet());
@@ -53,10 +53,13 @@ public class UnreachedGoals {
     @VisibleForTesting
     void collect(final GoalNode goal, final Spot spot, final Set<GoalNode> seen, final Map<GoalNode, Spot> found) {
         goal.getRules()
-                .forEach(rule -> walk.operands(goal, rule, spot, (needed, place) -> {
-                    if (!needed.isReached() && !seen.contains(needed)) {
-                        found.putIfAbsent(needed, place);
-                    }
-                }));
+                .forEach(rule -> walk.operands(goal, rule, spot, (needed, place) -> add(needed, place, seen, found)));
+    }
+
+    @VisibleForTesting
+    void add(final GoalNode needed, final Spot place, final Set<GoalNode> seen, final Map<GoalNode, Spot> found) {
+        if (!needed.isReached() && !seen.contains(needed)) {
+            found.putIfAbsent(needed, place);
+        }
     }
 }

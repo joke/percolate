@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.processor.internal.stages.validate.FailureCode.REFUSED;
 import static java.lang.String.join;
 import static java.util.Collections.reverse;
 import static java.util.function.Function.identity;
@@ -28,12 +27,13 @@ import static java.util.stream.Stream.concat;
 public class FailureRenderer {
 
     // The number of notes of one error.
-    private static final int NOTES = 8;
+    private static final int MOST_NOTES = 8;
 
     private static final int ONE = 1;
 
     private final LocationNames locations;
 
+    @VisibleForTesting
     Diagnostic render(final FailureReport report, final Element mapper) {
         final var lines = Stream.of(
                         Stream.of(firstLine(report)),
@@ -80,8 +80,7 @@ public class FailureRenderer {
     Stream<String> corrections(final FailureReport report) {
         final var proposed = report.getRoutes().stream()
                 .flatMap(route -> route.getCorrection().stream())
-                .filter(correction ->
-                        report.getCode() != REFUSED || report.getCorrections().isEmpty());
+                .filter(correction -> !report.isReplacing());
         return concat(proposed, report.getCorrections().stream()).distinct();
     }
 
@@ -115,7 +114,7 @@ public class FailureRenderer {
                 .collect(toMap(
                         LocationNames.Location::getElement, identity(), (first, second) -> first, LinkedHashMap::new));
         return perElement.values().stream()
-                .limit(NOTES)
+                .limit(MOST_NOTES)
                 .map(location -> new Diagnostic.Related(
                         location.getSubject(), report.getCode().tag() + " " + location.getName()))
                 .collect(toUnmodifiableList());

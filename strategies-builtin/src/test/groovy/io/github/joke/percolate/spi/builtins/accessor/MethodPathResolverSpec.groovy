@@ -4,12 +4,14 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
@@ -30,11 +32,13 @@ class MethodPathResolverSpec extends Specification {
     TypeUse result = TypeUse.nonNull(returnType)
 
     def 'matches the accessor #name as a unary access with the type of the member'() {
+        def member = TestMembers.method(name, result)
+
         when:
         def specs = methodPathResolver.reads(parent, name, ctx).toList()
 
         then:
-        1 * ctx.members(parent) >> Stream.of(TestMembers.method(name, result))
+        1 * ctx.members(parent) >> Stream.of(member)
         0 * _
 
         expect:
@@ -42,6 +46,7 @@ class MethodPathResolverSpec extends Specification {
         specs[0].codegen instanceof OperationCodegen
         specs[0].result == result
         specs[0].weight == Weights.STEP_METHOD
+        Subjects.resolve(specs[0].subject, Mock(Element)).element.is(member.element)
 
         where:
         name << ['x', 'street']

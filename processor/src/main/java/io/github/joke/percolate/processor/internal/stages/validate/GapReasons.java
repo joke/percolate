@@ -23,6 +23,7 @@ public class GapReasons {
 
     private final UnreachedGoals unreachedGoals;
 
+    @VisibleForTesting
     Map<String, Reason> of(final GapChain.Link top, final GapChain.Link miss) {
         final var levels = unreachedGoals.levels(top.getGoal(), top.getSpot());
         return nearest(levels.stream().map(level -> causes(top.getGoal(), level, miss)), not(Refusal::isFallback))

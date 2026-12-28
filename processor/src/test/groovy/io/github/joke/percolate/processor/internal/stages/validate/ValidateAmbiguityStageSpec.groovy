@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.CostSettler
-import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.spi.Rule
@@ -45,21 +44,24 @@ class ValidateAmbiguityStageSpec extends Specification {
         root.settle(first)
         TypeElement mapper = Mock()
         def diagnostic = Diagnostic.error(Subjects.none(), 'text')
+        def firstPlan = plan(method('map', null), root)
+        def secondPlan = plan(method('map', null), root)
 
         when:
         stage.run(context)
 
         then:
         1 * context.mapperError >> false
-        1 * context.plans >> [plan(method('map', null), root), plan(method('map', null), root)]
-        2 * subjects.of(context, _ as MethodPlan, Spot.root('map()')) >> Subjects.none()
+        1 * context.plans >> [firstPlan, secondPlan]
+        1 * subjects.of(context, firstPlan, Spot.root('map()')) >> Subjects.none()
+        1 * subjects.of(context, secondPlan, Spot.root('map()')) >> Subjects.none()
         1 * context.mapperType >> mapper
         1 * renderer.render({ FailureReport report ->
-            report.code == FailureCode.AMBIGUOUS
-                    && report.headline == ("ambiguous conversion to Target for the return value in map(): 'first' and"
-                    + " 'second' have the same cost").toString()
-                    && report.routes*.name == ["'first'", "'second'"]
-                    && report.corrections == ['Remove one of them, or add a method that does the whole conversion in one step']
+            [report.code, report.headline, report.routes*.name, report.corrections] == [
+                    FailureCode.AMBIGUOUS,
+                    'ambiguous conversion to Target for the return value in map(): \'first\' and \'second\' have the same cost',
+                    ["'first'", "'second'"],
+                    ['Remove one of them, or add a method that does the whole conversion in one step']]
         }, mapper) >> diagnostic
         1 * context.report(diagnostic)
         0 * _

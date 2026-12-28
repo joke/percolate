@@ -31,6 +31,7 @@ public class GapRoutes {
     private static final Set<Premise.Kind> PLACES = Set.of(MEMBER, EACH, PRESENT, BRANCH, OTHERWISE);
 
     // The rules that an author can act on, sorted by their strategy and label.
+    @VisibleForTesting
     List<RuleNode> shown(final GoalNode goal) {
         return goal.getRules().stream()
                 .filter(rule -> isShown(goal, rule))
@@ -52,11 +53,13 @@ public class GapRoutes {
         return operand.getGoal().map(GoalNode::isReached).orElse(true);
     }
 
+    @VisibleForTesting
     List<Operand> unreached(final RuleNode rule) {
         return rule.getOperands().stream().filter(not(this::isGiven)).collect(toUnmodifiableList());
     }
 
     // An intermediate value of a conversion is no place, because the author did not write its type.
+    @VisibleForTesting
     boolean isPlace(final GoalNode goal, final Operand operand) {
         return !goal.getGoal().getPath().isEmpty()
                 || PLACES.contains(operand.getPremise().getKind())
@@ -66,6 +69,7 @@ public class GapRoutes {
     }
 
     // The rule that alone leads to one further place, or empty if the routes divide here.
+    @VisibleForTesting
     Optional<RuleNode> leading(final GoalNode goal) {
         final var candidates = shown(goal).stream()
                 .filter(rule -> unreached(rule).size() == ONE
@@ -79,6 +83,7 @@ public class GapRoutes {
     }
 
     // The rules and declines that are only counted.
+    @VisibleForTesting
     int hidden(final GoalNode goal) {
         final var rules = goal.getRules().size() - shown(goal).size();
         final var declines = goal.getDeclines().stream()

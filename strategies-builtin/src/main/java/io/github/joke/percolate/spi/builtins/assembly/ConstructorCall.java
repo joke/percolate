@@ -18,6 +18,7 @@ import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Property.required;
 import static io.github.joke.percolate.spi.Shape.CONSTRUCTOR;
 import static io.github.joke.percolate.spi.Shape.refused;
 import static java.util.stream.Collectors.joining;
@@ -113,7 +114,7 @@ public final class ConstructorCall implements ExpansionStrategy {
     @VisibleForTesting
     Property parameter(final Member constructor, final int index) {
         final var parameter = constructor.getParameters().get(index);
-        final var property = Property.required(parameter.getName(), parameter.getType());
+        final var property = required(parameter.getName(), parameter.getType());
         return declaration(constructor, index)
                 .map(element -> property.at(Subjects.of(element, null, null)))
                 .orElse(property);

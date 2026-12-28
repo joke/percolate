@@ -52,16 +52,18 @@ class AccessorSpec extends Specification {
         TypeMirror parentType = Mock()
         OperationCodegen codegen = Mock()
         def output = TypeUse.nullable(stringType, TypeUse.nonNull(intType))
+        Subject declared = Mock()
 
         when:
         def read = new TestAccessor(stringType).readOf(
-                new Accessor.Step(output, 'label()', 4, codegen), TypeUse.nonNull(parentType), ctx)
+                new Accessor.Step(output, 'label()', 4, codegen).at(declared), TypeUse.nonNull(parentType), ctx)
 
         then:
         0 * _
 
         expect:
         read == new Read('label()', 4, codegen, output)
+        read.subject.is(declared)
     }
 
     def 'a nullable parent gives a null-safe access with a nullable result, and a wrapper for a primitive: #kind'() {

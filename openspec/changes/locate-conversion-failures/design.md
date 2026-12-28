@@ -50,6 +50,18 @@ A text dump with a reference in the error was planned. A check on 2026-12-28 wit
 
 - **Task 1.1.** javac 25 shows a note on an element from a jar as `Note: <text>`, without a file and a line. The emitter has no such rule: the report gives no related location for an element that is not in a source, so the limit of eight counts only notes that an IDE can open. An element is in a source if its outermost class was a root element of a round (`Elements` has no portable query for this in Java 11).
 
+- **Codes.** `no-conversion`, `refused`, `no-source`, `using-misfit`, `using-null`, `ambiguous` and `ambiguous-using`, each as `[percolate:<code>]`.
+- **First line.** `[code] <method>: <headline>`, without the method if the headline names it. The headlines keep their old wording, and each advice moved to a `| fix:` line. What `@Map` names with `using`, and an unusable method, stay in the headline, because they are a part of the reason. javac indents the later lines by two spaces.
+- **Chain.** One `chain` line for each place. The reads of a source path are a part of the place that they feed, and are locations.
+- **Shown routes (D3).** A rule is also shown if each operand without a plan is a place of its own: a member, an element, the content of a presence type, a branch, or any operand below a target path or with declared parts. Without this, a nested constructor parameter is not reached. An intermediate value of a conversion is no place. The chain follows a shown route with exactly one unreached premise of this kind.
+- **Several gaps.** If one rule at the end of the chain needs several places, there is one error that names each gap in its headline. A branch selection gives one error for each branch without a plan.
+- **Refusals.** The headline is the nearest refusal that is no fallback, along the goals below the start of the chain, else a fallback at the place of the gap. If there is more than one, the first in the order of the texts is the headline, and all are routes. So a method has one error, not one for each text. A correction of a refusal is applied at the place of its own goal. If a refusal that is no fallback has a correction, the corrections of declines are not repeated as `fix` lines. A fallback says only that a conversion is missing, so it does not hide them.
+- **Fix of a missing conversion.** The corrections of the declines of the gap, else `Add a method such as '<target> convert(<source> source)'`.
+- **The engine's decline (D4).** It is derived in the validate stage for the goal at the gap, not recorded in the search, so a mapper with a plan does not compute shapes for it. It declines a type whose form needs parts that nothing supplies.
+- **Declines of the built-ins.** The method call declines if no method takes the source and gives the target. The text conversion has a correction only if a form lacks the direction. The number conversion has none.
+- **Notes.** The note text is `[code] <location>`. `SourceTypes` holds the root types of each round, and replaces the set of `MapperStep`.
+- **Main specs.** Those that name an error were checked. None states the layout of a search error beyond what the deltas change, so there is no further delta.
+
 ## Risks / Trade-offs
 
 - [The chain or the routes are too long] → Only counted routes, eight notes. Check with real mappers in task 5.
@@ -59,3 +71,49 @@ A text dump with a reference in the error was planned. A check on 2026-12-28 wit
 ## Migration Plan
 
 Breaking: the texts of errors and `Answer.match`. The migration page names them.
+
+## The errors of the three examples
+
+The texts that the manual includes. Each one leads to its correction without a debug file.
+
+`OrderMapper`:
+
+```text
+[percolate:no-conversion] map(examples.errors.OrderMapper.Request): no conversion from java.lang.String to examples.errors.OrderMapper.Money for the target 'total.amount' (source 'request.total.amount')
+  | chain: the return value: examples.errors.OrderMapper.Order from examples.errors.OrderMapper.Request, built by new Order(Total)
+  | chain: the target 'total': examples.errors.OrderMapper.Total, built by new Total(Money)
+  | chain: the target 'total.amount': examples.errors.OrderMapper.Money from java.lang.String
+  | route: a method of the mapper: no method takes java.lang.String and returns examples.errors.OrderMapper.Money
+  | route: 1 other route stopped
+  | fix: Add a method such as 'examples.errors.OrderMapper.Money convert(java.lang.String source)'
+  | at: examples.errors.OrderMapper#map(examples.errors.OrderMapper.Request)
+  | at: @Map on examples.errors.OrderMapper#map(examples.errors.OrderMapper.Request)
+  | at: examples.errors.OrderMapper.Order#total
+  | at: examples.errors.OrderMapper.Total#amount
+  | at: examples.errors.OrderMapper.Request#total()
+  | at: examples.errors.OrderMapper.Line#amount()
+```
+
+`BasketMapper`:
+
+```text
+[percolate:no-conversion] map(examples.errors.BasketMapper.Cart): no conversion from examples.errors.BasketMapper.Item to examples.errors.BasketMapper.Position for an element of the target 'items'
+  | chain: the return value: examples.errors.BasketMapper.Basket from examples.errors.BasketMapper.Cart, built by new Basket(List<Position>)
+  | chain: the target 'items': java.util.List<examples.errors.BasketMapper.Position> from java.util.List<examples.errors.BasketMapper.Item>, built by each
+  | chain: an element of the target 'items': examples.errors.BasketMapper.Position from examples.errors.BasketMapper.Item
+  | route: a method of the mapper: no method takes examples.errors.BasketMapper.Item and returns examples.errors.BasketMapper.Position
+  | route: building examples.errors.BasketMapper.Position: nothing supplies 'name', 'product'
+  | fix: Add a method such as 'examples.errors.BasketMapper.Position convert(examples.errors.BasketMapper.Item source)'
+  | fix: Name 'name', 'product' of examples.errors.BasketMapper.Position with @Map
+  | at: examples.errors.BasketMapper#map(examples.errors.BasketMapper.Cart)
+  | at: examples.errors.BasketMapper.Cart#items()
+```
+
+`StatusMapper`:
+
+```text
+[percolate:refused] map(examples.errors.StatusMapper.Source): no constant of Target for the source constant(s) PAUSED
+  | chain: the return value: examples.errors.StatusMapper.Target from examples.errors.StatusMapper.Source
+  | fix: Add a @MapEnum for each
+  | at: examples.errors.StatusMapper#map(examples.errors.StatusMapper.Source)
+```

@@ -574,7 +574,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * refusals.accept { Refusal refusal ->
-            refusal.reason.apply(null) == Optional.of('why') && refusal.correction.apply(null) == Optional.of('do this') }
+            [refusal.reason.apply(null), refusal.correction.apply(null)] == [Optional.of('why'), Optional.of('do this')] }
         1 * named._
         0 * _
     }

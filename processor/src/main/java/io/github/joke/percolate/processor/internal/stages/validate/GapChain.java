@@ -28,6 +28,7 @@ public class GapChain {
     private final GapRoutes routes;
 
     // One chain, or one for each branch without a plan.
+    @VisibleForTesting
     List<Chain> of(final GoalNode root, final Spot spot) {
         return follow(List.of(), new Link(root, spot, Optional.empty()), 0, new HashSet<>())
                 .collect(toUnmodifiableList());
@@ -60,6 +61,7 @@ public class GapChain {
     }
 
     // The goals without a plan that the rule needs, each with its place.
+    @VisibleForTesting
     List<Link> needed(final Link link, final RuleNode rule) {
         final var found = new LinkedHashMap<GoalNode, Spot>();
         walk.operands(link.getGoal(), rule, link.getSpot(), found::putIfAbsent);
@@ -81,6 +83,7 @@ public class GapChain {
         Spot spot;
         Optional<RuleNode> via;
 
+        @VisibleForTesting
         Link through(final RuleNode rule) {
             return new Link(goal, spot, Optional.of(rule));
         }
@@ -92,10 +95,12 @@ public class GapChain {
         List<Link> links;
         int start;
 
+        @VisibleForTesting
         Link top() {
             return links.get(start);
         }
 
+        @VisibleForTesting
         Link end() {
             return links.get(links.size() - 1);
         }

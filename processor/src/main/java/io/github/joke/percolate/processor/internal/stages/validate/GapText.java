@@ -28,12 +28,14 @@ public class GapText {
     private final UnreachedGoals unreachedGoals;
 
     // The conversion that is missing, with the types and the declaration that lead to it.
+    @VisibleForTesting
     String noConversion(final MethodPlan plan, final GapChain.Link miss) {
         return "no conversion" + types(miss) + " for " + miss.getSpot().what()
                 + sourceOf(plan.getBinding(), miss.getSpot());
     }
 
     // No method of the name that the author gave connects the source and the target.
+    @VisibleForTesting
     String misfit(final MapperContext ctx, final MethodPlan plan, final GapChain.Link miss, final String name) {
         return noConversion(plan, miss) + " with using = \"" + name + "\": " + methods(ctx, name);
     }
@@ -46,6 +48,7 @@ public class GapText {
     }
 
     // The method that would give the gap, as a correction.
+    @VisibleForTesting
     String addMethod(final GapChain.Link miss) {
         final var goal = miss.getGoal().getGoal();
         final var parameter =
@@ -55,6 +58,7 @@ public class GapText {
 
     // The named method of the binding that the missing conversion belongs to, with the types of its parameters and
     // results. It is empty if the binding names none.
+    @VisibleForTesting
     String named(final MapperContext ctx, final GapChain.Link top, final Spot miss) {
         final var target = miss.isElement() ? miss.getTarget() : miss.getPath();
         return unreachedGoals.below(top.getGoal(), top.getSpot()).entrySet().stream()
@@ -97,6 +101,7 @@ public class GapText {
     }
 
     // The method that would give the missing conversion, if the generated class could call it.
+    @VisibleForTesting
     String unusable(final MapperContext ctx, final GoalNode miss) {
         final var goal = miss.getGoal();
         return goal.source()

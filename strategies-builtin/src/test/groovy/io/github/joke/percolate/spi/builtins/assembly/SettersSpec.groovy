@@ -2,10 +2,12 @@ package io.github.joke.percolate.spi.builtins.assembly
 
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
+import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeMirror
 import java.lang.reflect.InvocationTargetException
@@ -47,6 +49,19 @@ class SettersSpec extends Specification {
         expect:
         Setters.byProperty(Stream.of(none, first, again)) { it == 'name' ? Optional.of(it) : Optional.empty() } ==
                 [name: [first]]
+    }
+
+    def 'the property of the setters is declared at the first one'() {
+        def first = setter('setName', string)
+
+        when:
+        def property = Setters.propertyOf('name', [first, setter('setName', number)])
+
+        then:
+        0 * _
+
+        expect:
+        Subjects.resolve(property.subject, Mock(Element)).element.is(first.element)
     }
 
     def 'a property that no setter accepts is a defect'() {
