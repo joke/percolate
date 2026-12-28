@@ -76,7 +76,7 @@ A `@Map` or an `@Ignore` for a property or for a part of it SHALL win over a `@M
 
 ### Requirement: Two sources for one property are an error
 
-If more than one `@MapAll` for the same target can supply an open property, the compilation SHALL fail. Percolate SHALL NOT select a source by the order of the declarations or parameters, by a type, or by an existing conversion. One error SHALL name all such properties of the target with all their sources, and SHALL propose a `@Map`.
+If more than one `@MapAll` for the same target can supply an open property, the compilation SHALL fail. Percolate SHALL NOT select a source by the order of the declarations or parameters, by a type, or by an existing conversion. One error SHALL name all such properties of the target with all their sources, and SHALL propose a `@Map`. If none of these `@MapAll` has an `over`, the error SHALL also name the member `over`.
 
 #### Scenario: Two parameters
 - **WHEN** a method declares `@MapAll(source = "customer")` and `@MapAll(source = "address")`, and both sources and the target have `id`
@@ -105,6 +105,14 @@ If more than one `@MapAll` for the same target can supply an open property, the 
 #### Scenario: More than one duplicate
 - **WHEN** both sources and the target have `id` and `version`
 - **THEN** one error names both properties, and no other error says that they have no supply
+
+#### Scenario: A patch and a current object without a declared winner
+- **WHEN** a method declares `@MapAll(source = "current")` and `@MapAll(source = "patch")`, and both have `lastName`
+- **THEN** the compilation fails, and the error names `over`
+
+#### Scenario: A third source beside an over
+- **WHEN** a method declares `@MapAll(source = "patch", over = "current")` and `@MapAll(source = "defaults")`, and `current` and `defaults` have `status`, which the patch does not have
+- **THEN** the compilation fails, and the error names `current.status` and `defaults.status`
 
 ### Requirement: The source is a path or the only mapped parameter
 
@@ -185,3 +193,111 @@ A `@MapAll` that supplies no property and takes part in no duplicate SHALL be an
 #### Scenario: Two inherited declarations
 - **WHEN** two supertypes declare the same method, and only one of them has a `@MapAll`
 - **THEN** the compilation fails
+
+### Requirement: One object is laid over a second one
+
+A `@MapAll` with an `over` SHALL supply each open property from the object at `source` if this object has a property with the same name, else from the object at `over`. Only the names SHALL decide, when the mapper is compiled. A value, a type or an existing conversion SHALL NOT select the object. The result SHALL be the same as with one `@Map` for each supplied property.
+
+#### Scenario: The names overlap
+- **WHEN** `Customer` has `id`, `version`, `firstName` and `lastName`, `CustomerPatch` has `firstName` and `lastName`, and `@MapAll(source = "patch", over = "current") Customer apply(Customer current, CustomerPatch patch)` is declared
+- **THEN** the result has the names of the patch, and the `id` and the `version` of the current object
+
+#### Scenario: A null in the patch
+- **WHEN** `lastName` can be `null` in the patch and in the target, and the patch has `null`
+- **THEN** the target gets `null`, and not the value of the current object
+
+#### Scenario: A null that the target does not accept
+- **WHEN** `lastName` is `@Nullable` in the patch only
+- **THEN** the compilation fails as with a `@Map` from `patch.lastName`
+
+#### Scenario: A type without a conversion
+- **WHEN** both objects have `birthday`, and no conversion from the type in the patch to the type of the target exists
+- **THEN** the compilation fails, although the value of the current object fits
+
+#### Scenario: A property that only the patch has
+- **WHEN** the target and the patch have `email`, and the current object does not
+- **THEN** the target gets the value of the patch
+
+#### Scenario: A property that neither has
+- **WHEN** the target has `country`, and neither the patch nor the current object has it
+- **THEN** the compilation fails, and the error names `country`
+
+#### Scenario: A nested target
+- **WHEN** a method declares `@MapAll(source = "current")` and `@MapAll(target = "address", source = "patch", over = "current.address")`, and only the current address has `country`
+- **THEN** the result has a new address with the values of the patch and the current `country`
+
+#### Scenario: A list
+- **WHEN** both objects have `tags`, and the target is an `@Unmodifiable List<String>`
+- **THEN** the target gets the complete list of the patch with the rules of `collection-modifiability`, and no element of the current list
+
+### Requirement: An explicit declaration wins over both objects
+
+A `@Map`, an `@Ignore` or a more exact `@MapAll` SHALL win over a `@MapAll` with an `over` in the same way as over one without it.
+
+#### Scenario: A different name in the patch
+- **WHEN** a method also declares `@Map(target = "lastName", source = "patch.surname")`
+- **THEN** `lastName` gets the `surname` of the patch, and the mapper compiles without a message
+
+#### Scenario: The current version stays
+- **WHEN** both objects have `version`, and the method also declares `@Map(target = "version", source = "current.version")` and `@Ignore(source = "patch.version")`
+- **THEN** the result has the `version` of the current object
+
+#### Scenario: A part of a nested object
+- **WHEN** the patch has `city`, and the method also declares `@MapAll(target = "address", source = "current.address")` and `@Map(target = "address.city", source = "patch.city")`
+- **THEN** the result has the current address with the city of the patch
+
+#### Scenario: An ignored target
+- **WHEN** the method also declares `@Ignore(target = "version")` for a property that the class can be created without
+- **THEN** the default of the class stays, and not the value of the current object
+
+### Requirement: A property that cannot be read is not replaced
+
+If the class of the object at `source` has a member for an open property, but the generated class cannot use it, and the object at `over` has the property, the compilation SHALL fail. The error SHALL name the path and the reason. An explicit declaration for the property SHALL resolve it.
+
+#### Scenario: A field without an accessor
+- **WHEN** `CustomerPatch` has the private field `lastName` without an accessor, and the current object has a readable `lastName`
+- **THEN** the compilation fails, and the error names `patch.lastName`
+
+#### Scenario: An accessor from a later annotation processor
+- **WHEN** a different annotation processor adds the accessor of `lastName` to the patch after percolate has read the class
+- **THEN** percolate waits for the next round, and the target gets the value of the patch
+
+#### Scenario: A property that the patch does not have
+- **WHEN** `CustomerPatch` has no member for `version`
+- **THEN** the target gets the value of the current object without a message
+
+### Requirement: The second object is a path
+
+The `over` of `@MapAll` SHALL be a path with the rules of its `source`. An `over` that is written as the empty text SHALL be an error. Without a `source`, the object that is laid over SHALL be the implicit source of the method.
+
+#### Scenario: A path that does not exist
+- **WHEN** a method declares `over = "curent"`, and it has the parameter `current`
+- **THEN** the compilation fails, and the error proposes `current`
+
+#### Scenario: A sequence
+- **WHEN** `over` names a `List<Customer>`
+- **THEN** the compilation fails, and the error says that `@MapAll` reads the properties of one object
+
+#### Scenario: An empty text
+- **WHEN** a method declares `@MapAll(source = "patch", over = "")`
+- **THEN** the compilation fails
+
+#### Scenario: An ambient parameter
+- **WHEN** `@MapAll(over = "current") Customer apply(@Ambient Customer current, CustomerPatch patch)` is declared
+- **THEN** `patch` is laid over `current`
+
+### Requirement: A second object without an effect is an error
+
+If no open property comes from the object at `over`, and it takes part in no duplicate, the compilation SHALL fail. This error SHALL NOT appear in addition to a different error for the same declaration. A `@MapAll` whose object at `source` supplies no property SHALL stay an error, also if the object at `over` supplies one.
+
+#### Scenario: The patch supplies all
+- **WHEN** the patch has each property of the target
+- **THEN** the compilation fails, and the error says that `over` has no effect
+
+#### Scenario: The same path two times
+- **WHEN** a method declares `@MapAll(source = "patch", over = "patch")`
+- **THEN** the compilation fails, and the error says that `over` has no effect
+
+#### Scenario: The patch supplies nothing
+- **WHEN** the patch has no property with the name of an open property
+- **THEN** the compilation fails, and the error says that the `@MapAll` from `patch` has no effect
