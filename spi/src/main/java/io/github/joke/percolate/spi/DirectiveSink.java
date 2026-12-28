@@ -10,8 +10,7 @@ import javax.lang.model.element.VariableElement;
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
  * open property of a target gets the property of a source that has the same name, optionally with a second object below
- * that source; {@link #input} attaches an
- * author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
+ * that source; {@link #input} attaches an author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
  * publishes a mapper-method parameter as a named scope input; {@link #ignoreTarget} leaves a property to
  * the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
  * a mapping of its own for a subtype of the source of the return value; {@link #unmapped} sets how unmapped properties of

@@ -14,8 +14,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
 // Which object supplies a name: the source of a mapping of equal names, else the object at its over path. Only the
-// names
-// decide. This is the one place of the rule.
+// names decide. This is the one place of the rule.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ObjectSelection {
 
