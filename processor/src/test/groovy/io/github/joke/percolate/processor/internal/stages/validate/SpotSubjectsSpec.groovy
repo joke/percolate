@@ -51,6 +51,24 @@ class SpotSubjectsSpec extends Specification {
         found.is(wanted)
     }
 
+    def 'the place inside of an element is the declaration of the target that has the elements'() {
+        io.github.joke.percolate.spi.Subject wanted = Mock()
+        io.github.joke.percolate.spi.Subject other = Mock()
+        def directives = [new MethodDirectives(
+                new ResolvedMethod(mapping, type('T').type, [], []),
+                [new Bind(['y'], [], other), new Bind(['x'], [], wanted)], [:], [], [])]
+
+        when:
+        def found = subjects.of(context, plan(mapping, node()), new Spot('m', ['element'], ['x'], ['y'], true))
+
+        then:
+        1 * context.methodDirectives >> directives
+        0 * _
+
+        expect:
+        found.is(wanted)
+    }
+
     def 'the place of a spot without a declaration is the mapping of equal names that fills its parent'() {
         io.github.joke.percolate.spi.Subject wanted = Mock()
         def directives = [new MethodDirectives(

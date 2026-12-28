@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.validate
 
 import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.Premise
+import static io.github.joke.percolate.processor.test.FakeElements.param
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -106,5 +107,35 @@ class GapRoutesSpec extends Specification {
 
         expect:
         routes.hidden(goal) == 2
+    }
+
+    def 'two methods of one name are sorted by their parameters, whatever their order: #order'() {
+        def goal = node()
+        order.each { land(goal, rule('conv').calling(call(method('conv', null, param('a', type(it).type))))) }
+
+        expect:
+        routes.shown(goal).collect { routes.called(it) } == ['conv(A)', 'conv(B)']
+
+        where:
+        order << [['A', 'B'], ['B', 'A']]
+    }
+
+    def 'a rule that calls nothing has no method that tells it apart'() {
+        expect:
+        routes.called(land(node(), rule('build'))) == ''
+    }
+
+    def 'the routes alike are those that need the same one place'() {
+        def goal = node()
+        def needed = node(number: 1)
+        def first = land(goal, rule('a', 1, Premise.member('x', type('B'))), [needed])
+        def second = land(goal, rule('b', 1, Premise.member('x', type('B'))), [needed])
+        land(goal, rule('c', 1, Premise.member('x', type('C'))), [node(number: 2)])
+        def both = land(goal, rule('d', 1, Premise.member('x', type('B')), Premise.member('y', type('C'))),
+                [needed, node(number: 3)])
+
+        expect:
+        routes.alike(goal, first) == [first, second]
+        routes.alike(goal, both) == [both]
     }
 }

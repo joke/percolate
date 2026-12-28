@@ -87,4 +87,36 @@ class GapChainSpec extends Specification {
         found*.links*.goal == [[outer, selection, dog], [outer, selection, cat]]
         found*.top()*.goal == [dog, cat]
     }
+
+    def 'a read of a source path is followed to the value that it gives'() {
+        def read = node(path: ['a'])
+        def value = node(number: 1)
+        land(read, rule('read', 1, Premise.from(type('A'))), [value])
+        def link = new GapChain.Link(read, spot, Optional.empty())
+
+        expect:
+        chains.read(link) == new GapChain.Link(value, spot, Optional.empty())
+        chains.read(chains.read(link)).goal == value
+    }
+
+    def 'a read that leads nowhere is the value'() {
+        def link = new GapChain.Link(node(path: ['a']), spot, Optional.empty())
+
+        expect:
+        chains.read(link) == link
+    }
+
+    def 'below a rule that needs several parts there is one chain to each, each from the result'() {
+        def root = node()
+        def first = node(number: 1)
+        def second = node(number: 2)
+        def deeper = node(number: 3)
+        def build = land(root, rule('build', 1, Premise.member('x', type('A')), Premise.member('y', type('A'))),
+                [first, second])
+        land(first, rule('more', 1, Premise.member('z', type('A'))), [deeper])
+
+        expect:
+        chains.parts(chains.of(root, spot)[0], build).toList()*.links*.goal ==
+                [[root, first, deeper], [root, second]]
+    }
 }

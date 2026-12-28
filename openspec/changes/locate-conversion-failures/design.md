@@ -26,11 +26,13 @@ Alternative: the route with the most progress. It is a guess, and the guess is w
 
 ### D3. Shown routes
 
-Shown: a refusal that applies at the place; a rule that calls a method of the author; a rule with one reached and one unreached premise; a decline with a correction. All other rules and declines are counted.
+Shown: a refusal that applies at the place; a rule that calls a method of the author; a rule with at least one value that the source already gives; a rule whose values without a plan are all places of their own; a decline with a correction. All other rules and declines are counted.
+
+A value is a place of its own if it is a member, an element, the content of a presence type, a branch or the value for the other cases, if it is a part of a declared source path, or if its target has declared parts. An intermediate value of a conversion is no place: the author did not write its type.
 
 ### D4. Declines
 
-`Answer` gets the third kind `Decline`. `match` takes three consumers. The built-in method call, text conversion and number conversion declare one where the author can act. The engine records its own decline for a shape that it cannot use, such as a mandatory property that nothing supplies. Strategies stay local: they answer only the goal they get.
+`Answer` gets the third kind `Decline`. `match` takes three consumers. The built-in method call, text conversion and number conversion declare one where the author can act. The engine has its own decline for a shape that it cannot use, such as a mandatory property that nothing supplies. Strategies stay local: they answer only the goal they get.
 
 ### D5. Locations
 
@@ -51,11 +53,11 @@ A text dump with a reference in the error was planned. A check on 2026-12-28 wit
 - **Task 1.1.** javac 25 shows a note on an element from a jar as `Note: <text>`, without a file and a line. The emitter has no such rule: the report gives no related location for an element that is not in a source, so the limit of eight counts only notes that an IDE can open. An element is in a source if its outermost class was a root element of a round (`Elements` has no portable query for this in Java 11).
 
 - **Codes.** `no-conversion`, `refused`, `no-source`, `using-misfit`, `using-null`, `ambiguous` and `ambiguous-using`, each as `[percolate:<code>]`.
-- **First line.** `[code] <method>: <headline>`, without the method if the headline names it. The headlines keep their old wording, and each advice moved to a `| fix:` line. What `@Map` names with `using`, and an unusable method, stay in the headline, because they are a part of the reason. javac indents the later lines by two spaces.
-- **Chain.** One `chain` line for each place. The reads of a source path are a part of the place that they feed, and are locations.
-- **Shown routes (D3).** A rule is also shown if each operand without a plan is a place of its own: a member, an element, the content of a presence type, a branch, or any operand below a target path or with declared parts. Without this, a nested constructor parameter is not reached. An intermediate value of a conversion is no place. The chain follows a shown route with exactly one unreached premise of this kind.
-- **Several gaps.** If one rule at the end of the chain needs several places, there is one error that names each gap in its headline. A branch selection gives one error for each branch without a plan.
-- **Refusals.** The headline is the nearest refusal that is no fallback, along the goals below the start of the chain, else a fallback at the place of the gap. If there is more than one, the first in the order of the texts is the headline, and all are routes. So a method has one error, not one for each text. A correction of a refusal is applied at the place of its own goal. If a refusal that is no fallback has a correction, the corrections of declines are not repeated as `fix` lines. A fallback says only that a conversion is missing, so it does not hide them.
+- **First line.** `[code] <method>: <headline>`, without the method if the headline names it. The headlines keep their old wording, apart from the place that a reason gets, and each advice moved to a `| fix:` line. What `@Map` names with `using`, and an unusable method, stay in the headline, because they are a part of the reason. javac indents the later lines by two spaces.
+- **Chain.** One `chain` line for each value. The reads of a source path are a part of the place that they feed, and are locations. The content of a presence type and a branch stand at the place of their parent, but have a different type, and get a line of their own. A step says how the value is built: `by` the rule, or each rule that needs the same next place, or in words for elements, map entries, the content of a presence type and branches. An internal label such as `each` or `present` is not readable.
+- **Shown routes (D3).** The rule for places of D3 comes from the implementation: without it, a nested constructor parameter is not reached. The chain follows a shown route with exactly one unreached premise of this kind, if each such route needs the same goal. Routes are sorted by strategy, label and called method, so that overloads have one order.
+- **Several gaps.** If one rule at the end of the chain needs several places, there is one error that names each gap in its headline, and the chain goes on from each place to its own gap. A branch selection gives one error for each branch without a plan. A fallback refusal at such a rule, such as the call of the method itself, says less than the names of the gaps and does not replace them: it stays the first part of the headline, and the gaps follow it. A route names the types that the source path gives, not the type at its start.
+- **Refusals.** The headline is the nearest refusal that is no fallback, along the goals below the start of the chain, else a fallback at the place of the gap. If there is more than one, the first in the order of the texts is the headline, and all are routes. A fallback in the headline has the code `no-conversion`, because it says that a conversion is missing; the code `refused` is for a reason of a strategy. The headline names the place of its refusal: if the text does not, `(at <place>)` follows it. The return value needs no such addition, because the method names it. So a method has one error, not one for each text. A correction of a refusal is applied at the place of its own goal. If a refusal that is no fallback has a correction, the corrections of declines are not repeated as `fix` lines. A fallback says only that a conversion is missing, so it does not hide them.
 - **Fix of a missing conversion.** The corrections of the declines of the gap, else `Add a method such as '<target> convert(<source> source)'`.
 - **The engine's decline (D4).** It is derived in the validate stage for the goal at the gap, not recorded in the search, so a mapper with a plan does not compute shapes for it. It declines a type whose form needs parts that nothing supplies.
 - **Declines of the built-ins.** The method call declines if no method takes the source and gives the target. The text conversion has a correction only if a form lacks the direction. The number conversion has none.
@@ -99,13 +101,15 @@ The texts that the manual includes. Each one leads to its correction without a d
 ```text
 [percolate:no-conversion] map(examples.errors.BasketMapper.Cart): no conversion from examples.errors.BasketMapper.Item to examples.errors.BasketMapper.Position for an element of the target 'items'
   | chain: the return value: examples.errors.BasketMapper.Basket from examples.errors.BasketMapper.Cart, built by new Basket(List<Position>)
-  | chain: the target 'items': java.util.List<examples.errors.BasketMapper.Position> from java.util.List<examples.errors.BasketMapper.Item>, built by each
+  | chain: the target 'items': java.util.List<examples.errors.BasketMapper.Position> from java.util.List<examples.errors.BasketMapper.Item>, built element by element
   | chain: an element of the target 'items': examples.errors.BasketMapper.Position from examples.errors.BasketMapper.Item
   | route: a method of the mapper: no method takes examples.errors.BasketMapper.Item and returns examples.errors.BasketMapper.Position
   | route: building examples.errors.BasketMapper.Position: nothing supplies 'name', 'product'
   | fix: Add a method such as 'examples.errors.BasketMapper.Position convert(examples.errors.BasketMapper.Item source)'
   | fix: Name 'name', 'product' of examples.errors.BasketMapper.Position with @Map
   | at: examples.errors.BasketMapper#map(examples.errors.BasketMapper.Cart)
+  | at: @Map on examples.errors.BasketMapper#map(examples.errors.BasketMapper.Cart)
+  | at: examples.errors.BasketMapper.Basket#items
   | at: examples.errors.BasketMapper.Cart#items()
 ```
 

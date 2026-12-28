@@ -28,16 +28,18 @@ public class SpotSubjects {
     @VisibleForTesting
     Subject of(final MapperContext ctx, final MethodPlan plan, final Spot spot) {
         final var element = plan.getMethod().getMethod();
+        // Inside of an element, the declaration is the one of the target that has the elements.
+        final var path = spot.isElement() ? spot.getTarget() : spot.getPath();
         final var declarations = Optional.ofNullable(ctx.getMethodDirectives()).stream()
                 .flatMap(List::stream)
                 .filter(directives -> directives.getMethod().getMethod().equals(element))
                 .collect(toUnmodifiableList());
         return declarations.stream()
                 .flatMap(directives -> directives.getBinds().stream())
-                .filter(bind -> bind.getTargetPath().equals(spot.getPath()))
+                .filter(bind -> bind.getTargetPath().equals(path))
                 .map(Bind::getSubject)
                 .findFirst()
-                .or(() -> filled(declarations, spot.getPath()))
+                .or(() -> filled(declarations, path))
                 .orElseGet(() -> Subjects.of(element, null, null));
     }
 

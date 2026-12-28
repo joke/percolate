@@ -153,7 +153,7 @@ class NullContradictionSpec extends Specification {
         0 * _
 
         expect:
-        messages == ["cannot coerce 'x' to int"]
+        messages == ["cannot coerce 'x' to int (at the target 'value')"]
     }
 
     // The declared types of the mapper have short names, so the expected texts stay readable.
