@@ -4,8 +4,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. Checks before the work
 
-- [ ] 1.1 Verify with a throwaway Gradle project that a file from `Filer.createResource` stays after a compilation that fails. Record the result in `design.md`. If the file is lost, stop and ask.
-- [ ] 1.2 Verify how javac shows a note on an element from a jar. Record in `design.md` if the emitter must leave it out.
+- [ ] 1.1 Verify how javac shows a note on an element from a jar. Record in `design.md` if the emitter must leave it out.
 
 ## 2. The model and its renderer
 
@@ -25,21 +24,15 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [ ] 4.1 Give `Property` and `Read` a subject in the SPI and the built-ins (design D5). Verify with unit specs.
 - [ ] 4.2 Name each location in the text and add the notes (design D6). Verify with compile tests for a source in the compilation, a class from a jar, `-nowarn` and more than eight locations.
 
-## 5. The dump
+## 5. The manual and real mappers
 
-- [ ] 5.1 Replace the DOT renderer and both dump stages with `DumpStage` and the outline renderer (design D7). Verify with unit specs and compile tests for each scenario of the delta of `graph-debug-output`.
-- [ ] 5.2 Add the name of the dump file or the option to each error of the search. Verify with compile tests with the option on and off.
-- [ ] 5.3 Remove each description of DOT output from the pages, the `README.md` and the Javadoc. Correct the Purpose of the spec `graph-debug-output` at the sync. Verify with a search for `DOT` and `.dot`.
+- [ ] 5.1 Write the page about errors with the codes, from compiled fixtures, and the migration notes. Verify against the delta of `user-manual` and with the Antora build.
+- [ ] 5.2 Compile a nested mapper with a missing conversion, one with a missing enum constant and one with a list of records. Verify that each error leads to the correction without the debug files, and copy the three errors into `design.md`.
 
-## 6. The manual and real mappers
+## 6. Full verification
 
-- [ ] 6.1 Write the page about errors with the codes, from compiled fixtures, and the migration notes. Verify against the delta of `user-manual` and with the Antora build.
-- [ ] 6.2 Compile a nested mapper with a missing conversion, one with a missing enum constant and one with a list of records. Verify that each error leads to the correction without the dump, and copy the three errors into `design.md`.
-
-## 7. Full verification
-
-- [ ] 7.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 7.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
+- [ ] 6.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [ ] 6.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 

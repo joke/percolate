@@ -4,7 +4,7 @@
 
 ### Requirement: The manual explains how to read an error
 
-The user manual SHALL explain the parts of an error of the search, list each code with its meaning and its usual correction, and describe the notes and the debug dump. Its examples SHALL come from compiled fixtures.
+The user manual SHALL explain the parts of an error of the search, list each code with its meaning and its usual correction, and describe the notes. Its examples SHALL come from compiled fixtures.
 
 #### Scenario: A code
 - **WHEN** an author searches the manual for the code of an error

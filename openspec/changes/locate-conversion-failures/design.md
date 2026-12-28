@@ -2,13 +2,13 @@
 
 ## Context
 
-See `proposal.md` - Why. The search builds a graph of goals (`GoalNode`) and rules (`RuleNode`); a goal also holds refusals. `RealisationDiagnosticsStage` follows the first unreached premise of the first rule and joins strings. `DiagnosticEmitter` is the only user of the `Messager`. `DotRenderer` draws the same graph.
+See `proposal.md` - Why. The search builds a graph of goals (`GoalNode`) and rules (`RuleNode`); a goal also holds refusals. `RealisationDiagnosticsStage` follows the first unreached premise of the first rule and joins strings. `DiagnosticEmitter` is the only user of the `Messager`. `DotRenderer` draws the same graph into the debug files.
 
 ## Goals / Non-Goals
 
-**Goals:** one model of a failure; one renderer for errors and one for the dump; no dependence on the order of rules.
+**Goals:** one model of a failure; one renderer for errors; no dependence on the order of rules.
 
-**Non-Goals:** codes for errors of declarations; a location at runtime; a format for tools.
+**Non-Goals:** codes for errors of declarations; a location at runtime; a format for tools; a change of the debug files.
 
 ## Decisions
 
@@ -34,23 +34,24 @@ Shown: a refusal that applies at the place; a rule that calls a method of the au
 
 ### D5. Locations
 
-`Property` and `Read` get a `Subject`, set by the built-in shapes and accessors from the element of the member. It stays opaque for a strategy. The processor resolves it, names the location as `qualified.Class#member`, and gives the element to the note. Task 1.2 verifies how a note for an element from a jar looks, and if the emitter must leave it out.
+`Property` and `Read` get a `Subject`, set by the built-in shapes and accessors from the element of the member. It stays opaque for a strategy. The processor resolves it, names the location as `qualified.Class#member`, and gives the element to the note. Task 1.1 verifies how a note for an element from a jar looks, and if the emitter must leave it out.
 
 ### D6. Notes
 
 `Diagnostic` gets `related`. The emitter prints a `NOTE` for each one after the error. At most eight, the nearest to the gap first.
 
-### D7. The dump
+### D7. The debug files stay
 
-One `DumpStage` replaces both dump stages, at the position of the full view. A `DumpRenderer` writes an indented outline. The marks: `*` selected, `x` without a solution. The file name has `.txt`. The option keeps its name `percolate.debug.graphs`.
+The DOT files, their two views and their stages do not change, apart from what `Refusal` needs. They do not show declines. The error names neither a file nor the debug option.
+
+A text dump with a reference in the error was planned. A check on 2026-12-28 with Gradle 9.6.1 showed that a failed incremental compilation restores the last file of the `Filer` or leaves none. The check is on the branch `blocked/locate-conversion-failures`.
 
 ## Risks / Trade-offs
 
-- [Gradle can delete generated files of a failed compilation, so the dump is lost] → Task 1.1 checks this first. If it happens, stop and ask: the error text then cannot refer to a file.
-- [The chain or the routes are too long] → Only counted routes, eight notes. Check with real mappers in task 6.
+- [The chain or the routes are too long] → Only counted routes, eight notes. Check with real mappers in task 5.
 - [Many tests compare texts] → Change them with the stage that changes the text.
 - [A third-party strategy compiles only if it does not call `match`] → Part of the major release.
 
 ## Migration Plan
 
-Breaking: the texts of errors, `Answer.match`, and the debug files. The migration page names them.
+Breaking: the texts of errors and `Answer.match`. The migration page names them.
