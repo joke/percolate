@@ -169,4 +169,21 @@ class MappingSourcesSpec extends Specification {
         false  | true
         true   | false
     }
+
+    def 'a derived mapping keeps its mark and its excluded names'() {
+        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        def target = scope()
+        def declaration = new Fill([], ['person'], [], declared, true, ['name'] as Set)
+
+        when:
+        def result = spied.mapping(target, declaration)
+
+        then:
+        1 * spied.source(target, declaration, ONLY) >> Optional.of(found('person'))
+        1 * spied._
+        0 * _
+
+        expect:
+        result.get() == new EqualNames.Mapping(found('person'), Optional.empty(), true, ['name'] as Set)
+    }
 }

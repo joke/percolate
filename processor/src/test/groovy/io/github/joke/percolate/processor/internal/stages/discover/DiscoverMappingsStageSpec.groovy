@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MapperShape
+import io.github.joke.percolate.processor.model.ReverseDeclaration
 import io.github.joke.percolate.processor.model.UnmappedLevels
 import io.github.joke.percolate.spi.LevelSink
 import io.github.joke.percolate.spi.DirectiveReader
@@ -35,7 +36,8 @@ class DiscoverMappingsStageSpec extends Specification {
 
     DirectiveReader readerA = Mock()
     DirectiveReader readerB = Mock()
-    DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB], UnmappedLevels.DEFAULTS)
+    ReverseMapping reverses = Mock()
+    DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB], UnmappedLevels.DEFAULTS, reverses)
 
     def 'readMethod runs every reader against the same sink'() {
         ExecutableElement element = Mock()
@@ -52,10 +54,29 @@ class DiscoverMappingsStageSpec extends Specification {
         0 * _
 
         expect:
-        result.fills == [new Fill([], ['p'], [], Subjects.none())]
-        result.method.is(method)
-        result.binds == [new Bind(['first'], [], Subjects.none())]
+        result.directives.fills == [new Fill([], ['p'], [], Subjects.none())]
+        result.directives.method.is(method)
+        result.directives.binds == [new Bind(['first'], [], Subjects.none())]
         ctx.diagnostics.empty
+    }
+
+    def 'readMethod keeps the reverse declarations apart from the directives'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
+        def ctx = new MapperContext(Mock(TypeElement))
+
+        when:
+        def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
+
+        then:
+        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
+            sink.reverse(Optional.of('to'), Subjects.none())
+        }
+        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
+        0 * _
+
+        expect:
+        result.reverses == [new ReverseDeclaration(Optional.of('to'), Subjects.none())]
     }
 
     def 'readMethod reports what a reader rejects, verbatim and permanent'() {
@@ -75,7 +96,7 @@ class DiscoverMappingsStageSpec extends Specification {
         0 * _
 
         expect:
-        result.binds.empty
+        result.directives.binds.empty
         ctx.diagnostics.size() == 1
         with(ctx.diagnostics[0]) {
             permanent
@@ -98,6 +119,9 @@ class DiscoverMappingsStageSpec extends Specification {
         1 * readerB.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
         1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
+        1 * reverses.apply({ it.directives.method.is(method) }, { it*.directives*.method == [method] }, ctx) >> {
+            ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives
+        }
         0 * _
 
         expect:
@@ -111,7 +135,7 @@ class DiscoverMappingsStageSpec extends Specification {
         TypeElement mapperType = Mock()
         def ctx = new MapperContext(mapperType)
         ctx.shape = new MapperShape(mapperType, [method])
-        def stage = new DiscoverMappingsStage([readerA], new UnmappedLevels(*option))
+        def stage = new DiscoverMappingsStage([readerA], new UnmappedLevels(*option), reverses)
 
         when:
         stage.run(ctx)
@@ -122,6 +146,9 @@ class DiscoverMappingsStageSpec extends Specification {
         }
         1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { read, DirectiveSink sink ->
             atMethod.each { sink.unmapped(it.key, it.value) }
+        }
+        1 * reverses.apply({ it.reverses == [] }, { it.size() == 1 }, ctx) >> {
+            ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives
         }
         0 * _
 

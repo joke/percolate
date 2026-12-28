@@ -93,6 +93,7 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * spied.isIdle(level, left, []) >> false
+        1 * spied.strict(left) >> left
         1 * spied.unknown(target, left) >> (unknown ? [wrong] : [])
         checks * spied.resolved(target, _ as MethodDirectives, binding(), level) >> { }
         1 * spied._
@@ -109,6 +110,14 @@ class SourceCheckSpec extends Specification {
         ERROR  | false  | true    | 0
     }
 
+    def 'only a path that the author wrote can be wrong'() {
+        def written = ignored('person.name')
+        def derived = new IgnoredPath(['person', 'fax'], declared, true)
+
+        expect:
+        check.strict([written, derived]) == [written]
+    }
+
     def 'a method that converts its complete source asks for nothing'() {
         def left = [ignored('person.name')]
         def error = new NameError(declared, 'no')
@@ -118,6 +127,7 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * spied.isAssembled(binding()) >> false
+        1 * spied.strict(left) >> left
         1 * spied.notAsked(left[0], 'the method has no declaration that builds its target from parts') >> error
         1 * spied._
         0 * _
@@ -140,6 +150,7 @@ class SourceCheckSpec extends Specification {
         1 * spied.isAssembled(binding()) >> true
         1 * spied.paths(binding()) >> paths.stream()
         1 * checkedObjects.of(target, [], binding()) >> objects
+        1 * spied.strict(left) >> left
         1 * spied.refusal(target, left[0], paths, objects) >> (refused ? Optional.of(error) : Optional.empty())
         reports * spied.report(target, level, objects, paths, left) >> { }
         1 * spied._

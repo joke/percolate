@@ -223,4 +223,17 @@ class EqualNamesSpec extends Specification {
         where:
         read << [true, false]
     }
+
+    def 'a derived mapping excludes #name by name, without the case of the first letter: #excluded'() {
+        def mapping = new EqualNames.Mapping(source('person'), Optional.empty(), true, ['Name'] as Set)
+
+        expect:
+        mapping.excludes(name) == excluded
+
+        where:
+        name   | excluded
+        'name' | true
+        'Name' | true
+        'age'  | false
+    }
 }

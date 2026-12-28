@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins
 
+import io.github.joke.percolate.spi.Reversal
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Goal
@@ -262,5 +263,21 @@ class MapDirectiveReaderSpec extends Specification {
             final AnnotationValue value) {
         def position = Subjects.resolve(subject, method)
         position.element.is(method) && position.mirror.is(mirror) && position.value.is(value)
+    }
+
+    def 'the reverse of "#key" is the same input'() {
+        def input = DirectiveInput.scalar(key, 'x', Subjects.none())
+
+        expect:
+        reader.reversal(input).get() == Reversal.replacedBy(input)
+
+        where:
+        key << ['format', 'zone']
+    }
+
+    def 'a default value is dropped in the reverse, and a constant states nothing'() {
+        expect:
+        reader.reversal(DirectiveInput.scalar('defaultValue', 'x', Subjects.none())).get() == Reversal.dropped()
+        !reader.reversal(DirectiveInput.scalar('constant', 'x', Subjects.none())).present
     }
 }
