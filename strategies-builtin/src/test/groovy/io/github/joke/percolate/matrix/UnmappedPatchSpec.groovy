@@ -139,6 +139,47 @@ class UnmappedPatchSpec extends Specification {
         level << ['', ERROR]
     }
 
+    def 'an ambient object below a patch has the level of the method: #declaration'() {
+        def method = '@MapAll(source = "patch", over = "current") Human map(@Ambient Current current, Patch patch);'
+        def mapper = "@Mapper public interface TheMapper { ${RENAMED}${declaration}${method} }".toString()
+        def found = errors(compile([], [mapper] + TYPES))
+
+        expect:
+        found.size() == count
+        found.every { it.contains(problem) }
+
+        where:
+        declaration                                       | count | problem
+        ''                                                | 0     | ''
+        ERROR                                             | 1     | 'nothing reads \'current.notes\' of Current'
+        ERROR + '@Ignore(source = "current.notes") '      | 0     | ''
+        '@Ignore(source = "current.firstName") '          | 1     | 'a different declaration supplies \'firstName\''
+    }
+
+    def 'a patch is checked in a method with branches for subtypes'() {
+        def types = ['public record Current(String id) {}',
+                     'public class Patch { private String name = ""; private String left = ""; ' +
+                             'public String getName() { return name; } ' +
+                             'public String getLeft() { return left; } }',
+                     'public class SpecialPatch extends Patch {}',
+                     'public class Human { public Human(String id, String name) {} }',
+                     'public class Special extends Human { public Special() { super("", ""); } }']
+        def mapper = '@Mapper public interface TheMapper { ' +
+                '@MapSubtype(source = SpecialPatch.class, target = Special.class) ' +
+                '@MapAll(source = "patch", over = "current") Human map(@Ambient Current current, Patch patch); ' +
+                'default Special special(SpecialPatch patch) { return new Special(); } }'
+
+        when:
+        def messages = errors(compile([], [mapper] + types))
+
+        then:
+        0 * _
+
+        expect:
+        messages.size() == 1
+        messages.first().contains('nothing reads \'patch.left\' of Patch')
+    }
+
     def 'the object below a patch is checked, without its replaced values'() {
         def types = ['public record Address(String city, String country, String floor) {}',
                      'public record Current(String name, Address address) {}',

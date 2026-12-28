@@ -144,6 +144,59 @@ class SameModuleLombokSpec extends Specification {
         first << ['lombok', 'percolate']
     }
 
+    def 'a value of a patch with a different name is reported if #patch, with #first first'() {
+        expect:
+        patchErrors(first, type) == [
+                'map(test.Person,test.Patch): nothing reads \'patch.surname\' of Patch. Map it with ' +
+                        '@Map(target = "...", source = "patch.surname"), or leave it out with ' +
+                        '@Ignore(source = "patch.surname")']
+
+        where:
+        [first, row] << [['lombok', 'percolate'], [
+                ['Lombok creates each accessor',
+                 '@lombok.Getter public class Patch { private String name; private String surname; }'],
+                ['the patch is a @Value', '@lombok.Value public class Patch { String name; String surname; }'],
+        ]].combinations()
+        patch = row[0]
+        type = row[1]
+    }
+
+    // The limit that the manual states: with percolate first, nothing makes it wait for the accessor.
+    def 'a value of a patch is lost if only the property with a different name is from Lombok, with #first first'() {
+        def patch = 'public class Patch { public String getName() { return "new"; } ' +
+                '@lombok.Getter private String surname; }'
+
+        expect:
+        patchErrors(first, patch).size() == errors
+
+        where:
+        first       | errors
+        'lombok'    | 1
+        'percolate' | 0
+    }
+
+    private static List<String> patchErrors(final String first, final String patch) {
+        def lombok = lombok()
+        def percolate = new PercolateProcessor()
+        def processors = first == 'lombok' ? [lombok, percolate] : [percolate, lombok]
+        Compiler.javac().withProcessors(processors).compile(
+                JavaFileObjects.forSourceLines('test.Person',
+                        'package test;',
+                        'public class Person { public String getName() { return "old"; } ' +
+                                'public String getLast() { return "l"; } }'),
+                JavaFileObjects.forSourceLines('test.Patch', 'package test;', patch),
+                JavaFileObjects.forSourceLines('test.Human',
+                        'package test;',
+                        'public class Human { public Human(String name, String last) {} }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        '    @io.github.joke.percolate.MapAll(source = "patch", over = "person")',
+                        '    Human map(Person person, Patch patch);',
+                        '}')).errors()*.getMessage(null)
+    }
+
     private static List<String> errorsOf(final List<String> targets, final String... types) {
         def maps = targets.collect { "@io.github.joke.percolate.Map(target = \"${it}\", source = \"source.${it}\")" }
         def sources = [

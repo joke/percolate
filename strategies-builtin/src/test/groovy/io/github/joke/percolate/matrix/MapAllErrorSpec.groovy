@@ -500,6 +500,20 @@ class MapAllErrorSpec extends Specification {
         !texts(errors).first().contains('which object wins')
     }
 
+    def 'an over on a method whose branches cover each value has no effect to apply to'() {
+        def types = ['public record Current(String id) {}',
+                     'public sealed interface Patch permits Change { String name(); }',
+                     'public record Change(String name) implements Patch {}',
+                     'public record Human(String id, String name) {}']
+        def method = 'Human map(@Ambient Current current, Patch patch); ' +
+                'default Human change(Change change) { return new Human("", change.name()); }'
+        def branch = '@MapSubtype(source = Change.class, target = Human.class)'
+
+        expect:
+        texts(compile(types, [branch, OVER], method)) == ['map(m.Current,m.Patch): no value reaches the declared parts ' +
+                'of the target, because the branches cover each value of the source. Remove it']
+    }
+
     def 'a missing conversion stands at the mapping of all equal names, and names source and target'() {
         def errors = compile(['public record Human(Customer address, String name) {}'],
                 [ALL, '@Deprecated'], 'Human map(Person person);')
