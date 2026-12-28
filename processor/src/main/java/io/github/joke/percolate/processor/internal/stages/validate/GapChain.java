@@ -71,6 +71,25 @@ public class GapChain {
                 .collect(toUnmodifiableList());
     }
 
+    // The value that a declared source path gives, at the end of its reads.
+    @VisibleForTesting
+    Link read(final Link link) {
+        final var goal = link.getGoal();
+        if (goal.getGoal().getPath().isEmpty()) {
+            return link;
+        }
+        return routes.leading(goal).map(rule -> read(needed(link, rule).get(0))).orElse(link);
+    }
+
+    // The chains of each part that the rule at the end of a chain needs.
+    @VisibleForTesting
+    Stream<Chain> parts(final Chain chain, final RuleNode rule) {
+        final var end = chain.end();
+        final var before = appended(chain.getLinks().subList(0, chain.getLinks().size() - 1), end.through(rule));
+        final var seen = before.stream().map(Link::getGoal).collect(toUnmodifiableList());
+        return needed(end, rule).stream().flatMap(part -> follow(before, part, chain.getStart(), new HashSet<>(seen)));
+    }
+
     @VisibleForTesting
     List<Link> appended(final List<Link> chain, final Link link) {
         return concat(chain.stream(), Stream.of(link)).collect(toUnmodifiableList());

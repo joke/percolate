@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Operand;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
+import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.Premise;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -36,7 +37,30 @@ public class GapRoutes {
         return goal.getRules().stream()
                 .filter(rule -> isShown(goal, rule))
                 .sorted(comparing((RuleNode rule) -> rule.getStrategy().getName())
-                        .thenComparing(rule -> rule.getRule().getLabel()))
+                        .thenComparing(rule -> rule.getRule().getLabel())
+                        .thenComparing(this::called))
+                .collect(toUnmodifiableList());
+    }
+
+    // The method that the rule calls, which tells two methods of one name apart.
+    @VisibleForTesting
+    String called(final RuleNode rule) {
+        return rule.getRule()
+                .getCall()
+                .map(call -> Signatures.of(call.getMethod()))
+                .orElse("");
+    }
+
+    // The shown rules that need the same one place as via, so that a step of the chain names each of them.
+    @VisibleForTesting
+    List<RuleNode> alike(final GoalNode goal, final RuleNode via) {
+        final var needed = unreached(via);
+        if (needed.size() != ONE) {
+            return List.of(via);
+        }
+        return shown(goal).stream()
+                .filter(rule -> unreached(rule).size() == ONE
+                        && unreached(rule).get(0).getGoal().equals(needed.get(0).getGoal()))
                 .collect(toUnmodifiableList());
     }
 

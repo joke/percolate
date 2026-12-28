@@ -48,6 +48,79 @@ class FailureReportSpec extends Specification {
         lines.contains('| at: test.Line#getAmount()')
     }
 
+    def 'a gap in an element names the declaration of the list and its property'() {
+        when:
+        def compilation = compile(['@Map(target = "items", source = "a.items") B map(A a);'], [
+                'class X {}',
+                'class Money {}',
+                'class A { public java.util.List<X> getItems() { return null; } }',
+                'class B { public B(java.util.List<Money> items) {} }'])
+        def lines = lines(compilation.errors().first())
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().first().lineNumber == 7
+        lines.contains('| at: @Map on test.TheMapper#map(test.A)')
+        lines.contains('| at: test.B#items')
+        lines.contains('| at: test.A#getItems()')
+    }
+
+    def 'one constructor that needs two conversions is one error that names both, behind the call of itself'() {
+        when:
+        def compilation = compile(
+                ['@Map(target = "p", source = "a.p") @Map(target = "q", source = "a.q") B map(A a);'], [
+                        'class X {}',
+                        'class Money {}',
+                        'class Cents {}',
+                        'class A { public X getP() { return null; } public X getQ() { return null; } }',
+                        'class B { public B(Money p, Cents q) {} }'])
+        def lines = lines(compilation.errors().first())
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().size() == 1
+        lines[0] == '[percolate:no-conversion] map(test.A): no conversion from test.A to test.B: ' +
+                'no conversion from test.X to test.Money for the target \'p\' (source \'a.p\'); no conversion from test.X to test.Cents for the target \'q\' (source \'a.q\')'
+        lines.contains('| chain: the target \'p\': test.Money from test.X')
+        lines.contains('| chain: the target \'q\': test.Cents from test.X')
+        lines.contains('| route: new B(Money, Cents): it needs a conversion from test.X to test.Money for the target ' +
+                '\'p\' and from test.X to test.Cents for the target \'q\', and nothing gives it')
+    }
+
+    def 'a method that only calls itself is a missing conversion'() {
+        when:
+        def compilation = compile(['Money map(String s);'], ['class Money {}'])
+
+        then:
+        0 * _
+
+        expect:
+        lines(compilation.errors().first())[0] ==
+                '[percolate:no-conversion] map(java.lang.String): no conversion from java.lang.String to test.Money'
+    }
+
+    def 'the content of a presence type and a branch are places of their own in the chain'() {
+        when:
+        def compilation = compile(['@Map(target = "price", source = "a.price") B map(A a);'], [
+                'class X {}',
+                'class Money {}',
+                'class A { public java.util.Optional<X> getPrice() { return null; } }',
+                'class B { public B(java.util.Optional<Money> price) {} }'])
+        def chain = lines(compilation.errors().first()).findAll { it.startsWith('| chain: ') }
+
+        then:
+        0 * _
+
+        expect:
+        chain.size() == 3
+        chain[1] == '| chain: the target \'price\': java.util.Optional<test.Money> from java.util.Optional<test.X>, ' +
+                'built from the value inside'
+    }
+
     def 'two methods that could be completed are both shown, whatever their order: #methods'() {
         when:
         def compilation = compile(methods + ['Money map(String s);'], ['class Money {}', 'class A {}', 'class B {}'])
@@ -112,7 +185,7 @@ class FailureReportSpec extends Specification {
         0 * _
 
         expect:
-        lines[0] == '[percolate:refused] map(java.lang.String): cannot coerce \'abc\' to int'
+        lines[0] == '[percolate:refused] map(java.lang.String): cannot coerce \'abc\' to int (at the target \'amount\')'
     }
 
     def 'a refusal with a correction puts it on a line of its own'() {

@@ -12,15 +12,20 @@ import io.github.joke.percolate.spi.Subject;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
+import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
+import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
@@ -30,19 +35,20 @@ import static java.util.stream.Stream.concat;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ChainSteps {
 
+    private static final Map<Premise.Kind, String> PHRASES =
+            Map.of(PRESENT, "from the value inside", BRANCH, "by one branch for each subtype");
+
     private final Shapes shapes;
+    private final GapRoutes routes;
 
-    // The steps of the chain, and one for each gap that is not the end of the chain.
+    // The steps of the chains to the gaps. What two chains share is one step.
     @VisibleForTesting
-    List<FailureReport.Step> of(final MapperContext ctx, final GapChain.Chain chain, final List<GapChain.Link> gaps) {
-        final var links = concat(chain.getLinks().stream(), gaps.stream().filter(gap -> !isSame(gap, chain.end())))
+    List<FailureReport.Step> of(final MapperContext ctx, final List<GapChain.Chain> chains) {
+        final var links = chains.stream()
+                .flatMap(chain -> chain.getLinks().stream())
+                .distinct()
                 .collect(toUnmodifiableList());
-        return places(links).stream().map(place -> step(ctx, chain, place)).collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    boolean isSame(final GapChain.Link link, final GapChain.Link other) {
-        return link.getGoal().equals(other.getGoal());
+        return places(links).stream().map(place -> step(ctx, links, place)).collect(toUnmodifiableList());
     }
 
     // The links of each place, in their order.
@@ -53,14 +59,25 @@ public class ChainSteps {
         return places;
     }
 
-    // A link starts a new place unless it stands where the one before it does.
+    // A link starts a new place unless it stands where the one before it does, with the same target. The content of a
+    // presence type and the branch of a selection stand at the same spot, but they are different values.
     @VisibleForTesting
     void place(final List<List<GapChain.Link>> places, final List<GapChain.Link> links, final int index) {
         final var link = links.get(index);
-        if (index == 0 || !isAt(links.get(index - 1).getSpot(), link.getSpot())) {
+        if (index == 0 || !isSamePlace(links.get(index - 1), link)) {
             places.add(new ArrayList<>());
         }
         places.get(places.size() - 1).add(link);
+    }
+
+    @VisibleForTesting
+    boolean isSamePlace(final GapChain.Link before, final GapChain.Link link) {
+        return isAt(before.getSpot(), link.getSpot()) && target(before).equals(target(link));
+    }
+
+    @VisibleForTesting
+    String target(final GapChain.Link link) {
+        return link.getGoal().getGoal().target().text();
     }
 
     @VisibleForTesting
@@ -69,20 +86,20 @@ public class ChainSteps {
     }
 
     @VisibleForTesting
-    FailureReport.Step step(final MapperContext ctx, final GapChain.Chain chain, final List<GapChain.Link> place) {
+    FailureReport.Step step(final MapperContext ctx, final List<GapChain.Link> links, final List<GapChain.Link> place) {
         final var last = place.get(place.size() - 1);
         final var goal = last.getGoal().getGoal();
         final var types = goal.target().text()
                 + goal.source().map(source -> " from " + source.text()).orElse("");
-        final var built = last.getVia().map(this::builtBy);
-        return new FailureReport.Step(last.getSpot().what(), types, built, subjects(ctx, chain, place));
+        final var built = last.getVia().map(via -> how(last.getGoal(), via));
+        return new FailureReport.Step(last.getSpot().what(), types, built, subjects(ctx, links, place));
     }
 
     // The property that the place is, then the members that are read on the way to it.
     @VisibleForTesting
-    List<Subject> subjects(final MapperContext ctx, final GapChain.Chain chain, final List<GapChain.Link> place) {
+    List<Subject> subjects(final MapperContext ctx, final List<GapChain.Link> links, final List<GapChain.Link> place) {
         final var spot = place.get(0).getSpot();
-        final var property = declaring(chain, spot).flatMap(link -> property(ctx, link, spot));
+        final var property = declaring(links, spot).flatMap(link -> property(ctx, link, spot));
         final var reads = place.stream()
                 .flatMap(link -> link.getVia().stream())
                 .map(RuleNode::getSubject)
@@ -90,13 +107,19 @@ public class ChainSteps {
         return concat(property.stream(), reads).collect(toUnmodifiableList());
     }
 
-    // The last link of the chain above the place.
+    // The last link above the place. A link inside of an element is not above a list itself.
     @VisibleForTesting
-    Optional<GapChain.Link> declaring(final GapChain.Chain chain, final Spot spot) {
-        return chain.getLinks().stream()
-                .filter(link -> !isAt(link.getSpot(), spot)
-                        && link.getSpot().getPath().size() < spot.getPath().size())
-                .reduce((first, second) -> second);
+    Optional<GapChain.Link> declaring(final List<GapChain.Link> links, final Spot spot) {
+        return links.stream().filter(link -> isAbove(link.getSpot(), spot)).reduce((first, second) -> second);
+    }
+
+    @VisibleForTesting
+    boolean isAbove(final Spot spot, final Spot below) {
+        final var path = spot.getPath();
+        final var longer = below.getPath();
+        return spot.getParts().equals(below.getParts())
+                && path.size() < longer.size()
+                && longer.subList(0, path.size()).equals(path);
     }
 
     // Where the class of the parent declares the property that the place names.
@@ -125,6 +148,33 @@ public class ChainSteps {
     @VisibleForTesting
     boolean isMember(final Premise premise, final String name) {
         return premise.getKind() == MEMBER && premise.getName().equals(name);
+    }
+
+    // How the rule builds the value of a step, in words for the premises that have no code of their own, else each
+    // route that needs the same next place.
+    @VisibleForTesting
+    String how(final GoalNode goal, final RuleNode via) {
+        return via.getRule().getPremises().stream()
+                .flatMap(premise -> words(premise).stream())
+                .findFirst()
+                .orElseGet(() -> "by "
+                        + routes.alike(goal, via).stream()
+                                .map(this::builtBy)
+                                .distinct()
+                                .collect(joining(" or ")));
+    }
+
+    @VisibleForTesting
+    Optional<String> words(final Premise premise) {
+        return premise.getKind() == EACH
+                ? Optional.of(eachWords(premise.getName()))
+                : Optional.ofNullable(PHRASES.get(premise.getKind()));
+    }
+
+    // A sequence has elements, and a map has keys and values.
+    @VisibleForTesting
+    String eachWords(final String part) {
+        return "element".equals(part) ? "element by element" : "entry by entry";
     }
 
     @VisibleForTesting

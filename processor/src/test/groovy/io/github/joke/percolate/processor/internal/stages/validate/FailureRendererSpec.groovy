@@ -48,7 +48,7 @@ class FailureRendererSpec extends Specification {
 
     def 'each later line has a label, and each correction stands one time'() {
         def failure = report()
-                .step(new FailureReport.Step('the return value', 'B from A', Optional.of('new B(int)'), []))
+                .step(new FailureReport.Step('the return value', 'B from A', Optional.of('by new B(int)'), []))
                 .step(new FailureReport.Step('the target \'x\'', 'int', Optional.empty(), []))
                 .route(new FailureReport.Route('r', 'why', Optional.of('add it'), []))
                 .hidden(2)

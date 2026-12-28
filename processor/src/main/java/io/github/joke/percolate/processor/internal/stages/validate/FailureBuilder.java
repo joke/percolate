@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
+import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.Subject;
@@ -41,19 +41,36 @@ public class FailureBuilder {
 
     @VisibleForTesting
     FailureReport build(final MapperContext ctx, final MethodPlan plan, final GapChain.Chain chain) {
+        final var gaps = gaps(chain);
         final var found = reasons.of(chain.top(), chain.end());
-        return found.isEmpty() ? missing(ctx, plan, chain) : refused(ctx, plan, chain, found);
+        return isExplained(found, gaps)
+                ? refused(ctx, plan, chain, gaps, found)
+                : missing(ctx, plan, chain, gaps, found);
     }
 
-    // No strategy says why: the headline names each conversion that is missing.
+    // A fallback says only that a conversion is missing. If the gap is in several places, their names say more.
     @VisibleForTesting
-    FailureReport missing(final MapperContext ctx, final MethodPlan plan, final GapChain.Chain chain) {
-        final var gaps = gaps(chain);
+    boolean isExplained(final Map<String, GapReasons.Reason> found, final List<GapChain.Chain> gaps) {
+        return !found.isEmpty()
+                && (gaps.size() == ONE
+                        || found.values().stream()
+                                .anyMatch(each -> !each.getRefusal().isFallback()));
+    }
+
+    // No strategy says why: the headline names each conversion that is missing, after the fallback if there is one.
+    @VisibleForTesting
+    FailureReport missing(
+            final MapperContext ctx,
+            final MethodPlan plan,
+            final GapChain.Chain chain,
+            final List<GapChain.Chain> below,
+            final Map<String, GapReasons.Reason> fallbacks) {
+        final var gaps = below.stream().map(GapChain.Chain::end).distinct().collect(toUnmodifiableList());
         final var first = gaps.get(0);
-        final var headline =
-                gaps.stream().map(gap -> text(ctx, plan, chain, gap)).collect(joining("; "));
+        final var headline = introduced(fallbacks)
+                + gaps.stream().map(gap -> text(ctx, plan, chain, gap)).collect(joining("; "));
         final var using = first.getGoal().getGoal().using().isPresent();
-        final var report = common(ctx, plan, chain, gaps, subjects.of(ctx, plan, first.getSpot()))
+        final var report = common(ctx, plan, chain, below, subjects.of(ctx, plan, first.getSpot()))
                 .code(using ? USING_MISFIT : NO_CONVERSION)
                 .headline(headline);
         gaps.stream()
@@ -61,6 +78,15 @@ public class FailureBuilder {
                 .flatMap(gap -> corrections(chain, gap))
                 .forEach(report::correction);
         return report.build();
+    }
+
+    // The nearest reason stays in the headline, in front of the gaps that say where it comes from.
+    @VisibleForTesting
+    String introduced(final Map<String, GapReasons.Reason> fallbacks) {
+        return fallbacks.keySet().stream()
+                .findFirst()
+                .map(reason -> reason + ": ")
+                .orElse("");
     }
 
     @VisibleForTesting
@@ -93,14 +119,17 @@ public class FailureBuilder {
             final MapperContext ctx,
             final MethodPlan plan,
             final GapChain.Chain chain,
+            final List<GapChain.Chain> below,
             final Map<String, GapReasons.Reason> found) {
         final var miss = chain.end();
         final var first = found.entrySet().iterator().next();
         final var refusal = first.getValue().getRefusal();
         final var named = words.named(ctx, chain.top(), miss.getSpot());
-        final var report = common(ctx, plan, chain, List.of(miss), position(ctx, plan, miss, refusal))
-                .code(REFUSED)
-                .headline(naming(text(ctx, miss, first.getKey(), refusal), named));
+        final var text = placed(
+                text(ctx, miss, first.getKey(), refusal), first.getValue().getSpot());
+        final var report = common(ctx, plan, chain, below, position(ctx, plan, miss, refusal))
+                .code(refusal.isFallback() ? NO_CONVERSION : REFUSED)
+                .headline(naming(text, named));
         listed(found).forEach((reason, each) -> report.route(route(reason, each.getRefusal())));
         final var own = corrections(found);
         own.forEach(report::correction);
@@ -138,6 +167,17 @@ public class FailureBuilder {
         return new FailureReport.Route("refused", reason, Optional.empty(), subject.collect(toUnmodifiableList()));
     }
 
+    // The first line names the place of the gap. The method names the place of its return value.
+    @VisibleForTesting
+    String placed(final String text, final Spot spot) {
+        return isReturnValue(spot) || text.contains(spot.what()) ? text : text + " (at " + spot.what() + ")";
+    }
+
+    @VisibleForTesting
+    boolean isReturnValue(final Spot spot) {
+        return spot.getPath().isEmpty() && !spot.isElement();
+    }
+
     // A reason that says what using does is complete.
     @VisibleForTesting
     String naming(final String text, final String named) {
@@ -150,7 +190,7 @@ public class FailureBuilder {
             final MapperContext ctx,
             final MethodPlan plan,
             final GapChain.Chain chain,
-            final List<GapChain.Link> gaps,
+            final List<GapChain.Chain> gaps,
             final Subject position) {
         final var end = chain.end().getGoal();
         final var method = Subjects.of(plan.getMethod().getMethod(), null, null);
@@ -159,28 +199,33 @@ public class FailureBuilder {
                 .position(position)
                 .declaration(method)
                 .declaration(position)
-                .steps(steps.of(ctx, chain, gaps))
+                .steps(steps.of(ctx, gaps))
                 .routes(shown(ctx, chain.end()))
                 .hidden(routes.hidden(end));
     }
 
-    // The gaps of the chain: its end, or, if one rule alone needs several places there, each of them.
+    // The chains to the gaps: the chain itself, or, if one rule alone needs several places at its end, a chain to each.
     @VisibleForTesting
-    List<GapChain.Link> gaps(final GapChain.Chain chain) {
+    List<GapChain.Chain> gaps(final GapChain.Chain chain) {
         final var end = chain.end();
         return Optional.of(routes.shown(end.getGoal()))
                 .filter(shown -> shown.size() == ONE)
                 .map(shown -> shown.get(0))
-                .filter(rule -> needsParts(end.getGoal(), rule))
-                .map(rule -> chains.needed(end, rule))
-                .orElseGet(() -> List.of(end));
+                .filter(rule -> needsParts(chain, rule))
+                .map(rule -> chains.parts(chain, rule)
+                        .flatMap(part -> gaps(part).stream())
+                        .collect(toUnmodifiableList()))
+                .orElseGet(() -> List.of(chain));
     }
 
-    // Whether the rule needs several places, and no one of them alone.
+    // Whether the rule needs several places, no one of them alone, and no one of them is on the way to it.
     @VisibleForTesting
-    boolean needsParts(final GoalNode goal, final RuleNode rule) {
+    boolean needsParts(final GapChain.Chain chain, final RuleNode rule) {
+        final var goal = chain.end().getGoal();
         final var needed = routes.unreached(rule);
-        return needed.size() > ONE && needed.stream().allMatch(operand -> routes.isPlace(goal, operand));
+        return needed.size() > ONE
+                && needed.stream().allMatch(operand -> routes.isPlace(goal, operand))
+                && chain.getLinks().stream().noneMatch(link -> rule.needs().anyMatch(link.getGoal()::equals));
     }
 
     // The rules that the author can act on, then the declines with a correction.
@@ -199,6 +244,7 @@ public class FailureBuilder {
         final var call = rule.getRule().getCall();
         final var subject = call.map(found -> Subjects.of(found.getMethod().getMethod(), null, null));
         final var needs = chains.needed(end, rule).stream()
+                .map(chains::read)
                 .map(needed ->
                         words.types(needed).trim() + " for " + needed.getSpot().what())
                 .collect(joining(" and "));

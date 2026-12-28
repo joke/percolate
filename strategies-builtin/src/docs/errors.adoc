@@ -19,7 +19,8 @@ include::example$errors/OrderMapper.java[tag=mapper]
 ----
 
 The *first line* is complete on its own. It starts with a code in brackets, and it names the method, what is wrong
-and the place of the gap. Each later line starts with `| ` and a label, so that the text stays readable if an IDE
+and the place of the gap. If the method itself is the place, its name says it, else a reason that does not name the place
+ends with `(at the target 'name')`. Each later line starts with `| ` and a label, so that the text stays readable if an IDE
 joins the lines.
 
 [cols="1,4"]
@@ -28,7 +29,8 @@ joins the lines.
 
 | `chain`
 | one place of the way from the return value of the method to the gap, with its type and how it is built. The chain
-ends where no single way leads further.
+ends where no single way leads further. If one way needs several places at once, the chain goes to each of them, and
+the first line names each gap.
 
 | `route`
 | one way that percolate tried at the gap, and why it stopped. Ways that you cannot influence are only counted.
@@ -49,7 +51,7 @@ The code of a kind of error never changes, so you can search for it.
 | Code | Meaning | Usual correction
 
 | `[percolate:no-conversion]`
-| nothing converts a source to the type of its target
+| nothing converts a source to the type of its target, also if the only method with these types is the method itself
 | add a method with the signature of the `fix` line, or name one with `@Map(using = ...)`
 
 | `[percolate:refused]`

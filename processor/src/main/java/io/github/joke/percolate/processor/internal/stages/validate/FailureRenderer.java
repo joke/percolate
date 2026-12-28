@@ -57,7 +57,7 @@ public class FailureRenderer {
     @VisibleForTesting
     String step(final FailureReport.Step step) {
         return "| chain: " + step.getPlace() + ": " + step.getTypes()
-                + step.getBuiltBy().map(built -> ", built by " + built).orElse("");
+                + step.getBuiltBy().map(built -> ", built " + built).orElse("");
     }
 
     @VisibleForTesting

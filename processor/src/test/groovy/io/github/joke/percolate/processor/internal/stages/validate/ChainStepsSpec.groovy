@@ -29,14 +29,14 @@ class ChainStepsSpec extends Specification {
     Shapes shapes = Mock()
 
     @Subject
-    ChainSteps steps = new ChainSteps(shapes)
+    ChainSteps steps = new ChainSteps(shapes, new GapRoutes())
 
     Spot root = Spot.root('map()')
     Spot x = root.member('x')
 
     def 'the links of one place are one step, with its types and the way it is built'() {
         def goal = node(target: type('T'))
-        def middle = node(number: 1, target: type('M'))
+        def middle = node(number: 1, target: type('G'))
         def gap = node(number: 2, source: type('S'), target: type('G'))
         def build = land(goal, rule('build', 1, Premise.member('x', type('M'))), [middle])
         def read = land(middle, rule('convert', 1, Premise.from(type('G'))), [gap])
@@ -47,7 +47,7 @@ class ChainStepsSpec extends Specification {
         ], 0)
 
         when:
-        def found = steps.of(context, chain, [chain.end()])
+        def found = steps.of(context, [chain])
 
         then:
         1 * context.resolveCtx >> null
@@ -56,16 +56,16 @@ class ChainStepsSpec extends Specification {
         expect:
         found*.place == ['the return value', "the target 'x'"]
         found*.types == ['T', 'G from S']
-        found*.builtBy == [Optional.of('build'), Optional.empty()]
+        found*.builtBy == [Optional.of('by build'), Optional.empty()]
         found*.subjects == [[], []]
     }
 
-    def 'a gap that is not the end of the chain is a step of its own'() {
+    def 'each gap of several chains is a step of its own'() {
         def first = new GapChain.Link(node(number: 1), x, Optional.empty())
         def second = new GapChain.Link(node(number: 2, target: type('B')), root.member('y'), Optional.empty())
 
         expect:
-        steps.of(context, new GapChain.Chain([first], 0), [first, second])*.place == ["the target 'x'", "the target 'y'"]
+        steps.of(context, [new GapChain.Chain([first], 0), new GapChain.Chain([second], 0)])*.place == ["the target 'x'", "the target 'y'"]
     }
 
     def 'the property of a place is declared where the class of its parent says'() {
@@ -101,5 +101,65 @@ class ChainStepsSpec extends Specification {
         expect:
         steps.builtBy(land(goal, rule('each'))) == 'each'
         steps.builtBy(land(goal, rule('call').calling(call(method('conv', null))))) == 'conv()'
+    }
+
+    def 'two values at one spot are two steps: the content of a presence type and a branch'() {
+        def optional = new GapChain.Link(node(target: type('Optional')), x, Optional.empty())
+        def content = new GapChain.Link(node(number: 1, target: type('M')), x, Optional.empty())
+
+        expect:
+        steps.of(context, [new GapChain.Chain([optional, content], 0)])*.types == ['Optional', 'M']
+    }
+
+    def 'what two chains share is one step'() {
+        def top = new GapChain.Link(node(), root, Optional.empty())
+        def first = new GapChain.Link(node(number: 1), x, Optional.empty())
+        def second = new GapChain.Link(node(number: 2, target: type('B')), root.member('y'), Optional.empty())
+
+        expect:
+        steps.of(context, [new GapChain.Chain([top, first], 0), new GapChain.Chain([top, second], 0)])*.place ==
+                ['the return value', "the target 'x'", "the target 'y'"]
+    }
+
+    def 'the parent of a place is the last link on the path above it, not one of a different branch of the path'() {
+        def top = new GapChain.Link(node(), root, Optional.empty())
+        def other = new GapChain.Link(node(number: 1), root.member('y'), Optional.empty())
+
+        expect:
+        steps.declaring([top, other], x.member('z')) == Optional.of(top)
+        steps.declaring([top, other], root.member('y').member('z')) == Optional.of(other)
+        steps.declaring([top], root).empty
+    }
+
+    def 'a link inside of an element is not above the list, and is above a member of the element'() {
+        def top = new GapChain.Link(node(), root, Optional.empty())
+        def element = new GapChain.Link(node(number: 1), x.part('element'), Optional.empty())
+
+        expect:
+        steps.declaring([top, element], x) == Optional.of(top)
+        steps.declaring([top, element], x.part('element').member('y')) == Optional.of(element)
+    }
+
+    def 'a premise without code of its own says in words how the value is built: #expected'() {
+        expect:
+        steps.words(premise) == expected
+
+        where:
+        premise                               | expected
+        Premise.each('element', type('A'), type('B'))| Optional.of('element by element')
+        Premise.each('key', type('A'), type('B'))| Optional.of('entry by entry')
+        Premise.present(type('A'), type('B'))          | Optional.of('from the value inside')
+        Premise.branch(type('A'), type('B'))  | Optional.of('by one branch for each subtype')
+        Premise.member('x', type('A'))        | Optional.empty()
+    }
+
+    def 'a step names each route that needs the same next place'() {
+        def goal = node()
+        def needed = node(number: 1)
+        def build = land(goal, rule('a build', 1, Premise.member('x', type('A'))), [needed])
+        land(goal, rule('b build', 1, Premise.member('x', type('A'))), [needed])
+
+        expect:
+        steps.how(goal, build) == 'by a build or b build'
     }
 }

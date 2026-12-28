@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.spi.Refusal;
 import jakarta.inject.Inject;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -55,7 +56,10 @@ public class GapReasons {
     @VisibleForTesting
     Optional<Map<String, Reason>> nearest(
             final Stream<Stream<Map.Entry<GoalNode, Spot>>> levels, final Predicate<Refusal> selected) {
-        return levels.map(level -> texts(level.collect(toMap(Map.Entry::getKey, Map.Entry::getValue)), selected))
+        return levels.map(level -> texts(
+                        level.collect(toMap(
+                                Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, LinkedHashMap::new)),
+                        selected))
                 .filter(texts -> !texts.isEmpty())
                 .findFirst();
     }

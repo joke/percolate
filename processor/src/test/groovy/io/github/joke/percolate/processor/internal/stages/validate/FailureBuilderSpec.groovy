@@ -36,7 +36,7 @@ class FailureBuilderSpec extends Specification {
     UnreachedGoals unreached = new UnreachedGoals(walk)
 
     FailureBuilder builder = new FailureBuilder(
-            chains, routes, new GapReasons(unreached), new GapText(unreached), new ChainSteps(shapes), subjects,
+            chains, routes, new GapReasons(unreached), new GapText(unreached), new ChainSteps(shapes, routes), subjects,
             new UnusableShape(shapes))
 
     def mapping = method('map', type('T').type, param('a', type('A').type))
@@ -76,11 +76,11 @@ class FailureBuilderSpec extends Specification {
         def subject = plan(mapping, root)
         def chain = chainOf(root)
         FailureBuilder spied = new FailureBuilder(
-                chains, routes, new GapReasons(unreached), words, new ChainSteps(shapes), subjects,
+                chains, routes, new GapReasons(unreached), words, new ChainSteps(shapes, routes), subjects,
                 new UnusableShape(shapes))
 
         when:
-        def report = spied.missing(context, subject, chain)
+        def report = spied.missing(context, subject, chain, [chain], [:])
 
         then:
         1 * words.misfit(context, subject, chain.end(), 'conv') >> 'it does not fit'
@@ -144,7 +144,7 @@ class FailureBuilderSpec extends Specification {
         def subject = plan(mapping, root)
         def chain = chainOf(root)
         FailureBuilder spied = new FailureBuilder(
-                chains, routes, new GapReasons(unreached), words, new ChainSteps(shapes), subjects,
+                chains, routes, new GapReasons(unreached), words, new ChainSteps(shapes, routes), subjects,
                 new UnusableShape(shapes))
 
         when:
@@ -215,7 +215,7 @@ class FailureBuilderSpec extends Specification {
         def chain = chainOf(root)
 
         expect:
-        builder.gaps(chain)*.goal == [first, second]
+        builder.gaps(chain)*.end()*.goal == [first, second]
     }
 
     def 'the correction of a gap is what the strategies propose, or else a method'() {
@@ -229,5 +229,51 @@ class FailureBuilderSpec extends Specification {
         expect:
         builder.corrections(chain, gap).toList() == ['propose']
         builder.corrections(end, gap).toList() == []
+    }
+
+    def 'the first line names the place of the gap, unless the reason does: #expected'() {
+        expect:
+        builder.placed(text, place) == expected
+
+        where:
+        text                 | place                                                  | expected
+        'no'                 | Spot.root('map()')                                     | 'no'
+        'no'                 | Spot.root('map()').member('x')                         | "no (at the target 'x')"
+        'no'                 | Spot.root('map()').part('element')                     | 'no (at an element of the return value)'
+        "no for the target 'x'" | Spot.root('map()').member('x')                      | "no for the target 'x'"
+    }
+
+    def 'fallbacks alone do not explain a gap in several places'() {
+        def one = new GapChain.Chain([], 0)
+        def fallback = ['a': new GapReasons.Reason(Refusal.of(Subjects.none(), 'a').asFallback(true), Spot.root('m'))]
+        def reason = ['a': new GapReasons.Reason(Refusal.of(Subjects.none(), 'a'), Spot.root('m'))]
+
+        expect:
+        !builder.isExplained([:], [one])
+        builder.isExplained(fallback, [one])
+        !builder.isExplained(fallback, [one, one])
+        builder.isExplained(reason, [one, one])
+    }
+
+    def 'a fallback stands in front of the gaps'() {
+        def fallback = new GapReasons.Reason(Refusal.of(Subjects.none(), 'no conversion'), Spot.root('m'))
+
+        expect:
+        builder.introduced([:]) == ''
+        builder.introduced(['no conversion': fallback]) == 'no conversion: '
+    }
+
+    def 'a part that is on the way to the rule is no gap of its own'() {
+        def root = node()
+        def part = node(number: 1)
+        def cycle = land(root, rule('build', 1, Premise.member('x', type('B')), Premise.member('y', type('C'))),
+                [root, part])
+        def open = land(root, rule('other', 1, Premise.member('x', type('B')), Premise.member('y', type('C'))),
+                [node(number: 2), part])
+        def chain = new GapChain.Chain([new GapChain.Link(root, Spot.root('m'), Optional.empty())], 0)
+
+        expect:
+        !builder.needsParts(chain, cycle)
+        builder.needsParts(chain, open)
     }
 }
