@@ -1,0 +1,271 @@
+= Merging a change into an object
+:navtitle: Merging a change into an object
+
+A common task is to take an immutable object, to replace some of its values with those of a patch, and to return a new
+object. A user interface usually sends each field of a form, so the patch is complete for its part, but the object also
+has values such as an `id` or a `status`. `@MapAll` with `over` declares this:
+
+[source,java]
+----
+@MapAll(source = "patch", over = "current")
+Customer apply(Customer current, CustomerPatch patch);
+----
+
+`patch` is laid over `current`: each open property of the target comes from `patch` if `patch` has the name, else from
+`current`. The names decide when percolate compiles the mapper, and no value decides at runtime. A `null` in the patch
+is a value: the target gets `null`, and not the current value.
+
+== Which declaration
+
+[cols="3,4"]
+|===
+| The patch | Declaration
+
+| has properties with the names of the target
+| `@MapAll(source = "patch", over = "current")`, see <<_equal_names>>
+
+| has a property with a different name
+| an additional `@Map`, see <<_one_different_name>>
+
+| is a complete nested object, such as the address of a customer
+| `@MapAll(source = "current")` and `@MapAll(target = "address", source = "patch")`, see <<_a_complete_nested_object>>
+
+| is a part of a nested object
+| `over = "current.address"` for the nested target, see <<_a_nested_object_with_more_properties>>
+
+| has a property that belongs in a nested object
+| a `@MapAll` for the other parts of the nested object, and a `@Map` for this one, see
+<<_a_property_that_belongs_in_a_nested_object>>
+
+| has a property that must not replace the current one
+| a `@Map` from the current object and an `@Ignore` for the patch, see <<_a_property_that_must_not_win>>
+|===
+
+[#_equal_names]
+== Equal names
+
+[source,java]
+----
+include::example$merging/CustomerMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/CustomerMapper.java[tag=model]
+----
+
+percolate generates:
+
+[source,java]
+----
+include::example$merging/CustomerMapperImpl.java[tag=apply,indent=0]
+----
+
+`firstName` and `lastName` come from the patch. The patch does not have `id` and `version`, so they come from the
+current object. The same code results from one xref:map-annotation.adoc[`@Map`] for each property. The values are
+converted as with a `@Map`.
+
+=== A value that the target does not accept
+
+If a property is `@Nullable` in the patch only, the mapper does not compile:
+
+[source,text]
+----
+the source of the target 'lastName' in apply(m.Customer,m.CustomerPatch) can be null, but the target is not @Nullable.
+Make the target @Nullable, declare a defaultValue in @Map, or add a method such as
+'java.lang.String convert(@Nullable java.lang.String source)'
+----
+
+Make the property of the object `@Nullable`, if `null` is a correct value of it. Else declare the property with a
+`@Map`, for example with a `defaultValue`, or add the method that the message names.
+
+[#_one_different_name]
+== One different name
+
+The patch has `surname` for the `lastName` of the customer. Without a further declaration, the value of the patch would
+be lost, so the mapper does not compile:
+
+[source,text]
+----
+nothing reads 'patch.surname' of RenamePatch. Map it with @Map(target = "...", source = "patch.surname"), or leave it
+out with @Ignore(source = "patch.surname")
+----
+
+A `@Map` wins over both objects:
+
+[source,java]
+----
+include::example$merging/RenameMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/RenameMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/RenameMapperImpl.java[tag=apply,indent=0]
+----
+
+This check applies to the object at the `source` of a `@MapAll` with `over`, at each
+xref:unmapped-properties.adoc[level]. `@Ignore(source = "patch.surname")` leaves a property out on purpose.
+
+[#_a_complete_nested_object]
+== A complete nested object
+
+If the patch has each property of a nested object, no `over` is necessary. Each `@MapAll` fills one level:
+
+[source,java]
+----
+include::example$merging/AddressMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/AddressMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/AddressMapperImpl.java[tag=apply,indent=0]
+----
+
+[#_a_nested_object_with_more_properties]
+== A nested object with more properties
+
+Here the office also has a `country`, which the patch does not have. An `over` for the nested target keeps it:
+
+[source,java]
+----
+include::example$merging/OfficeMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/OfficeMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/OfficeMapperImpl.java[tag=apply,indent=0]
+----
+
+[#_a_property_that_belongs_in_a_nested_object]
+== A property that belongs in a nested object
+
+The patch has `city`, which is a part of the address of the customer. The `@MapAll` for `address` takes the current
+address, and the `@Map` for `address.city` wins for the city. `Contact` and `Address` are the classes of
+<<_a_complete_nested_object>>.
+
+[source,java]
+----
+include::example$merging/CityMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/CityMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/CityMapperImpl.java[tag=apply,indent=0]
+----
+
+[#_a_property_that_must_not_win]
+== A property that must not win
+
+A patch can have an `id` or a `version` that must not replace the current one. Declare the current value with a `@Map`,
+and leave out the property of the patch with an `@Ignore`:
+
+[source,java]
+----
+include::example$merging/DocumentMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/DocumentMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/DocumentMapperImpl.java[tag=apply,indent=0]
+----
+
+`@Ignore(target = "version")` does not keep the current version. It declares that nothing sets the property, so the
+default of the class stays.
+
+If the current object then supplies nothing that the patch does not supply, the `over` has no effect, which is an error.
+Remove it, and declare the source as `patch`.
+
+== When a class gets a new property
+
+For `@MapAll(source = "patch", over = "current") Customer apply(Customer current, CustomerPatch patch)`:
+
+[cols="2,3,3"]
+|===
+| The new property is in | The mapper compiles | Value of the new property
+
+| the patch only
+| no, the error names `patch.x`
+| none
+
+| the customer only
+| yes
+| the current value
+
+| the patch and the customer
+| yes
+| the value of the patch, without a new declaration
+|===
+
+== Limits
+
+* A `List`, a `Set` or a `Map` of the patch replaces the complete collection. Percolate does not merge by element or by
+  key. The rules of xref:collections.adoc[Collections] for copies and `@Unmodifiable` apply.
+* If a part of the patch, such as `patch.address`, is `null`, each value from it is `null`. The patch must be complete
+  for its part.
+* Only the object at the `source` of a `@MapAll` with `over` is checked for lost values. In
+  <<_a_complete_nested_object>>, the patch is checked only with the
+  xref:unmapped-properties.adoc[level] of the source.
+* The result is always a new object. Percolate does not update the current object.
+* One `@MapAll` lays one object over one other object. More layers are not possible.
+
+=== Delta updates
+
+Percolate has no delta updates, in which an absent value means "not changed". If the target can be `null`, percolate
+cannot know if an absent value removes the value or was not sent. For one property, write a method, and name it with
+xref:conversion-methods.adoc#_using[`using`]. The method gets the current object as an
+xref:ambient-parameters.adoc[`@Ambient` parameter]:
+
+[source,java]
+----
+include::example$merging/ProfileMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$merging/ProfileMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$merging/ProfileMapperImpl.java[tag=apply,indent=0]
+----
+
+=== Lombok
+
+Percolate reads each class as it is when percolate runs. If Lombok creates the accessors of the patch, put Lombok before
+percolate on the processor path. In the other order, an accessor can be missing when percolate reads the class:
+
+* For a property with a name that `current` also has, percolate does not take the current value without a message. It
+  waits for the accessor, and if none appears, it reports that it cannot read the member.
+* For a property with a different name, percolate does not see the property and does not ask for it. The value of the
+  patch is then lost without a message.
+
+== Where to next
+
+* xref:map-all-annotation.adoc[The `@MapAll` annotation]
+* xref:unmapped-properties.adoc[Unmapped properties]

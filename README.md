@@ -19,6 +19,8 @@ manual.
   (`"address.city"`) on either side.
 - **Equal names** — `@MapAll` maps all properties with the same name in one declaration. A property without a supply
   stays a compile error, and two sources for one property are an error.
+- **Merging a change** — `@MapAll(source = "patch", over = "current")` creates a new object from a current object and a
+  patch. No value of the patch is lost without a compile error.
 - **Unmapped properties** — a property of the target without a supply is an error, and percolate can also report a
   property of the source that nothing reads. Each side has a level: error, warning or ignore.
 - **Constants** — supply a fixed literal for a target with `constant()`, independent of any source.
