@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly
 
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
@@ -15,6 +16,7 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.Weights
+import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import java.util.stream.Stream
 
@@ -116,6 +118,7 @@ class BuilderAssemblySpec extends Specification {
         expect:
         property.demanded == demanded
         property.types() == [target, number]
+        Subjects.resolve(property.subject, Mock(Element)).element.is(setters[0].element)
 
         where:
         extras   | demanded

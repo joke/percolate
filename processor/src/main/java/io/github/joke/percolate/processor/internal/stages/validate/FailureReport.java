@@ -40,6 +40,9 @@ public class FailureReport {
     @Singular
     List<String> corrections;
 
+    // The corrections of the report replace those of its routes.
+    boolean replacing;
+
     // One place of the chain.
     @Value
     public static class Step {

@@ -46,4 +46,20 @@ class PropertySpec extends Specification {
         property.as(second).hashCode() == Property.optional('age', second).hashCode()
         !property.as(second).mandatory
     }
+
+    def 'a property keeps its declaration with other types'() {
+        def type = TypeUse.nonNull(Mock(TypeMirror))
+        Subject declared = Mock()
+
+        when:
+        def property = Property.required('id', type).at(declared)
+
+        then:
+        0 * _
+
+        expect:
+        Property.required('id', type).subject == Subjects.none()
+        [property.subject, property.overloaded([type]).subject, property.as(type).subject] == [declared] * 3
+        property == Property.required('id', type)
+    }
 }

@@ -8,10 +8,11 @@ import spock.lang.Tag
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+
+import static io.github.joke.percolate.processor.test.FakeElements.name
 
 /**
  * The words for a location.
@@ -24,36 +25,41 @@ class LocationNamesSpec extends Specification {
     @Subject
     LocationNames names = new LocationNames(sources)
 
-    Name name(final String value) {
-        Stub(Name) { toString() >> value }
-    }
-
     TypeElement type(final String simple, final String qualified, final Element enclosing = null) {
-        Stub(TypeElement) {
-            getSimpleName() >> name(simple)
-            getQualifiedName() >> name(qualified)
-            getEnclosingElement() >> enclosing
-        }
+        TypeElement element = Stub()
+        element.simpleName >> name(simple)
+        element.qualifiedName >> name(qualified)
+        element.enclosingElement >> enclosing
+        element
     }
 
     ExecutableElement method(final Element enclosing, final String simple, final String... parameterTypes) {
-        def parameters = parameterTypes.collect { text ->
-            TypeMirror mirror = Stub { toString() >> text }
-            Stub(VariableElement) { asType() >> mirror }
-        }
-        Stub(ExecutableElement) {
-            getSimpleName() >> name(simple)
-            getEnclosingElement() >> enclosing
-            getParameters() >> parameters
-        }
+        def parameters = parameterTypes.collect { text -> parameter(text) }
+        ExecutableElement element = Stub()
+        element.simpleName >> name(simple)
+        element.enclosingElement >> enclosing
+        element.parameters >> parameters
+        element
+    }
+
+    VariableElement field(final Element enclosing, final String simple) {
+        VariableElement element = Stub()
+        element.simpleName >> name(simple)
+        element.enclosingElement >> enclosing
+        element
+    }
+
+    VariableElement parameter(final String text) {
+        TypeMirror mirror = Stub()
+        mirror.toString() >> text
+        VariableElement element = Stub()
+        element.asType() >> mirror
+        element
     }
 
     def 'a class is named by its qualified name, and a member by its class and its name'() {
         def owner = type('M', 'a.M')
-        VariableElement field = Stub {
-            getSimpleName() >> name('total')
-            getEnclosingElement() >> owner
-        }
+        def field = field(owner, 'total')
 
         expect:
         names.name(owner) == 'a.M'

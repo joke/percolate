@@ -26,6 +26,7 @@
 ** xref:ambient-parameters.adoc[@Ambient parameters]
 ** xref:used-mappers.adoc[Used mappers]
 * xref:dependency-injection.adoc[Dependency injection]
+* xref:errors.adoc[Errors]
 * xref:compile-time-switches.adoc[Compile-time switches]
 * xref:extending.adoc[Extending (SPI)]
 * xref:migration.adoc[Migration]

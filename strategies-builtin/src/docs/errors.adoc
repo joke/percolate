@@ -1,0 +1,118 @@
+= Reading an error
+:navtitle: Errors
+
+If percolate cannot write a method, the compilation fails with an error for that method. The error says what is
+missing, how the method leads to the gap, and what you can do.
+
+== The parts of an error
+
+[source,text]
+----
+include::example$errors/OrderMapper.txt[]
+----
+
+This error belongs to this mapper:
+
+[source,java]
+----
+include::example$errors/OrderMapper.java[tag=mapper]
+----
+
+The *first line* is complete on its own. It starts with a code in brackets, and it names the method, what is wrong
+and the place of the gap. Each later line starts with `| ` and a label, so that the text stays readable if an IDE
+joins the lines.
+
+[cols="1,4"]
+|===
+| Label | Meaning
+
+| `chain`
+| one place of the way from the return value of the method to the gap, with its type and how it is built. The chain
+ends where no single way leads further.
+
+| `route`
+| one way that percolate tried at the gap, and why it stopped. Ways that you cannot influence are only counted.
+
+| `fix`
+| what you can change. It often contains the signature of the method to add.
+
+| `at`
+| a location that the error uses, as `qualified.Class#member`.
+|===
+
+== The codes
+
+The code of a kind of error never changes, so you can search for it.
+
+[cols="2,3,3"]
+|===
+| Code | Meaning | Usual correction
+
+| `[percolate:no-conversion]`
+| nothing converts a source to the type of its target
+| add a method with the signature of the `fix` line, or name one with `@Map(using = ...)`
+
+| `[percolate:refused]`
+| percolate knows why it does not map: an enum constant without a target, a source that can be `null`, a constant that
+is no value of its target, or a similar reason
+| follow the `fix` line, such as `@MapEnum`, `defaultValue` or `@Nullable`
+
+| `[percolate:no-source]`
+| the return value has no source
+| name a parameter with `@Map(source = ...)`
+
+| `[percolate:using-misfit]`
+| no method with the name of `using` takes the source and gives the target
+| name a different method, or change its parameter or return type
+
+| `[percolate:using-null]`
+| the method of `using` can return `null` where the target does not accept it
+| name a method whose result is not `@Nullable`, or make the target `@Nullable`
+
+| `[percolate:ambiguous]`
+| two ways have the same cost
+| remove one of the methods, or name one with `using`
+
+| `[percolate:ambiguous-using]`
+| `using` names more than one method that takes the source
+| give the methods different names
+|===
+
+== Examples
+
+An enum constant without a target:
+
+[source,java]
+----
+include::example$errors/StatusMapper.java[tag=mapper]
+----
+
+[source,text]
+----
+include::example$errors/StatusMapper.txt[]
+----
+
+The elements of a list of records:
+
+[source,java]
+----
+include::example$errors/BasketMapper.java[tag=mapper]
+----
+
+[source,text]
+----
+include::example$errors/BasketMapper.txt[]
+----
+
+== Notes
+
+For each location of the chain and of the routes that is in a source of your compilation, percolate also writes a
+compiler note, so that an IDE can jump there. An error has at most eight notes, the nearest to the gap first. Its
+`at` lines name all locations.
+
+Two cases give no note with a location:
+
+* a class from a jar or from the JDK has no source file. Its `at` line still names the class and the member.
+* the compiler option `-nowarn` removes all notes.
+
+The text of the error is complete without them.

@@ -11,8 +11,6 @@ import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
-
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.param
 import static io.github.joke.percolate.processor.test.Graphs.binding
@@ -52,12 +50,13 @@ class FailureBuilderSpec extends Specification {
         def gap = node(number: 1, source: type('B'), target: type('C'))
         land(root, rule('a', 1, Premise.member('x', type('C'))), [gap])
 
+        def subject = plan(mapping, root)
+
         when:
-        def report = builder.build(context, plan(mapping, root), chainOf(root))
+        def report = builder.build(context, subject, chainOf(root))
 
         then:
-        1 * subjects.of(context, _ as io.github.joke.percolate.processor.internal.graph.MethodPlan,
-                { it.path == ['x'] }) >> Subjects.none()
+        1 * subjects.of(context, subject, chainOf(root).end().spot) >> Subjects.none()
         _ * context.resolveCtx >> null
         1 * context.unusableMethods >> []
         0 * _
@@ -113,6 +112,7 @@ class FailureBuilderSpec extends Specification {
             headline == 'not possible'
             position.is(own)
             corrections == ['remove it']
+            replacing
             routes == []
         }
     }
@@ -122,12 +122,13 @@ class FailureBuilderSpec extends Specification {
         root.refusals.add(Refusal.of(Subjects.none(), 'b reason'))
         root.refusals.add(Refusal.of(Subjects.none(), 'a reason').asFallback(false))
 
+        def subject = plan(mapping, root)
+
         when:
-        def report = builder.build(context, plan(mapping, root), chainOf(root))
+        def report = builder.build(context, subject, chainOf(root))
 
         then:
-        1 * subjects.of(context, _ as io.github.joke.percolate.processor.internal.graph.MethodPlan, Spot.root('map(A)'))
-                >> Subjects.none()
+        1 * subjects.of(context, subject, Spot.root('map(A)')) >> Subjects.none()
         _ * context.resolveCtx >> null
         0 * _
 

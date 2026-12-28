@@ -61,10 +61,8 @@ class ChainStepsSpec extends Specification {
     }
 
     def 'a gap that is not the end of the chain is a step of its own'() {
-        def goal = node()
         def first = new GapChain.Link(node(number: 1), x, Optional.empty())
         def second = new GapChain.Link(node(number: 2, target: type('B')), root.member('y'), Optional.empty())
-        def chain = new GapChain.Chain([new GapChain.Link(goal, root, Optional.empty()), first], 0)
 
         expect:
         steps.of(context, new GapChain.Chain([first], 0), [first, second])*.place == ["the target 'x'", "the target 'y'"]

@@ -81,18 +81,17 @@ class FailureRendererSpec extends Specification {
         renderer.hidden(report().build()).empty
     }
 
-    def 'the correction of a refusal replaces the proposals of its routes: #code, #own'() {
-        def builder = report().code(code).route(new FailureReport.Route('r', 'why', Optional.of('proposed'), []))
-        own.each { builder.correction(it) }
+    def 'corrections that replace those of the routes leave only their own: #replacing'() {
+        def builder = report().replacing(replacing).route(new FailureReport.Route('r', 'why', Optional.of('proposed'), []))
+        builder.correction('own')
 
         expect:
         renderer.corrections(builder.build()).toList() == expected
 
         where:
-        code                      | own     | expected
-        FailureCode.REFUSED       | ['own'] | ['own']
-        FailureCode.REFUSED       | []      | ['proposed']
-        FailureCode.NO_CONVERSION | ['own'] | ['proposed', 'own']
+        replacing | expected
+        true      | ['own']
+        false     | ['proposed', 'own']
     }
 
     def 'the text names each location one time, and a note stands at each element in a source, nearest first'() {

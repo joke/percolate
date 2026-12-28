@@ -75,7 +75,7 @@ class GapReasonsSpec extends Specification {
 
         expect:
         reasons.texts([(root): Spot.root('m')]) { true } == [:]
-        reasons.of(link(root), link(root)).isEmpty()
+        reasons.of(link(root), link(root)) == [:]
     }
 
     def 'two spots are one place if the path and the parts are equal: #path, #parts'() {

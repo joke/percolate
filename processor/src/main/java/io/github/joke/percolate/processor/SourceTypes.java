@@ -15,17 +15,17 @@ import static java.util.Collections.unmodifiableSet;
 @NoArgsConstructor(onConstructor_ = @Inject)
 public class SourceTypes {
 
-    private final Set<String> names = new HashSet<>();
+    private final Set<String> seen = new HashSet<>();
 
     public void add(final Set<TypeElement> rootTypes) {
-        rootTypes.forEach(type -> names.add(type.getQualifiedName().toString()));
+        rootTypes.forEach(type -> seen.add(type.getQualifiedName().toString()));
     }
 
     public boolean contains(final String qualifiedName) {
-        return names.contains(qualifiedName);
+        return seen.contains(qualifiedName);
     }
 
     public Set<String> names() {
-        return unmodifiableSet(names);
+        return unmodifiableSet(seen);
     }
 }

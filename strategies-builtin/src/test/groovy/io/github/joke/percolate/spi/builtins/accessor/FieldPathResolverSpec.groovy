@@ -5,12 +5,14 @@ import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
@@ -25,11 +27,13 @@ class FieldPathResolverSpec extends Specification {
     TypeUse fieldType = TypeUse.nonNull(Mock(TypeMirror))
 
     def 'matches a visible field as a unary access with the type of the member'() {
+        def member = TestMembers.field('value', fieldType)
+
         when:
         def specs = fieldPathResolver.reads(parent, 'value', ctx).toList()
 
         then:
-        1 * ctx.members(parent) >> Stream.of(TestMembers.field('value', fieldType))
+        1 * ctx.members(parent) >> Stream.of(member)
         0 * _
 
         expect:
@@ -37,6 +41,7 @@ class FieldPathResolverSpec extends Specification {
         specs[0].codegen instanceof OperationCodegen
         specs[0].weight == Weights.STEP_FIELD
         specs[0].result == fieldType
+        Subjects.resolve(specs[0].subject, Mock(Element)).element.is(member.element)
     }
 
     def 'reads the value with the nullness of the member'() {

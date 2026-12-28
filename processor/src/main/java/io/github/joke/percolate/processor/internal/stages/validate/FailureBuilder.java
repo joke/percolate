@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.spi.Decline;
@@ -38,6 +39,7 @@ public class FailureBuilder {
     private final SpotSubjects subjects;
     private final UnusableShape unusableShape;
 
+    @VisibleForTesting
     FailureReport build(final MapperContext ctx, final MethodPlan plan, final GapChain.Chain chain) {
         final var found = reasons.of(chain.top(), chain.end());
         return found.isEmpty() ? missing(ctx, plan, chain) : refused(ctx, plan, chain, found);
@@ -96,19 +98,38 @@ public class FailureBuilder {
         final var first = found.entrySet().iterator().next();
         final var refusal = first.getValue().getRefusal();
         final var named = words.named(ctx, chain.top(), miss.getSpot());
-        // A fallback says only that a conversion is missing.
-        final var text = refusal.isFallback() ? first.getKey() + words.unusable(ctx, miss.getGoal()) : first.getKey();
-        final var position =
-                none().equals(refusal.getSubject()) ? subjects.of(ctx, plan, miss.getSpot()) : refusal.getSubject();
-        final var report =
-                common(ctx, plan, chain, List.of(miss), position).code(REFUSED).headline(naming(text, named));
-        if (found.size() > ONE) {
-            found.forEach((reason, each) -> report.route(route(reason, each.getRefusal())));
-        }
-        found.values()
-                .forEach(each ->
-                        each.getRefusal().getCorrection().apply(each.getSpot()).ifPresent(report::correction));
-        return report.build();
+        final var report = common(ctx, plan, chain, List.of(miss), position(ctx, plan, miss, refusal))
+                .code(REFUSED)
+                .headline(naming(text(ctx, miss, first.getKey(), refusal), named));
+        listed(found).forEach((reason, each) -> report.route(route(reason, each.getRefusal())));
+        final var own = corrections(found);
+        own.forEach(report::correction);
+        return report.replacing(!refusal.isFallback() && !own.isEmpty()).build();
+    }
+
+    // What each refusal proposes, at its own place.
+    @VisibleForTesting
+    List<String> corrections(final Map<String, GapReasons.Reason> found) {
+        return found.values().stream()
+                .flatMap(each -> each.getRefusal().getCorrection().apply(each.getSpot()).stream())
+                .collect(toUnmodifiableList());
+    }
+
+    // A fallback says only that a conversion is missing, so a method that cannot be called is a part of it.
+    @VisibleForTesting
+    String text(final MapperContext ctx, final GapChain.Link miss, final String reason, final Refusal refusal) {
+        return refusal.isFallback() ? reason + words.unusable(ctx, miss.getGoal()) : reason;
+    }
+
+    @VisibleForTesting
+    Subject position(final MapperContext ctx, final MethodPlan plan, final GapChain.Link miss, final Refusal refusal) {
+        return none().equals(refusal.getSubject()) ? subjects.of(ctx, plan, miss.getSpot()) : refusal.getSubject();
+    }
+
+    // One reason is the headline alone. More reasons are all routes.
+    @VisibleForTesting
+    Map<String, GapReasons.Reason> listed(final Map<String, GapReasons.Reason> found) {
+        return found.size() > ONE ? found : Map.of();
     }
 
     @VisibleForTesting
@@ -147,15 +168,19 @@ public class FailureBuilder {
     @VisibleForTesting
     List<GapChain.Link> gaps(final GapChain.Chain chain) {
         final var end = chain.end();
-        final var shown = routes.shown(end.getGoal());
-        if (shown.size() != ONE) {
-            return List.of(end);
-        }
-        final var rule = shown.get(0);
+        return Optional.of(routes.shown(end.getGoal()))
+                .filter(shown -> shown.size() == ONE)
+                .map(shown -> shown.get(0))
+                .filter(rule -> needsParts(end.getGoal(), rule))
+                .map(rule -> chains.needed(end, rule))
+                .orElseGet(() -> List.of(end));
+    }
+
+    // Whether the rule needs several places, and no one of them alone.
+    @VisibleForTesting
+    boolean needsParts(final GoalNode goal, final RuleNode rule) {
         final var needed = routes.unreached(rule);
-        final var isParts =
-                needed.size() > ONE && needed.stream().allMatch(operand -> routes.isPlace(end.getGoal(), operand));
-        return isParts ? chains.needed(end, rule) : List.of(end);
+        return needed.size() > ONE && needed.stream().allMatch(operand -> routes.isPlace(goal, operand));
     }
 
     // The rules that the author can act on, then the declines with a correction.

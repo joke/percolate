@@ -70,18 +70,25 @@ class DiagnosticEmitterSpec extends Specification {
                 new Diagnostic.Related(Subjects.of(element, mirror, value), 'first note'),
                 new Diagnostic.Related(Subjects.of(other, null, null), 'second note')])
 
+        def printed = []
+
         when:
         emitter.flush(mapperType, [error])
 
         then:
-        1 * messager.printMessage(javax.tools.Diagnostic.Kind.ERROR, 'bad', mapperType, null, null)
-
-        then:
-        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'first note', element, mirror, value)
-
-        then:
-        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'second note', other, null, null)
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.ERROR, 'bad', mapperType, null, null) >> {
+            printed << 'bad'
+        }
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'first note', element, mirror, value) >> {
+            printed << 'first'
+        }
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'second note', other, null, null) >> {
+            printed << 'second'
+        }
         0 * _
+
+        expect:
+        printed == ['bad', 'first', 'second']
     }
 
     def 'flush emits nothing for an empty diagnostic list'() {

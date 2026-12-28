@@ -27,7 +27,7 @@ the ones that it can answer:
 | Question | Meaning
 
 | `rules(Goal goal, ResolveCtx ctx)`
-| How does the source of the goal become its target? The answer is a `Rule` for each way, or a `Refusal`.
+| How does the source of the goal become its target? The answer is a `Rule` for each way, a `Refusal`, or a `Decline`.
 
 | `shapes(TypeUse target, ResolveCtx ctx)`
 | How is a `target` built from its parts? The answer is a `Shape` for a form of construction, see
@@ -334,7 +334,16 @@ and here is exactly why I cannot serve it".
   the author actually wrote.
 * `Refusal.at(place -> ...)` makes its text from the `Place` in the method. A goal can have more than one place, so
   the engine calls the function only for the error that it reports.
+* `correcting(advice)` adds what the author can do. Keep it apart from the reason: the error shows each on its own
+  line, see xref:errors.adoc[Reading an error].
 * `asFallback(true)` states that the text is used only if no other reason exists.
+
+=== Declining a route
+
+A strategy that looked at a goal and offers no rule for it can say why, with a `Decline`: the name of its route, the
+reason and, if there is one, the correction that would give the route, such as the signature of a method. A decline is
+no error by itself, and it never replaces a refusal. The error of a goal without a plan shows each decline that has a
+correction, and only counts the others.
 
 === Options and exceptions
 

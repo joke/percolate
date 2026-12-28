@@ -564,6 +564,12 @@ If your method did more than read the text of a `defaultValue`, write a method f
 target that accepts `null`, and remove `defaultValue`. A `constant` does not call a method: write a text that is a value
 of the type.
 
+=== Error texts have a new form
+
+An error of a missing method body starts with a code, such as `[percolate:no-conversion]`, and has lines for the chain
+to the gap, the routes, the corrections and the locations, see xref:errors.adoc[Reading an error]. A tool that reads
+the old texts must be changed. A method that has more than one reason gives one error, not one error for each reason.
+
 === Changes for strategy authors
 
 `ResolveCtx` has one query for members. `members(TypeUse)` gives the constructors, methods, fields and enum constants
@@ -587,6 +593,10 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
 The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
 written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the
 demand-based SPI] shows each type that changes, with examples. In addition:
+
+* `Refusal` gives its reason and its correction apart: `getText()` is `getReason()`, and `correcting(...)` adds the
+  advice. `Answer` has the third kind `Decline`, and `match` takes three consumers.
+* `Property`, `Read` and `Accessor.Step` carry the `Subject` of their declaration, with `at(subject)`.
 
 * A form of construction is a `Shape` now, and the strategy gives its properties without regard to the declarations,
   see xref:extending.adoc#_a_form_of_construction[A form of construction].

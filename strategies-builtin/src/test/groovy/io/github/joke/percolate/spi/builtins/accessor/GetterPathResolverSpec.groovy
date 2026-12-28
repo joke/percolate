@@ -5,12 +5,14 @@ import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
@@ -27,12 +29,14 @@ class GetterPathResolverSpec extends Specification {
     TypeUse result = TypeUse.nonNull(returnType)
 
     def 'matches a getX accessor as a unary access with the type of the member'() {
+        def getter = TestMembers.method('getName', result)
+
         when:
         def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(
-                TestMembers.method('getOther', TypeUse.nullable(returnType)), TestMembers.method('getName', result))
+                TestMembers.method('getOther', TypeUse.nullable(returnType)), getter)
         0 * _
 
         expect:
@@ -40,6 +44,7 @@ class GetterPathResolverSpec extends Specification {
         specs[0].codegen instanceof OperationCodegen
         specs[0].weight == Weights.STEP_GETTER
         specs[0].result == result
+        Subjects.resolve(specs[0].subject, Mock(Element)).element.is(getter.element)
     }
 
     def 'reads the value with the nullness of the member'() {

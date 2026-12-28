@@ -23,6 +23,7 @@ public class LocationNames {
     private final SourceTypes sourceTypes;
 
     // The location of the subject, or empty if it names no element. The mapper is the fallback that Subjects asks for.
+    @VisibleForTesting
     Optional<Location> locate(final Subject subject, final Element mapper) {
         if (none().equals(subject)) {
             return Optional.empty();

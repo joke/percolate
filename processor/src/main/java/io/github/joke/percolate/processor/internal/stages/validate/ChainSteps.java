@@ -33,6 +33,7 @@ public class ChainSteps {
     private final Shapes shapes;
 
     // The steps of the chain, and one for each gap that is not the end of the chain.
+    @VisibleForTesting
     List<FailureReport.Step> of(final MapperContext ctx, final GapChain.Chain chain, final List<GapChain.Link> gaps) {
         final var links = concat(chain.getLinks().stream(), gaps.stream().filter(gap -> !isSame(gap, chain.end())))
                 .collect(toUnmodifiableList());
@@ -48,14 +49,18 @@ public class ChainSteps {
     @VisibleForTesting
     List<List<GapChain.Link>> places(final List<GapChain.Link> links) {
         final var places = new ArrayList<List<GapChain.Link>>();
-        range(0, links.size()).forEach(index -> {
-            final var link = links.get(index);
-            if (index == 0 || !isAt(links.get(index - 1).getSpot(), link.getSpot())) {
-                places.add(new ArrayList<>());
-            }
-            places.get(places.size() - 1).add(link);
-        });
+        range(0, links.size()).forEach(index -> place(places, links, index));
         return places;
+    }
+
+    // A link starts a new place unless it stands where the one before it does.
+    @VisibleForTesting
+    void place(final List<List<GapChain.Link>> places, final List<GapChain.Link> links, final int index) {
+        final var link = links.get(index);
+        if (index == 0 || !isAt(links.get(index - 1).getSpot(), link.getSpot())) {
+            places.add(new ArrayList<>());
+        }
+        places.get(places.size() - 1).add(link);
     }
 
     @VisibleForTesting

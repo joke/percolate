@@ -23,6 +23,7 @@ public class UnusableShape {
 
     private final Shapes shapes;
 
+    @VisibleForTesting
     Optional<Decline> of(final MapperContext ctx, final GoalNode goal) {
         if (goal.getGoal().getBinding().isBuilt()) {
             return Optional.empty();
