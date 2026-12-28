@@ -64,6 +64,26 @@ class DiagnosticEmitterSpec extends Specification {
         0 * _
     }
 
+    def 'an error with two related locations is followed by two notes, each at its location'() {
+        Element other = Mock()
+        def error = Diagnostic.error(Subjects.none(), 'bad').withRelated([
+                new Diagnostic.Related(Subjects.of(element, mirror, value), 'first note'),
+                new Diagnostic.Related(Subjects.of(other, null, null), 'second note')])
+
+        when:
+        emitter.flush(mapperType, [error])
+
+        then:
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.ERROR, 'bad', mapperType, null, null)
+
+        then:
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'first note', element, mirror, value)
+
+        then:
+        1 * messager.printMessage(javax.tools.Diagnostic.Kind.NOTE, 'second note', other, null, null)
+        0 * _
+    }
+
     def 'flush emits nothing for an empty diagnostic list'() {
         when:
         emitter.flush(mapperType, [])
