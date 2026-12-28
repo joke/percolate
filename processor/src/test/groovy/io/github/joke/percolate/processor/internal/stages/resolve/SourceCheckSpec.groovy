@@ -24,17 +24,19 @@ import static io.github.joke.percolate.spi.UnmappedLevel.WARN
 @Tag('unit')
 class SourceCheckSpec extends Specification {
 
-    static SourceCheck.Checked checked(final String path, final Subject subject = null) {
-        new SourceCheck.Checked(path.split('\\.').toList(), [type('Person')], subject)
+    static SourceCheck.Checked checked(final String path, final Subject subject = null,
+                                       final SourceCheck.Standing standing = SourceCheck.Standing.PLAIN,
+                                       final Map<List<String>, String> replaced = [:]) {
+        new SourceCheck.Checked(path.split('\\.').toList(), [type('Person')], subject, standing, replaced)
     }
 
     SourcePathCheck sourcePaths = Mock()
-    MappingSources mappings = Mock()
+    CheckedObjects checkedObjects = Mock()
     SourceData data = Mock()
     PathMatch match = Mock()
     ResolveCtx ctx = Mock()
-    SourceCheck check = new SourceCheck(sourcePaths, mappings, data, match)
-    SourceCheck spied = Spy(constructorArgs: [sourcePaths, mappings, data, match])
+    SourceCheck check = new SourceCheck(sourcePaths, checkedObjects, data, match)
+    SourceCheck spied = Spy(constructorArgs: [sourcePaths, checkedObjects, data, match])
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -59,7 +61,7 @@ class SourceCheckSpec extends Specification {
     // With the real rules for the names of paths.
     SourceCheck real() {
         SourceData rules = new SourceData(Stub(SourceReads))
-        new SourceCheck(sourcePaths, mappings, data, new PathMatch(rules))
+        new SourceCheck(sourcePaths, checkedObjects, data, new PathMatch(rules))
     }
 
     def 'no level and no ignored source: nothing to do'() {
@@ -67,16 +69,18 @@ class SourceCheckSpec extends Specification {
         spied.check(scope(), directives(IGNORE), binding(), false)
 
         then:
-        1 * spied.isIdle(IGNORE, []) >> true
+        1 * spied.isIdle(IGNORE, [], []) >> true
         1 * spied._
         0 * _
     }
 
-    def 'idle only without a level and without an ignored source'() {
+    def 'idle only without a level, without an ignored source and without a patch'() {
         expect:
-        check.isIdle(IGNORE, [])
-        !check.isIdle(IGNORE, [ignored('person.a')])
-        !check.isIdle(ERROR, [])
+        check.isIdle(IGNORE, [], [])
+        check.isIdle(IGNORE, [], [new Fill([], ['person'], [], declared)])
+        !check.isIdle(IGNORE, [ignored('person.a')], [])
+        !check.isIdle(ERROR, [], [])
+        !check.isIdle(IGNORE, [], [new Fill([], ['person'], [], declared), new Fill([], ['patch'], ['person'], declared)])
     }
 
     def 'the names are checked first, and the rest only without a fault'() {
@@ -88,7 +92,7 @@ class SourceCheckSpec extends Specification {
         spied.check(target, directives(level, left), binding(), faulty)
 
         then:
-        1 * spied.isIdle(level, left) >> false
+        1 * spied.isIdle(level, left, []) >> false
         1 * spied.unknown(target, left) >> (unknown ? [wrong] : [])
         checks * spied.resolved(target, _ as MethodDirectives, binding(), level) >> { }
         1 * spied._
@@ -135,7 +139,7 @@ class SourceCheckSpec extends Specification {
         then:
         1 * spied.isAssembled(binding()) >> true
         1 * spied.paths(binding()) >> paths.stream()
-        1 * spied.objects(target, []) >> objects
+        1 * checkedObjects.of(target, [], binding()) >> objects
         1 * spied.refusal(target, left[0], paths, objects) >> (refused ? Optional.of(error) : Optional.empty())
         reports * spied.report(target, level, objects, paths, left) >> { }
         1 * spied._
@@ -145,7 +149,7 @@ class SourceCheckSpec extends Specification {
         level  | refused | reports
         ERROR  | false   | 1
         WARN   | false   | 1
-        IGNORE | false   | 0
+        IGNORE | false   | 1
         ERROR  | true    | 0
     }
 
@@ -179,24 +183,6 @@ class SourceCheckSpec extends Specification {
         check.paths(tree).toList() == [['person', 'name'], ['person']]
     }
 
-    def 'each parameter without @Ambient and each source of a mapping of equal names is checked'() {
-        def fill = new Fill([], ['person', 'address'], [], declared)
-        def target = scope()
-
-        when:
-        def found = check.objects(target, [fill])
-
-        then:
-        1 * mappings.pathOf(target, fill) >> ['person', 'address']
-        1 * sourcePaths.types(['person', 'address'], published, ctx) >> [type('Address')]
-        0 * _
-
-        expect:
-        found.keySet().toList() == [['person'], ['person', 'address']]
-        found[['person']] == new SourceCheck.Checked(['person'], [type('Person')], method)
-        found[['person', 'address']] == new SourceCheck.Checked(['person', 'address'], [type('Address')], declared)
-    }
-
     def 'the property #property is read by #path: #expected'() {
         expect:
         real().isRead(property, [path]) == expected
@@ -220,15 +206,49 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * spied.isUncheckedAmbient(target, left.path, [:]) >> false
-        1 * spied.isRead(left.path, [['person', 'name']]) >> read
+        1 * spied.used(left, [['person', 'name']], [:]) >> Optional.empty()
         parts * spied.partRefusal(target, left.path, [['person', 'name']], [:]) >> Optional.empty()
         1 * spied._
         0 * _
 
         where:
-        why      | path          | read  | parts
-        'unread' | 'person'      | false | 0
-        'a part' | 'person.name' | false | 1
+        why      | path          | parts
+        'unread' | 'person'      | 0
+        'a part' | 'person.name' | 1
+    }
+
+    def 'a path that is used is not asked for its part'() {
+        def left = ignored('person.name')
+        def target = scope()
+        def error = new NameError(declared, 'read')
+
+        when:
+        def found = spied.refusal(target, left, [], [:])
+
+        then:
+        1 * spied.isUncheckedAmbient(target, left.path, [:]) >> false
+        1 * spied.used(left, [], [:]) >> Optional.of(error)
+        1 * spied._
+        0 * _
+
+        expect:
+        found.get() == error
+    }
+
+    def 'a path that nothing reads or replaces is not used'() {
+        def left = ignored('person.name')
+
+        when:
+        def found = spied.used(left, [], [:])
+
+        then:
+        1 * spied.isRead(left.path, []) >> false
+        1 * spied.replacement(left.path, [:]) >> Optional.empty()
+        1 * spied._
+        0 * _
+
+        expect:
+        found.empty
     }
 
     def 'a property that is not asked for is refused with the reason'() {
@@ -241,7 +261,7 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * spied.isUncheckedAmbient(target, left.path, [:]) >> false
-        1 * spied.isRead(left.path, []) >> false
+        1 * spied.used(left, [], [:]) >> Optional.empty()
         1 * spied.partRefusal(target, left.path, [], [:]) >> Optional.of('why')
         1 * spied.notAsked(left, 'why') >> error
         1 * spied._
@@ -323,7 +343,7 @@ class SourceCheckSpec extends Specification {
     }
 
     def 'a name without data is no data'() {
-        SourceCheck partial = Spy(constructorArgs: [sourcePaths, mappings, data, match])
+        SourceCheck partial = Spy(constructorArgs: [sourcePaths, checkedObjects, data, match])
         def target = scope()
         def object = checked('person')
 
@@ -350,7 +370,7 @@ class SourceCheckSpec extends Specification {
 
         when:
         def name = check.simpleName(scope(), object)
-        def none = check.simpleName(scope(), new SourceCheck.Checked(['person'], [], null))
+        def none = check.simpleName(scope(), new SourceCheck.Checked(['person'], [], null, SourceCheck.Standing.PLAIN, [:]))
 
         then:
         1 * data.value(object.types[0], ctx) >> value
@@ -362,18 +382,34 @@ class SourceCheckSpec extends Specification {
         none == ''
     }
 
-    def 'each object has its message at its place, as #level says'() {
+    def 'a patch is checked as with the level ERROR, and each other object with the level #level'() {
         def person = checked('person', method)
-        def filled = checked('person.address', declared)
+        def patch = checked('patch', declared, SourceCheck.Standing.PATCH)
         def target = scope()
         def left = [ignored('person.a')]
 
         when:
-        spied.report(target, level, [(['person']): person, (['person', 'address']): filled], [], left)
+        spied.report(target, level, [(['person']): person, (['patch']): patch], [], left)
 
         then:
-        1 * spied.message(target, person, [], [['person', 'a']]) >> Optional.of('one')
-        1 * spied.message(target, filled, [], [['person', 'a']]) >> Optional.empty()
+        1 * spied.report(target, level, person, [], [['person', 'a']]) >> { }
+        1 * spied.report(target, ERROR, patch, [], [['person', 'a']]) >> { }
+        1 * spied._
+        0 * _
+
+        where:
+        level << [ERROR, WARN, IGNORE]
+    }
+
+    def 'an object has its message at its place, as #level says'() {
+        def person = checked('person', method)
+        def target = scope()
+
+        when:
+        spied.report(target, level, person, [], [])
+
+        then:
+        messages * spied.message(target, person, [], []) >> Optional.of('one')
         1 * spied._
         0 * _
 
@@ -382,7 +418,41 @@ class SourceCheckSpec extends Specification {
         warnings == (level == WARN ? [new NameError(method, 'one')] : [])
 
         where:
-        level << [ERROR, WARN]
+        level  | messages
+        ERROR  | 1
+        WARN   | 1
+        IGNORE | 0
+    }
+
+    def 'a replaced path is refused with the target that a different declaration supplies'() {
+        def objects = [(['current']): checked('current', declared, SourceCheck.Standing.BELOW, [(['current', 'lastName']): 'lastName'])]
+
+        when:
+        def found = real().refusal(scope(), ignored('current.lastName'), [], objects)
+
+        then:
+        0 * _
+
+        expect:
+        found.get().message == "@Ignore names 'current.lastName', which percolate does not ask for: a different " +
+                "declaration supplies 'lastName'"
+        real().replacement(['current', 'getLastName'], objects) == Optional.of('lastName')
+        real().replacement(['current', 'id'], objects) == Optional.empty()
+    }
+
+    def 'a replaced property is not named'() {
+        def target = scope()
+        def object = checked('person', null, SourceCheck.Standing.BELOW, [(['person', 'age']): 'age'])
+
+        when:
+        def found = real().message(target, object, [['person', 'name']], [])
+
+        then:
+        1 * data.names(object.types, ctx) >> ['name', 'age']
+        0 * _
+
+        expect:
+        found.empty
     }
 
     def 'a parameter that nothing reads is named itself'() {

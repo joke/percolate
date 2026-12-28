@@ -9,7 +9,7 @@ import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.UnmappedLevel;
 import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,7 +27,8 @@ import static java.util.stream.Stream.concat;
 
 // Which properties of a source nothing reads (design D5 of change check-unmapped-properties), and whether each ignored
 // source is one that this check asks for. It asks after the names are resolved, so it does not matter whether a @Map or
-// a mapping of equal names declares a path.
+// a mapping of equal names declares a path. A patch is checked at each level, and a value that it replaces is not
+// asked for.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class SourceCheck {
 
@@ -35,7 +36,7 @@ public class SourceCheck {
     private static final String NOT_ASKED = "', which percolate does not ask for: ";
 
     private final SourcePathCheck sourcePaths;
-    private final MappingSources mappings;
+    private final CheckedObjects checkedObjects;
     private final SourceData data;
     private final PathMatch match;
 
@@ -49,7 +50,7 @@ public class SourceCheck {
             final boolean faulty) {
         final var ignored = directives.getIgnoredSources();
         final var level = directives.getLevels().getSource();
-        if (isIdle(level, ignored)) {
+        if (isIdle(level, ignored, directives.getFills())) {
             return;
         }
         final var unknown = unknown(scope, ignored);
@@ -61,8 +62,10 @@ public class SourceCheck {
 
     // Nothing to report and no name to check, so the types of the sources are not read.
     @VisibleForTesting
-    boolean isIdle(final UnmappedLevel level, final List<IgnoredPath> ignored) {
-        return level == IGNORE && ignored.isEmpty();
+    boolean isIdle(final UnmappedLevel level, final List<IgnoredPath> ignored, final List<Fill> fills) {
+        return level == IGNORE
+                && ignored.isEmpty()
+                && fills.stream().allMatch(fill -> fill.getOverPath().isEmpty());
     }
 
     // The check of a method whose names are all correct. A method that converts its complete source has no check.
@@ -79,12 +82,12 @@ public class SourceCheck {
             return;
         }
         final var paths = paths(binding).collect(toUnmodifiableList());
-        final var objects = objects(scope, directives.getFills());
+        final var objects = checkedObjects.of(scope, directives.getFills(), binding);
         final var wrong = ignored.stream()
                 .flatMap(path -> refusal(scope, path, paths, objects).stream())
                 .collect(toUnmodifiableList());
         scope.getErrors().addAll(wrong);
-        if (wrong.isEmpty() && level != IGNORE) {
+        if (wrong.isEmpty()) {
             report(scope, level, objects, paths, ignored);
         }
     }
@@ -111,32 +114,9 @@ public class SourceCheck {
                 binding.getMembers().values().stream().flatMap(this::paths));
     }
 
-    // The objects that are checked, by their path: each parameter without @Ambient, and each source of a mapping of
-    // equal names. The message of the latter stands at the mapping.
-    @VisibleForTesting
-    Map<List<String>, Checked> objects(final TargetCheck.Scope scope, final List<Fill> fills) {
-        final var objects = new LinkedHashMap<List<String>, Checked>();
-        scope.getInputs().getAll().stream()
-                .filter(input -> !input.isAmbient())
-                .forEach(input -> objects.put(List.of(input.sourceName()), parameter(input, scope.getMethod())));
-        fills.stream().map(fill -> filled(scope, fill)).forEach(filled -> objects.put(filled.getPath(), filled));
-        return objects;
-    }
-
-    @VisibleForTesting
-    Checked filled(final TargetCheck.Scope scope, final Fill fill) {
-        final var path = mappings.pathOf(scope, fill);
-        return new Checked(path, sourcePaths.types(path, scope.getInputs(), scope.getCtx()), fill.getSubject());
-    }
-
     @VisibleForTesting
     List<String> below(final Checked object, final String property) {
         return concat(object.getPath().stream(), Stream.of(property)).collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    Checked parameter(final Input input, final Subject method) {
-        return new Checked(List.of(input.sourceName()), List.of(input.getType()), method);
     }
 
     // A path reads a property if it ends at it, goes through it, or ends at an object that contains it: one of the two
@@ -157,14 +137,35 @@ public class SourceCheck {
         if (isUncheckedAmbient(scope, path, objects)) {
             return Optional.of(notAsked(ignored, "it is a parameter with @Ambient"));
         }
+        return used(ignored, paths, objects)
+                .or(() -> path.size() == 1
+                        ? Optional.empty()
+                        : partRefusal(scope, path, paths, objects).map(reason -> notAsked(ignored, reason)));
+    }
+
+    // Why the value at the path is not lost, so that there is nothing to leave out, or empty if nothing uses it or
+    // replaces it.
+    @VisibleForTesting
+    Optional<NameError> used(
+            final IgnoredPath ignored, final List<List<String>> paths, final Map<List<String>, Checked> objects) {
+        final var path = ignored.getPath();
         if (isRead(path, paths)) {
             return Optional.of(new NameError(
                     ignored.getSubject(),
                     IGNORES + join(".", path) + "', which the method reads. Remove it from @Ignore"));
         }
-        return path.size() == 1
-                ? Optional.empty()
-                : partRefusal(scope, path, paths, objects).map(reason -> notAsked(ignored, reason));
+        return replacement(path, objects)
+                .map(name -> notAsked(ignored, "a different declaration supplies '" + name + "'"));
+    }
+
+    // The target that a different declaration supplies, so that the value at the path is replaced.
+    @VisibleForTesting
+    Optional<String> replacement(final List<String> path, final Map<List<String>, Checked> objects) {
+        return objects.values().stream()
+                .flatMap(object -> object.getReplaced().entrySet().stream())
+                .filter(entry -> match.isSamePath(entry.getKey(), path))
+                .map(Map.Entry::getValue)
+                .findFirst();
     }
 
     // An @Ambient parameter is checked only where a mapping of equal names reads it, or a part of it.
@@ -227,10 +228,25 @@ public class SourceCheck {
             final Map<List<String>, Checked> objects,
             final List<List<String>> paths,
             final List<IgnoredPath> ignored) {
-        final var found = level == ERROR ? scope.getErrors() : scope.getWarnings();
         final var left = ignored.stream().map(IgnoredPath::getPath).collect(toUnmodifiableList());
-        objects.values().forEach(object -> message(scope, object, paths, left)
-                .ifPresent(text -> found.add(new NameError(object.getSubject(), text))));
+        objects.values()
+                .forEach(object ->
+                        report(scope, object.getStanding() == Standing.PATCH ? ERROR : level, object, paths, left));
+    }
+
+    // The data of an object is not read if nothing is said about it.
+    @VisibleForTesting
+    void report(
+            final TargetCheck.Scope scope,
+            final UnmappedLevel level,
+            final Checked object,
+            final List<List<String>> paths,
+            final List<List<String>> left) {
+        if (level == IGNORE) {
+            return;
+        }
+        final var found = level == ERROR ? scope.getErrors() : scope.getWarnings();
+        message(scope, object, paths, left).ifPresent(text -> found.add(new NameError(object.getSubject(), text)));
     }
 
     // A parameter that nothing reads is named itself, and not its content.
@@ -258,14 +274,16 @@ public class SourceCheck {
             final List<List<String>> left) {
         final var unread = data.names(object.getTypes(), scope.getCtx()).stream()
                 .map(name -> below(object, name))
-                .filter(property -> !isRead(property, paths) && !isLeftOut(property, left))
+                .filter(property -> !isRead(property, paths)
+                        && !isLeftOut(property, left)
+                        && !isLeftOut(property, object.getReplaced().keySet()))
                 .map(property -> join(".", property))
                 .collect(toUnmodifiableList());
         return unread.isEmpty() ? Optional.empty() : Optional.of(unreadProperties(unread, simpleName(scope, object)));
     }
 
     @VisibleForTesting
-    boolean isLeftOut(final List<String> property, final List<List<String>> left) {
+    boolean isLeftOut(final List<String> property, final Collection<List<String>> left) {
         return left.stream().anyMatch(path -> match.isSamePath(path, property));
     }
 
@@ -295,11 +313,24 @@ public class SourceCheck {
                 + paths.stream().map(path -> "\"" + path + "\"").collect(joining(", ")) + "})";
     }
 
+    // What an object is for the mappings with an over, the weakest first: none reads it, one reads it at its over path,
+    // or one reads it at its source path, so that it is a patch and no value of it can be lost.
+    enum Standing {
+        PLAIN,
+        BELOW,
+        PATCH
+    }
+
     // An object whose data is checked, with each type that it can have.
     @Value
     static class Checked {
         List<String> path;
         List<TypeUse> types;
         Subject subject;
+
+        Standing standing;
+
+        // The properties of it that a different declaration replaces, each with the target that it supplies.
+        Map<List<String>, String> replaced;
     }
 }
