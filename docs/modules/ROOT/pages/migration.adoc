@@ -577,7 +577,9 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   `candidate.getMethod().getMethod()` gives the element.
 * `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
   `DirectiveSink` has the abstract methods `using`, `ignoreTarget`, `ignoreSource`, `branch` and `bindAll`. Only a class that implements one of
-  these interfaces must add them. `DirectiveSink` extends the new `LevelSink`, and `DirectiveReader` has the default
+  these interfaces must add them. A class that implements
+  `DirectiveSink` must also add `reverse`, see xref:reverse-mapping.adoc[The reverse of a method]. `DirectiveSink`
+  extends the new `LevelSink`, and `DirectiveReader` has the default
   method `readMapper`.
 * `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
   `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].

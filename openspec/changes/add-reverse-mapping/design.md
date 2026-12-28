@@ -56,6 +56,18 @@ The argument copy of an input (the second copy for a default) is not used.
 
 It uses `Types.isSameType` on the parameter and return types of the abstract methods. Nullness does not select; the usual checks report it on the derived lines. A second `reverse` declaration for one method is an error. `SharedSignatures` includes the reverse declaration in its text, so two inherited declarations must agree.
 
+### D6. Choices made while implementing
+
+- The SPI statement is a value `Reversal` (`replacedBy`, `dropped`, `refused(slot, reason)`) on `DirectiveInput`, set with `withReversal`; `withSlot` sets the slot. A refusal carries the slot of the reverse input, so that an own input can win over it.
+- A derived fill also never gives the error "no effect". This is part of its mark of D4: an own line, or a property that the source can read and not set, can leave a derived fill with nothing to do, and the author did not write it.
+- A `@MapAll` of the first method whose source is below an ambient parameter gives no derived fill. A `using` line whose source is ambient gives no line and no error, as each ambient line.
+- A derived ignored source also covers each object above it that has no part with a value from the parameter, such as `dto.meta` if all of `meta` is constants. Nothing of it is lost.
+- An option that only the argument of a default has counts as an option of the binding. Options without a binding are derived only for the return value.
+- The enum reader refuses the reverse of an entry if it cannot see the constants of the source, such as for a type variable.
+- The errors of the selection and of the derivation are transient, so a later round can resolve a generated type.
+- Excluded names are compared without their case, which excludes more in case of doubt.
+- A source that names a getter, such as `person.getLastName`, gives a target with that name, which the usual check reports. The manual says to write the property name.
+
 ## Risks / Trade-offs
 
 - [An error of a later check stands at `@Reverse` and does not name the line of the first method] → The errors of the derivation itself name it. Improve later if users need it.

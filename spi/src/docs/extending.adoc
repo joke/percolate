@@ -243,9 +243,9 @@ Producing a value and reading an annotation are two different jobs, so they are 
   `ignoreSource` (a property of a source that nothing needs to read),
   `branch` (a subtype of the source has a mapping of its own),
   `scopeInput` (a mapper-method parameter becomes a
-  named scope input) and `reject` (what the author wrote is
-  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore` and
-  `@Ambient` readers ship in
+  named scope input), `reverse` (the method takes the declarations of the method of the opposite direction) and `reject` (what the author wrote is
+  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`,
+  `@Reverse` and `@Ambient` readers ship in
   `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
 |===
 
@@ -260,6 +260,27 @@ A reader can also state the xref:unmapped-properties.adoc[levels] for unmapped p
 
 Percolate also calls a reader for each method of the mapper that has a body. What the reader declares there would have no
 effect, so it is a compile error, except a `scopeInput`. Your reader needs no check of its own for this.
+
+=== The reverse of a declaration
+
+percolate xref:reverse-mapping.adoc[derives a reverse method] from what the readers declare about the first method, so
+your declarations are reversed too: a `bind` is exchanged, a `bindAll` fills the other direction, and an ignored target
+is an ignored source. A reader does not see the other methods of the mapper.
+
+An `input` can only be derived if you state what it becomes, with `DirectiveInput.withReversal`:
+
+[cols="1,2"]
+|===
+| Statement | The reverse method gets
+
+| `Reversal.replacedBy(input)` | this input, which can be the same one
+| `Reversal.dropped()` | no input
+| `Reversal.refused(slot, reason)` | a compile error with your reason
+| none | a compile error that asks for an own declaration
+|===
+
+Set a slot with `DirectiveInput.withSlot` if a target can have more than one input with your key, such as one input for
+each enum constant. An own input of the reverse method replaces a derived one with the same target, key and slot.
 
 === Declaring nullness
 
