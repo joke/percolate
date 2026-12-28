@@ -67,7 +67,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'ServiceLoader discovers one reader for each annotation'() {
         expect:
-        // The test classpath has a reader of its own for the page about extensions.
+        // The test classpath has readers of its own, for the page about extensions and for the sink.
         ServiceLoader.load(DirectiveReader).stream()
                 .map { it.get().class }
                 .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }

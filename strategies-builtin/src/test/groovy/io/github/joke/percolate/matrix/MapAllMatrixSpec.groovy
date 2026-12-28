@@ -279,22 +279,70 @@ class MapAllMatrixSpec extends Specification {
                 'public record Current(String id, java.util.List<String> tags) {}',
                 'public record Patch(java.util.List<String> tags) {}',
                 'public @interface Unmodifiable {}',
-                'public record Human(String id, @Unmodifiable java.util.List<String> tags) {}',
+                'public record Human(String id, @Unmodifiable java.util.List<String> tags) { ' +
+                        'public String toString() { try { tags.add("x"); return "modifiable"; } ' +
+                        'catch (UnsupportedOperationException e) { return id + " " + tags; } } }',
         ]
         def method = '@MapAll(source = "patch", over = "current") Human map(Current current, Patch patch);'
 
         expect:
         run([mapper(method)] + types,
-                'new Current("c", java.util.List.of("a")), new Patch(java.util.List.of("b"))') == 'Human[id=c, tags=[b]]'
+                'new Current("c", java.util.List.of("a")), new Patch(new java.util.ArrayList<>(java.util.List.of("b")))') ==
+                'c [b]'
     }
 
-    def 'a different name in the patch takes its @Map'() {
+    def 'a different name in the patch with #declaration gives #expected'() {
         def patch = 'public record CustomerPatch(String firstName, String surname) {}'
-        def method = OVER + '@Map(target = "lastName", source = "patch.surname") ' + APPLY
+        def method = OVER + declaration + APPLY
 
         expect:
-        run([mapper(method), CUSTOMER, patch], "${CURRENT}, new CustomerPatch(\"new\", \"sur\")") ==
+        run([mapper(method), CUSTOMER, patch], "${CURRENT}, new CustomerPatch(\"new\", \"sur\")") == expected
+
+        where:
+        declaration                                         | expected
+        '@Map(target = "lastName", source = "patch.surname") ' |
                 'Customer[id=c1, version=3, firstName=new, lastName=sur]'
+        ''                                                  | REFUSED
+        '@Ignore(source = "patch.surname") '                | 'Customer[id=c1, version=3, firstName=new, lastName=name]'
+    }
+
+    def 'one flat patch feeds the object and its nested object, with #level'() {
+        def types = [
+                'public record Address(String city, String country) {}',
+                'public record Customer(String id, String name, Address address) {}',
+                'public record CustomerPatch(String name, String city) {}',
+        ]
+        def method = OVER + '@MapAll(target = "address", source = "patch", over = "current.address") ' + level + APPLY
+
+        expect:
+        run([mapper(method)] + types,
+                'new Customer("i", "old", new Address("main", "it")), new CustomerPatch("new", "rome")') ==
+                'Customer[id=i, name=new, address=Address[city=rome, country=it]]'
+
+        where:
+        level << ['', '@Unmapped(source = Unmapped.Level.ERROR) ']
+    }
+
+    def 'a patch applies to a value without a branch: #argument'() {
+        def types = [
+                'public record Current(String id) {}',
+                'public class Patch { public String getName() { return "new"; } }',
+                'public class SpecialPatch extends Patch {}',
+                'public class Human { private final String text; public Human(String id, String name) ' +
+                        '{ text = id + " " + name; } public String toString() { return text; } }',
+                'public class Special extends Human { public Special() { super("s", "special"); } }',
+        ]
+        def method = '@MapSubtype(source = SpecialPatch.class, target = Special.class) ' +
+                '@MapAll(source = "patch", over = "current") Human map(@Ambient Current current, Patch patch); ' +
+                'default Special special(SpecialPatch patch) { return new Special(); }'
+
+        expect:
+        run([mapper(method)] + types, "new Current(\"c\"), new ${argument}()") == expected
+
+        where:
+        argument       | expected
+        'Patch'        | 'c new'
+        'SpecialPatch' | 's special'
     }
 
     def 'the current version stays with a @Map and an @Ignore'() {
