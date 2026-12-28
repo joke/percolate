@@ -14,6 +14,8 @@ import javax.tools.ToolProvider
 import java.nio.file.Files
 import java.nio.file.Path
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Compiled classes under a compiler that hides their type annotations. The build uses a JDK that hides nothing, so a
  * probe without its annotation comes first on the class path: percolate then takes the compiler for one that hides
@@ -268,7 +270,7 @@ class HiddenAnnotationSpec extends Specification {
     }
 
     private static List<String> messages(final Compilation compilation) {
-        compilation.errors()*.getMessage(null)
+        compilation.errors().collect { summary(it.getMessage(null)) }
     }
 
     private static String generated(final Compilation compilation) {

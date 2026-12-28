@@ -177,7 +177,7 @@ class RuleAdmissionSpec extends Specification {
         0 * _
 
         expect:
-        refusal*.text*.apply(null) == text
+        refusal*.reason*.apply(null) == text
 
         where:
         declared                                       || text

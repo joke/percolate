@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** The error of a member that the generated class cannot use, with its complete text. */
 @Tag('integration')
 class MemberDiagnosticsSpec extends Specification {
@@ -64,7 +66,7 @@ class MemberDiagnosticsSpec extends Specification {
                 source('dto.Far', "public class Far { ${far} }"),
                 source('test.TheMapper', "@io.github.joke.percolate.Mapper public interface TheMapper { ${method.replace('@Map(', '@io.github.joke.percolate.Map(')} }")]
         others.each { sources << source('test.Outer', it) }
-        PercolateCompiler.compileAll(sources).errors()*.getMessage(Locale.ROOT)
+        PercolateCompiler.compileAll(sources).errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 
     private static source(String name, String text) {

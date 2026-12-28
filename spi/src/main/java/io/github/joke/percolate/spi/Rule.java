@@ -142,7 +142,8 @@ public class Rule extends Answer {
     }
 
     @Override
-    public void match(final Consumer<Rule> onRule, final Consumer<Refusal> onRefusal) {
+    public void match(
+            final Consumer<Rule> onRule, final Consumer<Refusal> onRefusal, final Consumer<Decline> onDecline) {
         onRule.accept(this);
     }
 

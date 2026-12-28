@@ -46,6 +46,10 @@ The DOT files, their two views and their stages do not change, apart from what `
 
 A text dump with a reference in the error was planned. A check on 2026-12-28 with Gradle 9.6.1 showed that a failed incremental compilation restores the last file of the `Filer` or leaves none. The check is on the branch `blocked/locate-conversion-failures`.
 
+## Findings and decisions of the implementation
+
+- **Task 1.1.** javac 25 shows a note on an element from a jar as `Note: <text>`, without a file and a line. The emitter has no such rule: the report gives no related location for an element that is not in a source, so the limit of eight counts only notes that an IDE can open. An element is in a source if its outermost class was a root element of a round (`Elements` has no portable query for this in Java 11).
+
 ## Risks / Trade-offs
 
 - [The chain or the routes are too long] → Only counted routes, eight notes. Check with real mappers in task 5.

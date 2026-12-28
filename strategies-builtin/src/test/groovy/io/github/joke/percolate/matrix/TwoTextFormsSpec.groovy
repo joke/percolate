@@ -8,6 +8,8 @@ import spock.lang.Tag
 
 import javax.annotation.processing.Processor
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A second form for a type on the processor path is an error that names both forms, in each order of the path. A method
  * of the mapper solves it.
@@ -66,6 +68,6 @@ class TwoTextFormsSpec extends Specification {
         def processor = loader.loadClass(PercolateProcessor.name).newInstance() as Processor
         def source = PercolateCompiler.source('m.M', 'package m;', '@io.github.joke.percolate.Mapper',
                 "public interface M { ${members} }")
-        Compiler.javac().withProcessors(processor).compile(source).errors()*.getMessage(Locale.ROOT)
+        Compiler.javac().withProcessors(processor).compile(source).errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 }

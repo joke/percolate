@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * The exact error texts for a type argument with the wrong nullness: they name the target and its solution, and propose
  * a {@code defaultValue} only for a target that can have one.
@@ -47,8 +49,8 @@ class ElementContradictionSpec extends Specification {
         0 * _
 
         expect:
-        messages.contains("'names(…)' cannot produce the return value in t(Date), because its result has the type" +
-                " java.util.List<@Nullable java.lang.String> and java.util.List<java.lang.String> is necessary. $SOLUTION")
+        messages.any { it.startsWith("'names(…)' cannot produce the return value in t(Date), because its result has the type" +
+                " java.util.List<@Nullable java.lang.String> and java.util.List<java.lang.String> is necessary. $SOLUTION") }
     }
 
     private static List<String> messages(final String... members) {
@@ -63,7 +65,7 @@ class ElementContradictionSpec extends Specification {
                 '@io.github.joke.percolate.Mapper',
                 'public interface M {',
                 *members,
-                '}')).errors()*.getMessage(null)
+                '}')).errors().collect { summary(it.getMessage(null)) }
                 .findAll { !it.contains('MiscError') }
                 .collect { shorten(it.replaceFirst(/^\w+\(.*?\): /, '')) }
     }

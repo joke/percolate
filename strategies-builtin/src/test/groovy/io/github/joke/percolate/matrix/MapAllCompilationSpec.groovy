@@ -6,6 +6,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A {@code @MapAll} and one {@code @Map} for each property, in the order of the properties, give the same class.
  */
@@ -126,7 +128,7 @@ class MapAllCompilationSpec extends Specification {
         def sources = (types + "@Mapper public interface M { ${method} }".toString()).collect { source(it) }
         sources << PercolateCompiler.source('m.package-info', '@org.jspecify.annotations.NullMarked', 'package m;')
         def compilation = PercolateCompiler.compileWith(['--release', '17'], sources as JavaFileObject[])
-        assert compilation.errors()*.getMessage(Locale.ROOT) == []
+        assert compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == []
         compilation.generatedSourceFile('m.MImpl').get().getCharContent(true).toString()
     }
 }

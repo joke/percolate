@@ -107,11 +107,12 @@ class RuleSpec extends Specification {
     def 'a rule gives itself to the consumer of rules'() {
         Consumer<Rule> rules = Mock()
         Consumer<Refusal> refusals = Mock()
+        Consumer<Decline> declines = Mock()
         OperationCodegen codegen = Mock()
         def rule = Rule.of(Rule.Kind.CONVERT, 'label', 1, codegen)
 
         when:
-        rule.match(rules, refusals)
+        rule.match(rules, refusals, declines)
 
         then:
         1 * rules.accept(rule)

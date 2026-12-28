@@ -276,7 +276,7 @@ class StructureSpec extends Specification {
         _ * ctx.isPrimitive { it instanceof TypeMirror } >> false
         _ * callRules.refusalOf(goal) { it instanceof Rule } >> Optional.empty()
         _ * callRules.isGenerated(null) >> false
-        messages * refusals.accept { it.text.apply(null).get().startsWith("no conversion from ${source.text()}") }
+        messages * refusals.accept { it.reason.apply(null).get().startsWith("no conversion from ${source.text()}") }
         0 * _
 
         expect:
@@ -297,8 +297,8 @@ class StructureSpec extends Specification {
 
         then:
         messages * refusals.accept {
-            it.text.apply(null).get() ==
-                    "no conversion from A to C: because. Add a method such as 'C convert(A source)'"
+            it.reason.apply(null).get() == 'no conversion from A to C: because' &&
+                    it.correction.apply(null).get() == "Add a method such as 'C convert(A source)'"
         }
         0 * _
 

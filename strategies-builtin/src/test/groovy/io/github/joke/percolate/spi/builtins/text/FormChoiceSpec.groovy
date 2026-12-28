@@ -67,7 +67,8 @@ class FormChoiceSpec extends Specification {
         answers.size() == 1
         answers[0] instanceof Refusal
         !answers[0].fallback
-        answers[0].text.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
-                "${form.class.name} and ${StringText.name}. Remove one of them from the processor path")
+        answers[0].reason.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
+                "${form.class.name} and ${StringText.name}")
+        answers[0].correction.apply(null) == Optional.of('Remove one of them from the processor path')
     }
 }

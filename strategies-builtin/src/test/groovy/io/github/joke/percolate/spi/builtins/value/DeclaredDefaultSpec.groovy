@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A declared default is a part of each route of its binding, in code with and without null marking. Conversions can
  * run before and after it.
@@ -142,7 +144,7 @@ class DeclaredDefaultSpec extends Specification {
     def '#problem is reported without the name of the argument'() {
         when:
         Compilation compilation = compile('marked', *members)
-        def messages = compilation.errors()*.getMessage(null)
+        def messages = compilation.errors().collect { summary(it.getMessage(null)) }
 
         then:
         0 * _

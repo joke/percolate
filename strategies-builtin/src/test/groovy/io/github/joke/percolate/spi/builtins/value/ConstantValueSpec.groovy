@@ -59,7 +59,7 @@ class ConstantValueSpec extends Specification {
         expect:
         answer instanceof Refusal
         answer.subject.is(Subjects.none())
-        answer.text.apply(null) == Optional.of("cannot coerce 'abc' to int")
+        answer.reason.apply(null) == Optional.of("cannot coerce 'abc' to int")
     }
 
     def 'a type without a form is refused'() {
@@ -73,7 +73,7 @@ class ConstantValueSpec extends Specification {
 
         expect:
         offers*.class == [Refusal]
-        offers[0].text.apply(null) == Optional.of("cannot coerce 'abc' to Date")
+        offers[0].reason.apply(null) == Optional.of("cannot coerce 'abc' to Date")
     }
 
     def 'two forms are refused at the constant'() {
@@ -90,7 +90,7 @@ class ConstantValueSpec extends Specification {
         expect:
         offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
-        offers[0].text.apply(null).get().startsWith('percolate finds more than one form')
+        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form')
     }
 
     def 'emits nothing (silence, not refusal) without a constant declared'() {

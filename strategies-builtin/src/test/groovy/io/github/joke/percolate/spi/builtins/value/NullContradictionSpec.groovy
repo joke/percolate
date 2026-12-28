@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A value that can be absent and a target that does not accept this are a compile error with the solutions. The exact
  * texts, because an author reads nothing else.
@@ -169,7 +171,7 @@ class NullContradictionSpec extends Specification {
                 ADDRESS,
                 '}']
         Compilation compilation = PercolateCompiler.compile(PercolateCompiler.source('examples.M', lines as String[]))
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }.collect { shorten(it.replaceFirst(/^\w+\(.*?\): /, '')) }
+        compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }.collect { shorten(it.replaceFirst(/^\w+\(.*?\): /, '')) }
     }
 
     private static String shorten(final String message) {

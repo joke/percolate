@@ -52,6 +52,9 @@ final class MapperStep implements Step {
     private final HiddenAnnotationCheck hiddenAnnotationCheck;
     private final GraphDumpWriter graphDumpWriter;
 
+    // The types that were a root type of a round, and thus come from source.
+    private final SourceTypes sourceTypes;
+
     // The mappers that have no solution yet, by qualified name.
     private final Set<String> deferred = new LinkedHashSet<>();
 
@@ -61,9 +64,6 @@ final class MapperStep implements Step {
     // The classes that each mapper read and that the end of the round still has to check, by qualified name.
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
     private final Map<String, Set<String>> unchecked = new LinkedHashMap<>();
-
-    // The types that were a root type of a round, and thus come from source.
-    private final Set<String> sourceTypes = new HashSet<>();
 
     @Override
     public Set<String> annotations() {
@@ -133,7 +133,7 @@ final class MapperStep implements Step {
     // align-nullness-with-jspecify).
     @VisibleForTesting
     void endRound(final Set<TypeElement> rootTypes) {
-        rootTypes.forEach(type -> sourceTypes.add(type.getQualifiedName().toString()));
+        sourceTypes.add(rootTypes);
         retryDeferred();
         final var finished = unchecked.keySet().stream()
                 .filter(fqn -> !deferred.contains(fqn))
@@ -144,7 +144,7 @@ final class MapperStep implements Step {
     // Emits one error for each class of the mapper fqn whose annotations the compiler hides.
     @VisibleForTesting
     void checkReadClasses(final String fqn) {
-        final var errors = hiddenAnnotationCheck.errors(requireNonNull(unchecked.remove(fqn)), sourceTypes);
+        final var errors = hiddenAnnotationCheck.errors(requireNonNull(unchecked.remove(fqn)), sourceTypes.names());
         final var location = errors.isEmpty() ? null : elements.getTypeElement(fqn);
         if (location != null) {
             diagnosticEmitter.flush(location, errors);

@@ -6,6 +6,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A mapping annotation on a method with a body has no effect, because percolate does not generate that method. It is an
  * error at the method. The annotation of a parameter has an effect there, so it stays allowed.
@@ -35,7 +37,7 @@ class IgnoredDeclarationSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) == [method + REASON]
+        compilation.errors().collect { summary(it.getMessage(null)) } == [method + REASON]
         compilation.errors()*.lineNumber == [LINE_OF_THIRD_MEMBER]
 
         where:
@@ -59,7 +61,7 @@ class IgnoredDeclarationSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) == ['copy(test.Item)' + REASON]
+        compilation.errors().collect { summary(it.getMessage(null)) } == ['copy(test.Item)' + REASON]
 
         where:
         modifier << ['public', 'protected', 'private', 'static', 'final']
@@ -74,7 +76,7 @@ class IgnoredDeclarationSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) == ['copy(test.Item)' + REASON]
+        compilation.errors().collect { summary(it.getMessage(null)) } == ['copy(test.Item)' + REASON]
     }
 
     def 'an annotated method that a method with a body overrides is no error'() {
@@ -109,7 +111,7 @@ class IgnoredDeclarationSpec extends Specification {
         def found = compile('interface TheMapper {', [
                 '@Ignore(target = "name") default Item copy(Item item) { return item; }',
                 '@Map(target = "name", source = "item.nmae") Item map(Item item);',
-                '@Ignore(target = "name") default Item again(Item item) { return item; }']).errors()*.getMessage(null)
+                '@Ignore(target = "name") default Item again(Item item) { return item; }']).errors().collect { summary(it.getMessage(null)) }
 
         then:
         0 * _

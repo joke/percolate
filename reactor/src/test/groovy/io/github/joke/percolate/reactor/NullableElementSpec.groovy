@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Reactor rejects a {@code null} element, and a {@code Flux} never leaves out an element without an error.
  */
@@ -24,7 +26,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).startsWith("'conv(…)' cannot produce an element of the return value in map(")
+            summary(it.getMessage(null)).startsWith("'conv(…)' cannot produce an element of the return value in map(")
         }
     }
 
@@ -54,7 +56,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).startsWith('the source of the return value in map(') &&
+            summary(it.getMessage(null)).startsWith('the source of the return value in map(') &&
                     it.getMessage(null).contains('can be null')
         }
 
@@ -93,7 +95,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).startsWith("the source of ${place} in map(") && it.getMessage(null).contains('can be empty')
+            summary(it.getMessage(null)).startsWith("the source of ${place} in map(") && it.getMessage(null).contains('can be empty')
         }
 
         where:
@@ -126,7 +128,7 @@ class NullableElementSpec extends Specification {
 
         expect:
         compilation.errors().any {
-            it.getMessage(null).startsWith('the elements of the return value in map(')
+            summary(it.getMessage(null)).startsWith('the elements of the return value in map(')
                     && it.getMessage(null).contains('cannot contain null')
         }
 

@@ -3,8 +3,10 @@ package io.github.joke.percolate.spi;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.Value;
 
+import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 import static lombok.AccessLevel.PRIVATE;
@@ -29,12 +31,16 @@ public class Property {
      */
     List<TypeUse> overloads;
 
+    /** Where the class declares it. It only places the text of an error. */
+    @EqualsAndHashCode.Exclude
+    Subject subject;
+
     public static Property required(final String name, final TypeUse type) {
-        return new Property(name, type, true, true, List.of());
+        return new Property(name, type, true, true, List.of(), none());
     }
 
     public static Property optional(final String name, final TypeUse type) {
-        return new Property(name, type, false, true, List.of());
+        return new Property(name, type, false, true, List.of(), none());
     }
 
     /**
@@ -42,17 +48,22 @@ public class Property {
      * element. An author can supply it, and nothing asks for it.
      */
     public static Property extra(final String name, final TypeUse type) {
-        return new Property(name, type, false, false, List.of());
+        return new Property(name, type, false, false, List.of(), none());
     }
 
     /** This property with the other types that the class accepts for it. */
     public Property overloaded(final List<TypeUse> others) {
-        return new Property(name, type, mandatory, demanded, List.copyOf(others));
+        return new Property(name, type, mandatory, demanded, List.copyOf(others), subject);
     }
 
     /** This property with one type only. */
     public Property as(final TypeUse selected) {
-        return new Property(name, selected, mandatory, demanded, List.of());
+        return new Property(name, selected, mandatory, demanded, List.of(), subject);
+    }
+
+    /** This property with the declaration that it comes from. */
+    public Property at(final Subject declaration) {
+        return new Property(name, type, mandatory, demanded, overloads, declaration);
     }
 
     /** Each type that the class accepts for this property. */

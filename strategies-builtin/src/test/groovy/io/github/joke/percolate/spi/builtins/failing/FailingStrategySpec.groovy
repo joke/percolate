@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * An exception of a strategy is a compile error that names the strategy and the method of the mapper.
  */
@@ -31,7 +33,7 @@ class FailingStrategySpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT) == [
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [
                 'map(java.lang.String): the strategy io.github.joke.percolate.spi.builtins.failing.FailingFixtureStrategy ' +
                         "failed: java.lang.IllegalStateException: $message" as String,
         ]

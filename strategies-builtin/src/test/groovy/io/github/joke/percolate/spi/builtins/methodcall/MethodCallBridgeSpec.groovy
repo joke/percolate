@@ -414,7 +414,7 @@ class MethodCallBridgeSpec extends Specification {
 
     private static String textOf(final Answer answer) {
         def text = null
-        answer.match({ rule -> }) { refusal -> text = refusal.text.apply(null).get() }
+        answer.match({ rule -> }, { refusal -> text = refusal.reason.apply(null).get() }, { decline -> })
         text
     }
 

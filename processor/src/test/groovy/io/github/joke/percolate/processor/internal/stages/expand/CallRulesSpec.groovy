@@ -114,7 +114,7 @@ class CallRulesSpec extends Specification {
         def refusal = rules.endless(key(source: source), candidate, source, caller)
 
         when:
-        def text = refusal.text.apply(null)
+        def text = refusal.reason.apply(null)
 
         then:
         1 * ctx.isAssignable(source.type, source.type) >> reads
@@ -132,7 +132,12 @@ class CallRulesSpec extends Specification {
         def used = rules.message(call(generated, new FieldReceiver('field', 0)), type('A'), caller)
 
         expect:
-        mine == 'no conversion from A to B. Add a method that converts A, or a part of it such as its element type'
+        mine == 'no conversion from A to B'
+        rules.correction(call(generated), type('A')) ==
+                'Add a method that converts A, or a part of it such as its element type'
+        rules.correction(call(generated, new FieldReceiver('field', 0)), type('A')) ==
+                'Remove one of the two methods, or add a method that converts A, or a part of it such as its element type'
+        rules.resultCorrection(type('A')) == 'Name a part of the source, or add a method with a body that converts A'
         used.contains("'map(…)' of a used type has the same types, and percolate does not delegate an abstract method")
     }
 
@@ -194,7 +199,7 @@ class CallRulesSpec extends Specification {
         0 * _
 
         expect:
-        refusal.text.apply(null).get() == text
+        refusal.reason.apply(null).get() == text
         refusal.subject == Subjects.none()
 
         where:
@@ -222,16 +227,16 @@ class CallRulesSpec extends Specification {
         def goal = key(source: source).toBuilder().returnedBy(Optional.of('conv')).build()
 
         when:
-        def text = rules.endless(goal, candidate, source, caller).text.apply(null)
+        def text = rules.endless(goal, candidate, source, caller).reason.apply(null)
 
         then:
         1 * ctx.isAssignable(source.type, source.type) >> true
         0 * _
 
         expect:
-        text == Optional.of('no conversion from A to B: percolate does not call \'map(…)\' again on the result of'
-                + ' using = "conv", because \'conv\' takes the complete source and can return it, so that the calls'
-                + ' would never end. Name a part of the source, or add a method with a body that converts A')
+        text == Optional.of('no conversion from A to B: percolate does not call \'map(…)\' again on the result of' +
+                ' using = "conv", because \'conv\' takes the complete source and can return it, so that the calls' +
+                ' would never end')
     }
 
 }

@@ -5,6 +5,7 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
@@ -42,7 +43,7 @@ class CheckedExceptionMatrixSpec extends Specification {
                 '}'))
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT) == [message]
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [message]
 
         where:
         place         | method                                   | message

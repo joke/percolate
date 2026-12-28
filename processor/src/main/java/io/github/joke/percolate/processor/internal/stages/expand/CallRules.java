@@ -56,9 +56,12 @@ class CallRules {
         final Supplier<String> text = () -> goal.getReturnedBy()
                 .map(name -> resultMessage(name, type, caller))
                 .orElseGet(() -> message(call, type, caller));
+        final Supplier<String> advice =
+                () -> goal.getReturnedBy().map(name -> resultCorrection(type)).orElseGet(() -> correction(call, type));
         return Refusal.at(place -> Optional.of(type)
                         .filter(source -> readsSource(goal, source))
                         .map(source -> text.get()))
+                .correcting(place -> advice.get())
                 .asFallback(true);
     }
 
@@ -82,12 +85,17 @@ class CallRules {
     @VisibleForTesting
     String message(final MethodCandidate call, final TypeUse source, final ResolvedMethod caller) {
         final var missing = "no conversion from " + source.getType() + " to " + caller.getReturnType();
-        final var advice = " a method that converts " + source.getType() + ", or a part of it such as its element type";
         return isUsed(call)
                 ? missing + ": '" + call.getMethod().getMethod().getSimpleName()
                         + "(…)' of a used type has the same types, and percolate does not delegate an abstract method"
-                        + " to it. Remove one of the two methods, or add" + advice
-                : missing + ". Add" + advice;
+                        + " to it"
+                : missing;
+    }
+
+    @VisibleForTesting
+    String correction(final MethodCandidate call, final TypeUse source) {
+        final var advice = " a method that converts " + source.getType() + ", or a part of it such as its element type";
+        return isUsed(call) ? "Remove one of the two methods, or add" + advice : "Add" + advice;
     }
 
     // The source is what a named method returns. That method took the complete source, so it can return it again. The
@@ -97,8 +105,12 @@ class CallRules {
         return "no conversion from " + source.getType() + " to " + caller.getReturnType()
                 + ": percolate does not call '"
                 + caller.getMethod().getSimpleName() + "(…)' again on the result of using = \"" + name + "\", because '"
-                + name + "' takes the complete source and can return it, so that the calls would never end. Name a part"
-                + " of the source, or add a method with a body that converts " + source.getType();
+                + name + "' takes the complete source and can return it, so that the calls would never end";
+    }
+
+    @VisibleForTesting
+    String resultCorrection(final TypeUse source) {
+        return "Name a part of the source, or add a method with a body that converts " + source.getType();
     }
 
     @VisibleForTesting

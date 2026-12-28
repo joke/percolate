@@ -5,6 +5,7 @@ import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CallableMethods;
+import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
@@ -14,6 +15,7 @@ import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -52,9 +54,20 @@ public final class MethodCallBridge implements ExpansionStrategy {
 
     @VisibleForTesting
     Stream<Answer> producing(final Goal goal, final CallableMethods methods, final ResolveCtx ctx) {
-        return methods.producing(goal.target().getType())
+        final var found = methods.producing(goal.target().getType())
                 .filter(candidate -> isBridgeable(candidate, goal.target().getType(), ctx))
-                .map(candidate -> ruleFor(candidate, ctx));
+                .collect(toUnmodifiableList());
+        return found.isEmpty()
+                ? goal.source().stream().map(source -> missing(source, goal.target()))
+                : found.stream().map(candidate -> ruleFor(candidate, ctx));
+    }
+
+    // No method gives the target. A method that takes the source is the route that the author can add.
+    @VisibleForTesting
+    Answer missing(final TypeUse source, final TypeUse target) {
+        return Decline.of(
+                        "a method of the mapper", "no method takes " + source.text() + " and returns " + target.text())
+                .correcting("Add a method such as '" + target.text() + " convert(" + source.text() + " source)'");
     }
 
     // Each method with the name that has one mapped parameter, whatever it returns: the engine converts the result.

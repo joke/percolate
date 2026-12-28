@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * An option counts only if the generated code uses it. A method of the mapper converts the date to the text, so the
  * format that only the built-in conversion uses has no effect.
@@ -35,7 +37,7 @@ class RejectedRouteOptionSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) ==
+        compilation.errors().collect { summary(it.getMessage(null)) } ==
                 ["map(java.time.LocalDate): 'format' has no effect on 'day'. Remove it"]
     }
 }

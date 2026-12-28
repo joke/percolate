@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.assembly
 
+import javax.lang.model.element.VariableElement
+import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
@@ -254,6 +256,7 @@ class ConstructorCallSpec extends Specification {
         def shape = subject.shape(Shape.CONSTRUCTOR, target, element, only, [:], ctx)
 
         then:
+        1 * subject.parameter(only, 0) >> Property.required('id', target)
         1 * subject._
         0 * _
 
@@ -261,6 +264,37 @@ class ConstructorCallSpec extends Specification {
         shape.order == Shape.CONSTRUCTOR
         shape.properties == [Property.required('id', target)]
         shape.refusal.empty
+    }
+
+    def 'a parameter of a constructor names its declaration, if it has one'() {
+        def only = TestMembers.constructor(target, [TestMembers.parameter('id', target)])
+        VariableElement declared = Mock()
+
+        when:
+        def property = subject.parameter(only, 0)
+
+        then:
+        1 * subject.declaration(only, 0) >> Optional.of(declared)
+        1 * subject._
+        0 * _
+
+        expect:
+        property == Property.required('id', target)
+        property.subject != Subjects.none()
+    }
+
+    def 'a constructor without an element has no declaration to name'() {
+        def only = TestMembers.constructor(target, [TestMembers.parameter('id', target)])
+        ConstructorCall plain = new ConstructorCall()
+
+        when:
+        def declaration = plain.declaration(only, 0)
+
+        then:
+        0 * _
+
+        expect:
+        declaration == Optional.empty()
     }
 
     def 'the refusal names each constructor with its parameter types'() {

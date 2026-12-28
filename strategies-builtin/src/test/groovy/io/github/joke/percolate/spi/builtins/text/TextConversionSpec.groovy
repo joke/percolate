@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text
 
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MethodCandidate
@@ -124,7 +125,7 @@ class TextConversionSpec extends Specification {
         code == 'parsed'
     }
 
-    def 'a form without the direction gives nothing: to a text #toText'() {
+    def 'a form without the direction declines and names a method: to a text #toText'() {
         def goal = toText
                 ? Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
                 : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
@@ -139,10 +140,16 @@ class TextConversionSpec extends Specification {
         1 * ctx.textFormsOf(other) >> [form]
         (toText ? 1 : 0) * form.toText(CodeBlock.of(''), other, ctx) >> Optional.empty()
         (toText ? 0 : 1) * form.fromText(CodeBlock.of(''), other, ctx) >> Optional.empty()
+        _ * other.kind >> TypeKind.INT
+        _ * string.kind >> TypeKind.INT
         0 * _
 
         expect:
-        answers.empty
+        answers.size() == 1
+        answers[0] instanceof Decline
+        answers[0].route == 'a text conversion'
+        answers[0].reason.startsWith('the text form cannot convert ')
+        answers[0].correction.get().startsWith('Add a method such as ')
 
         where:
         toText << [true, false]

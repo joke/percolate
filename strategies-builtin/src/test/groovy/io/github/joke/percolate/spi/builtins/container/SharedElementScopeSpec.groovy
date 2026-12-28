@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Operations on the same element at one target share its scope, so the graph does not multiply with the nesting. Two
  * targets never share a scope: each one keeps its own name in an error, and the self-call rule judges its own source.
@@ -45,7 +47,7 @@ class SharedElementScopeSpec extends Specification {
         0 * _
 
         expect:
-        def messages = compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
+        def messages = compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }
         messages.size() == 1
         messages[0].startsWith(
                 "'conv(…)' cannot produce an element of the target '$wrong' in map(examples.Types.Source)")

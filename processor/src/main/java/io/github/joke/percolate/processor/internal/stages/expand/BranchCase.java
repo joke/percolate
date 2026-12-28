@@ -28,8 +28,8 @@ class BranchCase {
         if (isValue(goal.getBinding())) {
             refuse(
                     refuse,
-                    "a defaultValue or constant for the return value cannot be used with @MapSubtype. Remove it, or"
-                            + " name a method for the values without a branch with @Map(source = \"...\", using ="
+                    "a defaultValue or constant for the return value cannot be used with @MapSubtype",
+                    "Remove it, or name a method for the values without a branch with @Map(source = \"...\", using ="
                             + " \"...\")");
             return List.of();
         }
@@ -37,8 +37,8 @@ class BranchCase {
         if (source.isEmpty()) {
             refuse(
                     refuse,
-                    "the branches need one source. Declare it for the return value, for example with"
-                            + " @Map(source = ...)");
+                    "the branches need one source",
+                    "Declare it for the return value, for example with @Map(source = ...)");
             return List.of();
         }
         return shapes.canBeAbsent(source.orElseThrow()) ? offers.of(all, PRESENT) : dispatch(goal, all, refuse);
@@ -66,7 +66,8 @@ class BranchCase {
             refuse(
                     refuse,
                     "no value reaches " + declared.orElseThrow()
-                            + ", because the branches cover each value of the source. Remove it");
+                            + ", because the branches cover each value of the source",
+                    "Remove it");
         }
         return reaching;
     }
@@ -85,7 +86,7 @@ class BranchCase {
     }
 
     @VisibleForTesting
-    void refuse(final Consumer<Refusal> refuse, final String text) {
-        refuse.accept(Refusal.at(place -> Optional.of(text)));
+    void refuse(final Consumer<Refusal> refuse, final String text, final String correction) {
+        refuse.accept(Refusal.at(place -> Optional.of(text)).correcting(correction));
     }
 }

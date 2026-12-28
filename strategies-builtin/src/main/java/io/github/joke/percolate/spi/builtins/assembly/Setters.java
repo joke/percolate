@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,6 +110,8 @@ class Setters {
     @VisibleForTesting
     static Property propertyOf(final String name, final List<Member> setters) {
         final var types = setters.stream().map(Setters::accepted).collect(toUnmodifiableList());
-        return optional(name, types.get(0)).overloaded(types.subList(1, types.size()));
+        return optional(name, types.get(0))
+                .overloaded(types.subList(1, types.size()))
+                .at(Subjects.of(setters.get(0).getElement(), null, null));
     }
 }

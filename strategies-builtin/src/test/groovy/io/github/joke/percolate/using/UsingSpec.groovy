@@ -7,6 +7,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** {@code using}: which methods are candidates, what applies to the argument, and each error. */
 @Tag('integration')
 class UsingSpec extends Specification {
@@ -113,7 +115,7 @@ class UsingSpec extends Specification {
         'two parameters'                  | ['@Map(target = "v", source = "s.v", using = "join") Out map(Src s);', 'default String join(String a, String b) { return a; }'] | 'map(test.Src): using = "join": the method must have exactly one mapped parameter, and \'join(java.lang.String,java.lang.String)\' has 2 parameters without @Ambient'
         'types that do not fit'           | ['@Map(target = "v", source = "s.v", using = "size") Out map(Src s);', 'default String size(Item item) { return ""; }'] | 'map(test.Src): no conversion from java.lang.String to java.lang.String for the target \'v\' (source \'s.v\') with using = "size": \'size(test.Item)\' returns java.lang.String'
         'a result that does not fit'      | ['@Map(target = "v", source = "s.v", using = "make") Out map(Src s);', 'default Item make(String v) { return new Item(); }'] | 'map(test.Src): no conversion from java.lang.String to java.lang.String for the target \'v\' (source \'s.v\') with using = "make": \'make(java.lang.String)\' returns test.Item'
-        'an element method for a list'    | ['@Map(target = "v", source = "s.items", using = "name") Out map(Src s);', 'default String name(Item item) { return ""; }'] | 'map(test.Src): no conversion from java.util.List<test.Item> to test.Item: a sequence never becomes one value. Add a method such as \'test.Item convert(java.util.List<test.Item> source)\'. @Map names \'name\' with using: \'name(test.Item)\' returns java.lang.String'
+        'an element method for a list'    | ['@Map(target = "v", source = "s.items", using = "name") Out map(Src s);', 'default String name(Item item) { return ""; }'] | 'map(test.Src): no conversion from java.util.List<test.Item> to test.Item: a sequence never becomes one value. @Map names \'name\' with using: \'name(test.Item)\' returns java.lang.String. Add a method such as \'test.Item convert(java.util.List<test.Item> source)\''
         'the own complete source'         | ['@Map(source = "s", using = "map") Out map(Src s);']                                                    | 'map(test.Src): using = "map" calls the method itself with its complete source, so the call never ends. Give it a part of the source, or name a different method'
         'two methods that name each other' | ['@Map(source = "s", using = "other") Out map(Src s);', '@Map(source = "s", using = "map") Out other(Src s);'] | 'map(test.Src), other(test.Src) call each other without an end, because no call reads a part of its source. Likely missing: a conversion method for the element types'
         'overloads that both convert'     | ['@Map(target = "v", source = "s.id", using = "near") Out map(Src s);', 'default String near(CharSequence c) { return ""; }', 'default String near(Item i) { return ""; }', 'default Item item(java.util.UUID id) { return new Item(); }', 'default CharSequence chars(java.util.UUID id) { return ""; }'] | 'ambiguous method for the target \'v\' in map(test.Src): using = "near" names \'test.TheMapper.near(java.lang.CharSequence)\' and \'test.TheMapper.near(test.Item)\', and both can take the source. Give the methods different names'
@@ -124,7 +126,7 @@ class UsingSpec extends Specification {
         'unrelated parameter types'       | ['@Map(target = "v", source = "s.v", using = "both") Out map(Src s);', 'default String both(java.io.Serializable s) { return ""; }', 'default String both(CharSequence s) { return ""; }'] | 'map(test.Src): ambiguous method: using = "both" names \'both(java.io.Serializable)\' and \'both(java.lang.CharSequence)\', and neither is more specific. Give the methods different names'
         'a checked exception'             | ['@Map(target = "v", source = "s.v", using = "read") Out map(Src s);', 'default String read(String s) throws java.io.IOException { return s; }'] | 'map(test.Src): \'read(java.lang.String)\' declares the checked exception java.io.IOException, which map(test.Src) does not declare. Catch the exception inside of the method, or declare it on map'
         'an unused format'                | ['@Map(target = "v", source = "s.v", using = "upper", format = "yy") Out map(Src s);', UPPER]            | "map(test.Src): 'format' has no effect on 'v'. Remove it"
-        'a null source'                   | ['@Map(target = "v", source = "s.maybe", using = "upper") Out map(Src s);', UPPER]                       | 'the source of the target \'v\' in map(test.Src) can be null, but the target is not @Nullable. Make the target @Nullable, declare a defaultValue in @Map, or add a method such as \'java.lang.String convert(@Nullable java.lang.String source)\'. @Map names \'upper\' with using: \'upper(java.lang.String)\' returns java.lang.String'
+        'a null source'                   | ['@Map(target = "v", source = "s.maybe", using = "upper") Out map(Src s);', UPPER]                       | 'the source of the target \'v\' in map(test.Src) can be null, but the target is not @Nullable. @Map names \'upper\' with using: \'upper(java.lang.String)\' returns java.lang.String. Make the target @Nullable, declare a defaultValue in @Map, or add a method such as \'java.lang.String convert(@Nullable java.lang.String source)\''
         'using without a source'          | ['@Map(target = "v", using = "upper") Out map(Src s);', UPPER]                                           | '@Map \'using\' = "upper" requires a \'source\''
         'using with a constant'           | ['@Map(target = "v", constant = "c", using = "upper") Out map(Src s);', UPPER]                           | '@Map declares \'using\' = "upper" and \'constant\'. A constant is not converted by a method; remove one of them'
         'an empty name'                   | ['@Map(target = "v", source = "s.v", using = "") Out map(Src s);']                                       | '@Map \'using\' is empty. Name a method, or remove it'
@@ -156,7 +158,7 @@ class UsingSpec extends Specification {
     def 'two methods of one signature with a different using are an error'() {
         def found = compile([], 'interface TheMapper extends First, Second {}',
                 'interface First { @Map(target = "v", source = "s.v", using = "upper") Out map(Src s); ' + UPPER + ' }',
-                'interface Second { @Map(target = "v", source = "s.v", using = "lower") Out map(Src s); }').errors()*.getMessage(null)
+                'interface Second { @Map(target = "v", source = "s.v", using = "lower") Out map(Src s); }').errors().collect { summary(it.getMessage(null)) }
 
         expect:
         found == ["'map(test.Src)' is declared by two supertypes with different mapping declarations. Declare the method in the mapper"]
@@ -175,7 +177,7 @@ class UsingSpec extends Specification {
     private static List<String> errors(final List<String> methods) {
         def abstractClass = methods.any { it.contains('abstract') }
         def head = abstractClass ? 'abstract class TheMapper {' : 'interface TheMapper {'
-        compile(methods, head, '}').errors()*.getMessage(null)
+        compile(methods, head, '}').errors().collect { summary(it.getMessage(null)) }
     }
 
     private static Compilation compile(final List<String> methods, final String head, final String... tail) {

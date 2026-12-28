@@ -30,7 +30,8 @@ public final class FormChoice {
             final Supplier<Stream<Answer>> none,
             final Function<TextForm, Stream<Answer>> one) {
         if (forms.size() > ONE) {
-            return Stream.of(Refusal.of(subject, clash(forms, type, ctx)));
+            return Stream.of(Refusal.of(subject, clash(forms, type, ctx))
+                    .correcting("Remove one of them from the processor path"));
         }
         return forms.isEmpty() ? none.get() : one.apply(forms.get(0));
     }
@@ -38,7 +39,6 @@ public final class FormChoice {
     @VisibleForTesting
     String clash(final List<TextForm> forms, final TypeMirror type, final ResolveCtx ctx) {
         final var names = forms.stream().map(form -> form.getClass().getName()).collect(joining(" and "));
-        return "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names
-                + ". Remove one of them from the processor path";
+        return "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names;
     }
 }

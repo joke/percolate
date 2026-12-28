@@ -130,9 +130,9 @@ public final class EnumConversion implements ExpansionStrategy {
         unknown(override, from, source, sourceConstants).ifPresent(refusals::add);
         unknown(override, to, target, targetConstants).ifPresent(refusals::add);
         if (!seen.add(from)) {
-            refusals.add(Refusal.of(
-                    override.getSubject(),
-                    "@MapEnum declares the source constant " + from + " two times. Remove one of them"));
+            refusals.add(
+                    Refusal.of(override.getSubject(), "@MapEnum declares the source constant " + from + " two times")
+                            .correcting("Remove one of them"));
         }
         return refusals;
     }
@@ -173,9 +173,10 @@ public final class EnumConversion implements ExpansionStrategy {
         return uncovered.isEmpty()
                 ? Optional.empty()
                 : Optional.of(Refusal.of(
-                        none(),
-                        "no constant of " + ctx.simpleName(target) + " for the source constant(s) "
-                                + join(", ", uncovered) + ". Add a @MapEnum for each"));
+                                none(),
+                                "no constant of " + ctx.simpleName(target) + " for the source constant(s) "
+                                        + join(", ", uncovered))
+                        .correcting("Add a @MapEnum for each"));
     }
 
     // Renders the whole method body: a switch over the source enum, form chosen by the effective style.

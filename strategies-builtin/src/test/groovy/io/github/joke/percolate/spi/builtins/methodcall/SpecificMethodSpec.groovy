@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** If more than one method accepts the source, the method with the more specific parameter wins, as in Java. */
 @Tag('integration')
 class SpecificMethodSpec extends Specification {
@@ -42,7 +44,7 @@ class SpecificMethodSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.startsWith('ambiguous conversion to java.lang.Integer') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.startsWith('ambiguous conversion to java.lang.Integer') }
     }
 
     def 'a method of a used type wins if its parameter is more specific than the one of the mapper'() {

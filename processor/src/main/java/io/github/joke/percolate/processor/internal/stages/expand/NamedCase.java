@@ -48,7 +48,7 @@ class NamedCase {
         final var closest = sourceOf(goal).map(source -> closest(source, calls)).orElseGet(List::of);
         final var best = preferred(closest);
         if (best.size() > ONE) {
-            refuse(refuse, ambiguity(goal, best));
+            refuse(refuse, ambiguity(goal, best), "Give the methods different names");
             return List.of();
         }
         final var candidates = best.isEmpty() ? preferred(calls) : best;
@@ -187,7 +187,8 @@ class NamedCase {
             final GoalKey goal, final List<Structure.Offer> candidates, final Consumer<Refusal> refuse) {
         candidates.stream()
                 .filter(offer -> isItself(goal, offer))
-                .forEach(offer -> refuse(refuse, endless(call(offer))));
+                .forEach(offer -> refuse(
+                        refuse, endless(call(offer)), "Give it a part of the source, or name a different method"));
         return candidates.stream().filter(offer -> !isItself(goal, offer)).collect(toUnmodifiableList());
     }
 
@@ -199,8 +200,7 @@ class NamedCase {
     @VisibleForTesting
     String endless(final MethodCandidate call) {
         return "using = \"" + call.getMethod().getMethod().getSimpleName()
-                + "\" calls the method itself with its complete source, so the call never ends. Give it a part of the"
-                + " source, or name a different method";
+                + "\" calls the method itself with its complete source, so the call never ends";
     }
 
     @VisibleForTesting
@@ -210,11 +210,11 @@ class NamedCase {
                 .sorted()
                 .collect(joining(" and "));
         return "ambiguous method: using = \"" + goal.using().orElseThrow() + "\" names " + methods
-                + ", and neither is more specific. Give the methods different names";
+                + ", and neither is more specific";
     }
 
     @VisibleForTesting
-    void refuse(final Consumer<Refusal> refuse, final String text) {
-        refuse.accept(Refusal.at(place -> Optional.of(text)));
+    void refuse(final Consumer<Refusal> refuse, final String text, final String correction) {
+        refuse.accept(Refusal.at(place -> Optional.of(text)).correcting(correction));
     }
 }

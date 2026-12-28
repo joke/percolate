@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Only the cost selects a route: the mapper itself wins over a used type, then the order of {@code uses} decides. If
  * two routes are still equal, the compilation fails and the error names them.
@@ -129,10 +131,13 @@ class SelectionByCostSpec extends Specification {
         0 * _
 
         expect:
-        errors(compilation).contains(
-                "no conversion from java.lang.String to t.Item: 'first(…)' of a used type has the same types, and" +
-                        ' percolate does not delegate an abstract method to it. Remove one of the two methods, or add a' +
-                        ' method that converts java.lang.String, or a part of it such as its element type')
+        errors(compilation).size() == 1
+        compilation.errors().first().getMessage(null).contains(
+                "| route: refused: no conversion from java.lang.String to t.Item: 'first(…)' of a used type has the" +
+                        ' same types, and percolate does not delegate an abstract method to it')
+        compilation.errors().first().getMessage(null).contains(
+                '| fix: Remove one of the two methods, or add a method that converts java.lang.String, or a part of' +
+                        ' it such as its element type')
     }
 
     private static Compilation compile(final String uses, final String... members) {
@@ -165,7 +170,7 @@ class SelectionByCostSpec extends Specification {
 
     // The framework adds an error of its own to each mapper that stays deferred.
     private static List<String> errors(final Compilation compilation) {
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }*.replaceFirst(/^\w+\(.*?\): /, '')
+        compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }*.replaceFirst(/^\w+\(.*?\): /, '')
     }
 
     private static String generated(final Compilation compilation) {

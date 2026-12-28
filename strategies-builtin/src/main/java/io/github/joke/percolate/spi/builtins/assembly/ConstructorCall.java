@@ -6,11 +6,14 @@ import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -99,11 +102,28 @@ public final class ConstructorCall implements ExpansionStrategy {
             final Member constructor,
             final Map<String, List<Member>> setters,
             final ResolveCtx ctx) {
-        final var parameters = constructor.getParameters().stream()
-                .map(parameter -> Property.required(parameter.getName(), parameter.getType()))
+        final var parameters = range(0, constructor.getParameters().size())
+                .mapToObj(index -> parameter(constructor, index))
                 .collect(toUnmodifiableList());
         final var assembly = new ObjectAssembly(target, element, parameters, setters);
         return Shape.of(order, assembly.properties(), assembly::rule);
+    }
+
+    // One parameter of the constructor as a property that the object cannot be made without.
+    @VisibleForTesting
+    Property parameter(final Member constructor, final int index) {
+        final var parameter = constructor.getParameters().get(index);
+        final var property = Property.required(parameter.getName(), parameter.getType());
+        return declaration(constructor, index)
+                .map(element -> property.at(Subjects.of(element, null, null)))
+                .orElse(property);
+    }
+
+    @VisibleForTesting
+    Optional<Element> declaration(final Member constructor, final int index) {
+        return Optional.ofNullable(constructor.getElement())
+                .filter(ExecutableElement.class::isInstance)
+                .map(element -> ((ExecutableElement) element).getParameters().get(index));
     }
 
     @VisibleForTesting

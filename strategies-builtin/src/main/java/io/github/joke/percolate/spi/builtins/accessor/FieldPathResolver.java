@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
@@ -40,7 +41,8 @@ public final class FieldPathResolver extends Accessor {
     Step step(final Member field) {
         final var name = field.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N", inputs.single(), name);
-        return new Step(field.getType(), "." + name, STEP_FIELD, codegen);
+        return new Step(field.getType(), "." + name, STEP_FIELD, codegen)
+                .at(Subjects.of(field.getElement(), null, null));
     }
 
     @VisibleForTesting

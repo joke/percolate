@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
@@ -71,7 +72,8 @@ public final class GetterPathResolver extends Accessor {
     Step step(final Member method) {
         final var methodName = method.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), methodName);
-        return new Step(method.getType(), methodName + "()", STEP_GETTER, codegen);
+        return new Step(method.getType(), methodName + "()", STEP_GETTER, codegen)
+                .at(Subjects.of(method.getElement(), null, null));
     }
 
     @VisibleForTesting

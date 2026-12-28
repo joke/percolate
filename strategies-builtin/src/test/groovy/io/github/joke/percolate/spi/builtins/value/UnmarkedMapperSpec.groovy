@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A mapper without null marking declares nothing about a type. The option {@code percolate.nullness.default} decides
  * what this means: non-null by default, or nullable for defensive code.
@@ -269,7 +271,7 @@ class UnmarkedMapperSpec extends Specification {
     }
 
     private static boolean errorFor(final Compilation compilation, final String text) {
-        compilation.errors()*.getMessage(null).any { it.contains(text) }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains(text) }
     }
 
     // The generated map method without its annotation and without the indentation of the class.

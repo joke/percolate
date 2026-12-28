@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** What two supertypes declare with {@code @MapSubtype} must be equal. */
 @Tag('integration')
 class SubtypeDeclarationSpec extends Specification {
@@ -23,7 +25,7 @@ class SubtypeDeclarationSpec extends Specification {
                         'public interface TheMapper extends Dogs, Cats {}'))
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT).any { it.contains('two supertypes') }
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }.any { it.contains('two supertypes') }
     }
 
     private static type(final String name, final String... lines) {

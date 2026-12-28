@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A name connects a source to the return value, and a type only selects the conversion: a method with one mapped
  * parameter uses it, and each other method names its source. An ambient parameter is a source only by its name.
@@ -232,7 +234,7 @@ class ReturnValueSourceSpec extends Specification {
 
     // Without the note of the annotation processing framework that it could not process the mapper.
     private List<String> messages(final Compilation compilation) {
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }
     }
 
     private String generated(final Compilation compilation) {

@@ -73,7 +73,7 @@ class BranchCaseSpec extends Specification {
 
         then:
         1 * branches.isValue(open.binding) >> false
-        1 * branches.refuse(refusals) { it.startsWith('the branches need one source') } >> {}
+        1 * branches.refuse(refusals, { it.startsWith('the branches need one source') }, { it }) >> {}
         1 * branches._
         0 * _
 
@@ -89,7 +89,7 @@ class BranchCaseSpec extends Specification {
 
         then:
         1 * branches.isValue(fallback.binding) >> true
-        1 * branches.refuse(refusals) { it.contains('defaultValue or constant for the return value') } >> {}
+        1 * branches.refuse(refusals, { it.contains('defaultValue or constant for the return value') }, { it }) >> {}
         1 * branches._
         0 * _
 
@@ -133,7 +133,7 @@ class BranchCaseSpec extends Specification {
         1 * branches.declaration(goal) >> Optional.of('using = "x"')
         1 * branches.reachesOtherwise(covered) >> false
         1 * branches.reachesOtherwise(rest) >> true
-        1 * branches.refuse(refusals) { it.contains('no value reaches using = "x"') } >> {}
+        1 * branches.refuse(refusals, { it.contains('no value reaches using = "x"') }, { it }) >> {}
         1 * branches._
         0 * _
 

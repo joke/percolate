@@ -7,6 +7,8 @@ import javax.annotation.processing.Processor
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * What is wrong with {@code @MapSubtype} declarations, and where the compiler says it.
  */
@@ -44,7 +46,7 @@ class SubtypeErrorSpec extends Specification {
     }
 
     static List<String> errors(final compilation) {
-        compilation.errors()*.getMessage(Locale.ROOT)
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 
     static String branch(final String source, final String target) {

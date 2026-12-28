@@ -4,7 +4,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. Checks before the work
 
-- [ ] 1.1 Verify how javac shows a note on an element from a jar. Record in `design.md` if the emitter must leave it out.
+- [x] 1.1 Verify how javac shows a note on an element from a jar. Record in `design.md` if the emitter must leave it out.
 
 ## 2. The model and its renderer
 

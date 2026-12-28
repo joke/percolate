@@ -8,6 +8,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Backs the compile-time-switches page's
  * {@code percolate.helpers.*} entries. The options are about the <em>shape of what is emitted</em> rather than
@@ -103,7 +105,7 @@ class SetterOptionDocExampleSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT) == [
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [
                 "the option percolate.helpers.visibility has the value 'wombat'. It takes private, package, protected or public",
         ]
     }

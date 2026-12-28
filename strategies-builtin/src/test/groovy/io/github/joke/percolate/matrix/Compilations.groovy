@@ -7,6 +7,7 @@ import io.github.joke.percolate.test.PercolateCompiler
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
 /**
@@ -47,7 +48,7 @@ final class Compilations {
     }
 
     static List<String> errors(Compilation compilation) {
-        compilation.errors()*.getMessage(Locale.ROOT)
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 
     static List<String> warnings(Compilation compilation) {

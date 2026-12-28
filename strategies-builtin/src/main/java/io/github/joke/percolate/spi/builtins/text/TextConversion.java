@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.text;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -23,6 +24,7 @@ import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Converts the source of a goal to a text, and a text that is the source to the target, with the form of the other
 // type. It is offered only for the source itself, so the result of a step never becomes a text, and a constant is not
@@ -56,10 +58,35 @@ public final class TextConversion implements ExpansionStrategy {
                 type,
                 none(),
                 ctx,
-                Stream::empty,
+                () -> Stream.of(unknown(toText, type, ctx)),
                 form -> toText
-                        ? rule(source, target, false, value -> form.toText(value, type, ctx))
-                        : rule(source, target, true, value -> form.fromText(value, type, ctx)));
+                        ? directed(source, target, false, value -> form.toText(value, type, ctx), ctx)
+                        : directed(source, target, true, value -> form.fromText(value, type, ctx), ctx));
+    }
+
+    // No form says how the text of the type is written or read.
+    @VisibleForTesting
+    Answer unknown(final boolean toText, final TypeMirror type, final ResolveCtx ctx) {
+        final var direction = toText ? "writes no text for " : "reads no text as ";
+        return Decline.of("a text conversion", "percolate " + direction + ctx.simpleName(type));
+    }
+
+    // A form can have one direction only. Then a method of the author is the way to the other one.
+    @VisibleForTesting
+    Stream<Answer> directed(
+            final TypeUse source,
+            final TypeUse target,
+            final boolean partial,
+            final Function<CodeBlock, Optional<CodeBlock>> direction,
+            final ResolveCtx ctx) {
+        final var offered = rule(source, target, partial, direction).collect(toUnmodifiableList());
+        return offered.isEmpty() ? Stream.of(noDirection(source, target)) : offered.stream();
+    }
+
+    @VisibleForTesting
+    Answer noDirection(final TypeUse source, final TypeUse target) {
+        return Decline.of("a text conversion", "the text form cannot convert " + source.text() + " to " + target.text())
+                .correcting("Add a method such as '" + target.text() + " convert(" + source.text() + " source)'");
     }
 
     // One side is a String and the other one is not, and the author has no method for the pair.

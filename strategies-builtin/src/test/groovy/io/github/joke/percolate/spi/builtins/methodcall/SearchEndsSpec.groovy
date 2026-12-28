@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * The search ends for each type, also for a type whose supertype names deeper types than the type shows, and it does
  * not refuse such a type only because of that depth.
@@ -47,7 +49,7 @@ class SearchEndsSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains('a sequence never becomes one value') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains('a sequence never becomes one value') }
     }
 
     private static Compilation compile(final String declaration, final String parent) {

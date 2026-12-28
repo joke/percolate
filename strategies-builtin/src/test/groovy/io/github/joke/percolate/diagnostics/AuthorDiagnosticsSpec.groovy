@@ -8,6 +8,8 @@ import spock.lang.Tag
 
 import javax.tools.Diagnostic
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Each error that a declaration or a missing conversion causes, with its complete text. The texts use the names and the
  * types that the author wrote, and each cause is reported exactly one time.
@@ -62,7 +64,7 @@ class AuthorDiagnosticsSpec extends Specification {
         'a second override'           | ['@MapEnum(source = "ONE", target = "ONE") @MapEnum(source = "ONE", target = "TWO") Other map(Kind kind);'] | 'map(test.Kind): @MapEnum declares the source constant ONE two times. Remove one of them'
         'an override without an enum' | ['@MapEnum(source = "ONE", target = "ONE") @Map(target = "name", source = "item.name") Item map(Item item);'] | "map(test.Item): '@MapEnum' has no effect on the return value. Remove it"
         'a missing conversion'        | ['@Map(target = "color", source = "person.age") Paint map(Person person);']              | "map(test.Person): no conversion from int to test.Color for the target 'color' (source 'person.age'). Add a method such as 'test.Color convert(int source)'"
-        'a missing element conversion' | ['java.util.List<Paint> map(java.util.List<Person> persons);']                          | "map(java.util.List<test.Person>): no conversion from test.Person to test.Paint for an element of the return value. Add a method such as 'test.Paint convert(test.Person source)'"
+        'a missing element conversion' | ['java.util.List<Paint> map(java.util.List<Person> persons);']                          | "map(java.util.List<test.Person>): no conversion from test.Person to test.Paint for an element of the return value. Add a method such as 'test.Paint convert(test.Person source)'. Name 'color' of test.Paint with @Map"
     }
 
     def 'two methods with two broken properties each give four errors at their methods'() {
@@ -127,7 +129,7 @@ class AuthorDiagnosticsSpec extends Specification {
     }
 
     private static List<String> errors(final List<String> methods) {
-        compile(methods).errors()*.getMessage(null)
+        compile(methods).errors().collect { summary(it.getMessage(null)) }
     }
 
     private static Compilation compile(final List<String> methods) {

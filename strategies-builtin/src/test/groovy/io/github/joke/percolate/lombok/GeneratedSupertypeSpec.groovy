@@ -13,6 +13,8 @@ import javax.lang.model.SourceVersion
 import javax.lang.model.element.TypeElement
 import javax.tools.Diagnostic
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A class whose superclass a different processor generates: in the first round its inherited members are not there, so
  * percolate has to ask again instead of building the object without them.
@@ -28,7 +30,7 @@ class GeneratedSupertypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) == errors
+        compilation.errors().collect { summary(it.getMessage(null)) } == errors
         compilation.diagnostics().findAll { it.kind == Diagnostic.Kind.WARNING }.every {
             !it.getMessage(null).contains('last round')
         }

@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Two accessors of one segment can have different types or a different nullness. Each of them is a possible source, and
  * the cost of the complete plan decides.
@@ -56,7 +58,7 @@ class SeveralAccessorsSpec extends Specification {
         0 * _
 
         expect:
-        def messages = compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
+        def messages = compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }
         messages.size() == 1
         messages[0].contains("the target 'x'") || messages[0].contains('java.util.Date')
     }

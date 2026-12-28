@@ -82,7 +82,7 @@ public class SourceReads {
         final var codegen = read.getCodegen();
         final OperationCodegen unwrapped =
                 inputs -> codegen.render(new SingleValue(value(present, inputs.single()), inputs));
-        return new Read(read.getLabel(), read.getWeight(), unwrapped, read.getResult());
+        return new Read(read.getLabel(), read.getWeight(), unwrapped, read.getResult(), read.getSubject());
     }
 
     // The value of the container, or null if there is no container or no value in it.

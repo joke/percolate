@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
@@ -57,6 +58,7 @@ public final class MethodPathResolver extends Accessor {
     Step step(final Member method) {
         final var name = method.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), name);
-        return new Step(method.getType(), name + "()", STEP_METHOD, codegen);
+        return new Step(method.getType(), name + "()", STEP_METHOD, codegen)
+                .at(Subjects.of(method.getElement(), null, null));
     }
 }

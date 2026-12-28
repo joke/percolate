@@ -29,6 +29,7 @@ class ResultCheck {
         return rule.getResult()
                 .filter(result -> !ctx.isAssignable(result, target))
                 .map(result -> Refusal.at(place -> Optional.of("'" + rule.getLabel() + reason(place, result, target)))
+                        .correcting(place -> correction(place, result, target))
                         .asFallback(!readsSource(goal, rule)));
     }
 
@@ -46,26 +47,43 @@ class ResultCheck {
 
     @VisibleForTesting
     String reason(final Place place, final TypeUse result, final TypeUse target) {
-        return result.getNullness().fits(target.getNullness())
-                ? differentType(place, result, target)
-                : nullableResult(place);
+        return isDifferentType(result, target) ? differentType(place, result, target) : nullableResult(place);
+    }
+
+    @VisibleForTesting
+    String correction(final Place place, final TypeUse result, final TypeUse target) {
+        return isDifferentType(result, target)
+                ? "Declare the same nullness, or add a method that converts it"
+                : nullableCorrection(place);
+    }
+
+    // Else the result is refused only because it can be null.
+    @VisibleForTesting
+    boolean isDifferentType(final TypeUse result, final TypeUse target) {
+        return result.getNullness().fits(target.getNullness());
     }
 
     @VisibleForTesting
     String differentType(final Place place, final TypeUse result, final TypeUse target) {
         return "' cannot produce " + place.description() + ", because its result has the type " + result.text()
-                + " and " + target.text()
-                + " is necessary. Declare the same nullness, or add a method that converts it";
+                + " and " + target.text() + " is necessary";
     }
 
     @VisibleForTesting
     String nullableResult(final Place place) {
+        return place.isDeclared()
+                ? "' cannot produce " + place.description() + ", because its result can be null and the target is not"
+                        + " @Nullable"
+                : "' is not used for " + place.description() + ", because its result can be null and the next"
+                        + " conversion does not accept null";
+    }
+
+    @VisibleForTesting
+    String nullableCorrection(final Place place) {
         if (!place.isDeclared()) {
-            return "' is not used for " + place.description() + ", because its result can be null and the next"
-                    + " conversion does not accept null. Use a method whose result is not @Nullable";
+            return "Use a method whose result is not @Nullable";
         }
-        return "' cannot produce " + place.description() + ", because its result can be null and the target is not"
-                + " @Nullable. Make the target @Nullable,"
+        return "Make the target @Nullable,"
                 + (place.isElement() ? "" : " declare a defaultValue in @Map,")
                 + " or use a method whose result is not @Nullable";
     }
