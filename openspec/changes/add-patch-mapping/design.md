@@ -170,8 +170,8 @@ Structure:
   property (D2, D3), and `IdleMappings` reports a mapping without an effect.
 * `CheckedObjects` collects the objects that the source check looks at (D4). Each has a standing: patch, below (only at
   an `over`) or plain.
-* D4 needs the members that the mappings supply. `TargetCheck` thus keeps the fills on the binding that it returns. The
-  search does not read them.
+* D4 needs the mappings and the members that they supply. `CheckedObjects` takes the mappings from the directives of the
+  method, and the members from the tree that `TargetCheck` returns. `TargetCheck` and `Binding` do not change.
 
 Small decisions:
 
@@ -185,3 +185,6 @@ Known limits:
 * An object that is a patch of one mapping and the `over` of another one does not report a replaced property.
 * If the same `source` has two `@MapAll` with a different `over`, only the first one is used for the other checks.
 * For a property that is only at `over`, the messages of the source check say "a source of `@MapAll`".
+* The risk about Lombok is smaller than described above. A property with a different name is lost only if nothing makes
+  percolate wait for a later round. If Lombok creates all accessors of the patch, and one name is equal, percolate
+  waits, sees the other property, and reports it. `SameModuleLombokSpec` shows both cases, and the manual says it.
