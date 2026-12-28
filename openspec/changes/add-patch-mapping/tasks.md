@@ -21,10 +21,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. The check of the source
 
-- [ ] 3.1 Check the object that is laid over a second one at each level (design D4). Verify with compile tests for each scenario of "A value of a patch is never lost", with the level from the method, the mapper and the option.
-- [ ] 3.2 Check the object at `over`, and leave out its replaced properties. Verify with compile tests for each scenario of "A replaced value is not reported" and for "The object below a patch".
-- [ ] 3.3 Verify with compile tests one object that has more than one role: the source of two mappings of which one has an `over`, and an object that is the `over` of one mapping and the source of a different one.
-- [ ] 3.4 Verify that the proposal of each new or changed message compiles if it is copied into the mapper, and that all existing rows for unmapped properties stay the same.
+- [x] 3.1 Check the object that is laid over a second one at each level (design D4). Verify with compile tests for each scenario of "A value of a patch is never lost", with the level from the method, the mapper and the option.
+- [x] 3.2 Check the object at `over`, and leave out its replaced properties. Verify with compile tests for each scenario of "A replaced value is not reported" and for "The object below a patch".
+- [x] 3.3 Verify with compile tests one object that has more than one role: the source of two mappings of which one has an `over`, and an object that is the `over` of one mapping and the source of a different one.
+- [x] 3.4 Verify that the proposal of each new or changed message compiles if it is copied into the mapper, and that all existing rows for unmapped properties stay the same.
 
 ## 4. The manual
 
