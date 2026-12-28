@@ -15,12 +15,12 @@ The architecture causes this: a diagnostic is one position and one finished text
 - A strategy can say why it offers no route.
 - Each related location of an error is also a compiler `note` at that element, so that an IDE and an agent can open it.
 - The error alone names each location, without the notes. The option `-nowarn` removes notes.
-- **BREAKING**: a text dump replaces the DOT files. It shows the same data without the rule that leaves out detail, as an indented outline. The error says where the dump is.
 
 Not in this change:
 
 - The location of a failure at runtime, for example the element of a stream that has a wrong text. It would make the generated code slower and longer.
-- A drawing of the graph, in DOT or in ASCII.
+- A change of the DOT debug files. A dump is a tool for developers of percolate and of strategies; the error must be sufficient without it. A text dump was planned and then removed: Gradle restores or removes a file of the `Filer` after a failed incremental compilation, so an error cannot refer to it.
+- A drawing of the graph in ASCII.
 - A second output format for tools.
 
 ## Experiment
@@ -55,21 +55,18 @@ Not checked: Maven, the Eclipse compiler, and javac 11.
 
 ### New Capabilities
 
-- `failure-report`: the content of an error of the search, its code, its notes and the text dump.
+- `failure-report`: the content of an error of the search, its code and its notes.
 
 ### Modified Capabilities
 
 - `diagnostics`: a diagnostic has more than one location.
 - `realisation-validation`: the error shows each route, not only the first one.
-- `graph-debug-output`: the text dump replaces the DOT files.
-- `processor`: one dump stage replaces two.
-- `code-generation`, `nullability`: they no longer name the DOT output.
 - `strategy-refusals`: the reason of a refusal is a part of the data.
-- `user-manual`: how to read an error, the codes and the dump.
+- `user-manual`: how to read an error and the codes.
 
 ## Impact
 
 - `spi`: `Refusal` and possibly `Rule` give data, not finished text. A strategy of a third party must change.
-- `processor`: the model of a failure, its renderer, the notes and the dump. `DotRenderer` is removed.
+- `processor`: the model of a failure, its renderer, and the notes. `DotRenderer` only follows the change of `Refusal`.
 - `strategies-builtin`: each refusal changes.
 - Many tests compare texts of errors. They must change.
