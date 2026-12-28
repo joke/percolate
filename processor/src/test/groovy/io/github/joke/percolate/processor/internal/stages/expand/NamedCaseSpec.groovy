@@ -72,7 +72,7 @@ class NamedCaseSpec extends Specification {
         1 * named.closest(type('S'), [one, two]) >> [one, two]
         1 * named.preferred([one, two]) >> [one, two]
         1 * named.ambiguity(goal, [one, two]) >> 'two of them'
-        1 * named.refuse(refusals, 'two of them') >> {}
+        1 * named.refuse(refusals, 'two of them', 'Give the methods different names') >> {}
         1 * named._
         0 * _
 
@@ -521,7 +521,7 @@ class NamedCaseSpec extends Specification {
         2 * named.isItself(goal, two) >> false
         1 * named.call(one) >> candidate
         1 * named.endless(candidate) >> 'endless'
-        1 * named.refuse(refusals, 'endless') >> {}
+        1 * named.refuse(refusals, 'endless', 'Give it a part of the source, or name a different method') >> {}
         1 * named._
         0 * _
 
@@ -564,18 +564,17 @@ class NamedCaseSpec extends Specification {
         0 * _
 
         expect:
-        endless == 'using = "conv" calls the method itself with its complete source, so the call never ends. ' +
-                'Give it a part of the source, or name a different method'
-        ambiguity == 'ambiguous method: using = "conv" names \'also()\' and \'conv()\', and neither is more specific. ' +
-                'Give the methods different names'
+        endless == 'using = "conv" calls the method itself with its complete source, so the call never ends'
+        ambiguity == 'ambiguous method: using = "conv" names \'also()\' and \'conv()\', and neither is more specific'
     }
 
     def 'a refusal has its text at each place'() {
         when:
-        named.refuse(refusals, 'why')
+        named.refuse(refusals, 'why', 'do this')
 
         then:
-        1 * refusals.accept { Refusal refusal -> refusal.text.apply(null) == Optional.of('why') }
+        1 * refusals.accept { Refusal refusal ->
+            refusal.reason.apply(null) == Optional.of('why') && refusal.correction.apply(null) == Optional.of('do this') }
         1 * named._
         0 * _
     }

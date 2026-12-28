@@ -73,23 +73,25 @@ class ResultCheckSpec extends Specification {
         def reason = check.reason(place, type('B'), type('Target'))
 
         expect:
-        reason == ("' cannot produce null, because its result has the type B and Target is necessary. Declare the"
-                + ' same nullness, or add a method that converts it')
+        reason == "' cannot produce null, because its result has the type B and Target is necessary"
+        check.correction(place, type('B'), type('Target')) == 'Declare the same nullness, or add a method that converts it'
     }
 
     def 'a nullable result of a declared place names what the author can do'() {
         when:
         def reason = check.reason(place, nullable('B'), type('Target'))
 
+        def correction = check.correction(place, nullable('B'), type('Target'))
+
         then:
-        1 * place.declared >> true
+        2 * place.declared >> true
         1 * place.description() >> 'the place'
         1 * place.element >> element
         0 * _
 
         expect:
-        reason == ("' cannot produce the place, because its result can be null and the target is not @Nullable. Make"
-                + ' the target @Nullable,' + extra + ' or use a method whose result is not @Nullable')
+        reason == "' cannot produce the place, because its result can be null and the target is not @Nullable"
+        correction == 'Make the target @Nullable,' + extra + ' or use a method whose result is not @Nullable'
 
         where:
         element | extra
@@ -101,14 +103,16 @@ class ResultCheckSpec extends Specification {
         when:
         def reason = check.nullableResult(place)
 
+        def correction = check.nullableCorrection(place)
+
         then:
-        1 * place.declared >> false
+        2 * place.declared >> false
         1 * place.description() >> 'the place'
         0 * _
 
         expect:
-        reason == ("' is not used for the place, because its result can be null and the next conversion does not"
-                + ' accept null. Use a method whose result is not @Nullable')
+        reason == "' is not used for the place, because its result can be null and the next conversion does not accept null"
+        correction == 'Use a method whose result is not @Nullable'
     }
 
     def 'the refusal text starts with the label of the rule'() {
@@ -116,7 +120,7 @@ class ResultCheckSpec extends Specification {
 
         when:
         def refusal = check.refusalOf(key(), subject).get()
-        def text = refusal.text.apply(place).get()
+        def text = refusal.reason.apply(place).get()
 
         then:
         1 * ctx.isAssignable(type('B'), type('Target')) >> false

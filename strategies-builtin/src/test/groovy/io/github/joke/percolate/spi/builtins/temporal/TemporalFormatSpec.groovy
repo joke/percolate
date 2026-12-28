@@ -409,7 +409,7 @@ class TemporalFormatSpec extends Specification {
         answers.size() == 1
         answers[0] instanceof Refusal
         answers[0].subject.is(Subjects.none())
-        answers[0].text.apply(null).get().startsWith('format "{" is not a pattern of ')
+        answers[0].reason.apply(null).get().startsWith('format "{" is not a pattern of ')
     }
 
     def 'a type of java.time other than Instant is temporal'() {

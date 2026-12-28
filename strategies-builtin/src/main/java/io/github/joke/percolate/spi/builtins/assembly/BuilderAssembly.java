@@ -127,7 +127,11 @@ public abstract class BuilderAssembly implements ExpansionStrategy {
     @VisibleForTesting
     protected Property builderProperty(final String name, final List<Member> setters, final Set<String> extras) {
         final var property = propertyOf(name, setters);
-        return extras.contains(name) ? extra(name, property.getType()).overloaded(property.getOverloads()) : property;
+        return extras.contains(name)
+                ? extra(name, property.getType())
+                        .overloaded(property.getOverloads())
+                        .at(property.getSubject())
+                : property;
     }
 
     // The builder's single-argument, self-returning methods. Lombok names its own helpers with a '$'.

@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A mapper or a method of a shape that percolate cannot implement is refused with the reason.
  */
@@ -24,7 +26,7 @@ class UnsupportedMapperSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT) == [error]
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [error]
 
         where:
         name               | mapper | method                       | error

@@ -5,6 +5,7 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.tools.JavaFileObject
+import static io.github.joke.percolate.test.ErrorText.summary
 
 /**
  * What is wrong with a {@code @MapAll}, and where the compiler says it. The annotations of the method under test start
@@ -541,6 +542,6 @@ class MapAllErrorSpec extends Specification {
     }
 
     private static List<String> texts(final List errors) {
-        errors*.getMessage(Locale.ROOT)
+        errors.collect { summary(it.getMessage(Locale.ROOT)) }
     }
 }

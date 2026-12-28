@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Refusal;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ public final class GoalNode {
     private final GoalKey goal;
     private final List<RuleNode> rules = new ArrayList<>();
     private final List<Refusal> refusals = new ArrayList<>();
+    private final List<Decline> declines = new ArrayList<>();
     private final List<RuleNode> users = new ArrayList<>();
 
     // The cheapest rule, or nothing as long as no rule reaches the goal.

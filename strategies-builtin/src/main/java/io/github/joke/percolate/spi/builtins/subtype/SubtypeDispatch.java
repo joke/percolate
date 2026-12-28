@@ -87,10 +87,8 @@ public final class SubtypeDispatch implements ExpansionStrategy {
 
     @VisibleForTesting
     Answer container(final TypeUse source, final DirectiveInput first) {
-        return Refusal.of(
-                first.getSubject(),
-                "@MapSubtype needs one value, and " + source.text() + " is a container. Declare the branches on a"
-                        + " method for one element, and percolate uses it for each element");
+        return Refusal.of(first.getSubject(), "@MapSubtype needs one value, and " + source.text() + " is a container")
+                .correcting("Declare the branches on a method for one element, and percolate uses it for each element");
     }
 
     // Adds the branch to found, or each reason why it is wrong to refusals.

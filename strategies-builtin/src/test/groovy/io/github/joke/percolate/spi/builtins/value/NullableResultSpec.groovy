@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A {@code @Nullable} result of a conversion method is handled like a {@code @Nullable} source: a non-null slot needs a
  * default, and an element of a non-null list is an error.
@@ -279,7 +281,7 @@ class NullableResultSpec extends Specification {
 
     // Without the error of auto-common for a mapper that waits for a later round.
     private static List<String> messages(final Compilation compilation) {
-        compilation.errors()*.getMessage(null).findAll { !it.contains('MiscError') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.findAll { !it.contains('MiscError') }
     }
 
     private static Compilation compile(final JavaFileObject mapper) {

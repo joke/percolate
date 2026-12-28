@@ -13,6 +13,8 @@ import javax.lang.model.SourceVersion
 import javax.lang.model.element.TypeElement
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * {@code @MapSubtype} where the result depends on more than one compilation, on a different processor or on checked
  * exceptions.
@@ -47,7 +49,7 @@ class SubtypeCompilationSpec extends Specification {
     }
 
     static List<String> errors(final Compilation compilation) {
-        compilation.errors()*.getMessage(Locale.ROOT)
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 
     static Map<String, byte[]> classes(final Compilation compilation) {

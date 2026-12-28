@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * The content of a {@code Flux} and of a {@code Mono} is never {@code null}, also if {@code percolate.nullness.default}
  * is {@code nullable} and the mapper has no mark. A conversion method without a mark can still return {@code null}.
@@ -42,7 +44,7 @@ class NonNullContentSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.startsWith("'conv(…)' cannot produce ${place}") }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.startsWith("'conv(…)' cannot produce ${place}") }
 
         where:
         kind   | place

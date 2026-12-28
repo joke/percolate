@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** Where the levels for unmapped properties can stand, and the options that select them. */
 @Tag('integration')
 class UnmappedDeclarationSpec extends Specification {
@@ -98,6 +100,6 @@ class UnmappedDeclarationSpec extends Specification {
     }
 
     private static List<String> texts(Compilation compilation) {
-        compilation.errors()*.getMessage(Locale.ROOT)
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 }

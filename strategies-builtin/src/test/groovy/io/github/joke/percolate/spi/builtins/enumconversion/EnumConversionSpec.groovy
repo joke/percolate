@@ -201,13 +201,16 @@ class EnumConversionSpec extends Specification {
         TypeMirror sourceType = Mock()
 
         when:
-        def texts = enumConversion
+        def refusals = enumConversion
                 .wrongOverrides(
                         sourceType,
                         targetType,
                         [enumOverride('NEW', 'NOPE'), enumOverride('NEW', 'CREATED'), enumOverride('GONE', 'CREATED')],
                         ctx)
-                *.text*.apply(Mock(Place))*.get()
+                .toList()
+        Place place = Mock()
+        def texts = refusals*.reason*.apply(place)*.get()
+        def corrections = refusals*.correction*.apply(place)*.orElse(null)
 
         then:
         1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('OPEN')].stream() }
@@ -219,9 +222,10 @@ class EnumConversionSpec extends Specification {
         expect:
         texts == [
                 '@MapEnum names NOPE, and Status has no such constant. It has CREATED',
-                '@MapEnum declares the source constant NEW two times. Remove one of them',
+                '@MapEnum declares the source constant NEW two times',
                 '@MapEnum names GONE, and Kind has no such constant. It has NEW, OPEN',
         ]
+        corrections == [null, 'Remove one of them', null]
     }
 
     def 'an override without any fault gives no refusal'() {
@@ -471,7 +475,8 @@ switch (v) {
 
         when:
         def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
-        def text = refusal.get().text.apply(place)
+        def text = refusal.get().reason.apply(place)
+        def correction = refusal.get().correction.apply(place)
 
         then:
         1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('CANCELLED')].stream() }
@@ -481,7 +486,8 @@ switch (v) {
 
         expect:
         refusal.get().subject.is(Subjects.none())
-        text == Optional.of('no constant of Status for the source constant(s) CANCELLED. Add a @MapEnum for each')
+        text == Optional.of('no constant of Status for the source constant(s) CANCELLED')
+        correction == Optional.of('Add a @MapEnum for each')
     }
 
     def 'refusalOf accepts a source whose constants all have a target'() {

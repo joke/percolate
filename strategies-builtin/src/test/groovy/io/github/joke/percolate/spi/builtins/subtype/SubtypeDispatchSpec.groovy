@@ -52,7 +52,7 @@ class SubtypeDispatchSpec extends Specification {
     }
 
     String reasonOf(final Answer answer) {
-        (answer as Refusal).text.apply(null).get()
+        (answer as Refusal).reason.apply(null).get()
     }
 
     def 'a goal without a branch of this annotation gets no answer'() {
@@ -133,7 +133,8 @@ class SubtypeDispatchSpec extends Specification {
         answers.size() == 1
         answers[0].subject.is(subject)
         reasonOf(answers[0]).contains("and ${pet.text()} is a container")
-        reasonOf(answers[0]).contains('is a container. Declare the branches on a method for one element')
+        reasonOf(answers[0]).contains('is a container')
+        (answers[0] as Refusal).correction.apply(null) == Optional.of('Declare the branches on a method for one element, and percolate uses it for each element')
     }
 
     def 'wrong branches are refused, and no rule is made'() {

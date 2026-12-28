@@ -322,7 +322,7 @@ class LegacyTemporalFormatSpec extends Specification {
         answers.size() == 1
         answers[0] instanceof Refusal
         answers[0].subject.is(Subjects.none())
-        answers[0].text.apply(null).get().startsWith('format "b" is not a pattern of ')
+        answers[0].reason.apply(null).get().startsWith('format "b" is not a pattern of ')
     }
 
     private static String parseAsDateExpr(final String pattern, final String source) {

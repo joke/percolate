@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A missing conversion names a method of the mapper that would give it and that the generated class cannot call.
  */
@@ -21,7 +23,7 @@ class UnusableMethodSpec extends Specification {
                 '}'))
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT).every {
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }.every {
             it.contains("The method 'conv(java.util.Date)' is ${kind}, so percolate does not call it")
         }
         !compilation.errors().empty

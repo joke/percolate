@@ -70,7 +70,7 @@ public class DotRenderer {
         final var refusals = goal.getRefusals();
         for (var index = 0; index < refusals.size(); index++) {
             final var id = "x" + goal.getNumber() + "_" + index;
-            refusals.get(index).getText().apply(drawing.getSpot()).ifPresent(text -> note(drawing, id, text, box));
+            refusals.get(index).getReason().apply(drawing.getSpot()).ifPresent(text -> note(drawing, id, text, box));
         }
     }
 

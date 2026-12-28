@@ -19,7 +19,7 @@ class RefusalSpec extends Specification {
 
         when:
         def refusal = Refusal.of(subject, 'not possible')
-        def text = refusal.text.apply(place)
+        def text = refusal.reason.apply(place)
 
         then:
         0 * _
@@ -33,7 +33,7 @@ class RefusalSpec extends Specification {
     def 'a refusal can create its text for the place, and then has no subject'() {
         when:
         def refusal = Refusal.at { Place at -> Optional.of(at.description()) }
-        def text = refusal.text.apply(place)
+        def text = refusal.reason.apply(place)
 
         then:
         1 * place.description() >> 'the return value'
@@ -56,7 +56,7 @@ class RefusalSpec extends Specification {
 
         expect:
         changed.fallback
-        changed.text.is(refusal.text)
+        changed.reason.is(refusal.reason)
         !changed.asFallback(false).fallback
         changed != refusal
         changed.asFallback(false) == refusal
@@ -66,13 +66,55 @@ class RefusalSpec extends Specification {
     def 'a refusal gives itself to the consumer of refusals'() {
         Consumer<Rule> rules = Mock()
         Consumer<Refusal> refusals = Mock()
+        Consumer<Decline> declines = Mock()
         def refusal = Refusal.of(Subjects.none(), 'reason')
 
         when:
-        refusal.match(rules, refusals)
+        refusal.match(rules, refusals, declines)
 
         then:
         1 * refusals.accept(refusal)
         0 * _
+    }
+
+    def 'a refusal has no correction of its own'() {
+        def refusal = Refusal.of(Subjects.none(), 'reason')
+
+        when:
+        def correction = refusal.correction.apply(place)
+
+        then:
+        0 * _
+
+        expect:
+        correction == Optional.empty()
+    }
+
+    def 'a correction is kept apart from the reason, and stays with a fallback'() {
+        def refusal = Refusal.of(Subjects.none(), 'reason')
+
+        when:
+        def corrected = refusal.correcting('remove it').asFallback(true)
+        def correction = corrected.correction.apply(place)
+
+        then:
+        0 * _
+
+        expect:
+        correction == Optional.of('remove it')
+        corrected.reason.is(refusal.reason)
+    }
+
+    def 'a correction can create its text for the place'() {
+        when:
+        def corrected = Refusal.of(Subjects.none(), 'reason').correcting { Place at -> "change ${at.description()}".toString() }
+        def correction = corrected.correction.apply(place)
+
+        then:
+        1 * place.description() >> 'the target'
+        0 * _
+
+        expect:
+        correction == Optional.of('change the target')
     }
 }

@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * An additional annotation that is permitted only on methods, fields and parameters is not a part of a type. It
  * describes the value of the member that carries it, and not the elements of that value.
@@ -63,7 +65,7 @@ class MemberAnnotationNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains('can be null, but the target is not @Nullable')
         }
 
@@ -119,7 +121,7 @@ class MemberAnnotationNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains('conv') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains('conv') }
     }
 
     def 'the annotation describes the list and not its elements'() {
@@ -149,7 +151,7 @@ class MemberAnnotationNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains('can be null, but the target is not @Nullable')
         }
     }

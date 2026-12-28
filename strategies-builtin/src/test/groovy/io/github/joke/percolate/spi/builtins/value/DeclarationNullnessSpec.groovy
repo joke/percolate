@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * The nullness of an element comes from the class that declares the type, here the target class. The mark of the mapper
  * does not decide about it. The option {@code percolate.nullness.default} is {@code nullable} in each case.
@@ -33,7 +35,7 @@ class DeclarationNullnessSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains('its result can be null and the target is not @Nullable')
         }
 

@@ -130,8 +130,8 @@ class MapMappingSpec extends Specification {
         expect:
         answer instanceof Refusal
         answer.subject == Subjects.none()
-        answer.text.apply(null).get().startsWith("percolate cannot create ${targetType.text()}: ")
-        answer.text.apply(null).get().endsWith(
+        answer.reason.apply(null).get().startsWith("percolate cannot create ${targetType.text()}: ")
+        answer.correction.apply(null).get().endsWith(
                 "Add a method such as '${targetType.text()} convert(${from.text()} source)'")
     }
 
@@ -146,7 +146,7 @@ class MapMappingSpec extends Specification {
         0 * _
 
         expect:
-        refusal.text.apply(null).get().endsWith(', or write a type argument in place of each wildcard')
+        refusal.correction.apply(null).get().endsWith(', or write a type argument in place of each wildcard')
     }
 
     def 'a class that can be created gives a rule with the key and the value'() {

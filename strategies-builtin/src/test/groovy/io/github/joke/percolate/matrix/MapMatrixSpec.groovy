@@ -5,6 +5,7 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
 import static io.github.joke.percolate.matrix.Vocabulary.A
 import static io.github.joke.percolate.matrix.Vocabulary.C
 import static io.github.joke.percolate.matrix.Vocabulary.CONVERSION
@@ -231,7 +232,7 @@ class MapMatrixSpec extends Specification {
                         "public interface M { ${target} map(java.util.Map<String, Long> a); }"))
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT).every { it.contains('percolate cannot create') && it.contains('Add a method') }
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }.every { it.contains('percolate cannot create') && it.contains('Add a method') }
         !compilation.errors().empty
 
         where:
@@ -251,7 +252,7 @@ class MapMatrixSpec extends Specification {
                         'package m;',
                         '@io.github.joke.percolate.Mapper',
                         "public interface M { ${target} map(java.util.Map<String, Long> a); }"))
-        def errors = compilation.errors()*.getMessage(Locale.ROOT)
+        def errors = compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
 
         expect:
         errors.size() == 1

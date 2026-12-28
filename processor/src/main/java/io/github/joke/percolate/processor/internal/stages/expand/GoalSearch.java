@@ -130,7 +130,9 @@ class GoalSearch {
         final var offers = Stream.<Structure.Offer>builder();
         strategy.rules(node.getGoal(), ctx)
                 .forEach(answer -> answer.match(
-                        rule -> offers.add(new Structure.Offer(strategy.getClass(), rule)), node.getRefusals()::add));
+                        rule -> offers.add(new Structure.Offer(strategy.getClass(), rule)),
+                        node.getRefusals()::add,
+                        node.getDeclines()::add));
         return offers.build()
                 .filter(offer -> limits.permitsWeight(
                         offer.getStrategy(), offer.getRule().getWeight()));
@@ -200,13 +202,14 @@ class GoalSearch {
         final var rest = nodeOf(goals.after(goal, read));
         final var parent = source(requireNonNull(goal.source().orElse(null)));
         final var rule = Rule.of(Rule.Kind.USE, read.getLabel(), read.getWeight(), read.getCodegen(), parent);
-        land(
+        land(new RuleNode(
                 node,
                 strategy,
                 rule,
                 List.of(
                         new Operand(parent, Optional.empty()),
-                        new Operand(Premise.from(read.getResult()), Optional.of(rest))));
+                        new Operand(Premise.from(read.getResult()), Optional.of(rest))),
+                read.getSubject()));
     }
 
     @VisibleForTesting
@@ -215,8 +218,12 @@ class GoalSearch {
             final Class<? extends ExpansionStrategy> strategy,
             final Rule rule,
             final List<Operand> operands) {
-        final var landed = new RuleNode(node, strategy, rule, operands);
-        node.getRules().add(landed);
+        land(new RuleNode(node, strategy, rule, operands));
+    }
+
+    @VisibleForTesting
+    void land(final RuleNode landed) {
+        landed.getGoal().getRules().add(landed);
         landed.needs().forEach(needed -> needed.getUsers().add(landed));
     }
 }

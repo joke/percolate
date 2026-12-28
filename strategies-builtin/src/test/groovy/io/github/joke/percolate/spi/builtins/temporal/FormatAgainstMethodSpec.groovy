@@ -5,6 +5,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** A parse with a declared {@code format} is a normal conversion, so its cost decides against a method of the mapper. */
 @Tag('integration')
 class FormatAgainstMethodSpec extends Specification {
@@ -38,7 +40,7 @@ class FormatAgainstMethodSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) ==
+        compilation.errors().collect { summary(it.getMessage(null)) } ==
                 ["map(examples.Source): 'format' has no effect on 'day'. Remove it"]
     }
 

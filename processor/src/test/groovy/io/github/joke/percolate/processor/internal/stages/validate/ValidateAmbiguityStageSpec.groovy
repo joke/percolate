@@ -1,13 +1,18 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
+import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.CostSettler
+import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
+
+import javax.lang.model.element.TypeElement
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.Graphs.CODE
@@ -28,14 +33,18 @@ class ValidateAmbiguityStageSpec extends Specification {
 
     MapperContext context = Mock()
     CostSettler settler = Mock()
+    SpotSubjects subjects = Mock()
+    FailureRenderer renderer = Mock()
     @Subject
-    ValidateAmbiguityStage stage = new ValidateAmbiguityStage(new CostSettler(), new PlanWalk())
+    ValidateAmbiguityStage stage = new ValidateAmbiguityStage(new CostSettler(), new PlanWalk(), subjects, renderer)
 
     def 'two cheapest rules are one error that names them in order'() {
         def root = node()
         def first = land(root, rule('second'))
         land(root, rule('first'), [], SecondStrategy)
         root.settle(first)
+        TypeElement mapper = Mock()
+        def diagnostic = Diagnostic.error(Subjects.none(), 'text')
 
         when:
         stage.run(context)
@@ -43,10 +52,16 @@ class ValidateAmbiguityStageSpec extends Specification {
         then:
         1 * context.mapperError >> false
         1 * context.plans >> [plan(method('map', null), root), plan(method('map', null), root)]
-        1 * context.report {
-            it.message == ("ambiguous conversion to Target for the return value in map(): 'first' and 'second' have the"
-                    + ' same cost. Remove one of them, or add a method that does the whole conversion in one step')
-        }
+        2 * subjects.of(context, _ as MethodPlan, Spot.root('map()')) >> Subjects.none()
+        1 * context.mapperType >> mapper
+        1 * renderer.render({ FailureReport report ->
+            report.code == FailureCode.AMBIGUOUS
+                    && report.headline == ("ambiguous conversion to Target for the return value in map(): 'first' and"
+                    + " 'second' have the same cost").toString()
+                    && report.routes*.name == ["'first'", "'second'"]
+                    && report.corrections == ['Remove one of them, or add a method that does the whole conversion in one step']
+        }, mapper) >> diagnostic
+        1 * context.report(diagnostic)
         0 * _
     }
 
@@ -65,7 +80,7 @@ class ValidateAmbiguityStageSpec extends Specification {
         def messages = [:]
 
         when:
-        stage.collect(plan(method('map', null), root), messages)
+        stage.collect(context, plan(method('map', null), root), messages)
 
         then:
         0 * _
@@ -93,11 +108,10 @@ class ValidateAmbiguityStageSpec extends Specification {
     def 'two methods of one name with a plan are an error: #count'() {
         def root = node(binding: binding().withUsing(Optional.of('conv')))
         def routes = (1..count).collect { land(root, rule('route' + it)) }
-        ValidateAmbiguityStage spied = Spy(constructorArgs: [settler, new PlanWalk()])
-        def messages = []
+        ValidateAmbiguityStage spied = Spy(constructorArgs: [settler, new PlanWalk(), subjects, renderer])
 
         when:
-        spied.checkNamed(root, new Spot('map()', [], [], [], false), messages.&add)
+        def found = spied.checkNamed(root, new Spot('map()', [], [], [], false))
 
         then:
         1 * settler.reached(root) >> routes
@@ -106,13 +120,13 @@ class ValidateAmbiguityStageSpec extends Specification {
         0 * _
 
         expect:
-        messages == expected
+        found.map { it.headline }.orElse(null) == expected
 
         where:
-        count | asked |  expected
-        1     | 0     |  []
-        2     | 1     |  ['ambiguous method for the return value in map(): using = "conv" names \'X.conv(A)\' and ' +
-                                 '\'Y.conv(A)\', and both can take the source. Give the methods different names']
+        count | asked | expected
+        1     | 0     | null
+        2     | 1     | 'ambiguous method for the return value in map(): using = "conv" names \'X.conv(A)\' and ' +
+                '\'Y.conv(A)\', and both can take the source'
     }
 
     def 'a goal with a name whose winner is a call is checked by its name: #using, #kind'() {

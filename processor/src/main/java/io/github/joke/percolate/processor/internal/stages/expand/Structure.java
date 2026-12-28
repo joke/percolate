@@ -236,9 +236,9 @@ class Structure {
     void refuse(final GoalKey goal, final TypeUse source, final String reason, final Consumer<Refusal> refuse) {
         if (goal.getChain() == NO_STEP) {
             final var target = goal.target().text();
-            final var text = "no conversion from " + source.text() + " to " + target + ": " + reason
-                    + ". Add a method such as '" + target + " convert(" + source.text() + " source)'";
-            refuse.accept(Refusal.at(place -> Optional.of(text)));
+            final var text = "no conversion from " + source.text() + " to " + target + ": " + reason;
+            refuse.accept(Refusal.at(place -> Optional.of(text))
+                    .correcting("Add a method such as '" + target + " convert(" + source.text() + " source)'"));
         }
     }
 

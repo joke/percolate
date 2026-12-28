@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * Generated methods can call themselves or each other only when the input gets smaller: a call on a part that an
  * accessor reads is valid recursion, a call on the whole parameter never ends and is never generated.
@@ -164,7 +166,7 @@ class SelfCallSpec extends Specification {
     }
 
     private List<String> messages(final Compilation compilation) {
-        compilation.errors()*.getMessage(null)
+        compilation.errors().collect { summary(it.getMessage(null)) }
     }
 
     private String generated(final Compilation compilation) {

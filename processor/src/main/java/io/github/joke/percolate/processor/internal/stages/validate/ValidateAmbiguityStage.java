@@ -9,19 +9,21 @@ import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.MethodCandidate;
-import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.processor.internal.stages.validate.FailureCode.AMBIGUOUS;
+import static io.github.joke.percolate.processor.internal.stages.validate.FailureCode.AMBIGUOUS_USING;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static java.lang.String.join;
+import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -33,37 +35,44 @@ public final class ValidateAmbiguityStage implements Stage {
 
     private final CostSettler settler;
     private final PlanWalk walk;
+    private final SpotSubjects subjects;
+    private final FailureRenderer renderer;
 
     @Override
     public void run(final MapperContext ctx) {
         if (ctx.isMapperError()) {
             return;
         }
-        final var messages = new LinkedHashMap<String, Subject>();
-        ctx.getPlans().stream().filter(plan -> plan.getRoot().isReached()).forEach(plan -> collect(plan, messages));
-        messages.forEach((message, subject) -> ctx.report(error(subject, message)));
+        final var failures = new LinkedHashMap<String, FailureReport>();
+        ctx.getPlans().stream()
+                .filter(plan -> plan.getRoot().isReached())
+                .forEach(plan -> collect(ctx, plan, failures));
+        failures.values().forEach(report -> ctx.report(renderer.render(report, ctx.getMapperType())));
+    }
+
+    // One report for each different headline. Equal methods of a mapper give the same one.
+    @VisibleForTesting
+    void collect(final MapperContext ctx, final MethodPlan plan, final Map<String, FailureReport> failures) {
+        walk.chosen(plan, (goal, spot) -> check(goal, spot)
+                .ifPresent(found -> failures.putIfAbsent(found.getHeadline(), report(ctx, plan, spot, found))));
     }
 
     @VisibleForTesting
-    void collect(final MethodPlan plan, final Map<String, Subject> messages) {
-        final var method = Subjects.of(plan.getMethod().getMethod(), null, null);
-        walk.chosen(plan, (goal, spot) -> check(goal, spot, message -> messages.putIfAbsent(message, method)));
-    }
-
-    @VisibleForTesting
-    void check(final GoalNode goal, final Spot spot, final Consumer<String> messages) {
+    Optional<Ambiguity> check(final GoalNode goal, final Spot spot) {
         if (isNamedCall(goal)) {
-            checkNamed(goal, spot, messages);
-            return;
+            return checkNamed(goal, spot);
         }
         final var cheapest = settler.cheapest(goal);
-        if (cheapest.size() > ONE_ROUTE) {
-            messages.accept(
-                    "ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description()
-                            + ": " + join(" and ", routes(cheapest))
-                            + " have the same cost. Remove one of them, " + naming(cheapest, spot)
-                            + "or add a method that does the whole conversion in one step");
+        if (cheapest.size() <= ONE_ROUTE) {
+            return Optional.empty();
         }
+        return Optional.of(new Ambiguity(
+                AMBIGUOUS,
+                "ambiguous conversion to " + goal.getGoal().target().getType() + " for " + spot.description() + ": "
+                        + join(" and ", routes(cheapest)) + " have the same cost",
+                "Remove one of them, " + naming(cheapest, spot)
+                        + "or add a method that does the whole conversion in one step",
+                cheapest));
     }
 
     @VisibleForTesting
@@ -74,13 +83,49 @@ public final class ValidateAmbiguityStage implements Stage {
 
     // Cost does not select between the methods of one name, so each one with a plan is a route.
     @VisibleForTesting
-    void checkNamed(final GoalNode goal, final Spot spot, final Consumer<String> messages) {
+    Optional<Ambiguity> checkNamed(final GoalNode goal, final Spot spot) {
         final var calls = settler.reached(goal);
-        if (calls.size() > ONE_ROUTE) {
-            messages.accept("ambiguous method for " + spot.description() + ": using = \""
-                    + goal.getGoal().using().orElseThrow() + "\" names " + join(" and ", routes(calls))
-                    + ", and both can take the source. Give the methods different names");
+        if (calls.size() <= ONE_ROUTE) {
+            return Optional.empty();
         }
+        return Optional.of(new Ambiguity(
+                AMBIGUOUS_USING,
+                "ambiguous method for " + spot.description() + ": using = \""
+                        + goal.getGoal().using().orElseThrow() + "\" names " + join(" and ", routes(calls))
+                        + ", and both can take the source",
+                "Give the methods different names",
+                calls));
+    }
+
+    // Each equal route is shown, at the declaration of the method.
+    @VisibleForTesting
+    FailureReport report(final MapperContext ctx, final MethodPlan plan, final Spot spot, final Ambiguity found) {
+        final var method = Subjects.of(plan.getMethod().getMethod(), null, null);
+        return FailureReport.builder()
+                .code(found.getCode())
+                .method(plan.signature())
+                .headline(found.getHeadline())
+                .position(method)
+                .declaration(method)
+                .declaration(subjects.of(ctx, plan, spot))
+                .routes(found.getRules().stream()
+                        .map(this::route)
+                        .sorted(comparing(FailureReport.Route::getName))
+                        .collect(toUnmodifiableList()))
+                .correction(found.getCorrection())
+                .build();
+    }
+
+    @VisibleForTesting
+    FailureReport.Route route(final RuleNode rule) {
+        final var called = rule.getRule()
+                .getCall()
+                .map(call -> Subjects.of(call.getMethod().getMethod(), null, null));
+        return new FailureReport.Route(
+                name(rule),
+                "offered by " + rule.getStrategy().getName(),
+                Optional.empty(),
+                called.stream().collect(toUnmodifiableList()));
     }
 
     // A method can be named for a declared target only, not for an element. A name helps only if it tells the routes
@@ -120,5 +165,14 @@ public final class ValidateAmbiguityStage implements Stage {
     String methodName(final MethodCandidate call) {
         final var method = call.getMethod().getMethod();
         return method.getEnclosingElement() + "." + method;
+    }
+
+    // What one goal is ambiguous about.
+    @Value
+    static class Ambiguity {
+        FailureCode code;
+        String headline;
+        String correction;
+        List<RuleNode> rules;
     }
 }

@@ -9,6 +9,8 @@ import spock.lang.Tag
 
 import javax.annotation.processing.Processor
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A mapper of a Lombok class of the same compilation: Lombok adds the members while percolate runs, so percolate has to
  * wait for them.
@@ -39,7 +41,7 @@ class SameModuleLombokSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null) == [
+        compilation.errors().collect { summary(it.getMessage(null)) } == [
                 "map(test.Person): the source 'person.nmae' does not exist. Person has the properties name. " +
                         "Did you mean 'person.name'?"]
 
@@ -194,7 +196,7 @@ class SameModuleLombokSpec extends Specification {
                         'public interface TheMapper {',
                         '    @io.github.joke.percolate.MapAll(source = "patch", over = "person")',
                         '    Human map(Person person, Patch patch);',
-                        '}')).errors()*.getMessage(null)
+                        '}')).errors().collect { summary(it.getMessage(null)) }
     }
 
     private static List<String> errorsOf(final List<String> targets, final String... types) {
@@ -214,7 +216,7 @@ class SameModuleLombokSpec extends Specification {
             def name = (type =~ /class (\w+)/)[0][1]
             sources << JavaFileObjects.forSourceLines("test.${name}", 'package test;', type)
         }
-        Compiler.javac().withProcessors(lombok(), new PercolateProcessor()).compile(sources).errors()*.getMessage(null)
+        Compiler.javac().withProcessors(lombok(), new PercolateProcessor()).compile(sources).errors().collect { summary(it.getMessage(null)) }
     }
 
     private static Compilation compile(final String first, final String source) {

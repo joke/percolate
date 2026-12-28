@@ -7,6 +7,8 @@ import spock.lang.Tag
 
 import javax.tools.JavaFileObject
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /** A reactive mapper method never calls itself, or another one, on a publisher rebuilt from its own elements. */
 @Tag('integration')
 class ReactorSelfCallSpec extends Specification {
@@ -72,6 +74,6 @@ class ReactorSelfCallSpec extends Specification {
                 'public interface M {',
                 *members,
                 '}'))
-        compilation.errors()*.getMessage(null)
+        compilation.errors().collect { summary(it.getMessage(null)) }
     }
 }

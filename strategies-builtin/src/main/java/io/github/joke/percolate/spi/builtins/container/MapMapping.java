@@ -98,10 +98,12 @@ public final class MapMapping implements ExpansionStrategy {
                 ? ", or write a type argument in place of each wildcard"
                 : "";
         return Refusal.of(
-                none(),
-                "percolate cannot create " + target.text() + ": it creates the map interfaces of the JDK, an EnumMap,"
-                        + " and a class with a constructor without parameters that the generated class can call. Add a"
-                        + " method such as '" + target.text() + " convert(" + from.text() + " source)'" + wildcard);
+                        none(),
+                        "percolate cannot create " + target.text()
+                                + ": it creates the map interfaces of the JDK, an EnumMap, and a class with a"
+                                + " constructor without parameters that the generated class can call")
+                .correcting(
+                        "Add a method such as '" + target.text() + " convert(" + from.text() + " source)'" + wildcard);
     }
 
     // The type of the result as the code writes it, and the types of its key and its value.

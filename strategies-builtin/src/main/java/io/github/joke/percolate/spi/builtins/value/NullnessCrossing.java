@@ -80,9 +80,10 @@ public final class NullnessCrossing implements ExpansionStrategy {
         final var presence = (Presence) view.getContainer();
         if (presence.withDefault(CodeBlock.of(""), CodeBlock.of("")).isEmpty()) {
             return Stream.of(Refusal.of(
-                    input.getSubject(),
-                    "'defaultValue' cannot be applied: " + ctx.simpleName(target.getType())
-                            + " cannot give a value if it is empty"));
+                            input.getSubject(),
+                            "'defaultValue' cannot be applied: " + ctx.simpleName(target.getType())
+                                    + " cannot give a value if it is empty")
+                    .correcting("Remove the defaultValue"));
         }
         final var content = view.element().withNullness(NON_NULL);
         final var refusal = cannotCoerce(input, raw, content.getType(), ctx);
@@ -187,18 +188,25 @@ public final class NullnessCrossing implements ExpansionStrategy {
     @VisibleForTesting
     Optional<Answer> contradiction(final Goal goal, final ResolveCtx ctx) {
         return goal.source()
-                .flatMap(source -> absence(goal, source, ctx).or(() -> differentParts(source, goal.target(), ctx)))
-                .map(text ->
-                        Refusal.at(place -> place.isDeclared() ? Optional.of(text.apply(place)) : Optional.empty()));
+                .flatMap(source -> absence(goal, source, ctx).or(() -> differentParts(source, goal.target(), ctx)));
+    }
+
+    // Only a target that the author declared states the contradiction.
+    @VisibleForTesting
+    Answer declared(final Function<Place, String> text, final Function<Place, String> advice) {
+        return Refusal.at(place -> place.isDeclared() ? Optional.of(text.apply(place)) : Optional.empty())
+                .correcting(advice);
     }
 
     @VisibleForTesting
-    Optional<Function<Place, String>> absence(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
+    Optional<Answer> absence(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
         if (acceptsAbsence(goal.target(), ctx) || !source.canBeAbsent(ctx)) {
             return Optional.empty();
         }
         final var method = "'" + goal.target().text() + " convert(" + source.text() + " source)'";
-        return Optional.of(place -> message(place.description(), source.isNullable(), place.isElement(), method));
+        return Optional.of(declared(
+                place -> message(place.description(), source.isNullable()),
+                place -> solution(place.isElement(), method)));
     }
 
     // An empty sequence does not stand for an absent value.
@@ -217,23 +225,27 @@ public final class NullnessCrossing implements ExpansionStrategy {
     // The types are equal for Java, and only the nullness of a type argument is different. It is reported if no
     // element mapping and no method solves the difference.
     @VisibleForTesting
-    Optional<Function<Place, String>> differentParts(
-            final TypeUse source, final TypeUse demanded, final ResolveCtx ctx) {
+    Optional<Answer> differentParts(final TypeUse source, final TypeUse demanded, final ResolveCtx ctx) {
         if (hasNoParts(source, demanded)
                 || !ctx.isAssignable(source.getType(), demanded.getType())
                 || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
             return Optional.empty();
         }
-        return Optional.of(place -> "the source of " + place.description() + " has the type " + source.text()
-                + ", but the target has the type " + demanded.text()
-                + ". Declare the same nullness, or add a method that converts it");
+        return Optional.of(declared(
+                place -> "the source of " + place.description() + " has the type " + source.text()
+                        + ", but the target has the type " + demanded.text(),
+                place -> "Declare the same nullness, or add a method that converts it"));
     }
 
     @VisibleForTesting
-    String message(final String target, final boolean isNullable, final boolean isElement, final String method) {
+    String message(final String target, final boolean isNullable) {
         return "the source of " + target + " can be " + (isNullable ? "null" : "empty") + ", but the target is not"
-                + " @Nullable. Make the target @Nullable, " + defaultSolution(isElement) + "or add a method such as "
-                + method;
+                + " @Nullable";
+    }
+
+    @VisibleForTesting
+    String solution(final boolean isElement, final String method) {
+        return "Make the target @Nullable, " + defaultSolution(isElement) + "or add a method such as " + method;
     }
 
     // A default belongs to a binding, so an element has none.

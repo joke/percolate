@@ -4,11 +4,14 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.TypeUse.nullable;
 
 /**
@@ -48,8 +51,9 @@ public abstract class Accessor implements ExpansionStrategy {
                         step.getLabel(),
                         step.getWeight(),
                         nullSafe(step.getCodegen(), parent.getType()),
-                        nullableOutput(result, ctx))
-                : new Read(step.getLabel(), step.getWeight(), step.getCodegen(), result);
+                        nullableOutput(result, ctx),
+                        step.getSubject())
+                : new Read(step.getLabel(), step.getWeight(), step.getCodegen(), result, step.getSubject());
     }
 
     @VisibleForTesting
@@ -72,12 +76,25 @@ public abstract class Accessor implements ExpansionStrategy {
                 "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)", Optional.class, inputs.single(), present, body);
     }
 
-    /** One resolved member access: the produced type, debug label, weight, code. */
+    /** One resolved member access: the produced type, debug label, weight, code, and where the member is declared. */
     @Value
+    @AllArgsConstructor
     public static class Step {
         TypeUse type;
         String label;
         int weight;
         OperationCodegen codegen;
+
+        @EqualsAndHashCode.Exclude
+        Subject subject;
+
+        public Step(final TypeUse type, final String label, final int weight, final OperationCodegen codegen) {
+            this(type, label, weight, codegen, none());
+        }
+
+        /** This step with the declaration of the member. */
+        public Step at(final Subject declaration) {
+            return new Step(type, label, weight, codegen, declaration);
+        }
     }
 }

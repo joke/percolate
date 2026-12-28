@@ -49,7 +49,8 @@ class NullnessCrossingSpec extends Specification {
         when:
         def offers = crossing.rules(
                 Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(sourceType)), ctx).toList()
-        def text = offers[0].text.apply(place)
+        def text = offers[0].reason.apply(place)
+        def correction = offers[0].correction.apply(place)
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
@@ -65,7 +66,7 @@ class NullnessCrossingSpec extends Specification {
         offers[0] instanceof Refusal
         offers[0].subject.is(Subjects.none())
         text.get().startsWith("the source of the target 'slot' can be null, but the target is not @Nullable")
-        text.get().endsWith("method such as '${TypeUse.nonNull(type).text()} convert(${TypeUse.nullable(sourceType).text()} source)'")
+        correction.get().endsWith("method such as '${TypeUse.nonNull(type).text()} convert(${TypeUse.nullable(sourceType).text()} source)'")
     }
 
     def 'a #targetNullness target has a contradiction with a nullable source: #present'() {
@@ -99,7 +100,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(Goals.demanding(TypeUse.nonNull(type), source), ctx)
-        def text = refusal.get().text.apply(place)
+        def text = refusal.get().reason.apply(place)
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
@@ -108,7 +109,6 @@ class NullnessCrossingSpec extends Specification {
         _ * sourceType.kind
         1 * place.declared >> true
         1 * place.description() >> "the target 'slot'"
-        1 * place.element >> false
         0 * _
 
         expect:
@@ -182,7 +182,7 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(type)), ctx)
-        def text = refusal.get().text.apply(place)
+        def text = refusal.get().reason.apply(place)
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
@@ -200,18 +200,16 @@ class NullnessCrossingSpec extends Specification {
 
         when:
         def refusal = crossing.contradiction(Goals.demanding(TypeUse.nonNull(type), TypeUse.nullable(type)), ctx)
-        def text = refusal.get().text.apply(place)
+        def correction = refusal.get().correction.apply(place)
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
         _ * type.kind
-        1 * place.declared >> true
-        1 * place.description() >> 'an element'
         1 * place.element >> true
         0 * _
 
         expect:
-        !text.get().contains('defaultValue')
+        !correction.get().contains('defaultValue')
     }
 
     def 'a source that differs only in a type argument is a contradiction that names both types: #present'() {
@@ -245,11 +243,14 @@ class NullnessCrossingSpec extends Specification {
         Place place = Mock()
 
         when:
-        def text = crossing.differentParts(source, target, ctx).get().apply(place)
+        def refusal = crossing.differentParts(source, target, ctx).get()
+        def text = refusal.reason.apply(place)
+        def correction = refusal.correction.apply(place)
 
         then:
         1 * ctx.isAssignable(source.type, target.type) >> true
         1 * ctx.fits(source, target) >> false
+        1 * place.declared >> true
         1 * place.description() >> "the target 'slot'"
         _ * source.type.kind
         _ * target.type.kind
@@ -258,8 +259,10 @@ class NullnessCrossingSpec extends Specification {
         0 * _
 
         expect:
-        text == "the source of the target 'slot' has the type ${source.text()}, but the target has the type" +
-                " ${target.text()}. Declare the same nullness, or add a method that converts it"
+        text.get() ==
+                "the source of the target 'slot' has the type ${source.text()}, but the target has the type ${target.text()}"
+                        .toString()
+        correction == Optional.of('Declare the same nullness, or add a method that converts it')
     }
 
     def 'a goal whose source differs only in a type argument is refused'() {
@@ -293,22 +296,40 @@ class NullnessCrossingSpec extends Specification {
         answers == [true, true, true, false]
     }
 
-    def 'the message for a source that can be #absent names the target and the solutions'() {
+    def 'the message for a source that can be #absent names the target'() {
         when:
-        def message = crossing.message("the target 'name' in map(X)", isNullable, isElement, "'B f(A source)'")
+        def message = crossing.message("the target 'name' in map(X)", isNullable)
 
         then:
         0 * _
 
         expect:
-        message == "the source of the target 'name' in map(X) can be ${absent}, but the target is not @Nullable. Make" +
-                " the target @Nullable, ${byDefault}or add a method such as 'B f(A source)'"
+        message == "the source of the target 'name' in map(X) can be ${absent}, but the target is not @Nullable"
 
         where:
-        isNullable | isElement | absent  | byDefault
-        true       | false     | 'null'  | 'declare a defaultValue in @Map, '
-        false      | false     | 'empty' | 'declare a defaultValue in @Map, '
-        true       | true      | 'null'  | ''
+        isNullable | absent
+        true       | 'null'
+        false      | 'empty'
+    }
+
+    def 'the solution for #what names the ways to solve it'() {
+        NullnessCrossing crossing = Spy()
+
+        when:
+        def solution = crossing.solution(isElement, "'B f(A source)'")
+
+        then:
+        1 * crossing.defaultSolution(isElement) >> byDefault
+        1 * crossing._
+        0 * _
+
+        expect:
+        solution == "Make the target @Nullable, ${byDefault}or add a method such as 'B f(A source)'"
+
+        where:
+        what        | isElement | byDefault
+        'a target'  | false     | 'declare a defaultValue in @Map, '
+        'an element' | true     | ''
     }
 
     def 'a literal default is over the argument of the target, from a nullable value and from an Optional'() {
@@ -380,7 +401,7 @@ class NullnessCrossingSpec extends Specification {
         expect:
         offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
-        offers[0].text.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
+        offers[0].reason.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
     }
 
     def 'two forms of the target are refused, and the text is not converted'() {
@@ -400,7 +421,7 @@ class NullnessCrossingSpec extends Specification {
         expect:
         offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
-        offers[0].text.apply(null).get().startsWith('percolate finds more than one form')
+        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form')
     }
 
     def 'two forms of the content of a presence target are refused'() {
@@ -424,7 +445,7 @@ class NullnessCrossingSpec extends Specification {
         expect:
         offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
-        offers[0].text.apply(null).get().startsWith('percolate finds more than one form for the text of Locale')
+        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form for the text of Locale')
     }
 
     def 'a type that is neither primitive with a form nor a reference refuses the default'() {

@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A pattern, a zone or an option value that has no meaning is an error of the compilation, not of the run.
  */
@@ -18,7 +20,7 @@ class DeclaredValueSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT).any { it.contains(reason) }
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }.any { it.contains(reason) }
 
         where:
         source          | target          | binding                          | reason
@@ -42,7 +44,7 @@ class DeclaredValueSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT) == [error]
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [error]
 
         where:
         option                                  | error
@@ -97,7 +99,7 @@ class DeclaredValueSpec extends Specification {
         known.errors().empty
         known.warnings()*.getMessage(Locale.ROOT).findAll { it.contains('.scale') }.every { !it.contains('money.scale') }
         known.warnings()*.getMessage(Locale.ROOT).any { it.contains('other.scale') }
-        wrong.errors()*.getMessage(Locale.ROOT) == ["the option money.scale has the value '3'. It takes 2 or 4"]
+        wrong.errors().collect { summary(it.getMessage(Locale.ROOT)) } == ["the option money.scale has the value '3'. It takes 2 or 4"]
     }
 
     // A declaration stands at a property, so the value that it is about is the property of a bean.

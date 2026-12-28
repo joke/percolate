@@ -3,6 +3,8 @@ package io.github.joke.percolate.spi.builtins.number;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -60,13 +62,13 @@ public final class BigNumberConversion implements ExpansionStrategy {
     private final AuthorMethods authorMethods = new AuthorMethods();
 
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         return goal.source().stream()
                 .flatMap(source -> numberRules(source.getType(), goal.target().getType(), ctx));
     }
 
     @VisibleForTesting
-    Stream<Rule> numberRules(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+    Stream<Answer> numberRules(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isType(target, BigInteger.class.getName())) {
             return offered(source, target, ctx, this::integers);
         }
@@ -77,14 +79,25 @@ public final class BigNumberConversion implements ExpansionStrategy {
 
     // Only a number is converted, and not beside a method of the author for the pair.
     @VisibleForTesting
-    Stream<Rule> offered(
+    Stream<Answer> offered(
             final TypeMirror source,
             final TypeMirror target,
             final ResolveCtx ctx,
             final BiFunction<TypeMirror, ResolveCtx, Stream<Rule>> rules) {
-        return isNumber(source, ctx) && !authorMethods.converts(source, target, ctx)
-                ? rules.apply(target, ctx)
-                : Stream.empty();
+        if (authorMethods.converts(source, target, ctx)) {
+            return Stream.empty();
+        }
+        return isNumber(source, ctx)
+                ? rules.apply(target, ctx).map(Answer.class::cast)
+                : Stream.of(noNumber(source, target, ctx));
+    }
+
+    @VisibleForTesting
+    Answer noNumber(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+        return Decline.of(
+                "a number conversion",
+                "only the numbers of Java are converted to " + ctx.simpleName(target) + ", and "
+                        + ctx.simpleName(source) + " is none of them");
     }
 
     @VisibleForTesting

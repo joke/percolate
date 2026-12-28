@@ -11,6 +11,8 @@ import javax.tools.JavaFileObject
 import java.nio.file.Files
 import java.nio.file.Path
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * The {@code uses} declaration of {@code @Mapper} through a real compile: the fields and constructors of the
  * generated class, and the diagnostics for a declaration that percolate cannot use.
@@ -130,7 +132,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains(message) }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains(message) }
 
         where:
         cause                  | used                      | message
@@ -150,7 +152,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains('other.Internal is not public in other') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains('other.Internal is not public in other') }
     }
 
     def 'the default model rejects a used type that is #cause'() {
@@ -163,7 +165,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains("cannot create used type examples.Used: ${message}")
         }
 
@@ -186,7 +188,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any { it.contains('Holder.Inner: it is an inner class') }
+        compilation.errors().collect { summary(it.getMessage(null)) }.any { it.contains('Holder.Inner: it is an inner class') }
     }
 
     def 'a container supplies what the default model cannot create'() {
@@ -231,7 +233,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains('cannot create used type examples.LibraryMapper: examples.LibraryMapperImpl has no accessible')
         }
     }
@@ -246,7 +248,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains('cyclic uses declaration between examples.OrderMapper')
         }
     }
@@ -262,7 +264,7 @@ class UsedTypeSpec extends Specification {
         0 * _
 
         expect:
-        compilation.errors()*.getMessage(null).any {
+        compilation.errors().collect { summary(it.getMessage(null)) }.any {
             it.contains("cyclic uses declaration between ${mappers.keySet().collect { "examples.$it" }.join(', ')}")
         }
 

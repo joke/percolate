@@ -34,8 +34,10 @@ class MapperStepSpec extends Specification {
     Elements elements = Mock()
     HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
     GraphDumpWriter graphDumpWriter = Mock()
+    SourceTypes sourceTypes = new SourceTypes()
     @Subject
-    MapperStep step = new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter)
+    MapperStep step =
+            new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -367,7 +369,7 @@ class MapperStepSpec extends Specification {
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         def realised = new MapperContext(mapper)
         MapperStep spied = Spy(constructorArgs: [
-                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter])
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes])
 
         when:
         spied.processMapper(mapper)
@@ -403,7 +405,7 @@ class MapperStepSpec extends Specification {
         def unsatisfied = new MapperContext(mapper)
         unsatisfied.report(Diagnostic.error(Subjects.none(), 'no plan'))
         MapperStep spied = Spy(constructorArgs: [
-                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter])
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes])
 
         when:
         spied.processMapper(mapper)

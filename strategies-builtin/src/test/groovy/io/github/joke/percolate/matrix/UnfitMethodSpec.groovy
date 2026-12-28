@@ -4,6 +4,7 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
 import static io.github.joke.percolate.matrix.MapperRunners.map
 import static io.github.joke.percolate.test.MapperRunner.REFUSED
 
@@ -39,7 +40,7 @@ class UnfitMethodSpec extends Specification {
                         'package m;',
                         '@io.github.joke.percolate.Mapper',
                         "public interface M { ${method} }"))
-        def errors = compilation.errors()*.getMessage(Locale.ROOT)
+        def errors = compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }
 
         expect:
         !errors.empty
@@ -84,7 +85,7 @@ class UnfitMethodSpec extends Specification {
                         '}'))
 
         expect:
-        compilation.errors()*.getMessage(Locale.ROOT).any { it.contains('can be null') }
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) }.any { it.contains('can be null') }
     }
 
     def 'the built-in conversion stays beside #method'() {

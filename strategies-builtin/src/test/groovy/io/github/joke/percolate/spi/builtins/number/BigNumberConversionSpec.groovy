@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.number
 
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MethodCandidate
@@ -94,18 +95,22 @@ class BigNumberConversionSpec extends Specification {
         rules.size() == 1
     }
 
-    def 'a source that is no number has no conversion'() {
+    def 'a source that is no number is declined, without a correction'() {
         when:
         def rules = conversion.numberRules(source, target, ctx).toList()
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> true
+        1 * ctx.callableMethods() >> null
         1 * ctx.kind(source) >> TypeKind.DECLARED
         1 * ctx.qualifiedName(source) >> 'java.lang.String'
+        1 * ctx.simpleName(target) >> 'BigInteger'
+        1 * ctx.simpleName(source) >> 'String'
         0 * _
 
         expect:
-        rules.empty
+        rules == [Decline.of(
+                'a number conversion', 'only the numbers of Java are converted to BigInteger, and String is none of them')]
     }
 
     def 'a method of the author for the pair stops the conversion'() {
@@ -120,7 +125,6 @@ class BigNumberConversionSpec extends Specification {
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> false
         1 * ctx.isType(target, 'java.math.BigDecimal') >> true
-        1 * ctx.kind(source) >> TypeKind.INT
         1 * ctx.callableMethods() >> methods
         1 * methods.producing(target) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
         1 * ctx.isAssignable(target, target) >> true

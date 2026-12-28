@@ -4,6 +4,8 @@ import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
 
+import static io.github.joke.percolate.test.ErrorText.summary
+
 /**
  * A key or a value that cannot be converted gives exactly one error, which says if it is a key or a value.
  */
@@ -73,7 +75,7 @@ class MapErrorSpec extends Specification {
                         'import org.jspecify.annotations.Nullable;',
                         '@io.github.joke.percolate.Mapper',
                         "public interface M { ${methods} }"))
-                .errors()*.getMessage(Locale.ROOT)
+                .errors().collect { summary(it.getMessage(Locale.ROOT)) }
     }
 
     private static holder(final String name, final String property) {
