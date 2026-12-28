@@ -29,6 +29,8 @@ public final class DiscoverMappingsStage implements Stage {
     // The levels that the compiler options select, for a method and a mapper without a declaration.
     private final UnmappedLevels options;
 
+    private final ReverseMapping reverses;
+
     @Override
     public void run(final MapperContext ctx) {
         final var shape = ctx.getShape();
@@ -36,10 +38,12 @@ public final class DiscoverMappingsStage implements Stage {
             return;
         }
         final var mapperLevels = readMapper(ctx);
-        final var methodDirectives = shape.getAbstractMethods().stream()
+        // Each method is read before the first reverse is derived, because it takes the declarations of another one.
+        final var read = shape.getAbstractMethods().stream()
                 .map(method -> readMethod(method, mapperLevels, ctx))
                 .collect(toUnmodifiableList());
-        ctx.setMethodDirectives(methodDirectives);
+        ctx.setMethodDirectives(
+                read.stream().map(method -> reverses.apply(method, read, ctx)).collect(toUnmodifiableList()));
     }
 
     // The levels of the mapper type over the ones of the options. Only the type with @Mapper is read, one time.
@@ -52,12 +56,11 @@ public final class DiscoverMappingsStage implements Stage {
     }
 
     @VisibleForTesting
-    MethodDirectives readMethod(
-            final ResolvedMethod method, final UnmappedLevels mapperLevels, final MapperContext ctx) {
+    ReadMethod readMethod(final ResolvedMethod method, final UnmappedLevels mapperLevels, final MapperContext ctx) {
         final var sink = new DirectiveSinkImpl();
         readers.forEach(reader -> reader.read(method.getMethod(), sink));
         sink.getRejections().forEach(rejection -> ctx.report(method.getMethod(), rejection));
-        return new MethodDirectives(
+        final var directives = new MethodDirectives(
                 method,
                 sink.getBinds(),
                 sink.getInputsByTarget(),
@@ -68,5 +71,6 @@ public final class DiscoverMappingsStage implements Stage {
                 sink.getFills(),
                 sink.getIgnoredSources(),
                 mapperLevels.with(sink.getLevels()));
+        return new ReadMethod(directives, sink.getReverses());
     }
 }

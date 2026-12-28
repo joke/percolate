@@ -6,6 +6,7 @@ import io.github.joke.percolate.Map;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Reversal;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.builtins.temporal.TemporalValues;
@@ -238,12 +239,25 @@ public final class MapDirectiveReader implements DirectiveReader {
         }
     }
 
+    // A default stands for an absent source, which the reverse direction does not have. A format and a zone say the
+    // same in both directions. A constant has no source, so the line has no reverse and needs no statement.
+    @VisibleForTesting
+    Optional<Reversal> reversal(final DirectiveInput input) {
+        if (DEFAULT_VALUE.equals(input.getKey())) {
+            return Optional.of(Reversal.dropped());
+        }
+        return CONSTANT.equals(input.getKey()) ? Optional.empty() : Optional.of(Reversal.replacedBy(input));
+    }
+
     @VisibleForTesting
     DirectiveInput toInput(
             final ExecutableElement method,
             final AnnotationMirror mirror,
             final String key,
             final AnnotationValue value) {
-        return scalar(key, value.getValue().toString(), Subjects.of(method, mirror, value));
+        final var input = scalar(key, value.getValue().toString(), Subjects.of(method, mirror, value));
+        return reversal(input)
+                .map(found -> input.withReversal(Optional.of(found)))
+                .orElse(input);
     }
 }

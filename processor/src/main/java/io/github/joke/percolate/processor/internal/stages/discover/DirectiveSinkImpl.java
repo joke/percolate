@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.NamedMethod;
+import io.github.joke.percolate.processor.model.ReverseDeclaration;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveSink;
@@ -18,6 +19,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.VariableElement;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -42,6 +44,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
     private final Map<String, NamedMethod> methods = new LinkedHashMap<>();
     private final List<DirectiveInput> branches = new ArrayList<>();
     private final List<Fill> fills = new ArrayList<>();
+    private final List<ReverseDeclaration> reverses = new ArrayList<>();
     private final Map<UnmappedSide, UnmappedLevel> levels = new EnumMap<>(UnmappedSide.class);
 
     @Override
@@ -73,6 +76,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @Override
     public void branch(final DirectiveInput input) {
         branches.add(input);
+    }
+
+    @Override
+    public void reverse(final Optional<String> method, final Subject subject) {
+        reverses.add(new ReverseDeclaration(method, subject));
     }
 
     @Override
@@ -113,6 +121,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
                         ignoredSources,
                         levels.keySet(),
                         branches,
+                        reverses,
                         rejections)
                 .anyMatch(not(Collection::isEmpty));
     }
@@ -135,6 +144,11 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @VisibleForTesting
     Map<String, NamedMethod> getMethods() {
         return Map.copyOf(methods);
+    }
+
+    @VisibleForTesting
+    List<ReverseDeclaration> getReverses() {
+        return List.copyOf(reverses);
     }
 
     @VisibleForTesting

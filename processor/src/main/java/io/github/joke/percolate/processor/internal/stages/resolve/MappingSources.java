@@ -30,7 +30,9 @@ public class MappingSources {
     @VisibleForTesting
     Optional<EqualNames.Mapping> mapping(final TargetCheck.Scope scope, final Fill fill) {
         if (fill.getOverPath().isEmpty()) {
-            return source(scope, fill, ONLY).map(found -> new EqualNames.Mapping(found, Optional.empty()));
+            return source(scope, fill, ONLY)
+                    .map(found ->
+                            new EqualNames.Mapping(found, Optional.empty(), fill.isDerived(), fill.getExcluded()));
         }
         final var source = source(scope, fill, TOP);
         final var over = object(scope, fill.getOverPath(), fill.getSubject(), BELOW);

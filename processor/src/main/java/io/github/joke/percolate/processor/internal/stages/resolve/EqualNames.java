@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -58,7 +59,7 @@ public class EqualNames {
                 offers.stream().map(offer -> offer.getProperty().getName()).collect(toUnmodifiableSet());
         // A repeated or blocked mapping has its error, so it is not also one without an effect.
         final var checked = mappings.stream()
-                .filter(mapping -> !blocked.contains(mapping))
+                .filter(mapping -> !blocked.contains(mapping) && !mapping.isDerived())
                 .filter(mapping ->
                         isOnce(requireNonNull(declared.get(mapping.getSource().getPath()))))
                 .collect(toUnmodifiableList());
@@ -163,9 +164,24 @@ public class EqualNames {
 
     // A mapping with the object at its source path and, if it has one, the object at its over path.
     @Value
+    @AllArgsConstructor
     static class Mapping {
         Source source;
         Optional<Source> over;
+
+        // Whether a reverse derives the mapping, and the properties that it does not supply then.
+        boolean derived;
+        Set<String> excluded;
+
+        Mapping(final Source source, final Optional<Source> over) {
+            this(source, over, false, Set.of());
+        }
+
+        // The case of the first letter does not matter for the name that a declaration writes.
+        @VisibleForTesting
+        boolean excludes(final String property) {
+            return excluded.stream().anyMatch(property::equalsIgnoreCase);
+        }
 
         @VisibleForTesting
         Stream<Source> objects() {

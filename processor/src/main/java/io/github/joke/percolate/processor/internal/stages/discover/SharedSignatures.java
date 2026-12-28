@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.NamedMethod;
+import io.github.joke.percolate.processor.model.ReverseDeclaration;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
@@ -126,6 +127,7 @@ final class SharedSignatures {
                         sink.getMethods().entrySet().stream().map(this::methodText),
                         sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
                         branchTexts(sink.getBranches()),
+                        sink.getReverses().stream().map(this::reverseText),
                         sink.getScopeInputOverrides().stream().map(override -> parameterText(override, parameters)))
                 .flatMap(identity())
                 .sorted()
@@ -146,6 +148,11 @@ final class SharedSignatures {
     @VisibleForTesting
     String fillText(final Fill fill) {
         return "bindAll " + fill.getTargetPath() + " " + fill.getSourcePath() + " " + fill.getOverPath();
+    }
+
+    @VisibleForTesting
+    String reverseText(final ReverseDeclaration reverse) {
+        return "reverse " + reverse.getMethod().orElse("");
     }
 
     @VisibleForTesting
