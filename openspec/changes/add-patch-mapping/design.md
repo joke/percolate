@@ -161,3 +161,27 @@ The names are proposals. The implementation can use fewer classes if the page st
 ## Migration Plan
 
 A mapper needs no change, because the new member is optional. The migration page already lists `bindAll` as a new method of `DirectiveSink`, so it needs no new entry. A reader that was written against a snapshot of 2.0.0 passes an empty list as the new argument.
+
+## Corrections during the implementation
+
+Structure:
+
+* `EqualNames` is split. `MappingSources` resolves the paths of a mapping, `ObjectSelection` selects the object for one
+  property (D2, D3), and `IdleMappings` reports a mapping without an effect.
+* `CheckedObjects` collects the objects that the source check looks at (D4). Each has a standing: patch, below (only at
+  an `over`) or plain.
+* D4 needs the members that the mappings supply. `TargetCheck` thus keeps the fills on the binding that it returns. The
+  search does not read them.
+
+Small decisions:
+
+* A rejected declaration suppresses the error of D3. A mapping with that error is not also reported as idle.
+* An `over` without an effect has a third reason, "it cannot read ...", as a `source` without an effect has.
+* The hint about `over` in the text for a duplicate appears only if no supplying mapping has an `over`.
+* A rejected empty `over` adds no mappings.
+
+Known limits:
+
+* An object that is a patch of one mapping and the `over` of another one does not report a replaced property.
+* If the same `source` has two `@MapAll` with a different `over`, only the first one is used for the other checks.
+* For a property that is only at `over`, the messages of the source check say "a source of `@MapAll`".

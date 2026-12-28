@@ -42,6 +42,13 @@ This includes the xref:text-conversion.adoc[conversions of texts and numbers]. I
 | The path of the object that has the values, for example `person` or `order.customer`. It has the rules of the
   `source` of a `@Map`. Without it, the source is the only parameter without `@Ambient`. A method with more than one
   such parameter needs it.
+
+| `over`
+| optional
+| The path of a second object, for example `current`. The object at `source` is laid over it: a property comes from
+  `source` if this object has the name, else from `over`. Only the names decide, so a `null` of `source` is a value.
+  It has the rules of `source`, and the empty text is an error. See xref:merging-changes.adoc[Merging a change into an
+  object].
 |===
 
 An xref:ambient-parameters.adoc[`@Ambient`] parameter is a source only if `source` names it.
@@ -116,11 +123,13 @@ A property with an equal name and a different meaning is also mapped without a q
 for. If you do not want this, write `@Map` lines.
 
 By default, percolate does not report a property of the source that nothing reads. Set the level of the source to
-`ERROR` or `WARN` to get a message, see xref:unmapped-properties.adoc[Unmapped properties].
+`ERROR` or `WARN` to get a message, see xref:unmapped-properties.adoc[Unmapped properties]. The object at the `source`
+of a `@MapAll` with `over` is checked at each level.
 
 Percolate reads each class as it is when percolate runs. If a different annotation processor, such as Lombok, adds
 members to a class of the same compilation, put this processor before percolate on the processor path. Else a source
-can look as if it does not have a property, and a different source then supplies it without an error.
+can look as if it does not have a property, and a different source then supplies it without an error. With `over`,
+percolate reports a member of `source` that it cannot read, such as a field without its accessor.
 
 == Two sources
 
@@ -130,12 +139,14 @@ property, this is a compile error:
 [source,text]
 ----
 more than one @MapAll supplies 'id' (customer.id, shipping.id). Add a @Map for each,
-such as @Map(target = "id", source = "customer.id")
+such as @Map(target = "id", source = "customer.id"), or declare with 'over' which object wins
 ----
 
 Neither the order of the declarations nor the order of the parameters decides, and a type also does not. With such a
-rule, a new property or a new conversion method could change the value of a target without a message. Thus you decide,
-with a `@Map` or an `@Ignore` for the property:
+rule, a new property or a new conversion method could change the value of a target without a message. Thus you decide.
+If one object must win for each property that both have, such as a patch over the current object, declare this with
+`over`, see xref:merging-changes.adoc[Merging a change into an object]. Else decide with a `@Map` or an `@Ignore` for
+the property:
 
 [source,java]
 ----
@@ -182,6 +193,7 @@ These are compile errors:
 
 * a `@MapAll` that supplies no property, because no name is equal or no property is open
 * two `@MapAll` with the same target and the same source
+* an `over` that supplies no property, because the object at `source` or a different declaration supplies all
 * a `@MapAll` beside a `@Map` for the same target
 * a `@MapAll` on a method with a body, such as a `default` method
 

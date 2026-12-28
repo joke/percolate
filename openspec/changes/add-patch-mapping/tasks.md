@@ -28,10 +28,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The manual
 
-- [ ] 4.1 Add the mappers for each case of design D6 with a spec that runs them. Verify that the spec checks each value that comes from the patch and each value that stays.
-- [ ] 4.2 Write the page "Merging a change into an object" with its tables, sections and limits, and put it into the navigation. Verify it against each scenario of the two new requirements of `user-manual`. Take each text of an error on the page from a compile test.
-- [ ] 4.3 Describe `over` on the page for `@MapAll`, and refer to the new page from its section about two sources. Describe the check of a patch on the page for unmapped properties. Add the feature to the introduction and to the `README.md`. Verify that no page says that a `@Map` is the only way to resolve a property with two sources.
-- [ ] 4.4 Verify that the example specs and the Antora build pass, and that each link to the new page works.
+- [x] 4.1 Add the mappers for each case of design D6 with a spec that runs them. Verify that the spec checks each value that comes from the patch and each value that stays.
+- [x] 4.2 Write the page "Merging a change into an object" with its tables, sections and limits, and put it into the navigation. Verify it against each scenario of the two new requirements of `user-manual`. Take each text of an error on the page from a compile test.
+- [x] 4.3 Describe `over` on the page for `@MapAll`, and refer to the new page from its section about two sources. Describe the check of a patch on the page for unmapped properties. Add the feature to the introduction and to the `README.md`. Verify that no page says that a `@Map` is the only way to resolve a property with two sources.
+- [x] 4.4 Verify that the example specs and the Antora build pass, and that each link to the new page works.
 
 ## 5. Full verification
 

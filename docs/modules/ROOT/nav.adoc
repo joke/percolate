@@ -4,6 +4,7 @@
 * xref:map-annotation.adoc[The @Map annotation]
 * xref:map-all-annotation.adoc[The @MapAll annotation]
 * xref:unmapped-properties.adoc[Unmapped properties]
+* xref:merging-changes.adoc[Merging a change into an object]
 * xref:nested-paths.adoc[Nested paths]
 * xref:structure.adoc[How percolate decides]
 * xref:target-construction.adoc[Building the target]

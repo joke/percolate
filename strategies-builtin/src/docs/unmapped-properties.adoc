@@ -18,7 +18,8 @@ reads. Each side has its own level. The level does not change the generated code
 | nothing
 |===
 
-The default is `ERROR` for the target and `IGNORE` for the source.
+The default is `ERROR` for the target and `IGNORE` for the source. One object is checked at each level: the object
+that a `@MapAll` lays over a second one, see <<_a_patch>>.
 
 == Setting the levels
 
@@ -85,6 +86,7 @@ an `@Ignore` without a message. For a source, the error gives one of these reaso
 
 * the name does not exist, or it does not start with a parameter;
 * a `@Map` or a `@MapAll` reads it;
+* a different declaration supplies the property, so the value of `over` is replaced;
 * the parameter has `@Ambient`, and no `@MapAll` reads it or a part of it;
 * it is a property of an object that is not checked, such as an object that a path only goes through;
 * nothing reads its parameter, so only the parameter itself can be left out;
@@ -105,8 +107,8 @@ The check applies to a method that builds its target from parts. It checks:
 
 * each parameter without xref:ambient-parameters.adoc[`@Ambient`]. If nothing reads a parameter, the message names the
   parameter and not its properties;
-* the object at the `source` of each xref:map-all-annotation.adoc[`@MapAll`], also if it is an `@Ambient` parameter or
-  a part of one.
+* the object at the `source` and at the `over` of each xref:map-all-annotation.adoc[`@MapAll`], also if it is an
+  `@Ambient` parameter or a part of one.
 
 It does *not* check an object that a path only goes through. With `source = "order.customer.id"`, percolate asks for
 the properties of `order`, but not for those of `customer`. To check such an object too, declare it with `@MapAll`, for
@@ -114,6 +116,18 @@ example `@MapAll(source = "order.customer")`.
 
 A method that converts its complete source, for example with one call of a method of yours, has no check. A method with
 only xref:subtype-mapping.adoc[branches for subtypes] has none either.
+
+[#_a_patch]
+=== A patch
+
+With `@MapAll(source = "patch", over = "current")`, `patch` is laid over `current`, see
+xref:merging-changes.adoc[Merging a change into an object]. The two objects are checked differently:
+
+* Each property of `patch` that nothing reads, and that no `@Ignore` names, is an error at each level, also `IGNORE`.
+  The message is the same as for `ERROR`.
+* `current` has the level of the method. A property of it is not reported if a different declaration supplies the
+  property of the target with the same name, for example `current.lastName` if the patch supplies `lastName`. An
+  `@Ignore` for such a property is an error.
 
 === When a property is read
 
