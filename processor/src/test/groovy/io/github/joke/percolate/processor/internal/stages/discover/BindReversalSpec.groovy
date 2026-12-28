@@ -29,6 +29,10 @@ class BindReversalSpec extends Specification {
     ResolvedMethod method = new ResolvedMethod(element, null, [], [])
     Derived derived = new Derived()
 
+    static Line line(String target, String source) {
+        new Line(path(target), path(source))
+    }
+
     def setup() {
         element.simpleName >> name
         name.toString() >> 'to'
@@ -36,10 +40,6 @@ class BindReversalSpec extends Specification {
 
     Reversed reversed(Map first = [:], Map own = [:]) {
         new Reversed(directives(method, first), directives(method, own), 'p', 'dto', [] as Set, subject)
-    }
-
-    static Line line(String target, String source) {
-        new Line(path(target), path(source))
     }
 
     Bind derivedBind(String target, String source) {
@@ -92,7 +92,7 @@ class BindReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.inputs == [born: [format.withSubject(subject)]]
+        derived.inputs == [new DerivedInput('born', format.withSubject(subject))]
     }
 
     def 'the options of the return value that no line has go to the return value'() {
@@ -106,7 +106,7 @@ class BindReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.inputs == ['': [entry.withSubject(subject)]]
+        derived.inputs == [new DerivedInput('', entry.withSubject(subject))]
     }
 
     def 'a line with a named method is an error'() {

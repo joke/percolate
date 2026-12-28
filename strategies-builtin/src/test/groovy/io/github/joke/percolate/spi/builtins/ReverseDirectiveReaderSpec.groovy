@@ -31,7 +31,7 @@ class ReverseDirectiveReaderSpec extends Specification {
         1 * member.simpleName >> name
         1 * name.toString() >> 'value'
         1 * value.value >> written
-        1 * sink.reverse(expected, { Subjects.resolve(it, method).mirror.is(mirror) })
+        1 * sink.reverse(expected) { Subjects.resolve(it, method).mirror.is(mirror) }
         0 * _
 
         where:
@@ -46,7 +46,7 @@ class ReverseDirectiveReaderSpec extends Specification {
 
         then:
         1 * mirror.elementValues >> [:]
-        1 * sink.reverse(Optional.empty(), { Subjects.resolve(it, method).element.is(method) })
+        1 * sink.reverse(Optional.empty()) { Subjects.resolve(it, method).element.is(method) }
         0 * _
     }
 }

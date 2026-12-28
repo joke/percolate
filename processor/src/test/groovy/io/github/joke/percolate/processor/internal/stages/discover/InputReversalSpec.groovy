@@ -54,7 +54,7 @@ class InputReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.inputs == [b: [input('format', 'new').withSubject(subject)]]
+        derived.inputs == [new DerivedInput('b', input('format', 'new').withSubject(subject))]
         derived.errors == []
     }
 
@@ -68,7 +68,7 @@ class InputReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.inputs == [:]
+        derived.inputs == []
         derived.errors == []
     }
 
@@ -113,7 +113,7 @@ class InputReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.inputs == [:]
+        derived.inputs == []
         derived.errors == []
 
         where:
@@ -133,8 +133,8 @@ class InputReversalSpec extends Specification {
     }
 
     def 'two derived options for one slot are an error'() {
-        derived.inputs[''] = [input('k').withSlot('X'), input('k').withSlot('X'), input('k').withSlot('Y')]
-        derived.inputs['a.b'] = [input('z'), input('z')]
+        ['X', 'X', 'Y'].each { derived.inputs << new DerivedInput('', input('k').withSlot(it)) }
+        2.times { derived.inputs << new DerivedInput('a.b', input('z')) }
 
         when:
         reversal.refuseRepeated(reversed([:]), derived)

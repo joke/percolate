@@ -22,6 +22,8 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.DirectiveInput.structured;
+import static io.github.joke.percolate.spi.Reversal.refused;
+import static io.github.joke.percolate.spi.Reversal.replacedBy;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.entriesOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMembers;
 import static java.util.Objects.requireNonNull;
@@ -101,10 +103,10 @@ public final class MapEnumDirectiveReader implements DirectiveReader {
         final var line = "@MapEnum(source = \"" + from + "\", target = \"" + to + "\") cannot be reversed, because ";
         final var remedy = ". Add @MapEnum(source = \"" + to + "\", target = ...) to this method";
         if (constants.isEmpty()) {
-            return Reversal.refused(to, line + "the constants of the source are not known here" + remedy);
+            return refused(to, line + "the constants of the source are not known here" + remedy);
         }
         return constants.contains(to) && !declared.contains(to)
-                ? Reversal.refused(to, line + to + " also goes to " + to + " by its name" + remedy)
-                : Reversal.replacedBy(entry(to, from, subject));
+                ? refused(to, line + to + " also goes to " + to + " by its name" + remedy)
+                : replacedBy(entry(to, from, subject));
     }
 }

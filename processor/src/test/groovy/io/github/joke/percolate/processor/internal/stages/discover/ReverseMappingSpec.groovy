@@ -56,8 +56,7 @@ class ReverseMappingSpec extends Specification {
         def result = mapping.apply(reverse(first, second), [], ctx)
 
         then:
-        0 * selection._
-        0 * derivation._
+        0 * _
 
         expect:
         result.is(own)
@@ -82,8 +81,8 @@ class ReverseMappingSpec extends Specification {
         1 * derivation.derive(to.directives, own, first) >> derived
         1 * derivation.merged(own, derived) >> merged
         1 * spied.report(ctx, method, first, 'wrong') >> { }
-        1 * spied.derived(method, method.reverses[0], [to], ctx)
-        1 * spied.derive(method, to, first, ctx)
+        1 * spied.derived(method, method.reverses[0], [to], ctx) >> { callRealMethod() }
+        1 * spied.derive(method, to, first, ctx) >> { callRealMethod() }
         1 * spied._
         0 * _
 
@@ -100,7 +99,7 @@ class ReverseMappingSpec extends Specification {
         then:
         1 * selection.select(method, method.reverses[0], [to], ctx) >>
                 new FirstMethodSelection.Selection(Optional.empty(), Optional.of('none'))
-        0 * derivation._
+        0 * _
 
         expect:
         result.is(own)

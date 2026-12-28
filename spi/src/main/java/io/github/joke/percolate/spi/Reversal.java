@@ -1,9 +1,10 @@
 package io.github.joke.percolate.spi;
 
 import java.util.Optional;
-import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Value;
+
+import static lombok.AccessLevel.PRIVATE;
 
 /**
  * What a {@link DirectiveInput} becomes in a method that is the reverse of the method that declares it: a different
@@ -11,7 +12,7 @@ import lombok.Value;
  * the reverse method.
  */
 @Value
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@AllArgsConstructor(access = PRIVATE)
 public class Reversal {
 
     /** The input of the reverse method, or empty if it has none. */

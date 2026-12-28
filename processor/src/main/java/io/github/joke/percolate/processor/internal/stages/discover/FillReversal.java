@@ -43,7 +43,7 @@ class FillReversal {
     // replaces it.
     @VisibleForTesting
     Optional<Fill> derived(final Reversed reversed, final List<Line> lines, final Fill fill) {
-        final var source = fill.getSourcePath().isEmpty() ? List.of(reversed.getFirstSource()) : fill.getSourcePath();
+        final var source = source(reversed, fill);
         if (!source.get(0).equals(reversed.getFirstSource())) {
             return Optional.empty();
         }
@@ -57,6 +57,12 @@ class FillReversal {
                         reversed.getSubject(),
                         true,
                         excluded(reversed.getFirst(), lines, fill.getTargetPath(), source)));
+    }
+
+    // A mapping of equal names without a source takes the parameter.
+    @VisibleForTesting
+    List<String> source(final Reversed reversed, final Fill fill) {
+        return fill.getSourcePath().isEmpty() ? List.of(reversed.getFirstSource()) : fill.getSourcePath();
     }
 
     // An own mapping of equal names at the target replaces it, and so does a declaration that gives the target or an
