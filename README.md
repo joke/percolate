@@ -21,6 +21,8 @@ manual.
   stays a compile error, and two sources for one property are an error.
 - **Merging a change** — `@MapAll(source = "patch", over = "current")` creates a new object from a current object and a
   patch. No value of the patch is lost without a compile error.
+- **Both directions** — `@Reverse` derives the declarations of a method from the method of the opposite direction, so
+  you write a rename, a path or an enum entry one time.
 - **Unmapped properties** — a property of the target without a supply is an error, and percolate can also report a
   property of the source that nothing reads. Each side has a level: error, warning or ignore.
 - **Constants** — supply a fixed literal for a target with `constant()`, independent of any source.

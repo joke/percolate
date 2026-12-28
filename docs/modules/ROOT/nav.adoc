@@ -3,6 +3,7 @@
 * xref:mapper-structure.adoc[Mapper structure]
 * xref:map-annotation.adoc[The @Map annotation]
 * xref:map-all-annotation.adoc[The @MapAll annotation]
+* xref:reverse-mapping.adoc[The reverse of a method]
 * xref:unmapped-properties.adoc[Unmapped properties]
 * xref:merging-changes.adoc[Merging a change into an object]
 * xref:nested-paths.adoc[Nested paths]

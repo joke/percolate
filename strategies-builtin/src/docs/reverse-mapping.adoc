@@ -1,0 +1,104 @@
+= The reverse of a method
+:navtitle: The reverse of a method
+
+Many mappers have two directions, such as an entity to a DTO and the DTO back to the entity. With `@Reverse` you declare
+a rename, a path or an enum entry one time:
+
+[source,java]
+----
+include::example$reverse/PersonMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$reverse/PersonMapper.java[tag=model]
+----
+
+percolate reads the declarations of `toDto`, turns them around and treats `fromDto` as if you had written them there.
+Each of the usual checks applies to the result: a property that nothing sets is an error. For this example percolate
+generates:
+
+[source,java]
+----
+include::example$reverse/PersonMapperImpl.java[indent=0]
+----
+
+== Which method is the first one
+
+The first method is the one that `@Reverse` takes its declarations from. A candidate is an abstract method of the
+mapper, declared or inherited, that
+
+* takes the type that the reverse method returns, and returns the type that the reverse method takes,
+* has exactly one parameter that is not `@Ambient`, as the reverse method has, and
+* has no `@Reverse` itself.
+
+A method of a type in `uses` is no candidate. Without a name, exactly one method must be a candidate. If there is more
+than one, name one with `@Reverse("toDto")`. A second candidate that you add later therefore makes a `@Reverse` without
+a name fail to compile, and the name corrects this.
+
+== What is derived
+
+[cols="1,1"]
+|===
+| Declaration of the first method | Declaration of the reverse method
+
+| a rename or a nested path | source and target are exchanged
+| `@MapAll` | `@MapAll` in the other direction
+| `@MapEnum` | source and target are exchanged
+| `format`, `zone` | the same
+| `defaultValue` | source and target are exchanged, without a default
+| `constant` | nothing
+| a value of an `@Ambient` parameter | nothing
+| `@Ignore(target = ...)` | `@Ignore(source = ...)`
+| `@Ignore(source = ...)` | nothing
+|===
+
+A derived `@MapAll` does not copy a property that the first method filled in a different way, with a constant, with a
+property that has a different name, or not at all because of `@Ignore`. For example,
+`@Map(target = "name", source = "person.nickname")` sets `nickname` in the reverse direction, and `name` is then a
+property that nothing sets, although the DTO has a `name`.
+
+The property of a constant, of an ambient value and of an ignored target is not reported as a value that nothing reads.
+The levels of `@Unmapped` and the names of the `@Ambient` parameters of the first method do not apply to the reverse
+method. It has its own.
+
+== Your own declarations win
+
+A `@Map` or an `@Ignore(target = ...)` of the reverse method replaces each derived line whose target is the same as its
+own, contains it or is inside of it. An own `@MapAll` replaces a derived one at the same target, and an own `@MapEnum`
+replaces the derived entry of the same constant.
+
+== What cannot be reversed
+
+These are compile errors. They stand at `@Reverse` and name the declaration of the first method. Declare the property
+yourself in the reverse method, if the declaration allows it:
+
+* `using`, because percolate cannot reverse a method.
+* One source that feeds two targets, or two lines whose sources contain each other.
+* Two `@MapEnum` entries with one target, or an entry whose target also goes there by its name. For example, `A` goes
+  to `A` by its name and `B` to `A` with an entry, so the reverse of `A` is not clear.
+* An option of a third-party annotation that does not state its reverse.
+
+These cannot be reversed at all: `@MapSubtype` and `@MapAll` with `over`. Write such a method yourself.
+
+[source,java]
+----
+include::example$reverse/ColorMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$reverse/ColorMapper.java[tag=model]
+----
+
+== A round trip is not proved
+
+percolate derives declarations. It does not prove that a value comes back unchanged, and a loss gives no message:
+
+* a `List` that goes into a `Set` loses the order and the duplicates,
+* a date `format` without a time loses the time,
+* a `defaultValue` replaces a `null`, and the reverse gives the default and not `null`,
+* a method of your own can lose anything, also one that percolate selects by its types.
+
+A source path with the name of a getter, such as `person.getLastName`, becomes a target with that name, which does not
+exist. Write the name of the property.
