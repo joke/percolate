@@ -198,7 +198,8 @@ include::example$merging/DocumentMapperImpl.java[tag=apply,indent=0]
 default of the class stays.
 
 If the current object then supplies nothing that the patch does not supply, the `over` has no effect, which is an error.
-Remove it, and declare the source as `patch`.
+Remove it, and declare the source as `patch`. The patch is then checked for lost values only with the
+xref:unmapped-properties.adoc[level] of the source, so set this level to `ERROR` for the method.
 
 == When a class gets a new property
 
