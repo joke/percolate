@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
-import io.github.joke.percolate.processor.internal.stages.discover.ReverseFixtures
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.ResolvedMethod
 

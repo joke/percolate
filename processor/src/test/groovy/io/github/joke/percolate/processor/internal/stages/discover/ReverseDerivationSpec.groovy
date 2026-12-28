@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
-import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 import javax.lang.model.element.ExecutableElement
@@ -53,11 +52,10 @@ class ReverseDerivationSpec extends Specification {
         1 * sources.names(own) >> ['dto']
         1 * sources.ambient(first) >> (['t'] as Set)
         1 * reader.lines(first) >> lines
-        1 * binds.reverse({ verifyAll(it) { firstSource == 'p'; ownSource == 'dto'; ambient == ['t'] as Set } }, lines,
-                { it instanceof Derived })
-        1 * fills.reverse({ it.own.is(own) }, lines, { it instanceof Derived })
-        1 * ignores.reverse({ it.first.is(first) }, lines, { it instanceof Derived })
-        1 * inputs.refuseRepeated({ it.subject.is(subject) }, { it instanceof Derived })
+        1 * binds.reverse({ verifyAll(it) { firstSource == 'p'; ownSource == 'dto'; ambient == ['t'] as Set } }, lines) { it instanceof Derived }
+        1 * fills.reverse({ it.own.is(own) }, lines) { it instanceof Derived }
+        1 * ignores.reverse({ it.first.is(first) }, lines) { it instanceof Derived }
+        1 * inputs.refuseRepeated({ it.subject.is(subject) }) { it instanceof Derived }
         0 * _
 
         expect:
@@ -76,10 +74,10 @@ class ReverseDerivationSpec extends Specification {
         1 * sources.names(own) >> ['dto']
         1 * sources.ambient(first) >> ([] as Set)
         1 * reader.lines(first) >> []
-        1 * binds.reverse({ it.own.is(own) }, [], { it instanceof Derived })
-        1 * fills.reverse({ it.own.is(own) }, [], { it instanceof Derived })
-        1 * ignores.reverse({ it.own.is(own) }, [], { it instanceof Derived })
-        1 * inputs.refuseRepeated({ it.own.is(own) }, { it instanceof Derived })
+        1 * binds.reverse({ it.own.is(own) }, []) { it instanceof Derived }
+        1 * fills.reverse({ it.own.is(own) }, []) { it instanceof Derived }
+        1 * ignores.reverse({ it.own.is(own) }, []) { it instanceof Derived }
+        1 * inputs.refuseRepeated({ it.own.is(own) }) { it instanceof Derived }
         0 * _
 
         expect:
@@ -94,8 +92,8 @@ class ReverseDerivationSpec extends Specification {
                                     ignoredSources: [ignored('dto.i')], ignored: [ignored('t')]])
         def derived = new Derived()
         derived.binds << bind('b', 'dto.b')
-        derived.inputs.a = [added]
-        derived.inputs.b = [other]
+        derived.inputs << new DerivedInput('a', added)
+        derived.inputs << new DerivedInput('b', other)
         derived.fills << fill('g', 'dto')
         derived.ignored << ignored('dto.j')
 

@@ -110,10 +110,10 @@ class DirectiveInputSpec extends Specification {
     def 'the slot, the statement about a reverse and the subject can be set'() {
         Subject other = Mock()
         def input = DirectiveInput.scalar('k', 'v', subject)
-        def reversal = Reversal.dropped()
+        def dropped = Reversal.dropped()
 
         when:
-        def changed = input.withSlot('A').withReversal(Optional.of(reversal)).withSubject(other)
+        def changed = input.withSlot('A').withReversal(Optional.of(dropped)).withSubject(other)
 
         then:
         0 * _
@@ -121,7 +121,7 @@ class DirectiveInputSpec extends Specification {
         expect:
         verifyAll(changed) {
             slot == 'A'
-            getReversal().get().is(reversal)
+            reversal.get().is(dropped)
             getSubject().is(other)
             key == 'k'
         }

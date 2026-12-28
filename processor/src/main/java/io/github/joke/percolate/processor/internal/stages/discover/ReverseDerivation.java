@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.spi.Subject;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -44,9 +45,9 @@ class ReverseDerivation {
     MethodDirectives merged(final MethodDirectives own, final Derived derived) {
         final var all = new LinkedHashMap<>(own.getInputsByTarget());
         derived.getInputs()
-                .forEach((target, added) ->
-                        all.merge(target, added, (first, second) -> concat(first.stream(), second.stream())
-                                .collect(toUnmodifiableList())));
+                .forEach(added -> all.merge(added.getTarget(), List.of(added.getInput()), (first, second) -> concat(
+                                first.stream(), second.stream())
+                        .collect(toUnmodifiableList())));
         return new MethodDirectives(
                 own.getMethod(),
                 concat(own.getBinds().stream(), derived.getBinds().stream()).collect(toUnmodifiableList()),

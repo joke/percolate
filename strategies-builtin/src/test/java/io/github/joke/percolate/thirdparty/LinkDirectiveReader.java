@@ -3,7 +3,6 @@ package io.github.joke.percolate.thirdparty;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
-import io.github.joke.percolate.spi.Reversal;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import java.util.List;
@@ -12,6 +11,8 @@ import javax.lang.model.element.ExecutableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.DirectiveInput.scalar;
+import static io.github.joke.percolate.spi.Reversal.refused;
+import static io.github.joke.percolate.spi.Reversal.replacedBy;
 
 // Translates @Link into a binding with its option, and @Mirror into a reverse declaration.
 public final class LinkDirectiveReader implements DirectiveReader {
@@ -21,6 +22,11 @@ public final class LinkDirectiveReader implements DirectiveReader {
         if (method.getAnnotation(Mirror.class) != null) {
             sink.reverse(Optional.empty(), Subjects.of(method, null, null));
         }
+        link(method, sink);
+    }
+
+    @VisibleForTesting
+    void link(final ExecutableElement method, final DirectiveSink sink) {
         final var link = method.getAnnotation(Link.class);
         if (link == null) {
             return;
@@ -37,10 +43,10 @@ public final class LinkDirectiveReader implements DirectiveReader {
     DirectiveInput format(final Link link, final Subject subject) {
         final var input = scalar("format", link.format(), subject);
         if (!link.refusal().isEmpty()) {
-            return input.withReversal(Optional.of(Reversal.refused("", link.refusal())));
+            return input.withReversal(Optional.of(refused("", link.refusal())));
         }
         return link.reverseFormat().isEmpty()
                 ? input
-                : input.withReversal(Optional.of(Reversal.replacedBy(scalar("format", link.reverseFormat(), subject))));
+                : input.withReversal(Optional.of(replacedBy(scalar("format", link.reverseFormat(), subject))));
     }
 }

@@ -22,6 +22,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class FirstMethodSelection {
 
+    private static final int ONE = 1;
+
     private final Types types;
     private final MethodSources sources;
     private final CallableMethodIndexer indexer;
@@ -34,7 +36,7 @@ class FirstMethodSelection {
             final List<ReadMethod> all,
             final MapperContext ctx) {
         final var taken = sources.types(reverse.getDirectives());
-        if (taken.size() != 1) {
+        if (taken.size() != ONE) {
             return failure("a method that is a reverse needs exactly one parameter that is not @Ambient");
         }
         final var wanted = new Wanted(reverse.getDirectives().getMethod().getReturnType(), taken.get(0));
@@ -52,7 +54,7 @@ class FirstMethodSelection {
             return failure("no method can be the first one. It is an abstract method of the mapper without @Reverse"
                     + " that takes " + wanted.getTakes() + " and returns " + wanted.getGives());
         }
-        return candidates.size() == 1
+        return candidates.size() == ONE
                 ? success(candidates.get(0))
                 : failure("more than one method can be the first one: " + listed(candidates)
                         + ". Name one, such as @Reverse(\""
@@ -67,7 +69,7 @@ class FirstMethodSelection {
                 .collect(toUnmodifiableList());
         final var candidates =
                 methods.stream().filter(method -> isCandidate(method, wanted)).collect(toUnmodifiableList());
-        if (candidates.size() == 1) {
+        if (candidates.size() == ONE) {
             return success(candidates.get(0));
         }
         if (!candidates.isEmpty()) {
@@ -100,7 +102,7 @@ class FirstMethodSelection {
         if (!method.getReverses().isEmpty()) {
             return "is a reverse itself";
         }
-        return sources.types(method.getDirectives()).size() == 1
+        return sources.types(method.getDirectives()).size() == ONE
                 ? "does not take " + wanted.getTakes() + " and return " + wanted.getGives()
                 : "does not have exactly one parameter that is not @Ambient";
     }
@@ -109,7 +111,7 @@ class FirstMethodSelection {
     boolean isCandidate(final ReadMethod method, final Wanted wanted) {
         final var taken = sources.types(method.getDirectives());
         return method.getReverses().isEmpty()
-                && taken.size() == 1
+                && taken.size() == ONE
                 && types.isSameType(taken.get(0), wanted.getTakes())
                 && types.isSameType(method.getDirectives().getMethod().getReturnType(), wanted.getGives());
     }

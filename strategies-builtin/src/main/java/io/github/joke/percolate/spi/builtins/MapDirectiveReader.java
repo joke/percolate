@@ -22,6 +22,8 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.DirectiveInput.scalar;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.Reversal.dropped;
+import static io.github.joke.percolate.spi.Reversal.replacedBy;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.entriesOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.pathOf;
 import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMembers;
@@ -244,9 +246,9 @@ public final class MapDirectiveReader implements DirectiveReader {
     @VisibleForTesting
     Optional<Reversal> reversal(final DirectiveInput input) {
         if (DEFAULT_VALUE.equals(input.getKey())) {
-            return Optional.of(Reversal.dropped());
+            return Optional.of(dropped());
         }
-        return CONSTANT.equals(input.getKey()) ? Optional.empty() : Optional.of(Reversal.replacedBy(input));
+        return CONSTANT.equals(input.getKey()) ? Optional.empty() : Optional.of(replacedBy(input));
     }
 
     @VisibleForTesting

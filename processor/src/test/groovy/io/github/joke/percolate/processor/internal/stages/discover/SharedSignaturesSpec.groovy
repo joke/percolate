@@ -417,19 +417,6 @@ class SharedSignaturesSpec extends Specification {
         actual == '[branch 0 b {source=Z, target=T}, branch 1 b {source=A, target=T}] []'
     }
 
-    private ResolvedMethod method(final String name) {
-        ExecutableElement element = Mock(name: name)
-        new ResolvedMethod(element, result, [], [])
-    }
-
-    private ResolvedMethod named(final String name, final TypeMirror... parameters) {
-        Name simple = Stub()
-        simple.toString() >> name
-        ExecutableElement element = Stub()
-        element.simpleName >> simple
-        new ResolvedMethod(element, result, parameters.toList(), [])
-    }
-
     def 'a reverse declaration is written with its name: #name'() {
         expect:
         signatures.reverseText(new ReverseDeclaration(name, Subjects.none())) == text
@@ -459,5 +446,18 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         actual == '[r] []'
+    }
+
+    private ResolvedMethod method(final String name) {
+        ExecutableElement element = Mock(name: name)
+        new ResolvedMethod(element, result, [], [])
+    }
+
+    private ResolvedMethod named(final String name, final TypeMirror... parameters) {
+        Name simple = Stub()
+        simple.toString() >> name
+        ExecutableElement element = Stub()
+        element.simpleName >> simple
+        new ResolvedMethod(element, result, parameters.toList(), [])
     }
 }

@@ -19,20 +19,25 @@ class MethodSourcesSpec extends Specification {
 
     MethodSources sources = new MethodSources()
 
-    ExecutableElement element = Mock()
-    VariableElement dto = Mock()
-    VariableElement tenant = Mock()
-    Name dtoName = Mock()
+    ExecutableElement element = Stub()
+    VariableElement dto = Stub()
+    VariableElement tenant = Stub()
+    ExecutableElement single = Stub()
+    Name dtoName = Stub()
     TypeMirror dtoType = Mock()
     TypeMirror tenantType = Mock()
+
+    def setup() {
+        element.parameters >> [dto, tenant]
+        single.parameters >> [dto]
+        dto.simpleName >> dtoName
+        dtoName.toString() >> 'dto'
+    }
 
     def 'an ambient parameter is no source, and a published name counts'() {
         def method = new ResolvedMethod(element, Mock(TypeMirror), [dtoType, tenantType], [])
         def overrides = [new ScopeInputOverride(tenant, 'client', Visibility.INHERITED)]
         def given = directives(method, [scope: overrides])
-        element.parameters >> [dto, tenant]
-        dto.simpleName >> dtoName
-        dtoName.toString() >> 'dto'
 
         expect:
         sources.types(given) == [dtoType]
@@ -42,9 +47,8 @@ class MethodSourcesSpec extends Specification {
     }
 
     def 'a published name that is not ambient stays a source'() {
-        def method = new ResolvedMethod(element, Mock(TypeMirror), [dtoType], [])
+        def method = new ResolvedMethod(single, Mock(TypeMirror), [dtoType], [])
         def given = directives(method, [scope: [new ScopeInputOverride(dto, 'in', Visibility.LOCAL)]])
-        element.parameters >> [dto]
 
         expect:
         sources.ambient(given) == [] as Set

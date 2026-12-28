@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -70,24 +69,27 @@ class BindReversal {
     // The lines whose derived targets are equal or contain each other, with one error for each outermost target.
     @VisibleForTesting
     List<Line> colliding(final Reversed reversed, final List<Line> lines, final Derived derived) {
-        final var outermost = lines.stream()
+        final var shared = lines.stream()
                 .map(this::target)
                 .filter(target -> lines.stream()
                         .map(this::target)
                         .noneMatch(other -> other.size() < target.size() && paths.startsWith(target, other)))
                 .distinct()
+                .filter(target ->
+                        sharing(lines, target).stream().skip(1).findAny().isPresent())
                 .collect(toUnmodifiableList());
-        final var colliding = new ArrayList<Line>();
-        outermost.forEach(target -> {
-            final var same = lines.stream()
-                    .filter(line -> paths.startsWith(target(line), target))
-                    .collect(toUnmodifiableList());
-            if (same.stream().skip(1).findAny().isPresent()) {
-                colliding.addAll(same);
-                derived.getErrors().add(collision(reversed, same, target));
-            }
-        });
-        return colliding;
+        shared.forEach(target -> derived.getErrors().add(collision(reversed, sharing(lines, target), target)));
+        return shared.stream()
+                .flatMap(target -> sharing(lines, target).stream())
+                .collect(toUnmodifiableList());
+    }
+
+    // The lines that set the target or a part of it.
+    @VisibleForTesting
+    List<Line> sharing(final List<Line> lines, final List<String> target) {
+        return lines.stream()
+                .filter(line -> paths.startsWith(target(line), target))
+                .collect(toUnmodifiableList());
     }
 
     @VisibleForTesting

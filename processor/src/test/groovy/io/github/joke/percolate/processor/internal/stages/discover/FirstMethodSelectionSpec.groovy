@@ -19,8 +19,8 @@ import static io.github.joke.percolate.processor.internal.stages.discover.Revers
 @Tag('unit')
 class FirstMethodSelectionSpec extends Specification {
 
-    Types types = Mock()
-    MethodSources sources = Mock()
+    Types types = Stub()
+    MethodSources sources = Stub()
     CallableMethodIndexer indexer = Mock()
     CallableMethodFilter filter = Mock()
     FirstMethodSelection selection = new FirstMethodSelection(types, sources, indexer, filter)
@@ -31,7 +31,8 @@ class FirstMethodSelectionSpec extends Specification {
     MapperContext ctx = new MapperContext(mapperType)
 
     def setup() {
-        types.isSameType(_, _) >> { TypeMirror first, TypeMirror second -> first.is(second) }
+        types.isSameType(entity, entity) >> true
+        types.isSameType(dto, dto) >> true
     }
 
     // A method with one source parameter.
@@ -139,6 +140,7 @@ class FirstMethodSelectionSpec extends Specification {
         then:
         1 * indexer.index(mapperType, []) >> []
         1 * filter.implemented([]) >> found
+        0 * _
 
         expect:
         result.error.get() == text

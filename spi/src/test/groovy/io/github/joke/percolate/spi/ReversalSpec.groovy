@@ -35,4 +35,11 @@ class ReversalSpec extends Specification {
             slot == 'A'
         }
     }
+
+    def 'two statements with the same content are equal'() {
+        expect:
+        Reversal.refused('A', 'lost') == Reversal.refused('A', 'lost')
+        Reversal.refused('A', 'lost').hashCode() == Reversal.refused('A', 'lost').hashCode()
+        Reversal.dropped() != Reversal.refused('', 'lost')
+    }
 }

@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Reversal;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -75,9 +74,8 @@ class InputReversal {
         }
         reversal.getRefusal().ifPresent(reason -> derived.getErrors()
                 .add("an option of " + reversed.firstName() + " has no reverse: " + reason));
-        replacement.ifPresent(found -> derived.getInputs()
-                .computeIfAbsent(join(".", target), path -> new ArrayList<>())
-                .add(found.withSubject(reversed.getSubject())));
+        replacement.ifPresent(found ->
+                derived.getInputs().add(new DerivedInput(join(".", target), found.withSubject(reversed.getSubject()))));
     }
 
     @VisibleForTesting
@@ -93,14 +91,22 @@ class InputReversal {
     // Two derived options that one target can only have one time, such as two entries for one constant.
     @VisibleForTesting
     void refuseRepeated(final Reversed reversed, final Derived derived) {
-        derived.getInputs().forEach((target, inputs) -> inputs.stream()
+        derived.getInputs().stream()
                 .collect(groupingBy(
-                        input -> List.of(input.getKey(), input.getSlot()), LinkedHashMap::new, toUnmodifiableList()))
+                        option -> List.of(
+                                option.getTarget(),
+                                option.getInput().getKey(),
+                                option.getInput().getSlot()),
+                        LinkedHashMap::new,
+                        toUnmodifiableList()))
                 .values()
                 .stream()
                 .filter(same -> same.stream().skip(1).findAny().isPresent())
-                .forEach(same ->
-                        derived.getErrors().add(repeated(reversed, same.get(0), List.of(target.split("\\.", -1))))));
+                .forEach(same -> derived.getErrors()
+                        .add(repeated(
+                                reversed,
+                                same.get(0).getInput(),
+                                List.of(same.get(0).getTarget().split("\\.", -1)))));
     }
 
     @VisibleForTesting
