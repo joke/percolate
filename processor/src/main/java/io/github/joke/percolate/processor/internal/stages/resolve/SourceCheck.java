@@ -21,6 +21,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
 import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE;
 import static java.lang.String.join;
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
@@ -53,7 +54,7 @@ public class SourceCheck {
         if (isIdle(level, ignored, directives.getFills())) {
             return;
         }
-        final var unknown = unknown(scope, ignored);
+        final var unknown = unknown(scope, strict(ignored));
         scope.getErrors().addAll(unknown);
         if (!faulty && unknown.isEmpty()) {
             resolved(scope, directives, binding, level);
@@ -77,19 +78,25 @@ public class SourceCheck {
             final UnmappedLevel level) {
         final var ignored = directives.getIgnoredSources();
         if (!isAssembled(binding)) {
-            ignored.forEach(path -> scope.getErrors()
+            strict(ignored).forEach(path -> scope.getErrors()
                     .add(notAsked(path, "the method has no declaration that builds its target from parts")));
             return;
         }
         final var paths = paths(binding).collect(toUnmodifiableList());
         final var objects = checkedObjects.of(scope, directives.getFills(), binding);
-        final var wrong = ignored.stream()
+        final var wrong = strict(ignored).stream()
                 .flatMap(path -> refusal(scope, path, paths, objects).stream())
                 .collect(toUnmodifiableList());
         scope.getErrors().addAll(wrong);
         if (wrong.isEmpty()) {
             report(scope, level, objects, paths, ignored);
         }
+    }
+
+    // The paths that the author wrote. A path that a reverse derives is never wrong.
+    @VisibleForTesting
+    List<IgnoredPath> strict(final List<IgnoredPath> ignored) {
+        return ignored.stream().filter(not(IgnoredPath::isLenient)).collect(toUnmodifiableList());
     }
 
     // A wrong name is wrong at each level.

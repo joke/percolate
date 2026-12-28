@@ -32,7 +32,7 @@ public class ObjectSelection {
     @VisibleForTesting
     Optional<EqualNames.Source> supplier(final ResolveCtx ctx, final EqualNames.Mapping mapping, final String name) {
         return concat(Stream.of(mapping.getSource()), mapping.getOver().stream())
-                .filter(object -> has(ctx, object, name))
+                .filter(object -> !mapping.excludes(name) && has(ctx, object, name))
                 .findFirst();
     }
 

@@ -1,0 +1,46 @@
+package io.github.joke.percolate.spi;
+
+import java.util.Optional;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Value;
+
+/**
+ * What a {@link DirectiveInput} becomes in a method that is the reverse of the method that declares it: a different
+ * input, nothing, or an error. An input without such a statement cannot be derived, so the author has to declare it in
+ * the reverse method.
+ */
+@Value
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class Reversal {
+
+    /** The input of the reverse method, or empty if it has none. */
+    Optional<DirectiveInput> replacement;
+
+    /** Why the input cannot be reversed, or empty if it can. */
+    Optional<String> refusal;
+
+    /**
+     * The {@link DirectiveInput#getSlot slot} of the reverse method that this statement is about. An own input of that
+     * method with the same key and this slot wins over the statement.
+     */
+    String slot;
+
+    /** The reverse method gets {@code replacement}, at the position of its own declaration. */
+    public static Reversal replacedBy(final DirectiveInput replacement) {
+        return new Reversal(Optional.of(replacement), Optional.empty(), replacement.getSlot());
+    }
+
+    /** The reverse method gets no input. */
+    public static Reversal dropped() {
+        return new Reversal(Optional.empty(), Optional.empty(), "");
+    }
+
+    /**
+     * The input cannot be reversed. The error says {@code reason}, unless the reverse method has an own input with the
+     * same key and {@code slot}.
+     */
+    public static Reversal refused(final String slot, final String reason) {
+        return new Reversal(Optional.empty(), Optional.of(reason), slot);
+    }
+}

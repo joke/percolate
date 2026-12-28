@@ -1,2 +1,3 @@
 io.github.joke.percolate.docs.extending.LiteralDirectiveReader
 io.github.joke.percolate.thirdparty.OverlayDirectiveReader
+io.github.joke.percolate.thirdparty.LinkDirectiveReader
