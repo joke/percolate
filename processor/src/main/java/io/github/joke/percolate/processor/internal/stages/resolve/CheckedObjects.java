@@ -23,9 +23,8 @@ import static java.util.stream.Stream.concat;
 
 // The objects whose data the check of the source reads, by their path: each parameter without @Ambient, and each object
 // at the source path or the over path of a mapping of equal names (design D4 of change add-patch-mapping). The object
-// at
-// the source of a mapping with an over is a patch. A property of the object at the over is replaced if the target has a
-// supply for the same name, which is a member of the binding at the target of the mapping.
+// at the source of a mapping with an over is a patch. A property of the object at the over is replaced if the target
+// has a supply for the same name, which is a member of the binding at the target of the mapping.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class CheckedObjects {
 
