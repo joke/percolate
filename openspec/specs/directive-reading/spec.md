@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, scope inputs and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Seven built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
+Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, scope inputs, reverse declarations, reversal statements for options and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Eight built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`, `@Reverse`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
 
 ## Requirements
 
@@ -30,15 +30,15 @@ decides **what to generate** rather than how a mapping behaves.
 
 ### Requirement: One built-in reader for each annotation
 
-`strategies-builtin` SHALL ship exactly seven readers, one per annotation: a `@Map`/`@MapList` reader, a
+`strategies-builtin` SHALL ship exactly eight readers, one per annotation: a `@Map`/`@MapList` reader, a
 `@MapAll`/`@MapAllList` reader, a
 `@MapEnum`/`@MapEnumList` reader, a `@MapSubtype`/`@MapSubtypeList` reader, an
-`@Ignore`/`@IgnoreList` reader, an `@Unmapped` reader, and an `@Ambient` reader. Each SHALL live in the feature package of the
+`@Ignore`/`@IgnoreList` reader, an `@Unmapped` reader, an `@Ambient` reader, and a `@Reverse` reader. Each SHALL live in the feature package of the
 strategies it serves.
 
 #### Scenario: One reader per annotation
 - **WHEN** the built-in readers are enumerated
-- **THEN** exactly seven are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Unmapped`, and `@Ambient` respectively
+- **THEN** exactly eight are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Unmapped`, `@Ambient`, and `@Reverse` respectively
 
 #### Scenario: A reader ships beside its strategies
 - **WHEN** the `@MapEnum` reader is located
@@ -127,7 +127,7 @@ would see only a generic "no plan" line, or an unrelated refusal at a shallower 
 
 ### Requirement: The entries of the sink of a reader
 
-A reader SHALL be able to declare a binding, a mapping of all equal names of a source, optionally laid over a second object, an option of a binding, the named method of a binding, a property that is not set, a branch of the return value for a subtype, a named input of the method, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
+A reader SHALL be able to declare a binding, a mapping of all equal names of a source, optionally laid over a second object, an option of a binding, the named method of a binding, a property that is not set, a branch of the return value for a subtype, a named input of the method, the method that this one is a reverse of, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
 
 #### Scenario: A rejection
 - **WHEN** a reader rejects a declaration
@@ -156,6 +156,14 @@ A reader SHALL be able to declare a binding, a mapping of all equal names of a s
 #### Scenario: Two inherited declarations with a different second object
 - **WHEN** two supertypes declare the same method with the same `@MapAll`, and only one of them has an `over`
 - **THEN** the compilation fails
+
+#### Scenario: A reverse of a third party
+- **WHEN** the reader of a third-party annotation declares that a method is a reverse
+- **THEN** it has the same effect as `@Reverse`
+
+#### Scenario: Declarations of a third party
+- **WHEN** the reader of a third-party annotation binds a target to a source at the first method
+- **THEN** the reverse method gets the exchanged binding
 
 ### Requirement: A reader is also called for a method with a body
 
@@ -188,3 +196,19 @@ A reader SHALL be able to declare for a method a level for each side, a target p
 #### Scenario: Two supertypes with a different level
 - **WHEN** two supertypes declare the same method, one with `@Unmapped(source = ERROR)` and one without it
 - **THEN** the compilation fails as for a different `@Map`
+
+### Requirement: A reader states what an option becomes in a reverse
+
+A reader SHALL be able to state for each option that it is replaced by a different option in the reverse direction, that it is dropped, or that it cannot be reversed, with a reason. A reverse of a binding with an option without such a statement SHALL fail, unless the reverse method has an own declaration for the target.
+
+#### Scenario: A replaced option
+- **WHEN** a reader states a replacement for an option
+- **THEN** the derived declaration has the replacement
+
+#### Scenario: A reason
+- **WHEN** a reader states that an option cannot be reversed
+- **THEN** the compilation fails with this reason at the declaration of the reverse
+
+#### Scenario: No statement
+- **WHEN** an option of a third-party reader has no statement
+- **THEN** the compilation fails, and the error asks for an own declaration

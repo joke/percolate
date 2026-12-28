@@ -69,6 +69,7 @@ It uses `Types.isSameType` on the parameter and return types of the abstract met
 - The error of a refused option names the option and the first method.
 - The comparison of two inherited declarations does not look at the reversal statements of the options. The enum reader states a different one for a type variable than for the bound type, so two declarations that agree would conflict, also without a reverse.
 - A source that names a getter, such as `person.getLastName`, gives a target with that name, which the usual check reports. The manual says to write the property name.
+- The delta of `directive-reading` did not change the requirement about one built-in reader for each annotation. It now does: the `@Reverse` reader makes eight readers.
 
 ## Risks / Trade-offs
 
