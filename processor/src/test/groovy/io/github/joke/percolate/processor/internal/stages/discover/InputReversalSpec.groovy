@@ -82,7 +82,7 @@ class InputReversalSpec extends Specification {
         0 * _
 
         expect:
-        derived.errors == ["an option of 'to()' has no reverse: lost"]
+        derived.errors == ["the option 'format' of 'to()' has no reverse: lost"]
     }
 
     def 'an option without a statement is an error that asks for an own declaration of #asked'() {

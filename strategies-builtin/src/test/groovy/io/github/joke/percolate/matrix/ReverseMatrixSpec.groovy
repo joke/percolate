@@ -38,6 +38,10 @@ class ReverseMatrixSpec extends Specification {
                 '@Map(target = "surname", source = "person.lastName", defaultValue = "none") Dto to(Person person); @Reverse Person map(Dto dto);' |
                 ['public record Person(@Nullable String lastName) {}', 'public record Dto(String surname) {}'] |
                 'new Dto("Lovelace")' | 'Person[lastName=Lovelace]'
+        'a default value that is not kept' |
+                '@Map(target = "surname", source = "person.lastName", defaultValue = "none") Dto to(Person person); @Reverse Person map(Dto dto);' |
+                ['public record Person(@Nullable String lastName) {}', 'public record Dto(@Nullable String surname) {}'] |
+                'new Dto(null)' | 'Person[lastName=null]'
         'a format' |
                 '@Map(target = "day", source = "person.born", format = "dd.MM.yyyy") Dto to(Person person); @Reverse Person map(Dto dto);' |
                 ['public record Person(LocalDate born) {}', 'public record Dto(String day) {}'] |
@@ -127,6 +131,14 @@ class ReverseMatrixSpec extends Specification {
                 'new Dto("Lovelace", "Ada")' | 'Person[name=Name[lastName=Lovelace, firstName=Ada]]'
     }
 
+    def 'a property that the first method filled from a different name takes its value from that target'() {
+        expect:
+        run([mapper('@MapAll(source = "p") @Map(target = "name", source = "p.nickname") Dto to(Person p); ' +
+                '@Unmapped(target = Unmapped.Level.IGNORE) @Reverse Person map(Dto dto);'),
+             bean('Person', 'name', 'nickname'),
+             'public record Dto(String name, String nickname) {}'], 'new Dto("Ada", "Countess")') == 'Ada null'
+    }
+
     def 'enum entries are exchanged: #name'() {
         expect:
         run([mapper(methods), 'public enum Shade { GREY, RED, A, B }', 'public enum Colour { GRAY, RED, A }'], argument) == outcome
@@ -167,10 +179,21 @@ class ReverseMatrixSpec extends Specification {
                         '@Map(target = "name", source = "dto.label") @Reverse Person map(Dto dto);' |
                 ['public record Person(String name) {}', 'public record Dto(String title, String label) {}'] |
                 'new Dto("t", "l")' | 'Person[name=l]'
-        'a mapping of equal names' |
-                '@MapAll(source = "person") Dto to(Person person); @MapAll(source = "dto") @Reverse Person map(Dto dto);' |
-                [PERSON, 'public record Dto(String lastName, String firstName) {}'] |
-                'new Dto("Lovelace", "Ada")' | 'Person[lastName=Lovelace, firstName=Ada]'
+        'an ignored target' |
+                '@Map(target = "surname", source = "person.lastName") @Map(target = "firstName", source = "person.firstName") Dto to(Person person); ' +
+                        '@Ignore(target = "firstName") @Unmapped(target = Unmapped.Level.IGNORE, source = Unmapped.Level.IGNORE) @Reverse Person map(Dto dto);' |
+                [bean('Person', 'lastName', 'firstName'), 'public record Dto(String surname, String firstName) {}'] |
+                'new Dto("Lovelace", "Ada")' | 'null Lovelace'
+        'a target that contains the derived one' |
+                '@Map(target = "city", source = "p.address.city") Dto to(Person p); ' +
+                        '@Map(target = "address", source = "fallback") @Reverse Person map(Dto dto, @Ambient Address fallback);' |
+                ['public record Person(Address address) {}', 'public record Address(String city) {}', 'public record Dto(String city) {}'] |
+                'new Dto("London"), new Address("Paris")' | 'Person[address=Address[city=Paris]]'
+        'a target inside of the derived one' |
+                '@Map(target = "x", source = "p.address") Dto to(Person p); ' +
+                        '@Map(target = "address.city", source = "town") @Reverse Person map(Dto dto, @Ambient String town);' |
+                ['public record Person(Address address) {}', 'public record Address(String city) {}', 'public record Dto(Address x) {}'] |
+                'new Dto(new Address("London")), "Paris"' | 'Person[address=Address[city=Paris]]'
     }
 
     def 'the declarations of a third-party reader are reversed: #name'() {
@@ -201,6 +224,16 @@ class ReverseMatrixSpec extends Specification {
         expect:
         errors(compilation).size() == 1
         errors(compilation).first().contains("nothing sets 'age'")
+    }
+
+    // A class with a setter for each of its two properties, which shows them in the order of their names.
+    private static String bean(String type, String first, String second) {
+        def members = [first, second].collect { property ->
+            def name = property.capitalize()
+            "private String ${property}; public String get${name}() { return ${property}; } " +
+                    "public void set${name}(String v) { ${property} = v; } "
+        }.join('')
+        "public class ${type} { ${members}public String toString() { return ${second} + \" \" + ${first}; } }".toString()
     }
 
     // A row that declares its own mapper type is taken as it is.

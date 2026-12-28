@@ -73,7 +73,7 @@ class InputReversal {
             return;
         }
         reversal.getRefusal().ifPresent(reason -> derived.getErrors()
-                .add("an option of " + reversed.firstName() + " has no reverse: " + reason));
+                .add("the option '" + input.getKey() + "' of " + reversed.firstName() + " has no reverse: " + reason));
         replacement.ifPresent(found ->
                 derived.getInputs().add(new DerivedInput(join(".", target), found.withSubject(reversed.getSubject()))));
     }

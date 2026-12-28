@@ -66,6 +66,8 @@ It uses `Types.isSameType` on the parameter and return types of the abstract met
 - The enum reader refuses the reverse of an entry if it cannot see the constants of the source, such as for a type variable.
 - The errors of the selection and of the derivation are transient, so a later round can resolve a generated type.
 - Excluded names are compared without their case, which excludes more in case of doubt.
+- The error of a refused option names the option and the first method.
+- The comparison of two inherited declarations does not look at the reversal statements of the options. The enum reader states a different one for a type variable than for the bound type, so two declarations that agree would conflict, also without a reverse.
 - A source that names a getter, such as `person.getLastName`, gives a target with that name, which the usual check reports. The manual says to write the property name.
 
 ## Risks / Trade-offs
