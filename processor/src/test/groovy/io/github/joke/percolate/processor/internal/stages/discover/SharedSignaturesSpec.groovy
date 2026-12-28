@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.model.ReverseDeclaration
 import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.UnmappedSide
 import io.github.joke.percolate.processor.model.Bind
@@ -427,5 +428,36 @@ class SharedSignaturesSpec extends Specification {
         ExecutableElement element = Stub()
         element.simpleName >> simple
         new ResolvedMethod(element, result, parameters.toList(), [])
+    }
+
+    def 'a reverse declaration is written with its name: #name'() {
+        expect:
+        signatures.reverseText(new ReverseDeclaration(name, Subjects.none())) == text
+
+        where:
+        name               | text
+        Optional.empty()   | 'reverse '
+        Optional.of('to')  | 'reverse to'
+    }
+
+    def 'a reverse declaration is a part of what the readers find'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.directives(method)
+
+        then:
+        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+            sink.reverse(Optional.of('to'), Subjects.none())
+        }
+        1 * element.parameters >> []
+        1 * signatures.branchTexts([]) >> { callRealMethod() }
+        1 * signatures.reverseText { it.method == Optional.of('to') } >> 'r'
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == '[r] []'
     }
 }

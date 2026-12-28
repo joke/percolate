@@ -205,4 +205,17 @@ class ObjectSelectionSpec extends Specification {
         expect:
         refused == []
     }
+
+    def 'an excluded name has no supplier'() {
+        def mapping = new EqualNames.Mapping(object('person'), Optional.empty(), true, ['name'] as Set)
+
+        when:
+        def supplier = selection.supplier(ctx, mapping, 'name')
+
+        then:
+        0 * _
+
+        expect:
+        !supplier.present
+    }
 }

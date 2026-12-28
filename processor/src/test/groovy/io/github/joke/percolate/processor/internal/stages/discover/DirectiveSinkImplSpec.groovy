@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.model.ReverseDeclaration
 import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.UnmappedSide
@@ -148,5 +149,17 @@ class DirectiveSinkImplSpec extends Specification {
 
         expect:
         !sink.declaresMapping()
+    }
+
+    def 'reverse records the name and the place, and is a mapping declaration'() {
+        when:
+        sink.reverse(Optional.of('to'), Subjects.none())
+
+        then:
+        0 * _
+
+        expect:
+        sink.reverses == [new ReverseDeclaration(Optional.of('to'), Subjects.none())]
+        sink.declaresMapping()
     }
 }

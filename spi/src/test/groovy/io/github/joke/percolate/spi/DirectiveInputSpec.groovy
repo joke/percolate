@@ -98,4 +98,32 @@ class DirectiveInputSpec extends Specification {
         expect:
         !result.present
     }
+
+    def 'a new input has no slot and states nothing about a reverse'() {
+        expect:
+        DirectiveInput.scalar('k', 'v', subject).slot == ''
+        !DirectiveInput.scalar('k', 'v', subject).reversal.present
+        DirectiveInput.structured('k', [:], subject).slot == ''
+        !DirectiveInput.structured('k', [:], subject).reversal.present
+    }
+
+    def 'the slot, the statement about a reverse and the subject can be set'() {
+        Subject other = Mock()
+        def input = DirectiveInput.scalar('k', 'v', subject)
+        def reversal = Reversal.dropped()
+
+        when:
+        def changed = input.withSlot('A').withReversal(Optional.of(reversal)).withSubject(other)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(changed) {
+            slot == 'A'
+            getReversal().get().is(reversal)
+            getSubject().is(other)
+            key == 'k'
+        }
+    }
 }
