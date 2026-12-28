@@ -177,7 +177,7 @@ public class EqualNames {
             this(source, over, false, Set.of());
         }
 
-        // The case of the first letter does not matter for the name that a declaration writes.
+        // Without the case: in case of doubt the mapping supplies less, and the usual check reports the property.
         @VisibleForTesting
         boolean excludes(final String property) {
             return excluded.stream().anyMatch(property::equalsIgnoreCase);

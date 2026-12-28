@@ -119,6 +119,18 @@ class ReverseErrorSpec extends Specification {
                 'A also goes to A by its name'
     }
 
+    def 'an error of a derived declaration stands at the declaration of the reverse'() {
+        def compilation = compile([], [
+                mapper('@Map(target = "name", source = "p.name", using = "trim") Dto to(Person p); ' +
+                        'default String trim(String s) { return s.trim(); } ' + BACK),
+                'public record Person(String name) {}',
+                'public record Dto(String name) {}'])
+        def error = compilation.errors().first()
+
+        expect:
+        error.source.getCharContent(false).toString().substring(error.position as int).startsWith('@Reverse')
+    }
+
     def 'a mapping over a second object cannot be reversed'() {
         def found = messages([
                 mapper('@MapAll(source = "patch", over = "patch.current") Person to(Patch patch); @Reverse Patch map(Person person);'),

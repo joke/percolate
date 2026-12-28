@@ -36,6 +36,9 @@ A method of a type in `uses` is no candidate. Without a name, exactly one method
 than one, name one with `@Reverse("toDto")`. A second candidate that you add later therefore makes a `@Reverse` without
 a name fail to compile, and the name corrects this.
 
+It is also a compile error if no method is a candidate, if the named method is none or has two overloads that are, if a
+method has two declarations of a reverse, and if a method with a body has `@Reverse`.
+
 == What is derived
 
 [cols="1,1"]
@@ -77,6 +80,8 @@ yourself in the reverse method, if the declaration allows it:
 * One source that feeds two targets, or two lines whose sources contain each other.
 * Two `@MapEnum` entries with one target, or an entry whose target also goes there by its name. For example, `A` goes
   to `A` by its name and `B` to `A` with an entry, so the reverse of `A` is not clear.
+* A `@MapEnum` entry of a method whose source type is not known where it is declared, such as a type variable of a
+  generic interface. percolate cannot see the constants that go to their target by their name.
 * An option of a third-party annotation that does not state its reverse.
 
 These cannot be reversed at all: `@MapSubtype` and `@MapAll` with `over`. Write such a method yourself.
