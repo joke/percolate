@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -245,7 +245,7 @@ class Structure {
     // A rule with the strategy that offers it.
     @Value
     static class Offer {
-        Class<? extends ExpansionStrategy> strategy;
+        Class<? extends Extension> strategy;
         Rule rule;
     }
 }

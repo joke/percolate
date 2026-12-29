@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor;
 
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
+import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
@@ -49,8 +50,13 @@ import static javax.tools.Diagnostic.Kind.ERROR;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class StartCheck {
 
-    private static final List<Class<? extends Extension>> ROLES =
-            List.of(ExpansionStrategy.class, Sequence.class, Presence.class, TextForm.class, DirectiveReader.class);
+    private static final List<Class<? extends Extension>> ROLES = List.of(
+            ExpansionStrategy.class,
+            Accessor.class,
+            Sequence.class,
+            Presence.class,
+            TextForm.class,
+            DirectiveReader.class);
 
     private final Extensions extensions;
     private final ExtensionGuard guard;

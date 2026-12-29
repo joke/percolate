@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -30,7 +30,7 @@ class SearchLimits {
 
     // A negative weight would make a longer plan cheaper.
     @VisibleForTesting
-    boolean permitsWeight(final Class<? extends ExpansionStrategy> strategy, final int weight) {
+    boolean permitsWeight(final Class<? extends Extension> strategy, final int weight) {
         if (weight >= 0) {
             return true;
         }
@@ -43,7 +43,7 @@ class SearchLimits {
     // A rule can demand only a type that is a part of a declared type, or one container level around it (design D4 of
     // change conversion-goals). The parameters of a method are declared types.
     @VisibleForTesting
-    boolean permitsDepth(final GoalKey goal, final Class<? extends ExpansionStrategy> strategy, final Rule rule) {
+    boolean permitsDepth(final GoalKey goal, final Class<? extends Extension> strategy, final Rule rule) {
         final var tooDeep =
                 rule.getCall().isPresent() ? Optional.<TypeUse>empty() : tooDeep(goal.getCeiling() + 1, rule);
         tooDeep.ifPresent(type -> reportOnce(
@@ -71,7 +71,7 @@ class SearchLimits {
     }
 
     @VisibleForTesting
-    void reportOnce(final Class<? extends ExpansionStrategy> strategy, final String message) {
+    void reportOnce(final Class<? extends Extension> strategy, final String message) {
         if (reported.add(strategy.getName())) {
             report.accept(error(none(), message).asPermanent());
         }

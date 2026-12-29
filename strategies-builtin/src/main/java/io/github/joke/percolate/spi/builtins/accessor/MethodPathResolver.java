@@ -6,12 +6,14 @@ import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
+import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -22,11 +24,10 @@ import static javax.lang.model.type.TypeKind.VOID;
 
 // Reads one segment of a source path with a method without parameters that has the name of the segment, such as
 // value().
-// The base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the
 // method and its code parent.value(). The nullness of the value is that of the method, read at its declaration.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class MethodPathResolver extends Accessor {
+public final class MethodPathResolver implements Accessor {
 
     private static final Pattern GETTER = compile("(get|is)\\p{Lu}.*");
 
@@ -34,18 +35,23 @@ public final class MethodPathResolver extends Accessor {
     private static final Set<String> OBJECT_METHODS = Set.of("clone", "hashCode", "toString");
 
     @Override
-    @VisibleForTesting
-    protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx ctx) {
+    public Stream<Read> accessors(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return noArgMethods(parent, ctx)
                 .filter(method -> !method.isStatic() && method.getName().equals(segment))
                 .findFirst()
-                .map(this::step);
+                .map(this::read)
+                .stream();
     }
 
     // A getter is listed under its property, and a method without a result is not read.
     @Override
+    public Stream<String> segments(final TypeUse parent, final ResolveCtx ctx) {
+        return ctx.members(parent).flatMap(member -> segment(member, ctx).stream());
+    }
+
+    // The segment that member answers to, or empty.
     @VisibleForTesting
-    protected Optional<String> segment(final Member member, final ResolveCtx ctx) {
+    Optional<String> segment(final Member member, final ResolveCtx ctx) {
         return Optional.of(member)
                 .filter(method -> method.isMethod() && method.getParameters().isEmpty() && !method.isStatic())
                 .filter(method -> ctx.kind(method.getType().getType()) != VOID)
@@ -55,10 +61,10 @@ public final class MethodPathResolver extends Accessor {
     }
 
     @VisibleForTesting
-    Step step(final Member method) {
+    Read read(final Member method) {
         final var name = method.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), name);
-        return new Step(method.getType(), name + "()", STEP_METHOD, codegen)
+        return new Read(name + "()", STEP_METHOD, codegen, method.getType())
                 .at(Subjects.of(method.getElement(), null, null));
     }
 }

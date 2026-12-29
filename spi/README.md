@@ -6,7 +6,7 @@ The published contract for authors of percolate strategies. A strategy is a clas
 | Type | What an implementation says |
 |---|---|
 | `ExpansionStrategy` | how a source becomes a target (`Rule`, `Refusal`), how a class is built (`Shape`), and how a segment of a source path is read (`Read`) |
-| `Accessor` | a base class for one form of accessor |
+| `Accessor` | how one segment of a source path is read |
 | `Sequence`, `Presence` | a container type: any number of elements, or one value or none |
 | `DirectiveReader` | what an annotation declares, through `DirectiveSink` |
 

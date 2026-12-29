@@ -6,10 +6,12 @@ import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
+import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -21,26 +23,30 @@ import static java.lang.Character.toUpperCase;
 import static javax.lang.model.type.TypeKind.BOOLEAN;
 
 // Reads one segment of a source path with a JavaBeans getter (getX(), or boolean isX()) of the parent type. The
-// base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the getter
 // and its code parent.getX(). The nullness of the value is that of the getter, read at its declaration.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class GetterPathResolver extends Accessor {
+public final class GetterPathResolver implements Accessor {
 
     @Override
-    @VisibleForTesting
-    protected Optional<Step> accessor(final TypeUse parent, final String segment, final ResolveCtx ctx) {
+    public Stream<Read> accessors(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         final var getterName = "get" + capitalize(segment);
         final var isName = "is" + capitalize(segment);
         return noArgMethods(parent, ctx)
                 .filter(method -> !method.isStatic() && matches(method, getterName, isName, ctx))
                 .findFirst()
-                .map(this::step);
+                .map(this::read)
+                .stream();
     }
 
     @Override
+    public Stream<String> segments(final TypeUse parent, final ResolveCtx ctx) {
+        return ctx.members(parent).flatMap(member -> segment(member, ctx).stream());
+    }
+
+    // The segment that member answers to, or empty.
     @VisibleForTesting
-    protected Optional<String> segment(final Member member, final ResolveCtx ctx) {
+    Optional<String> segment(final Member member, final ResolveCtx ctx) {
         return member.isMethod() && member.getParameters().isEmpty() ? getterSegment(member, ctx) : Optional.empty();
     }
 
@@ -69,10 +75,10 @@ public final class GetterPathResolver extends Accessor {
     }
 
     @VisibleForTesting
-    Step step(final Member method) {
+    Read read(final Member method) {
         final var methodName = method.getName();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), methodName);
-        return new Step(method.getType(), methodName + "()", STEP_GETTER, codegen)
+        return new Read(methodName + "()", STEP_GETTER, codegen, method.getType())
                 .at(Subjects.of(method.getElement(), null, null));
     }
 

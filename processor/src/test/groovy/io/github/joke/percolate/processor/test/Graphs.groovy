@@ -10,6 +10,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.Operand
 import io.github.joke.percolate.processor.internal.graph.RuleNode
 import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -86,7 +87,7 @@ class Graphs {
             final GoalNode goal,
             final Rule rule,
             final List<GoalNode> needed = [],
-            final Class<? extends ExpansionStrategy> strategy = FirstStrategy) {
+            final Class<? extends Extension> strategy = FirstStrategy) {
         def operands = []
         rule.premises.eachWithIndex { premise, index ->
             operands << new Operand(premise, Optional.ofNullable(needed[index]))

@@ -32,6 +32,7 @@ import io.github.joke.percolate.processor.model.UnmappedLevels;
 import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullabilityAnnotations;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
@@ -268,6 +269,12 @@ public final class ProcessorModule {
     @Provides
     static List<ExpansionStrategy> expansionStrategies(final Extensions extensions) {
         return extensions.of(ExpansionStrategy.class);
+    }
+
+    @VisibleForTesting
+    @Provides
+    static List<Accessor> accessors(final Extensions extensions) {
+        return extensions.of(Accessor.class);
     }
 
     @VisibleForTesting

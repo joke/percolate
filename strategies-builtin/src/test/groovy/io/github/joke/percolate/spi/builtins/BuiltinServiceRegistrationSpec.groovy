@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins
 
+import io.github.joke.percolate.spi.Accessor
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
@@ -50,11 +51,6 @@ class BuiltinServiceRegistrationSpec extends Specification {
         // The copy of a container with the same content
         discovered.contains('io.github.joke.percolate.spi.builtins.container.ContainerCopy')
 
-        // Path resolvers (formerly the separate PathSegmentResolver service)
-        discovered.contains('io.github.joke.percolate.spi.builtins.accessor.GetterPathResolver')
-        discovered.contains('io.github.joke.percolate.spi.builtins.accessor.FieldPathResolver')
-        discovered.contains('io.github.joke.percolate.spi.builtins.accessor.MethodPathResolver')
-
         // Temporal hubs + zone bridge + format (change add-temporal-type-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.temporal.AbsoluteTemporalConversion')
         discovered.contains('io.github.joke.percolate.spi.builtins.temporal.LocalTemporalConversion')
@@ -64,6 +60,17 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Enum-to-enum conversion (change add-enum-conversion-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    }
+
+    def 'ServiceLoader discovers the accessors'() {
+        expect:
+        // The test classpath has an accessor of its own, of a third party.
+        extensions(Accessor)
+                .map { it.class }
+                .filter { !it.simpleName.contains('Fixture') }
+                .map { it.simpleName }
+                .collect(Collectors.toSet()) ==
+                ['GetterPathResolver', 'FieldPathResolver', 'MethodPathResolver'] as Set
     }
 
     def 'ServiceLoader discovers one reader for each annotation'() {

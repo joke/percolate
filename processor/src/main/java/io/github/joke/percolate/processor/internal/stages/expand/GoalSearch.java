@@ -8,6 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.Read;
@@ -173,7 +174,7 @@ class GoalSearch {
 
     // A call of the named method takes the argument, and gives the target or a value with one more goal to the target.
     @VisibleForTesting
-    void landNamed(final GoalNode node, final Class<? extends ExpansionStrategy> strategy, final Rule rule) {
+    void landNamed(final GoalNode node, final Class<? extends Extension> strategy, final Rule rule) {
         final var goal = node.getGoal();
         final var arguments =
                 rule.getPremises().stream().map(premise -> new Operand(premise, argument(goal, rule, premise)));
@@ -201,7 +202,7 @@ class GoalSearch {
 
     // An accessor is a rule with the parent as it is, and one more operand for the rest of the path.
     @VisibleForTesting
-    void landRead(final GoalNode node, final Class<? extends ExpansionStrategy> strategy, final Read read) {
+    void landRead(final GoalNode node, final Class<? extends Extension> strategy, final Read read) {
         final var goal = node.getGoal();
         final var rest = nodeOf(goals.after(goal, read));
         final var parent = source(requireNonNull(goal.source().orElse(null)));
@@ -215,7 +216,7 @@ class GoalSearch {
     @VisibleForTesting
     void land(
             final GoalNode node,
-            final Class<? extends ExpansionStrategy> strategy,
+            final Class<? extends Extension> strategy,
             final Rule rule,
             final List<Operand> operands) {
         land(new RuleNode(node, strategy, rule, operands));

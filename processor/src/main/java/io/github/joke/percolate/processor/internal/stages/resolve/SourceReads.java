@@ -1,8 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Read;
@@ -27,22 +28,22 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class SourceReads {
 
-    private final List<ExpansionStrategy> strategies;
+    private final List<Accessor> accessors;
 
     // The reads of a present value. After a value that can be absent, the result can be absent, too.
     public Stream<Found> reads(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         final var value = value(parent, ctx);
         final var present = value.withNullness(NON_NULL);
-        return strategies.stream().flatMap(strategy -> strategy.reads(present, segment, ctx)
+        return accessors.stream().flatMap(accessor -> accessor.accessors(present, segment, ctx)
                 .map(read -> value.isNullable() ? absentable(read, ctx) : read)
-                .map(read -> new Found(strategy.getClass(), read)));
+                .map(read -> new Found(accessor.getClass(), read)));
     }
 
     // The segments that the parent has, each one time.
     public List<String> properties(final TypeUse parent, final ResolveCtx ctx) {
         final var type = value(parent, ctx);
-        return strategies.stream()
-                .flatMap(strategy -> strategy.properties(type, ctx))
+        return accessors.stream()
+                .flatMap(accessor -> accessor.segments(type, ctx))
                 .distinct()
                 .collect(toUnmodifiableList());
     }
@@ -89,10 +90,10 @@ public class SourceReads {
         return new Read(read.getLabel(), read.getWeight(), read.getCodegen(), absentable, read.getSubject());
     }
 
-    // A read with the strategy that gives it.
+    // A read with the class of the accessor that gives it.
     @Value
     public static class Found {
-        Class<? extends ExpansionStrategy> strategy;
+        Class<? extends Extension> strategy;
         Read read;
     }
 }

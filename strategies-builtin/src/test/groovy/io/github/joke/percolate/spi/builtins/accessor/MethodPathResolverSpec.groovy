@@ -35,7 +35,7 @@ class MethodPathResolverSpec extends Specification {
         def member = TestMembers.method(name, result)
 
         when:
-        def specs = methodPathResolver.reads(parent, name, ctx).toList()
+        def specs = methodPathResolver.accessors(parent, name, ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(member)
@@ -54,7 +54,7 @@ class MethodPathResolverSpec extends Specification {
 
     def 'rejects a member that is no accessor of the segment: #reason'() {
         when:
-        def specs = methodPathResolver.reads(parent, 'street', ctx).toList()
+        def specs = methodPathResolver.accessors(parent, 'street', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(member.call(result))
@@ -109,16 +109,16 @@ class MethodPathResolverSpec extends Specification {
         'a parameter' | { TypeUse it -> TestMembers.method('street', it, [TestMembers.parameter('at', it)]) }
     }
 
-    def 'step renders a zero-arg method call named after the method and carries the STEP_METHOD weight'() {
+    def 'a read renders a zero-arg method call named after the method and carries the STEP_METHOD weight'() {
         when:
-        def step = methodPathResolver.step(TestMembers.method('street', result))
+        def step = methodPathResolver.read(TestMembers.method('street', result))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
         0 * _
 
         expect:
-        step.type == result
+        step.result == result
         step.label == 'street()'
         step.weight == Weights.STEP_METHOD
         rendered.contains('p.street()')

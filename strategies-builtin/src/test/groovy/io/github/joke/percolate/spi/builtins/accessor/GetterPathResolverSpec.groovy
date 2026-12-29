@@ -32,7 +32,7 @@ class GetterPathResolverSpec extends Specification {
         def getter = TestMembers.method('getName', result)
 
         when:
-        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
+        def specs = getterPathResolver.accessors(parent, 'name', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(
@@ -49,7 +49,7 @@ class GetterPathResolverSpec extends Specification {
 
     def 'reads the value with the nullness of the member'() {
         when:
-        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
+        def specs = getterPathResolver.accessors(parent, 'name', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', TypeUse.nullable(returnType)))
@@ -61,7 +61,7 @@ class GetterPathResolverSpec extends Specification {
 
     def 'matches an isX accessor for a boolean-returning method'() {
         when:
-        def specs = getterPathResolver.reads(parent, 'flag', ctx).toList()
+        def specs = getterPathResolver.accessors(parent, 'flag', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.method('isFlag', result))
@@ -78,7 +78,7 @@ class GetterPathResolverSpec extends Specification {
         def overload = TestMembers.method('getName', result, [TestMembers.parameter('at', result)])
 
         when:
-        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
+        def specs = getterPathResolver.accessors(parent, 'name', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(overload)
@@ -90,7 +90,7 @@ class GetterPathResolverSpec extends Specification {
 
     def 'a static method is no getter'() {
         when:
-        def specs = getterPathResolver.reads(parent, 'name', ctx).toList()
+        def specs = getterPathResolver.accessors(parent, 'name', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', result, [], [Modifier.STATIC]))
@@ -217,16 +217,16 @@ class GetterPathResolverSpec extends Specification {
         !found
     }
 
-    def 'step renders a zero-arg method call named after the method, weighted STEP_GETTER'() {
+    def 'a read renders a zero-arg method call named after the method, weighted STEP_GETTER'() {
         when:
-        def step = getterPathResolver.step(TestMembers.method('getName', result))
+        def step = getterPathResolver.read(TestMembers.method('getName', result))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
         0 * _
 
         expect:
-        step.type == result
+        step.result == result
         step.label == 'getName()'
         step.weight == Weights.STEP_GETTER
         rendered.contains('p.getName()')
