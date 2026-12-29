@@ -1,5 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import static io.github.joke.percolate.processor.test.Graphs.call
+import static io.github.joke.percolate.processor.test.FakeElements.param
+import static io.github.joke.percolate.processor.test.FakeElements.method
+import java.util.stream.Stream
+import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.IgnoredPath
@@ -148,7 +153,7 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * spied.isAssembled(binding()) >> true
-        1 * spied.paths(binding()) >> paths.stream()
+        1 * spied.paths(binding(), ctx) >> paths.stream()
         1 * checkedObjects.of(target, [], binding()) >> objects
         1 * spied.strict(left) >> left
         1 * spied.refusal(target, left[0], paths, objects) >> (refused ? Optional.of(error) : Optional.empty())
@@ -191,7 +196,29 @@ class SourceCheckSpec extends Specification {
                                      b: binding(members: [c: binding(path: ['person'])])])
 
         expect:
-        check.paths(tree).toList() == [['person', 'name'], ['person']]
+        check.paths(tree, ctx).toList() == [['person', 'name'], ['person']]
+    }
+
+    def 'a method that gets the parameters by name reads them'() {
+        CallableMethods methods = Mock()
+        def named = call(method('conv', type('R').type, param('account', type('A').type),
+                param('settings', type('S').type)))
+
+        when:
+        def paths = check.byName(binding(bound: true).withUsing(Optional.of('conv')), ctx).toList()
+
+        then:
+        1 * ctx.callableMethods() >> methods
+        1 * methods.named('conv') >> Stream.of(named)
+        0 * _
+
+        expect:
+        paths == [['account'], ['settings']]
+    }
+
+    def 'a method with a source gets nothing by name'() {
+        expect:
+        check.byName(binding(bound: true, path: ['a']).withUsing(Optional.of('conv')), ctx).toList() == []
     }
 
     def 'the property #property is read by #path: #expected'() {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
 import io.github.joke.percolate.processor.model.FieldReceiver
@@ -11,6 +12,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ThisReceiver
+import java.util.function.BiPredicate
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -40,9 +42,10 @@ class NamedCaseSpec extends Specification {
     SourcePathCheck sourcePaths = Mock()
     Consumer<Refusal> refusals = Mock()
     Specificity specificity = Mock()
+    Arguments arguments = Mock()
     Types types = Mock()
     @Subject
-    NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths, specificity])
+    NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths, specificity, arguments])
 
     def one = offer('A', 'R')
     def two = offer('B', 'R')
@@ -278,19 +281,25 @@ class NamedCaseSpec extends Specification {
         found == [two]
     }
 
-    def 'the signature of a method is the type of its one mapped parameter'() {
+    def 'the signature of a method is that of its arguments, else the type of its mapped parameter: #byName'() {
         def parameter = type('A')
 
         when:
         def signature = named.signature(one)
 
         then:
-        1 * named.parameter(one) >> parameter
+        1 * arguments.signature(one) >> (byName ? [p: parameter.type] : [:])
+        asked * named.parameter(one) >> parameter
         1 * named._
         0 * _
 
         expect:
-        signature == [('') : parameter.type]
+        signature == [(key): parameter.type]
+
+        where:
+        byName | asked | key
+        true   | 0     | 'p'
+        false  | 1     | ''
     }
 
     def 'a method that comes first hides a method with the same parameter type'() {
@@ -519,6 +528,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.call(one) >> first
         1 * named.call(two) >> call(method('also', type('R').type))
+        1 * named.names(goal, [two, one]) >> { callRealMethod() }
         2 * named._
         0 * _
 
@@ -536,6 +546,140 @@ class NamedCaseSpec extends Specification {
             [refusal.reason.apply(null), refusal.correction.apply(null)] == [Optional.of('why'), Optional.of('do this')] }
         1 * named._
         0 * _
+    }
+
+    def 'a goal with named arguments is selected by name'() {
+        def byName = key(binding: binding(bound: true).withUsing(Optional.of('conv')))
+
+        when:
+        def selected = named.select(byName, [one, two], refusals)
+
+        then:
+        1 * picker.of([one, two], Rule.Kind.CALL) >> [one, two]
+        1 * named.byName(byName, [one, two], refusals) >> [two]
+        1 * named._
+        0 * _
+
+        expect:
+        selected == [two]
+    }
+
+    def 'without a candidate each call is offered, so that the search says why'() {
+        when:
+        def selected = named.byName(goal, [one, two], refusals)
+
+        then:
+        1 * arguments.candidates(goal, [one, two]) >> []
+        1 * named._
+        0 * _
+
+        expect:
+        selected == [one, two]
+    }
+
+    def 'candidates with different parameters are an ambiguity, else the closest one is selected: #mixed'() {
+        when:
+        def selected = named.byName(goal, [one, two], refusals)
+
+        then:
+        1 * arguments.candidates(goal, [one, two]) >> [one, two]
+        1 * arguments.isMixed([one, two]) >> mixed
+        (mixed ? 1 : 0) * named.differing(goal, [one, two]) >> 'differing'
+        (mixed ? 1 : 0) * named.rejected(refusals, 'differing') >> []
+        (mixed ? 0 : 1) * named.selected(goal, [one, two], refusals) >> [two]
+        1 * named._
+        0 * _
+
+        expect:
+        selected == (mixed ? [] : [two])
+
+        where:
+        mixed << [true, false]
+    }
+
+    def 'the closest candidate is called, else each one: #closest'() {
+        def found = closest ? [two] : []
+        def called = closest ? [two] : [one, two]
+
+        when:
+        def selected = named.selected(goal, [one, two], refusals)
+
+        then:
+        1 * named.closestByName(goal, [one, two]) >> found
+        1 * named.preferred(found) >> found
+        (closest ? 0 : 1) * named.preferred([one, two]) >> [one, two]
+        1 * named.callable(goal, called, refusals) >> called
+        1 * named._
+        0 * _
+
+        expect:
+        selected == called
+
+        where:
+        closest << [true, false]
+    }
+
+    def 'two closest candidates are an ambiguity'() {
+        when:
+        def selected = named.selected(goal, [one, two], refusals)
+
+        then:
+        1 * named.closestByName(goal, [one, two]) >> [one, two]
+        1 * named.preferred([one, two]) >> [one, two]
+        1 * named.ambiguity(goal, [one, two]) >> 'ambiguous'
+        1 * named.rejected(refusals, 'ambiguous') >> []
+        1 * named._
+        0 * _
+
+        expect:
+        selected == []
+    }
+
+    def 'a rejected selection is refused with its text'() {
+        when:
+        def selected = named.rejected(refusals, 'why')
+
+        then:
+        1 * named.refuse(refusals, 'why', 'Give the methods different names') >> {}
+        1 * named._
+        0 * _
+
+        expect:
+        selected == []
+    }
+
+    def 'the candidates that take the arguments by subtyping come first, then the most specific one: #phase'() {
+        def phases = 0
+
+        when:
+        def found = named.closestByName(goal, [one, two])
+
+        then:
+        (phase * 2) * arguments.takes(goal, { it in [one, two] }) { it != null } >> {
+            GoalKey key, Structure.Offer offer, BiPredicate takes -> offer == two && ++phases == phase
+        }
+        1 * specificity.mostSpecific([two], { it != null }, ctx) >> [two]
+        1 * named._
+        0 * _
+
+        expect:
+        found == [two]
+
+        where:
+        phase << [1, 2]
+    }
+
+    def 'the difference is in the text'() {
+        when:
+        def text = named.differing(goal, [one])
+
+        then:
+        1 * named.names(goal, [one]) >> 'names'
+        1 * named._
+        0 * _
+
+        expect:
+        text == 'names, which take different parameters'
     }
 
     private static Rule rule(final String parameter, final String result) {

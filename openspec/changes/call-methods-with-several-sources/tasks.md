@@ -29,10 +29,10 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 5.1 Derive the named arguments from the binding, keep all inputs, and do not use the implicit source (design D1, D3). Verify with unit specs of `GoalFactory` for a property, a nested target and the return value.
 - [x] 5.2 Resolve `INPUT` in `RuleAdmission`, `CallRules`, `GoalFactory` and `PlanBuilder`. Verify with `UsingSpec` for each scenario of the requirements "Without a source the arguments have the names of the parameters" and "Each argument by name is converted on its own".
-- [ ] 5.3 Select the candidates by names and then the most specific one (design D4), also for an overloaded setter. Verify with a compile test for each scenario of the requirements "The names decide which overloads are candidates" and "The types select between overloads as in Java", for own, inherited and used methods, and with a component model that injects the used type.
-- [ ] 5.4 Verify the interaction with `@MapSubtype` with a run test for each scenario of the requirement "Only declared branches use the type of the value".
-- [ ] 5.5 Refuse a call of the method itself, a cycle of two methods, and branches without one source (design D6). Verify with compile tests, and that `BranchCase` does not call the declaration a constant.
-- [ ] 5.6 Treat the parameters of the named method as read (design D7). Verify with `UnmappedSourceMatrixSpec` for both scenarios of the delta.
+- [x] 5.3 Select the candidates by names and then the most specific one (design D4), also for an overloaded setter. Verify with a compile test for each scenario of the requirements "The names decide which overloads are candidates" and "The types select between overloads as in Java", for own, inherited and used methods, and with a component model that injects the used type.
+- [x] 5.4 Verify the interaction with `@MapSubtype` with a run test for each scenario of the requirement "Only declared branches use the type of the value".
+- [x] 5.5 Refuse a call of the method itself, a cycle of two methods, and branches without one source (design D6). Verify with compile tests, and that `BranchCase` does not call the declaration a constant.
+- [x] 5.6 Treat the parameters of the named method as read (design D7). Verify with `UnmappedSourceMatrixSpec` for both scenarios of the delta.
 
 ## 6. The errors
 

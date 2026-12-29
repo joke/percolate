@@ -214,3 +214,6 @@ The new form (tasks 4.1 to 6.1):
 - An argument has its own `Spot` with the name of the parameter. It counts as an element there, so that no error proposes a `defaultValue` or `using` for it. The SPI `Place` gets no new method.
 - A null contradiction of an argument keeps the text of the strategy. "Make the target @Nullable" means the parameter of the named method there.
 - The compile tests are in `NamedArgumentsSpec`, not in `UsingSpec`.
+- `Arguments` in `expand` finds the candidates by names with the same check that refuses a call, so the two never disagree. If there is no candidate, each call is offered and the search says why.
+- `NamedCalls.resultsByName` gives `PropertyTypes` the results for a call by name, with the same selection.
+- `SourceCheck.byName` counts the parameters of each method with the name as read (D7).
