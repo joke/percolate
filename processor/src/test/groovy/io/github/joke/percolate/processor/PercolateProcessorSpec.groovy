@@ -28,7 +28,7 @@ class PercolateProcessorSpec extends Specification {
         ProcessorComponent component = Mock()
         MapperStep step = Mock()
         def built = 0
-        OptionCheck options = Mock()
+        StartCheck check = Mock()
         ProcessingEnvironment environment = Mock()
         def seam = new PercolateProcessor({ built++; component })
 
@@ -38,11 +38,11 @@ class PercolateProcessorSpec extends Specification {
         def second = seam.steps()
 
         then:
-        1 * component.optionCheck() >> options
+        1 * component.startCheck() >> check
         1 * environment.elementUtils >> Mock(Elements)
         1 * environment.messager >> Mock(Messager)
         1 * environment.options >> [:]
-        1 * options.check([:])
+        1 * check.check([:]) >> true
         3 * component.mapperStep() >> step
         0 * _
 
@@ -50,6 +50,28 @@ class PercolateProcessorSpec extends Specification {
         built == 1
         first.toList() == [step]
         second.toList() == [step]
+    }
+
+    def 'there is no step after a start check with an error'() {
+        ProcessorComponent component = Mock()
+        StartCheck check = Mock()
+        ProcessingEnvironment environment = Mock()
+        def seam = new PercolateProcessor({ component })
+
+        when:
+        seam.init(environment)
+        def steps = seam.steps()
+
+        then:
+        1 * component.startCheck() >> check
+        1 * environment.elementUtils >> Mock(Elements)
+        1 * environment.messager >> Mock(Messager)
+        1 * environment.options >> [:]
+        1 * check.check([:]) >> false
+        0 * _
+
+        expect:
+        steps.toList().empty
     }
 
     def 'PercolateProcessor advertises exactly the recognised options'() {
@@ -82,17 +104,17 @@ class PercolateProcessorSpec extends Specification {
         ] as Set
     }
 
-    def 'the options of the strategies are supported too, once the component is built'() {
+    def 'the options of the extensions are supported too, once the component is built'() {
         ProcessorComponent component = Mock()
-        OptionCheck options = Mock()
+        StartCheck check = Mock()
         setField(PercolateProcessor, 'component', component)
 
         when:
         def supported = processor.supportedOptions
 
         then:
-        1 * component.optionCheck() >> options
-        1 * options.strategyOptions() >> ['money.scale']
+        1 * component.startCheck() >> check
+        1 * check.extensionOptions() >> (['money.scale'] as Set)
         0 * _
 
         expect:

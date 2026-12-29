@@ -45,6 +45,9 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
     private final Function<ProcessingEnvironment, ProcessorComponent> componentFactory;
     private @Nullable ProcessorComponent component;
 
+    // Whether the start check had no error.
+    private boolean usable;
+
     public PercolateProcessor() {
         this(environment -> factory().create(new ProcessorModule(environment)));
     }
@@ -81,9 +84,9 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
                 COMPONENT_MODEL,
                 UNMAPPED_TARGET,
                 UNMAPPED_SOURCE);
-        // The compiler asks after init, so the component and with it the strategies are there.
+        // The compiler asks after init, so the component is there and the extensions are checked.
         final var declared = Optional.ofNullable(component).stream()
-                .flatMap(built -> built.optionCheck().strategyOptions().stream());
+                .flatMap(built -> built.startCheck().extensionOptions().stream());
         return concat(own, declared).collect(toUnmodifiableSet());
     }
 
@@ -92,9 +95,10 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
     protected Iterable<? extends Step> steps() {
         if (component == null) {
             component = componentFactory.apply(processingEnv);
-            component.optionCheck().check(processingEnv.getOptions());
+            usable = component.startCheck().check(processingEnv.getOptions());
         }
-        return List.of(requireNonNull(component).mapperStep());
+        // Without a step, no mapper is generated. The errors of the check fail the compilation.
+        return usable ? List.of(requireNonNull(component).mapperStep()) : List.of();
     }
 
     // Ends the round for the mapper step, which checks the classes that the mappers of this round read against the

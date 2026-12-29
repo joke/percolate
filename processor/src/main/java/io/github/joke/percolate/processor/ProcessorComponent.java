@@ -9,7 +9,7 @@ interface ProcessorComponent {
 
     MapperStep mapperStep();
 
-    OptionCheck optionCheck();
+    StartCheck startCheck();
 
     @Component.Factory
     interface Factory {

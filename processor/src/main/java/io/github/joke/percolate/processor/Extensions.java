@@ -3,10 +3,16 @@ package io.github.joke.percolate.processor;
 import io.github.joke.percolate.spi.Extension;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Comparator.comparing;
@@ -20,7 +26,16 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 class Extensions {
 
     @Getter(lazy = true)
-    private final List<Extension> all = load();
+    private final Loaded loaded = load();
+
+    List<Extension> getAll() {
+        return getLoaded().getAll();
+    }
+
+    // What a constructor threw, by the name of its class.
+    Map<String, Throwable> getFailures() {
+        return getLoaded().getFailures();
+    }
 
     // Each extension that has the role, in the same order. A class with two roles is in both lists with one instance.
     <T> List<T> of(final Class<T> role) {
@@ -28,10 +43,27 @@ class Extensions {
     }
 
     @VisibleForTesting
-    List<Extension> load() {
-        return ServiceLoader.load(Extension.class, ProcessorModule.class.getClassLoader()).stream()
+    Loaded load() {
+        final var loaded = new Loaded(new ArrayList<>(), new LinkedHashMap<>());
+        ServiceLoader.load(Extension.class, ProcessorModule.class.getClassLoader()).stream()
                 .sorted(comparing(provider -> provider.type().getName()))
-                .map(ServiceLoader.Provider::get)
-                .collect(toUnmodifiableList());
+                .forEach(provider -> create(provider, loaded));
+        return loaded;
+    }
+
+    // Creates the extension of provider. The class is known before the instance, so a failure names it.
+    @VisibleForTesting
+    void create(final ServiceLoader.Provider<Extension> provider, final Loaded into) {
+        try {
+            into.getAll().add(provider.get());
+        } catch (final ServiceConfigurationError e) {
+            into.getFailures().put(provider.type().getName(), Objects.requireNonNullElse(e.getCause(), e));
+        }
+    }
+
+    @Value
+    static class Loaded {
+        List<Extension> all;
+        Map<String, Throwable> failures;
     }
 }
