@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi;
 
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -12,4 +13,12 @@ public interface Construction extends Extension {
 
     /** How the class of {@code target} is built with this form, or nothing if it does not have it. */
     Stream<Shape> constructions(TypeUse target, ResolveCtx ctx);
+
+    /**
+     * Why {@code target} does not have this form, such as {@code it has no builder}, for the text of an error.
+     * percolate asks only if no form applies to the type. Equal texts appear one time.
+     */
+    default Optional<String> unavailable(final TypeUse target, final ResolveCtx ctx) {
+        return Optional.empty();
+    }
 }

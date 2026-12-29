@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess
+import io.github.joke.percolate.spi.Construction
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
@@ -28,7 +29,10 @@ class CreationCheckSpec extends Specification {
     Shapes shapes = Mock()
     HiddenMembers hidden = Mock()
     MemberAccess access = Mock()
-    CreationCheck check = new CreationCheck(shapes, hidden, access)
+    Construction first = Mock()
+    Construction second = Mock()
+    Construction third = Mock()
+    CreationCheck check = new CreationCheck(shapes, hidden, access, [first, second, third])
 
     def 'the parts of a presence target are those of its value'() {
         def optional = type('Optional', type('T'))
@@ -81,6 +85,36 @@ class CreationCheckSpec extends Specification {
         ElementKind.CLASS     | []                  | false | null
     }
 
+    def 'a type without a form names what each form says, each text one time'() {
+        when:
+        def reason = check.noForm(type('T'), ctx)
+
+        then:
+        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
+        1 * hidden.reason(ctx) { it != null } >> Optional.empty()
+        1 * first.unavailable(type('T'), ctx) >> Optional.of('it has no builder')
+        1 * second.unavailable(type('T'), ctx) >> Optional.of('it has no builder')
+        1 * third.unavailable(type('T'), ctx) >> Optional.of('it has no static method of')
+        0 * _
+
+        expect:
+        reason == 'it has no builder; it has no static method of'
+    }
+
+    def 'if no form says why, the text says that none applies'() {
+        when:
+        def reason = check.unavailable(type('T'), ctx)
+
+        then:
+        1 * first.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * second.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * third.unavailable(type('T'), ctx) >> Optional.empty()
+        0 * _
+
+        expect:
+        reason == 'no form of construction applies to it'
+    }
+
     def 'a type without a form says which member hides it'() {
         TypeElement element = Mock()
 
@@ -110,6 +144,9 @@ class CreationCheckSpec extends Specification {
         then:
         1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
         1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
+        1 * first.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * second.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * third.unavailable(type('T'), ctx) >> Optional.empty()
         1 * shapes.of(type('T'), revealed) >> Optional.of(new Shapes.Form(null, Shape.of(1, []) { null }))
         0 * _
 
@@ -143,6 +180,9 @@ class CreationCheckSpec extends Specification {
         then:
         1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
         1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
+        1 * first.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * second.unavailable(type('T'), ctx) >> Optional.empty()
+        1 * third.unavailable(type('T'), ctx) >> Optional.empty()
         2 * shapes.of(type('T'), revealed) >>> [Optional.empty(), Optional.of(new Shapes.Form(null, Shape.refused(1, 'no')))]
         0 * _
 

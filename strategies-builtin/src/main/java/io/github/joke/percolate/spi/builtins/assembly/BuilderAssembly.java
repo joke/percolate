@@ -62,6 +62,11 @@ public abstract class BuilderAssembly implements Construction {
         return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 
+    @Override
+    public final Optional<String> unavailable(final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of("it has no builder");
+    }
+
     /** The builder type this convention finds for {@code target}, or empty when it does not apply. */
     @OverrideOnly
     protected abstract Optional<TypeUse> builderFor(TypeUse target, TypeElement targetElement, ResolveCtx ctx);
