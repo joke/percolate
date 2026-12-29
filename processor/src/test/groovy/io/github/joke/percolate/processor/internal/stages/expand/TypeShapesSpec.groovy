@@ -85,7 +85,7 @@ class TypeShapesSpec extends Specification {
         takes
     }
 
-    def 'a presence type takes a null content only if it says so: #element, #presence, #nullness'() {
+    def 'a presence type takes a null content only if it says so: #element, #presence, #accepts'() {
         Presence container = Mock()
         ContainerView view = new ContainerView(presence ? container : Mock(Sequence), type('Box', type(element)))
 
@@ -94,18 +94,18 @@ class TypeShapesSpec extends Specification {
 
         then:
         1 * ctx.containerOf(type('Box')) >> Optional.of(view)
-        asked * container.contentNullness() >> nullness
+        asked * container.acceptsNull() >> accepts
         0 * _
 
         expect:
         takes == expected
 
         where:
-        element | presence | nullness             | asked | expected
-        'T'     | true     | Nullability.NULLABLE | 1     | true
-        'T'     | true     | Nullability.NON_NULL | 1     | false
-        'T'     | false    | Nullability.NULLABLE | 0     | false
-        'U'     | true     | Nullability.NULLABLE | 0     | false
+        element | presence | accepts | asked | expected
+        'T'     | true     | true    | 1     | true
+        'T'     | true     | false   | 1     | false
+        'T'     | false    | true    | 0     | false
+        'U'     | true     | true    | 0     | false
     }
 
     def 'a type that is no container takes no null content'() {

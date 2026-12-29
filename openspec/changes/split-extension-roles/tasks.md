@@ -20,7 +20,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 3.1 Replace `matches` and `erasure` with `typeName()` (design D4). Verify with the specs of the five built-in containers and of `ResolveCtx`, and with a compile test for a class that extends a container.
 - [x] 3.2 Derive the non-null content from the containers and remove `NonNullContent`. Verify with compile tests for `Optional`, `Mono`, `Flux`, and for a presence type and a sequence of a third party with `percolate.nullness.default=nullable`.
-- [ ] 3.3 Rename `Presence.contentNullness` to `acceptsNull`. Verify that the specs of `ValueWrapping` and `PresentValue` pass.
+- [x] 3.3 Rename `Presence.contentNullness` to `acceptsNull`. Verify that the specs of `ValueWrapping` and `PresentValue` pass.
 
 ## 4. Accessors and constructions
 

@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
 
 /** Test-only presence type with a defect for {@code examples.failing.Maybe}. It matches no other type. */
@@ -15,8 +14,8 @@ public final class FailingFixturePresence implements Presence {
     }
 
     @Override
-    public Nullability contentNullness() {
-        return Nullability.NON_NULL;
+    public boolean acceptsNull() {
+        return false;
     }
 
     @Override

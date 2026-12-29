@@ -1,7 +1,6 @@
 package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -23,7 +22,7 @@ class MonoContainerSpec extends Specification {
 
     def 'its functions take no value that is null'() {
         expect:
-        mono.contentNullness() == Nullability.NON_NULL
+        !mono.acceptsNull()
     }
 
     def 'it is the container of Mono'() {

@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -33,8 +32,8 @@ public final class BothKindsContainer implements Sequence, Presence {
     }
 
     @Override
-    public Nullability contentNullness() {
-        return Nullability.NON_NULL;
+    public boolean acceptsNull() {
+        return false;
     }
 
     @Override

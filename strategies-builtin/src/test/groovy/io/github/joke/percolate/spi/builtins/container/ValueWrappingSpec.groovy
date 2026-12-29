@@ -41,7 +41,7 @@ class ValueWrappingSpec extends Specification {
 
         then:
         1 * ctx.containerOf(target) >> Optional.of(new ContainerView(presence, target))
-        1 * presence.contentNullness() >> NON_NULL
+        1 * presence.acceptsNull() >> false
         0 * _
 
         expect:
@@ -97,7 +97,7 @@ class ValueWrappingSpec extends Specification {
         def code = rule.codegen.render(inputs)
 
         then:
-        1 * presence.contentNullness() >> NULLABLE
+        1 * presence.acceptsNull() >> true
         1 * inputs.single() >> CodeBlock.of('x')
         1 * presence.wrap(CodeBlock.of('x')) >> CodeBlock.of('wrapped')
         0 * _

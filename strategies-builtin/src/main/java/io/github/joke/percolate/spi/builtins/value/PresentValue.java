@@ -19,6 +19,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.present;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
@@ -204,7 +205,7 @@ public final class PresentValue implements ExpansionStrategy {
             final ResolveCtx ctx) {
         final var type = (Presence) to.getContainer();
         final var isFlat = isFlat(isPresence(value, ctx), to, ctx);
-        final var content = isFlat ? to.getType() : to.element().withNullness(from.contentNullness());
+        final var content = isFlat ? to.getType() : to.element().withNullness(from.acceptsNull() ? NULLABLE : NON_NULL);
         final var same = isSameValue(isFlat, value, to.element(), ctx);
         final var adopted = adopter(from, type);
         final var codegen = passingOn(

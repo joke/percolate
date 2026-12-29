@@ -11,10 +11,10 @@ import java.util.Optional;
 public interface Presence extends Container {
 
     /**
-     * {@link Nullability#NULLABLE} if {@link #wrap} and the function of {@link #map} accept {@code null} and give an
-     * empty container for it, else {@link Nullability#NON_NULL}.
+     * Whether {@link #wrap} and the function of {@link #map} accept {@code null} and give an empty container for it.
+     * The content of a presence type is never {@code null}.
      */
-    Nullability contentNullness();
+    boolean acceptsNull();
 
     /** A container with {@code value}. */
     CodeBlock wrap(CodeBlock value);

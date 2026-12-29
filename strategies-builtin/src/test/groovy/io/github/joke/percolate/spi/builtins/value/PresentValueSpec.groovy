@@ -423,7 +423,7 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * from.contentNullness() >> Nullability.NULLABLE
+        1 * from.acceptsNull() >> true
         1 * ctx.isSameType(value, wanted) >> false
         1 * from.map(CodeBlock.of('o'), 'v', CodeBlock.of('v')) >> CodeBlock.of('mapped')
         1 * from.valueOrNull(CodeBlock.of('mapped')) >> Optional.of(CodeBlock.of('read'))
