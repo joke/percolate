@@ -634,4 +634,5 @@ demand-based SPI] shows each type that changes, with examples. In addition:
 * `BodyRenderContext.portType` and `BodyRenderContext.resolveCtx` no longer exist. A strategy writes the concrete types
   into its code when it makes the rule.
 * `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
-* If the content of your container is never `null`, declare its type with a service `NonNullContent`.
+* The content of a presence type is never `null`. If a sequence cannot contain `null`, let `acceptsNullElements`
+  return `false`.

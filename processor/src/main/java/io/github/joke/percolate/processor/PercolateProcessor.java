@@ -109,7 +109,7 @@ public final class PercolateProcessor extends BasicAnnotationProcessor {
     @Override
     @VisibleForTesting
     protected void postRound(final RoundEnvironment roundEnv) {
-        if (component == null) {
+        if (component == null || !usable) {
             return;
         }
         final var mapperStep = component.mapperStep();

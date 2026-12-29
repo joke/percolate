@@ -18,9 +18,8 @@ class OptionalContainerSpec extends Specification {
     @Subject
     OptionalContainer optional = new OptionalContainer()
 
-    def 'the content of an Optional is never null, but its functions take a nullable value'() {
+    def 'its functions take a value that can be null'() {
         expect:
-        optional.typeNames() == ['java.util.Optional'] as Set
         optional.contentNullness() == Nullability.NULLABLE
     }
 

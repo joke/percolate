@@ -40,7 +40,8 @@ import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
-import io.github.joke.percolate.spi.NonNullContent
+import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.Nullability
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults
 import spock.lang.Specification
@@ -293,38 +294,41 @@ class ProcessorModuleSpec extends Specification {
         TextForm          | { Extensions e -> ProcessorModule.textForms(e) }
     }
 
-    def 'nonNullContents loads the declarations via ServiceLoader'() {
-        SpyStatic(ServiceLoader)
-        ServiceLoader<NonNullContent> loader = Mock()
-        NonNullContent content = Mock()
+    def 'the content of each presence type and of each sequence without null elements is never null'() {
+        Presence presence = Mock()
+        Sequence closed = Mock()
+        Sequence open = Mock()
+        Container plain = Mock()
 
         when:
-        def contents = ProcessorModule.nonNullContents()
+        def names = module.nonNullContent([presence, closed, open, plain])
 
         then:
-        1 * ServiceLoader.load(NonNullContent, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [content].spliterator()
+        1 * presence.typeName() >> 'a.Maybe'
+        1 * closed.acceptsNullElements() >> false
+        1 * closed.typeName() >> 'a.Flux'
+        1 * open.acceptsNullElements() >> true
         0 * _
 
         expect:
-        contents == [content]
+        names == ['a.Maybe', 'a.Flux'] as Set
     }
 
-    def 'nullabilityResolver uses the declared types whose content is never null'() {
+    def 'nullabilityResolver uses the containers whose content is never null'() {
         DeclaredType box = Mock()
         TypeElement boxElement = Mock()
         TypeMirror content = Mock()
         Element scope = Mock()
-        NonNullContent boxes = Mock()
-        NonNullContent others = Mock()
+        Presence boxes = Mock()
+        Presence others = Mock()
         def options = defaultOptions([] as Set, [] as Set, Nullability.NULLABLE)
 
         when:
         def resolved = module.nullabilityResolver(jspecifyDefaults(), [others, boxes], options).resolve(box, scope)
 
         then:
-        1 * others.typeNames() >> (['examples.Other'] as Set)
-        1 * boxes.typeNames() >> (['examples.Box'] as Set)
+        1 * others.typeName() >> 'examples.Other'
+        1 * boxes.typeName() >> 'examples.Box'
         1 * box.kind >> TypeKind.DECLARED
         3 * box.annotationMirrors >> []
         1 * box.asElement() >> boxElement

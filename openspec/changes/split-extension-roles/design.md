@@ -126,7 +126,7 @@ Each factory makes its input non-null, which each conversion does itself today. 
 
 `typeName()` replaces `matches` and `erasure`. It is the qualified name, or the constant `Container.ARRAY` for an array, which is the only container without a declaration. `ResolveCtx.containerOf` and `viewOf` do the comparison, as each container does today with `isType`. The comparison is the default method `ResolveCtx.isContainer`, because the built-in copies need it too. `declarationOf` gives the declaration for `viewOf`.
 
-The service `NonNullContent` is removed. `ProcessorModule` derives the set of names for the nullness: each `Presence`, and each `Sequence` whose `acceptsNullElements()` is false. The set is equal for the containers of percolate: `Optional`, `Mono`, `Flux`.
+The service `NonNullContent` is removed. `ProcessorModule` derives the set of names for the nullness (the start check reads `typeName` and `acceptsNullElements` first, so that an exception names the class): each `Presence`, and each `Sequence` whose `acceptsNullElements()` is false. The set is equal for the containers of percolate: `Optional`, `Mono`, `Flux`.
 
 `Presence.contentNullness()` is a different question: whether the code of `wrap` accepts `null`. It becomes `acceptsNull()`, so that it reads like `acceptsNullElements()`.
 
