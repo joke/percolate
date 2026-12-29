@@ -11,3 +11,4 @@ io.github.joke.percolate.docs.extending.MoneyText
 io.github.joke.percolate.spi.builtins.failing.FailingFixtureSequence
 io.github.joke.percolate.spi.builtins.failing.FailingFixturePresence
 io.github.joke.percolate.spi.builtins.failing.FailingFixtureTextForm
+io.github.joke.percolate.spi.builtins.failing.FailingFixtureReader

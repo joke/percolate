@@ -73,6 +73,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
         extensions(DirectiveReader)
                 .map { it.class }
                 .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
+                .filter { !it.name.contains('.failing.') }
                 .map { it.simpleName }
                 .collect(Collectors.toSet()) ==
                 ['MapDirectiveReader', 'MapAllDirectiveReader', 'MapEnumDirectiveReader', 'MapSubtypeDirectiveReader',

@@ -177,7 +177,7 @@ Decisions of the implementation:
 ### D7: The guard and the options apply to all extensions
 
 - `StrategyGuard` becomes `ExtensionGuard` and gets `List<Extension>`. It takes the frame that is nearest to the exception, so a container is named before the strategy that calls it.
-- The four calls of readers go through one component. It uses the guard and reports at the method, or at the mapper type for `readMapper`. After a failure, the processor stops the work for this mapper, because its declarations are incomplete.
+- The four calls of readers go through one component. It uses the guard and reports at the method, or at the mapper type for `readMapper`. After a failure, the processor stops the work for this mapper, because its declarations are incomplete. The component is `GuardedReaders`; it stops the stages with `MapperStopped`, which `Pipeline` catches.
 - `OptionCheck` gets `List<Extension>`. It becomes the check at the start of the processor: it reads the options and the type names, and reports an exception with the class of the extension. It also reports a class without a role and a container of both kinds.
 - A constructor can throw too, now that it is the place for shared data. `Extensions` loads with `ServiceLoader.stream()`, so it knows the class before it creates the instance, and the check reports the failure. After an error of this check, percolate generates no mapper.
 

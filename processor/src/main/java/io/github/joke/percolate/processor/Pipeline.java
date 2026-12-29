@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor;
 
+import io.github.joke.percolate.processor.internal.stages.MapperStopped;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -23,13 +24,23 @@ final class Pipeline {
         final var ctx = new MapperContext(element);
         var completed = false;
         try {
-            stages.forEach(s -> s.run(ctx));
+            runStages(ctx);
             completed = true;
             return ctx;
         } finally {
             if (!completed) {
                 diagnosticEmitter.flush(element, ctx.getDiagnostics());
             }
+        }
+    }
+
+    // A stage can stop the work for this mapper. Its error is recorded, so the normal path handles it.
+    @VisibleForTesting
+    void runStages(final MapperContext ctx) {
+        try {
+            stages.forEach(s -> s.run(ctx));
+        } catch (final MapperStopped stopped) {
+            // the error is on ctx
         }
     }
 }

@@ -75,4 +75,41 @@ class FailingStrategySpec extends Specification {
         'presence type' | 'Maybe' | 'Maybe<T>'  | 'Maybe<String> map(String value);'                             | 'map(java.lang.String)'                        | 'FailingFixturePresence' | 'broken presence'
         'text form'     | 'Label' | 'Label'     | 'Label map(String value);'                                     | 'map(java.lang.String)'                        | 'FailingFixtureTextForm' | 'broken form'
     }
+
+    def 'a reader that throws #place is named, and the next mapper is generated'() {
+        when:
+        def compilation = PercolateCompiler.compile(
+                JavaFileObjects.forSourceString("examples.failing.$type", """
+                        package examples.failing;
+                        import io.github.joke.percolate.Mapper;
+                        @Mapper
+                        public interface $type {
+                            $method
+                        }
+                        """),
+                JavaFileObjects.forSourceString('examples.failing.Sound', """
+                        package examples.failing;
+                        import io.github.joke.percolate.Mapper;
+                        @Mapper
+                        public interface Sound {
+                            Long map(Integer value);
+                        }
+                        """))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [
+                "${signature}the extension io.github.joke.percolate.spi.builtins.failing.FailingFixtureReader " +
+                        'failed: java.lang.IllegalStateException: broken reader' as String,
+        ]
+        compilation.@generatedFiles*.name.any { it.endsWith('SoundImpl.java') }
+
+        where:
+        place                     | type              | method                                         | signature
+        'for a method'            | 'M'               | 'String explode(Integer value);'               | 'explode(java.lang.Integer): '
+        'for a method with a body' | 'M'              | 'default String explode() { return ""; }'      | 'explode(): '
+        'for the type'            | 'ExplodingMapper' | 'String map(Integer value);'                   | ''
+    }
 }

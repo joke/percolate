@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
@@ -9,7 +10,6 @@ import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.UnmappedLevel;
@@ -45,7 +45,7 @@ final class SharedSignatures {
     private final NullabilityResolver nullness;
     private final NullnessRelation relation;
     private final Elements elements;
-    private final List<DirectiveReader> readers;
+    private final GuardedReaders readers;
 
     // The methods that are one method, together, in the order of their first declaration.
     @VisibleForTesting
@@ -107,16 +107,19 @@ final class SharedSignatures {
 
     // Percolate takes what one declaration declares, so a difference between them would be lost.
     @VisibleForTesting
-    boolean haveEqualDirectives(final List<ResolvedMethod> declarations) {
-        return declarations.stream().map(this::directives).distinct().count() == 1;
+    boolean haveEqualDirectives(final MapperContext ctx, final List<ResolvedMethod> declarations) {
+        return declarations.stream()
+                        .map(method -> directives(ctx, method))
+                        .distinct()
+                        .count()
+                == 1;
     }
 
     // What the readers find at a declaration, without the positions. The names of the parameters count only if the
     // readers find something.
     @VisibleForTesting
-    String directives(final ResolvedMethod method) {
-        final var sink = new DirectiveSinkImpl();
-        readers.forEach(reader -> reader.read(method.getMethod(), sink));
+    String directives(final MapperContext ctx, final ResolvedMethod method) {
+        final var sink = readers.read(ctx, method);
         final var parameters = method.getMethod().getParameters();
         final var declared = Stream.of(
                         sink.getBinds().stream().map(this::bindText),
