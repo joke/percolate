@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.processor.internal.stages.StrategyGuard
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
@@ -40,7 +40,7 @@ class ResolveNamesStageSpec extends Specification {
     ParameterNames parameterNames = Mock()
     ResolveCtx resolveCtx = Mock()
     MapperContext context = Mock()
-    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck, parameterNames)
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new ExtensionGuard([]), namedMethods, sourceCheck, parameterNames)
 
     def parameter = param('person', type('Person').type)
     def mapping = method('map', type('T').type, parameter)
@@ -63,7 +63,7 @@ class ResolveNamesStageSpec extends Specification {
         def good = directives()
         def bad = directives()
         def tree = new MethodTree(resolved(mapping), binding(), inputs())
-        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck, parameterNames])
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new ExtensionGuard([]), namedMethods, sourceCheck, parameterNames])
 
         when:
         spied.run(context)

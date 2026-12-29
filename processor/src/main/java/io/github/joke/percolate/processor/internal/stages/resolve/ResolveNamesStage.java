@@ -5,8 +5,8 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.Stage;
-import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree;
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory;
 import io.github.joke.percolate.processor.model.Fill;
@@ -49,7 +49,7 @@ public final class ResolveNamesStage implements Stage {
     private final BindingTree bindingTree;
     private final SourcePathCheck sourcePaths;
     private final TargetCheck targets;
-    private final StrategyGuard strategyGuard;
+    private final ExtensionGuard extensionGuard;
     private final NamedMethodCheck namedMethods;
     private final SourceCheck sourceCheck;
     private final ParameterNames parameterNames;
@@ -63,7 +63,7 @@ public final class ResolveNamesStage implements Stage {
         final var resolveCtx = resolveCtxFactory.of(ctx);
         ctx.setResolveCtx(resolveCtx);
         ctx.setTrees(directives.stream()
-                .flatMap(method -> strategyGuard
+                .flatMap(method -> extensionGuard
                         .guard(ctx, method.getMethod(), () -> resolve(ctx, method, resolveCtx))
                         .flatMap(Function.identity())
                         .stream())

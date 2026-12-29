@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages
 
 import io.github.joke.percolate.processor.MapperContext
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.ResolvedMethod
 import spock.lang.Specification
 import spock.lang.Subject
@@ -11,15 +11,15 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 
 /**
- * An exception of a strategy becomes an error of the method that names the strategy.
+ * An exception of an extension becomes an error of the method that names the strategy.
  */
 @Tag('unit')
-class StrategyGuardSpec extends Specification {
+class ExtensionGuardSpec extends Specification {
 
-    ExpansionStrategy strategy = new ExpansionStrategy() {}
+    Extension extension = new Extension() {}
 
     @Subject
-    StrategyGuard guard = new StrategyGuard([strategy])
+    ExtensionGuard guard = new ExtensionGuard([extension])
 
     static RuntimeException thrownIn(final String frame) {
         def failure = new IllegalStateException('broken')
@@ -44,12 +44,12 @@ class StrategyGuardSpec extends Specification {
         result == Optional.of('made')
     }
 
-    def 'a failure of a strategy is an error of the method: #nested'() {
+    def 'a failure of an extension is an error of the method: #nested'() {
         MapperContext ctx = Mock()
         ResolvedMethod method = Mock()
         ExecutableElement element = Mock()
         Name name = Mock()
-        def failure = thrownIn(strategy.getClass().name + nested)
+        def failure = thrownIn(extension.getClass().name + nested)
 
         when:
         def result = guard.guard(ctx, method) { throw failure }
@@ -60,7 +60,7 @@ class StrategyGuardSpec extends Specification {
         1 * element.simpleName >> name
         (1.._) * name.toString() >> 'map'
         1 * ctx.report(element) {
-            it.message == "map(): the strategy ${strategy.getClass().name} failed: java.lang.IllegalStateException: broken"
+            it.message == "map(): the extension ${extension.getClass().name} failed: java.lang.IllegalStateException: broken"
         }
         0 * _
 
@@ -71,7 +71,7 @@ class StrategyGuardSpec extends Specification {
         nested << ['', '$1']
     }
 
-    def 'a failure without a frame of a strategy goes on'() {
+    def 'a failure without a frame of an extension goes on'() {
         MapperContext ctx = Mock()
         ResolvedMethod method = Mock()
         def failure = thrownIn('some.Other')
@@ -87,7 +87,7 @@ class StrategyGuardSpec extends Specification {
         error.is(failure)
     }
 
-    def 'a #thrown.class.simpleName of a strategy is a defect: #expected'() {
+    def 'a #thrown.class.simpleName of an extension is a defect: #expected'() {
         expect:
         guard.isDefect(thrown) == expected
 
@@ -101,11 +101,11 @@ class StrategyGuardSpec extends Specification {
         new OutOfMemoryError()      | false
     }
 
-    def 'an error of the virtual machine goes on unchanged, also with a frame of a strategy'() {
+    def 'an error of the virtual machine goes on unchanged, also with a frame of an extension'() {
         MapperContext ctx = Mock()
         ResolvedMethod method = Mock()
         def failure = new OutOfMemoryError('full')
-        failure.stackTrace = thrownIn(strategy.getClass().name).stackTrace
+        failure.stackTrace = thrownIn(extension.getClass().name).stackTrace
 
         when:
         guard.guard(ctx, method) { throw failure }
