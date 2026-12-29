@@ -28,9 +28,8 @@ import static java.util.stream.Stream.concat;
 
 // Turns what an extension threw into an error of the method that names the extension. The stack trace says which
 // extension it was, also if it threw in code that it gave to the engine or inherits from a superclass. The frame that
-// is nearest to the exception
-// decides, so a container is named before the strategy that calls it. What has no frame of an extension is not from an
-// extension and goes on unchanged.
+// is nearest to the exception decides, so a container is named before the strategy that calls it. What has no frame of
+// an extension is not from an extension and goes on unchanged.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ExtensionGuard {
 

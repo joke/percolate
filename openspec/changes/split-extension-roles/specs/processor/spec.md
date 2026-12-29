@@ -13,7 +13,7 @@
 `ProcessorModule` SHALL additionally expose:
 - a `@Named("discover")` `@Provides` method returning the discover-stage group, and a `@Provides` method returning the full ordered `List<Stage>` consumed by `Pipeline` (the discover group followed by the validation, expansion, dump, and generate stages) in declared order;
 - a `@Singleton` `@Provides` method returning the `List<Extension>` with all extensions (loaded once via `ServiceLoader`, sorted by FQN);
-- for each role, a `@Provides` method returning the extensions of this list that have the role, in the same order.
+- for each role that the engine asks for, a `@Provides` method returning the extensions of this list that have the role, in the same order.
 
 `ResolveCtx` SHALL **not** be Dagger-provided: `ExpandStage` constructs a per-mapper `CompileResolveCtx(elements, types, callableMethods)` at expansion time (binding that mapper's callable-method index), so no `@Provides ResolveCtx` method exists and no `ThreadLocal` backs it.
 

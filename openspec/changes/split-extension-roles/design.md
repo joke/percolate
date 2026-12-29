@@ -210,7 +210,7 @@ No built-in class gets two roles. Each of them describes one thing.
 - A stack trace names the class that declares a method. If the frame is in a superclass with a role, `ExtensionGuard` names each registered class that inherits from it, joined with `or`. A registered class wins over its heirs, and a nested class wins over the class that contains it.
 - The texts of a refusal and of a warning are code of an extension, which percolate calls after the search. `RealisationDiagnosticsStage` and `ReportWarningsStage` call them behind the guard.
 - `StartCheck` also guards the test of an option value, which is code of the extension that declares the option.
-- `ProcessorModule` provides the lists of `Sequence` and `Presence` too, so that each role has its list. The engine asks only for the list of `Container`.
+- `ProcessorModule` provides a list only for a role that the engine asks for. The engine asks for containers of both kinds in one list, `List<Container>`.
 
 ## Risks / Trade-offs
 

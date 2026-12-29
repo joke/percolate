@@ -306,18 +306,6 @@ public final class ProcessorModule {
 
     @VisibleForTesting
     @Provides
-    static List<Sequence> sequences(final Extensions extensions) {
-        return extensions.of(Sequence.class);
-    }
-
-    @VisibleForTesting
-    @Provides
-    static List<Presence> presences(final Extensions extensions) {
-        return extensions.of(Presence.class);
-    }
-
-    @VisibleForTesting
-    @Provides
     static List<TextForm> textForms(final Extensions extensions) {
         return extensions.of(TextForm.class);
     }
