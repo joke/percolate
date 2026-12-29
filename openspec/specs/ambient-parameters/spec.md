@@ -152,7 +152,7 @@ strategy offers can never produce a diagnostic.
 
 ### Requirement: An @Ambient parameter is a source only by name
 
-An `@Ambient` parameter SHALL be a source only if a declared source path starts with it, or if a method asks for it with its own `@Ambient` parameter. It SHALL NOT be the implicit source of a return value, and it SHALL NOT be counted when the implicit source is found (see `graph-expansion`). It SHALL NOT be bound by its type.
+An `@Ambient` parameter SHALL be a source only if a declared source path starts with it, if a method asks for it with its own `@Ambient` parameter, or if a method that `using` names without a `source` has a parameter with its name. It SHALL NOT be the implicit source of a return value, and it SHALL NOT be counted when the implicit source is found (see `graph-expansion`). It SHALL NOT be bound by its type.
 
 #### Scenario: An ambient parameter roots a source path
 
@@ -191,6 +191,14 @@ An `@Ambient` parameter SHALL be a source only if a declared source path starts 
 
 - **WHEN** an element goal has the type of an enclosing method's ambient parameter
 - **THEN** it does not bind it
+
+#### Scenario: A named method has a parameter with the name
+- **WHEN** `map(Customer customer, @Ambient Order order)` declares `@Map(target = "label", using = "label")`, and the mapper has `label(Customer customer, Order order)` without `@Ambient`
+- **THEN** the generated code calls `label(customer, order)`
+
+#### Scenario: An ambient parameter with a key of its own
+- **WHEN** the parameter is `@Ambient("currency") String code`, and the named method has a parameter `code` without `@Ambient`
+- **THEN** the argument is `code`, because a source has the name of the parameter and not the key
 
 ### Requirement: Ambient keys depend on declared parameter names
 
