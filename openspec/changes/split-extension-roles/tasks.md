@@ -39,7 +39,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 6. The old interface
 
 - [ ] 6.1 Remove `ExpansionStrategy`, and change the registration spec so that it lists each role. Verify that no source file contains the name, apart from the migration page and `CHANGELOG.md`.
-- [ ] 6.2 Add a test class with all roles that can be combined, and a compile test with one class that is a reader and a conversion and reads a table in its constructor. Verify that both compile, and that the table is read one time.
+- [x] 6.2 Add a test class with all roles that can be combined, and a compile test with one class that is a reader and a conversion and reads a table in its constructor. Verify that both compile, and that the table is read one time.
 - [x] 6.3 Change the rule in `EngineEncapsulationRules` to the implementations of `Extension`, with a negative fixture for each role. Verify that each fixture is a violation.
 
 ## 7. The documentation
