@@ -62,6 +62,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
         expect:
         extensions(Construction)
                 .map { it.class.simpleName }
+                .filter { !it.contains('Fixture') }
                 .collect(Collectors.toSet()) ==
                 ['ConstructorCall', 'SetterAssembly', 'FluentBuilder', 'ProtobufBuilder', 'WithBuilder',
                  'SideLocatedBuilder'] as Set

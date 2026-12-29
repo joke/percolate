@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -24,6 +25,12 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 
 // tag::strategy[]
 public final class StaticFactory implements Construction {
+
+    // For the error about a type that has no form at all.
+    @Override
+    public Optional<String> unavailable(final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of("it has no static method of");
+    }
 
     @Override
     public Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {

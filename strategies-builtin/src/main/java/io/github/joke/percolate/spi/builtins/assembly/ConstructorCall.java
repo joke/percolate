@@ -43,6 +43,11 @@ public final class ConstructorCall implements Construction {
         return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 
+    @Override
+    public Optional<String> unavailable(final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of("it is no record and has no accessible constructor");
+    }
+
     @VisibleForTesting
     Optional<Shape> shapeOf(final TypeUse target, final TypeElement element, final ResolveCtx ctx) {
         if (isRecord(element)) {

@@ -174,6 +174,10 @@ Decisions of the implementation:
 
 *Alternative:* a `Decline` among the answers of `constructions`. Rejected: each form would make a text for each target, also without an error.
 
+The four builders give `it has no builder`, the constructor gives `it is no record and has no accessible constructor`, and the setters give nothing. Equal texts appear one time, joined with `; `. If no extension gives a reason, the engine says `no form of construction applies to it`.
+
+A class with a private constructor does not reach these texts: the error names the constructor that is not accessible, as before this change (see `member-access`). The first scenario of the `target-construction` delta describes such a class and is not correct there. The compile test uses an enum. This point is open for the author of the change.
+
 ### D7: The guard and the options apply to all extensions
 
 - `StrategyGuard` becomes `ExtensionGuard` and gets `List<Extension>`. It takes the frame that is nearest to the exception, so a container is named before the strategy that calls it.
