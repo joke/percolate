@@ -176,7 +176,7 @@ Decisions of the implementation:
 
 The four builders give `it has no builder`, the constructor gives `it is no record and has no accessible constructor`, and the setters give nothing. Equal texts appear one time, joined with `; `. If no extension gives a reason, the engine says `no form of construction applies to it`.
 
-A class with a private constructor does not reach these texts: the error names the constructor that is not accessible, as before this change (see `member-access`). The first scenario of the `target-construction` delta describes such a class and is not correct there. The compile test uses an enum. This point is open for the author of the change.
+A class with a private constructor does not reach these texts: the error names the constructor that is not accessible, as before this change (see `member-access`). So the first scenario of the `target-construction` delta uses an enum. The plan first named such a class, which contradicted `member-access`.
 
 ### D7: The guard and the options apply to all extensions
 

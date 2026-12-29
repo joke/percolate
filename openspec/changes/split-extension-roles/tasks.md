@@ -26,7 +26,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 - [x] 4.1 Make `Accessor` an interface with `accessors` and `segments`, remove `Accessor.Step`, and port the three accessors. Verify with their specs, and with a compile test for an accessor of a third party on a nullable object.
 - [x] 4.2 Add `Construction` with `constructions`, and port the six forms and `StaticFactory` of the manual. Verify with their specs and that no generated code changes.
-- [ ] 4.3 Add `unavailable`, and use it for the error (design D6). Verify with compile tests for both scenarios of `target-construction`.
+- [x] 4.3 Add `unavailable`, and use it for the error (design D6). Verify with compile tests for both scenarios of `target-construction`.
 
 ## 5. Conversions and rules
 
