@@ -30,7 +30,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -71,9 +70,7 @@ public final class EnumConversion implements Conversion {
             return Stream.empty();
         }
         final var overrides = goal.options(ENUM_KEY);
-        return goal.source().stream()
-                .map(source -> source.withNullness(NON_NULL))
-                .flatMap(source -> answers(source, target, overrides, ctx));
+        return goal.source().stream().flatMap(source -> answers(source, target, overrides, ctx));
     }
 
     // Each override that names no constant, or a source constant for the second time, is refused at its own place.

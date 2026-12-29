@@ -33,10 +33,12 @@ class Graphs {
     static final OperationCodegen CODE = { values -> CodeBlock.of('code') } as OperationCodegen
 
     static class FirstStrategy implements RuleStrategy {
+        @Override
         Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) { Stream.empty() }
     }
 
     static class SecondStrategy implements RuleStrategy {
+        @Override
         Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) { Stream.empty() }
     }
 

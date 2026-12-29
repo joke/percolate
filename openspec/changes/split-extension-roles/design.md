@@ -197,6 +197,14 @@ A class with a private constructor does not reach these texts: the error names t
 
 No built-in class gets two roles. Each of them describes one thing.
 
+### Choices made during the implementation
+
+- `Answers` gives the answers of the conversions first, then those of the strategies for rules. It does not sort them, because the order has no effect on the plan.
+- `FormChoice.choose` is generic in the type of the answer, and gets a function for the refusal of two forms. A conversion and a rule strategy both use it, and Java cannot say that the type is a supertype of `Refusal`.
+- The methods of `ConversionStep` are `weighing`, `asPartial`, `consuming`, `requesting` and `warning`. `ofSource` has one overload for an expression and one for statements. Thus an implicit lambda is ambiguous there, and an author writes the type of its parameter.
+- The page for authors has two new compiled examples, `DurationSeconds` for a conversion and `FetchAccessor` for an accessor. They are registered on the test classpath of `strategies-builtin` only.
+- The compile test for one class with two roles counts the reads of the table for each thread, because tests run in parallel.
+
 ## Risks / Trade-offs
 
 - [D5 does not work for a case that nobody sees now] → Task 1.1 tests it first, with a presence type, a nullable one, both, a primitive result, an `Optional` result and a recursive getter.

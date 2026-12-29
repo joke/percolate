@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TextForm
+import java.util.function.Function
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -54,21 +55,24 @@ class FormChoiceSpec extends Specification {
 
     def 'two forms are refused, with the names of both'() {
         TextForm other = new StringText()
+        Function two = Mock()
+        Answer refused = Mock()
+        List<Refusal> refusals = []
 
         when:
         def answers = choice.choose(
-                [form, other], type, Subjects.none(), ctx, { it }, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
+                [form, other], type, Subjects.none(), ctx, two, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
 
         then:
         1 * ctx.simpleName(type) >> 'Locale'
+        1 * two.apply { Refusal it -> refusals.add(it) } >> refused
         0 * _
 
         expect:
-        answers.size() == 1
-        answers[0] instanceof Refusal
-        !answers[0].fallback
-        answers[0].reason.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
+        answers == [refused]
+        !refusals[0].fallback
+        refusals[0].reason.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
                 "${form.class.name} and ${StringText.name}")
-        answers[0].correction.apply(null) == Optional.of('Remove one of them from the processor path')
+        refusals[0].correction.apply(null) == Optional.of('Remove one of them from the processor path')
     }
 }

@@ -232,6 +232,18 @@ class GetterPathResolverSpec extends Specification {
         rendered.contains('p.getName()')
     }
 
+    def 'the segments of a parent are the names that its members answer to'() {
+        when:
+        def segments = getterPathResolver.segments(parent, ctx).toList()
+
+        then:
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('getName', result))
+        0 * _
+
+        expect:
+        segments == ['name']
+    }
+
     private static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
     }

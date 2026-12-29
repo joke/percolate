@@ -124,6 +124,19 @@ class MethodPathResolverSpec extends Specification {
         rendered.contains('p.street()')
     }
 
+    def 'the segments of a parent are the names that its members answer to'() {
+        when:
+        def segments = methodPathResolver.segments(parent, ctx).toList()
+
+        then:
+        1 * ctx.members(parent) >> Stream.of(TestMembers.method('street', result))
+        1 * ctx.kind(returnType) >> TypeKind.DECLARED
+        0 * _
+
+        expect:
+        segments == ['street']
+    }
+
     private static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
     }
