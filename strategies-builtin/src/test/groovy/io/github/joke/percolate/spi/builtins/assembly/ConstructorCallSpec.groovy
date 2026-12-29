@@ -30,7 +30,7 @@ class ConstructorCallSpec extends Specification {
 
     def 'a type that is not declared has no shape'() {
         when:
-        def shapes = subject.shapes(target, ctx).toList()
+        def shapes = subject.constructions(target, ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.empty()
@@ -45,7 +45,7 @@ class ConstructorCallSpec extends Specification {
         def shape = Shape.refused(Shape.RECORD, 'x')
 
         when:
-        def shapes = subject.shapes(target, ctx).toList()
+        def shapes = subject.constructions(target, ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.of(element)

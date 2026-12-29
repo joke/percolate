@@ -31,7 +31,7 @@ class StartCheckSpec extends Specification {
         problem                     | extension                      | options               | error
         'a constructor that throws' | 'ThrowingConstructorExtension' | []                    | "the extension ${PACKAGE}.ThrowingConstructorExtension failed: java.lang.IllegalStateException: broken constructor" as String
         'options that throw'        | 'ThrowingOptionsExtension'     | []                    | "the extension ${PACKAGE}.ThrowingOptionsExtension failed: java.lang.IllegalStateException: broken options" as String
-        'no role'                   | 'RolelessExtension'            | []                    | "the extension ${PACKAGE}.RolelessExtension has no role. Implement one of ExpansionStrategy, Accessor, Sequence, Presence, TextForm, DirectiveReader" as String
+        'no role'                   | 'RolelessExtension'            | []                    | "the extension ${PACKAGE}.RolelessExtension has no role. Implement one of ExpansionStrategy, Accessor, Construction, Sequence, Presence, TextForm, DirectiveReader" as String
         'both kinds'                | 'BothKindsContainer'           | []                    | "the extension ${PACKAGE}.BothKindsContainer is a Sequence and a Presence. A container has one kind" as String
         'a wrong value'             | 'MoneySymbolForm'              | ['-Amoney.symbol=x']  | "the option money.symbol has the value 'x'. It takes code or sign"
     }

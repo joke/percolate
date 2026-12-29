@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.TypeName;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -53,12 +53,12 @@ import static java.util.stream.IntStream.range;
  * ({@link #property}), and whether the names follow the convention ({@link #follows}). Its {@link #rank} separates it
  * from the other conventions.
  */
-public abstract class BuilderAssembly implements ExpansionStrategy {
+public abstract class BuilderAssembly implements Construction {
 
     private static final String BUILD = "build";
 
     @Override
-    public final Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
+    public final Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
         return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 

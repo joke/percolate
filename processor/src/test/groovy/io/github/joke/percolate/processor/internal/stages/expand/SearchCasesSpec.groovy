@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.internal.graph.CostSettler
 import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.Construction
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
@@ -40,6 +41,8 @@ class SearchCasesSpec extends Specification {
 
     ExpansionStrategy first = Mock(FirstStrategy)
     ExpansionStrategy second = Mock(SecondStrategy)
+    Construction firstForm = Mock()
+    Construction secondForm = Mock()
     ResolveCtx ctx = Mock()
     Consumer<Diagnostic> report = Mock()
 
@@ -56,7 +59,7 @@ class SearchCasesSpec extends Specification {
         def limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
         def reads = new SourceReads([first, second])
         new GoalSearch(
-                [first, second], new Shapes([first, second]), reads, ctx, goals, structure, admission, limits,
+                [first, second], new Shapes([firstForm, secondForm]), reads, ctx, goals, structure, admission, limits,
                 new NamedGoals(goals), new Accesses([first, second], reads, ctx, goals, limits))
     }
 
@@ -71,8 +74,8 @@ class SearchCasesSpec extends Specification {
         then:
         1 * first.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.of(usesSource)
         1 * second.rules({ Goal goal -> goal.target() == type('T') }, ctx) >> Stream.empty()
-        1 * first.shapes(type('T'), ctx) >> Stream.empty()
-        1 * second.shapes(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, [Property.optional('name', type('N'))]) { assembles })
+        1 * firstForm.constructions(type('T'), ctx) >> Stream.empty()
+        1 * secondForm.constructions(type('T'), ctx) >> Stream.of(Shape.of(Shape.SETTERS, [Property.optional('name', type('N'))]) { assembles })
         1 * first.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         1 * second.rules({ Goal goal -> goal.target() == type('N') }, ctx) >> Stream.empty()
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()

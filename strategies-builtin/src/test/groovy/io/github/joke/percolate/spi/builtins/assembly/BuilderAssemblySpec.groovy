@@ -256,7 +256,7 @@ class BuilderAssemblySpec extends Specification {
 
     def 'a type that is not declared has no shape'() {
         when:
-        def shapes = builder.shapes(target, ctx).toList()
+        def shapes = builder.constructions(target, ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.empty()
@@ -271,7 +271,7 @@ class BuilderAssemblySpec extends Specification {
         def shape = Shape.refused(Shape.BUILDER, 'x')
 
         when:
-        def shapes = builder.shapes(target, ctx).toList()
+        def shapes = builder.constructions(target, ctx).toList()
 
         then:
         1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Property;
@@ -33,13 +33,13 @@ import static javax.lang.model.element.ElementKind.CLASS;
 // parameters cannot be built, because no rule selects one of them without the declarations.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class ConstructorCall implements ExpansionStrategy {
+public final class ConstructorCall implements Construction {
 
     // ElementKind.RECORD does not exist in the Java 11 API of this module.
     private static final String RECORD_KIND = "RECORD";
 
     @Override
-    public Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
+    public Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
         return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 

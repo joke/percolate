@@ -33,6 +33,7 @@ import io.github.joke.percolate.processor.nullability.JspecifyNullabilityResolve
 import io.github.joke.percolate.processor.nullability.NullabilityAnnotations;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Accessor;
+import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
@@ -269,6 +270,12 @@ public final class ProcessorModule {
     @Provides
     static List<ExpansionStrategy> expansionStrategies(final Extensions extensions) {
         return extensions.of(ExpansionStrategy.class);
+    }
+
+    @VisibleForTesting
+    @Provides
+    static List<Construction> constructions(final Extensions extensions) {
+        return extensions.of(Construction.class);
     }
 
     @VisibleForTesting

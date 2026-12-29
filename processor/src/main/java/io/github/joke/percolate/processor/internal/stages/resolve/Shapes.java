@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
@@ -17,16 +17,18 @@ import static java.lang.String.join;
 import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// How a type is built: the shape with the lowest order of all that the strategies give. The declarations of a method
+// How a type is built: the shape with the lowest order of all that the forms of construction give. The declarations of
+// a method
 // have no effect on it, so this one place knows the properties of a target type.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class Shapes {
 
-    private final List<ExpansionStrategy> strategies;
+    private final List<Construction> constructions;
 
     public Optional<Form> of(final TypeUse target, final ResolveCtx ctx) {
-        final var forms = strategies.stream()
-                .flatMap(strategy -> strategy.shapes(target, ctx).map(shape -> new Form(strategy.getClass(), shape)))
+        final var forms = constructions.stream()
+                .flatMap(construction ->
+                        construction.constructions(target, ctx).map(shape -> new Form(construction.getClass(), shape)))
                 .sorted(comparingInt(form -> form.getShape().getOrder()))
                 .collect(toUnmodifiableList());
         return forms.stream().findFirst().map(first -> single(first, forms, target, ctx));
@@ -50,11 +52,11 @@ public class Shapes {
                 first.getStrategy(),
                 refused(
                         order,
-                        "the strategies " + join(" and ", names) + " both say how " + ctx.simpleName(target.getType())
+                        "the extensions " + join(" and ", names) + " both say how " + ctx.simpleName(target.getType())
                                 + " is built"));
     }
 
-    // A shape with the strategy that gives it.
+    // A shape with the class of the extension that gives it.
     @Value
     public static class Form {
         Class<? extends Extension> strategy;

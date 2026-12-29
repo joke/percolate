@@ -440,7 +440,7 @@ A strategy written for the old SPI does not compile. The xref:migration.adoc[mig
 | `Constraint`, `DirectiveSink.constrain` | a `Refusal` from a strategy, or `DirectiveSink.reject`
 | `demand.directive(...)` | `goal.option(key)`, and `Rule.withConsumed` states that the option was used
 | `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
-| `demand.declaredChildren()` | nothing: `shapes(...)` states the form, and the `Rule` gets the supplied names
+| `demand.declaredChildren()` | nothing: `Construction.constructions(...)` states the form, and the `Rule` gets the supplied names
 | `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
 | `ExpansionStrategy.priority()` | the kind and the weight of the rule
 | `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`

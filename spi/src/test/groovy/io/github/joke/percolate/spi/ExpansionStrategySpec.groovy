@@ -25,20 +25,6 @@ class ExpansionStrategySpec extends Specification {
         result.toList() == []
     }
 
-    def 'there is no form of construction by default'() {
-        ResolveCtx ctx = Mock()
-        def type = TypeUse.nonNull(Mock(javax.lang.model.type.TypeMirror))
-
-        when:
-        def shapes = strategy.shapes(type, ctx)
-
-        then:
-        0 * _
-
-        expect:
-        shapes.toList() == []
-    }
-
     def 'it declares no option by default'() {
         expect:
         strategy.options().toList() == []
