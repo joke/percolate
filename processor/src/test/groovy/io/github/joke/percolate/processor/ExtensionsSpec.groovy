@@ -38,7 +38,8 @@ class ExtensionsSpec extends Specification {
         0 * _
 
         expect:
-        loaded == [first, second]
+        loaded.all == [first, second]
+        loaded.failures == [:]
     }
 
     def 'the extensions are loaded one time'() {
@@ -46,8 +47,9 @@ class ExtensionsSpec extends Specification {
         def results = [extensions.all, extensions.all]
 
         then:
-        1 * extensions.load() >> []
+        1 * extensions.load() >> new Extensions.Loaded([], [:])
         2 * extensions.all
+        2 * extensions.loaded
         0 * _
 
         expect:
@@ -73,6 +75,40 @@ class ExtensionsSpec extends Specification {
         forms == [form, inherited, both]
         containers == [both]
         containers[0].is(forms[2])
+    }
+
+    def 'a constructor that throws is a failure of its class'() {
+        ServiceLoader.Provider<Extension> provider = Mock()
+        def failure = new IllegalStateException('broken')
+        def loaded = new Extensions.Loaded([], [:])
+
+        when:
+        new Extensions().create(provider, loaded)
+
+        then:
+        1 * provider.get() >> { throw new ServiceConfigurationError('wrapped', failure) }
+        1 * provider.type() >> Alpha
+        0 * _
+
+        expect:
+        loaded.all.empty
+        loaded.failures == [(Alpha.name): failure]
+    }
+
+    def 'the failures are those of the loading'() {
+        def failures = ['a.Broken': new IllegalStateException()]
+
+        when:
+        def result = extensions.failures
+
+        then:
+        1 * extensions.load() >> new Extensions.Loaded([], failures)
+        1 * extensions.failures
+        1 * extensions.loaded
+        0 * _
+
+        expect:
+        result == failures
     }
 
     static class Alpha implements Extension {}

@@ -40,9 +40,8 @@ public class ExtensionGuard {
     }
 
     // The task runs on this thread and keeps exactly what the work threw.
-    @VisibleForTesting
     @SneakyThrows(InterruptedException.class) // the task has run, so get does not wait
-    <T> Optional<T> attempt(final Supplier<T> work, final Consumer<Throwable> failed) {
+    public <T> Optional<T> attempt(final Supplier<T> work, final Consumer<Throwable> failed) {
         final var task = new FutureTask<T>(work::get);
         task.run();
         try {
@@ -71,7 +70,14 @@ public class ExtensionGuard {
     // recursion without an end is a defect of the code that recurses, so it is reported.
     @VisibleForTesting
     String failure(final Throwable thrown) {
-        final var extension = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
+        return failure(blamed(thrown).orElseThrow(() -> rethrow(thrown)), thrown);
+    }
+
+    // The same for an extension that is known.
+    public String failure(final String extension, final Throwable thrown) {
+        if (!isDefect(thrown)) {
+            throw rethrow(thrown);
+        }
         return "the extension " + extension + " failed: " + thrown;
     }
 
