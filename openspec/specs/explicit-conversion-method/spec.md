@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the author of a mapper names the conversion method for one binding with `@Map(using = "...")`: which methods are candidates, how the source becomes the argument, how null, defaults and options apply, and which declarations are errors.
+Defines how the author of a mapper names the conversion method for one binding with `@Map(using = "...")`: which methods are candidates, how the source or the parameters with equal names become the arguments, how null, defaults and options apply, and which declarations are errors.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ Defines how the author of a mapper names the conversion method for one binding w
 
 ### Requirement: All callable methods are candidates by name
 
-The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. A candidate SHALL have exactly one parameter without `@Ambient`. If more than one candidate exists, the one with the exact parameter type SHALL win, then the most specific one that fits as in Java. Of two candidates with the same parameter type, the method of the mapper SHALL win over a used type, and an earlier used type over a later one. Candidates that are equally specific and have different parameter types SHALL be an ambiguity. If no candidate accepts the source directly, more than one candidate with a solution SHALL be an ambiguity, independent of cost. A method SHALL NOT be called by itself with its complete source.
+The candidates SHALL be all methods with that name that percolate can call: methods of the mapper itself, inherited methods, and methods of used types. `@Ambient` parameters SHALL be supplied as in each other call. If the binding has a `source`, a candidate SHALL have exactly one parameter without `@Ambient`, and the rules for more than one candidate below SHALL apply. If more than one candidate exists, the one with the exact parameter type SHALL win, then the most specific one that fits as in Java. Of two candidates with the same parameter type, the method of the mapper SHALL win over a used type, and an earlier used type over a later one. Candidates that are equally specific and have different parameter types SHALL be an ambiguity. If no candidate accepts the source directly, more than one candidate with a solution SHALL be an ambiguity, independent of cost. A method SHALL NOT be called by itself with its complete source.
 
 #### Scenario: A method of a used type
 - **WHEN** a used type has the only method with the name
@@ -132,7 +132,7 @@ A `defaultValue`, a `format` and a `zone` of the binding SHALL apply between the
 
 ### Requirement: Incorrect using declarations are errors
 
-The processor SHALL report an error for each of these cases: `using` without a `source`, `using` with a `constant`, an empty name, `using` on a target that also has nested targets, and a name for which no candidate fits. The error SHALL be positioned at the declaration and SHALL name the method.
+The processor SHALL report an error for each of these cases: `using` without a `source` but with a `defaultValue`, a `format` or a `zone`, `using` with a `constant`, an empty name, `using` on a target that also has nested targets, and a name for which no candidate fits. The error SHALL be positioned at the declaration and SHALL name the method.
 
 #### Scenario: The name does not exist
 - **WHEN** no callable method has the name
@@ -143,8 +143,8 @@ The processor SHALL report an error for each of these cases: `using` without a `
 - **THEN** the error names the method, its parameter type and its return type
 
 #### Scenario: The number of parameters is incorrect
-- **WHEN** the only method with the name has two parameters without `@Ambient`
-- **THEN** the error states that the method must have exactly one mapped parameter
+- **WHEN** the binding has a `source`, and the only method with the name has two parameters without `@Ambient`
+- **THEN** the error states that the method must have exactly one mapped parameter, and proposes to remove `source` if each parameter has the name of a parameter of the mapper method
 
 #### Scenario: Using with a constant
 - **WHEN** a binding declares `constant` and `using`
@@ -153,3 +153,183 @@ The processor SHALL report an error for each of these cases: `using` without a `
 #### Scenario: Using with a nested target
 - **WHEN** one binding declares `target = "address"` with `using`, and a different one declares `target = "address.zip"`
 - **THEN** the compilation fails
+
+#### Scenario: An option without a source
+- **WHEN** a binding declares `using = "label"` and `defaultValue = "x"`, and no `source`
+- **THEN** the compilation fails, and the error states that `defaultValue` requires a `source`
+
+### Requirement: Without a source the arguments have the names of the parameters
+
+If a binding declares `using` and no `source`, each parameter of the named method without `@Ambient` SHALL get the parameter of the mapper method with the same name. The position and the type SHALL NOT select a parameter. `@Ambient` parameters of the named method SHALL be supplied as in each other call.
+
+#### Scenario: Two parameters
+- **WHEN** `UserProfile map(UserAccount account, UserSettings settings)` declares `@Map(target = "displayName", using = "label")`, and the mapper has `String label(UserAccount account, UserSettings settings)`
+- **THEN** the generated code calls `label(account, settings)` for `displayName`
+
+#### Scenario: A different order
+- **WHEN** the named method is `label(UserSettings settings, UserAccount account)`
+- **THEN** the generated code calls `label(settings, account)`
+
+#### Scenario: Two parameters of the same type
+- **WHEN** the mapper method is `map(Person buyer, Person seller)`, and the named method is `label(Person seller, Person buyer)`
+- **THEN** the generated code calls `label(seller, buyer)`
+
+#### Scenario: Not all parameters
+- **WHEN** the named method has only the parameter `settings`
+- **THEN** the generated code calls it with `settings`
+
+#### Scenario: The return value
+- **WHEN** `String map(UserAccount account, UserSettings settings)` declares `@Map(using = "label")`
+- **THEN** the generated method returns the result of `label(account, settings)`
+
+#### Scenario: A nested target
+- **WHEN** a binding declares `target = "header.title"` and `using = "label"`
+- **THEN** the arguments are the parameters of the mapper method
+
+#### Scenario: An additional ambient parameter
+- **WHEN** the named method is `label(UserAccount account, @Ambient Locale locale)`, and the mapper method has `@Ambient Locale locale`
+- **THEN** the generated code calls `label(account, locale)`
+
+#### Scenario: A method of a used type
+- **WHEN** a type in `uses` has the only method with the name
+- **THEN** the generated code calls it on the field of that type with the arguments by name
+
+### Requirement: Each argument by name is converted on its own
+
+Percolate SHALL convert each argument to the type of its parameter, if necessary, and the result to the target. An argument that Java accepts SHALL be given as it is. If an argument can be `null` and its parameter does not accept this, the compilation SHALL fail with the error for a null contradiction, also if the target accepts absence.
+
+#### Scenario: A conversion of one argument
+- **WHEN** the mapper method has `UUID id`, and the named method has `String id` and a second parameter
+- **THEN** the generated code converts `id` and gives the second argument as it is
+
+#### Scenario: A list
+- **WHEN** both methods have the parameter `List<Item> items`
+- **THEN** the named method gets the list of the source and not a copy
+
+#### Scenario: A conversion of the result
+- **WHEN** the named method returns `UUID`, and the target is a `String`
+- **THEN** the generated code converts the result
+
+#### Scenario: A nullable argument for a nullable parameter
+- **WHEN** the parameter `settings` is `@Nullable` in both methods
+- **THEN** the generated code calls the method also for `null`
+
+#### Scenario: A nullable argument for a non-null parameter
+- **WHEN** `settings` is `@Nullable` only in the mapper method
+- **THEN** the compilation fails, and the error names the argument `settings` and the method
+
+#### Scenario: No conversion for one argument
+- **WHEN** no conversion exists for the argument `settings`
+- **THEN** the error names the target, the argument `settings` and both types
+
+### Requirement: The names decide which overloads are candidates
+
+Without a `source`, each method with the name that percolate can call SHALL be examined: methods of the mapper, inherited methods and methods of used types, also if a container injects them. A method SHALL be a candidate if it has at least one parameter without `@Ambient`, and each of these has the name of a parameter of the mapper method. Candidates that take different sets of parameters SHALL be an ambiguity.
+
+#### Scenario: One overload fits
+- **WHEN** the mapper has `label(UserAccount account, UserSettings settings)` and `label(UserAccount account, Theme theme)`, and the mapper method has `account` and `settings`
+- **THEN** the generated code calls the first one
+
+#### Scenario: Different sets of parameters
+- **WHEN** the mapper has `label(UserAccount account)` and `label(UserAccount account, UserSettings settings)`, and the mapper method has both parameters
+- **THEN** the compilation fails, and the error names both methods
+
+#### Scenario: An overload of a used type
+- **WHEN** only a used type has an overload whose parameters all have names of the mapper method
+- **THEN** the generated code calls it
+
+### Requirement: The types select between overloads as in Java
+
+Of the candidates with the same parameter names, percolate SHALL select as Java does for the declared types of the arguments: first the methods that accept all arguments by subtyping, then those that accept them with boxing, and of these the most specific one. A method is more specific if each of its parameters is a subtype of that of the other method, or the same type, and not all are the same. Parameters SHALL be compared by name. Without a most specific method, the choice SHALL be an ambiguity.
+
+#### Scenario: A more specific overload
+- **WHEN** the mapper has `label(Pet pet, Settings settings)` and `label(Duck pet, Settings settings)`, and the mapper method has `Duck pet`
+- **THEN** the generated code calls the method for `Duck`
+
+#### Scenario: The declared type is the general one
+- **WHEN** the mapper has the same methods, and the mapper method has `Pet pet`
+- **THEN** the generated code calls the method for `Pet`, also for a value that is a `Duck`
+
+#### Scenario: A more specific method of a used type
+- **WHEN** the mapper has the method for `Pet`, a used type has the method for `Duck`, and the argument is a `Duck`
+- **THEN** the generated code calls the method of the used type
+
+#### Scenario: Equal types
+- **WHEN** the mapper and a used type have methods with the same parameter types and names
+- **THEN** the method of the mapper wins, and of two used types the first one
+
+#### Scenario: No method is the most specific one
+- **WHEN** the methods are `label(Duck pet, Object settings)` and `label(Pet pet, Settings settings)`, and both accept the arguments
+- **THEN** the compilation fails, and the error names both methods
+
+#### Scenario: A different order of the parameters
+- **WHEN** the methods are `label(Settings settings, Pet pet)` and `label(Duck pet, Settings settings)`, and the argument `pet` is a `Duck`
+- **THEN** the generated code calls the second one
+
+#### Scenario: Only one overload has a conversion
+- **WHEN** no overload accepts the arguments directly, and percolate can convert them for exactly one
+- **THEN** the generated code converts the arguments and calls this one
+
+### Requirement: The selected overload decides the type of an overloaded setter
+
+If a setter accepts more than one type, percolate SHALL use the result of the method that `using` selects, with and without a `source`. The other methods with the name SHALL have no effect.
+
+#### Scenario: Overloads with different results
+- **WHEN** the mapper has `String map(Pet pet)` and `Integer map(Duck duck)`, the target has `setV(String)` and `setV(Integer)`, and `using = "map"` has a `Duck` as its source
+- **THEN** the generated code calls `map` for `Duck` and `setV(Integer)`
+
+#### Scenario: The same by name
+- **WHEN** both methods have the parameter name `pet`, the mapper method has `Duck pet`, and `using` has no `source`
+- **THEN** the generated code calls `map` for `Duck` and `setV(Integer)`
+
+#### Scenario: An ambient parameter does not count
+- **WHEN** a different method with the name accepts the source only at its `@Ambient` parameter
+- **THEN** it has no effect on the setter
+
+### Requirement: Only declared branches use the type of the value
+
+The type of a value at run time SHALL NOT select an overload, with and without a `source`. If the called method declares branches for subtypes, these SHALL apply in it.
+
+#### Scenario: A named method with branches
+- **WHEN** `using` names the abstract method `toView(Pet pet)` that declares a branch for `Duck`, and a `Pet` that is a `Duck` arrives
+- **THEN** the branch for `Duck` applies
+
+#### Scenario: A named method with branches and two parameters
+- **WHEN** the abstract method `toView(Pet pet, Settings settings)` declares `@Map(source = "pet", using = "other")` and a branch for `Duck`, and it is called by name
+- **THEN** a `Duck` uses the branch, and each other pet goes to `other`
+
+### Requirement: A parameter without an equal name is an error
+
+If no method with the name is a candidate without a `source`, the compilation SHALL fail. The error SHALL name the method, each parameter that has no equal name, and the parameters of the mapper method. It SHALL propose a similar name if there is one.
+
+#### Scenario: A misspelled parameter
+- **WHEN** the named method has the parameter `setings`, and the mapper method has `settings`
+- **THEN** the error names `setings` and proposes `settings`
+
+#### Scenario: One parameter with a different name
+- **WHEN** `map(Person person)` declares `@Map(target = "label", using = "label")`, and the only method is `label(Person p)`
+- **THEN** the error names `p`, and proposes `source = "person"`
+
+#### Scenario: No mapped parameter
+- **WHEN** the only method with the name has no parameter without `@Ambient`
+- **THEN** the error states that the method needs a mapped parameter
+
+### Requirement: A call by name never calls its own method
+
+A method SHALL NOT be named by its own binding without a `source`, because it would get the same arguments again. Generated methods that call each other in this way SHALL be an error too.
+
+#### Scenario: The method itself
+- **WHEN** `String map(A a, B b)` declares `@Map(using = "map")`
+- **THEN** the compilation fails with the message about an endless call
+
+#### Scenario: Two methods
+- **WHEN** two abstract methods with the parameters `a` and `b` name each other in `using` without a `source`
+- **THEN** the compilation fails with one error that names both methods
+
+### Requirement: Branches for subtypes need one source
+
+A method with branches for subtypes SHALL NOT use `using` without a `source` for its return value, because the branches read one value.
+
+#### Scenario: A branch and a call by name
+- **WHEN** a method declares a branch for `DogDto` and `@Map(using = "unknown")`
+- **THEN** the compilation fails, and the error proposes to add a `source`
