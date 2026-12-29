@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
@@ -36,7 +37,7 @@ class FailureBuilderSpec extends Specification {
     UnreachedGoals unreached = new UnreachedGoals(walk)
 
     FailureBuilder builder = new FailureBuilder(
-            chains, routes, new GapReasons(unreached), new GapText(unreached), new ChainSteps(shapes, routes), subjects,
+            chains, routes, new GapReasons(unreached), new GapText(unreached, Mock(NamedCalls)), new ChainSteps(shapes, routes), subjects,
             new UnusableShape(shapes))
 
     def mapping = method('map', type('T').type, param('a', type('A').type))
@@ -160,6 +161,29 @@ class FailureBuilderSpec extends Specification {
 
         expect:
         report.headline == 'no conversion. unusable. named'
+    }
+
+    def 'a refusal that is no fallback says what the target is: fallback #fallback'() {
+        GapText words = Mock()
+        FailureBuilder subject = new FailureBuilder(
+                chains, routes, new GapReasons(unreached), words, new ChainSteps(shapes, routes), subjects,
+                new UnusableShape(shapes))
+        def refusal = Refusal.of(Subjects.none(), 'no').asFallback(fallback)
+
+        when:
+        def text = subject.argued(refusal, Spot.root('map(A)'))
+
+        then:
+        (fallback ? 0 : 1) * words.targetOfArgument(Spot.root('map(A)')) >> '. here'
+        0 * _
+
+        expect:
+        text == expected
+
+        where:
+        fallback | expected
+        true     | ''
+        false    | '. here'
     }
 
     def 'a text that says what using does is complete'() {

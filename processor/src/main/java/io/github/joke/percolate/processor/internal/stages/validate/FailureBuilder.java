@@ -130,12 +130,18 @@ public class FailureBuilder {
                 text(ctx, miss, first.getKey(), refusal), first.getValue().getSpot());
         final var report = common(ctx, plan, chain, below, position(ctx, plan, miss, refusal))
                 .code(refusal.isFallback() ? NO_CONVERSION : REFUSED)
-                .headline(naming(text, named));
+                .headline(naming(text, named) + argued(refusal, miss.getSpot()));
         listed(found).forEach((reason, each) -> report.route(route(reason, each.getRefusal())));
         final var own = concat(corrections(found).stream(), words.withoutSource(ctx, plan, miss.getGoal()).stream())
                 .collect(toUnmodifiableList());
         own.forEach(report::correction);
         return report.replacing(!refusal.isFallback() && !own.isEmpty()).build();
+    }
+
+    // A fallback names no target.
+    @VisibleForTesting
+    String argued(final Refusal refusal, final Spot spot) {
+        return refusal.isFallback() ? "" : words.targetOfArgument(spot);
     }
 
     // What each refusal proposes, at its own place.

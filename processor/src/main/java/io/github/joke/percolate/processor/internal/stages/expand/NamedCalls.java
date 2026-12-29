@@ -9,6 +9,7 @@ import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathChec
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
@@ -44,7 +45,8 @@ public class NamedCalls {
             final TypeUse target,
             final MethodInputs inputs,
             final ResolveCtx ctx) {
-        final var offers = offers(goal(name, source, target, inputs), ctx).collect(toUnmodifiableList());
+        final var offers =
+                offers(goal(name, Optional.of(source), target, inputs), ctx).collect(toUnmodifiableList());
         final var named = namedCase(ctx);
         final var closest = named.preferred(named.closest(source, offers));
         return resultTypes(closest.isEmpty() ? named.preferred(offers) : closest);
@@ -58,6 +60,38 @@ public class NamedCalls {
         return resultTypes(namedCase(ctx).byName(goal, offers, this::ignore));
     }
 
+    // Whether a method with the name takes a source. For a source, the strategies offer each such method.
+    public boolean takesSource(
+            final String name, final TypeUse target, final MethodInputs inputs, final ResolveCtx ctx) {
+        return offers(goal(name, Optional.empty(), target, inputs), ctx)
+                .findAny()
+                .isPresent();
+    }
+
+    // Whether the parameters of the mapper method can give the arguments of a method with the name: a method has only
+    // their names, no other method takes a different set of them, and none of these is the generated one.
+    public boolean takesByName(
+            final String name,
+            final TypeUse target,
+            final MethodInputs inputs,
+            final ResolvedMethod generated,
+            final ResolveCtx ctx) {
+        final var goal = goalByName(name, target, inputs);
+        final var arguments = arguments(new CallRules(ctx, parameterNames));
+        final var candidates = arguments.candidates(goal, offers(goal, ctx).collect(toUnmodifiableList()));
+        return !candidates.isEmpty()
+                && !arguments.isMixed(candidates)
+                && candidates.stream().noneMatch(offer -> isCallOf(offer, generated));
+    }
+
+    @VisibleForTesting
+    boolean isCallOf(final Structure.Offer offer, final ResolvedMethod method) {
+        return offer.getRule()
+                .getCall()
+                .filter(call -> call.getMethod().equals(method))
+                .isPresent();
+    }
+
     @VisibleForTesting
     List<TypeUse> resultTypes(final List<Structure.Offer> offers) {
         return offers.stream()
@@ -68,9 +102,9 @@ public class NamedCalls {
 
     // The goal of a target with this named method and this source.
     @VisibleForTesting
-    GoalKey goal(final String name, final TypeUse source, final TypeUse target, final MethodInputs inputs) {
+    GoalKey goal(final String name, final Optional<TypeUse> source, final TypeUse target, final MethodInputs inputs) {
         return bare(target, inputs)
-                .source(Optional.of(source))
+                .source(source)
                 .binding(NONE.withUsing(Optional.of(name)))
                 .build();
     }
@@ -117,12 +151,11 @@ public class NamedCalls {
     NamedCase namedCase(final ResolveCtx ctx) {
         final var callRules = new CallRules(ctx, parameterNames);
         return new NamedCase(
-                ctx,
-                callRules,
-                new Offers(),
-                new TypeShapes(ctx),
-                sourcePaths,
-                specificity,
-                new Arguments(new ArgumentRefusals(callRules, parameterNames, suggestions)));
+                ctx, callRules, new Offers(), new TypeShapes(ctx), sourcePaths, specificity, arguments(callRules));
+    }
+
+    @VisibleForTesting
+    Arguments arguments(final CallRules callRules) {
+        return new Arguments(new ArgumentRefusals(callRules, parameterNames, suggestions));
     }
 }

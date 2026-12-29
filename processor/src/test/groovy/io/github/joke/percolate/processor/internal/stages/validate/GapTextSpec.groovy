@@ -3,7 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
+import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls
 import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
@@ -39,8 +41,9 @@ class GapTextSpec extends Specification {
 
     MapperContext context = Mock()
     UnreachedGoals unreached = Mock()
+    NamedCalls calls = Mock()
     @Subject
-    GapText words = new GapText(new UnreachedGoals(new PlanWalk()))
+    GapText words = new GapText(new UnreachedGoals(new PlanWalk()), calls)
 
     def mapping = method('map', type('T').type, param('a', type('A').type))
 
@@ -48,33 +51,89 @@ class GapTextSpec extends Specification {
         new GapChain.Link(goal, spot, Optional.empty())
     }
 
-    def 'a source is to be removed if a method with the name takes parameters of the mapper method: #cause'() {
-        CallableMethods methods = Mock()
+    def 'a source is to be removed if only a call by name can use the method: hasSource #sourced, onlyByName #only'() {
+        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), calls])
         def goal = node(source: type('A'), binding: binding(path: ['a'], bound: true).withUsing(Optional.of('conv')))
-        def subject = plan(mapping, node(), [inputs: inputs(input('a', type('A')), input('b', type('B')))])
-        def named = call(method('conv', type('R').type, first as javax.lang.model.element.VariableElement[]))
+        def subject = plan(mapping, node())
 
         when:
-        def advice = words.withoutSource(context, subject, goal)
+        def advice = spied.withoutSource(context, subject, goal)
 
         then:
-        1 * context.callableMethods >> methods
-        1 * methods.named('conv') >> Stream.of(named)
+        1 * spied.hasSource(goal.goal) >> sourced
+        (sourced ? 1 : 0) * spied.takesOnlyByName(context, subject, goal.goal, 'conv') >> only
+        (sourced && only ? 1 : 0) * spied.options(goal.goal) >> ' and more'
+        1 * spied._
         0 * _
 
         expect:
-        advice.present == proposed
+        advice == Optional.ofNullable(expected)
 
         where:
-        cause               | first                                             | proposed
-        'all names'         | [param('a', type('A').type), param('b', type('B').type)] | true
-        'another name'      | [param('a', type('A').type), param('x', type('B').type)] | false
-        'one parameter'     | [param('a', type('A').type)]                      | false
+        sourced | only  | expected
+        true    | true  | "Remove source and more from @Map, so that 'conv' gets the parameters of the mapper method by their names"
+        true    | false | null
+        false   | true  | null
     }
 
     def 'a goal without a named method has nothing to remove'() {
         expect:
         words.withoutSource(context, plan(mapping, node()), node(source: type('A'))).empty
+    }
+
+    def 'a binding has a source at the target or below it for a default: #cause'() {
+        expect:
+        words.hasSource(goal.goal) == expected
+
+        where:
+        cause         | goal                                                                  | expected
+        'a source'    | node(source: type('A'))                                               | true
+        'a default'   | node(binding: binding(members: [(Goal.ARGUMENT): binding(path: ['a'])])) | true
+        'neither'     | node()                                                                | false
+    }
+
+    def 'only a call by name can use a method that takes no source: source #source, name #name'() {
+        def goal = node(source: type('A'), target: type('T')).goal
+        def subject = plan(mapping, node())
+        ResolveCtx resolveCtx = Mock()
+
+        when:
+        def result = words.takesOnlyByName(context, subject, goal, 'conv')
+
+        then:
+        1 * context.resolveCtx >> resolveCtx
+        1 * calls.takesSource('conv', type('T'), subject.inputs, resolveCtx) >> source
+        (source ? 0 : 1) * calls.takesByName('conv', type('T'), subject.inputs, subject.method, resolveCtx) >> name
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        source | name  | expected
+        true   | true  | false
+        false  | true  | true
+        false  | false | false
+    }
+
+    def 'the options for the source are removed with it: #cause'() {
+        expect:
+        words.options(goal.goal) == expected
+
+        where:
+        cause       | goal                                                                                     | expected
+        'none'      | node(source: type('A'))                                                                  | ''
+        'an option' | node(binding: binding(options: [Stub(DirectiveInput)]).withUsing(Optional.of('conv'))) | ' and the options that need it'
+        'a default' | node(binding: binding(members: [(Goal.ARGUMENT): binding(path: ['a'])]))                 | ' and the options that need it'
+    }
+
+    def 'the target that a strategy names is the parameter at an argument'() {
+        def spot = Spot.root('map(A)').member('x')
+
+        expect:
+        words.targetOfArgument(spot) == ''
+        words.targetOfArgument(new Spot('map(A)', [], ['x'], ['x'], true, 'p')) ==
+                '. Here, "the target" means the parameter \'p\' of the method that using names'
     }
 
     def 'a missing conversion names the types and the place'() {
@@ -87,7 +146,7 @@ class GapTextSpec extends Specification {
     }
 
     def 'the text of a named method names the source, the target and each method of the name'() {
-        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), calls])
         def gap = link(node(source: type('A')))
         def subject = plan(mapping, node())
 
@@ -156,7 +215,7 @@ class GapTextSpec extends Specification {
         Name name = Mock()
         def source = type('A')
         def goal = node(source: source)
-        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), calls])
 
         when:
         def text = spied.unusable(context, goal)
@@ -232,7 +291,7 @@ class GapTextSpec extends Specification {
         def plain = node(source: type('A'))
         def bound = node(number: 1, binding: binding().withUsing(Optional.of('conv')))
         def position = new Spot('map', [], ['v'], ['v'], true)
-        GapText spied = Spy(constructorArgs: [unreached])
+        GapText spied = Spy(constructorArgs: [unreached, calls])
 
         when:
         def text = spied.named(context, link(plain, spot), gap)
@@ -260,7 +319,7 @@ class GapTextSpec extends Specification {
         CallableMethods callables = Mock()
         def first = resolved(method('conv', type('R').type, param('a', type('B').type)))
         def second = resolved(method('conv', type('S').type, param('a', type('A').type)))
-        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk())])
+        GapText spied = Spy(constructorArgs: [new UnreachedGoals(new PlanWalk()), calls])
 
         when:
         def text = spied.methods(context, 'conv')
