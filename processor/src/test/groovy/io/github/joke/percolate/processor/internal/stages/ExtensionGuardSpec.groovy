@@ -11,7 +11,7 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 
 /**
- * An exception of an extension becomes an error of the method that names the strategy.
+ * An exception of an extension becomes an error of the method that names the extension.
  */
 @Tag('unit')
 class ExtensionGuardSpec extends Specification {
@@ -137,4 +137,50 @@ class ExtensionGuardSpec extends Specification {
         expect:
         result == Optional.empty()
     }
+    def 'a frame of a superclass with a role names the extension that inherits it'() {
+        def heir = new Heir()
+
+        expect:
+        new ExtensionGuard([extension, heir]).blamed(thrownIn(frame)) == Optional.of(Heir.name)
+
+        where:
+        frame << [Base.name, Base.name + '$Helper']
+    }
+
+    def 'a frame of a shared superclass names each extension that inherits it'() {
+        expect:
+        new ExtensionGuard([new Heir(), new SecondHeir()]).blamed(thrownIn(Base.name)) ==
+                Optional.of("${Heir.name} or ${SecondHeir.name}" as String)
+    }
+
+    def 'a registered class is named before the classes that inherit it'() {
+        expect:
+        new ExtensionGuard([new Heir(), new Base()]).blamed(thrownIn(Base.name)) == Optional.of(Base.name)
+    }
+
+    def 'a nested extension is named, and not the extension that contains it'() {
+        expect:
+        new ExtensionGuard([new Base(), new Base.Nested()]).blamed(thrownIn(Base.Nested.name + frame)) ==
+                Optional.of(Base.Nested.name)
+
+        where:
+        frame << ['', '$1']
+    }
+
+    def 'a superclass without a role does not name its heirs'() {
+        expect:
+        new ExtensionGuard([new OfPlain()]).blamed(thrownIn(Plain.name)) == Optional.empty()
+    }
+
+    static class Base implements Extension {
+        static class Nested implements Extension {}
+    }
+
+    static class Heir extends Base {}
+
+    static class SecondHeir extends Base {}
+
+    static class Plain {}
+
+    static class OfPlain extends Plain implements Extension {}
 }

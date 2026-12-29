@@ -10,7 +10,7 @@ import spock.lang.Tag
  * {@code nullable} and the mapper has no mark.
  */
 @Tag('integration')
-class NonNullContentSpec extends Specification {
+class ContentNullnessSpec extends Specification {
 
     def 'the content of an unmarked Optional gets to a parameter that is not nullable'() {
         when:

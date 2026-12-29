@@ -41,7 +41,7 @@ class StartCheckSpec extends Specification {
         1 * extensions.failures >> ['a.Broken': failure]
         1 * guard.failure('a.Broken', failure) >> 'broken'
         1 * extensions.all >> [first, second]
-        2 * check.checked({ it instanceof Extension }) { it instanceof List } >> { extension, problems -> [scale].stream() }
+        2 * check.checked({ it instanceof Extension }, ['money.scale': '3', 'unknown': 'x']) { it instanceof List } >> { args -> [scale].stream() }
         1 * check.own() >> [].stream()
         1 * check.values({ it instanceof Stream }, ['money.scale': '3', 'unknown': 'x']) >> ['wrong', 'wrong'].stream()
         1 * messager.printMessage(Diagnostic.Kind.ERROR, 'broken')
@@ -75,13 +75,14 @@ class StartCheckSpec extends Specification {
         def problems = []
 
         when:
-        def options = check.checked(extension, problems).toList()
+        def options = check.checked(extension, ['a': 'b'], problems).toList()
 
         then:
         1 * check.role(extension) >> Optional.of('no role')
         1 * check.kinds(extension) >> Optional.of('two kinds')
         1 * check.container(extension, problems) >> { }
         1 * check.options(extension, problems) >> [scale]
+        1 * check.accepted(extension, [scale], ['a': 'b'], problems) >> { }
         1 * check._
         0 * _
 
@@ -204,6 +205,44 @@ class StartCheckSpec extends Specification {
 
         expect:
         options.empty
+        problems == ['broken']
+    }
+
+    def 'the values of the options of an extension are judged behind the guard'() {
+        Extension extension = Mock()
+        def problems = []
+
+        when:
+        check.accepted(extension, [scale], ['money.scale': '3'], problems)
+
+        then:
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
+        1 * check.values({ it instanceof Stream }, ['money.scale': '3']) >> ['wrong'].stream()
+        1 * check._
+        0 * _
+
+        expect:
+        problems == ['wrong']
+    }
+
+    def 'a failure of the test of a value names the extension'() {
+        Extension extension = Mock()
+        def failure = new IllegalStateException('broken')
+        def problems = []
+
+        when:
+        check.accepted(extension, [scale], [:], problems)
+
+        then:
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed ->
+            failed.accept(failure)
+            Optional.empty()
+        }
+        1 * guard.failure({ it.contains('Extension') }, failure) >> 'broken'
+        1 * check._
+        0 * _
+
+        expect:
         problems == ['broken']
     }
 

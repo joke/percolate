@@ -592,7 +592,7 @@ old services, so your extension is silently not used.
 // before: one service for each kind of extension
 @AutoService(ExpansionStrategy.class)   // or Container.class, DirectiveReader.class
 
-// now: one service for each role
+// now: one service for all roles
 @AutoService(Extension.class)
 ----
 

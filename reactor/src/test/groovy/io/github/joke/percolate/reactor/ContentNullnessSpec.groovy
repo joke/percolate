@@ -12,7 +12,7 @@ import static io.github.joke.percolate.test.ErrorText.summary
  * is {@code nullable} and the mapper has no mark. A conversion method without a mark can still return {@code null}.
  */
 @Tag('integration')
-class NonNullContentSpec extends Specification {
+class ContentNullnessSpec extends Specification {
 
     def 'a conversion with a @NonNull result feeds an unmarked #kind'() {
         when:

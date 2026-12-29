@@ -205,6 +205,13 @@ No built-in class gets two roles. Each of them describes one thing.
 - The page for authors has two new compiled examples, `DurationSeconds` for a conversion and `FetchAccessor` for an accessor. They are registered on the test classpath of `strategies-builtin` only.
 - The compile test for one class with two roles counts the reads of the table for each thread, because tests run in parallel.
 
+### Choices made during the verification
+
+- A stack trace names the class that declares a method. If the frame is in a superclass with a role, `ExtensionGuard` names each registered class that inherits from it, joined with `or`. A registered class wins over its heirs, and a nested class wins over the class that contains it.
+- The texts of a refusal and of a warning are code of an extension, which percolate calls after the search. `RealisationDiagnosticsStage` and `ReportWarningsStage` call them behind the guard.
+- `StartCheck` also guards the test of an option value, which is code of the extension that declares the option.
+- `ProcessorModule` provides the lists of `Sequence` and `Presence` too, so that each role has its list. The engine asks only for the list of `Container`.
+
 ## Risks / Trade-offs
 
 - [D5 does not work for a case that nobody sees now] → Task 1.1 tests it first, with a presence type, a nullable one, both, a primitive result, an `Optional` result and a recursive getter.

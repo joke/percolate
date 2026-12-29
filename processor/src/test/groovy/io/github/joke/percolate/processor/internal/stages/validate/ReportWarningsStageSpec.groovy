@@ -8,12 +8,15 @@ import io.github.joke.percolate.processor.model.MethodTree
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
+
+import java.util.function.Supplier
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.Graphs.land
@@ -31,9 +34,10 @@ class ReportWarningsStageSpec extends Specification {
     MapperContext context = Mock()
     SpotSubjects subjects = Mock()
     io.github.joke.percolate.spi.Subject position = Mock()
+    ExtensionGuard guard = Mock()
 
     @Subject
-    ReportWarningsStage stage = new ReportWarningsStage(new PlanWalk(), subjects)
+    ReportWarningsStage stage = new ReportWarningsStage(new PlanWalk(), subjects, guard)
 
     def mapping = method('map', null)
 
@@ -52,6 +56,7 @@ class ReportWarningsStageSpec extends Specification {
         1 * context.hasErrors() >> false
         1 * context.trees >> []
         1 * context.plans >> [plan(mapping, root)]
+        1 * guard.guard(context, { it.method.is(mapping) }) { it instanceof Supplier } >> { args -> Optional.of(args[2].get()) }
         1 * subjects.of(context, { it.root.is(root) }, Spot.root('map()')) >> position
         1 * context.report(Diagnostic.warning(position, 'the return value in map() is odd'))
         0 * _
@@ -70,6 +75,7 @@ class ReportWarningsStageSpec extends Specification {
         1 * context.hasErrors() >> false
         1 * context.trees >> []
         1 * context.plans >> [plan(mapping, root)]
+        1 * guard.guard(context, { it.method.is(mapping) }) { it instanceof Supplier } >> { args -> Optional.of(args[2].get()) }
         0 * _
     }
 

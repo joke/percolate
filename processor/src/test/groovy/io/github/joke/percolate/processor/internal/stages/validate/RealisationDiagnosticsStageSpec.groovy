@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.Spot
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -10,6 +11,7 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.element.TypeElement
+import java.util.function.Supplier
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.param
@@ -36,10 +38,11 @@ class RealisationDiagnosticsStageSpec extends Specification {
     FailureBuilder failures = Mock()
     FailureRenderer renderer = Mock()
     SpotSubjects subjects = Mock()
+    ExtensionGuard guard = Mock()
 
     @Subject
     RealisationDiagnosticsStage stage =
-            new RealisationDiagnosticsStage(unreached, chains, failures, renderer, subjects)
+            new RealisationDiagnosticsStage(unreached, chains, failures, renderer, subjects, guard)
 
     def mapping = method('map', type('T').type, param('a', type('A').type))
 
@@ -56,7 +59,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def reached = node(source: type('A'))
         reached.settle(land(reached, rule('leaf')))
         def open = plan(mapping, node(source: type('A')))
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects, guard])
 
         when:
         spied.run(context)
@@ -64,6 +67,8 @@ class RealisationDiagnosticsStageSpec extends Specification {
         then:
         1 * context.mapperError >> false
         1 * context.plans >> [plan(mapping, reached), open]
+        1 * guard.guard(context, { it.is(open.method) }) { it instanceof Supplier } >> { args -> Optional.of(args[2].get()) }
+        1 * spied.reported(context, open) >> { callRealMethod() }
         1 * spied.report(context, open) >> {}
         1 * spied._
         0 * _
@@ -118,7 +123,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def subject = plan(mapping, node(source: type('A')))
         def chain = new GapChain.Chain([], 0)
         def report = FailureReport.builder().headline('h').build()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects, guard])
 
         when:
         spied.explain(context, subject)
@@ -135,7 +140,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
     def 'a null result is reported instead of the reasons of the goals'() {
         def subject = plan(mapping, node())
         def report = FailureReport.builder().headline('h').build()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects, guard])
 
         when:
         spied.explain(context, subject)
@@ -155,7 +160,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def rest = node(number: 1, source: nullable('R'))
         def subject = plan(mapping, plain)
         def report = FailureReport.builder().headline('h').build()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects, guard])
 
         when:
         def found = spied.nullResult(context, subject, root)
@@ -178,7 +183,7 @@ class RealisationDiagnosticsStageSpec extends Specification {
         def subject = plan(mapping, goal)
         def spot = new Spot('map', [], ['v'], ['v'], false)
         io.github.joke.percolate.spi.Subject place = Mock()
-        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects])
+        RealisationDiagnosticsStage spied = Spy(constructorArgs: [unreached, chains, failures, renderer, subjects, guard])
 
         when:
         def report = spied.nullResult(context, subject, goal, spot)
