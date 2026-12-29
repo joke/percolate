@@ -5,6 +5,7 @@ import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Ignore;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
 import java.util.List;
@@ -23,7 +24,7 @@ import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMem
 // Reads a method's @Ignore/@IgnoreList declarations into one DirectiveSink call for each path. One annotation names one
 // side only, so that a reader of the code sees which side a line is about.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class IgnoreDirectiveReader implements DirectiveReader {
 

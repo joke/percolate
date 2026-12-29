@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -14,7 +14,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 // The fluent convention: a static no-arg builder() on the target, setters named exactly after the property,
 // and a no-arg build(). Covers Lombok @Builder, AutoValue, and most hand-written builders. Everything structural
 // lives in BuilderAssembly; this class is only the convention.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class FluentBuilder extends BuilderAssembly {
 

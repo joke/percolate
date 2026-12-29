@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Place;
@@ -46,7 +47,7 @@ import static java.util.stream.Stream.concat;
 //
 //   a refusal if a declared target that accepts no absence has a source that can be absent, and no default. Percolate
 //   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class NullnessCrossing implements ExpansionStrategy {
 

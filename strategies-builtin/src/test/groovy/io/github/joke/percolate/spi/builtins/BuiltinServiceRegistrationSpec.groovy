@@ -3,20 +3,22 @@ package io.github.joke.percolate.spi.builtins
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.NonNullContent
 import io.github.joke.percolate.spi.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 
 import java.util.stream.Collectors
+import java.util.stream.Stream
 
 @Tag('unit')
 class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'ServiceLoader discovers every builtin under the unified ExpansionStrategy type'() {
         expect:
-        final discovered = ServiceLoader.load(ExpansionStrategy).stream()
-                .map { it.get().class.name }
+        final discovered = extensions(ExpansionStrategy)
+                .map { it.class.name }
                 .collect(Collectors.toSet())
 
         // Conversions and assembly
@@ -68,8 +70,8 @@ class BuiltinServiceRegistrationSpec extends Specification {
     def 'ServiceLoader discovers one reader for each annotation'() {
         expect:
         // The test classpath has readers of its own, for the page about extensions and for the sink.
-        ServiceLoader.load(DirectiveReader).stream()
-                .map { it.get().class }
+        extensions(DirectiveReader)
+                .map { it.class }
                 .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
                 .map { it.simpleName }
                 .collect(Collectors.toSet()) ==
@@ -80,16 +82,16 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'ServiceLoader discovers each container as data for the strategies'() {
         expect:
-        ServiceLoader.load(Container).stream()
-                .map { it.get().class.simpleName }
+        extensions(Container)
+                .map { it.class.simpleName }
                 .collect(Collectors.toSet()) ==
                 ['ListContainer', 'SetContainer', 'ArrayContainer', 'StreamContainer', 'OptionalContainer'] as Set
     }
 
     def 'ServiceLoader discovers the built-in forms for texts'() {
         expect:
-        ServiceLoader.load(TextForm).stream()
-                .map { it.get().class }
+        extensions(TextForm)
+                .map { it.class }
                 .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
                 .map { it.simpleName }
                 .collect(Collectors.toSet()) ==
@@ -106,8 +108,8 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'the retired per-operation and per-SPI builtins are gone'() {
         expect:
-        final discovered = ServiceLoader.load(ExpansionStrategy).stream()
-                .map { it.get().class.name }
+        final discovered = extensions(ExpansionStrategy)
+                .map { it.class.name }
                 .collect(Collectors.toSet())
 
         !discovered.contains('io.github.joke.percolate.spi.builtins.IterableUnwrap')
@@ -125,5 +127,12 @@ class BuiltinServiceRegistrationSpec extends Specification {
         // Structural assertion verified by the test compiling: the class imports only from
         // io.github.joke.percolate.spi, spock.lang, and java.util.stream.
         true
+    }
+
+    private static <T> Stream<T> extensions(final Class<T> role) {
+        ServiceLoader.load(Extension).stream()
+                .map { it.get() }
+                .filter(role.&isInstance)
+                .map(role.&cast)
     }
 }

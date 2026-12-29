@@ -3,7 +3,7 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 
 // The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks. It reads a
 // collection or an array itself, and takes the elements of a Stream. A Flux cannot contain null.
-@AutoService({Container.class, NonNullContent.class})
+@AutoService({Extension.class, NonNullContent.class})
 @NoArgsConstructor
 public final class FluxContainer implements Sequence, NonNullContent {
 

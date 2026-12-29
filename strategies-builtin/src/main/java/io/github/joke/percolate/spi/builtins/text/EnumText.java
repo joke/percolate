@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // The text of an enum is the name of its constant. It uses name(), because an enum can override toString().
-@AutoService(TextForm.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class EnumText implements TextForm {
 

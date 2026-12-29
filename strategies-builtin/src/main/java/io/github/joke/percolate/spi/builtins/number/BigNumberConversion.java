@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -40,7 +41,7 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // wins. A smaller integer reaches long first, which is total. A float has its own step: through double, 0.1f would
 // become 0.10000000149011612. NaN and infinity have no BigDecimal, so the steps from a floating point number are
 // partial.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class BigNumberConversion implements ExpansionStrategy {
 

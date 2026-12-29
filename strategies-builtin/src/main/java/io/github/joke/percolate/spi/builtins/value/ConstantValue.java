@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -23,7 +24,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // literal of the text, and the strategy gives one rule without premises, which states that it used the option. If the
 // text is no literal, or the type has no form, it refuses with the position of the literal (design D1 of change
 // decouple-engine-from-strategy-semantics). Without a constant it gives nothing.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ConstantValue implements ExpansionStrategy {
 

@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -24,7 +25,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 // add-temporal-type-mapping). It reads the option zone of the goal (MappingZone) and states that the rule used it. A
 // zone
 // that is declared on a mapping whose selected rules do not use it is therefore reported as without effect.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class InstantLocalDateTimeBridge implements ExpansionStrategy {
 

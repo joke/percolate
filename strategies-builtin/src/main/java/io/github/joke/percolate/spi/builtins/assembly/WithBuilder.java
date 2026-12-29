@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -13,7 +13,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 // The with-style convention: a static no-arg builder() on the target, setters named withX, and a no-arg build().
 // Common in older fluent-immutable codebases.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class WithBuilder extends BuilderAssembly {
 

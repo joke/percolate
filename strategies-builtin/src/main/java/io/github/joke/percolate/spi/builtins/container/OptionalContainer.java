@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 
 // The presence type java.util.Optional.
-@AutoService({Container.class, NonNullContent.class})
+@AutoService({Extension.class, NonNullContent.class})
 @NoArgsConstructor
 public final class OptionalContainer implements Presence, NonNullContent {
 

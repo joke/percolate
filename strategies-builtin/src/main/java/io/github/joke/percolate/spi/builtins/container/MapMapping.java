@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -28,7 +29,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // that the target type selects. A map is not a container, because it has two contents.
 //
 // A target whose class cannot be created is refused, and a method of the author must give it.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MapMapping implements ExpansionStrategy {
 

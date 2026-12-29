@@ -6,6 +6,7 @@ import io.github.joke.percolate.Map;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Reversal;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
@@ -44,7 +45,7 @@ import static java.util.stream.Stream.concat;
 // It is a rejection and not a refusal of a rule: a refusal is heard only if a strategy answers a goal, and a wrong
 // declaration often leaves nothing to answer. The violation would then be hidden behind a general "no plan" line.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MapDirectiveReader implements DirectiveReader {
 

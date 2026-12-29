@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -13,7 +13,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
 // The sequence java.util.stream.Stream, on which the JDK sequences map their elements.
-@AutoService(Container.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class StreamContainer implements Sequence {
 

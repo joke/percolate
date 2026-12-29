@@ -35,6 +35,7 @@ import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
@@ -55,7 +56,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults;
 import static java.lang.Runtime.version;
-import static java.util.Comparator.comparing;
 import static java.util.ServiceLoader.load;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -249,58 +249,35 @@ public final class ProcessorModule {
                 .collect(toUnmodifiableList());
     }
 
-    // The single ExpansionStrategy list, loaded once and tried as one round each pass (no kind-ordering). Ordered
-    // by FQN, so that the graph and the generated file are repeatable; the order has no effect on the selected plan.
     @VisibleForTesting
-    @Singleton
     @Provides
-    static List<ExpansionStrategy> expansionStrategies() {
-        return stream(
-                        load(ExpansionStrategy.class, ProcessorModule.class.getClassLoader())
-                                .spliterator(),
-                        false)
-                .sorted(comparing(strategy -> strategy.getClass().getName()))
-                .collect(toUnmodifiableList());
+    static List<Extension> extensions(final Extensions extensions) {
+        return extensions.getAll();
     }
 
-    // The DirectiveReader list (design D7 of change decouple-engine-from-strategy-semantics), loaded once via
-    // ServiceLoader exactly as ExpansionStrategy is; ordered by FQN for deterministic discovery.
+    // One list for each role, with the same instances as the list of all extensions.
     @VisibleForTesting
-    @Singleton
     @Provides
-    static List<DirectiveReader> directiveReaders() {
-        return stream(
-                        load(DirectiveReader.class, ProcessorModule.class.getClassLoader())
-                                .spliterator(),
-                        false)
-                .sorted(comparing(reader -> reader.getClass().getName()))
-                .collect(toUnmodifiableList());
+    static List<ExpansionStrategy> expansionStrategies(final Extensions extensions) {
+        return extensions.of(ExpansionStrategy.class);
     }
 
-    // Each sequence and presence type, in the order of their names, so that the first match is always the same one.
     @VisibleForTesting
-    @Singleton
     @Provides
-    static List<Container> containers() {
-        return stream(
-                        load(Container.class, ProcessorModule.class.getClassLoader())
-                                .spliterator(),
-                        false)
-                .sorted(comparing(container -> container.getClass().getName()))
-                .collect(toUnmodifiableList());
+    static List<DirectiveReader> directiveReaders(final Extensions extensions) {
+        return extensions.of(DirectiveReader.class);
     }
 
-    // Each form for texts, in the order of their names, so that an error names them in the same order.
     @VisibleForTesting
-    @Singleton
     @Provides
-    static List<TextForm> textForms() {
-        return stream(
-                        load(TextForm.class, ProcessorModule.class.getClassLoader())
-                                .spliterator(),
-                        false)
-                .sorted(comparing(form -> form.getClass().getName()))
-                .collect(toUnmodifiableList());
+    static List<Container> containers(final Extensions extensions) {
+        return extensions.of(Container.class);
+    }
+
+    @VisibleForTesting
+    @Provides
+    static List<TextForm> textForms(final Extensions extensions) {
+        return extensions.of(TextForm.class);
     }
 
     // The declarations of types whose content is never null (design D3 of change element-nullness), loaded once. Their

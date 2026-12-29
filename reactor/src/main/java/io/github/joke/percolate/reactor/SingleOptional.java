@@ -3,6 +3,7 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -21,7 +22,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps a Mono into a Mono of an Optional, which also emits for an empty source. It is one step less than a map that
 // wraps each value, and that one would stay empty.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class SingleOptional implements ExpansionStrategy {
 

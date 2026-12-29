@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.Extension;
 import java.math.BigInteger;
 import org.jetbrains.annotations.VisibleForTesting;
 
-@AutoService(TextForm.class)
+@AutoService(Extension.class)
 public final class BigIntegerText extends ParsedText {
 
     public BigIntegerText() {

@@ -5,6 +5,7 @@ import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
 import lombok.NoArgsConstructor;
@@ -18,7 +19,7 @@ import static io.github.joke.percolate.spi.Visibility.INHERITED;
 // simple name without this reader saying anything at all — that default is the engine's own, not a fact this
 // reader publishes.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class AmbientDirectiveReader implements DirectiveReader {
 

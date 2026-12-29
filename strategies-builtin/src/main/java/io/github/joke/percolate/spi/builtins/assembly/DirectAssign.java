@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -24,7 +25,7 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.is
 // on (design D5 of change element-nullness). The one exception is a value that never changes, for a target of the same
 // type that is marked as unmodifiable (ContainerCopies).
 //
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class DirectAssign implements ExpansionStrategy {
 

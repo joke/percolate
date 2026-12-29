@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.container;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Presence;
@@ -18,7 +19,7 @@ import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Puts one value into a target container: the value is converted to the element of the target and then wrapped.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ValueWrapping implements ExpansionStrategy {
 

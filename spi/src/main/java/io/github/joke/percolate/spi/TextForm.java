@@ -9,10 +9,10 @@ import javax.lang.model.type.TypeMirror;
  * literal of a text that a declaration names, such as a {@code constant}, and optionally the two conversions at runtime.
  * The three answers must agree: a text that is a literal of a type is the same value at runtime.
  *
- * <p>Register an implementation with {@code @AutoService(TextForm.class)}. If more than one form matches a type, a
+ * <p>Register an implementation with {@code @AutoService(Extension.class)}. If more than one form matches a type, a
  * mapping that needs one is an error.
  */
-public interface TextForm {
+public interface TextForm extends Extension {
 
     /** Whether this form describes the text of {@code type}. */
     boolean matches(TypeMirror type, ResolveCtx ctx);

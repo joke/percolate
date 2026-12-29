@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.accessor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -23,7 +23,7 @@ import static javax.lang.model.type.TypeKind.BOOLEAN;
 // Reads one segment of a source path with a JavaBeans getter (getX(), or boolean isX()) of the parent type. The
 // base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the getter
 // and its code parent.getX(). The nullness of the value is that of the getter, read at its declaration.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class GetterPathResolver extends Accessor {
 

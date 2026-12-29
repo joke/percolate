@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
@@ -33,7 +34,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 //
 // A target that cannot contain null is refused if its elements can be null.
 //
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class SequenceMapping implements ExpansionStrategy {
 

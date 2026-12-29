@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.primitive;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -38,7 +39,7 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // A text is parsed into the target type itself. If percolate has no such parse, because the author has a method for the
 // pair or the type has two forms, a narrower type is not parsed and widened instead. Only a method of the author can
 // then give the narrower value of a text (change add-text-conversions).
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class WidenPrimitive implements ExpansionStrategy {
 

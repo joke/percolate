@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
@@ -15,7 +16,7 @@ import static io.github.joke.percolate.spi.Shape.SETTERS;
 import static javax.lang.model.element.ElementKind.CLASS;
 
 // The form of a JavaBean: a constructor without parameters, and then one setter for each property.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class SetterAssembly implements ExpansionStrategy {
 

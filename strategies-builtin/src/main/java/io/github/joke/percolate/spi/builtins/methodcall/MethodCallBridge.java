@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.MethodCandidate;
@@ -37,7 +38,7 @@ import static java.util.stream.IntStream.range;
 // belongs to the
 // built-in
 // annotations. The engine refuses a call whose result does not fit, and a call that would never end.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MethodCallBridge implements ExpansionStrategy {
 

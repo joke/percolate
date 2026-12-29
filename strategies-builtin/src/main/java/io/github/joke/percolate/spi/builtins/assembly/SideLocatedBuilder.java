@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.TypeName;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -23,7 +23,7 @@ import static io.github.joke.percolate.spi.builtins.Labels.simple;
 // The name is only where the search STARTS — the match is decided structurally, so a same-named type that is
 // private, has no accessible no-arg constructor, or carries no build() producing the target simply does not
 // match, and each property of a match still needs a supply.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class SideLocatedBuilder extends BuilderAssembly {
 

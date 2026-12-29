@@ -9,9 +9,9 @@ import javax.lang.model.type.TypeMirror;
  * author writes one class for each container type. The element of a container type is its first type argument, or the
  * component of an array. A raw type has no element, so percolate treats it as a plain value.
  *
- * <p>Register an implementation with {@code @AutoService(Container.class)}.
+ * <p>Register an implementation with {@code @AutoService(Extension.class)}.
  */
-public interface Container {
+public interface Container extends Extension {
 
     /** Whether {@code type} is this container. */
     boolean matches(TypeMirror type, ResolveCtx ctx);

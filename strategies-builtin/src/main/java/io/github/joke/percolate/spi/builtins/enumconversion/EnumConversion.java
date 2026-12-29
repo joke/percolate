@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.BodyRenderContext;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Premise;
@@ -54,7 +55,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 //
 // The weight is high: a conversion method of the author for the same types (through MethodCallBridge) is cheaper and
 // wins.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class EnumConversion implements ExpansionStrategy {
 

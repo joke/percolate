@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.accessor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -18,7 +18,7 @@ import static io.github.joke.percolate.spi.Weights.STEP_FIELD;
 // Reads one segment of a source path from a visible field (accessible, not static) of the parent type. The base class
 // Accessor finds the parent type and handles a parent that can be null; this strategy gives only the field and its code
 // parent.field. The nullness of the value is that of the field, read at its declaration.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class FieldPathResolver extends Accessor {
 
