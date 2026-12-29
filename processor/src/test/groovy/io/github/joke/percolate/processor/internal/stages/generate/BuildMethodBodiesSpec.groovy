@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
-import io.github.joke.percolate.processor.internal.stages.StrategyGuard
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ProcessorOptions
@@ -33,7 +33,7 @@ class BuildMethodBodiesSpec extends Specification {
     ResolveCtx resolveCtx = Mock()
     MemberPlan members = Mock()
     @Subject
-    BuildMethodBodies bodies = new BuildMethodBodies(options, SourceVersion.RELEASE_11, memberPlanFactory, planBuilder, new StrategyGuard([]))
+    BuildMethodBodies bodies = new BuildMethodBodies(options, SourceVersion.RELEASE_11, memberPlanFactory, planBuilder, new ExtensionGuard([]))
 
     def 'each plan becomes one method, and the members belong to all of them'() {
         def subject = plan(method('map', null), node())

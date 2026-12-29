@@ -83,7 +83,9 @@ class BuiltinServiceRegistrationSpec extends Specification {
     def 'ServiceLoader discovers each container as data for the strategies'() {
         expect:
         extensions(Container)
-                .map { it.class.simpleName }
+                .map { it.class }
+                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins.container') }
+                .map { it.simpleName }
                 .collect(Collectors.toSet()) ==
                 ['ListContainer', 'SetContainer', 'ArrayContainer', 'StreamContainer', 'OptionalContainer'] as Set
     }
@@ -92,7 +94,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
         expect:
         extensions(TextForm)
                 .map { it.class }
-                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
+                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins.text.') }
                 .map { it.simpleName }
                 .collect(Collectors.toSet()) ==
                 ['StringText', 'PrimitiveText', 'BigIntegerText', 'BigDecimalText', 'EnumText', 'UuidText', 'UriText',

@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.model.Signatures;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
@@ -19,15 +19,16 @@ import static io.github.joke.percolate.processor.Diagnostic.error;
 import static java.util.Arrays.stream;
 import static java.util.Objects.requireNonNull;
 
-// Turns what a strategy threw into an error of the method that names the strategy. The stack trace says which
-// strategy it was, also if the strategy threw in code that it gave to the engine. What has no frame of a strategy is
-// not from a strategy and goes on unchanged.
+// Turns what an extension threw into an error of the method that names the extension. The stack trace says which
+// extension it was, also if it threw in code that it gave to the engine. The frame that is nearest to the exception
+// decides, so a container is named before the strategy that calls it. What has no frame of an extension is not from an
+// extension and goes on unchanged.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
-public class StrategyGuard {
+public class ExtensionGuard {
 
-    private final List<ExpansionStrategy> strategies;
+    private final List<Extension> extensions;
 
-    // What work gives, or empty if a strategy threw. The task runs on this thread and keeps exactly what the work
+    // What work gives, or empty if an extension threw. The task runs on this thread and keeps exactly what the work
     // threw.
     @SneakyThrows(InterruptedException.class) // the task has run, so get does not wait
     public <T> Optional<T> guard(final MapperContext ctx, final ResolvedMethod method, final Supplier<T> work) {
@@ -41,16 +42,17 @@ public class StrategyGuard {
         }
     }
 
-    // A virtual machine that cannot go on, and what no strategy threw, go on. A recursion without an end is a defect of
+    // A virtual machine that cannot go on, and what no extension threw, go on. A recursion without an end is a defect
+    // of
     // the code that recurses, so it is reported.
     @VisibleForTesting
     void report(final MapperContext ctx, final ResolvedMethod method, final Throwable thrown) {
-        final var strategy = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
+        final var extension = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
         ctx.report(
                 method.getMethod(),
                 error(
                                 Subjects.of(method.getMethod(), null, null),
-                                Signatures.of(method) + ": the strategy " + strategy + " failed: " + thrown)
+                                Signatures.of(method) + ": the extension " + extension + " failed: " + thrown)
                         .asPermanent());
     }
 
@@ -65,13 +67,13 @@ public class StrategyGuard {
         throw thrown;
     }
 
-    // The class of the strategy that is nearest to the place of the exception.
+    // The class of the extension that is nearest to the place of the exception.
     @VisibleForTesting
     Optional<String> blamed(final Throwable failure) {
         return stream(failure.getStackTrace())
                 .map(StackTraceElement::getClassName)
-                .flatMap(frame -> strategies.stream()
-                        .map(strategy -> strategy.getClass().getName())
+                .flatMap(frame -> extensions.stream()
+                        .map(extension -> extension.getClass().getName())
                         .filter(name -> frame.equals(name) || frame.startsWith(name + "$")))
                 .findFirst();
     }
