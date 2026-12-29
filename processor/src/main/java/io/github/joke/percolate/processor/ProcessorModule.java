@@ -36,7 +36,8 @@ import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.NonNullContent;
+import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -56,11 +57,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults;
 import static java.lang.Runtime.version;
-import static java.util.ServiceLoader.load;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
-import static java.util.stream.StreamSupport.stream;
 
 // Dagger requires every @Provides method on a @Module to be static, so the whole class is framework-mandated
 // statics. Suppressed here rather than five times over, which would itself trip AvoidDuplicateLiterals.
@@ -178,14 +177,23 @@ public final class ProcessorModule {
     @Singleton
     NullabilityResolver nullabilityResolver(
             final NullabilityAnnotations annotations,
-            final List<NonNullContent> nonNullContents,
+            final List<Container> containers,
             final ProcessorOptions processorOptions) {
         return new JspecifyNullabilityResolver(
                 annotations,
-                nonNullContents.stream()
-                        .flatMap(content -> content.typeNames().stream())
-                        .collect(toUnmodifiableSet()),
+                nonNullContent(containers),
                 processorOptions.getNullness().getNullnessDefault());
+    }
+
+    // The types whose content is never null (design D4 of change split-extension-roles): each presence type, and each
+    // sequence that cannot contain null.
+    @VisibleForTesting
+    Set<String> nonNullContent(final List<Container> containers) {
+        return containers.stream()
+                .filter(container -> container instanceof Presence
+                        || (container instanceof Sequence && !((Sequence) container).acceptsNullElements()))
+                .map(Container::typeName)
+                .collect(toUnmodifiableSet());
     }
 
     @VisibleForTesting
@@ -278,18 +286,5 @@ public final class ProcessorModule {
     @Provides
     static List<TextForm> textForms(final Extensions extensions) {
         return extensions.of(TextForm.class);
-    }
-
-    // The declarations of types whose content is never null (design D3 of change element-nullness), loaded once. Their
-    // names go into one set, so their order has no effect.
-    @VisibleForTesting
-    @Singleton
-    @Provides
-    static List<NonNullContent> nonNullContents() {
-        return stream(
-                        load(NonNullContent.class, ProcessorModule.class.getClassLoader())
-                                .spliterator(),
-                        false)
-                .collect(toUnmodifiableList());
     }
 }

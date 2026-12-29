@@ -21,9 +21,8 @@ class MonoContainerSpec extends Specification {
     @Subject
     MonoContainer mono = new MonoContainer()
 
-    def 'a Mono never emits null, and its functions take none'() {
+    def 'its functions take no value that is null'() {
         expect:
-        mono.typeNames() == [MONO] as Set
         mono.contentNullness() == Nullability.NON_NULL
     }
 

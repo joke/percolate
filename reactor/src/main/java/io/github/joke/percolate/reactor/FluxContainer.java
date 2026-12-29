@@ -4,19 +4,17 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import java.util.Set;
 import lombok.NoArgsConstructor;
 
 // The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks. It reads a
 // collection or an array itself, and takes the elements of a Stream. A Flux cannot contain null.
-@AutoService({Extension.class, NonNullContent.class})
+@AutoService(Extension.class)
 @NoArgsConstructor
-public final class FluxContainer implements Sequence, NonNullContent {
+public final class FluxContainer implements Sequence {
 
     static final String FLUX = "reactor.core.publisher.Flux";
 
@@ -25,12 +23,6 @@ public final class FluxContainer implements Sequence, NonNullContent {
     static final String STREAM = "java.util.stream.Stream";
 
     // tag::content[]
-    // A Flux never contains null, so an element type that declares no nullness is NON_NULL.
-    @Override
-    public Set<String> typeNames() {
-        return Set.of(FLUX);
-    }
-
     @Override
     public String typeName() {
         return FLUX;

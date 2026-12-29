@@ -80,7 +80,7 @@ class StartCheck {
     Stream<CompilerOption> checked(final Extension extension, final List<String> problems) {
         role(extension).ifPresent(problems::add);
         kinds(extension).ifPresent(problems::add);
-        typeName(extension, problems);
+        container(extension, problems);
         return options(extension, problems).stream();
     }
 
@@ -100,14 +100,21 @@ class StartCheck {
                 : Optional.empty();
     }
 
-    // The engine asks a container for its type name during the search, so a failure is reported before.
+    // The engine asks a container for its type name and for null elements before and during the search, so a failure
+    // is reported here.
     @VisibleForTesting
-    void typeName(final Extension extension, final List<String> problems) {
+    void container(final Extension extension, final List<String> problems) {
         if (extension instanceof Container) {
             guard.attempt(
-                    ((Container) extension)::typeName,
+                    () -> statements((Container) extension),
                     thrown -> problems.add(guard.failure(extension.getClass().getName(), thrown)));
         }
+    }
+
+    @VisibleForTesting
+    String statements(final Container container) {
+        final var takesNull = container instanceof Sequence && ((Sequence) container).acceptsNullElements();
+        return container.typeName() + takesNull;
     }
 
     @VisibleForTesting

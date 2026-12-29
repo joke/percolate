@@ -127,6 +127,7 @@ class PercolateProcessorSpec extends Specification {
         RoundEnvironment round = Mock()
         def calls = []
         setField(PercolateProcessor, 'component', component)
+        setField(PercolateProcessor, 'usable', true)
 
         when:
         processor.postRound(round)
@@ -150,6 +151,7 @@ class PercolateProcessorSpec extends Specification {
         TypeElement type = Mock()
         PackageElement pkg = Mock()
         setField(PercolateProcessor, 'component', component)
+        setField(PercolateProcessor, 'usable', true)
 
         when:
         processor.postRound(round)
@@ -161,6 +163,17 @@ class PercolateProcessorSpec extends Specification {
         _ * type.kind >> ElementKind.CLASS
         _ * pkg.kind >> ElementKind.PACKAGE
         1 * step.endRound([type] as Set)
+        0 * _
+    }
+
+    def 'postRound after a start check with an error does nothing'() {
+        RoundEnvironment round = Mock()
+        setField(PercolateProcessor, 'component', Mock(ProcessorComponent))
+
+        when:
+        processor.postRound(round)
+
+        then:
         0 * _
     }
 

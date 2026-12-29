@@ -4,7 +4,6 @@ import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.NonNullContent
 import io.github.joke.percolate.spi.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
@@ -100,13 +99,6 @@ class BuiltinServiceRegistrationSpec extends Specification {
                 .collect(Collectors.toSet()) ==
                 ['StringText', 'PrimitiveText', 'BigIntegerText', 'BigDecimalText', 'EnumText', 'UuidText', 'UriText',
                  'LocaleText'] as Set
-    }
-
-    def 'ServiceLoader discovers the declaration that the content of an Optional is never null'() {
-        expect:
-        ServiceLoader.load(NonNullContent).stream()
-                .flatMap { it.get().typeNames().stream() }
-                .collect(Collectors.toList()) == ['java.util.Optional']
     }
 
     def 'the retired per-operation and per-SPI builtins are gone'() {

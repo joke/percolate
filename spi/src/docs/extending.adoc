@@ -303,9 +303,9 @@ A strategy gets a `TypeUse` in one of three ways:
 `Nullability` has only the constants `NON_NULL` and `NULLABLE`. A strategy never sees an unspecified nullness, and it
 never reads an annotation.
 
-If the content of a type can never be `null`, declare this with the service `NonNullContent`. The option
-`percolate.nullness.default` and the null marks then have no effect on its type arguments. Percolate declares
-`Optional`, `Mono` and `Flux` in this way. One class can be the container and the declaration.
+The content of a presence type is never `null`, and that of a sequence is not if `acceptsNullElements` is `false`.
+The option `percolate.nullness.default` and the null marks then have no effect on its type arguments. This applies to
+`Optional`, `Mono` and `Flux`.
 
 `Presence.withDefault` gives a presence with `value` as its content if it is absent. The default implementation
 reads the content and wraps it again. Override it if your type can do this without reading the value, as `Mono` does

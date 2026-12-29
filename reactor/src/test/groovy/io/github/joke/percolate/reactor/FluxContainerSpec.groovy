@@ -23,9 +23,8 @@ class FluxContainerSpec extends Specification {
     @Subject
     FluxContainer flux = new FluxContainer()
 
-    def 'a Flux never contains null'() {
+    def 'a Flux never contains null, and elements are mapped on a Flux'() {
         expect:
-        flux.typeNames() == [FLUX] as Set
         !flux.acceptsNullElements()
         flux.intermediate() == FLUX
     }

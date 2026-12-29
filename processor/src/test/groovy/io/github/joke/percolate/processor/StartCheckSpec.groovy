@@ -79,7 +79,7 @@ class StartCheckSpec extends Specification {
         then:
         1 * check.role(extension) >> Optional.of('no role')
         1 * check.kinds(extension) >> Optional.of('two kinds')
-        1 * check.typeName(extension, problems) >> { }
+        1 * check.container(extension, problems) >> { }
         1 * check.options(extension, problems) >> [scale]
         1 * check.checked(extension, problems)
         0 * _
@@ -107,26 +107,26 @@ class StartCheckSpec extends Specification {
         check.kinds(Stub(Presence)) == Optional.empty()
     }
 
-    def 'the type name of a container is read behind the guard'() {
+    def 'what a container states is read behind the guard'() {
         Sequence sequence = Mock()
 
         when:
-        check.typeName(sequence, [])
+        check.container(sequence, [])
 
         then:
         1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
-        1 * sequence.typeName() >> 'a.Bag'
-        1 * check.typeName(sequence, [])
+        1 * check.statements(sequence) >> 'a.Bag'
+        1 * check.container(sequence, [])
         0 * _
     }
 
-    def 'a failure of the type name names the container'() {
+    def 'a failure of what a container states names it'() {
         Sequence sequence = Mock()
         def failure = new IllegalStateException('broken')
         def problems = []
 
         when:
-        check.typeName(sequence, problems)
+        check.container(sequence, problems)
 
         then:
         1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed ->
@@ -134,22 +134,38 @@ class StartCheckSpec extends Specification {
             Optional.empty()
         }
         1 * guard.failure({ it.contains('Sequence') }, failure) >> 'broken'
-        1 * check.typeName(sequence, problems)
+        1 * check.container(sequence, problems)
         0 * _
 
         expect:
         problems == ['broken']
     }
 
-    def 'an extension that is no container has no type name'() {
+    def 'an extension that is no container states nothing'() {
         Extension extension = Mock()
 
         when:
-        check.typeName(extension, [])
+        check.container(extension, [])
 
         then:
-        1 * check.typeName(extension, [])
+        1 * check.container(extension, [])
         0 * _
+    }
+
+    def 'a sequence states its type name and if it takes null elements'() {
+        Sequence sequence = Mock()
+
+        when:
+        def result = check.statements(sequence)
+
+        then:
+        1 * sequence.acceptsNullElements() >> true
+        1 * sequence.typeName() >> 'a.Bag'
+        1 * check.statements(sequence)
+        0 * _
+
+        expect:
+        result == 'a.Bagtrue'
     }
 
     def 'the options of an extension are read behind the guard'() {

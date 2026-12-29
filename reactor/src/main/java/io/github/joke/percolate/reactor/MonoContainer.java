@@ -4,31 +4,23 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
 import java.util.Optional;
-import java.util.Set;
 import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // The presence type reactor.core.publisher.Mono. Its value cannot be read without blocking, which only the module
 // reactor-blocking does.
-@AutoService({Extension.class, NonNullContent.class})
+@AutoService(Extension.class)
 @NoArgsConstructor
-public final class MonoContainer implements Presence, NonNullContent {
+public final class MonoContainer implements Presence {
 
     static final String MONO = "reactor.core.publisher.Mono";
 
     // By name, so that the processor path needs no reactor-core.
     private static final ClassName TYPE = ClassName.get("reactor.core.publisher", "Mono");
-
-    // A Mono never emits null.
-    @Override
-    public Set<String> typeNames() {
-        return Set.of(MONO);
-    }
 
     @Override
     public String typeName() {
