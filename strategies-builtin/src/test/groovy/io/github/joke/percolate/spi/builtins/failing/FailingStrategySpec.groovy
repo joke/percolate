@@ -44,6 +44,37 @@ class FailingStrategySpec extends Specification {
         'its code'     | 'Fizz' | 'broken code x'
     }
 
+    def 'a strategy whose #text throws, which is asked for after the search, is named'() {
+        when:
+        def compilation = PercolateCompiler.compile(
+                JavaFileObjects.forSourceString("examples.failing.$type", """
+                        package examples.failing;
+                        public final class $type {}
+                        """),
+                JavaFileObjects.forSourceString('examples.failing.M', """
+                        package examples.failing;
+                        import io.github.joke.percolate.Mapper;
+                        @Mapper
+                        public interface M {
+                            $type map(String value);
+                        }
+                        """))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [
+                'map(java.lang.String): the extension io.github.joke.percolate.spi.builtins.failing.LateFailureFixtureStrategy ' +
+                        "failed: java.lang.IllegalStateException: broken $text" as String,
+        ]
+
+        where:
+        text      | type
+        'reason'  | 'Buzz'
+        'warning' | 'Hiss'
+    }
+
     def 'a #role that throws is named, and not the strategy that called it'() {
         when:
         def compilation = PercolateCompiler.compile(
@@ -74,6 +105,32 @@ class FailingStrategySpec extends Specification {
         'sequence'      | 'Bag'   | 'Bag<T>'    | 'Bag<String> map(java.util.List<String> value);'               | 'map(java.util.List<java.lang.String>)'        | 'FailingFixtureSequence' | 'broken sequence'
         'presence type' | 'Maybe' | 'Maybe<T>'  | 'Maybe<String> map(String value);'                             | 'map(java.lang.String)'                        | 'FailingFixturePresence' | 'broken presence'
         'text form'     | 'Label' | 'Label'     | 'Label map(String value);'                                     | 'map(java.lang.String)'                        | 'FailingFixtureTextForm' | 'broken form'
+    }
+
+    def 'a null pointer in a conversion names the conversion and the method'() {
+        when:
+        def compilation = PercolateCompiler.compile(
+                JavaFileObjects.forSourceString('examples.failing.Nil', """
+                        package examples.failing;
+                        public final class Nil {}
+                        """),
+                JavaFileObjects.forSourceString('examples.failing.M', """
+                        package examples.failing;
+                        import io.github.joke.percolate.Mapper;
+                        @Mapper
+                        public interface M {
+                            Nil map(String value);
+                        }
+                        """))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().collect { summary(it.getMessage(Locale.ROOT)) } == [
+                'map(java.lang.String): the extension io.github.joke.percolate.spi.builtins.failing.FailingFixtureConversion ' +
+                        'failed: java.lang.NullPointerException: broken conversion',
+        ]
     }
 
     def 'a reader that throws #place is named, and the next mapper is generated'() {

@@ -4,8 +4,13 @@ import com.google.testing.compile.Compilation
 import com.google.testing.compile.JavaFileObjects
 import io.github.joke.percolate.processor.Extensions
 import io.github.joke.percolate.processor.ProcessorModule
+import io.github.joke.percolate.spi.Accessor
+import io.github.joke.percolate.spi.Construction
+import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.Conversion
+import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.RuleStrategy
+import io.github.joke.percolate.spi.TextForm
 import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
@@ -24,20 +29,26 @@ class StrategyOrderSpec extends Specification {
 
     // compiles all documentation mappers two times, which takes about a minute beside the other compile tests
     @Timeout(value = 5, unit = MINUTES)
-    def 'the reversed lists of conversions and strategies generate the same code'() {
+    def 'the reversed lists of each role generate the same code'() {
         SpyStatic(ProcessorModule)
         def sources = documentationMappers()
         def extensions = new Extensions()
-        def conversions = extensions.of(Conversion)
-        def strategies = extensions.of(RuleStrategy)
+        def reversing = false
+        def ordered = { Class role -> reversing ? extensions.of(role).reverse() : extensions.of(role) }
 
         when:
         def normal = PercolateCompiler.compileAll(sources)
+        reversing = true
         def reversed = PercolateCompiler.compileAll(sources)
 
         then:
-        2 * ProcessorModule.conversions { it instanceof Extensions } >>> [conversions, conversions.reverse()]
-        2 * ProcessorModule.ruleStrategies { it instanceof Extensions } >>> [strategies, strategies.reverse()]
+        (2.._) * ProcessorModule.conversions { it instanceof Extensions } >> { ordered(Conversion) }
+        (2.._) * ProcessorModule.ruleStrategies { it instanceof Extensions } >> { ordered(RuleStrategy) }
+        (2.._) * ProcessorModule.constructions { it instanceof Extensions } >> { ordered(Construction) }
+        (2.._) * ProcessorModule.accessors { it instanceof Extensions } >> { ordered(Accessor) }
+        (2.._) * ProcessorModule.containers { it instanceof Extensions } >> { ordered(Container) }
+        (2.._) * ProcessorModule.textForms { it instanceof Extensions } >> { ordered(TextForm) }
+        (2.._) * ProcessorModule.directiveReaders { it instanceof Extensions } >> { ordered(DirectiveReader) }
         _ * ProcessorModule._
         0 * _
 

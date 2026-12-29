@@ -293,6 +293,8 @@ class ProcessorModuleSpec extends Specification {
         Construction      | { Extensions e -> ProcessorModule.constructions(e) }
         DirectiveReader   | { Extensions e -> ProcessorModule.directiveReaders(e) }
         Container         | { Extensions e -> ProcessorModule.containers(e) }
+        Sequence          | { Extensions e -> ProcessorModule.sequences(e) }
+        Presence          | { Extensions e -> ProcessorModule.presences(e) }
         TextForm          | { Extensions e -> ProcessorModule.textForms(e) }
     }
 

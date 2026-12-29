@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -19,10 +20,15 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.Arrays.stream;
+import static java.util.Comparator.comparingInt;
 import static java.util.Objects.requireNonNull;
+import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Stream.concat;
 
 // Turns what an extension threw into an error of the method that names the extension. The stack trace says which
-// extension it was, also if it threw in code that it gave to the engine. The frame that is nearest to the exception
+// extension it was, also if it threw in code that it gave to the engine or inherits from a superclass. The frame that
+// is nearest to the exception
 // decides, so a container is named before the strategy that calls it. What has no frame of an extension is not from an
 // extension and goes on unchanged.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -98,9 +104,45 @@ public class ExtensionGuard {
     Optional<String> blamed(final Throwable failure) {
         return stream(failure.getStackTrace())
                 .map(StackTraceElement::getClassName)
-                .flatMap(frame -> extensions.stream()
-                        .map(extension -> extension.getClass().getName())
-                        .filter(name -> frame.equals(name) || frame.startsWith(name + "$")))
+                .flatMap(frame -> owner(frame).stream())
                 .findFirst();
+    }
+
+    // The extension whose code is in the class of frame: the registered class itself, else each one that inherits the
+    // code from it. A stack trace does not say which of several heirs was asked, so all are named.
+    @VisibleForTesting
+    Optional<String> owner(final String frame) {
+        return registered(frame).or(() -> heirs(frame));
+    }
+
+    // The longest name wins, so a nested extension is named and not the one that contains it.
+    @VisibleForTesting
+    Optional<String> registered(final String frame) {
+        return extensions.stream()
+                .map(extension -> extension.getClass().getName())
+                .filter(name -> isCodeOf(frame, name))
+                .max(comparingInt(String::length));
+    }
+
+    @VisibleForTesting
+    Optional<String> heirs(final String frame) {
+        final var names = extensions.stream()
+                .filter(extension -> inherited(extension.getClass()).anyMatch(name -> isCodeOf(frame, name)))
+                .map(extension -> extension.getClass().getName())
+                .collect(joining(" or "));
+        return Optional.of(names).filter(not(String::isEmpty));
+    }
+
+    // The names of the superclasses of type that have a role.
+    @VisibleForTesting
+    Stream<String> inherited(final Class<?> type) {
+        return Optional.ofNullable(type.getSuperclass()).filter(Extension.class::isAssignableFrom).stream()
+                .flatMap(parent -> concat(Stream.of(parent.getName()), inherited(parent)));
+    }
+
+    // Also the code of a class that is nested in the class.
+    @VisibleForTesting
+    boolean isCodeOf(final String frame, final String name) {
+        return frame.equals(name) || frame.startsWith(name + "$");
     }
 }

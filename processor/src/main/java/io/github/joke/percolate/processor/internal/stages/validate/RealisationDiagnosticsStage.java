@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
@@ -29,6 +30,7 @@ public final class RealisationDiagnosticsStage implements Stage {
     private final FailureBuilder failures;
     private final FailureRenderer renderer;
     private final SpotSubjects subjects;
+    private final ExtensionGuard extensionGuard;
 
     // A method with a wrong declaration is not searched, and it has no effect on the other ones. An error of the mapper
     // itself can be the reason why a method has no plan, so it stands alone.
@@ -37,7 +39,17 @@ public final class RealisationDiagnosticsStage implements Stage {
         if (ctx.isMapperError()) {
             return;
         }
-        ctx.getPlans().stream().filter(plan -> !plan.getRoot().isReached()).forEach(plan -> report(ctx, plan));
+        ctx.getPlans().stream()
+                .filter(plan -> !plan.getRoot().isReached())
+                // The reason of a refusal is code of the extension that refuses.
+                .forEach(plan -> extensionGuard.guard(ctx, plan.getMethod(), () -> reported(ctx, plan)));
+    }
+
+    // The guard takes work that gives a value.
+    @VisibleForTesting
+    MethodPlan reported(final MapperContext ctx, final MethodPlan plan) {
+        report(ctx, plan);
+        return plan;
     }
 
     @VisibleForTesting

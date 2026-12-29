@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanWalk;
 import io.github.joke.percolate.processor.internal.graph.Spot;
+import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
@@ -22,6 +23,7 @@ public final class ReportWarningsStage implements Stage {
 
     private final PlanWalk walk;
     private final SpotSubjects subjects;
+    private final ExtensionGuard extensionGuard;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -29,7 +31,17 @@ public final class ReportWarningsStage implements Stage {
             return;
         }
         ctx.getTrees().forEach(tree -> tree.getWarnings().forEach(ctx::report));
-        ctx.getPlans().stream().filter(plan -> plan.getRoot().isReached()).forEach(plan -> report(ctx, plan));
+        ctx.getPlans().stream()
+                .filter(plan -> plan.getRoot().isReached())
+                // The text of a warning is code of the extension that gives the rule.
+                .forEach(plan -> extensionGuard.guard(ctx, plan.getMethod(), () -> reported(ctx, plan)));
+    }
+
+    // The guard takes work that gives a value.
+    @VisibleForTesting
+    MethodPlan reported(final MapperContext ctx, final MethodPlan plan) {
+        report(ctx, plan);
+        return plan;
     }
 
     // Equal texts name the same place, so each is reported one time.

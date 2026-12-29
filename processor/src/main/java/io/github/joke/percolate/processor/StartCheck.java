@@ -79,21 +79,38 @@ class StartCheck {
         final var problems = new ArrayList<String>();
         extensions.getFailures().forEach((name, thrown) -> problems.add(guard.failure(name, thrown)));
         final var declared = extensions.getAll().stream()
-                .flatMap(extension -> checked(extension, problems))
+                .flatMap(extension -> checked(extension, options, problems))
                 .collect(toUnmodifiableList());
         declared.forEach(option -> declaredNames.add(option.getName()));
-        values(concat(own(), declared.stream()), options).forEach(problems::add);
+        values(own(), options).forEach(problems::add);
         problems.stream().distinct().forEach(problem -> messager.printMessage(ERROR, problem));
         return problems.isEmpty();
     }
 
     // Adds what is wrong with extension to problems, and gives its options.
     @VisibleForTesting
-    Stream<CompilerOption> checked(final Extension extension, final List<String> problems) {
+    Stream<CompilerOption> checked(
+            final Extension extension, final Map<String, String> options, final List<String> problems) {
         role(extension).ifPresent(problems::add);
         kinds(extension).ifPresent(problems::add);
         container(extension, problems);
-        return options(extension, problems).stream();
+        final var declared = options(extension, problems);
+        accepted(extension, declared, options, problems);
+        return declared.stream();
+    }
+
+    // The option of an extension decides with code of the extension which values it takes.
+    @VisibleForTesting
+    void accepted(
+            final Extension extension,
+            final List<CompilerOption> declared,
+            final Map<String, String> options,
+            final List<String> problems) {
+        guard.attempt(
+                        () -> values(declared.stream(), options).collect(toUnmodifiableList()),
+                        thrown ->
+                                problems.add(guard.failure(extension.getClass().getName(), thrown)))
+                .ifPresent(problems::addAll);
     }
 
     @VisibleForTesting
