@@ -228,4 +228,30 @@ class PlanBuilderSpec extends Specification {
         thrown(NullPointerException)
         0 * _
     }
+
+    def 'a premise for a parameter reads the parameter with its name'() {
+        def root = node(inputs: inputs(input('settings', type('Settings'))))
+        def premise = Premise.input('settings', type('Settings'))
+        def value = new Expr(type('Settings'), 'settings', Optional.empty())
+
+        expect:
+        builder.given(root, premise, scope(null, '', [settings: value])).is(value)
+    }
+
+    def 'the goal of an argument by name is built from its parameter'() {
+        def needed = node(number: 1)
+        settle(needed, [Premise.source(type('int'))] as Premise[])
+        def root = node(inputs: inputs(input('id', type('int'))))
+        def premise = Premise.input('id', type('String'))
+        def value = new Expr(type('int'), 'id', Optional.empty())
+
+        when:
+        def argument = builder.operand(root, new Operand(premise, Optional.of(needed)), scope(null, '', [id: value]))
+
+        then:
+        0 * _
+
+        expect:
+        argument.step.get().operands == [value]
+    }
 }

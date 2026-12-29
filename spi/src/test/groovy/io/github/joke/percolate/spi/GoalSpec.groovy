@@ -41,5 +41,6 @@ class GoalSpec extends Specification {
         expect:
         goal.using().empty
         goal.branches() == []
+        !goal.hasNamedArguments()
     }
 }

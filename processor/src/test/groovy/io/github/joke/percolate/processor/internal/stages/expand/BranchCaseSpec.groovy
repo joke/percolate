@@ -160,7 +160,13 @@ class BranchCaseSpec extends Specification {
         binding(ignored: ['a'])                                  | 'the declared parts of the target'
     }
 
+    def 'a named method without a source is no constant'() {
+        expect:
+        !branches.isValue(binding(bound: true).withUsing(Optional.of('f')))
+    }
+
     private static Structure.Offer offer(final Rule.Kind kind, final Premise... premises) {
         new Structure.Offer(ExpansionStrategy, Rule.of(kind, kind.name(), 1, CODE, premises))
     }
+
 }

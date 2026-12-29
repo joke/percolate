@@ -19,10 +19,9 @@ import org.jspecify.annotations.Nullable;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
-import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
+import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
-import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -103,13 +102,22 @@ public class PlanBuilder {
         if (needed.isEmpty()) {
             return given(goal, operand.getPremise(), scope);
         }
-        final var premise = operand.getPremise();
-        if (premise.getKind() == TEXT) {
-            return build(needed.get(), scope.withSource(literal(premise)));
+        return build(needed.get(), within(goal, operand.getPremise(), scope));
+    }
+
+    // The scope in which the goal of a premise is built.
+    @VisibleForTesting
+    Scope within(final GoalNode goal, final Premise premise, final Scope scope) {
+        switch (premise.getKind()) {
+            case TEXT:
+                return scope.withSource(literal(premise));
+            case INPUT:
+                return scope.withSource(parameter(goal, premise, scope));
+            case MEMBER:
+                return member(goal, premise.getName(), scope);
+            default:
+                return scope;
         }
-        return premise.getKind() == MEMBER
-                ? build(needed.get(), member(goal, premise.getName(), scope))
-                : build(needed.get(), scope);
     }
 
     // The text that the author wrote, as a value that the text goal converts.
@@ -124,6 +132,9 @@ public class PlanBuilder {
     // The value of a premise that needs no goal: an ambient input, or the source itself.
     @VisibleForTesting
     Expr given(final GoalNode goal, final Premise premise, final Scope scope) {
+        if (premise.getKind() == INPUT) {
+            return parameter(goal, premise, scope);
+        }
         return premise.getKind() == NAMED
                 ? scope.input(goal.getGoal()
                         .getInputs()
@@ -131,6 +142,16 @@ public class PlanBuilder {
                         .orElseThrow()
                         .getParameter())
                 : requireNonNull(scope.getSource());
+    }
+
+    // The parameter of the mapper method that a premise asks for by its name.
+    @VisibleForTesting
+    Expr parameter(final GoalNode goal, final Premise premise, final Scope scope) {
+        return scope.input(goal.getGoal()
+                .getInputs()
+                .published(premise.getName())
+                .orElseThrow()
+                .getParameter());
     }
 
     // The scope of a member: it has its own source, and its values have its name.

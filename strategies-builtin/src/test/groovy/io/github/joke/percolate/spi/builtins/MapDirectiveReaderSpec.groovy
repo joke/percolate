@@ -197,7 +197,44 @@ class MapDirectiveReaderSpec extends Specification {
         name | members                                                  | message
         ''   | { [source: Mock(AnnotationValue), using: it] }           | "@Map 'using' is empty. Name a method, or remove it"
         'f'  | { [constant: Mock(AnnotationValue), using: it] }         | '@Map declares \'using\' = "f" and \'constant\'. A constant is not converted by a method; remove one of them'
-        'f'  | { [using: it] }                                          | '@Map \'using\' = "f" requires a \'source\''
+    }
+
+    def 'declinesShape rejects an option that a using without a source cannot have: #option'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        AnnotationValue using = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        def declined = reader.declinesShape(method, mirror, [using: using, (option): Mock(AnnotationValue)], sink)
+
+        then:
+        1 * using.value >> 'f'
+        1 * sink.reject({ Subject it -> positions(it, method, mirror, using) }, "@Map '${option}' requires a 'source'")
+        0 * _
+
+        expect:
+        declined
+
+        where:
+        option << ['defaultValue', 'format', 'zone']
+    }
+
+    def 'declinesShape accepts a using without a source and without an option'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        AnnotationValue using = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        def declined = reader.declinesShape(method, mirror, [using: using], sink)
+
+        then:
+        1 * using.value >> 'f'
+        0 * _
+
+        expect:
+        !declined
     }
 
     def 'declinesShape accepts a using with a source'() {

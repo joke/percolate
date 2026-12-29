@@ -207,7 +207,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [paramType], receiver)
 
         when:
-        def spec = new MethodCallBridge().ruleFor(candidate, ctx)
+        def spec = new MethodCallBridge().ruleFor(candidate, false, ctx)
 
         then:
         1 * method.parameters >> [param]
@@ -233,7 +233,7 @@ class MethodCallBridgeSpec extends Specification {
         TypeMirror paramType = Mock()
 
         when:
-        def premise = new MethodCallBridge().premiseFor(param, paramType, ctx)
+        def premise = new MethodCallBridge().premiseFor(param, paramType, false, ctx)
 
         then:
         1 * param.simpleName >> nameOf('arg')
@@ -257,7 +257,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [taxFactorType, orderType], receiver)
 
         when:
-        def spec = new MethodCallBridge().ruleFor(candidate, ctx)
+        def spec = new MethodCallBridge().ruleFor(candidate, false, ctx)
 
         then:
         1 * method.parameters >> [taxFactor, order]
@@ -395,6 +395,7 @@ class MethodCallBridgeSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> callableMethods
         1 * goal.using() >> Optional.of('conv')
+        1 * goal.hasNamedArguments() >> false
         1 * callableMethods.named('conv') >> Stream.of(candidate)
         2 * method.parameters >> [param]
         2 * method.simpleName >> nameOf('conv')
@@ -417,7 +418,7 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [Mock(TypeMirror), Mock(TypeMirror)], Mock(Receiver))
 
         when:
-        def answers = new MethodCallBridge().named('conv', callableMethods, ctx).toList()
+        def answers = new MethodCallBridge().named('conv', false, callableMethods, ctx).toList()
 
         then:
         1 * callableMethods.named('conv') >> Stream.of(candidate)
@@ -429,6 +430,65 @@ class MethodCallBridgeSpec extends Specification {
         expect:
         textOf(answers.first()) == 'using = "conv": the method must have exactly one mapped parameter, and \'' +
                 method + '\' has 2 parameters without @Ambient'
+    }
+
+    def 'without a source, a method gets its parameters by name: #cause'() {
+        CallableMethods callableMethods = Mock()
+        ExecutableElement method = Mock()
+        VariableElement first = Mock()
+        VariableElement second = Mock()
+        TypeMirror firstType = Mock()
+        TypeMirror secondType = Mock()
+        Receiver receiver = Mock()
+        def candidate = candidateOf(method, target, [firstType, secondType], receiver)
+
+        when:
+        def answers = new MethodCallBridge().named('conv', true, callableMethods, ctx).toList()
+
+        then:
+        1 * callableMethods.named('conv') >> Stream.of(candidate)
+        2 * method.parameters >> [first, second]
+        2 * method.simpleName >> nameOf('conv')
+        (1.._) * first.getAnnotation(Ambient) >> null
+        (1.._) * second.getAnnotation(Ambient) >> (mapped == 1 ? ambient('locale') : null)
+        1 * first.simpleName >> nameOf('account')
+        1 * second.simpleName >> nameOf('settings')
+        1 * receiver.asExpression() >> CodeBlock.of('obj')
+        1 * ctx.typeUse(firstType, first) >> TypeUse.nonNull(firstType)
+        1 * ctx.typeUse(secondType, second) >> TypeUse.nonNull(secondType)
+        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
+        0 * _
+
+        expect:
+        def premises = []
+        answers.first().match({ rule -> premises = rule.premises }, { refusal -> }) { decline -> }
+        premises*.kind == [Premise.Kind.INPUT, kind]
+        premises*.name == ['account', 'settings']
+
+        where:
+        cause            | mapped | kind
+        'two mapped'     | 2      | Premise.Kind.INPUT
+        'one is ambient' | 1      | Premise.Kind.NAMED
+    }
+
+    def 'without a source, a method needs a mapped parameter'() {
+        CallableMethods callableMethods = Mock()
+        ExecutableElement method = Mock()
+        VariableElement param = Mock()
+        def candidate = candidateOf(method, target, [Mock(TypeMirror)], Mock(Receiver))
+
+        when:
+        def answers = new MethodCallBridge().named('conv', true, callableMethods, ctx).toList()
+
+        then:
+        1 * callableMethods.named('conv') >> Stream.of(candidate)
+        1 * method.parameters >> [param]
+        1 * param.getAnnotation(Ambient) >> ambient('locale')
+        0 * _
+
+        expect:
+        textOf(answers.first()) == 'using = "conv": the method must have at least one mapped parameter, and \'' +
+                method + '\' has none without @Ambient'
     }
 
     private static String textOf(final Answer answer) {

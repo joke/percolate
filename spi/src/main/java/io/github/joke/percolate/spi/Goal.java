@@ -27,6 +27,14 @@ public interface Goal {
         return Optional.empty();
     }
 
+    /**
+     * Whether the method that {@link #using()} names gets the parameters of the mapper method by their names, because
+     * the author declared no source. A rule for such a call has a {@link Premise#input} for each of them.
+     */
+    default boolean hasNamedArguments() {
+        return false;
+    }
+
     /** The options that the author declared for this target. An element has none. */
     List<DirectiveInput> options();
 

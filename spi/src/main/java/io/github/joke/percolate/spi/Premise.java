@@ -7,6 +7,7 @@ import lombok.Value;
 import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.FROM;
+import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
@@ -31,6 +32,8 @@ public class Premise {
         PRESENT,
         /** The ambient value that has a name. */
         NAMED,
+        /** The parameter of the mapper method that has a name. */
+        INPUT,
         /** The declared member of the target. */
         MEMBER,
         /** A value that is made from a text that the author wrote, such as a default. */
@@ -92,6 +95,15 @@ public class Premise {
 
     public static Premise named(final String name, final TypeUse type, final String key) {
         return new Premise(NAMED, name, type, Optional.empty(), key, false);
+    }
+
+    /**
+     * The parameter of the mapper method with the name {@code name}, as a value of the type {@code type}. Percolate
+     * converts the parameter, if necessary. Only a goal that {@link Goal#hasNamedArguments()} can use a rule with this
+     * premise.
+     */
+    public static Premise input(final String name, final TypeUse type) {
+        return new Premise(INPUT, name, type, Optional.empty(), "", false);
     }
 
     public static Premise member(final String name, final TypeUse type) {

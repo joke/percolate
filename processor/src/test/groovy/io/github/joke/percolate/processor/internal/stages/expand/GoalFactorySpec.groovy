@@ -385,6 +385,80 @@ class GoalFactorySpec extends Specification {
         factory.after(goal, new Read('get', 1, CODE, type('A'))).branches() == [branch]
     }
 
+
+    def 'a goal with arguments by name keeps all inputs and takes no implicit source: #cause'() {
+        def declared = binding(bound: true).withUsing(Optional.of('f'))
+
+        when:
+        def goal = asRoot ? factory.root(caller, type('Target'), declared, parameters) :
+                factory.declared(declared, type('Target'), parameters)
+
+        then:
+        0 * _
+
+        expect:
+        goal.source().empty
+        goal.inputs == parameters
+        goal.binding == declared
+        goal.hasNamedArguments()
+
+        where:
+        cause              | asRoot
+        'the return value' | true
+        'a target'         | false
+    }
+
+    def 'a nested target with arguments by name has the inputs of the method'() {
+        def declared = binding(bound: true).withUsing(Optional.of('f'))
+        def parent = key(inputs: parameters, caller: caller)
+
+        expect:
+        verifyAll(factory.member(parent, declared, type('Target'))) {
+            inputs == parameters
+            it.caller == Optional.of(this.caller)
+            hasNamedArguments()
+        }
+    }
+
+    def 'a parameter that Java accepts needs no goal'() {
+        def premise = Premise.input('person', type('Person'))
+
+        when:
+        def argument = factory.argumentByName(key(inputs: parameters), premise)
+
+        then:
+        1 * ctx.isAssignable(type('Person'), type('Person')) >> true
+        0 * _
+
+        expect:
+        argument.empty
+    }
+
+    def 'a parameter of another type has a goal of its own, with the parameter as its source'() {
+        def premise = Premise.input('person', type('Name'))
+        def goal = key(inputs: parameters, caller: caller, binding: binding(bound: true).withUsing(Optional.of('f')))
+
+        when:
+        def argument = factory.argumentByName(goal, premise).get()
+
+        then:
+        1 * ctx.isAssignable(type('Person'), type('Name')) >> false
+        0 * _
+
+        expect:
+        verifyAll(argument) {
+            source() == Optional.of(type('Person'))
+            target() == type('Name')
+            binding == Binding.NONE
+            inputs == inputs(zone)
+            it.caller == Optional.of(this.caller)
+        }
+    }
+
+    def 'a name that no parameter has gives no goal'() {
+        expect:
+        factory.argumentByName(key(inputs: parameters), Premise.input('other', type('Name'))).empty
+    }
     private static Rule ruleOf(final Rule.Kind kind) {
         Rule.of(kind, 'r', 1, CODE)
     }

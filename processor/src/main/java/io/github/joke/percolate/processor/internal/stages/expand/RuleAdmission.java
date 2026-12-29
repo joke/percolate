@@ -9,6 +9,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
@@ -55,10 +56,20 @@ class RuleAdmission {
     @VisibleForTesting
     Optional<Refusal> missingInput(final GoalKey goal, final Rule rule) {
         return rule.getPremises().stream()
-                .filter(premise -> premise.getKind() == NAMED)
-                .map(premise -> callRules.missingInput(goal, rule, premise))
+                .map(premise -> missingInput(goal, rule, premise))
                 .flatMap(Optional::stream)
                 .findFirst();
+    }
+
+    // A parameter by name is asked for only where the goal has them.
+    @VisibleForTesting
+    Optional<Refusal> missingInput(final GoalKey goal, final Rule rule, final Premise premise) {
+        if (premise.getKind() == NAMED) {
+            return callRules.missingInput(goal, rule, premise);
+        }
+        return premise.getKind() == INPUT && goal.hasNamedArguments()
+                ? callRules.missingArgument(goal, rule, premise)
+                : Optional.empty();
     }
 
     // Whether the goal can use a rule that nothing refuses. A rule that does not apply is not an error.
@@ -74,6 +85,8 @@ class RuleAdmission {
                 return goals.accepts(goal, premise.getType());
             case FROM:
                 return isUsefulStep(goal, rule, premise);
+            case INPUT:
+                return goal.hasNamedArguments();
             default:
                 return isDeclared(goal, premise);
         }

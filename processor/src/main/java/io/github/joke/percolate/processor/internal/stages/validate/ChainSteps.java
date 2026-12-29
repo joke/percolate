@@ -82,7 +82,9 @@ public class ChainSteps {
 
     @VisibleForTesting
     boolean isAt(final Spot spot, final Spot other) {
-        return spot.getPath().equals(other.getPath()) && spot.getParts().equals(other.getParts());
+        return spot.getPath().equals(other.getPath())
+                && spot.getParts().equals(other.getParts())
+                && spot.getArgument().equals(other.getArgument());
     }
 
     @VisibleForTesting

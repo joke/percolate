@@ -84,4 +84,13 @@ class PremiseSpec extends Specification {
         premise.deferred().type == premise.type
         premise.deferred().kind == premise.kind
     }
+
+    def 'a premise for a parameter asks for it by its name'() {
+        def premise = Premise.input('settings', TypeUse.nonNull(Stub(TypeMirror)))
+
+        expect:
+        premise.kind == Premise.Kind.INPUT
+        premise.name == 'settings'
+        !premise.scoped
+    }
 }

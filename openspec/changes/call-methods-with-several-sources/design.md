@@ -205,3 +205,12 @@ One selection between methods (tasks 3.1 and 3.2):
 - A method is more specific as in Java: each of its parameters is a subtype of that of the other one, or the same, and not all are the same. The delta of `explicit-conversion-method` now says this; its former words would also have ordered methods with unrelated parameter types.
 - `Origin` in `processor/model` has the position in `uses`.
 - `NamedCalls` in `expand` asks the strategies and selects with `NamedCase` for `PropertyTypes`. If no method takes a source, each result of the name counts, so the search still says why none can be called.
+
+The new form (tasks 4.1 to 6.1):
+
+- `Binding.isByName` is the one place that derives the named arguments. `BranchCase` does not take such a binding for a constant.
+- Only a goal with named arguments can use a `Premise.input`, because only such a goal keeps all inputs. For each other goal the rule does not apply, and it is no error. The Javadoc of `Premise.input` says this.
+- `GoalFactory.argumentByName` makes the goal of an argument. An `INPUT` thus also works for a rule that is no call of the named method.
+- An argument has its own `Spot` with the name of the parameter. It counts as an element there, so that no error proposes a `defaultValue` or `using` for it. The SPI `Place` gets no new method.
+- A null contradiction of an argument keeps the text of the strategy. "Make the target @Nullable" means the parameter of the named method there.
+- The compile tests are in `NamedArgumentsSpec`, not in `UsingSpec`.

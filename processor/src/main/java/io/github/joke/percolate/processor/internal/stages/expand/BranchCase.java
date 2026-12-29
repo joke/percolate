@@ -49,7 +49,9 @@ class BranchCase {
     @VisibleForTesting
     boolean isValue(final Binding binding) {
         return binding.member(ARGUMENT).isPresent()
-                || (binding.isBound() && binding.getSourcePath().isEmpty());
+                || (binding.isBound()
+                        && binding.getSourcePath().isEmpty()
+                        && binding.getUsing().isEmpty());
     }
 
     // A declaration for other values has an effect only if a rule needs it.

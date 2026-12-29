@@ -68,10 +68,15 @@ public @interface Map {
 
     /**
      * The name of the method that gives the value of the target: a method of the mapper, an inherited one, or one of a
-     * type in {@code uses}, with exactly one parameter that is not {@code @Ambient}. The method is called, and no other
-     * route gives the value, also not for equal types. percolate converts the source before the call and the result
-     * after it, if necessary. {@code defaultValue}, {@code format} and {@code zone} apply to the argument. A present
-     * {@code using} requires a present {@code source}. For a list, name a method that converts the list.
+     * type in {@code uses}. The method is called, and no other route gives the value, also not for equal types.
+     * percolate converts the value before the call and the result after it, if necessary.
+     *
+     * <p>With a {@link #source()}, the method has exactly one parameter that is not {@code @Ambient}, and it gets the
+     * source. {@code defaultValue}, {@code format} and {@code zone} apply to this argument. For a list, name a method
+     * that converts the list.
+     *
+     * <p>Without a {@code source}, each parameter of the method that is not {@code @Ambient} gets the parameter of the
+     * mapper method with the same name. {@code defaultValue}, {@code format} and {@code zone} are not permitted then.
      */
     String using() default "";
 
