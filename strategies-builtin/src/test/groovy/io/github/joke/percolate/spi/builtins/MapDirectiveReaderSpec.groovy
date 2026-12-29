@@ -254,6 +254,24 @@ class MapDirectiveReaderSpec extends Specification {
         !declined
     }
 
+    def 'declinesShape accepts a using with a source and an option'() {
+        ExecutableElement method = Mock()
+        AnnotationMirror mirror = Mock()
+        AnnotationValue using = Mock()
+        DirectiveSink sink = Mock()
+
+        when:
+        def declined = reader.declinesShape(method, mirror,
+                [source: Mock(AnnotationValue), using: using, defaultValue: Mock(AnnotationValue)], sink)
+
+        then:
+        1 * using.value >> 'f'
+        0 * _
+
+        expect:
+        !declined
+    }
+
     def 'declinesShape accepts a well-shaped entry, rejecting nothing'() {
         ExecutableElement method = Mock()
         AnnotationMirror mirror = Mock()
