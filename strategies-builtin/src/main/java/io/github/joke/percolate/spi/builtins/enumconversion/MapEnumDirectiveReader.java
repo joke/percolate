@@ -46,7 +46,7 @@ public final class MapEnumDirectiveReader implements DirectiveReader {
     private static final List<String> ROOT_PATH = List.of();
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         final var entries = entriesOf(MapEnum.class, method);
         if (entries.isEmpty()) {
             return;

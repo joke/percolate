@@ -12,7 +12,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 public final class OverlayDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         final var overlay = method.getAnnotation(Overlay.class);
         if (overlay == null) {
             return;

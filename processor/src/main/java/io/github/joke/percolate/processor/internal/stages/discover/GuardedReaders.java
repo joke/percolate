@@ -23,7 +23,7 @@ class GuardedReaders {
     @VisibleForTesting
     DirectiveSinkImpl read(final MapperContext ctx, final ResolvedMethod method) {
         final var sink = new DirectiveSinkImpl();
-        return guard.guard(ctx, method, () -> ask(sink, reader -> reader.read(method.getMethod(), sink)))
+        return guard.guard(ctx, method, () -> ask(sink, reader -> reader.readMethod(method.getMethod(), sink)))
                 .orElseThrow(MapperStopped::new);
     }
 

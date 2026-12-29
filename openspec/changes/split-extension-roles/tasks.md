@@ -34,7 +34,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 - [x] 5.2 Make `Conversion` an interface, add `RuleStrategy`, and add the component `Answers` for `GoalSearch` and `NamedCalls`. Verify with unit specs that both roles are asked, and that a refusal of a conversion reaches the error.
 - [x] 5.3 Port the 11 conversions and `LiteralValue` of the manual. Verify with their specs and that no generated code changes.
 - [x] 5.4 Port the 13 strategies for rules, with those of `reactor` and `reactor-blocking`. Verify with their specs.
-- [ ] 5.5 Rename `DirectiveReader.read` to `readMethod`. Verify that all readers compile and their tests pass.
+- [x] 5.5 Rename `DirectiveReader.read` to `readMethod`. Verify that all readers compile and their tests pass.
 
 ## 6. The old interface
 

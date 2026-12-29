@@ -24,7 +24,7 @@ import static io.github.joke.percolate.spi.Visibility.INHERITED;
 public final class AmbientDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         method.getParameters().forEach(param -> publishAmbient(param, sink));
     }
 

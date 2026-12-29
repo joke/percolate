@@ -63,7 +63,7 @@ public final class MapDirectiveReader implements DirectiveReader {
     private final TemporalValues values = new TemporalValues();
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         entriesOf(Map.class, method).forEach(mirror -> readEntry(method, mirror, sink));
     }
 

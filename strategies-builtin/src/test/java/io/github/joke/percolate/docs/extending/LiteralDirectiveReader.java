@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 public final class LiteralDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         final var mirror = mirrorOf(method);
         if (mirror == null) {
             return;

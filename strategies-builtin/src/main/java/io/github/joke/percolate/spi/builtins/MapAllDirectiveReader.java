@@ -24,7 +24,7 @@ import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMem
 public final class MapAllDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         entriesOf(MapAll.class, method).forEach(mirror -> readEntry(method, mirror, sink));
     }
 

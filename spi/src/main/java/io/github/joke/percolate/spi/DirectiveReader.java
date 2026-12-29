@@ -16,7 +16,7 @@ public interface DirectiveReader extends Extension {
      * with a body: percolate then reports each call but {@link DirectiveSink#scopeInput} as a declaration without an
      * effect.
      */
-    void read(ExecutableElement method, DirectiveSink sink);
+    void readMethod(ExecutableElement method, DirectiveSink sink);
 
     /**
      * Translates the annotations of the type {@code mapper} that this reader owns into calls on {@code sink}. The

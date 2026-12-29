@@ -18,7 +18,7 @@ import static io.github.joke.percolate.spi.Reversal.replacedBy;
 public final class LinkDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         if (method.getAnnotation(Mirror.class) != null) {
             sink.reverse(Optional.empty(), Subjects.of(method, null, null));
         }

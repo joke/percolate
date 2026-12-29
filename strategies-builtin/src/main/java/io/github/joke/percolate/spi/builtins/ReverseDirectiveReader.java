@@ -26,7 +26,7 @@ import static java.util.function.Predicate.not;
 public final class ReverseDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         entriesOf(Reverse.class, method).forEach(mirror -> readEntry(method, mirror, sink));
     }
 
