@@ -41,6 +41,7 @@ class PremiseSpec extends Specification {
         ({ t, i -> Premise.present(i, t) })          | Premise.Kind.PRESENT | 'content' | true   | ''
         ({ t, i -> Premise.named('z', t, 'zone') })  | Premise.Kind.NAMED   | 'z'       | false  | 'zone'
         ({ t, i -> Premise.member('city', t) })      | Premise.Kind.MEMBER  | 'city'    | false  | ''
+        ({ t, i -> Premise.input('p', t) })          | Premise.Kind.INPUT   | 'p'       | false  | ''
         ({ t, i -> Premise.branch(i, t) })           | Premise.Kind.BRANCH  | 'branch'  | true   | ''
     }
 
