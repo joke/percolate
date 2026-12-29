@@ -15,5 +15,5 @@ public final class ThrowingOptionsExtension implements DirectiveReader {
     }
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {}
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {}
 }

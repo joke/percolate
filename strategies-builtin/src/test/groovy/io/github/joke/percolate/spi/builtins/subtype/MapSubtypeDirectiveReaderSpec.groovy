@@ -56,7 +56,7 @@ class MapSubtypeDirectiveReaderSpec extends Specification {
 
     private AbstractProcessor reading() {
         def read = { TypeElement type ->
-            ElementFilter.methodsIn(type.enclosedElements).each { reader.read(it, sink) }
+            ElementFilter.methodsIn(type.enclosedElements).each { reader.readMethod(it, sink) }
         }
         new AbstractProcessor() {
 

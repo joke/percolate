@@ -104,7 +104,7 @@ class UnmappedDirectiveReaderSpec extends Specification {
     private AbstractProcessor reading() {
         def read = { TypeElement type ->
             reader.readMapper(type, mapperSink)
-            ElementFilter.methodsIn(type.enclosedElements).each { reader.read(it, sink) }
+            ElementFilter.methodsIn(type.enclosedElements).each { reader.readMethod(it, sink) }
         }
         new AbstractProcessor() {
 

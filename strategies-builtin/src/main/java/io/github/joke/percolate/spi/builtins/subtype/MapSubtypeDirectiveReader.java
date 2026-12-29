@@ -31,7 +31,7 @@ public final class MapSubtypeDirectiveReader implements DirectiveReader {
     static final String TARGET = "target";
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         entriesOf(MapSubtype.class, method).forEach(mirror -> sink.branch(toBranch(method, mirror)));
     }
 

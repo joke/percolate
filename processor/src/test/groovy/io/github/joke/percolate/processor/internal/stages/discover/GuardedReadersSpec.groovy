@@ -36,8 +36,8 @@ class GuardedReadersSpec extends Specification {
 
         then:
         1 * guard.guard(ctx, method) { it instanceof Supplier } >> { c, m, Supplier work -> Optional.of(work.get()) }
-        1 * readerA.read(element) { sinks << it }
-        1 * readerB.read(element) { sinks << it }
+        1 * readerA.readMethod(element) { sinks << it }
+        1 * readerB.readMethod(element) { sinks << it }
         0 * _
 
         expect:

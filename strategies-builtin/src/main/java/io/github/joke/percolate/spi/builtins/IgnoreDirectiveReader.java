@@ -32,7 +32,7 @@ public final class IgnoreDirectiveReader implements DirectiveReader {
     private static final String SOURCE = "source";
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         entriesOf(Ignore.class, method).forEach(mirror -> readEntry(method, mirror, sink));
     }
 

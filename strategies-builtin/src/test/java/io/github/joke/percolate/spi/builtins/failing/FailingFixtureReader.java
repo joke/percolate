@@ -13,7 +13,7 @@ import javax.lang.model.element.TypeElement;
 public final class FailingFixtureReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         if (method.getSimpleName().contentEquals("explode")) {
             throw new IllegalStateException("broken reader");
         }

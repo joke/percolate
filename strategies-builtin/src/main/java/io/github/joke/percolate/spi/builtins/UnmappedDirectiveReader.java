@@ -31,7 +31,7 @@ import static java.util.function.Predicate.not;
 public final class UnmappedDirectiveReader implements DirectiveReader {
 
     @Override
-    public void read(final ExecutableElement method, final DirectiveSink sink) {
+    public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
         readLevels(method, sink);
     }
 
