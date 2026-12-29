@@ -4,12 +4,9 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
-
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // The presence type reactor.core.publisher.Mono. Its value cannot be read without blocking, which only the module
 // reactor-blocking does.
@@ -28,8 +25,8 @@ public final class MonoContainer implements Presence {
     }
 
     @Override
-    public Nullability contentNullness() {
-        return NON_NULL;
+    public boolean acceptsNull() {
+        return false;
     }
 
     @Override

@@ -2,11 +2,8 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
 import java.util.Optional;
-
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 /**
  * Test-only presence type of a third party: {@code m.Box}, whose value can be read, and which cannot be given as an
@@ -23,8 +20,8 @@ public final class BoxContainer implements Presence {
     }
 
     @Override
-    public Nullability contentNullness() {
-        return NON_NULL;
+    public boolean acceptsNull() {
+        return false;
     }
 
     @Override

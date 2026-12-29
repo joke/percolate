@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
@@ -51,6 +52,6 @@ public final class ValueWrapping implements ExpansionStrategy {
                 "wrap",
                 STEP,
                 inputs -> presence.wrap(inputs.single()),
-                Premise.from(target.element().withNullness(presence.contentNullness())));
+                Premise.from(target.element().withNullness(presence.acceptsNull() ? NULLABLE : NON_NULL)));
     }
 }

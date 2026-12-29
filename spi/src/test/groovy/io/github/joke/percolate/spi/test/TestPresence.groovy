@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 
@@ -14,8 +13,8 @@ class TestPresence implements Presence {
     }
 
     @Override
-    Nullability contentNullness() {
-        Nullability.NON_NULL
+    boolean acceptsNull() {
+        false
     }
 
     @Override

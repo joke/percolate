@@ -9,7 +9,6 @@ The published contract for authors of percolate strategies. A strategy is a clas
 | `Accessor` | a base class for one form of accessor |
 | `Sequence`, `Presence` | a container type: any number of elements, or one value or none |
 | `DirectiveReader` | what an annotation declares, through `DirectiveSink` |
-| `NonNullContent` | a type whose content is never `null` |
 
 A strategy asks its questions about types through `ResolveCtx`.
 

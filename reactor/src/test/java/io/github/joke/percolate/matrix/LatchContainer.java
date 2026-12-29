@@ -2,10 +2,7 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
-
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 /**
  * Test-only presence type of a third party whose value cannot be read: {@code m.Latch}. It is inert for each other
@@ -22,8 +19,8 @@ public final class LatchContainer implements Presence {
     }
 
     @Override
-    public Nullability contentNullness() {
-        return NON_NULL;
+    public boolean acceptsNull() {
+        return false;
     }
 
     @Override

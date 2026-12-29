@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Subject
@@ -20,7 +19,7 @@ class OptionalContainerSpec extends Specification {
 
     def 'its functions take a value that can be null'() {
         expect:
-        optional.contentNullness() == Nullability.NULLABLE
+        optional.acceptsNull()
     }
 
     def 'it is the container of java.util.Optional'() {

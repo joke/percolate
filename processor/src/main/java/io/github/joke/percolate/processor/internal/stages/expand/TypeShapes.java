@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // What the structure rule asks about a type: its containers, its supertypes, and if it can be absent.
@@ -107,7 +106,7 @@ class TypeShapes {
                 .map(ContainerView::getContainer)
                 .filter(Presence.class::isInstance)
                 .map(Presence.class::cast)
-                .filter(presence -> presence.contentNullness() == NULLABLE)
+                .filter(presence -> presence.acceptsNull())
                 .isPresent();
     }
 }
