@@ -5,7 +5,7 @@ import java.util.Optional;
 import javax.lang.model.type.TypeMirror;
 
 /**
- * How the values of one type are written as a text. A strategy author writes one class for each type. It gives the
+ * How the values of one type are written as a text. An author writes one class for each type. It gives the
  * literal of a text that a declaration names, such as a {@code constant}, and optionally the two conversions at runtime.
  * The three answers must agree: a text that is a literal of a type is the same value at runtime.
  *

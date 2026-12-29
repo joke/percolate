@@ -12,8 +12,8 @@ import static lombok.AccessLevel.NONE;
 import static lombok.AccessLevel.PRIVATE;
 
 /**
- * A compiler option ({@code -Aname=value}) and the values that it takes. A strategy declares each option that it reads
- * with {@link ResolveCtx#option}: the compiler then knows the option, and a value that the option does not take is an
+ * A compiler option ({@code -Aname=value}) and the values that it takes. An {@link Extension} declares each option that it
+ * reads with {@link ResolveCtx#option}: the compiler then knows the option, and a value that the option does not take is an
  * error of the compilation.
  */
 @Value

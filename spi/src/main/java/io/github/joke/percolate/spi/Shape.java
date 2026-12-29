@@ -13,10 +13,10 @@ import static lombok.AccessLevel.NONE;
 import static lombok.AccessLevel.PRIVATE;
 
 /**
- * How a type is built: its properties and the code that builds it. A strategy gives one for a type that has its form of
- * construction, without regard to what an author declared.
+ * How a type is built: its properties and the code that builds it. A {@link Construction} gives one for a type that has its
+ * form of construction, without regard to what an author declared.
  *
- * <p>The class decides how it is built. Of the shapes of all strategies, the one with the lowest {@link #getOrder()
+ * <p>The class decides how it is built. Of the shapes of all forms, the one with the lowest {@link #getOrder()
  * order} is used for each target of the type. Two shapes with the same lowest order are an error.
  */
 @Value

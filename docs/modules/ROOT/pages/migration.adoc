@@ -577,15 +577,173 @@ An error of a missing method body starts with a code, such as `[percolate:no-con
 to the gap, the routes, the corrections and the locations, see xref:errors.adoc[Reading an error]. A tool that reads
 the old texts must be changed. A method that has more than one reason gives one error, not one error for each reason.
 
-=== Changes for strategy authors
+=== Changes for extension authors
+
+The SPI is new. An extension written for 1.x does not compile. xref:extending.adoc[Extending percolate] explains each
+role.
+
+==== The registration
+
+Change the registration first. An old registration has no effect and gives no message: percolate does not look for the
+old services, so your extension is silently not used.
+
+[source,java]
+----
+// before: one service for each kind of extension
+@AutoService(ExpansionStrategy.class)   // or Container.class, DirectiveReader.class
+
+// now: one service for each role
+@AutoService(Extension.class)
+----
+
+If you wrote files in `META-INF/services` by hand, list your class in
+`META-INF/services/io.github.joke.percolate.spi.Extension`.
+
+The services `ExpansionStrategy`, `Container`, `TextForm`, `DirectiveReader` and `NonNullContent` no longer exist. A
+registered class without a role is an error. A class can have more than one role, and percolate creates one instance of
+it.
+
+[#_each_role_before_and_after]
+==== Each role before and after
+
+The one interface `ExpansionStrategy` no longer exists. Implement the role of your question:
+
+[cols="1,1"]
+|===
+| Before | Now
+
+| `ExpansionStrategy`, or the base class `Conversion`, for one plain value | `Conversion`
+| `ExpansionStrategy.expand` for a constructor, setters or a builder | `Construction`
+| `ExpansionStrategy.descend`, or the base class `Accessor` | `Accessor`
+| a subclass of the base class `Container` | `Sequence` or `Presence`
+| `LiteralCoercion`, which you could not extend | `TextForm`
+| `DirectiveReader` | `DirectiveReader`
+| `ExpansionStrategy` for each other rule, such as a rule with a lambda | `RuleStrategy`
+|===
+
+A conversion was a base class. Now it is an interface, and it gives a `ConversionStep`, a `Refusal` or a `Decline`:
+
+[source,java]
+----
+// before
+public final class DurationSeconds extends Conversion {
+    protected Stream<Step> conversions(TypeMirror target, ResolveCtx ctx) {
+        return Stream.of(new Step(durationType, "getSeconds", Weights.STEP, codegen));
+    }
+}
+
+// now
+public final class DurationSeconds implements Conversion {
+    public Stream<ConversionStep> conversions(Goal goal, ResolveCtx ctx) {
+        return Stream.of(ConversionStep.from(durationType, "getSeconds", codegen));
+    }
+}
+----
+
+`Conversion.Step` no longer exists. Filter on `goal.target()` yourself, as `target` was a parameter before.
+
+A construction was a part of `expand`. Now it gives a `Shape` for the class, with its properties:
+
+[source,java]
+----
+// before
+public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx)
+
+// now
+public Stream<Shape> constructions(TypeUse target, ResolveCtx ctx)
+----
+
+See
+xref:extending.adoc#_a_form_of_construction[A form of construction].
+
+An accessor was a base class. Now it is an interface, and it gives a `Read`:
+
+[source,java]
+----
+// before
+public final class FetchAccessor extends Accessor {
+    protected Optional<Step> accessor(TypeElement parent, String segment, ResolveCtx ctx)
+}
+
+// now
+public final class FetchAccessor implements Accessor {
+    public Stream<Read> accessors(TypeUse parent, String segment, ResolveCtx ctx)
+}
+----
+
+`Accessor.Step` no longer exists. Also implement `segments`, so that the error about an unknown name can name your
+segments. Write no code for an absent parent: percolate handles it.
+
+A container was a base class that built the steps. Now it describes the type, and the built-in strategies make the
+steps:
+
+[source,java]
+----
+// before
+public final class BoxContainer extends Container {
+    protected boolean matches(TypeMirror type, ResolveCtx ctx)
+    protected TypeMirror element(TypeMirror type, ResolveCtx ctx)
+    protected Optional<TypeElement> kindErasure(ResolveCtx ctx)
+    protected TypeElement intermediateErasure(ResolveCtx ctx)
+}
+
+// now
+public final class BoxContainer implements Presence {
+    public String typeName() {
+        return "com.example.Box";
+    }
+    // and acceptsNull, wrap and ofNullable
+}
+----
+
+[cols="1,1"]
+|===
+| Before | Now
+
+| `matches`, `element`, `kindErasure` | `typeName()`. The element is the first type argument. `matches` and `erasure` no
+  longer exist
+| `intermediateErasure` | `intermediate()`, the qualified name of the type
+| `iterate`, `collect` | `open`, `close`
+| `wrap`, `unwrap`, `mapPresence` of a type with one value | `wrap`, `valueOrNull`, `map`
+|===
+
+A text form is new. A type that needed a strategy for each conversion to and from a `String` now needs one `TextForm`,
+see xref:extending.adoc#_the_text_of_a_type[The text of a type].
+
+A reader keeps its role. Its method has a new name:
+
+[source,java]
+----
+// before
+void read(ExecutableElement method, DirectiveSink sink)
+
+// now
+void readMethod(ExecutableElement method, DirectiveSink sink)
+----
+
+Each other rule comes from a `RuleStrategy`. A rule with a lambda replaces the child scope of 1.x:
+
+[source,java]
+----
+// before
+public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx)
+
+// now
+public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
+    return Stream.of(Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
+            Premise.source(sourceSequence), Premise.each(sourceElement, targetElement)));
+}
+----
+
+==== Other changes
 
 `ResolveCtx` has one query for members. `members(TypeUse)` gives the constructors, methods, fields and enum constants
 that the generated class can use, with their types. `everyMember(TypeUse)` gives also the others. A `Member` has the
 type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, `isMethod`, `isConstructor`,
 `isPrivate` and `isStatic` are removed. Also:
 
-* `Accessor.accessor` takes the `TypeUse` of the parent, and `Accessor.Step` holds a `TypeUse` in place of a type and
-  an element.
+* `Accessor.accessors` gets the `TypeUse` of the parent, and a `Read` holds a `TypeUse` in place of a type and an
+  element.
 * A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
   `candidate.getMethod().getMethod()` gives the element.
 * `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
@@ -600,26 +758,25 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   for `using` gives each parameter of such a goal with `Premise.input`, see
   xref:conversion-methods.adoc#_using_by_name[`using` without a `source`].
 
-The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
-written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the
-demand-based SPI] shows each type that changes, with examples. In addition:
+Also these points changed. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the demand-based SPI]
+lists each type that changes:
 
 * `Refusal` gives its reason and its correction apart: `getText()` is `getReason()`, and `correcting(...)` adds the
   advice. `Answer` has the third kind `Decline`, and `match` takes three consumers.
-* `Property`, `Read` and `Accessor.Step` carry the `Subject` of their declaration, with `at(subject)`.
+* `Property` and `Read` carry the `Subject` of their declaration, with `at(subject)`.
 
-* A form of construction is a `Shape` now, and the strategy gives its properties without regard to the declarations,
+* A form of construction is a `Shape` now, and the form gives its properties without regard to the declarations,
   see xref:extending.adoc#_a_form_of_construction[A form of construction].
-* `ExpansionStrategy.priority()` no longer exists. State a preference with the weight of the `Rule`. The order of the
-  strategies has no effect on the generated code.
+* `ExpansionStrategy.priority()` no longer exists. State a preference with the weight of the step or the rule. The
+  order of the extensions has no effect on the generated code.
 * The constants in `Weights` have new values. One step weighs 1000. Use the constants, and do not write a number. A
   weight is never negative.
 * If your strategy gives a second rule with the same number of steps, add `Weights.TIE_BREAK` to the worse one. Two
   equal routes are a compile error for the user of your strategy.
 * A type and its nullness are one value, `TypeUse`, with a `TypeUse` for each type argument. `Goal`, `Premise`,
-  `Read` and `Container` use it. `target().argument(0)` is the element of a container, also of an array.
+  `Read` and `Sequence` use it. `target().argument(0)` is the element of a container, also of an array.
   `ResolveCtx.arrayComponent` and `ResolveCtx.isTypeVariable` no longer exist.
-* Each `Rule` states its kind. `Container` is now two interfaces, `Sequence` and `Presence`, and `SourceProjection`
+* Each `Rule` states its kind. `Container` has the two subinterfaces `Sequence` and `Presence`, and `SourceProjection`
   no longer exists. The weights for containers and methods no longer exist.
 * `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` no longer exist.
 * `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
