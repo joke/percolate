@@ -95,7 +95,7 @@ class StartCheckSpec extends Specification {
 
         expect:
         check.role(extension) == Optional.of("the extension ${extension.class.name} has no role. Implement one of " +
-                'ExpansionStrategy, Sequence, Presence, TextForm, DirectiveReader' as String)
+                'ExpansionStrategy, Accessor, Sequence, Presence, TextForm, DirectiveReader' as String)
         check.role(Stub(DirectiveReader)) == Optional.empty()
     }
 

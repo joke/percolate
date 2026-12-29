@@ -30,7 +30,7 @@ class FieldPathResolverSpec extends Specification {
         def member = TestMembers.field('value', fieldType)
 
         when:
-        def specs = fieldPathResolver.reads(parent, 'value', ctx).toList()
+        def specs = fieldPathResolver.accessors(parent, 'value', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(member)
@@ -48,7 +48,7 @@ class FieldPathResolverSpec extends Specification {
         def nullable = TypeUse.nullable(fieldType.type)
 
         when:
-        def specs = fieldPathResolver.reads(parent, 'value', ctx).toList()
+        def specs = fieldPathResolver.accessors(parent, 'value', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.field('value', nullable))
@@ -62,7 +62,7 @@ class FieldPathResolverSpec extends Specification {
         def type = TypeUse.nonNull(Mock(TypeMirror))
 
         when:
-        def specs = fieldPathResolver.reads(parent, 'value', ctx).toList()
+        def specs = fieldPathResolver.accessors(parent, 'value', ctx).toList()
 
         then:
         1 * ctx.members(parent) >> Stream.of(member.call(type))
@@ -94,16 +94,16 @@ class FieldPathResolverSpec extends Specification {
         [Modifier.STATIC]  | false
     }
 
-    def 'step renders a plain field access and carries the STEP_FIELD weight'() {
+    def 'a read renders a plain field access and carries the STEP_FIELD weight'() {
         when:
-        def step = fieldPathResolver.step(TestMembers.field('value', fieldType))
+        def step = fieldPathResolver.read(TestMembers.field('value', fieldType))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
         0 * _
 
         expect:
-        step.type == fieldType
+        step.result == fieldType
         step.label == '.value'
         step.weight == Weights.STEP_FIELD
         rendered.contains('p.value')

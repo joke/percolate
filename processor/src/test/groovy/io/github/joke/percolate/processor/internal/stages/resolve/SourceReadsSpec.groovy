@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Accessor
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.OperationCodegen
@@ -24,10 +24,10 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 class SourceReadsSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    ExpansionStrategy strategy = Mock()
+    Accessor accessor = Mock()
     Presence presence = Mock()
     Sequence sequence = Mock()
-    SourceReads reads = new SourceReads([strategy])
+    SourceReads reads = new SourceReads([accessor])
 
     OperationCodegen codegen = { values -> CodeBlock.of('$L.name()', values.single()) } as OperationCodegen
     Read read = new Read('name()', 3, codegen, type('String'))
@@ -40,18 +40,18 @@ class SourceReadsSpec extends Specification {
         [single: { -> CodeBlock.of(name) }] as IncomingValues
     }
 
-    def 'each read of a plain parent comes with its strategy'() {
+    def 'each read of a plain parent comes with its accessor'() {
         when:
         def found = reads.reads(type('A'), 'name', ctx).toList()
 
         then:
         1 * ctx.containerOf(type('A')) >> Optional.empty()
-        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
         0 * _
 
         expect:
         found*.read == [read]
-        found*.strategy == [strategy.getClass()]
+        found*.strategy == [accessor.getClass()]
     }
 
     def 'after a nullable parent the segment is read from a present value, and can be absent'() {
@@ -62,7 +62,7 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(type('A')) >> Optional.empty()
-        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
         1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
         0 * _
 
@@ -80,7 +80,7 @@ class SourceReadsSpec extends Specification {
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
         1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
         1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
         0 * _
 
@@ -181,7 +181,7 @@ class SourceReadsSpec extends Specification {
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
         1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        1 * strategy.properties(type('A').withNullness(Nullability.NULLABLE), ctx) >> Stream.of('a', 'b', 'a')
+        1 * accessor.segments(type('A').withNullness(Nullability.NULLABLE), ctx) >> Stream.of('a', 'b', 'a')
         0 * _
 
         expect:

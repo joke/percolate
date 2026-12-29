@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.processor.model.Origin;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Subject;
 import java.util.List;
@@ -21,7 +21,7 @@ import static io.github.joke.percolate.spi.Subjects.none;
 public final class RuleNode {
 
     private final GoalNode goal;
-    private final Class<? extends ExpansionStrategy> strategy;
+    private final Class<? extends Extension> strategy;
     private final Rule rule;
 
     // One for each premise, in the same order. An accessor has one more, for the rest of the path.
@@ -36,7 +36,7 @@ public final class RuleNode {
 
     public RuleNode(
             final GoalNode goal,
-            final Class<? extends ExpansionStrategy> strategy,
+            final Class<? extends Extension> strategy,
             final Rule rule,
             final List<Operand> operands) {
         this(goal, strategy, rule, operands, none(), List.of());

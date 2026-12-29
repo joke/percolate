@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
@@ -56,7 +57,7 @@ public class Shapes {
     // A shape with the strategy that gives it.
     @Value
     public static class Form {
-        Class<? extends ExpansionStrategy> strategy;
+        Class<? extends Extension> strategy;
         Shape shape;
     }
 }
