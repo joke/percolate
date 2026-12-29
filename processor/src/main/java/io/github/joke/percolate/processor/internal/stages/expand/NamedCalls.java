@@ -1,0 +1,91 @@
+package io.github.joke.percolate.processor.internal.stages.expand;
+
+import io.github.joke.percolate.processor.ParameterNames;
+import io.github.joke.percolate.processor.internal.graph.GoalKey;
+import io.github.joke.percolate.processor.internal.graph.MethodInputs;
+import io.github.joke.percolate.processor.internal.stages.Specificity;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
+import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.TypeUse;
+import jakarta.inject.Inject;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.processor.internal.graph.Binding.NONE;
+import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
+import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static java.util.stream.Collectors.toUnmodifiableList;
+
+// The calls of a named method that the search selects, asked before the search. It asks the strategies as the search
+// does and selects with NamedCase, so the engine knows which parameters take the source without reading an annotation.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+public class NamedCalls {
+
+    private final List<ExpansionStrategy> strategies;
+    private final SourcePathCheck sourcePaths;
+    private final ParameterNames parameterNames;
+    private final Specificity specificity;
+
+    // The result types of the selected methods for this source, or none if no method takes a source.
+    public List<TypeUse> results(
+            final String name,
+            final TypeUse source,
+            final TypeUse target,
+            final MethodInputs inputs,
+            final ResolveCtx ctx) {
+        final var offers = offers(goal(name, source, target, inputs), ctx).collect(toUnmodifiableList());
+        final var named = namedCase(ctx);
+        final var closest = named.preferred(named.closest(source, offers));
+        return (closest.isEmpty() ? named.preferred(offers) : closest)
+                .stream()
+                        .flatMap(offer -> offer.getRule().getResult().stream())
+                        .distinct()
+                        .collect(toUnmodifiableList());
+    }
+
+    // The goal of a target with this named method and this source.
+    @VisibleForTesting
+    GoalKey goal(final String name, final TypeUse source, final TypeUse target, final MethodInputs inputs) {
+        return GoalKey.builder()
+                .source(Optional.of(source))
+                .path(List.of())
+                .target(target)
+                .binding(NONE.withUsing(Optional.of(name)))
+                .inputs(inputs)
+                .chain(NO_STEP)
+                .caller(Optional.empty())
+                .build();
+    }
+
+    // The calls that the strategies offer for the goal. Their refusals are of no interest here: the search has them
+    // too.
+    @VisibleForTesting
+    Stream<Structure.Offer> offers(final GoalKey goal, final ResolveCtx ctx) {
+        return strategies.stream().flatMap(strategy -> offers(strategy, goal, ctx));
+    }
+
+    @VisibleForTesting
+    Stream<Structure.Offer> offers(final ExpansionStrategy strategy, final GoalKey goal, final ResolveCtx ctx) {
+        final var rules = new ArrayList<Rule>();
+        strategy.rules(goal, ctx).forEach(answer -> answer.match(rules::add, this::ignore, this::ignore));
+        return rules.stream()
+                .filter(rule -> rule.getKind() == CALL)
+                .map(rule -> new Structure.Offer(strategy.getClass(), rule));
+    }
+
+    // A refusal or a decline of the offer.
+    @VisibleForTesting
+    void ignore(final Object refused) {}
+
+    @VisibleForTesting
+    NamedCase namedCase(final ResolveCtx ctx) {
+        return new NamedCase(
+                ctx, new CallRules(ctx, parameterNames), new Offers(), new TypeShapes(ctx), sourcePaths, specificity);
+    }
+}

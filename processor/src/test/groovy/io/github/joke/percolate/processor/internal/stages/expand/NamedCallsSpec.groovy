@@ -1,0 +1,115 @@
+package io.github.joke.percolate.processor.internal.stages.expand
+
+import io.github.joke.percolate.processor.ParameterNames
+import io.github.joke.percolate.processor.internal.graph.GoalKey
+import io.github.joke.percolate.processor.internal.stages.Specificity
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.spi.Answer
+import io.github.joke.percolate.spi.Decline
+import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.Rule
+import spock.lang.Specification
+import spock.lang.Subject
+import spock.lang.Tag
+
+import java.util.stream.Stream
+
+import static io.github.joke.percolate.processor.test.Graphs.CODE
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/**
+ * The calls of a named method that the search selects.
+ */
+@Tag('unit')
+class NamedCallsSpec extends Specification {
+
+    ExpansionStrategy strategy = Mock()
+    ResolveCtx ctx = Mock()
+    SourcePathCheck sourcePaths = Mock()
+    ParameterNames names = Mock()
+    Specificity specificity = Mock()
+
+    @Subject
+    NamedCalls calls = new NamedCalls([strategy], sourcePaths, names, specificity)
+
+    static Rule rule(final Rule.Kind kind, final String result) {
+        Rule.of(kind, result, 1, CODE, Premise.from(type('S'))).returning(type(result))
+    }
+
+    static Structure.Offer offer(final String result) {
+        new Structure.Offer(Specification, rule(Rule.Kind.CALL, result))
+    }
+
+    def 'the results are those of the closest methods, else of all: #cause'() {
+        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity])
+        NamedCase named = Mock()
+        def goal = calls.goal('conv', type('S'), type('T'), inputs())
+        def one = offer('A')
+        def two = offer('B')
+        def found = closest ? [two] : []
+
+        when:
+        def results = spied.results('conv', type('S'), type('T'), inputs(), ctx)
+
+        then:
+        1 * spied.goal('conv', type('S'), type('T'), inputs()) >> goal
+        1 * spied.offers(goal, ctx) >> Stream.of(one, two)
+        1 * spied.namedCase(ctx) >> named
+        1 * named.closest(type('S'), [one, two]) >> found
+        1 * named.preferred(found) >> found
+        (closest ? 0 : 1) * named.preferred([one, two]) >> [one, two]
+        1 * spied._
+        0 * _
+
+        expect:
+        results == expected.collect { type(it) }
+
+        where:
+        cause                   | closest | expected
+        'one is closest'        | true    | ['B']
+        'none takes the source' | false   | ['A', 'B']
+    }
+
+    def 'the goal has the named method, the source, the target and the inputs'() {
+        when:
+        def goal = calls.goal('conv', type('S'), type('T'), inputs())
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(goal) {
+            using() == Optional.of('conv')
+            source() == Optional.of(type('S'))
+            target() == type('T')
+            inputs == inputs()
+            chain == GoalKey.Chain.NO_STEP
+            caller.empty
+        }
+    }
+
+    def 'only the calls that the strategies offer count'() {
+        def goal = calls.goal('conv', type('S'), type('T'), inputs())
+        Answer refusal = Refusal.at { Optional.of('no') }
+        Answer declined = Decline.of('route', 'no')
+
+        when:
+        def offers = calls.offers(goal, ctx).toList()
+
+        then:
+        1 * strategy.rules(goal, ctx) >> Stream.of(rule(Rule.Kind.CALL, 'A'), rule(Rule.Kind.USE, 'B'), refusal, declined)
+        0 * _
+
+        expect:
+        offers*.rule*.result == [Optional.of(type('A'))]
+    }
+
+    def 'the selection is that of the named case'() {
+        expect:
+        calls.namedCase(ctx) != null
+    }
+}

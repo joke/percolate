@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Container
@@ -645,7 +646,7 @@ class StructureSpec extends Specification {
     Types types = Mock()
     Consumer<Refusal> refusals = Mock()
     TypeShapes shapes = new TypeShapes(ctx)
-    MethodFit fit = new MethodFit(ctx, callRules)
+    MethodFit fit = new MethodFit(ctx, callRules, new Specificity())
     Offers picker = new Offers()
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
     ChainCase chainCase = new ChainCase(shapes, fit, picker)

@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
+import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -31,6 +31,7 @@ public class PropertyTypes {
     private final SourcePathCheck sourcePaths;
     private final Overloads overloads;
     private final CreationCheck creation;
+    private final NamedCalls calls;
 
     // Empty if the types of the property do not give one selection; that is reported.
     @VisibleForTesting
@@ -54,31 +55,32 @@ public class PropertyTypes {
                         property,
                         member,
                         member.getUsing()
-                                .map(name -> results(name, sources, scope.getCtx()))
+                                .map(name -> results(name, property.getType(), sources, scope))
                                 .orElse(sources),
                         path);
     }
 
-    // With a named method only its result selects. Of the methods with the name, the ones that take the source directly
-    // count, else all.
+    // With a named method only the result of the methods that are selected for the source types selects. If no method
+    // takes a source, each result of the name counts, and the search says why none can be called.
     @VisibleForTesting
-    List<TypeUse> results(final String name, final List<TypeUse> sources, final ResolveCtx ctx) {
-        final var named = requireNonNull(ctx.callableMethods()).named(name).collect(toUnmodifiableList());
-        final var taking = named.stream()
-                .filter(candidate -> takes(candidate.getMethod(), sources, ctx))
+    List<TypeUse> results(
+            final String name, final TypeUse target, final List<TypeUse> sources, final TargetCheck.Scope scope) {
+        final var ctx = scope.getCtx();
+        final var selected = sources.stream()
+                .flatMap(source -> calls.results(name, source, target, scope.getInputs(), ctx).stream())
+                .distinct()
                 .collect(toUnmodifiableList());
-        return (taking.isEmpty() ? named : taking)
-                .stream()
-                        .map(MethodCandidate::getMethod)
-                        .map(method -> ctx.typeUse(method.getReturnType(), method.getMethod()))
-                        .distinct()
-                        .collect(toUnmodifiableList());
+        return selected.isEmpty() ? declared(name, ctx) : selected;
     }
 
     @VisibleForTesting
-    boolean takes(final ResolvedMethod method, final List<TypeUse> sources, final ResolveCtx ctx) {
-        return method.getParameterTypes().stream().anyMatch(parameter -> sources.stream()
-                .anyMatch(source -> ctx.isAssignable(source.getType(), parameter)));
+    List<TypeUse> declared(final String name, final ResolveCtx ctx) {
+        return requireNonNull(ctx.callableMethods())
+                .named(name)
+                .map(MethodCandidate::getMethod)
+                .map(method -> ctx.typeUse(method.getReturnType(), method.getMethod()))
+                .distinct()
+                .collect(toUnmodifiableList());
     }
 
     // With a default, the source stands below the member.

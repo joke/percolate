@@ -2,8 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
+import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
-import io.github.joke.percolate.processor.model.FieldReceiver;
+import io.github.joke.percolate.processor.model.Origin;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.MethodCandidate;
@@ -11,6 +12,7 @@ import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -41,6 +43,7 @@ class NamedCase {
     private final Offers offers;
     private final TypeShapes shapes;
     private final SourcePathCheck sourcePaths;
+    private final Specificity specificity;
 
     @VisibleForTesting
     List<Structure.Offer> select(final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
@@ -82,7 +85,7 @@ class NamedCase {
                 .map(Supplier::get)
                 .filter(found -> !found.isEmpty())
                 .findFirst()
-                .map(this::mostSpecific)
+                .map(found -> specificity.mostSpecific(found, this::signature, ctx))
                 .orElseGet(List::of);
     }
 
@@ -114,20 +117,6 @@ class NamedCase {
         return calls.stream().filter(offer -> takes.test(parameter(offer))).collect(toUnmodifiableList());
     }
 
-    @VisibleForTesting
-    List<Structure.Offer> mostSpecific(final List<Structure.Offer> found) {
-        return found.stream()
-                .filter(offer -> found.stream()
-                        .noneMatch(other -> isMoreSpecific(
-                                parameter(other).getType(), parameter(offer).getType())))
-                .collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    boolean isMoreSpecific(final TypeMirror type, final TypeMirror than) {
-        return !ctx.isSameType(type, than) && ctx.types().isSubtype(type, than);
-    }
-
     // Of the methods with one parameter type, the one of the mapper itself, else the one of the first used type.
     @VisibleForTesting
     List<Structure.Offer> preferred(final List<Structure.Offer> found) {
@@ -138,15 +127,8 @@ class NamedCase {
 
     @VisibleForTesting
     boolean precedes(final Structure.Offer first, final Structure.Offer second) {
-        return position(first) < position(second)
-                && ctx.isSameType(parameter(first).getType(), parameter(second).getType());
-    }
-
-    // The position in uses of the called type, or 0 for the mapper itself.
-    @VisibleForTesting
-    int position(final Structure.Offer offer) {
-        final var receiver = call(offer).getReceiver();
-        return receiver instanceof FieldReceiver ? ((FieldReceiver) receiver).getPosition() : 0;
+        return Origin.of(call(first)).position() < Origin.of(call(second)).position()
+                && specificity.isSame(signature(first), signature(second), ctx);
     }
 
     @VisibleForTesting
@@ -157,6 +139,12 @@ class NamedCase {
     @VisibleForTesting
     TypeUse parameter(final Structure.Offer offer) {
         return callRules.argument(offer.getRule()).orElseThrow();
+    }
+
+    // The parameter types by their names. With a source there is one, so that its name does not matter.
+    @VisibleForTesting
+    Map<String, TypeMirror> signature(final Structure.Offer offer) {
+        return Map.of("", parameter(offer).getType());
     }
 
     // A source that can be absent goes to the methods that accept this. If none does, the present value is mapped.

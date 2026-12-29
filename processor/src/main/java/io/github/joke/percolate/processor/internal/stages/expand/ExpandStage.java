@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
+import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
@@ -52,10 +53,11 @@ public class ExpandStage implements Stage {
     @VisibleForTesting
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
         final var callRules = new CallRules(resolveCtx, parameterNames);
+        final var specificity = new Specificity();
         final var resultCheck = new ResultCheck(resolveCtx);
         final var admission = new RuleAdmission(goals, callRules, resultCheck);
         final var typeShapes = new TypeShapes(resolveCtx);
-        final var fit = new MethodFit(resolveCtx, callRules);
+        final var fit = new MethodFit(resolveCtx, callRules, specificity);
         final var offers = new Offers();
         final var structure = new Structure(
                 callRules,
@@ -65,7 +67,7 @@ public class ExpandStage implements Stage {
                 offers,
                 new DeclaredCase(typeShapes, offers),
                 new ChainCase(typeShapes, fit, offers),
-                new NamedCase(resolveCtx, callRules, offers, typeShapes, sourcePaths),
+                new NamedCase(resolveCtx, callRules, offers, typeShapes, sourcePaths, specificity),
                 new BranchCase(typeShapes, offers));
         return new GoalSearch(
                 strategies,
