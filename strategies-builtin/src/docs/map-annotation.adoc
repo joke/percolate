@@ -54,11 +54,12 @@ include::example$mapannotation/AccountMapperImpl.java[tag=map,indent=0]
 | `using`
 | optional
 | The name of the method that converts the value (see
-  xref:conversion-methods.adoc#_using[Name the method]). Requires `source`; illegal with `constant`, with an empty name
-  and for a target with nested targets. A `defaultValue` then applies before the call.
+  xref:conversion-methods.adoc#_using[Name the method]). Without `source`, the method gets
+  xref:conversion-methods.adoc#_using_by_name[the parameters by their names]. Illegal with `constant`, with an empty name
+  and for a target with nested targets. A `defaultValue` requires `source`, and applies before the call.
 |===
 
-Exactly one of `source` and `constant` must be present on a directive.
+A directive has `source` or `constant`, and not both. With `using`, it can have none of them.
 
 == source
 

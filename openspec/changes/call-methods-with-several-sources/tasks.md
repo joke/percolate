@@ -42,7 +42,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 7. The manual
 
-- [ ] 7.1 Document the new form with a compiled example, its generated output and the comparison with `@Ambient`. Show the overloads for `Pet` and `Duck`, and that `@MapSubtype` selects by the value. Update the pages for `@Map`, several parameters and errors. Verify against the delta of `user-manual` and with the Antora build.
+- [x] 7.1 Document the new form with a compiled example, its generated output and the comparison with `@Ambient`. Show the overloads for `Pet` and `Duck`, and that `@MapSubtype` selects by the value. Update the pages for `@Map`, several parameters and errors. Verify against the delta of `user-manual` and with the Antora build.
 
 ## 8. Full verification
 

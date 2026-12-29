@@ -594,8 +594,11 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   `DirectiveSink` must also add `reverse`, see xref:reverse-mapping.adoc[The reverse of a method]. `DirectiveSink`
   extends the new `LevelSink`, and `DirectiveReader` has the default
   method `readMapper`.
-* `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH` and `OTHERWISE`. A
-  `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].
+* `Rule.Kind` has the new constant `BRANCH`, and `Premise.Kind` has the new constants `BRANCH`, `OTHERWISE` and
+  `INPUT`. A `switch` over one of these enums must handle them, see xref:subtype-mapping.adoc[Subtype mapping].
+* `Goal` has the new method `hasNamedArguments()`, with the answer `false` by default. A strategy that calls a method
+  for `using` gives each parameter of such a goal with `Premise.input`, see
+  xref:conversion-methods.adoc#_using_by_name[`using` without a `source`].
 
 The strategy SPI is new. A strategy answers how the source of a goal becomes its target, with rules. A strategy
 written for 1.x does not compile. xref:extending.adoc#_migrating_from_the_demand_based_spi[Migrating from the

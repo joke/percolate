@@ -59,4 +59,23 @@ class ConversionMethodDocExampleSpec extends Specification {
             tags == ['glass', 'red']
         }
     }
+
+    def 'without a source, the parameters get their values by name'() {
+        when:
+        def view = new ProfileMapperImpl().map(new Account('ann'), new Settings('en'))
+
+        then:
+        0 * _
+
+        expect:
+        view.label == 'ann (en)'
+    }
+
+    def 'the declared type selects the overload, not the value'() {
+        def mapper = new GreetingMapperImpl()
+
+        expect:
+        mapper.duck(new Duck(), 'ann') == 'Quack, duck of ann'
+        mapper.pet(new Duck(), 'ann') == 'Hello, pet of ann'
+    }
 }
