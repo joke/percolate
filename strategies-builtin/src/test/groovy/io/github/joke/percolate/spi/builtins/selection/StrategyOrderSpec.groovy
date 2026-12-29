@@ -34,7 +34,7 @@ class StrategyOrderSpec extends Specification {
         def reversed = PercolateCompiler.compileAll(sources)
 
         then:
-        2 * ProcessorModule.expansionStrategies(_ as Extensions) >>> [strategies, strategies.reverse()]
+        2 * ProcessorModule.expansionStrategies { it instanceof Extensions } >>> [strategies, strategies.reverse()]
         _ * ProcessorModule._
         0 * _
 

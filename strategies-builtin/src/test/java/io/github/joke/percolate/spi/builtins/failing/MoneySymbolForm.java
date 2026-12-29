@@ -8,12 +8,14 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 
+import static io.github.joke.percolate.spi.CompilerOption.oneOf;
+
 /** Test-only: a form for no type, with an option. No service file of the tests names it. */
 public final class MoneySymbolForm implements TextForm {
 
     @Override
     public Stream<CompilerOption> options() {
-        return Stream.of(CompilerOption.oneOf("money.symbol", "code", "sign"));
+        return Stream.of(oneOf("money.symbol", "code", "sign"));
     }
 
     @Override

@@ -35,12 +35,14 @@ final class Pipeline {
     }
 
     // A stage can stop the work for this mapper. Its error is recorded, so the normal path handles it.
+    // Gives whether all stages ran.
     @VisibleForTesting
-    void runStages(final MapperContext ctx) {
+    boolean runStages(final MapperContext ctx) {
         try {
             stages.forEach(s -> s.run(ctx));
+            return true;
         } catch (final MapperStopped stopped) {
-            // the error is on ctx
+            return false;
         }
     }
 }

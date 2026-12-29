@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Test-only sequence of a third party: {@code m.Bag}, which cannot contain {@code null}. It is inert for each other
@@ -40,7 +41,7 @@ public final class BagContainer implements Sequence {
 
     @Override
     public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.from($T.of($L))", TYPE, java.util.stream.Stream.class, value);
+        return CodeBlock.of("$T.from($T.of($L))", TYPE, Stream.class, value);
     }
 
     @Override

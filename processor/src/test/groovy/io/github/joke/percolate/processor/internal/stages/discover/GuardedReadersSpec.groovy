@@ -35,7 +35,7 @@ class GuardedReadersSpec extends Specification {
         def result = readers.read(ctx, method)
 
         then:
-        1 * guard.guard(ctx, method, _ as Supplier) >> { c, m, Supplier work -> Optional.of(work.get()) }
+        1 * guard.guard(ctx, method) { it instanceof Supplier } >> { c, m, Supplier work -> Optional.of(work.get()) }
         1 * readerA.read(element) { sinks << it }
         1 * readerB.read(element) { sinks << it }
         0 * _
@@ -53,7 +53,7 @@ class GuardedReadersSpec extends Specification {
         def result = readers.readMapper(ctx)
 
         then:
-        1 * guard.guard(ctx, _ as Supplier) >> { c, Supplier work -> Optional.of(work.get()) }
+        1 * guard.guard(ctx) { it instanceof Supplier } >> { c, Supplier work -> Optional.of(work.get()) }
         2 * ctx.mapperType >> mapperType
         1 * readerA.readMapper(mapperType) { sinks << it }
         1 * readerB.readMapper(mapperType) { sinks << it }
@@ -70,7 +70,7 @@ class GuardedReadersSpec extends Specification {
         readers.read(ctx, method)
 
         then:
-        1 * guard.guard(ctx, method, _ as Supplier) >> Optional.empty()
+        1 * guard.guard(ctx, method) { it instanceof Supplier } >> Optional.empty()
         thrown(MapperStopped)
         0 * _
     }
@@ -82,7 +82,7 @@ class GuardedReadersSpec extends Specification {
         readers.readMapper(ctx)
 
         then:
-        1 * guard.guard(ctx, _ as Supplier) >> Optional.empty()
+        1 * guard.guard(ctx) { it instanceof Supplier } >> Optional.empty()
         thrown(MapperStopped)
         0 * _
     }

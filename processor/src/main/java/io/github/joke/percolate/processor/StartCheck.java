@@ -58,11 +58,13 @@ class StartCheck {
     private final Set<String> declaredNames = new LinkedHashSet<>();
 
     // The names of the options that extensions declare. Empty before the check.
+    @VisibleForTesting
     Set<String> extensionOptions() {
         return Set.copyOf(declaredNames);
     }
 
     // Reports each problem, and gives whether there is none.
+    @VisibleForTesting
     boolean check(final Map<String, String> options) {
         final var problems = new ArrayList<String>();
         extensions.getFailures().forEach((name, thrown) -> problems.add(guard.failure(name, thrown)));

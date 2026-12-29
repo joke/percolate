@@ -11,6 +11,7 @@ import spock.lang.Tag
 
 import javax.annotation.processing.Messager
 import javax.tools.Diagnostic
+import java.util.stream.Stream
 import java.util.function.Consumer
 import java.util.function.Supplier
 
@@ -40,12 +41,12 @@ class StartCheckSpec extends Specification {
         1 * extensions.failures >> ['a.Broken': failure]
         1 * guard.failure('a.Broken', failure) >> 'broken'
         1 * extensions.all >> [first, second]
-        2 * check.checked(_ as Extension, _ as List) >> { extension, problems -> [scale].stream() }
+        2 * check.checked({ it instanceof Extension }) { it instanceof List } >> { extension, problems -> [scale].stream() }
         1 * check.own() >> [].stream()
-        1 * check.values(_, ['money.scale': '3', 'unknown': 'x']) >> ['wrong', 'wrong'].stream()
+        1 * check.values({ it instanceof Stream }, ['money.scale': '3', 'unknown': 'x']) >> ['wrong', 'wrong'].stream()
         1 * messager.printMessage(Diagnostic.Kind.ERROR, 'broken')
         1 * messager.printMessage(Diagnostic.Kind.ERROR, 'wrong')
-        1 * check.check(_ as Map)
+        1 * check._
         0 * _
 
         expect:
@@ -61,8 +62,8 @@ class StartCheckSpec extends Specification {
         1 * extensions.failures >> [:]
         1 * extensions.all >> []
         1 * check.own() >> [].stream()
-        1 * check.values(_, [:]) >> [].stream()
-        1 * check.check([:])
+        1 * check.values({ it instanceof Stream }, [:]) >> [].stream()
+        1 * check._
         0 * _
 
         expect:
@@ -81,7 +82,7 @@ class StartCheckSpec extends Specification {
         1 * check.kinds(extension) >> Optional.of('two kinds')
         1 * check.container(extension, problems) >> { }
         1 * check.options(extension, problems) >> [scale]
-        1 * check.checked(extension, problems)
+        1 * check._
         0 * _
 
         expect:
@@ -114,9 +115,9 @@ class StartCheckSpec extends Specification {
         check.container(sequence, [])
 
         then:
-        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
         1 * check.statements(sequence) >> 'a.Bag'
-        1 * check.container(sequence, [])
+        1 * check._
         0 * _
     }
 
@@ -129,12 +130,12 @@ class StartCheckSpec extends Specification {
         check.container(sequence, problems)
 
         then:
-        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed ->
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed ->
             failed.accept(failure)
             Optional.empty()
         }
         1 * guard.failure({ it.contains('Sequence') }, failure) >> 'broken'
-        1 * check.container(sequence, problems)
+        1 * check._
         0 * _
 
         expect:
@@ -148,7 +149,7 @@ class StartCheckSpec extends Specification {
         check.container(extension, [])
 
         then:
-        1 * check.container(extension, [])
+        1 * check._
         0 * _
     }
 
@@ -161,7 +162,7 @@ class StartCheckSpec extends Specification {
         then:
         1 * sequence.acceptsNullElements() >> true
         1 * sequence.typeName() >> 'a.Bag'
-        1 * check.statements(sequence)
+        1 * check._
         0 * _
 
         expect:
@@ -175,9 +176,9 @@ class StartCheckSpec extends Specification {
         def options = check.options(extension, [])
 
         then:
-        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
         1 * extension.options() >> [scale].stream()
-        1 * check.options(extension, [])
+        1 * check._
         0 * _
 
         expect:
@@ -193,12 +194,12 @@ class StartCheckSpec extends Specification {
         def options = check.options(extension, problems)
 
         then:
-        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed ->
+        1 * guard.attempt({ it instanceof Supplier }) { it instanceof Consumer } >> { Supplier work, Consumer failed ->
             failed.accept(failure)
             Optional.empty()
         }
         1 * guard.failure({ it.contains('Extension') }, failure) >> 'broken'
-        1 * check.options(extension, problems)
+        1 * check._
         0 * _
 
         expect:

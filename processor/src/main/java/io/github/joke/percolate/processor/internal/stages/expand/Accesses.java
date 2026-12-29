@@ -18,7 +18,9 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.Premise.Kind.SOURCE;
 import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -81,12 +83,20 @@ class Accesses {
     // Whether the rule maps the source of goal with a body that gets the present value.
     @VisibleForTesting
     boolean isGuard(final GoalKey goal, final Rule rule) {
-        final var from = goal.source().orElseThrow();
-        final var premises = rule.getPremises();
-        return rule.getKind() == Rule.Kind.PRESENT
+        return hasPresentBody(rule) && takes(goal.source().orElseThrow(), rule.getPremises());
+    }
+
+    @VisibleForTesting
+    boolean hasPresentBody(final Rule rule) {
+        return rule.getKind() == PRESENT
                 && rule.getCodegen() instanceof ScopeCodegen
-                && premises.size() == 2
-                && premises.get(0).getKind() == Premise.Kind.SOURCE
+                && rule.getPremises().size() == 2;
+    }
+
+    // Whether the premises take the source from and give its present value to the body.
+    @VisibleForTesting
+    boolean takes(final TypeUse from, final List<Premise> premises) {
+        return premises.get(0).getKind() == SOURCE
                 && ctx.isAssignable(from, premises.get(0).getType())
                 && premises.get(1).getVariable().equals(Optional.of(from.withNullness(NON_NULL)));
     }

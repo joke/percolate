@@ -127,8 +127,10 @@ class ExtensionGuardSpec extends Specification {
 
         then:
         1 * ctx.report {
-            it.permanent &&
-                    it.message == "the extension ${extension.getClass().name} failed: java.lang.IllegalStateException: broken"
+            verifyAll(it) {
+                permanent
+                message == "the extension ${extension.getClass().name} failed: java.lang.IllegalStateException: broken"
+            }
         }
         0 * _
 

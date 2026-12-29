@@ -2,7 +2,6 @@ package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.ResolveCtx
 
 /** A presence container that states only what it must, so that each default of {@link Presence} stays in effect. */
 class TestPresence implements Presence {

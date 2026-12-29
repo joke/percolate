@@ -46,6 +46,7 @@ class ValueWrappingSpec extends Specification {
 
         expect:
         rules*.kind == [Rule.Kind.WRAP]
+        rules[0].premises == [Premise.from(TypeUse.nonNull(item))]
     }
 
     def 'a target that is no container gets no rule'() {
