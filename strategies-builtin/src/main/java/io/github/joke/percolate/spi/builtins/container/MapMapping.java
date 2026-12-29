@@ -3,12 +3,12 @@ package io.github.joke.percolate.spi.builtins.container;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -31,7 +31,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // A target whose class cannot be created is refused, and a method of the author must give it.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class MapMapping implements ExpansionStrategy {
+public final class MapMapping implements RuleStrategy {
 
     private final MapCreation creation = new MapCreation();
     private final MapLimits limits = new MapLimits();

@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.deferral;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
@@ -22,7 +22,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
  * Lombok-generated member appearing on a later round. Inert for every other test on the same classpath: it applies
  * only to the fixture type unique to this one test.
  */
-public final class DeferredWidgetFixtureStrategy implements ExpansionStrategy {
+public final class DeferredWidgetFixtureStrategy implements RuleStrategy {
 
     private static final String WIDGET = "examples.deferral.Widget";
     private static final String STRING = "java.lang.String";

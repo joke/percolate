@@ -3,10 +3,10 @@ package io.github.joke.percolate.spi.builtins.table;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.EntryCodegen;
 import io.github.joke.percolate.spi.EntryRenderContext;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
@@ -19,7 +19,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
  * Test-only strategy of a third party for its own type with keys and values, {@code tables.Table}. It is inert
  * for each other type.
  */
-public final class TableFixtureStrategy implements ExpansionStrategy {
+public final class TableFixtureStrategy implements RuleStrategy {
 
     private static final String TABLE = "tables.Table";
 

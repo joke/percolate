@@ -4,12 +4,12 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -36,7 +36,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 //
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class SequenceMapping implements ExpansionStrategy {
+public final class SequenceMapping implements RuleStrategy {
 
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {

@@ -6,7 +6,7 @@ import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Refusal
@@ -401,7 +401,7 @@ class StructureSpec extends Specification {
     def 'a generated method is no step of a chain'() {
         def candidate = io.github.joke.percolate.processor.test.Graphs.call(
                 io.github.joke.percolate.processor.test.FakeElements.method('m', null))
-        def generated = new Structure.Offer(ExpansionStrategy, offer(Rule.Kind.CALL).rule.calling(candidate))
+        def generated = new Structure.Offer(RuleStrategy, offer(Rule.Kind.CALL).rule.calling(candidate))
         def conversion = offer(Rule.Kind.CONVERT)
 
         when:
@@ -666,13 +666,13 @@ class StructureSpec extends Specification {
     }
 
     private Structure.Offer offer(final Rule.Kind kind) {
-        new Structure.Offer(ExpansionStrategy, Rule.of(kind, kind.name(), 1, CODE, Premise.from(type('A'))))
+        new Structure.Offer(RuleStrategy, Rule.of(kind, kind.name(), 1, CODE, Premise.from(type('A'))))
     }
 
     private Structure.Offer method(final Object parameter, final Object result) {
         def parameterType = parameter instanceof TypeUse ? parameter : type(parameter as String)
         def resultType = result instanceof TypeUse ? result : type(result as String)
-        new Structure.Offer(ExpansionStrategy,
+        new Structure.Offer(RuleStrategy,
                 Rule.of(Rule.Kind.CALL, 'CALL', 1, CODE, Premise.from(parameterType)).returning(resultType))
     }
 

@@ -22,16 +22,17 @@ public final class FormChoice {
 
     private static final int ONE = 1;
 
-    public Stream<Answer> choose(
+    public <A extends Answer> Stream<A> choose(
             final List<TextForm> forms,
             final TypeMirror type,
             final Subject subject,
             final ResolveCtx ctx,
-            final Supplier<Stream<Answer>> none,
-            final Function<TextForm, Stream<Answer>> one) {
+            final Function<Refusal, A> two,
+            final Supplier<Stream<A>> none,
+            final Function<TextForm, Stream<A>> one) {
         if (forms.size() > ONE) {
-            return Stream.of(Refusal.of(subject, clash(forms, type, ctx))
-                    .correcting("Remove one of them from the processor path"));
+            return Stream.of(two.apply(Refusal.of(subject, clash(forms, type, ctx))
+                    .correcting("Remove one of them from the processor path")));
         }
         return forms.isEmpty() ? none.get() : one.apply(forms.get(0));
     }

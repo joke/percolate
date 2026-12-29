@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.number
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Decline
@@ -39,7 +40,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a goal without a source has no conversion'() {
         when:
-        def rules = conversion.rules(Goals.forTarget(target), ctx).toList()
+        def rules = Steps.of(conversion.conversions(Goals.forTarget(target), ctx))
 
         then:
         0 * _
@@ -52,7 +53,7 @@ class BigNumberConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(target), TypeUse.nonNull(source))
 
         when:
-        def rules = conversion.rules(goal, ctx).toList()
+        def rules = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> false
@@ -65,7 +66,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'another target gives an empty stream'() {
         when:
-        def rules = conversion.numberRules(source, target, ctx)
+        def rules = Steps.unwrap(conversion.numberRules(source, target, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> false
@@ -80,7 +81,7 @@ class BigNumberConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(target), TypeUse.nonNull(source))
 
         when:
-        def rules = conversion.rules(goal, ctx).toList()
+        def rules = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> true
@@ -97,7 +98,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a source that is no number is declined, without a correction'() {
         when:
-        def rules = conversion.numberRules(source, target, ctx).toList()
+        def rules = Steps.of(conversion.numberRules(source, target, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> true
@@ -120,7 +121,7 @@ class BigNumberConversionSpec extends Specification {
         def method = new ResolvedMethod(element, target, [source], [])
 
         when:
-        def rules = conversion.numberRules(source, target, ctx).toList()
+        def rules = Steps.of(conversion.numberRules(source, target, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> false
@@ -139,7 +140,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a source that is a number has the conversions of the target: BigInteger #integer'() {
         when:
-        def rules = conversion.numberRules(source, target, ctx).toList()
+        def rules = Steps.of(conversion.numberRules(source, target, ctx))
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> integer
@@ -193,7 +194,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a BigInteger comes from a long'() {
         when:
-        def rules = conversion.integers(target, ctx).toList()
+        def rules = Steps.of(conversion.integers(target, ctx))
         def code = rules[0].codegen.render(inputs).toString()
 
         then:
@@ -213,7 +214,7 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a BigDecimal comes from a long, a double, a float and a BigInteger'() {
         when:
-        def rules = conversion.decimals(target, ctx).toList()
+        def rules = Steps.of(conversion.decimals(target, ctx))
         def code = rules.collect { it.codegen.render(inputs).toString() }
 
         then:

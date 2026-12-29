@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -34,8 +35,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     def 'a present @Map(zone) wins, is frozen, and is stamped consumed'() {
         when:
-        def specs = instantLocalDateTimeBridge
-                .rules(Goals.withZone(localDateTimeType, 'Europe/Berlin'), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.withZone(localDateTimeType, 'Europe/Berlin'), ctx))
                 
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
@@ -61,7 +61,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     def 'absent directive zone falls back to the configured processor option, frozen, not stamped'() {
         when:
-        def specs = instantLocalDateTimeBridge.rules(Goals.forTarget(localDateTimeType, Nullability.NULLABLE), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.forTarget(localDateTimeType, Nullability.NULLABLE), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -83,7 +83,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     def 'absent directive zone and absent processor option defers to generated systemDefault()'() {
         when:
-        def specs = instantLocalDateTimeBridge.rules(Goals.forTarget(localDateTimeType), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.forTarget(localDateTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -105,7 +105,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
 
     def 'demanding Instant from LocalDateTime crosses the bridge the other way'() {
         when:
-        def specs = instantLocalDateTimeBridge.rules(Goals.forTarget(instantType), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.forTarget(instantType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
@@ -132,7 +132,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
     // The reverse crossing reads the same @Map(zone) member, freezes it, and stamps it consumed.
     def 'a present @Map(zone) also drives, and is consumed by, the LocalDateTime to Instant crossing'() {
         when:
-        def specs = instantLocalDateTimeBridge.rules(Goals.withZone(instantType, 'Europe/Berlin'), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.withZone(instantType, 'Europe/Berlin'), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
@@ -156,7 +156,7 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         TypeMirror stringType = Mock()
 
         when:
-        def specs = instantLocalDateTimeBridge.rules(Goals.forTarget(stringType), ctx).toList()
+        def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.forTarget(stringType), ctx))
 
         then:
         1 * ctx.isType(stringType, 'java.time.LocalDateTime') >> false

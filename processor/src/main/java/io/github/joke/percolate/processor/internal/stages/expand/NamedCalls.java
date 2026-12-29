@@ -7,7 +7,6 @@ import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Rule;
@@ -32,7 +31,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class NamedCalls {
 
-    private final List<ExpansionStrategy> strategies;
+    private final Answers answers;
     private final SourcePathCheck sourcePaths;
     private final ParameterNames parameterNames;
     private final Specificity specificity;
@@ -127,20 +126,21 @@ public class NamedCalls {
                 .caller(Optional.empty());
     }
 
-    // The calls that the strategies offer for the goal. Their refusals are of no interest here: the search has them
+    // The calls that the extensions offer for the goal. Their refusals are of no interest here: the search has them
     // too.
     @VisibleForTesting
     Stream<Structure.Offer> offers(final GoalKey goal, final ResolveCtx ctx) {
-        return strategies.stream().flatMap(strategy -> offers(strategy, goal, ctx));
+        return answers.of(goal, ctx).flatMap(given -> calls(given).stream());
     }
 
     @VisibleForTesting
-    Stream<Structure.Offer> offers(final ExpansionStrategy strategy, final GoalKey goal, final ResolveCtx ctx) {
+    List<Structure.Offer> calls(final Answers.Given given) {
         final var rules = new ArrayList<Rule>();
-        strategy.rules(goal, ctx).forEach(answer -> answer.match(rules::add, this::ignore, this::ignore));
+        given.getAnswer().match(rules::add, this::ignore, this::ignore);
         return rules.stream()
                 .filter(rule -> rule.getKind() == CALL)
-                .map(rule -> new Structure.Offer(strategy.getClass(), rule));
+                .map(rule -> new Structure.Offer(given.getExtension(), rule))
+                .collect(toUnmodifiableList());
     }
 
     // A refusal or a decline of the offer.

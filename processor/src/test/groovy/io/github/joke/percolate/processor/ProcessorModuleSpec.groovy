@@ -30,8 +30,9 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptio
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
 import io.github.joke.percolate.spi.Accessor
 import io.github.joke.percolate.spi.Construction
+import io.github.joke.percolate.spi.Conversion
 import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.TextForm
@@ -286,7 +287,8 @@ class ProcessorModuleSpec extends Specification {
 
         where:
         role              | provide
-        ExpansionStrategy | { Extensions e -> ProcessorModule.expansionStrategies(e) }
+        RuleStrategy      | { Extensions e -> ProcessorModule.ruleStrategies(e) }
+        Conversion        | { Extensions e -> ProcessorModule.conversions(e) }
         Accessor          | { Extensions e -> ProcessorModule.accessors(e) }
         Construction      | { Extensions e -> ProcessorModule.constructions(e) }
         DirectiveReader   | { Extensions e -> ProcessorModule.directiveReaders(e) }

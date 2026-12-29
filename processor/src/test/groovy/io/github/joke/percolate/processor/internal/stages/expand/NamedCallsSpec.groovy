@@ -8,7 +8,7 @@ import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
 import io.github.joke.percolate.spi.Answer
 import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
@@ -34,7 +34,7 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class NamedCallsSpec extends Specification {
 
-    ExpansionStrategy strategy = Mock()
+    RuleStrategy strategy = Mock()
     ResolveCtx ctx = Mock()
     SourcePathCheck sourcePaths = Mock()
     ParameterNames names = Mock()
@@ -42,7 +42,7 @@ class NamedCallsSpec extends Specification {
     Suggestions suggestions = Mock()
 
     @Subject
-    NamedCalls calls = new NamedCalls([strategy], sourcePaths, names, specificity, suggestions)
+    NamedCalls calls = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, specificity, suggestions)
 
     static Rule rule(final Rule.Kind kind, final String result) {
         Rule.of(kind, result, 1, CODE, Premise.from(type('S'))).returning(type(result))
@@ -53,7 +53,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'the results are those of the closest methods, else of all: #cause'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
+        NamedCalls spied = Spy(constructorArgs: [new Answers([], [strategy]), sourcePaths, names, specificity, suggestions])
         NamedCase named = Mock()
         def goal = calls.goal('conv', Optional.of(type('S')), type('T'), inputs())
         def one = offer('A')
@@ -84,7 +84,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'by name, the results are those of the selection by name'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
+        NamedCalls spied = Spy(constructorArgs: [new Answers([], [strategy]), sourcePaths, names, specificity, suggestions])
         NamedCase named = Mock()
         def goal = calls.goalByName('conv', type('T'), inputs())
         def one = offer('A')
@@ -158,7 +158,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'a method takes a source if the strategies offer a call without names: #cause'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
+        NamedCalls spied = Spy(constructorArgs: [new Answers([], [strategy]), sourcePaths, names, specificity, suggestions])
         def goal = calls.goal('conv', Optional.empty(), type('T'), inputs())
 
         when:
@@ -180,7 +180,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'names give the arguments if candidates have one set of names and none is the generated method: #cause'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
+        NamedCalls spied = Spy(constructorArgs: [new Answers([], [strategy]), sourcePaths, names, specificity, suggestions])
         Arguments arguments = Mock()
         ResolvedMethod generated = Mock()
         def goal = calls.goalByName('conv', type('T'), inputs())
@@ -233,7 +233,7 @@ class NamedCallsSpec extends Specification {
                 .returning(type('A'))
 
         when:
-        def results = new NamedCalls([strategy], sourcePaths, names, new Specificity(), suggestions)
+        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(), suggestions)
                 .results('conv', type('S'), type('T'), inputs(), ctx)
 
         then:
@@ -252,7 +252,7 @@ class NamedCallsSpec extends Specification {
                 .returning(type('R'))
 
         when:
-        def results = new NamedCalls([strategy], sourcePaths, names, new Specificity(), suggestions)
+        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(), suggestions)
                 .resultsByName('conv', type('T'), inputs(input('a', type('A'))), ctx)
 
         then:

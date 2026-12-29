@@ -7,7 +7,6 @@ import io.github.joke.percolate.processor.internal.graph.Operand;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
@@ -38,7 +37,7 @@ import static java.util.stream.Stream.concat;
 @RequiredArgsConstructor
 class GoalSearch {
 
-    private final List<ExpansionStrategy> strategies;
+    private final Answers answers;
     private final Shapes shapes;
     private final SourceReads sourceReads;
     private final ResolveCtx ctx;
@@ -83,9 +82,7 @@ class GoalSearch {
     @VisibleForTesting
     void expand(final GoalNode node) {
         if (node.getGoal().getPath().isEmpty()) {
-            final var offers = strategies.stream()
-                    .flatMap(strategy -> offers(node, strategy))
-                    .collect(toUnmodifiableList());
+            final var offers = offers(node).collect(toUnmodifiableList());
             structure
                     .select(node.getGoal(), built(node.getGoal(), offers), node.getRefusals()::add)
                     .forEach(offer -> weigh(node, offer));
@@ -126,13 +123,13 @@ class GoalSearch {
                 .orElseThrow();
     }
 
-    // The rules that one strategy offers. Its refusals belong to the goal, whatever rule is used.
+    // The rules that the extensions offer. Their refusals belong to the goal, whatever rule is used.
     @VisibleForTesting
-    Stream<Structure.Offer> offers(final GoalNode node, final ExpansionStrategy strategy) {
+    Stream<Structure.Offer> offers(final GoalNode node) {
         final var offers = Stream.<Structure.Offer>builder();
-        strategy.rules(node.getGoal(), ctx)
-                .forEach(answer -> answer.match(
-                        rule -> offers.add(new Structure.Offer(strategy.getClass(), rule)),
+        answers.of(node.getGoal(), ctx).forEach(given -> given.getAnswer()
+                .match(
+                        rule -> offers.add(new Structure.Offer(given.getExtension(), rule)),
                         node.getRefusals()::add,
                         node.getDeclines()::add));
         return offers.build()

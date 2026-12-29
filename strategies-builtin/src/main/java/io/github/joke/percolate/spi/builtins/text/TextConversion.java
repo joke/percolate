@@ -2,15 +2,14 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionAnswer;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Decline;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.util.Optional;
@@ -21,7 +20,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
@@ -34,7 +32,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // also partial.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class TextConversion implements ExpansionStrategy {
+public final class TextConversion implements Conversion {
 
     private static final String STRING = "java.lang.String";
 
@@ -42,13 +40,13 @@ public final class TextConversion implements ExpansionStrategy {
     private final AuthorMethods authorMethods = new AuthorMethods();
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.source().stream().flatMap(source -> answers(source.withNullness(NON_NULL), goal.target(), ctx));
     }
 
     // Exactly one side is a String; the form belongs to the other one.
     @VisibleForTesting
-    Stream<Answer> answers(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> answers(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         final var toText = ctx.isType(target.getType(), STRING);
         if (!offers(toText, source.getType(), target.getType(), ctx)) {
             return Stream.empty();
@@ -59,6 +57,7 @@ public final class TextConversion implements ExpansionStrategy {
                 type,
                 none(),
                 ctx,
+                clash -> clash,
                 () -> Stream.of(unknown(toText, type, ctx)),
                 form -> toText
                         ? directed(source, target, false, value -> form.toText(value, type, ctx), ctx)
@@ -67,14 +66,14 @@ public final class TextConversion implements ExpansionStrategy {
 
     // No form says how the text of the type is written or read.
     @VisibleForTesting
-    Answer unknown(final boolean toText, final TypeMirror type, final ResolveCtx ctx) {
+    ConversionAnswer unknown(final boolean toText, final TypeMirror type, final ResolveCtx ctx) {
         final var direction = toText ? "writes no text for " : "reads no text as ";
         return Decline.of("a text conversion", "percolate " + direction + ctx.simpleName(type));
     }
 
     // A form can have one direction only. Then a method of the author is the way to the other one.
     @VisibleForTesting
-    Stream<Answer> directed(
+    Stream<ConversionAnswer> directed(
             final TypeUse source,
             final TypeUse target,
             final boolean partial,
@@ -85,7 +84,7 @@ public final class TextConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Answer noDirection(final TypeUse source, final TypeUse target) {
+    ConversionAnswer noDirection(final TypeUse source, final TypeUse target) {
         return Decline.of("a text conversion", "the text form cannot convert " + source.text() + " to " + target.text())
                 .correcting("Add a method such as '" + target.text() + " convert(" + source.text() + " source)'");
     }
@@ -98,19 +97,16 @@ public final class TextConversion implements ExpansionStrategy {
 
     // Whether the form has the direction does not depend on the value, so it is asked one time without one.
     @VisibleForTesting
-    Stream<Answer> rule(
+    Stream<ConversionAnswer> rule(
             final TypeUse source,
             final TypeUse target,
             final boolean partial,
             final Function<CodeBlock, Optional<CodeBlock>> direction) {
         final OperationCodegen codegen =
                 inputs -> direction.apply(inputs.single()).orElseThrow();
-        return direction.apply(CodeBlock.of("")).stream().map(offered -> Rule.of(
-                        CONVERT,
-                        conversion(source.getType(), target.getType()),
-                        LAST_RESORT,
-                        codegen,
-                        Premise.source(source))
-                .withPartial(partial));
+        return direction.apply(CodeBlock.of("")).stream()
+                .map(offered -> ConversionStep.ofSource(source, conversion(source.getType(), target.getType()), codegen)
+                        .weighing(LAST_RESORT)
+                        .asPartial(partial));
     }
 }

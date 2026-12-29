@@ -3,11 +3,11 @@ package io.github.joke.percolate.spi.builtins.memberconflict;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -25,7 +25,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
  * to catch. Applies only to {@code examples.memberconflict.Widget}, a fixture type unique to this test, so it is
  * inert for every other test on the same classpath.
  */
-public final class MemberConflictFixtureStrategy implements ExpansionStrategy {
+public final class MemberConflictFixtureStrategy implements RuleStrategy {
 
     private static final String WIDGET = "examples.memberconflict.Widget";
     private static final String STRING = "java.lang.String";

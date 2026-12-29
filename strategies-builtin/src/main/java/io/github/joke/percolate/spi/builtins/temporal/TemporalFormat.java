@@ -3,18 +3,17 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CompilerOption;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionAnswer;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +23,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
-import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static java.util.stream.Stream.concat;
@@ -34,8 +30,8 @@ import static java.util.stream.Stream.concat;
 // @Map(format = "…") for String ⇄ java.time types (design D6 of change add-temporal-type-mapping): parses a
 // String source into, and renders a String from, LocalDate, LocalDateTime, OffsetDateTime, or ZonedDateTime,
 // via a java.time.format.DateTimeFormatter — immutable and thread-safe, so it is requested as a single shared
-// private static final class member (deduplicated by pattern) rather than rebuilt per call. Implements
-// ExpansionStrategy directly (like InstantLocalDateTimeBridge) because it reads the directive and stamps
+// private static final class member (deduplicated by pattern) rather than rebuilt per call. It reads the directive and
+// stamps
 // "format" consumed. Formatting is target-blind in one direction (any roster java.time type in scope may format
 // to String, over-emitted so the engine picks whichever is reachable) and source-blind in the other (String
 // always parses to the wanted java.time target).
@@ -48,7 +44,7 @@ import static java.util.stream.Stream.concat;
 // partial operation, so an unrelated method never wins because of that (design D12 of change element-nullness).
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class TemporalFormat implements ExpansionStrategy {
+public final class TemporalFormat implements Conversion {
 
     private static final ClassName DATE_TIME_FORMATTER = ClassName.get("java.time.format", "DateTimeFormatter");
     private static final String STRING = "java.lang.String";
@@ -67,7 +63,7 @@ public final class TemporalFormat implements ExpansionStrategy {
     }
 
     @Override
-    public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<? extends ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         final var formatInput = goal.option(FORMAT_KEY);
         final var pattern = formatInput.flatMap(DirectiveInput::getValue);
         if (pattern.isEmpty()) {
@@ -84,7 +80,7 @@ public final class TemporalFormat implements ExpansionStrategy {
 
     // The reason belongs to a goal that a format could reach.
     @VisibleForTesting
-    Stream<Answer> refusal(
+    Stream<ConversionAnswer> refusal(
             final TypeUse target,
             final boolean toText,
             final DirectiveInput input,
@@ -100,7 +96,7 @@ public final class TemporalFormat implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Rule> formats(
+    Stream<ConversionStep> formats(
             final Goal goal,
             final String pattern,
             final DirectiveInput input,
@@ -130,7 +126,7 @@ public final class TemporalFormat implements ExpansionStrategy {
 
     // sourceFqn.format(formatter) — one over-emitted candidate per roster java.time source type.
     @VisibleForTesting
-    Optional<Rule> formatStep(
+    Optional<ConversionStep> formatStep(
             final String sourceFqn,
             final TypeUse target,
             final MemberRequest memberRequest,
@@ -143,19 +139,14 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("$L.format($L)", inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(sourceType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(sourceType)))
-                .withConsumed(Set.of(formatInput))
-                .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
+                .consuming(Set.of(formatInput))
+                .requesting(List.of(memberRequest)));
     }
 
     // Target.parse(str, formatter) — the wanted java.time target, parsed from a String.
     @VisibleForTesting
-    Optional<Rule> parseStep(
+    Optional<ConversionStep> parseStep(
             final TypeUse target,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
@@ -171,19 +162,14 @@ public final class TemporalFormat implements ExpansionStrategy {
         final var stringType = stringElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of(
                 "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(stringType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(stringType)))
-                .withConsumed(Set.of(formatInput))
-                .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
+                .consuming(Set.of(formatInput))
+                .requesting(List.of(memberRequest)));
     }
 
     // formatter.withZone(zone).format(instant).
     @VisibleForTesting
-    Optional<Rule> formatInstantStep(
+    Optional<ConversionStep> formatInstantStep(
             final Goal goal,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
@@ -198,19 +184,14 @@ public final class TemporalFormat implements ExpansionStrategy {
                 "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
         final var instantType = instantElement.asType();
         final var target = goal.target();
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(instantType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(instantType)))
-                .withConsumed(consumed(formatInput, zoneInput))
-                .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target.getType()), codegen)
+                .consuming(consumed(formatInput, zoneInput))
+                .requesting(List.of(memberRequest)));
     }
 
     // formatter.withZone(zone).parse(str, Instant::from); the zone applies only if the text has no offset.
     @VisibleForTesting
-    Optional<Rule> parseInstantStep(
+    Optional<ConversionStep> parseInstantStep(
             final Goal goal,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
@@ -229,14 +210,9 @@ public final class TemporalFormat implements ExpansionStrategy {
                 INSTANT);
         final var stringType = stringElement.asType();
         final var target = goal.target();
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(stringType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(stringType)))
-                .withConsumed(consumed(formatInput, zoneInput))
-                .withMemberRequests(List.of(memberRequest)));
+        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
+                .consuming(consumed(formatInput, zoneInput))
+                .requesting(List.of(memberRequest)));
     }
 
     @VisibleForTesting

@@ -2,16 +2,16 @@ package io.github.joke.percolate.spi.builtins.enumconversion;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.BodyCodegen;
 import io.github.joke.percolate.spi.BodyRenderContext;
 import io.github.joke.percolate.spi.CompilerOption;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionAnswer;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.SwitchStyle;
@@ -31,8 +31,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.Rule.statements;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -57,7 +55,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // wins.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class EnumConversion implements ExpansionStrategy {
+public final class EnumConversion implements Conversion {
 
     static final String ENUM_KEY = "@MapEnum";
     private static final String SOURCE_PART = "source";
@@ -67,7 +65,7 @@ public final class EnumConversion implements ExpansionStrategy {
     private static final int SWITCH_EXPRESSIONS = 14;
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().getType();
         if (!ctx.isEnum(target)) {
             return Stream.empty();
@@ -85,7 +83,7 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Answer> answers(
+    Stream<ConversionAnswer> answers(
             final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         // Only an enum has this conversion; for a different source there is nothing to say.
         if (!ctx.isEnum(source.getType())) {
@@ -99,7 +97,7 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    List<Answer> wrongOverrides(
+    List<ConversionAnswer> wrongOverrides(
             final TypeMirror source,
             final TypeMirror target,
             final List<DirectiveInput> overrides,
@@ -110,7 +108,7 @@ public final class EnumConversion implements ExpansionStrategy {
         final var sourceConstants = enumConstantNames(ctx, source);
         final var targetConstants = enumConstantNames(ctx, target);
         final var seen = new HashSet<String>();
-        final var refusals = new ArrayList<Answer>();
+        final var refusals = new ArrayList<ConversionAnswer>();
         overrides.forEach(override -> refusals.addAll(wrongOverride(
                 override, ctx.simpleName(source), ctx.simpleName(target), sourceConstants, targetConstants, seen)));
         return refusals;
@@ -118,7 +116,7 @@ public final class EnumConversion implements ExpansionStrategy {
 
     // What is wrong with one @MapEnum: a constant that does not exist, or a source constant that is declared before.
     @VisibleForTesting
-    List<Answer> wrongOverride(
+    List<ConversionAnswer> wrongOverride(
             final DirectiveInput override,
             final String source,
             final String target,
@@ -127,7 +125,7 @@ public final class EnumConversion implements ExpansionStrategy {
             final Set<String> seen) {
         final var from = override.member(SOURCE_PART).orElseThrow();
         final var to = override.member(TARGET_PART).orElseThrow();
-        final var refusals = new ArrayList<Answer>();
+        final var refusals = new ArrayList<ConversionAnswer>();
         unknown(override, from, source, sourceConstants).ifPresent(refusals::add);
         unknown(override, to, target, targetConstants).ifPresent(refusals::add);
         if (!seen.add(from)) {
@@ -139,7 +137,7 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Optional<Answer> unknown(
+    Optional<ConversionAnswer> unknown(
             final DirectiveInput override, final String name, final String type, final List<String> constants) {
         return constants.contains(name)
                 ? Optional.empty()
@@ -150,18 +148,19 @@ public final class EnumConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Answer conversion(
+    ConversionAnswer conversion(
             final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         final var constants = enumConstantNames(ctx, source.getType());
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
         final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
-        return statements(CONVERT, "enum" + Labels.ARROW + simple(target), EXPENSIVE, codegen, Premise.source(source))
-                .withConsumed(Set.copyOf(overrides));
+        return ConversionStep.ofSource(source, "enum" + Labels.ARROW + simple(target), codegen)
+                .weighing(EXPENSIVE)
+                .consuming(Set.copyOf(overrides));
     }
 
     // Why source has no conversion to target, or empty if each constant of source has a target.
     @VisibleForTesting
-    Optional<Answer> refusalOf(
+    Optional<ConversionAnswer> refusalOf(
             final TypeMirror source,
             final ResolveCtx ctx,
             final TypeMirror target,

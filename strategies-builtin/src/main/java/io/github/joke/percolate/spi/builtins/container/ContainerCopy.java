@@ -1,11 +1,11 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -30,7 +30,7 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.is
 //
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class ContainerCopy implements ExpansionStrategy {
+public final class ContainerCopy implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {

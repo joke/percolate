@@ -3,7 +3,9 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
@@ -12,7 +14,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Stream.concat;
 
@@ -26,7 +27,7 @@ import static java.util.stream.Stream.concat;
 // then neither step exists.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class LocalTemporalConversion extends Conversion {
+public final class LocalTemporalConversion implements Conversion {
 
     private static final String LOCAL_DATE = "java.time.LocalDate";
     private static final String LOCAL_DATE_TIME = "java.time.LocalDateTime";
@@ -35,8 +36,12 @@ public final class LocalTemporalConversion extends Conversion {
     private static final String SQL_TIME = "java.sql.Time";
 
     @Override
+    public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
+        return steps(goal.target().getType(), ctx);
+    }
+
     @VisibleForTesting
-    protected Stream<Step> conversions(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isType(target, LOCAL_DATE_TIME)) {
             return atStartOfDayStep(ctx).stream();
         }
@@ -51,7 +56,8 @@ public final class LocalTemporalConversion extends Conversion {
 
     // An SQL type to the java.time type that it stands for, via its own method.
     @VisibleForTesting
-    Optional<Step> sqlStep(final String source, final String target, final String method, final ResolveCtx ctx) {
+    Optional<ConversionStep> sqlStep(
+            final String source, final String target, final String method, final ResolveCtx ctx) {
         final var sourceElement = ctx.typeElementNamed(source);
         final var targetElement = ctx.typeElementNamed(target);
         if (sourceElement == null || targetElement == null) {
@@ -60,12 +66,12 @@ public final class LocalTemporalConversion extends Conversion {
         final var sourceType = sourceElement.asType();
         final var targetType = targetElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.$N()", inputs.single(), method);
-        return Optional.of(new Step(sourceType, conversion(sourceType, targetType), STEP, codegen));
+        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, targetType), codegen));
     }
 
     // LocalDate → LocalDateTime via atStartOfDay() — the source inherently carries no time.
     @VisibleForTesting
-    Optional<Step> atStartOfDayStep(final ResolveCtx ctx) {
+    Optional<ConversionStep> atStartOfDayStep(final ResolveCtx ctx) {
         final var localDateElement = ctx.typeElementNamed(LOCAL_DATE);
         final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
         if (localDateElement == null || localDateTimeElement == null) {
@@ -74,12 +80,12 @@ public final class LocalTemporalConversion extends Conversion {
         final var localDateType = localDateElement.asType();
         final var localDateTimeType = localDateTimeElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atStartOfDay()", inputs.single());
-        return Optional.of(new Step(localDateType, conversion(localDateType, localDateTimeType), STEP, codegen));
+        return Optional.of(ConversionStep.from(localDateType, conversion(localDateType, localDateTimeType), codegen));
     }
 
     // LocalDateTime → LocalDate via toLocalDate() — a user-requested narrowing, not a hub truncation.
     @VisibleForTesting
-    Optional<Step> toLocalDateStep(final ResolveCtx ctx) {
+    Optional<ConversionStep> toLocalDateStep(final ResolveCtx ctx) {
         final var localDateElement = ctx.typeElementNamed(LOCAL_DATE);
         final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
         if (localDateElement == null || localDateTimeElement == null) {
@@ -88,6 +94,7 @@ public final class LocalTemporalConversion extends Conversion {
         final var localDateType = localDateElement.asType();
         final var localDateTimeType = localDateTimeElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.toLocalDate()", inputs.single());
-        return Optional.of(new Step(localDateTimeType, conversion(localDateTimeType, localDateType), STEP, codegen));
+        return Optional.of(
+                ConversionStep.from(localDateTimeType, conversion(localDateTimeType, localDateType), codegen));
     }
 }

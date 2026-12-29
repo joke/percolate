@@ -25,7 +25,7 @@ class FormChoiceSpec extends Specification {
     def 'without a form, the strategy says what it does without one'() {
         when:
         def answers = choice.choose(
-                [], type, Subjects.none(), ctx, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
+                [], type, Subjects.none(), ctx, { it }, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
 
         then:
         0 * _
@@ -39,7 +39,7 @@ class FormChoiceSpec extends Specification {
 
         when:
         def answers = choice.choose(
-                [form], type, Subjects.none(), ctx, { Stream.of(withoutForm) }) {
+                [form], type, Subjects.none(), ctx, { it }, { Stream.of(withoutForm) }) {
             used = it
             Stream.of(withForm)
         }.toList()
@@ -57,7 +57,7 @@ class FormChoiceSpec extends Specification {
 
         when:
         def answers = choice.choose(
-                [form, other], type, Subjects.none(), ctx, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
+                [form, other], type, Subjects.none(), ctx, { it }, { Stream.of(withoutForm) }) { Stream.of(withForm) }.toList()
 
         then:
         1 * ctx.simpleName(type) >> 'Locale'

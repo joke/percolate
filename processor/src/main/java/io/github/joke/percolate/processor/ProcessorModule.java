@@ -35,10 +35,11 @@ import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
@@ -268,8 +269,15 @@ public final class ProcessorModule {
     // One list for each role, with the same instances as the list of all extensions.
     @VisibleForTesting
     @Provides
-    static List<ExpansionStrategy> expansionStrategies(final Extensions extensions) {
-        return extensions.of(ExpansionStrategy.class);
+    static List<Conversion> conversions(final Extensions extensions) {
+        return extensions.of(Conversion.class);
+    }
+
+    // One list for each role, with the same instances as the list of all extensions.
+    @VisibleForTesting
+    @Provides
+    static List<RuleStrategy> ruleStrategies(final Extensions extensions) {
+        return extensions.of(RuleStrategy.class);
     }
 
     @VisibleForTesting

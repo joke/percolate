@@ -3,16 +3,15 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionAnswer;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
@@ -20,9 +19,6 @@ import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
-import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 
 // @Map(format = "…") for String ⇄ java.util.Date/java.sql.Timestamp (design D6 of change add-temporal-type-
@@ -33,7 +29,7 @@ import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 // a checked call in expression position.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class LegacyTemporalFormat implements ExpansionStrategy {
+public final class LegacyTemporalFormat implements Conversion {
 
     private static final ClassName SIMPLE_DATE_FORMAT = ClassName.get("java.text", "SimpleDateFormat");
     private static final ClassName PARSE_EXCEPTION = ClassName.get("java.text", "ParseException");
@@ -47,7 +43,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
     private final TemporalValues values = new TemporalValues();
 
     @Override
-    public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<? extends ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         final var formatInput = goal.option(FORMAT_KEY);
         final var pattern = formatInput.flatMap(DirectiveInput::getValue);
         if (pattern.isEmpty()) {
@@ -64,7 +60,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
 
     // The reason belongs to a goal that a format could reach.
     @VisibleForTesting
-    Stream<Answer> refusal(
+    Stream<ConversionAnswer> refusal(
             final TypeUse target,
             final boolean toText,
             final DirectiveInput input,
@@ -78,7 +74,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
     // A java.time value is formatted by its own formatter (TemporalFormat), so it never takes the way through a Date to
     // this one.
     @VisibleForTesting
-    Stream<Rule> formats(
+    Stream<ConversionStep> formats(
             final Goal goal,
             final String pattern,
             final DirectiveInput input,
@@ -103,7 +99,7 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
 
     // new SimpleDateFormat(pattern).format($L) — a fresh formatter per call, never shared.
     @VisibleForTesting
-    Optional<Rule> formatStep(
+    Optional<ConversionStep> formatStep(
             final String sourceFqn,
             final TypeUse target,
             final String pattern,
@@ -116,18 +112,13 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         final var sourceType = sourceElement.asType();
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, inputs.single());
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(sourceType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(sourceType)))
-                .withConsumed(Set.of(formatInput)));
+        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
+                .consuming(Set.of(formatInput)));
     }
 
     // String -> Date/Timestamp via a fresh SimpleDateFormat, its checked ParseException rethrown.
     @VisibleForTesting
-    Optional<Rule> parseStep(
+    Optional<ConversionStep> parseStep(
             final TypeUse target, final String pattern, final DirectiveInput formatInput, final ResolveCtx ctx) {
         final var isTimestamp = legacyTargetKind(target, ctx);
         if (isTimestamp.isEmpty()) {
@@ -139,13 +130,8 @@ public final class LegacyTemporalFormat implements ExpansionStrategy {
         }
         final var stringType = stringElement.asType();
         final var codegen = isTimestamp.get() ? timestampParseCodegen(pattern) : dateParseCodegen(pattern);
-        return Optional.of(Rule.of(
-                        CONVERT,
-                        conversion(stringType, target.getType()),
-                        STEP,
-                        codegen,
-                        Premise.from(nonNull(stringType)))
-                .withConsumed(Set.of(formatInput)));
+        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
+                .consuming(Set.of(formatInput)));
     }
 
     // Empty when target is neither legacy type; else true for Timestamp, false for Date.

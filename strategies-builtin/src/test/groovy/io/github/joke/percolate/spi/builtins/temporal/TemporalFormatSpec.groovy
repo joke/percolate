@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
@@ -50,7 +51,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'parsing String into LocalDate requests a hoisted formatter, stamps format consumed, and is not partial'() {
         when:
-        def specs = temporalFormat.rules(Goals.withFormat(localDateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx).toList()
+        def specs = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx))
         def spec = specs[0]
         def dedupKey = spec.memberRequests[0].dedupKey
         def rendered = spec.codegen.render(memberInput(CodeBlock.of('s'), dedupKey, CodeBlock.of('FMT'))).toString()
@@ -86,7 +87,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'formatting a java.time value to String over-emits one candidate per roster type, all sharing the formatter dedup key'() {
         when:
-        def specs = temporalFormat.rules(Goals.withFormat(stringType, 'yyyy-MM-dd'), ctx).toList()
+        def specs = Steps.of(temporalFormat.conversions(Goals.withFormat(stringType, 'yyyy-MM-dd'), ctx))
         def localDateSpec = specs.find { it.premises[0].type.type.is(localDateType) }
         def dedupKey = localDateSpec.memberRequests[0].dedupKey
         def rendered = localDateSpec.codegen.render(memberInput(CodeBlock.of('d'), dedupKey, CodeBlock.of('FMT'))).toString()
@@ -128,8 +129,8 @@ class TemporalFormatSpec extends Specification {
 
     def 'two demands with the same pattern request formatters under the same dedup key'() {
         when:
-        def first = temporalFormat.rules(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx).toList()
-        def second = temporalFormat.rules(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx).toList()
+        def first = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx))
+        def second = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx))
 
         then:
         2 * ctx.isType(localDateType, 'java.lang.String') >> false
@@ -147,8 +148,8 @@ class TemporalFormatSpec extends Specification {
 
     def 'two demands with distinct patterns request formatters under distinct dedup keys'() {
         when:
-        def first = temporalFormat.rules(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx).toList()
-        def second = temporalFormat.rules(Goals.withFormat(localDateType, 'dd.MM.yyyy'), ctx).toList()
+        def first = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx))
+        def second = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'dd.MM.yyyy'), ctx))
 
         then:
         2 * ctx.isType(localDateType, 'java.lang.String') >> false
@@ -166,7 +167,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'a demand with no format directive is not matched'() {
         when:
-        def specs = temporalFormat.rules(Goals.forTarget(localDateType), ctx).toList()
+        def specs = Steps.of(temporalFormat.conversions(Goals.forTarget(localDateType), ctx))
 
         then:
         0 * _
@@ -179,7 +180,7 @@ class TemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = temporalFormat.rules(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx).toList()
+        def specs = Steps.of(temporalFormat.conversions(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx))
 
         then:
         1 * ctx.isType(intType, 'java.lang.String') >> false
@@ -211,8 +212,8 @@ class TemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = temporalFormat.formatStep('java.time.LocalDate', TypeUse.nonNull(stringType), temporalFormat.formatterRequest('p'),
-                formatInput(), freshCtx)
+        def step = Steps.unwrap(temporalFormat.formatStep('java.time.LocalDate', TypeUse.nonNull(stringType), temporalFormat.formatterRequest('p'),
+                formatInput(), freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.LocalDate')
@@ -226,7 +227,7 @@ class TemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def step = temporalFormat.parseStep(TypeUse.nonNull(intType), temporalFormat.formatterRequest('p'), formatInput(), ctx)
+        def step = Steps.unwrap(temporalFormat.parseStep(TypeUse.nonNull(intType), temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
         1 * ctx.isType(intType, 'java.time.LocalDate') >> false
@@ -243,7 +244,7 @@ class TemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = temporalFormat.parseStep(TypeUse.nonNull(localDateType), temporalFormat.formatterRequest('p'), formatInput(), freshCtx)
+        def step = Steps.unwrap(temporalFormat.parseStep(TypeUse.nonNull(localDateType), temporalFormat.formatterRequest('p'), formatInput(), freshCtx))
 
         then:
         1 * freshCtx.isType(localDateType, 'java.time.LocalDate') >> true
@@ -256,8 +257,8 @@ class TemporalFormatSpec extends Specification {
 
     def 'formatInstantStep formats with the zone and stamps #keys consumed'() {
         when:
-        def step = temporalFormat.formatInstantStep(Goals.withFormat(stringType, 'p', declared, Nullability.NULLABLE), temporalFormat.formatterRequest('p'),
-                formatInput(), ctx).get()
+        def step = Steps.unwrap(temporalFormat.formatInstantStep(Goals.withFormat(stringType, 'p', declared, Nullability.NULLABLE), temporalFormat.formatterRequest('p'),
+                formatInput(), ctx)).get()
         def rendered = CodeBlock.of('$L\n', step.codegen
                 .render(memberInput(CodeBlock.of('i'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
 
@@ -288,7 +289,7 @@ class TemporalFormatSpec extends Specification {
 
     def 'a String is parsed into an Instant with the zone, and the step is not partial'() {
         when:
-        def specs = temporalFormat.rules(Goals.withFormat(instantType, 'HH', 'Z', Nullability.NULLABLE), ctx).toList()
+        def specs = Steps.of(temporalFormat.conversions(Goals.withFormat(instantType, 'HH', 'Z', Nullability.NULLABLE), ctx))
         def rendered = CodeBlock.of('$L\n', specs[0].codegen
                 .render(memberInput(CodeBlock.of('s'), 'temporal-format:HH', CodeBlock.of('FMT')))).toString().trim()
 
@@ -318,7 +319,7 @@ class TemporalFormatSpec extends Specification {
         def input = formatInput()
 
         when:
-        def answers = temporalFormat.refusal(TypeUse.nonNull(localDateType), toText, input, 'wrong', ctx).toList()
+        def answers = Steps.of(temporalFormat.refusal(TypeUse.nonNull(localDateType), toText, input, 'wrong', ctx))
 
         then:
         asked * ctx.isType(localDateType, 'java.time.Instant') >> true
@@ -338,7 +339,7 @@ class TemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def answers = temporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx).toList()
+        def answers = Steps.of(temporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx))
 
         then:
         1 * ctx.isType(intType, 'java.time.Instant') >> false
@@ -356,8 +357,8 @@ class TemporalFormatSpec extends Specification {
 
     def 'formatInstantStep returns empty when Instant is not resolvable'() {
         when:
-        def step = temporalFormat.formatInstantStep(Goals.withFormat(stringType, 'p'),
-                temporalFormat.formatterRequest('p'), formatInput(), ctx)
+        def step = Steps.unwrap(temporalFormat.formatInstantStep(Goals.withFormat(stringType, 'p'),
+                temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
         1 * ctx.typeElementNamed('java.time.Instant')
@@ -369,8 +370,8 @@ class TemporalFormatSpec extends Specification {
 
     def 'parseInstantStep returns empty when String is not resolvable'() {
         when:
-        def step = temporalFormat.parseInstantStep(Goals.withFormat(instantType, 'p'),
-                temporalFormat.formatterRequest('p'), formatInput(), ctx)
+        def step = Steps.unwrap(temporalFormat.parseInstantStep(Goals.withFormat(instantType, 'p'),
+                temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
         1 * ctx.typeElementNamed('java.lang.String')
@@ -399,7 +400,7 @@ class TemporalFormatSpec extends Specification {
         def goal = Goals.withFormat(stringType, '{')
 
         when:
-        def answers = temporalFormat.rules(goal, ctx).toList()
+        def answers = Steps.of(temporalFormat.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(stringType, 'java.lang.String') >> true

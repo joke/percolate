@@ -3,14 +3,12 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion.Step;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -18,9 +16,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
-import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Stream.concat;
 
@@ -37,7 +32,7 @@ import static java.util.stream.Stream.concat;
 // them (see LocalTemporalConversion). A Timestamp is read by the toInstant() that it inherits and overrides.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class AbsoluteTemporalConversion implements ExpansionStrategy {
+public final class AbsoluteTemporalConversion implements Conversion {
 
     private static final String INSTANT = "java.time.Instant";
     private static final String DATE = "java.util.Date";
@@ -52,16 +47,9 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
     private static final List<String> FIXED_OFFSET_SPOKES = List.of(OFFSET_DATE_TIME, ZONED_DATE_TIME);
 
     @Override
-    public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().getType();
-        return conversions(target, ctx)
-                .filter(step -> !isWithoutInstant(goal, target, ctx))
-                .map(step -> Rule.of(
-                        CONVERT,
-                        step.getLabel(),
-                        step.getWeight(),
-                        step.getCodegen(),
-                        Premise.from(nonNull(step.getInputType()))));
+        return steps(target, ctx).filter(step -> !isWithoutInstant(goal, target, ctx));
     }
 
     // Whether the step would ask a source for its instant that has none.
@@ -75,7 +63,7 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Step> conversions(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isType(target, INSTANT)) {
             return toInstantSteps(ctx);
         }
@@ -83,7 +71,7 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Step> toInstantSteps(final ResolveCtx ctx) {
+    Stream<ConversionStep> toInstantSteps(final ResolveCtx ctx) {
         return concat(
                 toInstantByMethod(DATE, ctx).stream(),
                 FIXED_OFFSET_SPOKES.stream()
@@ -93,7 +81,7 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
 
     // spokeFqn's no-arg toInstant() accessor: $L.toInstant(), input type spokeFqn.
     @VisibleForTesting
-    Optional<Step> toInstantByMethod(final String spokeFqn, final ResolveCtx ctx) {
+    Optional<ConversionStep> toInstantByMethod(final String spokeFqn, final ResolveCtx ctx) {
         final var spokeElement = ctx.typeElementNamed(spokeFqn);
         final var instantElement = ctx.typeElementNamed(INSTANT);
         if (spokeElement == null || instantElement == null) {
@@ -102,11 +90,11 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
         final var spokeType = spokeElement.asType();
         final var instantType = instantElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.toInstant()", inputs.single());
-        return Optional.of(new Step(spokeType, conversion(spokeType, instantType), STEP, codegen));
+        return Optional.of(ConversionStep.from(spokeType, conversion(spokeType, instantType), codegen));
     }
 
     @VisibleForTesting
-    Optional<Step> fromInstantStep(final TypeMirror target, final ResolveCtx ctx) {
+    Optional<ConversionStep> fromInstantStep(final TypeMirror target, final ResolveCtx ctx) {
         if (isMethodSpoke(target, ctx)) {
             return fromInstantByFactory(target, ctx);
         }
@@ -132,25 +120,26 @@ public final class AbsoluteTemporalConversion implements ExpansionStrategy {
 
     // target's static from(Instant) factory: Target.from($L).
     @VisibleForTesting
-    Optional<Step> fromInstantByFactory(final TypeMirror target, final ResolveCtx ctx) {
+    Optional<ConversionStep> fromInstantByFactory(final TypeMirror target, final ResolveCtx ctx) {
         final var instantElement = ctx.typeElementNamed(INSTANT);
         if (instantElement == null) {
             return Optional.empty();
         }
         final var instantType = instantElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$T.from($L)", target, inputs.single());
-        return Optional.of(new Step(instantType, conversion(instantType, target), STEP, codegen));
+        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
     }
 
     // Instant.atOffset/.atZone fixed at the literal ZoneOffset.UTC — zone-free, no truncation.
     @VisibleForTesting
-    Optional<Step> fromInstantAtFixedOffset(final TypeMirror target, final ResolveCtx ctx, final String method) {
+    Optional<ConversionStep> fromInstantAtFixedOffset(
+            final TypeMirror target, final ResolveCtx ctx, final String method) {
         final var instantElement = ctx.typeElementNamed(INSTANT);
         if (instantElement == null) {
             return Optional.empty();
         }
         final var instantType = instantElement.asType();
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L.$N($T.UTC)", inputs.single(), method, ZONE_OFFSET);
-        return Optional.of(new Step(instantType, conversion(instantType, target), STEP, codegen));
+        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
     }
 }

@@ -3,7 +3,9 @@ package io.github.joke.percolate.spi.builtins.primitive;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
+import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Map;
@@ -15,7 +17,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
-import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.Objects.requireNonNull;
 import static javax.lang.model.type.TypeKind.BOOLEAN;
@@ -27,12 +28,12 @@ import static javax.lang.model.type.TypeKind.LONG;
 import static javax.lang.model.type.TypeKind.SHORT;
 
 // Boxing (JLS 5.1.7) and unboxing (JLS 5.1.8) as one concept — the primitive↔wrapper identity — authored
-// target-to-source on the Conversion archetype base. A wrapper target consumes its primitive (box); a primitive
+// target-to-source. A wrapper target consumes its primitive (box); a primitive
 // target consumes its wrapper (unbox). Each is a single unary conversion; the engine composes longer chains
 // (e.g. int → Long as widen-then-box) through deduped intermediate Values.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class PrimitiveWrapperConversion extends Conversion {
+public final class PrimitiveWrapperConversion implements Conversion {
 
     private static final Set<String> WRAPPER_FQNS = Set.of(
             "java.lang.Boolean",
@@ -63,8 +64,12 @@ public final class PrimitiveWrapperConversion extends Conversion {
             "doubleValue");
 
     @Override
+    public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
+        return steps(goal.target().getType(), ctx);
+    }
+
     @VisibleForTesting
-    protected Stream<Step> conversions(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isPrimitive(target)) {
             return Stream.of(unbox(target, ctx));
         }
@@ -73,17 +78,17 @@ public final class PrimitiveWrapperConversion extends Conversion {
     }
 
     @VisibleForTesting
-    Step box(final TypeMirror wrapperTarget, final TypeMirror primitive) {
+    ConversionStep box(final TypeMirror wrapperTarget, final TypeMirror primitive) {
         final OperationCodegen codegen = inputs -> CodeBlock.of("$T.valueOf($L)", wrapperTarget, inputs.single());
-        return new Step(primitive, conversion(primitive, wrapperTarget), STEP, codegen);
+        return ConversionStep.from(primitive, conversion(primitive, wrapperTarget), codegen);
     }
 
     @VisibleForTesting
-    Step unbox(final TypeMirror primitiveTarget, final ResolveCtx ctx) {
+    ConversionStep unbox(final TypeMirror primitiveTarget, final ResolveCtx ctx) {
         final var wrapper = ctx.boxed(primitiveTarget);
         final var accessor = requireNonNull(UNBOX_ACCESSOR.get(ctx.kind(primitiveTarget)));
         final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), accessor);
-        return new Step(wrapper, conversion(wrapper, primitiveTarget), STEP, codegen);
+        return ConversionStep.from(wrapper, conversion(wrapper, primitiveTarget), codegen);
     }
 
     // The primitive a declared wrapper target unboxes to, or null when the target is not a wrapper.

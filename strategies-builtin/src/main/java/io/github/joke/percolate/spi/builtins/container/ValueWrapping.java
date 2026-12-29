@@ -2,13 +2,13 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.Sequence;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -22,7 +22,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // Puts one value into a target container: the value is converted to the element of the target and then wrapped.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class ValueWrapping implements ExpansionStrategy {
+public final class ValueWrapping implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
