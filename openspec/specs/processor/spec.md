@@ -48,8 +48,8 @@ The processor framework defines the entry point and wiring contract for the anno
 
 `ProcessorModule` SHALL additionally expose:
 - a `@Named("discover")` `@Provides` method returning the discover-stage group, and a `@Provides` method returning the full ordered `List<Stage>` consumed by `Pipeline` (the discover group followed by the validation, expansion, dump, and generate stages) in declared order;
-- a `@Singleton` `@Provides` method returning the `List<ExpansionStrategy>` (loaded once via `ServiceLoader`, sorted by FQN);
-- a `@Singleton` `@Provides` method returning the `List<DirectiveReader>` (loaded once via `ServiceLoader`, in a deterministic order).
+- a `@Singleton` `@Provides` method returning the `List<Extension>` with all extensions (loaded once via `ServiceLoader`, sorted by FQN);
+- for each role that the engine asks for, a `@Provides` method returning the extensions of this list that have the role, in the same order.
 
 `ResolveCtx` SHALL **not** be Dagger-provided: `ExpandStage` constructs a per-mapper `CompileResolveCtx(elements, types, callableMethods)` at expansion time (binding that mapper's callable-method index), so no `@Provides ResolveCtx` method exists and no `ThreadLocal` backs it.
 
@@ -63,6 +63,14 @@ The `ProcessorModule` class SHALL use `@RequiredArgsConstructor` to replace its 
 #### Scenario: ProcessorModule provides the directive readers
 - **WHEN** the Dagger graph requests a `List<DirectiveReader>`
 - **THEN** the `@Provides` method returns every reader discovered via `ServiceLoader`, in a deterministic order
+
+#### Scenario: ProcessorModule provides all extensions
+- **WHEN** the Dagger graph requests a `List<Extension>`
+- **THEN** the list contains each extension one time, also one with several roles
+
+#### Scenario: ProcessorModule provides the extensions of a role
+- **WHEN** the Dagger graph requests the list of a role
+- **THEN** it gets the same instances as in the `List<Extension>`, and there is no second `ServiceLoader` call
 
 #### Scenario: ResolveCtx is constructed per mapper, not Dagger-provided
 - **WHEN** the source of `ProcessorModule` is inspected

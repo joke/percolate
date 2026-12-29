@@ -10,7 +10,7 @@ The contract exists to make per-strategy regressions diagnosable in seconds (a f
 
 ### Requirement: Per-strategy unit spec presence, naming and location
 
-Every concrete `@AutoService(io.github.joke.percolate.spi.ExpansionStrategy.class)` implementation shipped from the `percolate-strategies-builtin` module SHALL have a corresponding Spock specification named `<StrategyClassSimpleName>Spec.groovy`. (`ExpansionStrategy` is the single strategy SPI interface; the former `Bridge` / `GroupTarget` / `PathSegmentResolver` interfaces are removed.)
+Every concrete class that is registered as an extension, is a `Conversion`, `Construction`, `Accessor`, `RuleStrategy` or `Container`, and is shipped from the `percolate-strategies-builtin` module SHALL have a corresponding Spock specification named `<StrategyClassSimpleName>Spec.groovy`.
 
 The spec SHALL reside at `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/<StrategyClassSimpleName>Spec.groovy` (mirroring the strategy's main-source package). The spec SHALL `extend spock.lang.Specification` and SHALL carry the annotation `@spock.lang.Tag('unit')` at the class level.
 
@@ -20,7 +20,7 @@ The superseded per-operation container specs (`IterableUnwrapSpec`, `OptionalUnw
 
 #### Scenario: Every builtin has a matching spec
 - **WHEN** the contents of `strategies-builtin/src/main/java/io/github/joke/percolate/spi/builtins/` and `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/` are inspected
-- **THEN** for every concrete class in the main tree annotated with `@AutoService(ExpansionStrategy.class)`, a sibling `<SimpleName>Spec.groovy` file exists in the test tree
+- **THEN** for every concrete class in the main tree registered for `Extension` that has one of these roles, a sibling `<SimpleName>Spec.groovy` file exists in the test tree
 
 #### Scenario: The built-in strategy specs are present
 - **WHEN** the test tree is inspected

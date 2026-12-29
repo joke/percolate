@@ -8,9 +8,9 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: the author interfaces `ExpansionStrategy`, `Sequence` and `Presence` (both a `Container`), `TextForm` (the text of one type) plus the `Conversion` / `Accessor` archetype bases; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `Refusal`, `Read`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: `Extension` and the interfaces for its roles (see `extension-roles`): `Conversion`, `Construction`, `Accessor`, `Sequence` and `Presence` (both a `Container`), `TextForm`, `DirectiveReader` and `RuleStrategy`; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `ConversionStep`, `Refusal`, `Decline`, `Read`, `Shape`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
-The package SHALL NOT contain `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `OperationCodegen` surface.
+The package SHALL NOT contain `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `OperationCodegen` surface.
 
 The package SHALL declare `@NullMarked` via `package-info.java`.
 
@@ -22,7 +22,7 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 
 #### Scenario: retired SPI types do not exist
 - **WHEN** the `io.github.joke.percolate.spi` package source tree is inspected
-- **THEN** no class or enum named `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, or `ScopeTransition` exists
+- **THEN** no class or enum named `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, or `ScopeTransition` exists
 
 #### Scenario: result and context types are present
 - **WHEN** the `io.github.joke.percolate.spi` package is inspected
@@ -37,53 +37,17 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 - **THEN** it declares neither `project(':annotations')` nor `project(':processor')` on any `compile` / `implementation` / `api` configuration
 - **AND** its only non-JDK `api` dependency is `project(':percolate-javapoet')`, and it declares no dependency on `com.palantir.javapoet:javapoet`
 
-### Requirement: Strategies are discovered through one ServiceLoader call
-
-Percolate SHALL discover all strategies, built-in and third-party, with one `ServiceLoader<ExpansionStrategy>` call, and SHALL provide them as one unmodifiable `@Singleton` list. A built-in strategy SHALL register with `@AutoService(ExpansionStrategy.class)`. The `processor` module SHALL declare `strategies-builtin` as `runtimeOnly`.
-
-#### Scenario: built-ins are annotated AutoService(ExpansionStrategy)
-- **WHEN** the source of any built-in strategy is inspected
-- **THEN** the class carries `@AutoService(ExpansionStrategy.class)`
-
-#### Scenario: User strategy registered via META-INF/services is discovered
-- **WHEN** a JAR on the annotation-processor classpath registers a user class for `ExpansionStrategy` in `META-INF/services`
-- **THEN** the provided list contains the user class
-
-#### Scenario: ServiceLoader is invoked once via the singleton provider
-- **WHEN** the provider is consulted for more than one mapper
-- **THEN** `ServiceLoader.load(ExpansionStrategy.class, ...)` is invoked exactly once and its result is shared
-
-#### Scenario: Processor declares strategies-builtin as runtimeOnly
-- **WHEN** `processor/build.gradle` is inspected
-- **THEN** it declares `runtimeOnly project(':strategies-builtin')`, and no `compile`, `implementation` or `api` configuration mentions `:strategies-builtin`
-
 ### Requirement: The order of the strategies has no effect on the plan
 
-The strategy list SHALL be sorted by the ascending class name, so that the output is repeatable. The order SHALL NOT have an effect on the selected plan, and no kind of strategy SHALL run before a different kind.
+The list of each role SHALL be sorted by the ascending class name, so that the output is repeatable. The order SHALL NOT have an effect on the selected plan, and no kind of strategy SHALL run before a different kind.
 
 #### Scenario: Provided strategy list is one sorted list
-- **WHEN** Dagger provides the `List<ExpansionStrategy>` for a round
-- **THEN** the list contains every registered strategy, sorted by ascending `getClass().getName()`
+- **WHEN** Dagger provides the list of a role for a round
+- **THEN** the list contains every registered extension of the role, sorted by ascending `getClass().getName()`
 
 #### Scenario: A reversed list gives the same code
-- **WHEN** a mapper is compiled with the list in the opposite order
+- **WHEN** a mapper is compiled with each list in the opposite order
 - **THEN** the generated code is identical
-
-### Requirement: Strategy author mixins
-
-The `percolate-spi` module SHALL provide the convenience bases `Conversion` (a unary `target ← input` conversion) and `Accessor` (a source-path-segment accessor), both on the `ExpansionStrategy` surface. A container SHALL NOT be a strategy: it implements `Sequence` or `Presence`. There SHALL be no candidate-iterating mixin, because the engine, not the strategy, sources inputs. The `Conversion` base wires each author-declared input into a rule with one `from` premise; the `Accessor` base reads the segment and parent type and wires the `Read`.
-
-#### Scenario: No candidate-iterating mixin exists
-- **WHEN** the `io.github.joke.percolate.spi` package is inspected
-- **THEN** there is no `CombinatorialMatch` (or any mixin whose default `expand` iterates `demand.candidates()`)
-
-#### Scenario: A container is authored on the uniform surface
-- **WHEN** a developer declares a container
-- **THEN** it implements `Sequence` or `Presence` with its type predicate and its snippets, and it gives no rule
-
-#### Scenario: A conversion or accessor is authored on its archetype base
-- **WHEN** a developer declares a unary conversion or a source accessor
-- **THEN** it extends `Conversion` (supplying the input-typed conversion steps) or `Accessor` (supplying the member match for the segment), and the base wires the rule or the read — the author reads no candidates
 
 ### Requirement: ResolveCtx is the narrow type-query seam
 
@@ -196,31 +160,6 @@ A `DirectiveReader` is **not** an exception to this rule but a different role en
 - **WHEN** a unit test drives a strategy or stage with a mocked `ResolveCtx`
 - **THEN** the `TypeMirror` values handed in are plain tokens with no stubbed interactions, and the test stubs only seam methods
 
-### Requirement: Built-in service registration smoke spec
-
-The `percolate-strategies-builtin` module SHALL contain a Spock specification at `strategies-builtin/src/test/groovy/io/github/joke/percolate/spi/builtins/BuiltinServiceRegistrationSpec.groovy` that asserts the cross-module contract: when `percolate-strategies-builtin` is on the classpath, `ServiceLoader.load(ExpansionStrategy.class)` discovers exactly the expected built-in classes. There is a **single** strategy SPI interface (`ExpansionStrategy`); there is no separate `Bridge` / `GroupTarget` / `PathSegmentResolver` registration.
-
-The spec SHALL assert that `ServiceLoader.load(ExpansionStrategy.class)` discovers, at minimum, the shipped built-ins: `DirectAssign`, `MethodCallBridge`, `ConstructorCall`, `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, `SideLocatedBuilder`, `WidenPrimitive`, `PrimitiveWrapperConversion`, `ConstantValue`, `NullnessCrossing`, `PresentValue`, `SequenceMapping`, `ValueWrapping`, `ContainerCopy`, `GetterPathResolver`, `FieldPathResolver`, and `MethodPathResolver`.
-
-The spec SHALL assert that `ServiceLoader.load(Container.class)` discovers `ListContainer`, `SetContainer`, `ArrayContainer`, `StreamContainer` and `OptionalContainer`.
-
-The spec SHALL additionally assert that superseded classes (the per-operation container bridges such as `OptionalUnwrap`, `SetCollect`, `ListCollect`, `ListWrap`, `IterableUnwrap`; the former `GetterRead` and `RecordPathResolver`; and the separate `DefaultValue` strategy folded into `NullnessCrossing`) are NOT discovered.
-
-The spec SHALL be tagged `@spock.lang.Tag('unit')` and SHALL NOT invoke `ExpansionHarness` or any expansion-pipeline code. Its sole concern is verifying that the `META-INF/services/...` files generated by `auto-service` correctly register the strategy classes under `ExpansionStrategy`.
-
-#### Scenario: ServiceLoader discovers all expected ExpansionStrategy builtins
-- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is invoked from `BuiltinServiceRegistrationSpec`
-- **THEN** the returned classes contain, as a subset, `DirectAssign`, `MethodCallBridge`, `ConstructorCall`, `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, `SideLocatedBuilder`, `WidenPrimitive`, `PrimitiveWrapperConversion`, `ConstantValue`, `NullnessCrossing`, `PresentValue`, `SequenceMapping`, `ValueWrapping`, `ContainerCopy`, `GetterPathResolver`, `FieldPathResolver`, and `MethodPathResolver`
-
-#### Scenario: Superseded builtins are absent
-- **WHEN** the discovered `ExpansionStrategy` set is inspected
-- **THEN** it contains no class named `IterableUnwrap`, `OptionalUnwrap`, `SetCollect`, `ListCollect`, `ListWrap`, `GetterRead`, `RecordPathResolver`, or `DefaultValue`
-
-#### Scenario: Spec does not depend on the expansion pipeline
-- **WHEN** the source of `BuiltinServiceRegistrationSpec` is inspected
-- **THEN** no import references `io.github.joke.percolate.processor.*`
-- **AND** no invocation of `ExpansionHarness`, `ExpandStage`, or `ProcessorModule` appears
-
 ### Requirement: Codegen surface omits VarNames and LoopContainerCodegen
 
 The `io.github.joke.percolate.spi` codegen surface SHALL NOT declare a `VarNames` type or a
@@ -311,17 +250,9 @@ The type-query seam SHALL answer if one type use fits another one, and SHALL des
 - **WHEN** a strategy asks for `Set<A>` as a `List`
 - **THEN** there is no answer
 
-### Requirement: A module can declare types whose content is never null
+### Requirement: A strategy answers only its question
 
-The SPI SHALL have a service that gives the names of types whose type arguments are never `null` (see `nullability`). The processor SHALL find it through the `ServiceLoader`, and SHALL contain no name of such a type.
-
-#### Scenario: The reactor module
-- **WHEN** the `reactor` module is on the annotation processor path
-- **THEN** the content of a `Flux` and of a `Mono` is non-null, and no class of the processor names these types
-
-### Requirement: A strategy answers for one goal
-
-`ExpansionStrategy` SHALL have two questions: which rules solve a goal, and which values one segment of a source path gives. Both SHALL be empty by default. A strategy SHALL decide only from its question and the type seam. It SHALL NOT see other goals, other strategies or the graph.
+A strategy SHALL decide only from the question of its role and the type seam: a conversion and a strategy for rules from a goal, a form of construction from a type, and an accessor from a type and one segment. It SHALL NOT see other goals, other strategies or the graph.
 
 #### Scenario: A conversion
 - **WHEN** a strategy converts a `String` to a `UUID`
@@ -353,11 +284,11 @@ A rule SHALL have a label, a weight, its code and its premises. A premise SHALL 
 
 ### Requirement: A strategy reads one step of a source path
 
-The answer for a segment SHALL contain the type of the value, its nullness, a weight and the code for the access. A strategy SHALL also be able to refuse a segment with a message.
+The answer for a segment SHALL contain the type of the value, its nullness, a weight and the code for the access. An accessor SHALL describe only the read of a present object. For an object that can be absent, percolate SHALL read the segment only if the object is present, and the value SHALL be nullable (see `source-path-resolution`).
 
 #### Scenario: An own accessor
 - **WHEN** a strategy reads the segment `x` of a `Node` with `node.get("x")`
-- **THEN** a path through a `Node` works at each depth, also after a nullable step
+- **THEN** a path through a `Node` works at each depth, also after a nullable step, and the strategy contains no code for an absent `Node`
 
 ### Requirement: The strategy is a part of the identity of a rule
 
@@ -415,36 +346,12 @@ A `BodyCodegen` SHALL render against a context that is a **superset of `Incoming
 - **WHEN** an `OperationCodegen` renders
 - **THEN** its only argument is an `IncomingValues`
 
-### Requirement: Each built-in strategy binds to ExpansionStrategy
-
-Every built-in strategy (`ConstructorCall`, `DirectAssign`, `MethodCallBridge`, the four builder strategies `FluentBuilder` / `ProtobufBuilder` / `WithBuilder` / `SideLocatedBuilder`, the strategies for sequences and presence, and the `Getter` / `Method` / `Field` path resolvers) SHALL implement `ExpansionStrategy` (directly or via a base — `Conversion` / `Accessor`) and SHALL register via `@AutoService(ExpansionStrategy.class)`. Their generated code (the codegen each emits) is unchanged; only the SPI binding and result type change.
-
-`DirectAssign` SHALL be target-driven: for any goal whose source and target are no container that percolate copies (see `container-expansion`), it emits a single identity `Rule` (label `assign`, weight `Weights.NOOP`) whose lone premise is a `source` premise, nullness-transparent to the goal — the engine uses the source as it is if it fits, and else the rule does not apply.
-
-#### Scenario: built-ins register under the unified service type
-- **WHEN** the source of any built-in strategy in `strategies-builtin/` is inspected
-- **THEN** it carries `@AutoService(ExpansionStrategy.class)`
-- **AND** it implements `ExpansionStrategy` directly or through a base
-
-#### Scenario: The builder strategies bind like every other built-in
-- **WHEN** the sources of `FluentBuilder`, `ProtobufBuilder`, `WithBuilder`, and `SideLocatedBuilder` are inspected
-- **THEN** each implements `ExpansionStrategy` directly and carries `@AutoService(ExpansionStrategy.class)`
-
-#### Scenario: DirectAssign emits a zero-cost identity for the goal
-- **WHEN** `DirectAssign` is asked for a goal with a type that percolate does not copy
-- **THEN** it emits one `Rule` of weight `Weights.NOOP` with a single `source` premise carrying the type and nullness of the target
-- **AND** the rule applies only if the source of the goal fits that premise
-
-#### Scenario: DirectAssign makes no offer for a copied container
-- **WHEN** `DirectAssign` is asked for a goal with a `List`, `Set`, `Collection`, `Map` or an array
-- **THEN** it emits no rule, and the strategy for the copy emits one with a non-null premise
-
 ### Requirement: Defaults, null-safe mappings and accessors are strategies
 
-The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary `ExpansionStrategy` implementations, registered through the `ServiceLoader`. The first two SHALL answer `rules` and read only the goal. An accessor SHALL answer `reads` with one `Read` for one segment of one parent.
+The default for an absent value, the null-safe mapping and the source accessors SHALL be ordinary extensions, registered through the `ServiceLoader`. The first two SHALL be strategies for rules and read only the goal. An accessor SHALL give one `Read` for one segment of one parent.
 
 #### Scenario: The nullness strategies are service-loadable
-- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated
+- **WHEN** the strategies for rules are enumerated
 - **THEN** it contains the strategy for defaults and the strategy for the null-safe mapping
 
 #### Scenario: A default accepts a produced value
@@ -473,7 +380,7 @@ A weight SHALL compare only conversions of plain values and accessors. `Weights.
 
 ### Requirement: A strategy states the form of a type
 
-An `ExpansionStrategy` SHALL be able to answer how a type is built with a `Shape`: the order of its form, its properties with their names, types, whether each is required and whether a complete mapping demands it, and the rule for the properties that are supplied. A shape SHALL NOT depend on the declarations of a mapper. A `Goal` SHALL NOT tell a strategy which parts of the target an author declared.
+A form of construction SHALL answer how a type is built with a `Shape`: the order of its form, its properties with their names, types, whether each is required and whether a complete mapping demands it, and the rule for the properties that are supplied. A shape SHALL NOT depend on the declarations of a mapper. A `Goal` SHALL NOT tell a strategy which parts of the target an author declared.
 
 A strategy that reads segments of a source path SHALL be able to list the segments of a type, for the text of an error.
 
@@ -484,26 +391,6 @@ A strategy that reads segments of a source path SHALL be able to list the segmen
 #### Scenario: Two forms of the same order
 - **WHEN** two strategies give a shape of the same lowest order for one type
 - **THEN** the compilation fails, and the error names both strategies
-
-### Requirement: An exception of a strategy names the strategy
-
-If a strategy throws, the processor SHALL report a compile error with the class of the strategy, the method of the mapper and the message of the exception. This includes each `Error`, apart from a `VirtualMachineError` that is not a `StackOverflowError`.
-
-#### Scenario: A null pointer in a strategy
-- **WHEN** a third-party strategy throws a `NullPointerException` for a goal
-- **THEN** the error names the class of the strategy and the method of the mapper
-
-### Requirement: A strategy declares its options
-
-A strategy SHALL be able to declare each compiler option that it reads, with the values that the option takes. A declared option SHALL be a supported option of the processor, and a value that it does not take SHALL be an error of the compilation.
-
-#### Scenario: A declared option
-- **WHEN** a strategy declares `money.scale`
-- **THEN** it can read the value through the type seam
-
-#### Scenario: A value that a declared option does not take
-- **WHEN** a strategy declares `money.scale` with the values `2` and `4`, and the compiler gets `-Amoney.scale=3`
-- **THEN** there is one error that names the option, the value and the values that it takes
 
 ### Requirement: A goal names its declared branches
 
@@ -600,3 +487,47 @@ A goal with a named method SHALL say if the method gets the parameters of the ma
 #### Scenario: A source with a default
 - **WHEN** the author declares `using`, a `source` and a `defaultValue`
 - **THEN** the goal does not say that the arguments are named
+
+### Requirement: The processor does not compile against the built-in strategies
+
+The `processor` module SHALL declare `strategies-builtin` only as `runtimeOnly`, so that the built-in extensions are found only through the `ServiceLoader`.
+
+#### Scenario: Processor declares strategies-builtin as runtimeOnly
+- **WHEN** `processor/build.gradle` is inspected
+- **THEN** it declares `runtimeOnly project(':strategies-builtin')`, and no `compile`, `implementation` or `api` configuration mentions `:strategies-builtin`
+
+### Requirement: A spec proves the registration of each built-in extension
+
+A unit spec of `strategies-builtin` SHALL load the service `Extension`, and SHALL assert for each role that it finds exactly the built-in classes of this role. It SHALL NOT use the expansion pipeline.
+
+#### Scenario: Each role
+- **WHEN** the spec loads the extensions of a role
+- **THEN** it finds each built-in class of this role, and no other one
+
+#### Scenario: The built-in containers
+- **WHEN** the spec loads the containers
+- **THEN** it finds `ListContainer`, `SetContainer`, `ArrayContainer`, `StreamContainer` and `OptionalContainer`
+
+### Requirement: Each built-in extension has the role of its question
+
+The built-in strategies SHALL have these roles. Conversions: numbers, primitives, texts, date and time, enums and constants. Constructions: the constructor, the setters and the four builders. Accessors: the getter, the method and the field. Each other built-in strategy SHALL be a `RuleStrategy`. A strategy that gives only conversion steps SHALL NOT be a `RuleStrategy`.
+
+#### Scenario: A conversion
+- **WHEN** the class `BigNumberConversion` is inspected
+- **THEN** it implements `Conversion` and is registered for `Extension`
+
+#### Scenario: A structural strategy
+- **WHEN** the class `SequenceMapping` is inspected
+- **THEN** it implements `RuleStrategy` and is registered for `Extension`
+
+### Requirement: The use of a value is a rule of its own
+
+`DirectAssign` SHALL emit one identity `Rule` for each goal whose source and target are no container that percolate copies (see `container-expansion`): the label `assign`, the weight `Weights.NOOP`, and one `source` premise with the type and the nullness of the target. The rule SHALL apply only if the source fits this premise.
+
+#### Scenario: DirectAssign emits a zero-cost identity for the goal
+- **WHEN** `DirectAssign` is asked for a goal with a type that percolate does not copy
+- **THEN** it emits one `Rule` of weight `Weights.NOOP` with a single `source` premise
+
+#### Scenario: DirectAssign makes no offer for a copied container
+- **WHEN** `DirectAssign` is asked for a goal with a `List`, `Set`, `Collection`, `Map` or an array
+- **THEN** it emits no rule, and the strategy for the copy emits one with a non-null premise
