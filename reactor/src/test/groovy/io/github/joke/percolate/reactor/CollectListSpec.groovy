@@ -10,10 +10,12 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Body
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -55,8 +57,7 @@ class CollectListSpec extends Specification {
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
         1 * ctx.isType(flux, FLUX) >> true
         1 * ctx.containerOf(targetList) >> Optional.of(view)
-        1 * sequence.close(STREAM, CodeBlock.of(''), targetList, ctx) >> Optional.of(CodeBlock.of('closed'))
-        1 * ctx.isSameType(item, other) >> false
+        1 * sequence.close(STREAM, targetList, ctx) >> Optional.of(Mock(Codegen))
         1 * ctx.isList(list) >> true
         0 * _
 
@@ -119,7 +120,7 @@ class CollectListSpec extends Specification {
         def answer = strategy.answer(fluxView, view, ctx)
 
         then:
-        1 * sequence.close(STREAM, CodeBlock.of(''), targetList, ctx) >> Optional.empty()
+        1 * sequence.close(STREAM, targetList, ctx) >> Optional.empty()
         0 * _
 
         expect:
@@ -133,7 +134,7 @@ class CollectListSpec extends Specification {
         def answer = strategy.answer(fluxView, view, ctx)
 
         then:
-        1 * sequence.close(STREAM, CodeBlock.of(''), view.type, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * sequence.close(STREAM, view.type, ctx) >> Optional.of(Mock(Codegen))
         0 * _
 
         expect:
@@ -161,39 +162,93 @@ class CollectListSpec extends Specification {
 
     def 'a list that is marked as unmodifiable is made by its sequence'() {
         def marked = targetList.withModifiability(Modifiability.UNMODIFIABLE)
+        def view = new ContainerView(sequence, marked)
+        Codegen close = Mock()
+        CollectList spy = Spy()
 
         when:
-        ScopeCodegen codegen = strategy.codegen(sequence, marked, true, ctx)
-        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of('item'))
+        def answer = spy.answer(fluxView, view, ctx)
 
         then:
+        1 * sequence.close(STREAM, marked, ctx) >> Optional.of(close)
         1 * ctx.isList(list) >> true
-        1 * sequence.close(STREAM, CodeBlock.of('collected.stream()'), marked, ctx) >> Optional.of(CodeBlock.of('made'))
+        1 * spy.collected(close, false) >> { callRealMethod() }
+        1 * spy._
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', code).toString() == 'f.collectList().map(collected -> made)\n'
+        answer.present
     }
 
-    def 'the code maps each element and collects them: #name'() {
+    def 'the code maps each element and collects them into a list: #name'() {
+        CodeContext context = Mock()
+        Body body = Mock()
+
         when:
-        ScopeCodegen codegen = strategy.codegen(sequence, targetList, same, ctx)
-        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of(body))
+        def code = strategy.collected(Mock(Codegen), true).render(context)
 
         then:
-        1 * ctx.isList(list) >> isList
-        closed * sequence.close(STREAM, CodeBlock.of('collected.stream()'), targetList, ctx) >>
-                Optional.of(CodeBlock.of('made'))
+        1 * context.value() >> CodeBlock.of('f')
+        1 * context.body() >> body
+        1 * body.identity >> identity
+        (identity ? 0 : 1) * body.lambda() >> CodeBlock.of('item -> g(item)')
         0 * _
 
         expect:
         CodeBlock.of('$L\n', code).toString() == expected + '\n'
 
         where:
-        name                  | same  | body      | isList | closed | expected
-        'a list of the items' | true  | 'item'    | true   | 0      | 'f.collectList()'
-        'a mapped list'       | false | 'item'    | true   | 0      | 'f.map(item -> item).collectList()'
-        'a changed list'      | true  | 'g(item)' | true   | 0      | 'f.map(item -> g(item)).collectList()'
-        'another sequence'    | true  | 'item'    | false  | 1      | 'f.collectList().map(collected -> made)'
+        name                  | identity | expected
+        'a list of the items' | true     | 'f.collectList()'
+        'a changed list'      | false    | 'f.map(item -> g(item)).collectList()'
     }
+
+    def 'another sequence is made from the collected list'() {
+        CodeContext context = Mock()
+        CodeContext collected = Mock()
+        Body body = Mock()
+        Codegen close = Mock()
+
+        when:
+        def code = strategy.collected(close, false).render(context)
+
+        then:
+        1 * context.value() >> CodeBlock.of('f')
+        1 * context.body() >> body
+        1 * body.identity >> true
+        1 * context.newName('collected') >> 'collected_'
+        1 * context.with { it.toString() == 'collected_.stream()' } >> collected
+        1 * close.render(collected) >> CodeBlock.of('made')
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == 'f.collectList().map(collected_ -> made)\n'
+    }
+    def 'only a list that can change is the collected list itself: #name'() {
+        def type = marked ? targetList.withModifiability(Modifiability.UNMODIFIABLE) : targetList
+        def view = new ContainerView(sequence, type)
+        Codegen close = Mock()
+        Codegen collected = Mock()
+        CollectList spy = Spy()
+
+        when:
+        def answer = spy.answer(fluxView, view, ctx)
+
+        then:
+        1 * sequence.close(STREAM, type, ctx) >> Optional.of(close)
+        1 * ctx.isList(list) >> isList
+        1 * spy.collected(close, expected) >> collected
+        1 * spy._
+        0 * _
+
+        expect:
+        answer.get().codegen.is(collected)
+
+        where:
+        name                 | isList | marked | expected
+        'a list'             | true   | false  | true
+        'a marked list'      | true   | true   | false
+        'another sequence'   | false  | false  | false
+    }
+
 }

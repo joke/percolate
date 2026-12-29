@@ -56,7 +56,7 @@ public final class ConstantValue implements Conversion {
             final TypeMirror target,
             final ResolveCtx ctx) {
         return form.literal(raw, target, ctx)
-                .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), inputs -> literal)
+                .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), code -> literal)
                         .consuming(Set.of(input)))
                 .orElseGet(() -> refusal(input, raw, target, ctx));
     }

@@ -5,7 +5,7 @@ import spock.lang.Tag
 
 /**
  * Pins the trimmed codegen surface (readable-graph-dumps): {@code Rule} carries a typed {@code label},
- * {@code OperationCodegen.render} takes only {@code IncomingValues}, and the dead {@code VarNames} /
+ * {@code Codegen.render} takes only a {@code CodeContext}, and the dead {@code VarNames} /
  * {@code LoopContainerCodegen} types no longer exist in the SPI package.
  */
 @Tag('unit')
@@ -29,16 +29,16 @@ class CodegenSurfaceSpec extends Specification {
         0 * _
     }
 
-    def 'OperationCodegen.render takes only IncomingValues'() {
+    def 'Codegen.render takes only a CodeContext'() {
         when:
-        def renders = OperationCodegen.declaredMethods.findAll { it.name == 'render' }
+        def renders = Codegen.declaredMethods.findAll { it.name == 'render' }
 
         then:
         0 * _
 
         expect:
         renders.size() == 1
-        renders[0].parameterTypes.toList() == [IncomingValues]
+        renders[0].parameterTypes.toList() == [CodeContext]
     }
 
     def 'a rule carries a label'() {

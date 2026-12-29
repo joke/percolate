@@ -116,11 +116,12 @@ public class Premise {
     }
 
     /**
-     * A value of the type {@code target} that is made from the source of the goal as {@code subtype}. The goal of this
+     * A value of the type {@code target} that is made from the source of the goal as {@code subtype}, under the name
+     * {@code name}. A rule with more than one branch gives each one a name of its own. The goal of this
      * premise has the nullness of the target of the rule, no declarations and only the ambient values.
      */
-    public static Premise branch(final TypeUse subtype, final TypeUse target) {
-        return new Premise(BRANCH, "branch", target, Optional.of(subtype), "", false);
+    public static Premise branch(final String name, final TypeUse subtype, final TypeUse target) {
+        return new Premise(BRANCH, name, target, Optional.of(subtype), "", false);
     }
 
     /**

@@ -3,9 +3,9 @@ package io.github.joke.percolate.spi.builtins.primitive
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
@@ -53,7 +53,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         expect:
         specs.size() == 1
         def spec = specs[0]
-        spec.codegen instanceof OperationCodegen
+        spec.codegen.form() == Codegen.Form.EXPRESSION
         spec.premises.size() == 1
         spec.premises[0].type.type.is(intType)
         spec.premises[0].type.nullness == Nullability.NON_NULL
@@ -274,7 +274,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         [contentEquals: { CharSequence cs -> cs.toString() == value }, toString: { value }] as Name
     }
 
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    private static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 }

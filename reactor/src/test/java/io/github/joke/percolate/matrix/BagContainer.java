@@ -2,6 +2,7 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -29,19 +30,19 @@ public final class BagContainer implements Sequence {
     }
 
     @Override
-    public CodeBlock open(final CodeBlock sequence) {
-        return CodeBlock.of("$L.stream()", sequence);
+    public Codegen open() {
+        return code -> CodeBlock.of("$L.stream()", code.value());
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$T.from($L)", TYPE, elements)).filter(code -> STREAM.equals(intermediate));
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
+        return Optional.<Codegen>of(code -> CodeBlock.of("$T.from($L)", TYPE, code.value()))
+                .filter(code -> STREAM.equals(intermediate));
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.from($T.of($L))", TYPE, Stream.class, value);
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return code -> CodeBlock.of("$T.from($T.of($L))", TYPE, Stream.class, code.value());
     }
 
     @Override

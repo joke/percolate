@@ -1,10 +1,11 @@
 package io.github.joke.percolate.spi.builtins.subtype;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Branch;
-import io.github.joke.percolate.spi.BranchRenderContext;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.CodeContext;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ScopeBody;
+import java.util.Map;
+import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -20,77 +21,94 @@ class SubtypeRendering {
     private static final int SWITCH_PATTERNS = 21;
     private static final int INSTANCEOF_PATTERNS = 16;
 
+    private static final String OTHERWISE = "otherwise";
+
+    // branches has the name of each branch premise and its subtype, in the order of the tests.
     @VisibleForTesting
-    CodeBlock render(final BranchRenderContext context, final ResolveCtx ctx) {
-        final var level = level(context.sourceVersion());
+    CodeBlock render(
+            final CodeContext code,
+            final Map<String, TypeMirror> branches,
+            final boolean hasOtherwise,
+            final ResolveCtx ctx) {
+        final var level = level(code.sourceVersion());
         final var style = parse(configured(ctx));
         if (level >= SWITCH_PATTERNS && style != CLASSIC) {
-            return typeSwitch(context);
+            return typeSwitch(code, branches, hasOtherwise);
         }
-        return tests(context, level >= INSTANCEOF_PATTERNS);
+        return tests(code, branches, hasOtherwise, level >= INSTANCEOF_PATTERNS);
     }
 
     @VisibleForTesting
-    CodeBlock typeSwitch(final BranchRenderContext context) {
-        final var builder = CodeBlock.builder()
-                .add("return switch ($L) {\n", context.source())
-                .indent();
-        context.branches()
-                .forEach(branch -> builder.add(
-                        arm(CodeBlock.of("case $T $N", branch.getType(), branch.getVariable()), branch.getBody())));
-        context.otherwise().ifPresent(body -> builder.add(arm(CodeBlock.of("default"), body)));
+    CodeBlock typeSwitch(final CodeContext code, final Map<String, TypeMirror> branches, final boolean hasOtherwise) {
+        final var builder =
+                CodeBlock.builder().add("return switch ($L) {\n", code.value()).indent();
+        for (final var branch : branches.entrySet()) {
+            final var body = code.body(branch.getKey());
+            builder.add(arm(CodeBlock.of("case $T $N", branch.getValue(), body.variable()), body));
+        }
+        if (hasOtherwise) {
+            builder.add(arm(CodeBlock.of("default"), code.body(OTHERWISE)));
+        }
         return builder.unindent().add("};\n").build();
     }
 
-    // A body without local variables is one expression, else a block that yields.
     @VisibleForTesting
-    CodeBlock arm(final CodeBlock label, final ScopeBody body) {
-        if (body.getDeclarations().isEmpty()) {
+    CodeBlock arm(final CodeBlock label, final Body body) {
+        if (body.declarations().isEmpty()) {
             return CodeBlock.builder()
-                    .addStatement("$L -> $L", label, body.getValue())
+                    .addStatement("$L -> $L", label, body.value())
                     .build();
         }
         return CodeBlock.builder()
                 .add("$L -> {\n", label)
                 .indent()
-                .add(body.getDeclarations())
-                .addStatement("yield $L", body.getValue())
+                .add(body.declarations())
+                .addStatement("yield $L", body.value())
                 .unindent()
                 .add("}\n")
                 .build();
     }
 
     @VisibleForTesting
-    CodeBlock tests(final BranchRenderContext context, final boolean isPattern) {
+    CodeBlock tests(
+            final CodeContext code,
+            final Map<String, TypeMirror> branches,
+            final boolean hasOtherwise,
+            final boolean isPattern) {
         final var builder = CodeBlock.builder();
-        context.branches().forEach(branch -> builder.add(test(context.source(), branch, isPattern)));
-        builder.add(context.otherwise().map(this::returned).orElseGet(this::unknown));
+        final var source = code.value();
+        branches.forEach((name, type) -> builder.add(test(code, source, type, code.body(name), isPattern)));
+        builder.add(hasOtherwise ? returned(code.body(OTHERWISE)) : unknown());
         return builder.build();
     }
 
     @VisibleForTesting
-    CodeBlock test(final CodeBlock source, final Branch branch, final boolean isPattern) {
+    CodeBlock test(
+            final CodeContext code,
+            final CodeBlock source,
+            final TypeMirror type,
+            final Body body,
+            final boolean isPattern) {
         final var builder = CodeBlock.builder();
         if (isPattern) {
-            builder.add("if ($L instanceof $T $N) {\n", source, branch.getType(), branch.getVariable())
+            builder.add("if ($L instanceof $T $N) {\n", source, type, body.variable())
                     .indent();
         } else {
-            builder.add("if ($L instanceof $T) {\n", source, branch.getType())
+            builder.add("if ($L instanceof $T) {\n", source, type)
                     .indent()
-                    .add(branch.getCast());
+                    .add(code.local(type, body.variable(), CodeBlock.of("($T) $L", type, source)));
         }
-        return builder.add(returned(branch.getBody())).unindent().add("}\n").build();
+        return builder.add(returned(body)).unindent().add("}\n").build();
     }
 
     @VisibleForTesting
-    CodeBlock returned(final ScopeBody body) {
+    CodeBlock returned(final Body body) {
         return CodeBlock.builder()
-                .add(body.getDeclarations())
-                .addStatement("return $L", body.getValue())
+                .add(body.declarations())
+                .addStatement("return $L", body.value())
                 .build();
     }
 
-    // Only a subtype that was added to a sealed type after the mapper was compiled arrives here.
     @VisibleForTesting
     CodeBlock unknown() {
         return CodeBlock.builder()

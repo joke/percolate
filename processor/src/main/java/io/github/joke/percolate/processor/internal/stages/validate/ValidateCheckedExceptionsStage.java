@@ -22,7 +22,6 @@ import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 
@@ -65,7 +64,7 @@ public final class ValidateCheckedExceptionsStage implements Stage {
     @VisibleForTesting
     Stream<String> stepProblems(
             final Expr.Step step, final ResolvedMethod caller, final boolean deferred, final ResolveCtx ctx) {
-        final var premises = step.getRule().getPremises();
+        final var premises = step.valuePremises();
         final var calls =
                 step.getRule().getCall().stream().flatMap(call -> problem(call, caller, deferred, ctx).stream());
         final var operands = range(0, step.getOperands().size())
@@ -75,7 +74,7 @@ public final class ValidateCheckedExceptionsStage implements Stage {
                         caller,
                         deferred || premises.get(index).isInLambda(),
                         ctx));
-        final var scoped = premises.stream().filter(Premise::isScoped).collect(toUnmodifiableList());
+        final var scoped = step.bodyPremises();
         final var bodies = range(0, step.getBodies().size())
                 .boxed()
                 .flatMap(index -> problems(

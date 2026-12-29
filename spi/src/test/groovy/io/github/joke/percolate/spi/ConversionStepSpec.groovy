@@ -12,8 +12,7 @@ import java.util.function.Function
 class ConversionStepSpec extends Specification {
 
     TypeMirror type = Mock()
-    OperationCodegen code = Mock()
-    BodyCodegen body = Mock()
+    Codegen code = Mock()
 
     Rule rule(final ConversionStep step) {
         def rules = []
@@ -37,14 +36,12 @@ class ConversionStepSpec extends Specification {
 
         when:
         def expression = rule(ConversionStep.ofSource(source, 'text', code))
-        def statements = rule(ConversionStep.ofSource(source, 'enum', body))
 
         then:
         0 * _
 
         expect:
         expression == Rule.of(Rule.Kind.CONVERT, 'text', Weights.STEP, code, Premise.source(TypeUse.nonNull(type)))
-        statements == Rule.statements(Rule.Kind.CONVERT, 'enum', Weights.STEP, body, Premise.source(TypeUse.nonNull(type)))
     }
 
     def 'a constant has no input'() {

@@ -2,6 +2,8 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Presence;
 import java.util.Optional;
@@ -25,27 +27,28 @@ public final class OptionalContainer implements Presence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value) {
-        return ofNullable(value);
+    public Codegen wrap() {
+        return ofNullable();
     }
 
     @Override
-    public CodeBlock ofNullable(final CodeBlock value) {
-        return CodeBlock.of("$T.ofNullable($L)", Optional.class, value);
+    public Codegen ofNullable() {
+        return code -> CodeBlock.of("$T.ofNullable($L)", Optional.class, code.value());
     }
 
     @Override
-    public Optional<CodeBlock> valueOrNull(final CodeBlock container) {
-        return Optional.of(CodeBlock.of("$L$Z.orElse(null)", container));
+    public Optional<Codegen> valueOrNull() {
+        return Optional.of(code -> CodeBlock.of("$L$Z.orElse(null)", code.value()));
     }
 
     @Override
-    public Optional<CodeBlock> withDefault(final CodeBlock container, final CodeBlock value) {
-        return Optional.of(CodeBlock.of("$L$Z.or(() -> $T.of($L))", container, Optional.class, value));
+    public Optional<Codegen> withDefault(final Codegen value) {
+        return Optional.of(
+                code -> CodeBlock.of("$L$Z.or(() -> $T.of($L))", code.value(), Optional.class, value.render(code)));
     }
 
     @Override
-    public Optional<CodeBlock> asOptional(final CodeBlock container) {
-        return Optional.of(container);
+    public Optional<Codegen> asOptional() {
+        return Optional.of(CodeContext::value);
     }
 }

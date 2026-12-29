@@ -4,10 +4,10 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.lib.javapoet.TypeName;
-import io.github.joke.percolate.spi.IncomingValues;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.MemberRequest;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.Rule;
@@ -33,7 +33,7 @@ import static java.util.stream.Stream.concat;
 
 // Builds an object with a constructor and then, if it has properties beyond the parameters, its setters.
 //
-// The setter calls are statements, and every OperationCodegen renders one expression. They therefore live in a
+// The setter calls are statements, and the code of the rule renders one expression. They therefore live in a
 // generated helper method that the rule requests through MemberRequest.method, and the rule renders one call to it.
 //
 // It is one n-ary rule with one member premise for each property: a partial plan then costs more than any total one, so
@@ -104,23 +104,23 @@ class ObjectAssembly {
 
     // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining.
     @VisibleForTesting
-    OperationCodegen construction(final List<String> arguments) {
-        return inputs -> CodeBlock.of(
+    Codegen construction(final List<String> arguments) {
+        return code -> CodeBlock.of(
                 element.getTypeParameters().isEmpty() ? "new $T($L)" : "new $T<>($L)",
                 ClassName.get(element),
-                arguments.stream().map(inputs::byName).collect(CodeBlock.joining(", ")));
+                arguments.stream().map(code::value).collect(CodeBlock.joining(", ")));
     }
 
     @VisibleForTesting
-    OperationCodegen call(final List<String> arguments, final String dedupKey) {
-        return inputs -> renderCall(arguments, dedupKey, inputs);
+    Codegen call(final List<String> arguments, final String dedupKey) {
+        return code -> renderCall(arguments, dedupKey, code);
     }
 
     @VisibleForTesting
     @SuppressWarnings("PMD.UseStaticImports")
-    CodeBlock renderCall(final List<String> arguments, final String dedupKey, final IncomingValues inputs) {
-        final var values = arguments.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
-        return CodeBlock.of("$L($L)", inputs.member(dedupKey), values);
+    CodeBlock renderCall(final List<String> arguments, final String dedupKey, final CodeContext code) {
+        final var values = arguments.stream().map(code::value).collect(CodeBlock.joining(", "));
+        return CodeBlock.of("$L($L)", code.member(dedupKey), values);
     }
 
     // The helper method that constructs the object, calls each setter and returns it.

@@ -1,16 +1,15 @@
 package io.github.joke.percolate.reactorblocking
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import io.github.joke.percolate.reactorblocking.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -41,8 +40,6 @@ class BlockingMonoSpec extends Specification {
     def 'a Mono gives an Optional of its value'() {
         when:
         def rules = strategy.rules(goal, ctx).toList()
-        def code = (rules.first().codegen as ScopeCodegen)
-                .weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * goal.target() >> optionalType
@@ -53,16 +50,15 @@ class BlockingMonoSpec extends Specification {
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
         1 * ctx.isOptional(optional) >> true
         1 * ctx.containerOf(TypeUse.nonNull(item)) >> Optional.empty()
-        1 * ctx.isSameType(item, other) >> false
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', code).toString() == 'm.blockOptional().map(item -> item)\n'
         verifyAll((Rule) rules.first()) {
             kind == Rule.Kind.PRESENT
             label == 'block'
             weight == Weights.STEP
             premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), TypeUse.nonNull(other))]
+            Rendering.text(codegen, Rendering.of('m', Rendering.body('item', true))) == 'm.blockOptional()'
         }
     }
 
@@ -73,7 +69,6 @@ class BlockingMonoSpec extends Specification {
 
         when:
         def rule = strategy.optionalRule(monoOfOptional, view, ctx)
-        def code = (rule.codegen as ScopeCodegen).weave(CodeBlock.of('m'), 'v', CodeBlock.of('g(v)'))
 
         then:
         1 * ctx.containerOf(inner) >> Optional.of(new ContainerView(presence, inner))
@@ -82,7 +77,8 @@ class BlockingMonoSpec extends Specification {
 
         expect:
         rule.premises == [Premise.source(monoOfOptional.type), Premise.present(inner, optionalType)]
-        CodeBlock.of('$L\n', code).toString() == 'm.blockOptional().flatMap(v -> g(v))\n'
+        Rendering.text(rule.codegen, Rendering.of('m', Rendering.body('g(item)'))) ==
+                'm.blockOptional().flatMap(item -> g(item))'
     }
 
     def 'an Optional of presence values keeps the value of the Mono'() {
@@ -95,7 +91,6 @@ class BlockingMonoSpec extends Specification {
 
         then:
         2 * ctx.containerOf(inner) >> Optional.of(new ContainerView(presence, inner))
-        1 * ctx.isSameType(optional, optional) >> true
         0 * _
 
         expect:
@@ -121,16 +116,14 @@ class BlockingMonoSpec extends Specification {
 
         when:
         def rule = strategy.ruleFor(monoView, target, ctx)
-        def code = (rule.get().codegen as ScopeCodegen).weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(other)) >> Optional.empty()
-        1 * ctx.isSameType(item, other) >> true
         0 * _
 
         expect:
         rule.get().premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), target)]
-        CodeBlock.of('$L\n', code).toString() == 'm.block()\n'
+        Rendering.text(rule.get().codegen, Rendering.of('m', Rendering.body('item', true))) == 'm.block()'
     }
 
     def 'a nullable container that is no Optional takes the value itself'() {
@@ -142,11 +135,11 @@ class BlockingMonoSpec extends Specification {
         then:
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
         1 * ctx.isOptional(optional) >> false
-        1 * ctx.isSameType(item, optional) >> false
         0 * _
 
         expect:
         rule.get().premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), target)]
+        Rendering.text(rule.get().codegen, Rendering.of('m', Rendering.body('item', true))) == 'm.block()'
     }
 
     def 'a source that is no Mono gets no rule'() {
@@ -195,10 +188,8 @@ class BlockingMonoSpec extends Specification {
     }
 
     def 'the code of an Optional: #name'() {
-        def code = strategy.intoOptional(same).weave(CodeBlock.of('m'), 'item', CodeBlock.of(body))
-
         expect:
-        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+        Rendering.text(strategy.intoOptional(), Rendering.of('m', Rendering.body(body, same))) == expected
 
         where:
         name             | same  | body      | expected
@@ -208,10 +199,8 @@ class BlockingMonoSpec extends Specification {
     }
 
     def 'the code of a nullable value: #name'() {
-        def code = strategy.intoNullable(same).weave(CodeBlock.of('m'), 'item', CodeBlock.of(body))
-
         expect:
-        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+        Rendering.text(strategy.intoNullable(), Rendering.of('m', Rendering.body(body, same))) == expected
 
         where:
         name             | same  | body      | expected

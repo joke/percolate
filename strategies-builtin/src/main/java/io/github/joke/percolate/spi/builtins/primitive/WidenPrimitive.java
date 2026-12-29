@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.primitive;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.util.Map;
@@ -82,7 +82,7 @@ public final class WidenPrimitive implements Conversion {
 
     @VisibleForTesting
     ConversionStep wideningStep(final TypeMirror from, final TypeMirror target) {
-        final OperationCodegen codegen = inputs -> CodeBlock.of("($T) $L", target, inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("($T) $L", target, code.value());
         return ConversionStep.from(from, conversion(from, target), codegen);
     }
 }

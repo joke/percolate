@@ -1,8 +1,8 @@
 package io.github.joke.percolate.spi.builtins.container
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -29,14 +29,14 @@ class StreamContainerSpec extends Specification {
 
         expect:
         stream.intermediate() == 'java.util.stream.Stream'
-        stream.close(stream.intermediate(), CodeBlock.of('s'), target, ctx) == Optional.of(CodeBlock.of('s'))
-        stream.close('reactor.core.publisher.Flux', CodeBlock.of('s'), target, ctx).empty
-        stream.copy(CodeBlock.of('s'), target, ctx).empty
+        Rendering.text(stream.close(stream.intermediate(), target, ctx).get(), Rendering.of('s')) == 's'
+        stream.close('reactor.core.publisher.Flux', target, ctx).empty
+        stream.copy(target, ctx).empty
     }
 
     def 'one value becomes a stream with that element: #array'() {
         when:
-        def code = stream.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
+        def code = stream.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
         1 * ctx.isArray(type) >> array

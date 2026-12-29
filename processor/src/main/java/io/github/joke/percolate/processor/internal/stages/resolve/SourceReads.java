@@ -1,10 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -56,8 +55,8 @@ public class SourceReads {
     }
 
     // The code that reads the value of a presence type or null, or empty for each other parent.
-    public Optional<OperationCodegen> unwrap(final TypeUse parent, final ResolveCtx ctx) {
-        return presence(parent, ctx).map(view -> unwrapping((Presence) view.getContainer()));
+    public Optional<Codegen> unwrap(final TypeUse parent, final ResolveCtx ctx) {
+        return presence(parent, ctx).flatMap(view -> ((Presence) view.getContainer()).valueOrNull());
     }
 
     public boolean isSequence(final TypeUse type, final ResolveCtx ctx) {
@@ -71,14 +70,7 @@ public class SourceReads {
     Optional<ContainerView> presence(final TypeUse parent, final ResolveCtx ctx) {
         return ctx.containerOf(parent.withNullness(NON_NULL))
                 .filter(ContainerView::isPresence)
-                .filter(view -> ((Presence) view.getContainer())
-                        .valueOrNull(CodeBlock.of(""))
-                        .isPresent());
-    }
-
-    @VisibleForTesting
-    OperationCodegen unwrapping(final Presence presence) {
-        return inputs -> presence.valueOrNull(inputs.single()).orElseThrow();
+                .filter(view -> ((Presence) view.getContainer()).valueOrNull().isPresent());
     }
 
     // A read after a value that can be absent: its value can be null, and a primitive one has its wrapper type.

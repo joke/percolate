@@ -2,8 +2,7 @@ package io.github.joke.percolate.spi.builtins.enumconversion;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.BodyCodegen;
-import io.github.joke.percolate.spi.BodyRenderContext;
+import io.github.joke.percolate.spi.CodeContext;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
@@ -30,6 +29,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Codegen.statements;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
@@ -149,7 +149,7 @@ public final class EnumConversion implements Conversion {
             final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         final var constants = enumConstantNames(ctx, source.getType());
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
-        final BodyCodegen codegen = context -> render(context, target, constants, mapping, ctx);
+        final var codegen = statements(code -> render(code, target, constants, mapping, ctx));
         return ConversionStep.ofSource(source, "enum" + Labels.ARROW + simple(target), codegen)
                 .weighing(EXPENSIVE)
                 .consuming(Set.copyOf(overrides));
@@ -179,14 +179,14 @@ public final class EnumConversion implements Conversion {
     // Renders the whole method body: a switch over the source enum, form chosen by the effective style.
     @VisibleForTesting
     CodeBlock render(
-            final BodyRenderContext context,
+            final CodeContext context,
             final TypeMirror target,
             final List<String> sourceConstants,
             final Map<String, String> mapping,
             final ResolveCtx ctx) {
         return resolveStyle(configured(ctx), context.sourceVersion()) == SwitchStyle.ARROW
-                ? renderArrow(context.single(), target, sourceConstants, mapping)
-                : renderClassic(context.single(), target, sourceConstants, mapping);
+                ? renderArrow(context.value(), target, sourceConstants, mapping)
+                : renderClassic(context.value(), target, sourceConstants, mapping);
     }
 
     // AUTO resolves against the target SourceVersion: arrow for Java 14+, else classic.

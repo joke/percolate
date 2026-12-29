@@ -36,12 +36,7 @@ public final class ValueWrapping implements RuleStrategy {
         final var element = sequence.acceptsNullElements()
                 ? target.element()
                 : target.element().withNullness(NON_NULL);
-        return Rule.of(
-                WRAP,
-                "wrap",
-                STEP,
-                inputs -> sequence.wrap(inputs.single(), target.getType(), ctx),
-                Premise.from(element));
+        return Rule.of(WRAP, "wrap", STEP, sequence.wrap(target.getType(), ctx), Premise.from(element));
     }
 
     @VisibleForTesting
@@ -51,7 +46,7 @@ public final class ValueWrapping implements RuleStrategy {
                 WRAP,
                 "wrap",
                 STEP,
-                inputs -> presence.wrap(inputs.single()),
+                presence.wrap(),
                 Premise.from(target.element().withNullness(presence.acceptsNull() ? NULLABLE : NON_NULL)));
     }
 }

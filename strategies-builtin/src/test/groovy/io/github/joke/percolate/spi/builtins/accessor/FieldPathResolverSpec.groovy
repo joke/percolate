@@ -1,9 +1,9 @@
 package io.github.joke.percolate.spi.builtins.accessor
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TypeUse
@@ -38,7 +38,7 @@ class FieldPathResolverSpec extends Specification {
 
         expect:
         specs.size() == 1
-        specs[0].codegen instanceof OperationCodegen
+        specs[0].codegen.form() == Codegen.Form.EXPRESSION
         specs[0].weight == Weights.STEP_FIELD
         specs[0].result == fieldType
         Subjects.resolve(specs[0].subject, Mock(Element)).element.is(member.element)
@@ -137,7 +137,7 @@ class FieldPathResolverSpec extends Specification {
         segments == ['value']
     }
 
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    private static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 }

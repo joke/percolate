@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.text;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
 import java.util.IllformedLocaleException;
@@ -36,13 +37,13 @@ abstract class ParsedText implements TextForm {
     }
 
     @Override
-    public Optional<CodeBlock> toText(final CodeBlock value, final TypeMirror asked, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L$Z.toString()", value));
+    public Optional<Codegen> toText(final TypeMirror asked, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$L$Z.toString()", code.value()));
     }
 
     @Override
-    public final Optional<CodeBlock> fromText(final CodeBlock text, final TypeMirror asked, final ResolveCtx ctx) {
-        return Optional.of(parsing(text));
+    public final Optional<Codegen> fromText(final TypeMirror asked, final ResolveCtx ctx) {
+        return Optional.of(code -> parsing(code.value()));
     }
 
     // The value that the JDK reads from text, or empty.

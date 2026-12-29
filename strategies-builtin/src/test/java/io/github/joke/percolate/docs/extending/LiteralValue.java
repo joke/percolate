@@ -32,7 +32,7 @@ public final class LiteralValue implements Conversion {
                 .filter(form -> forms.size() == 1)
                 .findFirst()
                 .flatMap(form -> form.literal(raw, target, ctx))
-                .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), inputs -> literal)
+                .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), code -> literal)
                         .consuming(Set.of(input)))
                 .orElseGet(() -> Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + target));
     }

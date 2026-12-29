@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -9,11 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.UnaryOperator;
 import javax.lang.model.type.TypeMirror;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Codegen.inferred;
 import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE;
 
 // The containers that percolate copies, and the code of each copy (design D5 of change element-nullness): each
@@ -45,22 +46,26 @@ public class ContainerCopies {
     }
 
     // The code that copies a value of type, or empty if percolate passes on such a value.
-    public static Optional<UnaryOperator<CodeBlock>> copyCode(
+    public static Optional<Codegen> copyCode(
             final TypeMirror type, final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         return ctx.containers().stream()
                 .filter(container -> container instanceof Sequence && ctx.isContainer(type, container))
                 .findFirst()
-                .<UnaryOperator<CodeBlock>>flatMap(sequence -> ((Sequence) sequence)
-                        .copy(CodeBlock.of(""), target, ctx)
-                        .map(probe -> value ->
-                                ((Sequence) sequence).copy(value, target, ctx).orElseThrow()))
+                .flatMap(sequence -> ((Sequence) sequence).copy(target, ctx))
                 .or(() -> ctx.asTypeElement(type)
                         .flatMap(element -> mapCopy(element.getQualifiedName().toString(), source, target, ctx))
-                        .map(copy -> value ->
-                                new Unmodifiables().applied(target, CodeBlock.of("new $T<>($L)", copy, value), ctx)));
+                        .map(copy -> mapCopyCode(copy, target, ctx)));
     }
 
-    // The class that copies a Collection or a map of the type with this name.
+    // As for a collection: without a wrapper of Collections, the diamond takes its type from the place.
+    @VisibleForTesting
+    static Codegen mapCopyCode(final Class<?> copy, final TypeUse target, final ResolveCtx ctx) {
+        final var unmodifiables = new Unmodifiables();
+        final Codegen code =
+                context -> unmodifiables.applied(target, CodeBlock.of("new $T<>($L)", copy, context.value()), ctx);
+        return unmodifiables.isWrapped(target, ctx) ? code : inferred(code);
+    }
+
     @VisibleForTesting
     static Optional<Class<?>> mapCopy(
             final String name, final TypeUse source, final TypeUse target, final ResolveCtx ctx) {

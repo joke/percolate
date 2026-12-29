@@ -3,12 +3,11 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.Access;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
-import io.github.joke.percolate.spi.OperationCodegen;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
@@ -52,7 +51,7 @@ class Accesses {
 
     // The read of code from from, which gives a value of the type to.
     @VisibleForTesting
-    Stream<Access> guarded(final GoalKey goal, final TypeUse from, final OperationCodegen code, final TypeUse to) {
+    Stream<Access> guarded(final GoalKey goal, final TypeUse from, final Codegen code, final TypeUse to) {
         final var rule = Rule.of(Rule.Kind.USE, "read", NOOP, code, source(from.withNullness(NON_NULL)));
         return from.isNullable()
                 ? guards(goals.absent(goal, from, to)).map(guard -> new Access(rule, Optional.of(guard), to))
@@ -90,8 +89,8 @@ class Accesses {
     @VisibleForTesting
     boolean hasPresentBody(final Rule rule) {
         return rule.getKind() == PRESENT
-                && rule.getCodegen() instanceof ScopeCodegen
-                && rule.getPremises().size() == 2;
+                && rule.getPremises().size() == 2
+                && rule.getPremises().get(1).isScoped();
     }
 
     // Whether the premises take the source from and give its present value to the body.

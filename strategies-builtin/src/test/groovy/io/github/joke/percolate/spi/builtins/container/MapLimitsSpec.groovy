@@ -142,7 +142,7 @@ class MapLimitsSpec extends Specification {
 
     def 'the rule gets each warning'() {
         MapLimits subject = Spy()
-        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.OperationCodegen)
+        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.Codegen)
         def key = TypeUse.nonNull(keyMirror)
         def value = TypeUse.nonNull(valueMirror)
         def first = { Place place -> 'first' } as java.util.function.Function

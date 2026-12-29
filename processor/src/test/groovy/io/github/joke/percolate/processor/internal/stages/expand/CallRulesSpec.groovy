@@ -146,7 +146,7 @@ class CallRulesSpec extends Specification {
 
     def 'the argument of a call is its first parameter that is no ambient value'() {
         def subject = rule(
-                'm', 1, Premise.named('zone', type('Z'), 'zone'), Premise.from(type('A')), Premise.from(type('B')))
+                'm', 1, Premise.named('zone', type('Z'), 'zone'), Premise.from('a', type('A')), Premise.from('b', type('B')))
 
         expect:
         rules.argument(subject) == Optional.of(type('A'))

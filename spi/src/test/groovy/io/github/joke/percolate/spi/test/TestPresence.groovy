@@ -1,6 +1,8 @@
 package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Presence
 
 /** A presence container that states only what it must, so that each default of {@link Presence} stays in effect. */
@@ -17,12 +19,12 @@ class TestPresence implements Presence {
     }
 
     @Override
-    CodeBlock wrap(final CodeBlock value) {
-        CodeBlock.of('Box.of($L)', value)
+    Codegen wrap() {
+        { CodeContext code -> CodeBlock.of('Box.of($L)', code.value()) } as Codegen
     }
 
     @Override
-    CodeBlock ofNullable(final CodeBlock value) {
-        CodeBlock.of('Box.ofNullable($L)', value)
+    Codegen ofNullable() {
+        { CodeContext code -> CodeBlock.of('Box.ofNullable($L)', code.value()) } as Codegen
     }
 }

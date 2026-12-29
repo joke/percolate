@@ -1,6 +1,9 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.builtins.test.Rendering
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.CodeContext
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -27,16 +30,16 @@ class OptionalContainerSpec extends Specification {
     }
 
     def 'its code wraps, reads and maps the value'() {
-        def o = CodeBlock.of('o')
+        def mapping = Rendering.of('o', Rendering.body('b'))
 
         expect:
-        optional.wrap(o).toString() == 'java.util.Optional.ofNullable(o)'
-        optional.ofNullable(o).toString() == 'java.util.Optional.ofNullable(o)'
-        CodeBlock.of('$L\n', optional.valueOrNull(o).get()).toString() == 'o.orElse(null)\n'
-        optional.asOptional(o) == Optional.of(o)
-        CodeBlock.of('$L\n', optional.map(o, 'v', CodeBlock.of('b'))).toString() == 'o.map(v -> b)\n'
-        CodeBlock.of('$L\n', optional.flatMap(o, 'v', CodeBlock.of('b'))).toString() == 'o.flatMap(v -> b)\n'
-        CodeBlock.of('$L\n', optional.withDefault(o, CodeBlock.of('d')).get()).toString() ==
-                'o.or(() -> java.util.Optional.of(d))\n'
+        Rendering.text(optional.wrap(), Rendering.of('o')) == 'java.util.Optional.ofNullable(o)'
+        Rendering.text(optional.ofNullable(), Rendering.of('o')) == 'java.util.Optional.ofNullable(o)'
+        Rendering.text(optional.valueOrNull().get(), Rendering.of('o')) == 'o.orElse(null)'
+        Rendering.text(optional.asOptional().get(), Rendering.of('o')) == 'o'
+        Rendering.text(optional.map(), mapping) == 'o.map(v -> b)'
+        Rendering.text(optional.flatMap(), mapping) == 'o.flatMap(v -> b)'
+        Rendering.text(optional.withDefault({ CodeContext code -> CodeBlock.of('d') } as Codegen).get(), Rendering.of('o')) ==
+                'o.or(() -> java.util.Optional.of(d))'
     }
 }

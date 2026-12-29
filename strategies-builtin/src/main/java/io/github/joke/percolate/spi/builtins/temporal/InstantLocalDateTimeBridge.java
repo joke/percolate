@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.temporal;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
@@ -54,8 +54,7 @@ public final class InstantLocalDateTimeBridge implements Conversion {
         final var localDateTimeType = localDateTimeElement.asType();
         final var zoneInput = mappingZone.declared(goal);
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
-        final OperationCodegen codegen =
-                inputs -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", inputs.single(), zoneExpr);
+        final Codegen codegen = code -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", code.value(), zoneExpr);
         return Optional.of(ConversionStep.from(instantType, conversion(instantType, localDateTimeType), codegen)
                 .consuming(zoneInput.stream().collect(toUnmodifiableSet())));
     }
@@ -72,7 +71,7 @@ public final class InstantLocalDateTimeBridge implements Conversion {
         final var localDateTimeType = localDateTimeElement.asType();
         final var zoneInput = mappingZone.declared(goal);
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atZone($L).toInstant()", inputs.single(), zoneExpr);
+        final Codegen codegen = code -> CodeBlock.of("$L.atZone($L).toInstant()", code.value(), zoneExpr);
         return Optional.of(ConversionStep.from(localDateTimeType, conversion(localDateTimeType, instantType), codegen)
                 .consuming(zoneInput.stream().collect(toUnmodifiableSet())));
     }

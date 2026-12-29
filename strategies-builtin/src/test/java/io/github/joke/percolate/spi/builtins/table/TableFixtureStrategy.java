@@ -1,8 +1,8 @@
 package io.github.joke.percolate.spi.builtins.table;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.EntryCodegen;
-import io.github.joke.percolate.spi.EntryRenderContext;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -13,6 +13,7 @@ import javax.lang.model.type.TypeMirror;
 
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
+import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -28,7 +29,8 @@ public final class TableFixtureStrategy implements RuleStrategy {
         final var target = goal.target();
         return goal.source().stream()
                 .filter(from -> ctx.isType(from.getType(), TABLE) && ctx.isType(target.getType(), TABLE))
-                .map(from -> Rule.entries(
+                .map(from -> Rule.of(
+                        EACH,
                         "table",
                         STEP,
                         new Cells(ctx.erasure(target.getType())),
@@ -37,7 +39,7 @@ public final class TableFixtureStrategy implements RuleStrategy {
                         each("value", from.argument(1), target.argument(1))));
     }
 
-    private static final class Cells implements EntryCodegen {
+    private static final class Cells implements Codegen {
 
         private final TypeMirror table;
 
@@ -46,26 +48,20 @@ public final class TableFixtureStrategy implements RuleStrategy {
         }
 
         @Override
-        public CodeBlock key(final String entry) {
-            return CodeBlock.of("$N.getKey()", entry);
-        }
-
-        @Override
-        public CodeBlock value(final String entry) {
-            return CodeBlock.of("$N.getValue()", entry);
-        }
-
-        @Override
-        public CodeBlock weave(final EntryRenderContext context) {
+        public CodeBlock render(final CodeContext code) {
+            final var source = code.value();
+            final var entry = code.newName("entry");
+            final var key = code.body("key", CodeBlock.of("$N.getKey()", entry));
+            final var value = code.body("value", CodeBlock.of("$N.getValue()", entry));
             return CodeBlock.of(
                     "new $T<>($L.cells().entrySet().stream().collect($T.toMap($N -> $L, $N -> $L)))",
                     table,
-                    context.source(),
+                    source,
                     Collectors.class,
-                    context.entry(),
-                    context.key().getValue(),
-                    context.entry(),
-                    context.value().getValue());
+                    entry,
+                    key.value(),
+                    entry,
+                    value.value());
         }
     }
 }

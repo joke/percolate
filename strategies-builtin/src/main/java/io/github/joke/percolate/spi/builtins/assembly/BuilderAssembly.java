@@ -3,10 +3,10 @@ package io.github.joke.percolate.spi.builtins.assembly;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.TypeName;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Construction;
-import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -252,13 +252,13 @@ public abstract class BuilderAssembly implements Construction {
     }
 
     @VisibleForTesting
-    protected OperationCodegen buildCodegen(
+    protected Codegen buildCodegen(
             final TypeUse target,
             final TypeElement targetElement,
             final TypeUse builder,
             final List<String> setterNames,
             final List<String> declared) {
-        return inputs -> renderChain(target, targetElement, builder, setterNames, declared, inputs);
+        return code -> renderChain(target, targetElement, builder, setterNames, declared, code);
     }
 
     // The whole assembly as ONE expression. Every chain continuation carries a $Z wrap marker so a long generated
@@ -270,10 +270,10 @@ public abstract class BuilderAssembly implements Construction {
             final TypeUse builder,
             final List<String> setterNames,
             final List<String> declared,
-            final IncomingValues inputs) {
+            final CodeContext code) {
         final var chain = CodeBlock.builder().add(entryCall(target, targetElement, builder));
         for (var i = 0; i < setterNames.size(); i++) {
-            chain.add("$Z.$N($L)", setterNames.get(i), inputs.byName(declared.get(i)));
+            chain.add("$Z.$N($L)", setterNames.get(i), code.value(declared.get(i)));
         }
         return chain.add("$Z.$N()", BUILD).build();
     }

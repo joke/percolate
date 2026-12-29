@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.temporal;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -65,7 +65,7 @@ public final class LocalTemporalConversion implements Conversion {
         }
         final var sourceType = sourceElement.asType();
         final var targetType = targetElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.$N()", inputs.single(), method);
+        final Codegen codegen = code -> CodeBlock.of("$L.$N()", code.value(), method);
         return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, targetType), codegen));
     }
 
@@ -79,7 +79,7 @@ public final class LocalTemporalConversion implements Conversion {
         }
         final var localDateType = localDateElement.asType();
         final var localDateTimeType = localDateTimeElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.atStartOfDay()", inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("$L.atStartOfDay()", code.value());
         return Optional.of(ConversionStep.from(localDateType, conversion(localDateType, localDateTimeType), codegen));
     }
 
@@ -93,7 +93,7 @@ public final class LocalTemporalConversion implements Conversion {
         }
         final var localDateType = localDateElement.asType();
         final var localDateTimeType = localDateTimeElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.toLocalDate()", inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("$L.toLocalDate()", code.value());
         return Optional.of(
                 ConversionStep.from(localDateTimeType, conversion(localDateTimeType, localDateType), codegen));
     }

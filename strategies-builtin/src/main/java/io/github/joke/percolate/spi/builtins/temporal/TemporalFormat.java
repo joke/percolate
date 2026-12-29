@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
@@ -11,7 +12,6 @@ import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.MemberRequest;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
@@ -137,8 +137,8 @@ public final class TemporalFormat implements Conversion {
             return Optional.empty();
         }
         final var sourceType = sourceElement.asType();
-        final OperationCodegen codegen =
-                inputs -> CodeBlock.of("$L.format($L)", inputs.single(), inputs.member(memberRequest.getDedupKey()));
+        final Codegen codegen =
+                code -> CodeBlock.of("$L.format($L)", code.value(), code.member(memberRequest.getDedupKey()));
         return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
                 .consuming(Set.of(formatInput))
                 .requesting(List.of(memberRequest)));
@@ -160,8 +160,8 @@ public final class TemporalFormat implements Conversion {
             return Optional.empty();
         }
         final var stringType = stringElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of(
-                "$T.parse($L, $L)", target.getType(), inputs.single(), inputs.member(memberRequest.getDedupKey()));
+        final Codegen codegen = code -> CodeBlock.of(
+                "$T.parse($L, $L)", target.getType(), code.value(), code.member(memberRequest.getDedupKey()));
         return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
                 .consuming(Set.of(formatInput))
                 .requesting(List.of(memberRequest)));
@@ -180,8 +180,8 @@ public final class TemporalFormat implements Conversion {
         }
         final var zoneInput = mappingZone.declared(goal);
         final var zone = mappingZone.expression(zoneInput, ctx);
-        final OperationCodegen codegen = inputs -> CodeBlock.of(
-                "$L$Z.withZone($L)$Z.format($L)", inputs.member(memberRequest.getDedupKey()), zone, inputs.single());
+        final Codegen codegen = code -> CodeBlock.of(
+                "$L$Z.withZone($L)$Z.format($L)", code.member(memberRequest.getDedupKey()), zone, code.value());
         final var instantType = instantElement.asType();
         final var target = goal.target();
         return Optional.of(ConversionStep.from(instantType, conversion(instantType, target.getType()), codegen)
@@ -202,11 +202,11 @@ public final class TemporalFormat implements Conversion {
         }
         final var zoneInput = mappingZone.declared(goal);
         final var zone = mappingZone.expression(zoneInput, ctx);
-        final OperationCodegen codegen = inputs -> CodeBlock.of(
+        final Codegen codegen = code -> CodeBlock.of(
                 "$L$Z.withZone($L)$Z.parse($L, $T::from)",
-                inputs.member(memberRequest.getDedupKey()),
+                code.member(memberRequest.getDedupKey()),
                 zone,
-                inputs.single(),
+                code.value(),
                 INSTANT);
         final var stringType = stringElement.asType();
         final var target = goal.target();

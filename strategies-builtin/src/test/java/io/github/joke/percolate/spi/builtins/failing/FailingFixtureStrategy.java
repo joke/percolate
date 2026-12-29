@@ -33,7 +33,7 @@ public final class FailingFixtureStrategy implements RuleStrategy {
                 CONVERT,
                 "fizz",
                 STEP,
-                inputs -> Optional.<CodeBlock>empty()
+                code -> Optional.<CodeBlock>empty()
                         .orElseThrow(() -> new IllegalStateException("broken code " + CodeBlock.of("x"))),
                 Premise.from(nonNull(text.asType()))));
     }

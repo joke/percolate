@@ -6,6 +6,8 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import javax.lang.model.element.Name
+import io.github.joke.percolate.spi.builtins.test.Rendering
+import io.github.joke.percolate.spi.Codegen
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -33,14 +35,14 @@ class ListContainerSpec extends Specification {
     def 'it opens a stream of its elements'() {
         expect:
         list.intermediate() == 'java.util.stream.Stream'
-        CodeBlock.of('$L\n', list.open(CodeBlock.of('x'))).toString() == 'x.stream()\n'
+        Rendering.text(list.open(), Rendering.of('x')) == 'x.stream()'
     }
 
     def 'it collects the elements of a stream only: #intermediate'() {
         def target = listOf(TypeUse.nonNull(type))
 
         when:
-        def closed = list.close(intermediate, CodeBlock.of('s'), target, ctx)
+        def closed = list.close(intermediate, target, ctx).map { it.render(Rendering.of('s')) }
 
         then:
         asked * ctx.kind(type) >> TypeKind.DECLARED
@@ -58,7 +60,7 @@ class ListContainerSpec extends Specification {
 
     def 'one value becomes a new ArrayList with that element'() {
         when:
-        def code = list.wrap(CodeBlock.of('x'), listOf(TypeUse.nonNull(type)), ctx)
+        def code = list.wrap(listOf(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
         0 * _
@@ -69,7 +71,15 @@ class ListContainerSpec extends Specification {
 
     def 'a copy is an ArrayList'() {
         expect:
-        list.copy(CodeBlock.of('x'), listOf(TypeUse.nonNull(type)), ctx).get().toString() == 'new java.util.ArrayList<>(x)'
+        Rendering.text(list.copy(listOf(TypeUse.nonNull(type)), ctx).get(), Rendering.of('x')) == 'new java.util.ArrayList<>(x)'
+    }
+
+    def 'a wrapper and a copy with a diamond take their type from the place'() {
+        def target = listOf(TypeUse.nonNull(type))
+
+        expect:
+        list.wrap(target, ctx).form() == Codegen.Form.INFERRED
+        list.copy(target, ctx).get().form() == Codegen.Form.INFERRED
     }
 
     def 'each operation gives a list that refuses a change to a target that is marked as unmodifiable'() {
@@ -79,19 +89,21 @@ class ListContainerSpec extends Specification {
         def target = TypeUse.nonNull(collection, TypeUse.nonNull(type)).withModifiability(Modifiability.UNMODIFIABLE)
 
         when:
-        def copied = list.copy(CodeBlock.of('x'), target, ctx)
-        def wrapped = list.wrap(CodeBlock.of('x'), target, ctx)
-        def closed = list.close('java.util.stream.Stream', CodeBlock.of('s'), target, ctx)
+        def copy = list.copy(target, ctx)
+        def copied = copy.map { it.render(Rendering.of('x')) }
+        def wrapped = list.wrap(target, ctx).render(Rendering.of('x'))
+        def closed = list.close('java.util.stream.Stream', target, ctx).map { it.render(Rendering.of('s')) }
 
         then:
-        3 * ctx.asTypeElement(collection) >> Optional.of(declaration)
-        3 * declaration.qualifiedName >> name
-        3 * name.toString() >> 'java.util.List'
+        4 * ctx.asTypeElement(collection) >> Optional.of(declaration)
+        4 * declaration.qualifiedName >> name
+        4 * name.toString() >> 'java.util.List'
         4 * ctx.kind(type) >> TypeKind.DECLARED
         4 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
         expect:
+        copy.get().form() == Codegen.Form.EXPRESSION
         copied.get().toString() == 'java.util.Collections.<p.T>unmodifiableList(new java.util.ArrayList<>(x))'
         wrapped.toString() == 'java.util.Collections.<p.T>singletonList(x)'
         closed.map { CodeBlock.of('$L\n', it).toString() }.get().startsWith('java.util.Collections.<p.T>unmodifiableList(s')

@@ -3,11 +3,11 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.List;
 import java.util.Optional;
@@ -89,7 +89,7 @@ public final class AbsoluteTemporalConversion implements Conversion {
         }
         final var spokeType = spokeElement.asType();
         final var instantType = instantElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.toInstant()", inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("$L.toInstant()", code.value());
         return Optional.of(ConversionStep.from(spokeType, conversion(spokeType, instantType), codegen));
     }
 
@@ -126,7 +126,7 @@ public final class AbsoluteTemporalConversion implements Conversion {
             return Optional.empty();
         }
         final var instantType = instantElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$T.from($L)", target, inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("$T.from($L)", target, code.value());
         return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
     }
 
@@ -139,7 +139,7 @@ public final class AbsoluteTemporalConversion implements Conversion {
             return Optional.empty();
         }
         final var instantType = instantElement.asType();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L.$N($T.UTC)", inputs.single(), method, ZONE_OFFSET);
+        final Codegen codegen = code -> CodeBlock.of("$L.$N($T.UTC)", code.value(), method, ZONE_OFFSET);
         return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
     }
 }

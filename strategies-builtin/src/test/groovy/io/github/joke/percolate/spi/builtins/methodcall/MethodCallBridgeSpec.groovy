@@ -7,10 +7,10 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Answer
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolvedMethod
@@ -113,7 +113,7 @@ class MethodCallBridgeSpec extends Specification {
         expect:
         specs.size() == 1
         verifyAll(specs[0]) {
-            codegen instanceof OperationCodegen
+            codegen.form() == Codegen.Form.EXPRESSION
             premises == [Premise.from('arg', TypeUse.nonNull(paramType))]
             weight == Weights.STEP
             result == Optional.of(TypeUse.nonNull(target))
@@ -497,8 +497,8 @@ class MethodCallBridgeSpec extends Specification {
         text
     }
 
-    private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
-        [byName: { String slotName -> values[slotName] }] as IncomingValues
+    private static CodeContext byNameInput(final Map<String, CodeBlock> values) {
+        [value: { String slotName -> values[slotName] }] as CodeContext
     }
 
     private static Name nameOf(final String value) {

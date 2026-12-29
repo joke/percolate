@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.test
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
@@ -19,13 +20,12 @@ class TestSequence implements Sequence {
     }
 
     @Override
-    Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        Optional.of(elements)
+    Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
+        Optional.of({ CodeContext code -> code.value() } as Codegen)
     }
 
     @Override
-    CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        value
+    Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        { CodeContext code -> code.value() } as Codegen
     }
 }

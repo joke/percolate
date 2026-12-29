@@ -1,8 +1,7 @@
 package io.github.joke.percolate.spi.builtins.container
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
@@ -29,6 +28,7 @@ class ValueWrappingSpec extends Specification {
     Presence presence = Mock()
     TypeMirror type = Mock(name: 'container')
     TypeMirror item = Mock(name: 'item')
+    Codegen wrapping = Mock()
 
     @Subject
     ValueWrapping strategy = new ValueWrapping()
@@ -42,6 +42,7 @@ class ValueWrappingSpec extends Specification {
         then:
         1 * ctx.containerOf(target) >> Optional.of(new ContainerView(presence, target))
         1 * presence.acceptsNull() >> false
+        1 * presence.wrap() >> wrapping
         0 * _
 
         expect:
@@ -64,24 +65,21 @@ class ValueWrappingSpec extends Specification {
     }
 
     def 'a sequence takes an element as nullable as it accepts it: #accepts'() {
-        IncomingValues inputs = Mock()
         def view = new ContainerView(sequence, TypeUse.nonNull(type, TypeUse.nullable(item)))
 
         when:
         def rule = strategy.intoSequence(view, ctx)
-        def code = rule.codegen.render(inputs)
 
         then:
         1 * sequence.acceptsNullElements() >> accepts
-        1 * inputs.single() >> CodeBlock.of('x')
-        1 * sequence.wrap(CodeBlock.of('x'), view.type, ctx) >> CodeBlock.of('wrapped')
+        1 * sequence.wrap(view.type, ctx) >> wrapping
         0 * _
 
         expect:
         rule.label == 'wrap'
         rule.weight == Weights.STEP
         rule.premises == [Premise.from(new TypeUse(item, nullness, []))]
-        code.toString() == 'wrapped'
+        rule.codegen.is(wrapping)
 
         where:
         accepts | nullness
@@ -90,23 +88,20 @@ class ValueWrappingSpec extends Specification {
     }
 
     def 'a presence type takes a value of its content nullness'() {
-        IncomingValues inputs = Mock()
         def view = new ContainerView(presence, TypeUse.nonNull(type, TypeUse.nonNull(item)))
 
         when:
         def rule = strategy.intoPresence(view)
-        def code = rule.codegen.render(inputs)
 
         then:
         1 * presence.acceptsNull() >> true
-        1 * inputs.single() >> CodeBlock.of('x')
-        1 * presence.wrap(CodeBlock.of('x')) >> CodeBlock.of('wrapped')
+        1 * presence.wrap() >> wrapping
         0 * _
 
         expect:
         rule.weight == Weights.STEP
         rule.premises == [Premise.from(TypeUse.nullable(item))]
-        code.toString() == 'wrapped'
+        rule.codegen.is(wrapping)
     }
 
     def 'a sequence target wraps one element'() {
@@ -118,6 +113,7 @@ class ValueWrappingSpec extends Specification {
         then:
         1 * ctx.containerOf(target) >> Optional.of(new ContainerView(sequence, target))
         1 * sequence.acceptsNullElements() >> false
+        1 * sequence.wrap(target, ctx) >> wrapping
         0 * _
 
         expect:

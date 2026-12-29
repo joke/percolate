@@ -23,7 +23,7 @@ public final class KeyedFixtureAccessor implements Accessor {
                 .map(name -> new Read(
                         "get(x)",
                         STEP_METHOD,
-                        inputs -> CodeBlock.of("$L$Z.get($S)", inputs.single(), name),
+                        code -> CodeBlock.of("$L$Z.get($S)", code.value(), name),
                         TypeUse.nullable(parent.getType())));
     }
 }

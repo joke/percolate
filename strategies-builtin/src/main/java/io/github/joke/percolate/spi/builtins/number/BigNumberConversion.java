@@ -3,13 +3,13 @@ package io.github.joke.percolate.spi.builtins.number;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.math.BigDecimal;
@@ -121,19 +121,18 @@ public final class BigNumberConversion implements Conversion {
 
     @VisibleForTesting
     ConversionStep step(final TypeMirror from, final TypeMirror target, final CodeBlock call, final boolean partial) {
-        return rule(from, target, inputs -> CodeBlock.of("$L($L)", call, inputs.single()), partial);
+        return rule(from, target, code -> CodeBlock.of("$L($L)", call, code.value()), partial);
     }
 
     @VisibleForTesting
     ConversionStep floatStep(final TypeMirror from, final TypeMirror target) {
-        final OperationCodegen codegen =
-                inputs -> CodeBlock.of("new $T($T.toString($L))", DECIMAL, ClassName.get(Float.class), inputs.single());
+        final Codegen codegen =
+                code -> CodeBlock.of("new $T($T.toString($L))", DECIMAL, ClassName.get(Float.class), code.value());
         return rule(from, target, codegen, true);
     }
 
     @VisibleForTesting
-    ConversionStep rule(
-            final TypeMirror from, final TypeMirror target, final OperationCodegen codegen, final boolean partial) {
+    ConversionStep rule(final TypeMirror from, final TypeMirror target, final Codegen codegen, final boolean partial) {
         return ConversionStep.from(from, conversion(from, target), codegen)
                 .weighing(LAST_RESORT)
                 .asPartial(partial);

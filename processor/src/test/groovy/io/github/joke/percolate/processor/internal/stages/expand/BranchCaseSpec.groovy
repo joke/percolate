@@ -31,7 +31,7 @@ class BranchCaseSpec extends Specification {
     BranchCase branches = Spy(constructorArgs: [shapes, picker])
 
     def present = offer(Rule.Kind.PRESENT)
-    def covered = offer(Rule.Kind.BRANCH, Premise.source(type('S')), Premise.branch(type('A'), type('T')))
+    def covered = offer(Rule.Kind.BRANCH, Premise.source(type('S')), Premise.branch('branch1', type('A'), type('T')))
     def rest = offer(Rule.Kind.BRANCH, Premise.source(type('S')), Premise.otherwise(type('T'), 'why'))
     def goal = key(source: type('S'), binding: binding().withBranches([BRANCH]))
 

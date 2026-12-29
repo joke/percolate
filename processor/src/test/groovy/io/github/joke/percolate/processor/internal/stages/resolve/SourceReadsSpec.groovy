@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.resolve
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Accessor
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
@@ -29,16 +29,9 @@ class SourceReadsSpec extends Specification {
     Sequence sequence = Mock()
     SourceReads reads = new SourceReads([accessor])
 
-    OperationCodegen codegen = { values -> CodeBlock.of('$L.name()', values.single()) } as OperationCodegen
+    Codegen codegen = { CodeContext code -> CodeBlock.of('$L.name()', code.value()) } as Codegen
+    Codegen unwrapping = Mock()
     Read read = new Read('name()', 3, codegen, type('String'))
-
-    static String text(final CodeBlock code) {
-        CodeBlock.of('$L\n', code).toString().trim()
-    }
-
-    static IncomingValues values(final String name) {
-        [single: { -> CodeBlock.of(name) }] as IncomingValues
-    }
 
     def 'each read of a plain parent comes with its accessor'() {
         when:
@@ -79,7 +72,7 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.valueOrNull() >> Optional.of(unwrapping)
         1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
         1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
         0 * _
@@ -116,7 +109,7 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.empty()
+        1 * presence.valueOrNull() >> Optional.empty()
         0 * _
 
         expect:
@@ -131,7 +124,7 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(type('Optional', type('A'))) >> Optional.of(new ContainerView(presence, parent))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.valueOrNull() >> Optional.of(unwrapping)
         0 * _
 
         expect:
@@ -146,18 +139,11 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        0 * _
-
-        when:
-        def rendered = text(code.get().render(values('source')))
-
-        then:
-        1 * presence.valueOrNull(CodeBlock.of('source')) >> Optional.of(CodeBlock.of('source.orElse(null)'))
+        2 * presence.valueOrNull() >> Optional.of(unwrapping)
         0 * _
 
         expect:
-        rendered == 'source.orElse(null)'
+        code.get().is(unwrapping)
     }
 
     def 'a parent that is no presence type has nothing to unwrap'() {
@@ -180,7 +166,7 @@ class SourceReadsSpec extends Specification {
 
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.valueOrNull() >> Optional.of(unwrapping)
         1 * accessor.segments(type('A').withNullness(Nullability.NULLABLE), ctx) >> Stream.of('a', 'b', 'a')
         0 * _
 

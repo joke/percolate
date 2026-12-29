@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Locale;
@@ -19,8 +20,8 @@ public final class LocaleText extends ParsedText {
     }
 
     @Override
-    public Optional<CodeBlock> toText(final CodeBlock value, final TypeMirror type, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L$Z.toLanguageTag()", value));
+    public Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$L$Z.toLanguageTag()", code.value()));
     }
 
     @Override

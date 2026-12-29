@@ -1,19 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
-import io.github.joke.percolate.spi.BodyCodegen;
-import io.github.joke.percolate.spi.BranchCodegen;
-import io.github.joke.percolate.spi.EntryCodegen;
-import io.github.joke.percolate.spi.MemberRequest;
-import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ScopeCodegen;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -24,14 +14,12 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.lib.javapoet.CodeBlock.join;
+import static io.github.joke.percolate.spi.Codegen.Form.STATEMENTS;
 import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
-import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.IntStream.range;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
-// result; a chain with one input stays inline, so a fluent pipeline is one expression. A step with branches renders
-// statements, which select one of its bodies.
+// result; a chain with one input stays inline, so a fluent pipeline is one expression. The code of a step asks for what
+// it needs, so this renders a value or a body only then. Statements are a body by themselves, or a helper method.
 @RequiredArgsConstructor
 final class MethodBody {
 
@@ -40,37 +28,43 @@ final class MethodBody {
     private final LocalStyle style;
     private final TypeNameRenderer typeNames;
     private final ResolveCtx ctx;
-    private final SourceVersion sourceVersion;
+    private final SourceVersion version;
 
     @VisibleForTesting
     CodeBlock render(final Expr result) {
-        return statements(result).or(() -> selection(result)).orElseGet(() -> declarations(result)
+        return statements(result).orElseGet(() -> declarations(result)
                 .addStatement("return $L", inline(result))
                 .build());
-    }
-
-    // The complete body, if the rule of result selects one of several branches.
-    @VisibleForTesting
-    Optional<CodeBlock> selection(final Expr result) {
-        return result.getStep()
-                .filter(step -> step.getRule().getCodegen() instanceof BranchCodegen)
-                .map(step ->
-                        declarations(result).add(branching().statements(step)).build());
-    }
-
-    // What renders a step with branches, with the variables and the helpers of this method.
-    @VisibleForTesting
-    BranchStatements branching() {
-        return new BranchStatements(this, locals, members, style, typeNames, ctx, sourceVersion);
     }
 
     // The complete body, if the rule of result renders statements and no expression.
     @VisibleForTesting
     Optional<CodeBlock> statements(final Expr result) {
         return result.getStep()
-                .filter(step -> step.getRule().getCodegen() instanceof BodyCodegen)
-                .map(step -> ((BodyCodegen) step.getRule().getCodegen())
-                        .render(new BodyRenderContextImpl(incoming(step), sourceVersion)));
+                .filter(this::isStatements)
+                .map(step -> declarations(result).add(rendered(result, step)).build());
+    }
+
+    @VisibleForTesting
+    boolean isStatements(final Step step) {
+        return step.getRule().getCodegen().form() == STATEMENTS;
+    }
+
+    // What the code of the rule of step renders.
+    @VisibleForTesting
+    CodeBlock rendered(final Expr value, final Step step) {
+        return step.getRule().getCodegen().render(code(value, step));
+    }
+
+    @VisibleForTesting
+    StepCode code(final Expr value, final Step step) {
+        return code(value, step, index -> operand(step.getOperands().get(index)));
+    }
+
+    // What the code of a step asks, with arguments as the values of its operands.
+    @VisibleForTesting
+    StepCode code(final Expr value, final Step step, final IntFunction<CodeBlock> arguments) {
+        return new StepCode(this, locals, value, step, arguments);
     }
 
     @VisibleForTesting
@@ -112,8 +106,9 @@ final class MethodBody {
         }
     }
 
+    // The content of the lambda of a step, which gives the value of result.
     @VisibleForTesting
-    CodeBlock lambdaBody(final Expr result, final Expr operand, final boolean givesBack) {
+    CodeBlock lambdaBody(final Expr value, final Step step, final Expr result) {
         final var statements = statements(result);
         if (statements.isPresent()) {
             return block(statements.get());
@@ -121,8 +116,16 @@ final class MethodBody {
         final var declarations = declarations(result);
         // A copy that stays the value itself, as in Optional.ofNullable(list).map(copy).orElse(null), needs no cast
         // here. If it stands inside of a lambda itself, the whole value is cast there.
-        final var value = givesBack && types().isCopyOf(operand, result) ? operand(result) : result(result);
-        return returned(declarations, value);
+        final var content = isCopyGivenBack(value, step, result) ? operand(result) : result(result);
+        return returned(declarations, content);
+    }
+
+    // Whether the step gives the type of its source back, and result is a copy of that type without one of its own.
+    @VisibleForTesting
+    boolean isCopyGivenBack(final Expr value, final Step step, final Expr result) {
+        return !step.getOperands().isEmpty()
+                && types().givesBack(value, step)
+                && types().isInferredCopy(step.getOperands().get(0), result);
     }
 
     // The value of a lambda, after the variables that it needs.
@@ -158,35 +161,33 @@ final class MethodBody {
     @VisibleForTesting
     CodeBlock cast(final Expr value, final TypeMirror declared) {
         final var expression = value.getStep()
-                .filter(step -> step.getRule().getKind() == WRAP)
-                .map(this::wrapped)
+                .filter(step -> step.getRule().getKind() == WRAP && !isStatements(step))
+                .map(step -> wrapped(value, step))
                 .orElseGet(() -> inline(value));
         final var types = types();
-        return types.isOtherType(types.actualType(value), declared) || types.isCopy(value, declared)
+        return types.isOtherType(types.actualType(value), declared) || types.isInferred(value, declared)
                 ? CodeBlock.of("($T) $L", typeNames.render(declared), expression)
                 : expression;
     }
 
     // A wrapper with its content as its declared type.
     @VisibleForTesting
-    CodeBlock wrapped(final Step step) {
-        return ((OperationCodegen) step.getRule().getCodegen())
-                .render(incoming(
-                        step,
-                        index -> typed(
-                                step.getOperands().get(index),
-                                premise(step, index).getType().getType())));
+    CodeBlock wrapped(final Expr value, final Step step) {
+        return step.getRule()
+                .getCodegen()
+                .render(code(value, step, index -> typed(step.getOperands().get(index), declaredType(step, index))));
+    }
+
+    // The declared type of the operand at index.
+    @VisibleForTesting
+    TypeMirror declaredType(final Step step, final int index) {
+        return step.valuePremises().get(index).getType().getType();
     }
 
     // The questions about the types of the generated expressions.
     @VisibleForTesting
     ExpressionTypes types() {
         return new ExpressionTypes(ctx);
-    }
-
-    @VisibleForTesting
-    Premise premise(final Step step, final int index) {
-        return step.getRule().getPremises().get(index);
     }
 
     @VisibleForTesting
@@ -199,84 +200,54 @@ final class MethodBody {
         return value.getStep().map(step -> expression(value, step)).orElseGet(() -> locals.reference(value));
     }
 
-    @VisibleForTesting
-    CodeBlock expression(final Expr value, final Step step) {
-        final var codegen = step.getRule().getCodegen();
-        if (codegen instanceof BodyCodegen) {
-            return helperCall(value, step);
-        }
-        if (codegen instanceof BranchCodegen) {
-            return branching().call(value, step);
-        }
-        return codegen instanceof EntryCodegen ? entries().expression(value, step) : render(value, step);
-    }
-
-    // What renders a step with a key and a value, with the variables of this method.
-    @VisibleForTesting
-    EntryExpression entries() {
-        return new EntryExpression(this, locals);
-    }
-
-    @VisibleForTesting
-    CodeBlock render(final Expr value, final Step step) {
-        if (step.getBodies().isEmpty()) {
-            return ((OperationCodegen) step.getRule().getCodegen()).render(incoming(step));
-        }
-        final var operand = operand(step.getOperands().get(0));
-        final var body = step.getBodies().get(0);
-        final var variable = locals.declareElement(body.getVariable().orElseThrow());
-        return ((ScopeCodegen) step.getRule().getCodegen())
-                .weave(
-                        operand,
-                        variable,
-                        lambdaBody(body.getResult(), step.getOperands().get(0), types().givesBack(value, step)));
-    }
-
     // Statements can only be a complete body. Where an expression is necessary, they become the body of a helper
     // method, and the expression calls it.
     @VisibleForTesting
-    CodeBlock helperCall(final Expr value, final Step step) {
-        final var names = new NameAllocator();
-        final var parameters = range(0, step.getOperands().size())
-                .mapToObj(index -> new MemberRequest.Parameter(
-                        typeNames.render(premise(step, index).getType().getType()), names.newName("source")))
-                .collect(toUnmodifiableList());
-        final var body = ((BodyCodegen) step.getRule().getCodegen())
-                .render(new BodyRenderContextImpl(
-                        incoming(
-                                step,
-                                index ->
-                                        CodeBlock.of("$N", parameters.get(index).getName())),
-                        sourceVersion));
-        final var name = members.bodyHelper(
-                "to" + ctx.simpleName(typeOf(value)), typeNames.render(typeOf(value)), parameters, body);
-        final var arguments = range(0, step.getOperands().size())
-                .mapToObj(index -> typed(
-                        step.getOperands().get(index),
-                        premise(step, index).getType().getType()))
-                .collect(toUnmodifiableList());
-        return CodeBlock.of("$N($L)", name, join(arguments, ",$W"));
-    }
-
-    @VisibleForTesting
-    IncomingValuesImpl incoming(final Step step) {
-        return incoming(step, index -> operand(step.getOperands().get(index)));
-    }
-
-    @VisibleForTesting
-    IncomingValuesImpl incoming(final Step step, final IntFunction<CodeBlock> arguments) {
-        final var positional = new ArrayList<CodeBlock>();
-        final var byName = new LinkedHashMap<String, CodeBlock>();
-        for (var index = 0; index < step.getOperands().size(); index++) {
-            final var argument = arguments.apply(index);
-            positional.add(argument);
-            byName.put(premise(step, index).getName(), argument);
+    CodeBlock expression(final Expr value, final Step step) {
+        if (!isStatements(step)) {
+            return rendered(value, step);
         }
-        final var requested = new LinkedHashMap<String, CodeBlock>();
-        step.getRule()
-                .getMemberRequests()
-                .forEach(request -> requested.put(request.getDedupKey(), members.reference(request.getDedupKey())));
-        return new IncomingValuesImpl(List.copyOf(positional), byName, requested, locals);
+        return step.getBodies().isEmpty() ? calls().helperCall(value, step) : calls().instanceCall(value, step);
+    }
+
+    // The calls of the helper methods that hold statements.
+    @VisibleForTesting
+    HelperCalls calls() {
+        return new HelperCalls(this, locals, members, typeNames, ctx);
+    }
+
+    // What renders the body of a helper method, in which only the parameters are visible.
+    @VisibleForTesting
+    MethodBody helper(final Expr value, final List<String> parameters) {
+        return new MethodBody(new Locals(value, parameters), members, style, typeNames, ctx, version);
+    }
+
+    // The statement that declares a local variable that the code of a step asks for.
+    @VisibleForTesting
+    CodeBlock local(final TypeMirror type, final String name, final CodeBlock value) {
+        final var modifier = style.isMakeFinal() ? "final " : "";
+        return style.isUseVar()
+                ? CodeBlock.builder()
+                        .addStatement("$Lvar $N = $L", modifier, name, value)
+                        .build()
+                : CodeBlock.builder()
+                        .addStatement("$L$T $N = $L", modifier, typeNames.render(type), name, value)
+                        .build();
+    }
+
+    @VisibleForTesting
+    CodeBlock member(final String dedupKey) {
+        return members.reference(dedupKey);
+    }
+
+    @VisibleForTesting
+    SourceVersion sourceVersion() {
+        return version;
+    }
+
+    @VisibleForTesting
+    boolean isSameType(final TypeMirror first, final TypeMirror second) {
+        return ctx.isSameType(first, second);
     }
 
     @VisibleForTesting

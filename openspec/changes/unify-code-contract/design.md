@@ -201,6 +201,22 @@ flowchart TD
 
 `MemberRequest` does not change. Its body is a `CodeBlock`, because equal bodies give one member.
 
+### D7: Choices that were made during the implementation
+
+The names of D6 are the names of the code. These choices add detail to D1 to D5:
+
+- Each rendering of a body declares its own local variables, thus `lambda()` and `value()` of one body do not see the variables of each other.
+- A body whose variable the code reads itself, and a body without a variable, has no `lambda()` and no `variable()`. Each of the two throws an `IllegalStateException` that names the step and the premise. `isIdentity()` is `false` for such a body.
+- A rule that renders statements and has bodies gets local variables for its operands, as each other body. The parameters of its helper method are the operands and the values that a body reads from outside.
+- A cast of an inferred expression is added only if the declared type is a reference type.
+- A lambda does not take the "given back" path for a step of the kind `COPY`.
+- The engine reads the premises of a step in two lists, those with a value and those with a body.
+- The implementation of `Codegen.inferred`, `statements` and `after` is package-private, so the public types stay three.
+- `CollectList` takes the name of the collected list from `newName("collected")`, so a second one in one method gets a different name.
+- Whether a body gives its variable back is only the answer of `isIdentity()`. The comparison of types that some strategies did themselves is removed.
+- `HelperCalls` in the processor renders the calls of the two helper methods, so that `MethodBody` stays small.
+- The manual shows the contract with two new compiled examples, `CrateContainer` and `TaggedMapping`. An extension must not ask `ResolveCtx` for a type by name if a source file of this name is on the classpath, so `TaggedMapping` compares the qualified name.
+
 ## Risks / Trade-offs
 
 - [An author forgets `Codegen.inferred` for a container with a diamond] → The generated code does not compile in a nested mapping, as today. The manual shows the case, and the Javadoc of `wrap` and `copy` names it.

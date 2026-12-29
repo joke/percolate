@@ -2,6 +2,9 @@ package io.github.joke.percolate.spi.builtins.value;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
@@ -9,11 +12,9 @@ import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.container.OptionalContainer;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -23,9 +24,7 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.present;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
-import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
-import static java.util.function.UnaryOperator.identity;
 
 // Maps a value that can be absent into a target that accepts absence: the present value is converted, and an absent
 // value stays absent. A value is absent if it is null or an empty Presence container. The target accepts
@@ -61,7 +60,7 @@ public final class PresentValue implements RuleStrategy {
             // For equal types the present value is mapped as a value of equal types, so no method takes it. The content
             // is that of the target, because equal types can have different marks for modifiability.
             final var content = source.equals(target) ? target.withNullness(NON_NULL) : target;
-            return Optional.of(rule(source, value, content, nullableToNullable(value, content, ctx)));
+            return Optional.of(rule(source, value, content, nullableToNullable()));
         }
         return to.map(presence -> intoNullable(source, value, target, presence, ctx));
     }
@@ -79,16 +78,22 @@ public final class PresentValue implements RuleStrategy {
         final var isContainer = isPresence(value, ctx);
         final var isFlat = isFlat(isContainer, to, ctx);
         final var content = isFlat ? target : to.element();
-        final var same = isSameValue(isFlat, value, content, ctx);
-        final UnaryOperator<CodeBlock> wrap = operand -> wrapped(type, isContainer, operand);
-        return rule(
-                source,
-                value,
-                content,
-                passingOn(
-                        same,
-                        wrap,
-                        (operand, variable, body) -> mapped(type, isFlat, wrap.apply(operand), variable, body)));
+        final var wrap = wrapped(type, isContainer);
+        final var mapped = mapped(type, isFlat).after(wrap);
+        return rule(source, value, content, passingOn(isFlat, wrap, mapped));
+    }
+
+    // passed renders the step if the body only reads its variable, so no call for it is necessary. A flat mapping
+    // needs the call. The value is asked before the body, so the names of the value are taken first.
+    @VisibleForTesting
+    Codegen passingOn(final boolean isFlat, final Codegen passed, final Codegen otherwise) {
+        return code -> passOn(code, isFlat, passed, otherwise);
+    }
+
+    @VisibleForTesting
+    CodeBlock passOn(final CodeContext code, final boolean isFlat, final Codegen passed, final Codegen otherwise) {
+        code.value();
+        return !isFlat && code.body().isIdentity() ? passed.render(code) : otherwise.render(code);
     }
 
     @VisibleForTesting
@@ -103,46 +108,36 @@ public final class PresentValue implements RuleStrategy {
     }
 
     @VisibleForTesting
-    boolean isSameValue(final boolean isFlat, final TypeUse value, final TypeUse content, final ResolveCtx ctx) {
-        return !isFlat && ctx.isSameType(value.getType(), content.getType());
+    Codegen wrapped(final Presence type, final boolean isContainer) {
+        return isContainer ? wrapContainer(type) : type.ofNullable();
     }
 
     @VisibleForTesting
-    CodeBlock wrapped(final Presence type, final boolean isContainer, final CodeBlock value) {
-        return isContainer ? wrapContainer(type, value) : type.ofNullable(value);
-    }
-
-    // A nullable value that is a container. Mono.justOrEmpty would take an Optional as its content, so the value gets
-    // an Optional of its own first.
-    @VisibleForTesting
-    CodeBlock wrapContainer(final Presence type, final CodeBlock value) {
+    Codegen wrapContainer(final Presence type) {
         if (type instanceof OptionalContainer) {
-            return type.ofNullable(value);
+            return type.ofNullable();
         }
-        return type.adopt(new OptionalContainer(), CodeBlock.of("$T.ofNullable($L)", Optional.class, value));
+        return type.adopt(new OptionalContainer())
+                .after(code -> CodeBlock.of("$T.ofNullable($L)", Optional.class, code.value()));
     }
 
     @VisibleForTesting
-    CodeBlock mapped(
-            final Presence type,
-            final boolean isFlat,
-            final CodeBlock container,
-            final String variable,
-            final CodeBlock body) {
-        return isFlat ? type.flatMap(container, variable, body) : type.map(container, variable, body);
+    Codegen mapped(final Presence type, final boolean isFlat) {
+        return isFlat ? type.flatMap() : type.map();
     }
 
-    // Null stays null. A value that only is passed on needs no code.
     @VisibleForTesting
-    ScopeCodegen nullableToNullable(final TypeUse value, final TypeUse target, final ResolveCtx ctx) {
-        return passingOn(
-                ctx.isSameType(value.getType(), target.getType()),
-                identity(),
-                (operand, variable, body) -> CodeBlock.of(
-                        "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)", Optional.class, operand, variable, body));
+    Codegen nullableToNullable() {
+        return code -> mappedOrNull(code.value(), code.body());
     }
 
-    // A presence container, such as an Optional.
+    @VisibleForTesting
+    CodeBlock mappedOrNull(final CodeBlock operand, final Body body) {
+        return body.isIdentity()
+                ? operand
+                : CodeBlock.of("$T.ofNullable($L)$Z.map($L)$Z.orElse(null)", Optional.class, operand, body.lambda());
+    }
+
     @VisibleForTesting
     Optional<Rule> ofPresence(
             final TypeUse source,
@@ -165,16 +160,11 @@ public final class PresentValue implements RuleStrategy {
             final TypeUse value,
             final TypeUse target,
             final ResolveCtx ctx) {
-        if (!target.isNullable() || type.valueOrNull(CodeBlock.of("")).isEmpty()) {
+        if (!target.isNullable()) {
             return Optional.empty();
         }
-        final UnaryOperator<CodeBlock> read =
-                container -> type.valueOrNull(container).orElseThrow();
-        final var codegen = passingOn(
-                ctx.isSameType(value.getType(), target.getType()),
-                read,
-                (operand, variable, body) -> read.apply(type.map(operand, variable, body)));
-        return Optional.of(rule(source, value, target, codegen));
+        return type.valueOrNull()
+                .map(read -> rule(source, value, target, passingOn(false, read, read.after(type.map()))));
     }
 
     @VisibleForTesting
@@ -192,8 +182,7 @@ public final class PresentValue implements RuleStrategy {
     // Another presence type takes the value only if it can be read without blocking.
     @VisibleForTesting
     boolean isAdoptable(final Presence from, final Presence to) {
-        return from.getClass() == to.getClass()
-                || from.valueOrNull(CodeBlock.of("")).isPresent();
+        return from.getClass() == to.getClass() || from.valueOrNull().isPresent();
     }
 
     @VisibleForTesting
@@ -206,38 +195,23 @@ public final class PresentValue implements RuleStrategy {
         final var type = (Presence) to.getContainer();
         final var isFlat = isFlat(isPresence(value, ctx), to, ctx);
         final var content = isFlat ? to.getType() : to.element().withNullness(from.acceptsNull() ? NULLABLE : NON_NULL);
-        final var same = isSameValue(isFlat, value, to.element(), ctx);
         final var adopted = adopter(from, type);
-        final var codegen = passingOn(
-                same,
-                adopted,
-                (operand, variable, body) -> adoptedMapping(from, type, isFlat, operand, variable, body));
-        return rule(source, value, content, codegen);
+        return rule(source, value, content, passingOn(isFlat, adopted, adoptedMapping(from, type, isFlat)));
     }
 
-    // A flattened body gives a container of the target type already, so the value is adopted before the mapping.
     @VisibleForTesting
-    CodeBlock adoptedMapping(
-            final Presence from,
-            final Presence to,
-            final boolean isFlat,
-            final CodeBlock operand,
-            final String variable,
-            final CodeBlock body) {
+    Codegen adoptedMapping(final Presence from, final Presence to, final boolean isFlat) {
         final var adopted = adopter(from, to);
-        return isFlat
-                ? to.flatMap(adopted.apply(operand), variable, body)
-                : adopted.apply(from.map(operand, variable, body));
-    }
-
-    // A value of another presence type becomes one of the target type.
-    @VisibleForTesting
-    UnaryOperator<CodeBlock> adopter(final Presence from, final Presence to) {
-        return from.getClass() == to.getClass() ? identity() : operand -> to.adopt(from, operand);
+        return isFlat ? to.flatMap().after(adopted) : adopted.after(from.map());
     }
 
     @VisibleForTesting
-    Rule rule(final TypeUse source, final TypeUse value, final TypeUse content, final ScopeCodegen codegen) {
-        return Rule.mapping(PRESENT, "present", STEP, codegen, source(source), present(value, content));
+    Codegen adopter(final Presence from, final Presence to) {
+        return from.getClass() == to.getClass() ? CodeContext::value : to.adopt(from);
+    }
+
+    @VisibleForTesting
+    Rule rule(final TypeUse source, final TypeUse value, final TypeUse content, final Codegen codegen) {
+        return Rule.of(PRESENT, "present", STEP, codegen, source(source), present(value, content));
     }
 }

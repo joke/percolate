@@ -2,16 +2,17 @@ package io.github.joke.percolate.reactorblocking;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
-import java.util.function.UnaryOperator;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -20,8 +21,6 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.Rule.mapping;
-import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps a Flux into a sequence that is no Flux, and blocks for it: the elements are converted on the stream of the Flux.
@@ -43,41 +42,53 @@ public final class BlockingFlux implements RuleStrategy {
                 .stream()
                 .flatMap(flux -> ctx.containerOf(target).filter(ContainerView::isSequence).stream()
                         .filter(sequence -> !ctx.isType(sequence.getType().getType(), FLUX))
-                        .filter(sequence -> isClosable(sequence, ctx))
-                        .map(sequence -> ruleFor(flux, sequence, ctx)));
+                        .flatMap(sequence ->
+                                close(sequence, ctx).stream().map(close -> ruleFor(flux, sequence, close, ctx))));
     }
 
     @VisibleForTesting
-    boolean isClosable(final ContainerView sequence, final ResolveCtx ctx) {
-        return ((Sequence) sequence.getContainer())
-                .close(STREAM, CodeBlock.of(""), sequence.getType(), ctx)
-                .isPresent();
+    Optional<Codegen> close(final ContainerView sequence, final ResolveCtx ctx) {
+        return ((Sequence) sequence.getContainer()).close(STREAM, sequence.getType(), ctx);
     }
 
     @VisibleForTesting
-    Rule ruleFor(final ContainerView flux, final ContainerView sequence, final ResolveCtx ctx) {
-        final var isSame =
-                ctx.isSameType(flux.element().getType(), sequence.element().getType());
-        return mapping(
+    Rule ruleFor(final ContainerView flux, final ContainerView sequence, final Codegen close, final ResolveCtx ctx) {
+        final var type = sequence.getType();
+        final var isList = ctx.isList(type.getType()) && !type.isUnmodifiable();
+        final var closed = close.after(mappedStream());
+        return Rule.of(
                 EACH,
                 "block",
                 STEP,
-                codegen((Sequence) sequence.getContainer(), sequence.getType(), isSame, ctx),
+                isList ? blockedList(closed) : closed,
                 source(flux.getType()),
                 each(flux.element(), sequence.element()));
     }
 
+    // The source is asked before the body, so the names of the source are taken first.
     @VisibleForTesting
-    ScopeCodegen codegen(final Sequence target, final TypeUse targetType, final boolean isSame, final ResolveCtx ctx) {
-        final var isList = ctx.isList(targetType.getType()) && !targetType.isUnmodifiable();
-        final UnaryOperator<CodeBlock> closed =
-                elements -> target.close(STREAM, elements, targetType, ctx).orElseThrow();
-        return passingOn(
-                isSame,
-                operand -> isList
-                        ? CodeBlock.of("$L$Z.collectList()$Z.block()", operand)
-                        : closed.apply(CodeBlock.of("$L$Z.toStream()", operand)),
-                (operand, variable, body) ->
-                        closed.apply(CodeBlock.of("$L$Z.toStream()$Z.map($N -> $L)", operand, variable, body)));
+    Codegen mappedStream() {
+        return code -> streamed(code.value(), code.body());
+    }
+
+    @VisibleForTesting
+    CodeBlock streamed(final CodeBlock operand, final Body body) {
+        return body.isIdentity()
+                ? CodeBlock.of("$L$Z.toStream()", operand)
+                : CodeBlock.of("$L$Z.toStream()$Z.map($L)", operand, body.lambda());
+    }
+
+    // A list of the elements as they are needs no stream.
+    @VisibleForTesting
+    Codegen blockedList(final Codegen otherwise) {
+        return code -> listed(code, otherwise);
+    }
+
+    @VisibleForTesting
+    CodeBlock listed(final CodeContext code, final Codegen otherwise) {
+        final var operand = code.value();
+        return code.body().isIdentity()
+                ? CodeBlock.of("$L$Z.collectList()$Z.block()", operand)
+                : otherwise.render(code);
     }
 }

@@ -730,9 +730,146 @@ public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx)
 
 // now
 public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
-    return Stream.of(Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
+    Codegen map = code -> CodeBlock.of("$L.map($L)", code.value(), code.body().lambda());
+    return Stream.of(Rule.of(Rule.Kind.EACH, "map", Weights.STEP, map,
             Premise.source(sourceSequence), Premise.each(sourceElement, targetElement)));
 }
+----
+
+[#_generated_code]
+==== Generated code
+
+One interface, `Codegen`, writes all generated code, see xref:extending.adoc#_generated_code[Generated code]. It has
+the method `render(CodeContext)`. The old interfaces `OperationCodegen`, `BodyCodegen`, `ScopeCodegen`, `EntryCodegen`
+and `BranchCodegen` no longer exist, and neither do `IncomingValues`, `BodyRenderContext`, `BranchRenderContext`,
+`EntryRenderContext`, `Branch`, `ScopeBody` and `SingleValue`. `Rule.of` makes each rule: `Rule.statements`,
+`Rule.mapping`, `Rule.entries` and `Rule.branching` no longer exist.
+
+An expression with one value:
+
+[source,java]
+----
+// before
+OperationCodegen trim = values -> CodeBlock.of("$L.trim()", values.single());
+
+// now
+Codegen trim = code -> CodeBlock.of("$L.trim()", code.value());
+----
+
+A mapping with a lambda:
+
+[source,java]
+----
+// before
+ScopeCodegen map = (operand, variable, body) -> CodeBlock.of("$L.map($L -> $L)", operand, variable, body);
+Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, map, premises);
+
+// now
+Codegen map = code -> CodeBlock.of("$L.map($L)", code.value(), code.body().lambda());
+Rule.of(Rule.Kind.EACH, "map", Weights.STEP, map, premises);
+----
+
+`ScopeCodegen.passingOn` gave the value back if the lambda had no effect. Now ask `code.body().isIdentity()`:
+
+[source,java]
+----
+Codegen map = code -> code.body().isIdentity()
+        ? code.value()
+        : CodeBlock.of("$L.map($L)", code.value(), code.body().lambda());
+----
+
+A complete method body:
+
+[source,java]
+----
+// before
+BodyCodegen body = context -> statements(context.single());
+Rule.statements(Rule.Kind.CONVERT, "name", Weights.STEP, body, premises);
+
+// now
+Codegen body = Codegen.statements(code -> statements(code.value()));
+Rule.of(Rule.Kind.CONVERT, "name", Weights.STEP, body, premises);
+----
+
+A step with a key and a value. The code takes the name of the entry, and it asks for each body:
+
+[source,java]
+----
+// before: an EntryCodegen with key(entry), value(entry) and weave(context)
+Rule.entries("map", Weights.STEP, entryCodegen, premises);
+
+// now
+Codegen entries = code -> {
+    String entry = code.newName("entry");
+    Body key = code.body("key", CodeBlock.of("$N.getKey()", entry));
+    Body value = code.body("value", CodeBlock.of("$N.getValue()", entry));
+    // key.declarations(), key.value(), value.declarations(), value.value()
+};
+Rule.of(Rule.Kind.EACH, "map", Weights.STEP, entries, premises);
+----
+
+A rule with branches. Each branch has a name of its own, which `Premise.branch(name, subtype, target)` now takes:
+
+[source,java]
+----
+// before: a BranchCodegen, which got each Branch with its ScopeBody
+Rule.branching("dispatch", Weights.STEP, branchCodegen, premises);
+CodeBlock cast = branch.getCast();
+
+// now
+Codegen dispatch = Codegen.statements(code -> {
+    Body body = code.body("circle");
+    CodeBlock cast = code.local(circleType, body.variable(),
+            CodeBlock.of("($T) $L", circleType, code.value()));
+    // cast, body.declarations(), body.value()
+});
+Rule.of(Rule.Kind.BRANCH, "dispatch", Weights.STEP, dispatch, premises);
+----
+
+The other questions of the old contexts have these answers:
+
+[cols="1,1"]
+|===
+| Before | Now
+
+| `values.single()`, `values.byName(name)` | `code.value()`, `code.value(name)`
+| `lambdaName(type)` | `newName(type)`, or `newName(hint)`
+| `sourceVersion()` of a context | `code.sourceVersion()`, which each code can use
+| `member(dedupKey)` | `code.member(dedupKey)`
+| `UnaryOperator<CodeBlock>` around a code | `code.after(first)`
+|===
+
+The names of the premises of one rule must be different now.
+
+An operation of a container gives its code. It gets no value for it, and an operation that is not always possible gives
+an `Optional<Codegen>`:
+
+[source,java]
+----
+// before
+CodeBlock wrap(CodeBlock value, TypeUse target, ResolveCtx ctx)
+Optional<CodeBlock> close(String intermediate, CodeBlock elements, TypeUse target, ResolveCtx ctx)
+
+// now
+Codegen wrap(TypeUse target, ResolveCtx ctx)
+Optional<Codegen> close(String intermediate, TypeUse target, ResolveCtx ctx)
+----
+
+The same applies to `open`, `read` and `copy` of a `Sequence`, and to `wrap`, `ofNullable`, `valueOrNull`, `asOptional`,
+`withDefault`, `adopt`, `map` and `flatMap` of a `Presence`. If an operation creates its object with a diamond, put it
+into `Codegen.inferred`.
+
+A text form gives its code in the same way:
+
+[source,java]
+----
+// before
+Optional<CodeBlock> toText(CodeBlock value, TypeMirror type, ResolveCtx ctx)
+Optional<CodeBlock> fromText(CodeBlock text, TypeMirror type, ResolveCtx ctx)
+
+// now
+Optional<Codegen> toText(TypeMirror type, ResolveCtx ctx)
+Optional<Codegen> fromText(TypeMirror type, ResolveCtx ctx)
 ----
 
 ==== Other changes
@@ -788,8 +925,7 @@ lists each type that changes:
 * `ResolveCtx.fits(source, needed)` answers if a source can be used for a premise, and `isAssignable(result, needed)`
   answers it for a result. Both compare the type arguments with their nullness. `ResolveCtx.asSuper` reads a subtype as
   its supertype.
-* `BodyRenderContext.portType` and `BodyRenderContext.resolveCtx` no longer exist. A strategy writes the concrete types
-  into its code when it makes the rule.
-* `IncomingValues.lambdaName(type)` gives a new name for the parameter of a lambda.
+* A code cannot ask percolate for the type of a premise. A strategy writes the concrete types into its code when it
+  makes the rule.
 * The content of a presence type is never `null`. If a sequence cannot contain `null`, let `acceptsNullElements`
   return `false`.

@@ -28,7 +28,7 @@ class CostSettlerSpec extends Specification {
 
     def 'each goal gets its cheapest rule, whatever the order of the goals'() {
         land(root, rule('direct', 10))
-        def composed = land(root, rule('composed', 1, premise, premise), [left, right])
+        def composed = land(root, rule('composed', 1, premise, Premise.from('other', type('A'))), [left, right])
         land(left, rule('left', 2))
         land(right, rule('right', 3))
 

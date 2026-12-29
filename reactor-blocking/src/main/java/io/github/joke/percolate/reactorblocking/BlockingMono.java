@@ -2,13 +2,14 @@ package io.github.joke.percolate.reactorblocking;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -19,8 +20,6 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.present;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
-import static io.github.joke.percolate.spi.Rule.mapping;
-import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Blocks for the value of a Mono: into an Optional, or into a @Nullable target. An empty Mono gives an empty Optional
@@ -53,9 +52,7 @@ public final class BlockingMono implements RuleStrategy {
         if (optional.isPresent()) {
             return optional.map(view -> optionalRule(mono, view, ctx));
         }
-        return target.isNullable()
-                ? Optional.of(rule(mono, target, intoNullable(isSame(mono, target, ctx))))
-                : Optional.empty();
+        return target.isNullable() ? Optional.of(rule(mono, target, intoNullable())) : Optional.empty();
     }
 
     // A presence inside of a Mono is flattened, unless the elements of the Optional are presence types too.
@@ -65,7 +62,7 @@ public final class BlockingMono implements RuleStrategy {
         if (isPresence(mono.element(), ctx) && !isPresence(element, ctx)) {
             return rule(mono, optional.getType(), flattened());
         }
-        return rule(mono, element, intoOptional(isSame(mono, element, ctx)));
+        return rule(mono, element, intoOptional());
     }
 
     @VisibleForTesting
@@ -74,36 +71,38 @@ public final class BlockingMono implements RuleStrategy {
     }
 
     @VisibleForTesting
-    ScopeCodegen flattened() {
-        return (operand, variable, body) ->
-                CodeBlock.of("$L$Z.blockOptional()$Z.flatMap($N -> $L)", operand, variable, body);
+    Codegen flattened() {
+        return code -> CodeBlock.of(
+                "$L$Z.blockOptional()$Z.flatMap($L)", code.value(), code.body().lambda());
+    }
+
+    // The source is asked before the body, so the names of the source are taken first.
+    @VisibleForTesting
+    Codegen intoOptional() {
+        return code -> blockedOptional(code.value(), code.body());
     }
 
     @VisibleForTesting
-    boolean isSame(final ContainerView mono, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isSameType(mono.element().getType(), target.getType());
+    CodeBlock blockedOptional(final CodeBlock operand, final Body body) {
+        return body.isIdentity()
+                ? CodeBlock.of("$L$Z.blockOptional()", operand)
+                : CodeBlock.of("$L$Z.blockOptional()$Z.map($L)", operand, body.lambda());
     }
 
     @VisibleForTesting
-    ScopeCodegen intoOptional(final boolean isSame) {
-        return passingOn(
-                isSame,
-                operand -> CodeBlock.of("$L$Z.blockOptional()", operand),
-                (operand, variable, body) ->
-                        CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)", operand, variable, body));
+    Codegen intoNullable() {
+        return code -> blockedOrNull(code.value(), code.body());
     }
 
     @VisibleForTesting
-    ScopeCodegen intoNullable(final boolean isSame) {
-        return passingOn(
-                isSame,
-                operand -> CodeBlock.of("$L$Z.block()", operand),
-                (operand, variable, body) ->
-                        CodeBlock.of("$L$Z.blockOptional()$Z.map($N -> $L)$Z.orElse(null)", operand, variable, body));
+    CodeBlock blockedOrNull(final CodeBlock operand, final Body body) {
+        return body.isIdentity()
+                ? CodeBlock.of("$L$Z.block()", operand)
+                : CodeBlock.of("$L$Z.blockOptional()$Z.map($L)$Z.orElse(null)", operand, body.lambda());
     }
 
     @VisibleForTesting
-    Rule rule(final ContainerView mono, final TypeUse content, final ScopeCodegen codegen) {
-        return mapping(PRESENT, "block", STEP, codegen, source(mono.getType()), present(mono.element(), content));
+    Rule rule(final ContainerView mono, final TypeUse content, final Codegen codegen) {
+        return Rule.of(PRESENT, "block", STEP, codegen, source(mono.getType()), present(mono.element(), content));
     }
 }

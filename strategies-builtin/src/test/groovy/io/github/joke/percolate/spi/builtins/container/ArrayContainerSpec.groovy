@@ -1,11 +1,11 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -32,15 +32,15 @@ class ArrayContainerSpec extends Specification {
     def 'it opens a stream of its elements and copies by a clone'() {
         expect:
         array.intermediate() == 'java.util.stream.Stream'
-        CodeBlock.of('$L\n', array.open(CodeBlock.of('x'))).toString() == 'java.util.Arrays.stream(x)\n'
-        CodeBlock.of('$L\n', array.copy(CodeBlock.of('x'), of(TypeUse.nonNull(element)), ctx).get()).toString() == 'x.clone()\n'
+        Rendering.text(array.open(), Rendering.of('x')) == 'java.util.Arrays.stream(x)'
+        Rendering.text(array.copy(of(TypeUse.nonNull(element)), ctx).get(), Rendering.of('x')) == 'x.clone()'
     }
 
     def 'it makes an array of the component from a stream'() {
         def target = TypeUse.nonNull(type, TypeUse.nonNull(element))
 
         when:
-        def closed = array.close('java.util.stream.Stream', CodeBlock.of('s'), target, ctx)
+        def closed = Rendering.text(array.close('java.util.stream.Stream', target, ctx).get(), Rendering.of('s'))
 
         then:
         1 * ctx.isArray(element) >> false
@@ -49,12 +49,12 @@ class ArrayContainerSpec extends Specification {
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', closed.get()).toString() == 's.toArray(p.T[]::new)\n'
+        closed == 's.toArray(p.T[]::new)'
     }
 
     def 'it cannot be made from another intermediate'() {
         when:
-        def closed = array.close('reactor.core.publisher.Flux', CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
+        def closed = array.close('reactor.core.publisher.Flux', TypeUse.nonNull(type), ctx)
 
         then:
         0 * _
@@ -65,7 +65,7 @@ class ArrayContainerSpec extends Specification {
 
     def 'one value becomes an array'() {
         when:
-        def code = array.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(element)), ctx)
+        def code = array.wrap(of(TypeUse.nonNull(element)), ctx).render(Rendering.of('x'))
 
         then:
         1 * ctx.isArray(element) >> false
@@ -82,7 +82,7 @@ class ArrayContainerSpec extends Specification {
         TypeMirror argument = Mock()
 
         when:
-        def code = array.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(element, TypeUse.nonNull(argument))), ctx)
+        def code = array.wrap(of(TypeUse.nonNull(element, TypeUse.nonNull(argument))), ctx).render(Rendering.of('x'))
 
         then:
         1 * ctx.isArray(element) >> false

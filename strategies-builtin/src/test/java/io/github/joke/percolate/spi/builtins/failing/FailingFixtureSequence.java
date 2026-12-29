@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -22,13 +23,12 @@ public final class FailingFixtureSequence implements Sequence {
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
         throw new IllegalStateException("broken sequence");
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return value;
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return CodeContext::value;
     }
 }

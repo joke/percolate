@@ -31,7 +31,7 @@ class GapRoutesSpec extends Specification {
         def reached = node(number: 2)
         reached.settle(land(reached, rule('leaf')))
         def call = land(goal, rule('call', 1, Premise.from(type('B'))).calling(call(method('conv', null))), [missing])
-        def given = land(goal, rule('given', 1, Premise.from(type('A')), Premise.from(type('B'))), [reached, missing])
+        def given = land(goal, rule('given', 1, Premise.from('a', type('A')), Premise.from('b', type('B'))), [reached, missing])
         def parts = land(goal, rule('parts', 1, Premise.member('x', type('B'))), [missing])
         def bare = land(goal, rule('bare', 1, Premise.from(type('B'))), [missing])
 

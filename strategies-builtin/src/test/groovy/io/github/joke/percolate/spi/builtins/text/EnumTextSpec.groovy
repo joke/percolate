@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Member
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -63,20 +64,20 @@ class EnumTextSpec extends Specification {
 
     def 'a value becomes a text with name, which no enum can override'() {
         when:
-        def text = form.toText(CodeBlock.of('value'), type, ctx).get()
+        def text = form.toText(type, ctx).get()
 
         then:
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', text).toString() == 'value.name()\n'
+        Rendering.text(text, Rendering.of('value')) == 'value.name()'
     }
 
     def 'a text becomes a constant with valueOf'() {
         EnumText spy = Spy()
 
         when:
-        def value = spy.fromText(CodeBlock.of('text'), type, ctx).get()
+        def value = Rendering.text(spy.fromText(type, ctx).get(), Rendering.of('text'))
 
         then:
         1 * spy.typeName(type) >> CodeBlock.of('Status')
@@ -84,7 +85,7 @@ class EnumTextSpec extends Specification {
         0 * _
 
         expect:
-        value.toString() == 'Status.valueOf(text)'
+        value == 'Status.valueOf(text)'
     }
 
     def 'the name of the type is its type name'() {

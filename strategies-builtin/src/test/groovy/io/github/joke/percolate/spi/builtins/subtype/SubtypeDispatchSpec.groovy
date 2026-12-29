@@ -1,8 +1,10 @@
 package io.github.joke.percolate.spi.builtins.subtype
 
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Body
 import io.github.joke.percolate.spi.Answer
-import io.github.joke.percolate.spi.BranchCodegen
-import io.github.joke.percolate.spi.BranchRenderContext
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.DirectiveInput
@@ -14,6 +16,8 @@ import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import javax.lang.model.type.TypeVisitor
+import io.github.joke.percolate.lib.javapoet.ClassName
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -158,7 +162,7 @@ class SubtypeDispatchSpec extends Specification {
     def 'right branches give the rule, in their order'() {
         SubtypeDispatch spy = Spy()
         def declared = new SubtypeDispatch.Declared(branch(), dogType, dto)
-        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Stub(io.github.joke.percolate.spi.OperationCodegen))
+        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Stub(Codegen))
 
         when:
         def answers = spy.answers(pet, dto, [branch()], ctx).toList()
@@ -467,7 +471,7 @@ class SubtypeDispatchSpec extends Specification {
         rule.premises[1].type == dto
         rule.premises[1].variable.get() == TypeUse.nonNull(dogType)
         rule.consumed == [declared] as Set
-        rule.codegen instanceof BranchCodegen
+        rule.codegen.form() == Codegen.Form.STATEMENTS
 
         where:
         missing       | reasons | kinds
@@ -477,18 +481,17 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the code of the rule is the rendering of the branches'() {
         SubtypeDispatch spy = Spy()
-        BranchRenderContext context = Mock()
+        CodeContext context = Mock()
 
         when:
-        def code = (spy.rule(pet, dto, [], ctx).codegen as BranchCodegen).render(context)
+        def code = spy.rule(pet, dto, [], ctx).codegen.render(context)
 
         then:
         1 * spy.missing(petType, [], ctx) >> []
         1 * spy._
         1 * context.sourceVersion() >> javax.lang.model.SourceVersion.RELEASE_11
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
-        1 * context.branches() >> []
-        1 * context.otherwise() >> Optional.empty()
+        1 * context.value() >> CodeBlock.of('pet')
         0 * _
 
         expect:
@@ -603,4 +606,42 @@ class SubtypeDispatchSpec extends Specification {
         expect:
         reason.startsWith('no @MapSubtype covers Dog, Cat of the sealed type Pet')
     }
+    def 'each branch has a premise with a name of its own, and the code reads the body by this name: #missing.size() missing'() {
+        TypeMirror first = Mock()
+        TypeMirror second = Mock()
+        def branches = [first, second].collect { new SubtypeDispatch.Declared(branch(), it, dto) }
+        SubtypeDispatch spy = Spy()
+        CodeContext context = Mock()
+        Body body = Mock()
+
+        when:
+        def rule = spy.rule(pet, dto, branches, ctx)
+        rule.codegen.render(context)
+
+        then:
+        1 * spy.missing(petType, [first, second], ctx) >> missing
+        others * spy.reason(pet, missing, ctx) >> 'why'
+        1 * spy._
+        1 * context.sourceVersion() >> javax.lang.model.SourceVersion.RELEASE_21
+        1 * ctx.option('percolate.switch.style') >> Optional.empty()
+        1 * context.value() >> CodeBlock.of('pet')
+        1 * context.body('branch1') >> body
+        1 * context.body('branch2') >> body
+        others * context.body('otherwise') >> body
+        2 * body.variable() >> 'sub'
+        (2 + others) * body.declarations() >> CodeBlock.of('')
+        (2 + others) * body.value() >> CodeBlock.of('made')
+        1 * first.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'Dog')
+        1 * second.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'Cat')
+        0 * _
+
+        expect:
+        rule.premises*.name.take(3) == ['source', 'branch1', 'branch2']
+
+        where:
+        missing            | others
+        []                 | 0
+        [Mock(TypeMirror)] | 1
+    }
+
 }

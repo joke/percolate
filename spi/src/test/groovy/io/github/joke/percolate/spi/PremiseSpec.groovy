@@ -42,7 +42,7 @@ class PremiseSpec extends Specification {
         ({ t, i -> Premise.named('z', t, 'zone') })  | Premise.Kind.NAMED   | 'z'       | false  | 'zone'
         ({ t, i -> Premise.member('city', t) })      | Premise.Kind.MEMBER  | 'city'    | false  | ''
         ({ t, i -> Premise.input('p', t) })          | Premise.Kind.INPUT   | 'p'       | false  | ''
-        ({ t, i -> Premise.branch(i, t) })           | Premise.Kind.BRANCH  | 'branch'  | true   | ''
+        ({ t, i -> Premise.branch('branch1', i, t) })| Premise.Kind.BRANCH  | 'branch1' | true   | ''
     }
 
     def 'a premise from a text holds the type of the text, the type of the value and the text'() {

@@ -3,18 +3,18 @@ package io.github.joke.percolate.spi.builtins.container;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import lombok.Value;
@@ -24,8 +24,6 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.Rule.mapping;
-import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps each element of a source sequence into the target sequence: the source is opened, each element is converted, and
@@ -58,56 +56,44 @@ public final class SequenceMapping implements RuleStrategy {
     Optional<Answer> answer(final ContainerView from, final ContainerView to, final ResolveCtx ctx) {
         final var target = (Sequence) to.getContainer();
         final var opening = opening(from, target, ctx);
-        if (target.close(opening.getIntermediate(), CodeBlock.of(""), to.getType(), ctx)
-                .isEmpty()) {
+        final var close = target.close(opening.getIntermediate(), to.getType(), ctx);
+        if (close.isEmpty()) {
             return Optional.empty();
         }
         if (!target.acceptsNullElements() && to.element().isNullable()) {
             return Optional.of(Refusal.at(this::nullElements));
         }
-        return Optional.of(mapping(
+        return Optional.of(Rule.of(
                 EACH,
                 "each",
                 STEP,
-                codegen(opening, target, to.getType(), isSame(from.element(), to.element(), ctx), ctx),
+                close.orElseThrow().after(mapped(opening.getOpen())),
                 source(from.getType()),
                 each(from.element(), to.element())));
     }
 
-    // The target reads the source itself if it can, so that it can be read again. Else the source opens itself.
     @VisibleForTesting
     Opening opening(final ContainerView from, final Sequence target, final ResolveCtx ctx) {
-        final var type = from.getType();
-        if (target.read(CodeBlock.of(""), type, ctx).isPresent()) {
-            return new Opening(target.intermediate(), operand -> target.read(operand, type, ctx)
-                    .orElseThrow());
-        }
-        final var source = (Sequence) from.getContainer();
-        return new Opening(source.intermediate(), source::open);
+        return target.read(from.getType(), ctx)
+                .map(read -> new Opening(target.intermediate(), read))
+                .orElseGet(() -> ownOpening((Sequence) from.getContainer()));
     }
 
     @VisibleForTesting
-    boolean isSame(final TypeUse from, final TypeUse to, final ResolveCtx ctx) {
-        return ctx.isSameType(from.getType(), to.getType());
+    Opening ownOpening(final Sequence source) {
+        return new Opening(source.intermediate(), source.open());
     }
 
-    // Each element that only is passed on needs no call of map.
+    // The opened source, with each element mapped if the mapping changes it. The source is asked before the body, so
+    // the names of the source are taken first.
     @VisibleForTesting
-    ScopeCodegen codegen(
-            final Opening opening,
-            final Sequence target,
-            final TypeUse targetType,
-            final boolean isSame,
-            final ResolveCtx ctx) {
-        final var open = opening.getOpen();
-        final UnaryOperator<CodeBlock> closed =
-                elements -> target.close(opening.getIntermediate(), elements, targetType, ctx)
-                        .orElseThrow();
-        return passingOn(
-                isSame,
-                operand -> closed.apply(open.apply(operand)),
-                (operand, variable, body) ->
-                        closed.apply(CodeBlock.of("$L$Z.map($N -> $L)", open.apply(operand), variable, body)));
+    Codegen mapped(final Codegen open) {
+        return code -> mappedElements(open.render(code), code.body());
+    }
+
+    @VisibleForTesting
+    CodeBlock mappedElements(final CodeBlock opened, final Body body) {
+        return body.isIdentity() ? opened : CodeBlock.of("$L$Z.map($L)", opened, body.lambda());
     }
 
     @VisibleForTesting
@@ -123,6 +109,6 @@ public final class SequenceMapping implements RuleStrategy {
     @Value
     static class Opening {
         String intermediate;
-        UnaryOperator<CodeBlock> open;
+        Codegen open;
     }
 }

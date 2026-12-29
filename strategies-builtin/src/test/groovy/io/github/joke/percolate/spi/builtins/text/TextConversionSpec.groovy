@@ -2,10 +2,8 @@ package io.github.joke.percolate.spi.builtins.text
 
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.Ambient
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Receiver
@@ -19,6 +17,7 @@ import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -86,20 +85,17 @@ class TextConversionSpec extends Specification {
     def 'the source becomes a text with a total rule of the last resort'() {
         def source = TypeUse.nullable(other)
         def goal = Goals.demanding(TypeUse.nonNull(string), source)
-        IncomingValues inputs = Mock()
+        Codegen written = Mock()
 
         when:
         def answers = Steps.of(conversion.conversions(goal, ctx))
-        def code = answers[0].codegen.render(inputs).toString()
 
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
-        1 * form.toText(CodeBlock.of(''), other, ctx) >> Optional.of(CodeBlock.of(''))
-        1 * inputs.single() >> CodeBlock.of('value')
-        1 * form.toText(CodeBlock.of('value'), other, ctx) >> Optional.of(CodeBlock.of('text'))
+        1 * form.toText(other, ctx) >> Optional.of(written)
         _ * other.kind >> TypeKind.INT
         _ * string.kind >> TypeKind.INT
         0 * _
@@ -111,26 +107,23 @@ class TextConversionSpec extends Specification {
         !answers[0].partial
         answers[0].premises == [Premise.source(TypeUse.nonNull(other))]
         answers[0].label == Labels.conversion(other, string)
-        code == 'text'
+        answers[0].codegen.is(written)
     }
 
     def 'a text becomes a value with a partial rule of the last resort'() {
         def source = TypeUse.nonNull(string)
         def goal = Goals.demanding(TypeUse.nonNull(other), source)
-        IncomingValues inputs = Mock()
+        Codegen parsed = Mock()
 
         when:
         def answers = Steps.of(conversion.conversions(goal, ctx))
-        def code = answers[0].codegen.render(inputs).toString()
 
         then:
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
-        1 * form.fromText(CodeBlock.of(''), other, ctx) >> Optional.of(CodeBlock.of(''))
-        1 * inputs.single() >> CodeBlock.of('value')
-        1 * form.fromText(CodeBlock.of('value'), other, ctx) >> Optional.of(CodeBlock.of('parsed'))
+        1 * form.fromText(other, ctx) >> Optional.of(parsed)
         _ * other.kind >> TypeKind.INT
         _ * string.kind >> TypeKind.INT
         0 * _
@@ -139,7 +132,7 @@ class TextConversionSpec extends Specification {
         answers[0].partial
         answers[0].weight == Weights.LAST_RESORT
         answers[0].premises == [Premise.source(source)]
-        code == 'parsed'
+        answers[0].codegen.is(parsed)
     }
 
     def 'a form without the direction declines and names a method: to a text #toText'() {
@@ -155,8 +148,8 @@ class TextConversionSpec extends Specification {
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
-        (toText ? 1 : 0) * form.toText(CodeBlock.of(''), other, ctx) >> Optional.empty()
-        (toText ? 0 : 1) * form.fromText(CodeBlock.of(''), other, ctx) >> Optional.empty()
+        (toText ? 1 : 0) * form.toText(other, ctx) >> Optional.empty()
+        (toText ? 0 : 1) * form.fromText(other, ctx) >> Optional.empty()
         _ * other.kind >> TypeKind.INT
         _ * string.kind >> TypeKind.INT
         0 * _

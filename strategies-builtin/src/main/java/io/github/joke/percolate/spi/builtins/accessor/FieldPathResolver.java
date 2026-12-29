@@ -3,9 +3,9 @@ package io.github.joke.percolate.spi.builtins.accessor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
@@ -47,7 +47,7 @@ public final class FieldPathResolver implements Accessor {
     @VisibleForTesting
     Read read(final Member field) {
         final var name = field.getName();
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N", inputs.single(), name);
+        final Codegen codegen = code -> CodeBlock.of("$L$Z.$N", code.value(), name);
         return new Read("." + name, STEP_FIELD, codegen, field.getType())
                 .at(Subjects.of(field.getElement(), null, null));
     }

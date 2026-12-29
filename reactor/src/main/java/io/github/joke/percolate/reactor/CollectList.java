@@ -3,18 +3,18 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -25,8 +25,6 @@ import static io.github.joke.percolate.reactor.MonoContainer.MONO;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.Rule.mapping;
-import static io.github.joke.percolate.spi.ScopeCodegen.passingOn;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Collects the elements of a Flux into a Mono of a sequence, without blocking: each element is converted on the Flux,
@@ -54,49 +52,43 @@ public final class CollectList implements RuleStrategy {
     @VisibleForTesting
     Optional<Answer> answer(final ContainerView flux, final ContainerView sequence, final ResolveCtx ctx) {
         final var target = (Sequence) sequence.getContainer();
-        if (target.close(STREAM, CodeBlock.of(""), sequence.getType(), ctx).isEmpty()) {
+        final var close = target.close(STREAM, sequence.getType(), ctx);
+        if (close.isEmpty()) {
             return Optional.empty();
         }
         if (sequence.element().isNullable()) {
             return Optional.of(Refusal.at(this::nullElements));
         }
-        final var isSame =
-                ctx.isSameType(flux.element().getType(), sequence.element().getType());
-        return Optional.of(mapping(
+        final var type = sequence.getType();
+        final var isList = ctx.isList(type.getType()) && !type.isUnmodifiable();
+        return Optional.of(Rule.of(
                 EACH,
                 "collectList",
                 STEP,
-                codegen(target, sequence.getType(), isSame, ctx),
+                collected(close.orElseThrow(), isList),
                 source(flux.getType()),
                 each(flux.element(), sequence.element())));
     }
 
+    // The elements of the source, mapped if the mapping changes them, collected into a list, which close turns into the
+    // target unless it is one. The source is asked before the body, so the names of the source are taken first.
     @VisibleForTesting
-    ScopeCodegen codegen(final Sequence target, final TypeUse targetType, final boolean isSame, final ResolveCtx ctx) {
-        final var isList = ctx.isList(targetType.getType()) && !targetType.isUnmodifiable();
-        final UnaryOperator<CodeBlock> collected = elements -> collect(elements, target, targetType, isList, ctx);
-        return passingOn(
-                isSame,
-                collected,
-                (operand, variable, body) ->
-                        collected.apply(CodeBlock.of("$L$Z.map($N -> $L)", operand, variable, body)));
+    Codegen collected(final Codegen close, final boolean isList) {
+        return code -> collect(code, close, isList);
     }
 
-    // A List that can be changed is the result of collectList itself, each other sequence is made from it.
     @VisibleForTesting
-    CodeBlock collect(
-            final CodeBlock elements,
-            final Sequence target,
-            final TypeUse targetType,
-            final boolean isList,
-            final ResolveCtx ctx) {
-        final var collected = CodeBlock.of("$L$Z.collectList()", elements);
+    CodeBlock collect(final CodeContext code, final Codegen close, final boolean isList) {
+        final var operand = code.value();
+        final var body = code.body();
+        final var elements = body.isIdentity() ? operand : CodeBlock.of("$L$Z.map($L)", operand, body.lambda());
+        final var list = CodeBlock.of("$L$Z.collectList()", elements);
         if (isList) {
-            return collected;
+            return list;
         }
-        final var closed = target.close(STREAM, CodeBlock.of("collected.stream()"), targetType, ctx)
-                .orElseThrow();
-        return CodeBlock.of("$L$Z.map(collected -> $L)", collected, closed);
+        final var name = code.newName("collected");
+        final var closed = close.render(code.with(CodeBlock.of("$N.stream()", name)));
+        return CodeBlock.of("$L$Z.map($N -> $L)", list, name, closed);
     }
 
     @VisibleForTesting

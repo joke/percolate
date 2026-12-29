@@ -1,18 +1,21 @@
 package io.github.joke.percolate.spi.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Body
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.container.OptionalContainer
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -34,9 +37,8 @@ class PresentValueSpec extends Specification {
     def optionalOfValue = TypeUse.nonNull(optional, TypeUse.nonNull(value))
     def optionalView = new ContainerView(new OptionalContainer(), optionalOfValue)
 
-    static String render(final Rule rule, final String operand, final String body) {
-        CodeBlock.of('$L\n', ((ScopeCodegen) rule.codegen).weave(CodeBlock.of(operand), 'v', CodeBlock.of(body)))
-                .toString().trim()
+    static String render(final Rule rule, final String operand, final String body, final boolean sameType = false) {
+        Rendering.text(rule.codegen, Rendering.of(operand, Rendering.body(body, sameType)))
     }
 
     def 'a goal without a source gets no rule'() {
@@ -60,14 +62,13 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
         1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.empty()
-        1 * ctx.isSameType(value, wanted) >> same
         0 * _
 
         expect:
         rule.kind == Rule.Kind.PRESENT
         rule.weight == Weights.STEP
         rule.premises == [Premise.source(source), Premise.present(TypeUse.nonNull(value), target)]
-        render(rule, 'x', body) == expected
+        render(rule, 'x', body, same) == expected
 
         where:
         name               | same  | body   | expected
@@ -84,7 +85,6 @@ class PresentValueSpec extends Specification {
 
         then:
         2 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * ctx.isSameType(value, value) >> true
         0 * _
 
         expect:
@@ -103,11 +103,10 @@ class PresentValueSpec extends Specification {
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
         1 * ctx.containerOf(target) >> Optional.of(view)
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * ctx.isSameType(value, wanted) >> same
         0 * _
 
         expect:
-        render(rule, 'x', 'v') == expected
+        render(rule, 'x', 'v', same) == expected
 
         where:
         name              | same  | expected
@@ -144,27 +143,33 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
-        1 * ctx.isSameType(optional, optional) >> true
         0 * _
 
         expect:
         rule.premises[1] == Premise.present(inner, inner)
-        render(rule, 'o', 'v') == 'java.util.Optional.ofNullable(o)'
+        render(rule, 'o', 'v', true) == 'java.util.Optional.ofNullable(o)'
     }
 
     def 'another presence type takes a container as a value of an Optional of its own'() {
         Presence type = Mock()
+        Codegen adopted = Mock()
+        Codegen chained = Mock()
+        Codegen wrapping = null
 
         when:
-        def code = strategy.wrapContainer(type, CodeBlock.of('o'))
+        def code = strategy.wrapContainer(type)
 
         then:
-        1 * type.adopt({ it instanceof OptionalContainer }) { it.toString() == 'java.util.Optional.ofNullable(o)' }
-                >> CodeBlock.of('adopted')
+        1 * type.adopt { it instanceof OptionalContainer } >> adopted
+        1 * adopted.after { it instanceof Codegen } >> { Codegen first ->
+            wrapping = first
+            chained
+        }
         0 * _
 
         expect:
-        code.toString() == 'adopted'
+        code.is(chained)
+        Rendering.text(wrapping, Rendering.of('o')) == 'java.util.Optional.ofNullable(o)'
     }
 
     def 'a value that is always present and no container gets no rule'() {
@@ -187,11 +192,10 @@ class PresentValueSpec extends Specification {
         def rule = strategy.ofPresence(optionalOfValue, optionalView, target, Optional.empty(), ctx).get()
 
         then:
-        1 * ctx.isSameType(value, wanted) >> same
         0 * _
 
         expect:
-        render(rule, 'o', 'v') == expected
+        render(rule, 'o', 'v', same) == expected
 
         where:
         name              | same  | expected
@@ -221,11 +225,10 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * ctx.isSameType(value, wanted) >> same
         0 * _
 
         expect:
-        render(rule, 'o', 'v') == expected
+        render(rule, 'o', 'v', same) == expected
 
         where:
         name              | same  | expected
@@ -261,7 +264,7 @@ class PresentValueSpec extends Specification {
         def rule = strategy.intoPresence(optionalOfValue, from, TypeUse.nonNull(value), view, ctx)
 
         then:
-        1 * from.valueOrNull(CodeBlock.of('')) >> Optional.empty()
+        1 * from.valueOrNull() >> Optional.empty()
         0 * _
 
         expect:
@@ -277,7 +280,6 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(optionalOfValue) >> Optional.of(optionalView)
         1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.empty()
-        1 * ctx.isSameType(value, wanted) >> true
         0 * _
 
         expect:
@@ -323,7 +325,6 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -338,7 +339,7 @@ class PresentValueSpec extends Specification {
                 optionalOfValue, type, TypeUse.nonNull(value), TypeUse.nullable(wanted), ctx)
 
         then:
-        1 * type.valueOrNull(CodeBlock.of('')) >> Optional.empty()
+        1 * type.valueOrNull() >> Optional.empty()
         0 * _
 
         expect:
@@ -347,23 +348,31 @@ class PresentValueSpec extends Specification {
 
     def 'a container is wrapped as a value of its own: #isContainer'() {
         Presence type = Mock()
+        Codegen adopted = Mock()
+        Codegen wrapping = Mock()
+        PresentValue spy = Spy()
 
         when:
-        def code = strategy.wrapped(type, isContainer, CodeBlock.of('o'))
+        def code = spy.wrapped(type, isContainer)
 
         then:
-        (isContainer ? 1 : 0) * type.adopt({ it instanceof OptionalContainer }) { it instanceof CodeBlock }
-                >> CodeBlock.of('adopted')
-        (isContainer ? 0 : 1) * type.ofNullable(CodeBlock.of('o')) >> CodeBlock.of('wrapped')
+        (isContainer ? 1 : 0) * spy.wrapContainer(type) >> adopted
+        (isContainer ? 0 : 1) * type.ofNullable() >> wrapping
+        1 * spy._
         0 * _
 
         expect:
-        code.toString() == expected
+        code.is(isContainer ? adopted : wrapping)
 
         where:
-        isContainer | expected
-        true        | 'adopted'
-        false       | 'wrapped'
+        isContainer << [true, false]
+    }
+
+    def 'an Optional wraps a container that it takes as a value itself'() {
+        def type = new OptionalContainer()
+
+        expect:
+        Rendering.text(strategy.wrapContainer(type), Rendering.of('o')) == 'java.util.Optional.ofNullable(o)'
     }
 
     def 'another presence type is adopted only if its value can be read: #readable'() {
@@ -373,14 +382,14 @@ class PresentValueSpec extends Specification {
         def adoptable = strategy.isAdoptable(from, new OptionalContainer())
 
         then:
-        1 * from.valueOrNull(CodeBlock.of('')) >> readable
+        1 * from.valueOrNull() >> (readable ? Optional.of(Mock(Codegen)) : Optional.empty())
         0 * _
 
         expect:
-        adoptable == readable.present
+        adoptable == readable
 
         where:
-        readable << [Optional.of(CodeBlock.of('r')), Optional.empty()]
+        readable << [true, false]
     }
 
     def 'the same presence type is adopted without a question'() {
@@ -405,7 +414,6 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(optionalOfValue) >> Optional.of(optionalView)
         1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.of(new ContainerView(Mock(Sequence), target))
-        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -414,6 +422,8 @@ class PresentValueSpec extends Specification {
 
     def 'a value of another presence type is mapped and then adopted: #accepts'() {
         Presence from = Mock()
+        Codegen read = Mock()
+        Codegen mapping = Mock()
         def to = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))
         def view = new ContainerView(new OptionalContainer(), to)
 
@@ -424,9 +434,10 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
         1 * from.acceptsNull() >> accepts
-        1 * ctx.isSameType(value, wanted) >> false
-        1 * from.map(CodeBlock.of('o'), 'v', CodeBlock.of('v')) >> CodeBlock.of('mapped')
-        1 * from.valueOrNull(CodeBlock.of('mapped')) >> Optional.of(CodeBlock.of('read'))
+        2 * from.valueOrNull() >> Optional.of(read)
+        1 * from.map() >> mapping
+        1 * mapping.render { CodeContext context -> context.value().toString() == 'o' } >> CodeBlock.of('mapped')
+        1 * read.render { CodeContext context -> context.value().toString() == 'mapped' } >> CodeBlock.of('read')
         0 * _
 
         expect:
@@ -442,16 +453,47 @@ class PresentValueSpec extends Specification {
     def 'a flattened value of another presence type is adopted before the mapping'() {
         def from = new OptionalContainer()
         Presence to = Mock()
+        Codegen adopted = Mock()
+        Codegen flat = Mock()
+        Codegen chained = Mock()
 
         when:
-        def code = strategy.adoptedMapping(from, to, true, CodeBlock.of('o'), 'v', CodeBlock.of('g(v)'))
+        def code = strategy.adoptedMapping(from, to, true)
 
         then:
-        1 * to.adopt(from, CodeBlock.of('o')) >> CodeBlock.of('adopted')
-        1 * to.flatMap(CodeBlock.of('adopted'), 'v', CodeBlock.of('g(v)')) >> CodeBlock.of('flat')
+        1 * to.adopt(from) >> adopted
+        1 * to.flatMap() >> flat
+        1 * flat.after(adopted) >> chained
         0 * _
 
         expect:
-        code.toString() == 'flat'
+        code.is(chained)
     }
+    def 'a step passes the value on only if the body gives it back and the mapping is not flat: #name'() {
+        CodeContext context = Mock()
+        Body body = Mock()
+        Codegen passed = Mock()
+        Codegen otherwise = Mock()
+
+        when:
+        def code = strategy.passOn(context, isFlat, passed, otherwise)
+
+        then:
+        1 * context.value() >> CodeBlock.of('o')
+        (isFlat ? 0 : 1) * context.body() >> body
+        (isFlat ? 0 : 1) * body.identity >> identity
+        (passes ? 1 : 0) * passed.render(context) >> CodeBlock.of('passed')
+        (passes ? 0 : 1) * otherwise.render(context) >> CodeBlock.of('mapped')
+        0 * _
+
+        expect:
+        code == CodeBlock.of(passes ? 'passed' : 'mapped')
+
+        where:
+        name                   | isFlat | identity | passes
+        'the value as it is'   | false  | true     | true
+        'a converted value'    | false  | false    | false
+        'a flat mapping stays' | true   | true     | false
+    }
+
 }

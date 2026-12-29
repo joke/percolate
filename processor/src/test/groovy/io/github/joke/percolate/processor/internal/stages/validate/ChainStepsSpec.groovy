@@ -149,7 +149,7 @@ class ChainStepsSpec extends Specification {
         Premise.each('element', type('A'), type('B'))| Optional.of('element by element')
         Premise.each('key', type('A'), type('B'))| Optional.of('entry by entry')
         Premise.present(type('A'), type('B'))          | Optional.of('from the value inside')
-        Premise.branch(type('A'), type('B'))  | Optional.of('by one branch for each subtype')
+        Premise.branch('branch1', type('A'), type('B'))| Optional.of('by one branch for each subtype')
         Premise.member('x', type('A'))        | Optional.empty()
     }
 

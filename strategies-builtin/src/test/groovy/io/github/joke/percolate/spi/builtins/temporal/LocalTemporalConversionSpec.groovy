@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.temporal
 
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.Labels
@@ -213,7 +213,7 @@ class LocalTemporalConversionSpec extends Specification {
         step.empty
     }
 
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    private static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 }

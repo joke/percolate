@@ -1,6 +1,9 @@
 package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.Body
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
@@ -8,7 +11,6 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
@@ -18,7 +20,6 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.type.TypeMirror
-import java.util.function.UnaryOperator
 
 /** {@link SequenceMapping}: each element of a sequence into another sequence. */
 @Tag('unit')
@@ -33,12 +34,46 @@ class SequenceMappingSpec extends Specification {
     TypeMirror targetMirror = Mock(name: 'target')
     TypeMirror item = Mock(name: 'item')
     TypeMirror other = Mock(name: 'other')
+    Codegen opened = Mock()
+    Codegen read = Mock()
+    Codegen close = Mock()
+    Codegen closing = Mock()
 
     @Subject
     SequenceMapping strategy = new SequenceMapping()
 
     def sourceType = TypeUse.nonNull(sourceMirror, TypeUse.nonNull(item))
     def targetType = TypeUse.nonNull(targetMirror, TypeUse.nonNull(other))
+
+    def 'the end of the target gets the opened source, with each element mapped'() {
+        CodeContext context = Mock()
+        Body body = Mock()
+        Codegen mapped = null
+
+        when:
+        def answer = strategy.answer(
+                new ContainerView(source, sourceType), new ContainerView(target, targetType), ctx)
+        def code = mapped.render(context)
+
+        then:
+        1 * target.read(sourceType, ctx) >> Optional.empty()
+        1 * source.intermediate() >> STREAM
+        1 * source.open() >> opened
+        1 * target.close(STREAM, targetType, ctx) >> Optional.of(close)
+        1 * target.acceptsNullElements() >> true
+        1 * close.after { it instanceof Codegen } >> { Codegen first ->
+            mapped = first
+            closing
+        }
+        1 * opened.render(context) >> CodeBlock.of('s.stream()')
+        1 * context.body() >> body
+        1 * body.identity >> true
+        0 * _
+
+        expect:
+        answer.present
+        code == CodeBlock.of('s.stream()')
+    }
 
     def 'two sequences give a mapping of each element'() {
         def goal = Goals.demanding(TypeUse.nullable(targetMirror, targetType.arguments[0]), sourceType)
@@ -51,11 +86,12 @@ class SequenceMappingSpec extends Specification {
         1 * ctx.containerOf(targetType) >> Optional.of(new ContainerView(target, targetType))
         1 * ctx.isReferenceType(item) >> true
         1 * ctx.isReferenceType(other) >> true
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.empty()
+        1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
-        1 * target.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * source.open() >> opened
+        1 * target.close(STREAM, targetType, ctx) >> Optional.of(close)
         1 * target.acceptsNullElements() >> true
-        1 * ctx.isSameType(item, other) >> false
+        1 * close.after { it instanceof Codegen } >> closing
         0 * _
 
         expect:
@@ -64,6 +100,7 @@ class SequenceMappingSpec extends Specification {
             label == 'each'
             weight == Weights.STEP
             premises == [Premise.source(sourceType), Premise.each(TypeUse.nonNull(item), TypeUse.nonNull(other))]
+            codegen.is(closing)
         }
     }
 
@@ -93,9 +130,10 @@ class SequenceMappingSpec extends Specification {
                 new ContainerView(source, sourceType), new ContainerView(target, targetType), ctx)
 
         then:
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.empty()
+        1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
-        1 * target.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.empty()
+        1 * source.open() >> opened
+        1 * target.close(STREAM, targetType, ctx) >> Optional.empty()
         0 * _
 
         expect:
@@ -109,9 +147,10 @@ class SequenceMappingSpec extends Specification {
         def answer = strategy.answer(new ContainerView(source, sourceType), new ContainerView(target, nullable), ctx)
 
         then:
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.empty()
+        1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
-        1 * target.close(STREAM, CodeBlock.of(''), nullable, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * source.open() >> opened
+        1 * target.close(STREAM, nullable, ctx) >> Optional.of(close)
         1 * target.acceptsNullElements() >> false
         0 * _
 
@@ -138,57 +177,56 @@ class SequenceMappingSpec extends Specification {
         declared << [true, false]
     }
 
-    def 'the code opens the source, maps the elements and closes them: #name'() {
-        def opening = new SequenceMapping.Opening(STREAM, { CodeBlock.of('$L.open()', it) } as UnaryOperator)
+    def 'the code opens the source and maps the elements, if the mapping changes them: identity #identity'() {
+        CodeContext context = Mock()
+        Body body = Mock()
 
         when:
-        def code = strategy.codegen(opening, target, targetType, same, ctx)
-                .weave(CodeBlock.of('x'), 'item', CodeBlock.of(body))
+        def code = strategy.mapped(opened).render(context)
 
         then:
-        1 * target.close(STREAM, { it instanceof CodeBlock }, targetType, ctx) >> { args -> Optional.of(args[1]) }
+        1 * opened.render(context) >> CodeBlock.of('x.open()')
+        1 * context.body() >> body
+        1 * body.identity >> identity
+        (identity ? 0 : 1) * body.lambda() >> CodeBlock.of('item -> g(item)')
         0 * _
 
         expect:
         CodeBlock.of('$L\n', code).toString() == expected + '\n'
 
         where:
-        name                     | same  | body      | expected
-        'elements passed on'     | true  | 'item'    | 'x.open()'
-        'a converted element'    | false | 'item'    | 'x.open().map(item -> item)'
-        'a changed same element' | true  | 'g(item)' | 'x.open().map(item -> g(item))'
+        identity | expected
+        true     | 'x.open()'
+        false    | 'x.open().map(item -> g(item))'
     }
 
     def 'a source that the target does not read opens itself'() {
         when:
         def opening = strategy.opening(new ContainerView(source, sourceType), target, ctx)
-        def code = opening.open.apply(CodeBlock.of('x'))
 
         then:
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.empty()
+        1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
-        1 * source.open(CodeBlock.of('x')) >> CodeBlock.of('x.open()')
+        1 * source.open() >> opened
         0 * _
 
         expect:
         opening.intermediate == STREAM
-        code.toString() == 'x.open()'
+        opening.open.is(opened)
     }
 
     def 'a source that the target reads becomes the intermediate type of the target'() {
         when:
         def opening = strategy.opening(new ContainerView(source, sourceType), target, ctx)
-        def code = opening.open.apply(CodeBlock.of('x'))
 
         then:
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.of(CodeBlock.of('read'))
+        1 * target.read(sourceType, ctx) >> Optional.of(read)
         1 * target.intermediate() >> 'own'
-        1 * target.read(CodeBlock.of('x'), sourceType, ctx) >> Optional.of(CodeBlock.of('read(x)'))
         0 * _
 
         expect:
         opening.intermediate == 'own'
-        code.toString() == 'read(x)'
+        opening.open.is(read)
     }
 
     def 'elements that the target accepts are mapped: nullable=#nullable accepted=#accepts'() {
@@ -197,26 +235,23 @@ class SequenceMappingSpec extends Specification {
 
         when:
         def answer = strategy.answer(new ContainerView(source, sourceType), new ContainerView(target, type), ctx)
-        def code = (((Rule) answer.get()).codegen as ScopeCodegen)
-                .weave(CodeBlock.of('x'), 'item', CodeBlock.of('item'))
 
         then:
-        1 * target.read(CodeBlock.of(''), sourceType, ctx) >> Optional.empty()
+        1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
-        1 * target.close(STREAM, CodeBlock.of(''), type, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * source.open() >> opened
+        1 * target.close(STREAM, type, ctx) >> Optional.of(close)
         1 * target.acceptsNullElements() >> accepts
-        1 * ctx.isSameType(item, item) >> same
-        1 * source.open(CodeBlock.of('x')) >> CodeBlock.of('x.open()')
-        1 * target.close(STREAM, { it instanceof CodeBlock }, type, ctx) >> { args -> Optional.of(args[1]) }
+        1 * close.after { it instanceof Codegen } >> closing
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+        ((Rule) answer.get()).codegen.is(closing)
 
         where:
-        nullable | accepts | same  | expected
-        false    | false   | true  | 'x.open()'
-        true     | true    | false | 'x.open().map(item -> item)'
+        nullable | accepts
+        false    | false
+        true     | true
     }
 
     def 'only two sequences are mapped element by element: #name'() {

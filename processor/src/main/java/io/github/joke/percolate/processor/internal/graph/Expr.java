@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph;
 
+import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.function.Predicate.not;
 import static java.util.stream.Stream.concat;
 
 // One value of the generated code: the result of a step, a parameter, or the variable of a body. Equality is
@@ -47,6 +49,16 @@ public final class Expr {
         Rule rule;
         List<Expr> operands;
         List<Body> bodies;
+
+        // The premises that have a value, in the order of the operands.
+        public List<Premise> valuePremises() {
+            return rule.getPremises().stream().filter(not(Premise::isScoped)).collect(Collectors.toUnmodifiableList());
+        }
+
+        // The premises that have a body, in the order of the bodies.
+        public List<Premise> bodyPremises() {
+            return rule.getPremises().stream().filter(Premise::isScoped).collect(Collectors.toUnmodifiableList());
+        }
 
         @VisibleForTesting
         Stream<Step> inner() {

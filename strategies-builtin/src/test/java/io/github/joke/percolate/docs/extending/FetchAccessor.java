@@ -32,7 +32,7 @@ public final class FetchAccessor implements Accessor {
         return new Read(
                         name + "()",
                         STEP_METHOD,
-                        inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), name),
+                        code -> CodeBlock.of("$L$Z.$N()", code.value(), name),
                         method.getType())
                 // An error about this read then points at the method.
                 .at(Subjects.of(method.getElement(), null, null));

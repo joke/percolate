@@ -66,7 +66,7 @@ class PropertySpec extends Specification {
     def 'a read has no declaration until it is given one'() {
         def type = TypeUse.nonNull(Mock(TypeMirror))
         Subject declared = Mock()
-        OperationCodegen codegen = Mock()
+        Codegen codegen = Mock()
         def read = new Read('a()', 1, codegen, type)
 
         when:

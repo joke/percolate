@@ -3,15 +3,18 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
-import io.github.joke.percolate.spi.BranchCodegen;
 import java.util.Collection;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Supplier;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Codegen.Form.STATEMENTS;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
+import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
 import static java.lang.Character.toLowerCase;
 
 // The variables of one method body. A value that a step makes gets a local variable if it is an argument of a step with
@@ -42,7 +45,8 @@ final class Locals {
         step.getBodies().forEach(body -> count(body.getResult()));
     }
 
-    // The source of branches is read by the test of each branch and by its cast, so it gets a variable.
+    // The source of branches is read by the test of each branch and by its cast, so it gets a variable. Statements
+    // with bodies can become a helper method, whose parameters are the variables that they read.
     @VisibleForTesting
     int weight(final Expr.Step step, final int index) {
         return isReadOften(step) || isShared(step, index) ? 2 : 1;
@@ -50,13 +54,18 @@ final class Locals {
 
     @VisibleForTesting
     boolean isReadOften(final Expr.Step step) {
-        return step.getRule().getCodegen() instanceof BranchCodegen;
+        return step.getRule().getKind() == BRANCH || isSelection(step);
+    }
+
+    @VisibleForTesting
+    boolean isSelection(final Expr.Step step) {
+        return step.getRule().getCodegen().form() == STATEMENTS
+                && !step.getBodies().isEmpty();
     }
 
     @VisibleForTesting
     boolean isShared(final Expr.Step step, final int index) {
-        return step.getOperands().size() > 1
-                && step.getRule().getPremises().get(index).getKind() != TEXT;
+        return step.getOperands().size() > 1 && step.valuePremises().get(index).getKind() != TEXT;
     }
 
     @VisibleForTesting
@@ -84,6 +93,16 @@ final class Locals {
     @VisibleForTesting
     void bind(final Expr variable, final CodeBlock reference) {
         variables.put(variable, reference);
+    }
+
+    // What rendering gives. The variables that it declares are visible only inside of it, so a second rendering of
+    // the same values declares its own ones.
+    @VisibleForTesting
+    <T> T isolated(final Supplier<T> rendering) {
+        final var visible = Set.copyOf(variables.keySet());
+        final var rendered = rendering.get();
+        variables.keySet().retainAll(visible);
+        return rendered;
     }
 
     // A name that no other variable of the method has.

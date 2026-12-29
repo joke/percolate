@@ -1,8 +1,9 @@
 package io.github.joke.percolate.spi.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.EntryCodegen;
-import io.github.joke.percolate.spi.EntryRenderContext;
+import io.github.joke.percolate.spi.Body;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import javax.lang.model.type.TypeMirror;
@@ -12,48 +13,39 @@ import org.jetbrains.annotations.VisibleForTesting;
 // The code of a map mapping: a stream of the entries, collected into the class that the supplier creates. A loop would
 // need a helper method with each value from around it.
 @RequiredArgsConstructor
-class MapEntries implements EntryCodegen {
+class MapEntries implements Codegen {
 
     private final TypeMirror result;
     private final CodeBlock supplier;
     private final UnaryOperator<CodeBlock> finished;
 
+    // The names are asked before the bodies, so a step inside of a body gets other ones.
     @Override
-    public CodeBlock key(final String entry) {
-        return CodeBlock.of("$N.getKey()", entry);
-    }
-
-    @Override
-    public CodeBlock value(final String entry) {
-        return CodeBlock.of("$N.getValue()", entry);
-    }
-
-    // The type argument is necessary: without it, javac finds a map of Object for a map in a list. Not toMap of the
-    // collectors, which throws for a null value and for equal keys.
-    @Override
-    public CodeBlock weave(final EntryRenderContext context) {
+    public CodeBlock render(final CodeContext code) {
+        final var source = code.value();
+        final var map = code.newName(result);
+        final var entry = code.newName("entry");
+        final var key = code.body("key", CodeBlock.of("$N.getKey()", entry));
+        final var value = code.body("value", CodeBlock.of("$N.getValue()", entry));
         return finished.apply(CodeBlock.of(
                 "$L$Z.entrySet()$Z.stream()$Z.<$T>collect($L, $L, $T::putAll)",
-                context.source(),
+                source,
                 result,
                 supplier,
-                put(context),
+                put(map, entry, key, value),
                 Map.class));
     }
 
-    // The lambda that puts one converted entry into the result. It has a block if a body has local variables.
     @VisibleForTesting
-    CodeBlock put(final EntryRenderContext context) {
-        final var key = context.key();
-        final var value = context.value();
-        final var call = CodeBlock.of("$N.put($L, $L)", context.result(), key.getValue(), value.getValue());
-        if (key.getDeclarations().isEmpty() && value.getDeclarations().isEmpty()) {
-            return CodeBlock.of("($N, $N) -> $L", context.result(), context.entry(), call);
+    CodeBlock put(final String map, final String entry, final Body key, final Body value) {
+        final var call = CodeBlock.of("$N.put($L, $L)", map, key.value(), value.value());
+        if (key.declarations().isEmpty() && value.declarations().isEmpty()) {
+            return CodeBlock.of("($N, $N) -> $L", map, entry, call);
         }
         return CodeBlock.builder()
-                .add("($N, $N) -> {\n$>$]", context.result(), context.entry())
-                .add(key.getDeclarations())
-                .add(value.getDeclarations())
+                .add("($N, $N) -> {\n$>$]", map, entry)
+                .add(key.declarations())
+                .add(value.declarations())
                 .addStatement("$L", call)
                 .add("$[$<}")
                 .build();

@@ -1,6 +1,6 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Presence;
 
 /** Test-only presence type with a defect for {@code examples.failing.Maybe}. It matches no other type. */
@@ -19,12 +19,12 @@ public final class FailingFixturePresence implements Presence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value) {
+    public Codegen wrap() {
         throw new IllegalStateException("broken presence");
     }
 
     @Override
-    public CodeBlock ofNullable(final CodeBlock value) {
+    public Codegen ofNullable() {
         throw new IllegalStateException("broken presence");
     }
 }

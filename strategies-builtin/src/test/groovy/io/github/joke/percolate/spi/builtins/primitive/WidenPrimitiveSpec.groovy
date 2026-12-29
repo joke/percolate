@@ -12,7 +12,7 @@ import io.github.joke.percolate.spi.TypeUse
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeVisitor
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.lib.javapoet.TypeName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Nullability
@@ -323,7 +323,7 @@ class WidenPrimitiveSpec extends Specification {
         !replaces
     }
 
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    private static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 }

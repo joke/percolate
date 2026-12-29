@@ -1,7 +1,7 @@
 package io.github.joke.percolate.spi.builtins.text
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -74,15 +74,15 @@ class ParsedTextSpec extends Specification {
 
     def '#form.class.simpleName converts in both directions'() {
         when:
-        def toText = form.toText(CodeBlock.of('value'), type, ctx).get()
-        def fromText = form.fromText(CodeBlock.of('text'), type, ctx).get()
+        def toText = form.toText(type, ctx).get()
+        def fromText = form.fromText(type, ctx).get()
 
         then:
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', toText).toString() == written + '\n'
-        CodeBlock.of('$L\n', fromText).toString() == read + '\n'
+        Rendering.text(toText, Rendering.of('value')) == written
+        Rendering.text(fromText, Rendering.of('text')) == read
 
         where:
         form             | written                 | read

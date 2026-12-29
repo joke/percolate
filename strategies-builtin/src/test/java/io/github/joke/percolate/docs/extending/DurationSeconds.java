@@ -20,8 +20,8 @@ public final class DurationSeconds implements Conversion {
         }
         final var duration = Objects.requireNonNull(ctx.typeElementNamed("java.time.Duration"))
                 .asType();
-        return Stream.of(ConversionStep.from(
-                duration, "getSeconds", inputs -> CodeBlock.of("$L.getSeconds()", inputs.single())));
+        return Stream.of(
+                ConversionStep.from(duration, "getSeconds", code -> CodeBlock.of("$L.getSeconds()", code.value())));
     }
 }
 // end::conversion[]

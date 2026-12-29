@@ -3,13 +3,13 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
@@ -110,8 +110,8 @@ public final class LegacyTemporalFormat implements Conversion {
             return Optional.empty();
         }
         final var sourceType = sourceElement.asType();
-        final OperationCodegen codegen =
-                inputs -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, inputs.single());
+        final Codegen codegen =
+                code -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, code.value());
         return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
                 .consuming(Set.of(formatInput)));
     }
@@ -147,13 +147,13 @@ public final class LegacyTemporalFormat implements Conversion {
     }
 
     @VisibleForTesting
-    OperationCodegen dateParseCodegen(final String pattern) {
-        return inputs -> parseAsDate(pattern, inputs.single());
+    Codegen dateParseCodegen(final String pattern) {
+        return code -> parseAsDate(pattern, code.value());
     }
 
     @VisibleForTesting
-    OperationCodegen timestampParseCodegen(final String pattern) {
-        return inputs -> CodeBlock.of("new $T($L.getTime())", TIMESTAMP, parseAsDate(pattern, inputs.single()));
+    Codegen timestampParseCodegen(final String pattern) {
+        return code -> CodeBlock.of("new $T($L.getTime())", TIMESTAMP, parseAsDate(pattern, code.value()));
     }
 
     @VisibleForTesting

@@ -1,15 +1,14 @@
 package io.github.joke.percolate.reactor
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.reactor.test.Goals
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import io.github.joke.percolate.reactor.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -40,8 +39,6 @@ class SingleOptionalSpec extends Specification {
     def 'a Mono gives a Mono of an Optional by a mapping of its value'() {
         when:
         def rules = strategy.rules(Goals.demanding(TypeUse.nullable(wanted, optionalType), sourceType), ctx).toList()
-        def code = (rules.first().codegen as ScopeCodegen)
-                .weave(CodeBlock.of('m'), 'item', CodeBlock.of('item'))
 
         then:
         1 * ctx.isType(wanted, MONO) >> true
@@ -49,16 +46,15 @@ class SingleOptionalSpec extends Specification {
         1 * ctx.isOptional(optional) >> true
         1 * ctx.containerOf(sourceType) >> Optional.of(new ContainerView(presence, sourceType))
         1 * ctx.isType(source, MONO) >> true
-        1 * ctx.isSameType(item, other) >> false
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', code).toString() == 'm.map(item -> item).singleOptional()\n'
         verifyAll((Rule) rules.first()) {
             kind == Rule.Kind.PRESENT
             label == 'singleOptional'
             weight == Weights.STEP
             premises == [Premise.source(sourceType), Premise.present(TypeUse.nonNull(item), TypeUse.nonNull(other))]
+            Rendering.text(codegen, Rendering.of('m', Rendering.body('item', true))) == 'm.singleOptional()'
         }
     }
 
@@ -105,10 +101,8 @@ class SingleOptionalSpec extends Specification {
     }
 
     def 'the code wraps the value: #name'() {
-        def code = strategy.codegen(same).weave(CodeBlock.of('m'), 'item', CodeBlock.of(body))
-
         expect:
-        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+        Rendering.text(strategy.singleOptional(), Rendering.of('m', Rendering.body(body, same))) == expected
 
         where:
         name            | same  | body      | expected
