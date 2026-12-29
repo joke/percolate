@@ -1,8 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.processor.model.FieldReceiver;
+import io.github.joke.percolate.processor.model.Origin;
 import io.github.joke.percolate.spi.ExpansionStrategy;
-import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Subject;
 import java.util.List;
@@ -56,10 +55,6 @@ public final class RuleNode {
     // The position in uses of the called type, or 0.
     @VisibleForTesting
     int origin() {
-        return rule.getCall()
-                .map(MethodCandidate::getReceiver)
-                .filter(FieldReceiver.class::isInstance)
-                .map(receiver -> ((FieldReceiver) receiver).getPosition())
-                .orElse(0);
+        return rule.getCall().map(call -> Origin.of(call).position()).orElse(0);
     }
 }

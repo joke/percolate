@@ -84,7 +84,7 @@ Without a `source`, each method with the name that percolate can call SHALL be e
 
 ### Requirement: The types select between overloads as in Java
 
-Of the candidates with the same parameter names, percolate SHALL select as Java does for the declared types of the arguments: first the methods that accept all arguments by subtyping, then those that accept them with boxing, and of these the most specific one. A method is more specific if none of its parameters is more general and at least one is a subtype. Parameters SHALL be compared by name. Without a most specific method, the choice SHALL be an ambiguity.
+Of the candidates with the same parameter names, percolate SHALL select as Java does for the declared types of the arguments: first the methods that accept all arguments by subtyping, then those that accept them with boxing, and of these the most specific one. A method is more specific if each of its parameters is a subtype of that of the other method, or the same type, and not all are the same. Parameters SHALL be compared by name. Without a most specific method, the choice SHALL be an ambiguity.
 
 #### Scenario: A more specific overload
 - **WHEN** the mapper has `label(Pet pet, Settings settings)` and `label(Duck pet, Settings settings)`, and the mapper method has `Duck pet`

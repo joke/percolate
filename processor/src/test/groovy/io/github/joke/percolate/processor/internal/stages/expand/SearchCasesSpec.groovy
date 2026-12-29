@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.internal.graph.CostSettler
@@ -46,7 +47,7 @@ class SearchCasesSpec extends Specification {
         def callRules = new CallRules(ctx, Mock(ParameterNames))
         def resultCheck = new ResultCheck(ctx)
         def shapes = new TypeShapes(ctx)
-        def fit = new MethodFit(ctx, callRules)
+        def fit = new MethodFit(ctx, callRules, new Specificity())
         def picker = new Offers()
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
                 new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker), Mock(NamedCase), Mock(BranchCase))

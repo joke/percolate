@@ -198,3 +198,10 @@ Names of compiled classes (tasks 2.1 to 2.5):
 - The one error for a constructor comes from two places: `TargetCheck` for a declared name that is no property, and `SupplyCheck` for a mandatory property without a supply. A method without a declaration is not built from parts, so its error does not change.
 - The errors are for each mapper method. Two methods that build the same class give two errors.
 - `SequenceTexts` is new. It has the texts about sequences of `TargetCheck`, which exceeded the class limit of PMD.
+
+One selection between methods (tasks 3.1 and 3.2):
+
+- `Specificity` has only the rule for the most specific candidates and for equal parameters. Each caller keeps its phases.
+- A method is more specific as in Java: each of its parameters is a subtype of that of the other one, or the same, and not all are the same. The delta of `explicit-conversion-method` now says this; its former words would also have ordered methods with unrelated parameter types.
+- `Origin` in `processor/model` has the position in `uses`.
+- `NamedCalls` in `expand` asks the strategies and selects with `NamedCase` for `PropertyTypes`. If no method takes a source, each result of the name counts, so the search still says why none can be called.

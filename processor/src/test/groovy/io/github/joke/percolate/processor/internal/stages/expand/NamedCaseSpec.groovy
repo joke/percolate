@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.ContainerView
@@ -8,6 +9,8 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.Receiver
+import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -36,9 +39,10 @@ class NamedCaseSpec extends Specification {
     TypeShapes shapes = Mock()
     SourcePathCheck sourcePaths = Mock()
     Consumer<Refusal> refusals = Mock()
+    Specificity specificity = Mock()
     Types types = Mock()
     @Subject
-    NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths])
+    NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths, specificity])
 
     def one = offer('A', 'R')
     def two = offer('B', 'R')
@@ -181,7 +185,7 @@ class NamedCaseSpec extends Specification {
         }
         2 * named.isSubtype({ it in [source, value] }, type('A')) >> false
         2 * ctx.isAssignable({ it in [source, value] }, type('A')) >> false
-        1 * named.mostSpecific([one]) >> [one]
+        1 * specificity.mostSpecific([one], { it != null }, ctx) >> [one]
         1 * named._
         0 * _
 
@@ -199,7 +203,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * named.value(source) >> type('V')
         tier * named.matching([one, two]) { it != null } >> { ++calls == tier ? [two] : [] }
-        1 * named.mostSpecific([two]) >> [two]
+        1 * specificity.mostSpecific([two], { it != null }, ctx) >> [two]
         1 * named._
         0 * _
 
@@ -274,49 +278,19 @@ class NamedCaseSpec extends Specification {
         found == [two]
     }
 
-    def 'a method with a more specific parameter hides the others'() {
-        def general = type('A')
-        def specific = type('B')
+    def 'the signature of a method is the type of its one mapped parameter'() {
+        def parameter = type('A')
 
         when:
-        def found = named.mostSpecific([one, two])
+        def signature = named.signature(one)
 
         then:
-        _ * named.parameter(one) >> general
-        _ * named.parameter(two) >> specific
-        _ * named.isMoreSpecific(general.type, general.type) >> false
-        _ * named.isMoreSpecific(specific.type, general.type) >> true
-        _ * named.isMoreSpecific(general.type, specific.type) >> false
-        _ * named.isMoreSpecific(specific.type, specific.type) >> false
+        1 * named.parameter(one) >> parameter
         1 * named._
         0 * _
 
         expect:
-        found == [two]
-    }
-
-    def 'a type is more specific than another one if it is a subtype that differs: #same, #subtype'() {
-        TypeMirror first = Mock()
-        TypeMirror second = Mock()
-
-        when:
-        def result = named.isMoreSpecific(first, second)
-
-        then:
-        1 * ctx.isSameType(first, second) >> same
-        asked * ctx.types() >> types
-        asked * types.isSubtype(first, second) >> subtype
-        1 * named._
-        0 * _
-
-        expect:
-        result == expected
-
-        where:
-        same  | subtype | asked | expected
-        true  | false   | 0     | false
-        false | true    | 1     | true
-        false | false   | 1     | false
+        signature == [('') : parameter.type]
     }
 
     def 'a method that comes first hides a method with the same parameter type'() {
@@ -336,17 +310,19 @@ class NamedCaseSpec extends Specification {
     }
 
     def 'a method precedes another one by its position, if their parameter types are equal: #first, #second, #same'() {
-        def parameter = type('A')
+        def own = call(method('conv', type('R').type), receiverAt(first))
+        def other = call(method('conv', type('R').type), receiverAt(second))
+        def signature = [('') : type('A').type]
 
         when:
         def precedes = named.precedes(one, two)
 
         then:
-        1 * named.position(one) >> first
-        1 * named.position(two) >> second
-        asked * named.parameter(one) >> parameter
-        asked * named.parameter(two) >> parameter
-        asked * ctx.isSameType(parameter.type, parameter.type) >> same
+        1 * named.call(one) >> own
+        1 * named.call(two) >> other
+        asked * named.signature(one) >> signature
+        asked * named.signature(two) >> signature
+        asked * specificity.isSame(signature, signature, ctx) >> same
         1 * named._
         0 * _
 
@@ -359,23 +335,6 @@ class NamedCaseSpec extends Specification {
         0     | 1      | false | 1     | false
         1     | 1      | true  | 0     | false
         2     | 1      | true  | 0     | false
-    }
-
-    def 'the position of a method is that of its used type, or 0 for the mapper itself'() {
-        def own = call(method('conv', type('R').type))
-        def used = call(method('conv', type('R').type), new FieldReceiver('texts', 2))
-
-        when:
-        def positions = [named.position(one), named.position(two)]
-
-        then:
-        1 * named.call(one) >> own
-        1 * named.call(two) >> used
-        2 * named._
-        0 * _
-
-        expect:
-        positions == [0, 2]
     }
 
     def 'the call of an offer is the one of its rule'() {
@@ -581,6 +540,10 @@ class NamedCaseSpec extends Specification {
 
     private static Rule rule(final String parameter, final String result) {
         Rule.of(Rule.Kind.CALL, parameter, 1, CODE, Premise.from(type(parameter))).returning(type(result))
+    }
+
+    private static Receiver receiverAt(final int position) {
+        position == 0 ? ThisReceiver.INSTANCE : new FieldReceiver('texts', position)
     }
 
     private Structure.Offer offer(final String parameter, final String result) {

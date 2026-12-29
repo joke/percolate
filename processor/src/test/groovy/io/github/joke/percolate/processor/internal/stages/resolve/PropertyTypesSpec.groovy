@@ -6,14 +6,13 @@ import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Shape
 import io.github.joke.percolate.spi.Subject
+import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls
 import io.github.joke.percolate.spi.CallableMethods
 import java.util.stream.Stream
 import spock.lang.Specification
 import spock.lang.Tag
 
 import static io.github.joke.percolate.processor.test.Graphs.call
-import static io.github.joke.percolate.processor.test.FakeElements.resolved
-import static io.github.joke.percolate.processor.test.FakeElements.param
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.inputs
@@ -29,7 +28,8 @@ class PropertyTypesSpec extends Specification {
     SourcePathCheck sourcePaths = Mock()
     Overloads overloads = Mock()
     CreationCheck creation = Mock()
-    PropertyTypes check = new PropertyTypes(shapes, sourcePaths, overloads, creation)
+    NamedCalls calls = Mock()
+    PropertyTypes check = new PropertyTypes(shapes, sourcePaths, overloads, creation, calls)
 
     Subject method = Mock()
     List<NameError> errors = []
@@ -52,7 +52,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the type of an overloaded property is the chosen one'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -70,7 +70,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the source selects the type, and a source path that does not exist selects nothing: sources #sources'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding(path: ['x', 'y'])
         def target = scope()
@@ -108,7 +108,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'one type that is left is selected, else it is an error: left #left'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -134,7 +134,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'without a source, the declared parts select'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -152,7 +152,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the types that accept the absence are asked first, then all: taken #taken'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def candidates = [type('String'), nullable('Object')]
         def sources = [nullable('String')]
         def member = binding()
@@ -202,7 +202,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'without a source, a target with declared parts is one of the types that have properties'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def built = binding(members: [b: binding()])
         def candidates = [type('String'), type('T'), type('U')]
 
@@ -279,23 +279,18 @@ class PropertyTypesSpec extends Specification {
         []    | []      | false
     }
 
-    def 'with a named method the results of those that take the source count, else of all: #takers'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation])
-        CallableMethods methods = Mock()
-        def first = call(method('conv', type('A').type))
-        def second = call(method('conv', type('B').type))
-        def sources = [type('S')]
+    def 'with a named method the results of the selected methods count, else each one of the name: #selected'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        def target = scope()
+        def found = selected.collect { type(it) }
 
         when:
-        def results = spied.results('conv', sources, ctx)
+        def results = spied.results('conv', type('T'), [type('S'), type('P')], target)
 
         then:
-        1 * ctx.callableMethods() >> methods
-        1 * methods.named('conv') >> Stream.of(first, second)
-        1 * spied.takes(first.method, sources, ctx) >> false
-        1 * spied.takes(second.method, sources, ctx) >> takers
-        calls * ctx.typeUse(first.method.returnType, first.method.method) >> type('A')
-        1 * ctx.typeUse(second.method.returnType, second.method.method) >> type('B')
+        1 * calls.results('conv', type('S'), type('T'), inputs(), ctx) >> found
+        1 * calls.results('conv', type('P'), type('T'), inputs(), ctx) >> found
+        asked * spied.declared('conv', ctx) >> [type('D')]
         1 * spied._
         0 * _
 
@@ -303,25 +298,27 @@ class PropertyTypesSpec extends Specification {
         results == expected.collect { type(it) }
 
         where:
-        takers | calls | expected
-        true   | 0     | ['B']
-        false  | 1     | ['A', 'B']
+        selected | asked | expected
+        ['A']    | 0     | ['A']
+        []       | 1     | ['D']
     }
 
-    def 'a method takes the sources if one of them is assignable to a parameter: #assignable'() {
-        def resolved = resolved(method('conv', type('R').type, param('a', type('A').type)))
+    def 'each result of the methods with a name is listed once'() {
+        CallableMethods methods = Mock()
+        def first = call(method('conv', type('A').type))
+        def second = call(method('conv', type('A').type))
 
         when:
-        def takes = check.takes(resolved, [type('S')], ctx)
+        def results = check.declared('conv', ctx)
 
         then:
-        1 * ctx.isAssignable({ it.toString() == 'S' }, resolved.parameterTypes[0]) >> assignable
+        1 * ctx.callableMethods() >> methods
+        1 * methods.named('conv') >> Stream.of(first, second)
+        1 * ctx.typeUse(first.method.returnType, first.method.method) >> type('A')
+        1 * ctx.typeUse(second.method.returnType, second.method.method) >> type('A')
         0 * _
 
         expect:
-        takes == assignable
-
-        where:
-        assignable << [true, false]
+        results == [type('A')]
     }
 }

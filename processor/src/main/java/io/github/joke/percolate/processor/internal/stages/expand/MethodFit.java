@@ -1,9 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
+import java.util.Map;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -16,6 +18,7 @@ class MethodFit {
 
     private final ResolveCtx ctx;
     private final CallRules callRules;
+    private final Specificity specificity;
 
     @VisibleForTesting
     boolean isGenerated(final Rule rule) {
@@ -47,10 +50,7 @@ class MethodFit {
                 .filter(offer -> isSubtype(source.getType(), parameter(offer)))
                 .collect(toUnmodifiableList());
         final var candidates = subtypes.isEmpty() ? fitting : subtypes;
-        return candidates.stream()
-                .filter(offer ->
-                        candidates.stream().noneMatch(other -> isMoreSpecific(parameter(other), parameter(offer))))
-                .collect(toUnmodifiableList());
+        return specificity.mostSpecific(candidates, offer -> Map.of("", parameter(offer)), ctx);
     }
 
     @VisibleForTesting
@@ -79,11 +79,6 @@ class MethodFit {
     @VisibleForTesting
     TypeMirror parameter(final Structure.Offer offer) {
         return callRules.argument(offer.getRule()).orElseThrow().getType();
-    }
-
-    @VisibleForTesting
-    boolean isMoreSpecific(final TypeMirror parameter, final TypeMirror than) {
-        return !ctx.isSameType(parameter, than) && isSubtype(parameter, than);
     }
 
     @VisibleForTesting

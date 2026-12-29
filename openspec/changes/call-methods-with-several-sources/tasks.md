@@ -16,8 +16,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 3. One selection between methods
 
-- [ ] 3.1 Add `Specificity` and use it in `NamedCase`, `MethodFit` and `Overloads`, and use one method for the position in `uses` in `NamedCase` and `RuleNode` (design D5). Verify that all existing compile tests pass without an edit.
-- [ ] 3.2 Use the selection of `NamedCase` in `PropertyTypes`. Verify with a compile test for the overloaded setter with `map(Pet)` and `map(Duck)`, and with one for an `@Ambient` parameter that accepts the source. Stop and ask if the stage cannot ask the strategies.
+- [x] 3.1 Add `Specificity` and use it in `NamedCase`, `MethodFit` and `Overloads`, and use one method for the position in `uses` in `NamedCase` and `RuleNode` (design D5). Verify that all existing compile tests pass without an edit.
+- [x] 3.2 Use the selection of `NamedCase` in `PropertyTypes`. Verify with a compile test for the overloaded setter with `map(Pet)` and `map(Duck)`, and with one for an `@Ambient` parameter that accepts the source. Stop and ask if the stage cannot ask the strategies.
 
 ## 4. The SPI and the declaration
 
