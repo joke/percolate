@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
+import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
@@ -18,6 +20,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
@@ -28,6 +31,7 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
 class CallRules {
 
     private final ResolveCtx ctx;
+    private final ParameterNames names;
 
     // A method is no candidate for its own complete source. An abstract method with the types of the generated one
     // would call it back without an end. A method of a used type with these types is refused too, because the author
@@ -150,6 +154,11 @@ class CallRules {
     @VisibleForTesting
     Optional<Refusal> missingInput(final GoalKey goal, final Rule rule, final Premise premise) {
         final var input = goal.getInputs().named(premise.getKey());
+        final var unnamed = unnamedKey(rule, premise, input);
+        if (unnamed.isPresent()) {
+            final var advice = ", or write the key in @Ambient(\"…\")";
+            return Optional.of(Refusal.of(subjectOf(rule), unnamed.orElseThrow() + advice + suffix(rule)));
+        }
         if (input.filter(found -> ctx.isAssignable(found.getType(), premise.getType()))
                 .isPresent()) {
             return Optional.empty();
@@ -159,6 +168,16 @@ class CallRules {
         final var text = "the parameter '" + premise.getName() + "' of the method needs the ambient value '"
                 + premise.getKey() + "'" + reason + suffix(rule);
         return Optional.of(Refusal.of(subjectOf(rule), text));
+    }
+
+    // What an error says if the key is the name of a parameter that a class file does not contain, on the side of the
+    // called method or of the one that supplies the value. Such names never connect two methods.
+    @VisibleForTesting
+    Optional<String> unnamedKey(final Rule rule, final Premise premise, final Optional<Input> input) {
+        return rule.getCall()
+                .filter(call -> premise.getKey().equals(premise.getName()))
+                .flatMap(call -> names.unknown(call.getMethod().getMethod()))
+                .or(() -> input.filter(not(Input::isKeyKnown)).flatMap(Input::getUnnamed));
     }
 
     @VisibleForTesting

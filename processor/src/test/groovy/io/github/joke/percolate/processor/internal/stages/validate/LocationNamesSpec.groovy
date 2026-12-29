@@ -68,22 +68,6 @@ class LocationNamesSpec extends Specification {
         names.name(method(null, 'free')) == 'free()'
     }
 
-    def 'an element is in a source if its outermost class is one: #known'() {
-        def outer = type('M', 'a.M')
-        def inner = type('In', 'a.M.In', outer)
-        if (known) {
-            sources.add([outer] as Set)
-        }
-
-        expect:
-        names.isInSource(inner) == known
-        names.isInSource(method(inner, 'map')) == known
-        !names.isInSource(method(null, 'free'))
-
-        where:
-        known << [true, false]
-    }
-
     def 'no subject names no location'() {
         Element mapper = Mock()
 
@@ -95,6 +79,14 @@ class LocationNamesSpec extends Specification {
 
         expect:
         found.empty
+    }
+
+    def 'a location in a source says so'() {
+        def owner = type('M', 'a.M')
+        sources.add([owner] as Set)
+
+        expect:
+        names.locate(Subjects.of(owner, null, null), owner).get().inSource
     }
 
     def 'a subject is located at its element'() {

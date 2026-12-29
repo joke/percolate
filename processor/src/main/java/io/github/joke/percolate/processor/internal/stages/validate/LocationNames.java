@@ -16,7 +16,8 @@ import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Subjects.resolve;
 import static java.util.stream.Collectors.joining;
 
-// Names the location of a subject in words, so that the text of an error is complete without its notes.
+// Names the location of a subject in words, so that the text of an error is complete without its notes. A location
+// that is in no source says so, because a note on it has no file.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class LocationNames {
 
@@ -33,7 +34,7 @@ public class LocationNames {
         final var annotation = Optional.ofNullable(position.getMirror())
                 .map(mirror -> "@" + mirror.getAnnotationType().asElement().getSimpleName() + " on ")
                 .orElse("");
-        return Optional.of(new Location(subject, element, annotation + name(element), isInSource(element)));
+        return Optional.of(new Location(subject, element, annotation + name(element), sourceTypes.declares(element)));
     }
 
     // qualified.Class#member, or the qualified name of a class.
@@ -68,20 +69,6 @@ public class LocationNames {
             current = current.getEnclosingElement();
         }
         return Optional.ofNullable((TypeElement) current);
-    }
-
-    // Whether the outermost class of the element is a source of the compilation. A note on anything else has no file.
-    @VisibleForTesting
-    boolean isInSource(final Element element) {
-        var outermost = element instanceof TypeElement ? Optional.of((TypeElement) element) : owner(element);
-        var enclosing = outermost.flatMap(type -> owner(type.getEnclosingElement()));
-        while (enclosing.isPresent()) {
-            outermost = enclosing;
-            enclosing = owner(enclosing.orElseThrow().getEnclosingElement());
-        }
-        return outermost
-                .filter(type -> sourceTypes.contains(type.getQualifiedName().toString()))
-                .isPresent();
     }
 
     @Value

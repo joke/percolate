@@ -1,6 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.graph.Input
+import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
@@ -33,7 +35,8 @@ class CallRulesSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     @Subject
-    CallRules rules = new CallRules(ctx)
+    ParameterNames names = Mock()
+    CallRules rules = new CallRules(ctx, names)
 
     ExecutableElement generated = method('map', type('B').type, param('a', type('A').type))
     ResolvedMethod caller = resolved(generated)
@@ -68,7 +71,7 @@ class CallRulesSpec extends Specification {
 
     def 'a different method repeats the caller if percolate does not write its own body for it: #kind'() {
         def candidate = call(other, receiver)
-        CallRules spied = Spy(constructorArgs: [ctx])
+        CallRules spied = Spy(constructorArgs: [ctx, names])
 
         when:
         def repeats = spied.repeats(candidate, caller)
@@ -239,4 +242,50 @@ class CallRulesSpec extends Specification {
                 ' would never end')
     }
 
+
+    def 'a key of the called method that is a name of it needs the names: #known'() {
+        def premise = Premise.named('arg0', type('Zone'), 'arg0')
+        def called = rule('m', 1, premise).calling(call(generated))
+
+        when:
+        def text = rules.unnamedKey(called, premise, Optional.empty())
+
+        then:
+        1 * names.unknown(generated) >> known
+        0 * _
+
+        expect:
+        text == known
+
+        where:
+        known << [Optional.empty(), Optional.of('no names')]
+    }
+
+    def 'a written key of the called method does not need its names'() {
+        def premise = Premise.named('p', type('Zone'), 'zone')
+
+        when:
+        def text = rules.unnamedKey(rule('m', 1, premise).calling(call(generated)), premise, Optional.empty())
+
+        then:
+        0 * _
+
+        expect:
+        text.empty
+    }
+
+    def 'a value whose key is unknown is refused, also if it has the key and the type'() {
+        def premise = Premise.named('p', type('Zone'), 'arg1')
+        def value = input('arg1', type('Zone'), true).withUnnamed(Optional.of('no names'))
+        def goal = key(inputs: new MethodInputs([value]))
+
+        when:
+        def refusal = rules.missingInput(goal, rule('m', 1, premise), premise).get()
+
+        then:
+        0 * _
+
+        expect:
+        refusal.reason.apply(null).get() == 'no names, or write the key in @Ambient("…")'
+    }
 }

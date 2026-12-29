@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.internal.graph.CostSettler
 import io.github.joke.percolate.spi.Property
@@ -42,7 +43,7 @@ class SearchCasesSpec extends Specification {
 
     GoalSearch search() {
         def goals = new GoalFactory(ctx, new TypeDepth(Stub(Types)), new BodyGoals(new TypeShapes(ctx)))
-        def callRules = new CallRules(ctx)
+        def callRules = new CallRules(ctx, Mock(ParameterNames))
         def resultCheck = new ResultCheck(ctx)
         def shapes = new TypeShapes(ctx)
         def fit = new MethodFit(ctx, callRules)

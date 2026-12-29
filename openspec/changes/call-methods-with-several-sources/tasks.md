@@ -4,15 +4,15 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. Checks before the work
 
-- [ ] 1.1 Repeat the table of the parameter names in `design.md` with each JDK that the build supports and that is available, and test the incremental Gradle build with an inherited abstract method. Verify by recording both results in `design.md`; stop and ask if a result contradicts design D8.
+- [x] 1.1 Repeat the table of the parameter names in `design.md` with each JDK that the build supports and that is available, and test the incremental Gradle build with an inherited abstract method. Verify by recording both results in `design.md`; stop and ask if a result contradicts design D8.
 
 ## 2. Names of compiled classes
 
-- [ ] 2.1 Add `ParameterNames` (design D8). Verify with unit specs for a source, a complete `argN` list, a partial one and a method without parameters.
-- [ ] 2.2 Use it for constructors in `TargetCheck`, with one error for each constructor. Verify with compile tests for `@Map`, `@MapAll` and a written `target = "arg0"`, against a class compiled without `-g`.
-- [ ] 2.3 Use it for the first segment of a source path. Verify with a compile test for an inherited abstract method that is compiled with `-g`.
-- [ ] 2.4 Use it for `@Ambient` keys on both sides. Verify with a compile test for the wrong connection of `tenant` and `user` from `design.md`, and with one for a written key.
-- [ ] 2.5 Document the names of compiled classes, the configuration for Gradle and Maven and the migration note. Verify against the delta of `user-manual` and with the Antora build.
+- [x] 2.1 Add `ParameterNames` (design D8). Verify with unit specs for a source, a complete `argN` list, a partial one and a method without parameters.
+- [x] 2.2 Use it for constructors in `TargetCheck`, with one error for each constructor. Verify with compile tests for `@Map`, `@MapAll` and a written `target = "arg0"`, against a class compiled without `-g`.
+- [x] 2.3 Use it for the first segment of a source path. Verify with a compile test for an inherited abstract method that is compiled with `-g`.
+- [x] 2.4 Use it for `@Ambient` keys on both sides. Verify with a compile test for the wrong connection of `tenant` and `user` from `design.md`, and with one for a written key.
+- [x] 2.5 Document the names of compiled classes, the configuration for Gradle and Maven and the migration note. Verify against the delta of `user-manual` and with the Antora build.
 
 ## 3. One selection between methods
 

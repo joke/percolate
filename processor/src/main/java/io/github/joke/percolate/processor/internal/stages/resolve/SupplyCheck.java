@@ -28,6 +28,7 @@ public class SupplyCheck {
 
     private final SourceReads reads;
     private final Suggestions suggestions;
+    private final ConstructorNames constructorNames;
 
     // The properties that need a supply and that no declaration names.
     @VisibleForTesting
@@ -52,11 +53,26 @@ public class SupplyCheck {
         final var missing = open(named, built.getProperties()).stream()
                 .filter(property -> !equal.getSettled().contains(property.getName()))
                 .collect(toUnmodifiableList());
+        final var unnamed = unnamed(scope, built, missing);
+        if (unnamed.isPresent()) {
+            scope.report(path, unnamed.orElseThrow());
+            return Set.of();
+        }
         final var idle = faulty ? List.<NameError>of() : equal.getIdle();
         final var left = leftOut(scope.getTargetLevel(), missing);
         refuse(scope, built, path, without(missing, left), equal, idle);
         warn(scope, built, path, left, equal);
         return left.stream().map(Property::getName).collect(toUnmodifiableSet());
+    }
+
+    // Without the names of the constructor, a property without a supply says nothing about the declarations. The one
+    // error then is about the constructor.
+    @VisibleForTesting
+    Optional<String> unnamed(
+            final TargetCheck.Scope scope, final TargetCheck.Built built, final List<Property> missing) {
+        return missing.stream().anyMatch(Property::isMandatory)
+                ? constructorNames.unknown(scope.getCtx(), built.getType(), built.getProperties())
+                : Optional.empty();
     }
 
     // The properties that keep the default of their class without a declaration.

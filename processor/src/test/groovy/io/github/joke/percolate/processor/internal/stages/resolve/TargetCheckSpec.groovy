@@ -28,7 +28,10 @@ class TargetCheckSpec extends Specification {
     HiddenMembers hidden = Mock()
     EqualNames equalNames = Mock()
     SupplyCheck supplies = Mock()
-    TargetCheck check = new TargetCheck(shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies)
+    ConstructorNames constructorNames = Mock()
+    TargetCheck check = new TargetCheck(
+            shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames,
+            new SequenceTexts())
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -324,7 +327,7 @@ class TargetCheckSpec extends Specification {
                         + ' Declare @MapAll on a method that creates one element',
                 'percolate cannot create ' + type('T').text()
                         + ': no way. Add a method of your own that creates it, and remove the @MapAll']
-        check.filledSequence(type('List'), ['a', 'b']).startsWith("the target 'a.b' is a ")
+        new SequenceTexts().filled("the target 'a.b'", type('List')).startsWith("the target 'a.b' is a ")
     }
 
     def 'a target below a sequence belongs to an element'() {
@@ -401,6 +404,7 @@ class TargetCheckSpec extends Specification {
         def result = check.properties(scope(), parts, named, [])
 
         then:
+        1 * constructorNames.unknown(ctx, type('T'), named.properties) >> Optional.empty()
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         1 * supplies.open(['name'] as Set, named.properties) >> []
         1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', named.properties), [], ['name'] as Set, nothing(), true) >> ([] as Set)
@@ -486,7 +490,7 @@ class TargetCheckSpec extends Specification {
     def 'a built target gives the checked tree'() {
         def parts = binding(members: [a: binding(bound: true)])
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
         def target = scope()
 
         when:
@@ -549,7 +553,7 @@ class TargetCheckSpec extends Specification {
         def members = [:]
         def part = binding(bound: true)
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
         def target = scope()
 
         when:
@@ -591,7 +595,7 @@ class TargetCheckSpec extends Specification {
 
     def 'a target with a source and a mapping of equal names names the contradiction that it has: #name'() {
         Subject mapped = Mock()
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
         def target = scope()
         def bound = binding(members: members, ignored: ignored, path: ['a'], bound: true).withFills([new Fill([], ['person'], [], mapped)])
 
@@ -612,5 +616,58 @@ class TargetCheckSpec extends Specification {
         'nothing' | [:]               | []      | 0     | 'the target has a @Map and a @MapAll. Remove one of them'
         'a part'  | [x: binding()]    | []      | 1     | 'parts'
         'ignored' | [:]               | ['x']   | 1     | 'parts'
+    }
+
+    def 'a name that does not exist is one error about a constructor without names'() {
+        def named = target([required('arg0')])
+
+        when:
+        def result = check.properties(scope(), binding(ignored: ['first']), named, [])
+
+        then:
+        1 * constructorNames.unknown(ctx, type('T'), named.properties) >> Optional.of('no names')
+        0 * _
+
+        expect:
+        result.ignored == ['first'] as Set
+        errors*.message == ['no names']
+    }
+
+    def 'each declared and each ignored name has to be a property: #declared and #ignored'() {
+        def parts = binding(members: declared.collectEntries { [(it): binding()] }, ignored: ignored)
+
+        expect:
+        check.exists(parts, [optional('a'), optional('b')]) == expected
+
+        where:
+        declared | ignored | expected
+        []       | []      | true
+        ['a']    | ['b']   | true
+        ['x']    | []      | false
+        ['a']    | ['x']   | false
+    }
+
+    def 'the constructor is only asked for its names if a name is no property: #ignored'() {
+        def built = target([required('a')])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
+        def target = scope()
+        def parts = binding(ignored: [ignored])
+
+        when:
+        def result = spied.misnamed(target, parts, built)
+
+        then:
+        1 * spied.exists(parts, built.properties) >> exists
+        asked * constructorNames.unknown(ctx, type('T'), built.properties) >> Optional.of('no names')
+        1 * spied._
+        0 * _
+
+        expect:
+        result.present == (asked == 1)
+
+        where:
+        ignored | exists | asked
+        'a'     | true   | 0
+        'x'     | false  | 1
     }
 }

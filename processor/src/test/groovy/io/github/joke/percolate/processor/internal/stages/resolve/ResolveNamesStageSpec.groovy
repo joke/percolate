@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.stages.expand.BindingTree
 import io.github.joke.percolate.processor.internal.stages.expand.ResolveCtxFactory
 import io.github.joke.percolate.processor.model.Bind
@@ -36,9 +37,10 @@ class ResolveNamesStageSpec extends Specification {
     TargetCheck targets = Mock()
     NamedMethodCheck namedMethods = Mock()
     SourceCheck sourceCheck = Mock()
+    ParameterNames parameterNames = Mock()
     ResolveCtx resolveCtx = Mock()
     MapperContext context = Mock()
-    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck)
+    ResolveNamesStage stage = new ResolveNamesStage(factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck, parameterNames)
 
     def parameter = param('person', type('Person').type)
     def mapping = method('map', type('T').type, parameter)
@@ -61,7 +63,7 @@ class ResolveNamesStageSpec extends Specification {
         def good = directives()
         def bad = directives()
         def tree = new MethodTree(resolved(mapping), binding(), inputs())
-        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck])
+        ResolveNamesStage spied = Spy(constructorArgs: [factory, bindingTree, sourcePaths, targets, new StrategyGuard([]), namedMethods, sourceCheck, parameterNames])
 
         when:
         spied.run(context)
@@ -103,6 +105,7 @@ class ResolveNamesStageSpec extends Specification {
         def result = stage.resolve(context, declared, resolveCtx)
 
         then:
+        1 * parameterNames.unknown(mapping) >> Optional.empty()
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * sourcePaths.check(declared.binds[0], published, resolveCtx) >> Optional.empty()
         1 * bindingTree.of(declared) >> tree
@@ -129,6 +132,7 @@ class ResolveNamesStageSpec extends Specification {
         def result = stage.resolve(context, directives(), resolveCtx)
 
         then:
+        1 * parameterNames.unknown(mapping) >> Optional.empty()
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * bindingTree.of(directives()) >> binding()
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
@@ -154,6 +158,7 @@ class ResolveNamesStageSpec extends Specification {
         def result = stage.resolve(context, declared, resolveCtx)
 
         then:
+        1 * parameterNames.unknown(mapping) >> Optional.empty()
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * sourcePaths.check(declared.binds[0], published, resolveCtx) >> Optional.of(error)
         1 * bindingTree.of(declared) >> binding()
@@ -184,6 +189,7 @@ class ResolveNamesStageSpec extends Specification {
         def result = stage.resolve(context, declared, resolveCtx)
 
         then:
+        1 * parameterNames.unknown(mapping) >> Optional.empty()
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
         1 * bindingTree.of(declared) >> binding()
@@ -210,6 +216,7 @@ class ResolveNamesStageSpec extends Specification {
         stage.resolve(context, declared, resolveCtx)
 
         then:
+        1 * parameterNames.unknown(mapping) >> Optional.empty()
         1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
         1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
         1 * bindingTree.of(declared) >> binding()
@@ -257,5 +264,28 @@ class ResolveNamesStageSpec extends Specification {
         visibility           || ambient
         Visibility.INHERITED | true
         Visibility.LOCAL     | false
+    }
+
+    def 'unknown names of the method are one error, after the others'() {
+        def first = new NameError(Stub(Subject), 'no names')
+        def second = new NameError(Stub(Subject), '@Ignore: no names')
+        def other = new NameError(Stub(Subject), 'wrong')
+
+        expect:
+        stage.once([first, other, second], Optional.of('no names')) == [other, first]
+        stage.once([first, other, second], Optional.empty()) == [first, other, second]
+    }
+
+    def 'each input says that the names of its method are unknown'() {
+        when:
+        def published = stage.inputsOf(directives(), resolveCtx)
+
+        then:
+        1 * parameterNames.unknown(mapping) >> Optional.of('no names')
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        0 * _
+
+        expect:
+        published.unnamed() == Optional.of('no names')
     }
 }

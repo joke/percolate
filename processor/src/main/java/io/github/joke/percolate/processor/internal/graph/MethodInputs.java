@@ -36,6 +36,11 @@ public class MethodInputs {
         return all.stream().filter(input -> input.sourceName().equals(name)).findFirst();
     }
 
+    // What an error says about the method of the inputs, if its parameter names are unknown.
+    public Optional<String> unnamed() {
+        return all.stream().flatMap(input -> input.getUnnamed().stream()).findFirst();
+    }
+
     public MethodInputs retyped(final Input changed, final TypeUse type) {
         return new MethodInputs(all.stream()
                 .map(input -> input.equals(changed) ? input.withType(type) : input)

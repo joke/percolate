@@ -18,11 +18,13 @@ The behaviour of names in class files was measured with javac 25:
 | constructor, method with a body | `arg0` | known | known |
 | abstract method | `arg0` | `arg0` | known |
 
+The table was repeated with javac 17.0.20, 21.0.13 and 25.0.2, with the same result for each. These are the JDKs that are available on the machine; the processor runs on Java 17 or later.
+
 Gradle and Maven set `-g` by default. So `-parameters` is necessary only for abstract methods of compiled classes, and for classes without debug information. Percolate needs the names, not the argument.
 
 A probe with two `@Ambient` parameters of the type `String` showed a wrong result today. A compiled mapper method `(in, tenant, user)` and a compiled method `(id, user, tenant)` were connected through `arg1` and `arg2`. The code compiled, and `user` got the value of `tenant`.
 
-The processor is `isolating` for Gradle. An incremental build thus reads unchanged classes of the same project from class files. This was not tested in a Gradle build.
+The processor is `isolating` for Gradle. An incremental build thus reads unchanged classes of the same project from class files. A probe with Gradle 9.6.1 and an isolating processor confirmed this, without `-parameters`: the full build gave `first, second` for an inherited abstract method, and the incremental build after a change of the mapper only gave `arg0, arg1`.
 
 ## Goals / Non-Goals
 
@@ -179,7 +181,6 @@ Percolate cannot see the arguments of javac, and an unknown name often has no ef
 - [A renamed parameter breaks a mapper] → It is a compile error with a proposal, and never a different value.
 - [Two compiled classes that depend on equal `argN` keys no longer compile] → The result was correct only by position. Compile them with `-parameters`, or write the key in `@Ambient("…")`.
 - [A `switch` over `Premise.Kind` in a third-party strategy misses `INPUT`] → Strategies create premises and normally do not read them. The migration page names it.
-- [The names of class files were measured only with javac 25] → Task 1.1 repeats the table with the other JDKs of the build.
 - [A complete object counts as completely read] → This is the existing rule for a method that gets an object.
 
 - [The shared selection changes a result] → The first step only moves code, and the existing specs must pass without an edit. The correction of `PropertyTypes` only accepts mappers that were refused.
@@ -187,3 +188,13 @@ Percolate cannot see the arguments of javac, and an unknown name often has no ef
 ## Migration Plan
 
 No step is necessary for sources. The migration page describes the `@Ambient` case. The change is part of 2.0.0, so there is no switch.
+
+## Decisions during the work
+
+Names of compiled classes (tasks 2.1 to 2.5):
+
+- `SourceTypes.declares(element)` answers if the outermost class is a source. `LocationNames` uses it too, so the rule exists once.
+- `Input` has the error text of its method if the parameter names are unknown. `isKeyKnown` is false only if the key equals the parameter name, because the processor does not see if the author wrote the key.
+- The one error for a constructor comes from two places: `TargetCheck` for a declared name that is no property, and `SupplyCheck` for a mandatory property without a supply. A method without a declaration is not built from parts, so its error does not change.
+- The errors are for each mapper method. Two methods that build the same class give two errors.
+- `SequenceTexts` is new. It has the texts about sequences of `TargetCheck`, which exceeded the class limit of PMD.

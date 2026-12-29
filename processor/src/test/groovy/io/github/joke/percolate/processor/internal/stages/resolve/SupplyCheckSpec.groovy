@@ -19,7 +19,8 @@ class SupplyCheckSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     SourceReads reads = Mock()
-    SupplyCheck check = new SupplyCheck(reads, new Suggestions())
+    ConstructorNames constructorNames = Mock()
+    SupplyCheck check = new SupplyCheck(reads, new Suggestions(), constructorNames)
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -82,6 +83,7 @@ class SupplyCheckSpec extends Specification {
         check.report(scope(), built, [], [] as Set, result(idle: [idle]), faulty)
 
         then:
+        1 * constructorNames.unknown(ctx, built.type, built.properties) >> Optional.empty()
         0 * _
 
         expect:
@@ -115,7 +117,7 @@ class SupplyCheckSpec extends Specification {
 
     def 'the error for missing properties ends with the proposals and the names that cannot be read'() {
         def built = target([required('a')])
-        SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions()])
+        SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions(), constructorNames])
         def target = scope()
         def sources = [source('person')]
         def equal = result(sources: sources, unreadable: ['Hidden'])
@@ -126,6 +128,7 @@ class SupplyCheckSpec extends Specification {
         then:
         1 * spied.leftOut(UnmappedLevel.ERROR, built.properties) >> { callRealMethod() }
         1 * spied.without(built.properties, []) >> { callRealMethod() }
+        1 * spied.unnamed(target, built, built.properties) >> Optional.empty()
         1 * spied.refuse(target, built, ['in'], built.properties, equal, []) >> { callRealMethod() }
         1 * spied.text(target, built, ['in'], built.properties, equal, []) >> { callRealMethod() }
         1 * spied.warn(target, built, ['in'], [], equal) >> { callRealMethod() }
@@ -166,6 +169,7 @@ class SupplyCheckSpec extends Specification {
         def left = check.report(scope(level), built, [], [] as Set, result(), false)
 
         then:
+        1 * constructorNames.unknown(ctx, built.type, built.properties) >> Optional.empty()
         0 * _
 
         expect:
@@ -238,7 +242,7 @@ class SupplyCheckSpec extends Specification {
     def 'each missing property has its proposals, and without a mapping there are none'() {
         def properties = [required('name'), required('zip')]
         def sources = [source('home')]
-        SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions()])
+        SupplyCheck spied = Spy(constructorArgs: [reads, new Suggestions(), constructorNames])
         def target = scope()
 
         when:
@@ -256,5 +260,20 @@ class SupplyCheckSpec extends Specification {
 
         expect:
         texts == [['a', 'b', 'd'], []]
+    }
+
+    def 'a mandatory property without a supply is one error about a constructor without names'() {
+        def built = new TargetCheck.Built(type('T'), 'T', [Property.required('arg0', type('String'))])
+
+        when:
+        def left = check.report(scope(), built, [], [] as Set, result(), false)
+
+        then:
+        1 * constructorNames.unknown(ctx, built.type, built.properties) >> Optional.of('no names')
+        0 * _
+
+        expect:
+        left == [] as Set
+        errors*.message == ['no names']
     }
 }

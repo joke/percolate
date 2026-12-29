@@ -44,7 +44,7 @@ public class SourcePathCheck {
         }
         return inputs.published(path.get(0))
                 .map(input -> walk(path, List.of(input.getType()), 1, ctx))
-                .orElseGet(() -> Optional.of(unknownRoot(path, inputs, ctx)));
+                .orElseGet(() -> Optional.of(inputs.unnamed().orElseGet(() -> unknownRoot(path, inputs, ctx))));
     }
 
     // Follows the segments from index on, with each type that the path so far can have.

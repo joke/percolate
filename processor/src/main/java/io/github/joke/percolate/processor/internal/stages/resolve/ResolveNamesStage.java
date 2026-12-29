@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.Stage;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.lang.model.element.VariableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -35,6 +37,7 @@ import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static java.util.stream.Stream.concat;
 
 // Resolves all names of each method before the search: each source path, each target path and each ignored property. A
 // wrong name never reaches the search, all of them are reported in one compilation, and a method with such an error is
@@ -49,6 +52,7 @@ public final class ResolveNamesStage implements Stage {
     private final StrategyGuard strategyGuard;
     private final NamedMethodCheck namedMethods;
     private final SourceCheck sourceCheck;
+    private final ParameterNames parameterNames;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -99,10 +103,22 @@ public final class ResolveNamesStage implements Stage {
         // checked.
         sourceCheck.check(scope, directives, binding, isFaulty(scope, errors));
         errors.addAll(targetErrors);
-        errors.forEach(found -> ctx.report(element, error(found.getSubject(), named(method, found))));
+        once(errors, inputs.unnamed())
+                .forEach(found -> ctx.report(element, error(found.getSubject(), named(method, found))));
         return ctx.isBroken(element)
                 ? Optional.empty()
                 : Optional.of(new MethodTree(method, binding, inputs, warnings(method, scope.getWarnings())));
+    }
+
+    // Unknown parameter names of the method are one error, not one for each declaration that needs a name.
+    @VisibleForTesting
+    List<NameError> once(final List<NameError> errors, final Optional<String> unnamed) {
+        final Predicate<NameError> isUnnamed =
+                error -> unnamed.filter(error.getMessage()::contains).isPresent();
+        return concat(
+                        errors.stream().filter(isUnnamed.negate()),
+                        errors.stream().filter(isUnnamed).limit(1))
+                .collect(toUnmodifiableList());
     }
 
     // Whether a declaration of the method is wrong or rejected, or a property of its target is unset.
@@ -148,8 +164,10 @@ public final class ResolveNamesStage implements Stage {
     @VisibleForTesting
     MethodInputs inputsOf(final MethodDirectives directives, final ResolveCtx resolveCtx) {
         final var parameters = directives.getMethod().getMethod().getParameters();
+        final var unnamed = parameterNames.unknown(directives.getMethod().getMethod());
         return new MethodInputs(range(0, parameters.size())
-                .mapToObj(index -> inputOf(directives, parameters.get(index), index, resolveCtx))
+                .mapToObj(index -> inputOf(directives, parameters.get(index), index, resolveCtx)
+                        .withUnnamed(unnamed))
                 .collect(toUnmodifiableList()));
     }
 
@@ -169,6 +187,7 @@ public final class ResolveNamesStage implements Stage {
                 resolveCtx.typeUse(directives.getMethod().getParameterTypes().get(index), parameter),
                 published
                         .filter(override -> override.getVisibility() == Visibility.INHERITED)
-                        .isPresent());
+                        .isPresent(),
+                Optional.empty());
     }
 }

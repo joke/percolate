@@ -44,7 +44,7 @@ class Graphs {
     }
 
     static Input input(final String parameter, final TypeUse type, final boolean ambient = false) {
-        new Input(parameter, parameter, type, ambient)
+        new Input(parameter, parameter, type, ambient, Optional.empty())
     }
 
     static MethodInputs inputs(final Input... inputs) {
