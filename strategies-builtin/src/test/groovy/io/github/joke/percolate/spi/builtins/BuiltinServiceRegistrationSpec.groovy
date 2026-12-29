@@ -56,13 +56,8 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'ServiceLoader discovers one reader for each annotation'() {
         expect:
-        // The test classpath has readers of its own, for the page about extensions and for the sink.
-        extensions(DirectiveReader)
-                .map { it.class }
-                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
-                .filter { !it.name.contains('.failing.') }
-                .map { it.simpleName }
-                .collect(Collectors.toSet()) ==
+        // The test classpath has readers of its own, for the page about extensions, for the sink and for the roles.
+        builtIn(DirectiveReader) ==
                 ['MapDirectiveReader', 'MapAllDirectiveReader', 'MapEnumDirectiveReader', 'MapSubtypeDirectiveReader',
                  'IgnoreDirectiveReader', 'UnmappedDirectiveReader',
                  'AmbientDirectiveReader', 'ReverseDirectiveReader'] as Set
