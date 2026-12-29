@@ -8,7 +8,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** {@link MonoContainer}: the presence type Mono. */
@@ -17,7 +16,6 @@ class MonoContainerSpec extends Specification {
 
     static final String MONO = 'reactor.core.publisher.Mono'
 
-    ResolveCtx ctx = Mock()
     TypeMirror type = Mock()
 
     @Subject
@@ -29,34 +27,9 @@ class MonoContainerSpec extends Specification {
         mono.contentNullness() == Nullability.NON_NULL
     }
 
-    def 'it matches a Mono only: #matches'() {
-        when:
-        def result = mono.matches(type, ctx)
-
-        then:
-        1 * ctx.isType(type, MONO) >> matches
-        0 * _
-
+    def 'it is the container of Mono'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is the type of the classpath, if there is one'() {
-        when:
-        def result = mono.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed(MONO) >> found
-        0 * _
-
-        expect:
-        result == Optional.ofNullable(found)
-
-        where:
-        found << [Mock(TypeElement), null]
+        mono.typeName() == 'reactor.core.publisher.Mono'
     }
 
     def 'it wraps a value and a value that can be null'() {

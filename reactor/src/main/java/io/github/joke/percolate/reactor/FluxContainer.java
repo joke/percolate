@@ -10,8 +10,6 @@ import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
 // The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks. It reads a
@@ -34,13 +32,8 @@ public final class FluxContainer implements Sequence, NonNullContent {
     }
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.isType(type, FLUX);
-    }
-
-    @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed(FLUX));
+    public String typeName() {
+        return FLUX;
     }
 
     @Override

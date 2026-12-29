@@ -48,7 +48,7 @@ public class ContainerCopies {
     public static Optional<UnaryOperator<CodeBlock>> copyCode(
             final TypeMirror type, final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         return ctx.containers().stream()
-                .filter(container -> container instanceof Sequence && container.matches(type, ctx))
+                .filter(container -> container instanceof Sequence && ctx.isContainer(type, container))
                 .findFirst()
                 .<UnaryOperator<CodeBlock>>flatMap(sequence -> ((Sequence) sequence)
                         .copy(CodeBlock.of(""), target, ctx)

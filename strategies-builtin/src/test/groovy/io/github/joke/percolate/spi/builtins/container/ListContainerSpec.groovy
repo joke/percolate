@@ -25,34 +25,9 @@ class ListContainerSpec extends Specification {
     @Subject
     ListContainer list = new ListContainer()
 
-    def 'it matches a List only: #matches'() {
-        when:
-        def result = list.matches(type, ctx)
-
-        then:
-        1 * ctx.isList(type) >> matches
-        0 * _
-
+    def 'it is the container of java.util.List'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is that of java.util.List, if there is one'() {
-        when:
-        def result = list.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.List') >> found
-        0 * _
-
-        expect:
-        result == Optional.ofNullable(found)
-
-        where:
-        found << [Mock(TypeElement), null]
+        list.typeName() == 'java.util.List'
     }
 
     def 'it opens a stream of its elements'() {

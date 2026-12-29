@@ -7,14 +7,12 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** {@link OptionalContainer}: the presence type Optional. */
 @Tag('unit')
 class OptionalContainerSpec extends Specification {
 
-    ResolveCtx ctx = Mock()
     TypeMirror type = Mock()
 
     @Subject
@@ -26,34 +24,9 @@ class OptionalContainerSpec extends Specification {
         optional.contentNullness() == Nullability.NULLABLE
     }
 
-    def 'it matches an Optional only: #matches'() {
-        when:
-        def result = optional.matches(type, ctx)
-
-        then:
-        1 * ctx.isOptional(type) >> matches
-        0 * _
-
+    def 'it is the container of java.util.Optional'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is that of java.util.Optional, if there is one'() {
-        when:
-        def result = optional.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.Optional') >> found
-        0 * _
-
-        expect:
-        result == Optional.ofNullable(found)
-
-        where:
-        found << [Mock(TypeElement), null]
+        optional.typeName() == 'java.util.Optional'
     }
 
     def 'its code wraps, reads and maps the value'() {

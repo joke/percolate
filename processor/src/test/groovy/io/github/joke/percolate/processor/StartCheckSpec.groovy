@@ -79,6 +79,7 @@ class StartCheckSpec extends Specification {
         then:
         1 * check.role(extension) >> Optional.of('no role')
         1 * check.kinds(extension) >> Optional.of('two kinds')
+        1 * check.typeName(extension, problems) >> { }
         1 * check.options(extension, problems) >> [scale]
         1 * check.checked(extension, problems)
         0 * _
@@ -104,6 +105,51 @@ class StartCheckSpec extends Specification {
         check.kinds(both).get().endsWith(' is a Sequence and a Presence. A container has one kind')
         check.kinds(Stub(Sequence)) == Optional.empty()
         check.kinds(Stub(Presence)) == Optional.empty()
+    }
+
+    def 'the type name of a container is read behind the guard'() {
+        Sequence sequence = Mock()
+
+        when:
+        check.typeName(sequence, [])
+
+        then:
+        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed -> Optional.of(work.get()) }
+        1 * sequence.typeName() >> 'a.Bag'
+        1 * check.typeName(sequence, [])
+        0 * _
+    }
+
+    def 'a failure of the type name names the container'() {
+        Sequence sequence = Mock()
+        def failure = new IllegalStateException('broken')
+        def problems = []
+
+        when:
+        check.typeName(sequence, problems)
+
+        then:
+        1 * guard.attempt(_ as Supplier, _ as Consumer) >> { Supplier work, Consumer failed ->
+            failed.accept(failure)
+            Optional.empty()
+        }
+        1 * guard.failure({ it.contains('Sequence') }, failure) >> 'broken'
+        1 * check.typeName(sequence, problems)
+        0 * _
+
+        expect:
+        problems == ['broken']
+    }
+
+    def 'an extension that is no container has no type name'() {
+        Extension extension = Mock()
+
+        when:
+        check.typeName(extension, [])
+
+        then:
+        1 * check.typeName(extension, [])
+        0 * _
     }
 
     def 'the options of an extension are read behind the guard'() {

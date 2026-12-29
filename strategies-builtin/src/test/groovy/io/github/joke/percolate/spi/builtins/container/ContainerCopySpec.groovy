@@ -67,7 +67,7 @@ class ContainerCopySpec extends Specification {
 
         then:
         1 * ctx.containers() >> [sequence]
-        1 * sequence.matches(type, ctx) >> true
+        1 * ctx.isContainer(type, sequence) >> true
         1 * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.of(CodeBlock.of('any'))
         0 * _
 
@@ -91,7 +91,7 @@ class ContainerCopySpec extends Specification {
 
         then:
         1 * ctx.containers() >> [sequence]
-        1 * sequence.matches(type, ctx) >> matches
+        1 * ctx.isContainer(type, sequence) >> matches
         (matches ? 1 : 0) * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.empty()
         1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)

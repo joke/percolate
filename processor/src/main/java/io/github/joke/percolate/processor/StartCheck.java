@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor;
 
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.spi.CompilerOption;
+import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
@@ -79,6 +80,7 @@ class StartCheck {
     Stream<CompilerOption> checked(final Extension extension, final List<String> problems) {
         role(extension).ifPresent(problems::add);
         kinds(extension).ifPresent(problems::add);
+        typeName(extension, problems);
         return options(extension, problems).stream();
     }
 
@@ -96,6 +98,16 @@ class StartCheck {
                 ? Optional.of("the extension " + extension.getClass().getName()
                         + " is a Sequence and a Presence. A container has one kind")
                 : Optional.empty();
+    }
+
+    // The engine asks a container for its type name during the search, so a failure is reported before.
+    @VisibleForTesting
+    void typeName(final Extension extension, final List<String> problems) {
+        if (extension instanceof Container) {
+            guard.attempt(
+                    ((Container) extension)::typeName,
+                    thrown -> problems.add(guard.failure(extension.getClass().getName(), thrown)));
+        }
     }
 
     @VisibleForTesting

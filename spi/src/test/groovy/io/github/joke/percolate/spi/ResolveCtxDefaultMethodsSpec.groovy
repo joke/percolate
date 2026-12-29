@@ -583,23 +583,71 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         result.empty
     }
 
-    def 'containerOf gives the view of the first container that matches the type itself'() {
+    def 'containerOf gives the view of the first container that is the type itself'() {
         Container other = Mock()
         Container matching = Mock()
-        ctx.containers.addAll([other, matching])
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+        spy.containers.addAll([other, matching])
         def use = TypeUse.nonNull(a, TypeUse.nonNull(b))
 
         when:
-        def result = ctx.containerOf(use)
+        def result = spy.containerOf(use)
 
         then:
-        1 * other.matches(a, ctx) >> false
-        1 * matching.matches(a, ctx) >> true
+        1 * spy.containers() >> [other, matching]
+        1 * spy.isContainer(a, other) >> false
+        1 * spy.isContainer(a, matching) >> true
+        1 * spy._
         0 * _
 
         expect:
         result.get().container.is(matching)
         result.get().type == use
+    }
+
+    def 'a type is a container by its type name: #name'() {
+        Container container = Mock()
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+
+        when:
+        def result = spy.isContainer(a, container)
+
+        then:
+        1 * container.typeName() >> name
+        arrayAsked * spy.isArray(a) >> true
+        typeAsked * spy.isType(a, name) >> true
+        1 * spy._
+        0 * _
+
+        expect:
+        result
+
+        where:
+        name             | arrayAsked | typeAsked
+        Container.ARRAY  | 1          | 0
+        'java.util.List' | 0          | 1
+    }
+
+    def 'the declaration of a container is that of its type name, and arrays have none'() {
+        Container arrays = Mock()
+        Container list = Mock()
+        TypeElement declaration = Mock()
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+
+        when:
+        def none = spy.declarationOf(arrays)
+        def found = spy.declarationOf(list)
+
+        then:
+        1 * arrays.typeName() >> Container.ARRAY
+        1 * list.typeName() >> 'java.util.List'
+        1 * spy.typeElementNamed('java.util.List') >> declaration
+        2 * spy.declarationOf(_ as Container)
+        0 * _
+
+        expect:
+        none.empty
+        found == Optional.of(declaration)
     }
 
     def 'viewOf gives the view of the supertype that a container matches'() {
@@ -616,7 +664,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         then:
         1 * spy.containerOf(use) >> Optional.empty()
-        1 * container.erasure(spy) >> Optional.of(erasure)
+        1 * spy.declarationOf(container) >> Optional.of(erasure)
         1 * spy.asSuper(use, erasure) >> Optional.of(supertype)
         1 * spy.containers() >> [container]
         1 * spy._
@@ -637,7 +685,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         then:
         1 * spy.containerOf(use) >> Optional.empty()
-        1 * container.erasure(spy) >> Optional.of(erasure)
+        1 * spy.declarationOf(container) >> Optional.of(erasure)
         1 * spy.asSuper(use, erasure) >> Optional.of(TypeUse.nonNull(b))
         1 * spy.containers() >> [container]
         1 * spy._

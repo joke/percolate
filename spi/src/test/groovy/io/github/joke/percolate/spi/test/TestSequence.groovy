@@ -5,20 +5,12 @@ import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 
-import javax.lang.model.element.TypeElement
-import javax.lang.model.type.TypeMirror
-
 /** A sequence that states only what it must, so that each default of {@link Sequence} stays in effect. */
 class TestSequence implements Sequence {
 
     @Override
-    boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        false
-    }
-
-    @Override
-    Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        Optional.empty()
+    String typeName() {
+        'x.TestSequence'
     }
 
     @Override

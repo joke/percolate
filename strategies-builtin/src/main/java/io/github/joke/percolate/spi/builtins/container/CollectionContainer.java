@@ -6,7 +6,6 @@ import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Collections;
 import java.util.Optional;
-import javax.lang.model.element.TypeElement;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -31,8 +30,8 @@ abstract class CollectionContainer implements Sequence {
     protected abstract Class<?> copyType();
 
     @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed(collectionType().getCanonicalName()));
+    public String typeName() {
+        return collectionType().getCanonicalName();
     }
 
     @Override

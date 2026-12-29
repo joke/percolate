@@ -7,20 +7,13 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 
 /** Test-only: a sequence that is also a presence type. No service file of the tests names it. */
 public final class BothKindsContainer implements Sequence, Presence {
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        return false;
-    }
-
-    @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.empty();
+    public String typeName() {
+        return "examples.failing.BothKinds";
     }
 
     @Override
