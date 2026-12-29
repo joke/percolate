@@ -73,7 +73,7 @@ public final class DiscoverAbstractMethodsStage implements Stage {
     // satisfies both, and the declarations must say the same to percolate.
     @VisibleForTesting
     ResolvedMethod declarationOf(final MapperContext ctx, final List<ResolvedMethod> declarations) {
-        if (!signatures.haveEqualDirectives(declarations)) {
+        if (!signatures.haveEqualDirectives(ctx, declarations)) {
             return conflicting(ctx, declarations, "with different mapping declarations");
         }
         return signatures

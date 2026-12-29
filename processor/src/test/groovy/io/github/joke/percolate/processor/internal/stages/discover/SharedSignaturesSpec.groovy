@@ -10,7 +10,7 @@ import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullnessRelation
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.ResolvedMethod
@@ -42,8 +42,15 @@ class SharedSignaturesSpec extends Specification {
     NullabilityResolver nullness = Mock()
     NullnessRelation relation = Mock()
     Elements elements = Mock()
-    DirectiveReader reader = Mock()
-    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation, elements, [reader]])
+    GuardedReaders readers = Mock()
+    MapperContext ctx = Mock()
+    SharedSignatures signatures = Spy(constructorArgs: [types, nullness, relation, elements, readers])
+
+    static DirectiveSinkImpl declaring(final Closure declarations) {
+        def sink = new DirectiveSinkImpl()
+        declarations(sink)
+        sink
+    }
 
     TypeMirror result = Mock()
     TypeMirror parameter = Mock()
@@ -267,11 +274,11 @@ class SharedSignaturesSpec extends Specification {
         def second = method('b')
 
         when:
-        def actual = signatures.haveEqualDirectives([first, second])
+        def actual = signatures.haveEqualDirectives(ctx, [first, second])
 
         then:
-        1 * signatures.directives(first) >> 'x'
-        1 * signatures.directives(second) >> other
+        1 * signatures.directives(ctx, first) >> 'x'
+        1 * signatures.directives(ctx, second) >> other
         1 * signatures._
         0 * _
 
@@ -289,10 +296,10 @@ class SharedSignaturesSpec extends Specification {
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.directives(method)
+        def actual = signatures.directives(ctx, method)
 
         then:
-        1 * reader.read(element) { it instanceof DirectiveSinkImpl }
+        1 * readers.read(ctx, method) >> new DirectiveSinkImpl()
         1 * element.parameters >> []
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures._
@@ -310,10 +317,10 @@ class SharedSignaturesSpec extends Specification {
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.directives(method)
+        def actual = signatures.directives(ctx, method)
 
         then:
-        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+        1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.ignoreTarget(['u'], subject)
             sink.ignoreSource(['v'], subject)
             sink.unmapped(UnmappedSide.TARGET, UnmappedLevel.WARN)
@@ -380,10 +387,10 @@ class SharedSignaturesSpec extends Specification {
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.directives(method)
+        def actual = signatures.directives(ctx, method)
 
         then:
-        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+        1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.bindAll(['t'], ['s'], ['o'], Subjects.none())
         }
         1 * element.parameters >> []
@@ -401,10 +408,10 @@ class SharedSignaturesSpec extends Specification {
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.directives(method)
+        def actual = signatures.directives(ctx, method)
 
         then:
-        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+        1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'Z'], Subjects.none()))
             sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'A'], Subjects.none()))
         }
@@ -432,10 +439,10 @@ class SharedSignaturesSpec extends Specification {
         def method = new ResolvedMethod(element, result, [], [])
 
         when:
-        def actual = signatures.directives(method)
+        def actual = signatures.directives(ctx, method)
 
         then:
-        1 * reader.read(element) { it instanceof DirectiveSinkImpl } >> { ExecutableElement read, DirectiveSink sink ->
+        1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.reverse(Optional.of('to'), Subjects.none())
         }
         1 * element.parameters >> []

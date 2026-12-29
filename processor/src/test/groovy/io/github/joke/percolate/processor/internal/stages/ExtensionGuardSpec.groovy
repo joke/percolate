@@ -117,4 +117,22 @@ class ExtensionGuardSpec extends Specification {
         expect:
         error.is(failure)
     }
+
+    def 'a failure for the type of the mapper is an error of the mapper'() {
+        MapperContext ctx = Mock()
+        def failure = thrownIn(extension.getClass().name)
+
+        when:
+        def result = guard.guard(ctx) { throw failure }
+
+        then:
+        1 * ctx.report {
+            it.permanent &&
+                    it.message == "the extension ${extension.getClass().name} failed: java.lang.IllegalStateException: broken"
+        }
+        0 * _
+
+        expect:
+        result == Optional.empty()
+    }
 }

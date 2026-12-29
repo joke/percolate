@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Signatures;
-import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subjects;
 import jakarta.inject.Inject;
@@ -21,20 +20,18 @@ public final class RefuseIgnoredDeclarationsStage implements Stage {
 
     private final CallableMethodIndexer indexer;
     private final CallableMethodFilter filter;
-    private final List<DirectiveReader> readers;
+    private final GuardedReaders readers;
 
     @Override
     public void run(final MapperContext ctx) {
         filter.implemented(indexer.index(ctx.getMapperType(), List.of())).stream()
-                .filter(this::declaresMapping)
+                .filter(method -> declaresMapping(ctx, method))
                 .forEach(method -> refuse(ctx, method));
     }
 
     @VisibleForTesting
-    boolean declaresMapping(final ResolvedMethod method) {
-        final var sink = new DirectiveSinkImpl();
-        readers.forEach(reader -> reader.read(method.getMethod(), sink));
-        return sink.declaresMapping();
+    boolean declaresMapping(final MapperContext ctx, final ResolvedMethod method) {
+        return readers.read(ctx, method).declaresMapping();
     }
 
     // An error of the one method, so that the errors of the other methods are still reported.

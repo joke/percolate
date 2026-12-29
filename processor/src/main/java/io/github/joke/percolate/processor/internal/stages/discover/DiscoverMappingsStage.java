@@ -4,10 +4,8 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.UnmappedLevels;
-import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -24,7 +22,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class DiscoverMappingsStage implements Stage {
 
-    private final List<DirectiveReader> readers;
+    private final GuardedReaders readers;
 
     // The levels that the compiler options select, for a method and a mapper without a declaration.
     private final UnmappedLevels options;
@@ -49,16 +47,14 @@ public final class DiscoverMappingsStage implements Stage {
     // The levels of the mapper type over the ones of the options. Only the type with @Mapper is read, one time.
     @VisibleForTesting
     UnmappedLevels readMapper(final MapperContext ctx) {
-        final var sink = new DirectiveSinkImpl();
-        readers.forEach(reader -> reader.readMapper(ctx.getMapperType(), sink));
+        final var sink = readers.readMapper(ctx);
         sink.getRejections().forEach(ctx::report);
         return options.with(sink.getLevels());
     }
 
     @VisibleForTesting
     ReadMethod readMethod(final ResolvedMethod method, final UnmappedLevels mapperLevels, final MapperContext ctx) {
-        final var sink = new DirectiveSinkImpl();
-        readers.forEach(reader -> reader.read(method.getMethod(), sink));
+        final var sink = readers.read(ctx, method);
         sink.getRejections().forEach(rejection -> ctx.report(method.getMethod(), rejection));
         final var directives = new MethodDirectives(
                 method,

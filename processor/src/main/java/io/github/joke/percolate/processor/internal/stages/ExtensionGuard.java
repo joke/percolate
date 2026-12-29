@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -28,32 +29,50 @@ public class ExtensionGuard {
 
     private final List<Extension> extensions;
 
-    // What work gives, or empty if an extension threw. The task runs on this thread and keeps exactly what the work
-    // threw.
-    @SneakyThrows(InterruptedException.class) // the task has run, so get does not wait
+    // What work for method gives, or empty if an extension threw.
     public <T> Optional<T> guard(final MapperContext ctx, final ResolvedMethod method, final Supplier<T> work) {
+        return attempt(work, thrown -> report(ctx, method, thrown));
+    }
+
+    // The same for work for the mapper type itself.
+    public <T> Optional<T> guard(final MapperContext ctx, final Supplier<T> work) {
+        return attempt(work, thrown -> report(ctx, thrown));
+    }
+
+    // The task runs on this thread and keeps exactly what the work threw.
+    @VisibleForTesting
+    @SneakyThrows(InterruptedException.class) // the task has run, so get does not wait
+    <T> Optional<T> attempt(final Supplier<T> work, final Consumer<Throwable> failed) {
         final var task = new FutureTask<T>(work::get);
         task.run();
         try {
             return Optional.of(task.get());
         } catch (final ExecutionException e) {
-            report(ctx, method, requireNonNull(e.getCause()));
+            failed.accept(requireNonNull(e.getCause()));
             return Optional.empty();
         }
     }
 
-    // A virtual machine that cannot go on, and what no extension threw, go on. A recursion without an end is a defect
-    // of
-    // the code that recurses, so it is reported.
     @VisibleForTesting
     void report(final MapperContext ctx, final ResolvedMethod method, final Throwable thrown) {
-        final var extension = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
+        final var failure = failure(thrown);
         ctx.report(
                 method.getMethod(),
-                error(
-                                Subjects.of(method.getMethod(), null, null),
-                                Signatures.of(method) + ": the extension " + extension + " failed: " + thrown)
+                error(Subjects.of(method.getMethod(), null, null), Signatures.of(method) + ": " + failure)
                         .asPermanent());
+    }
+
+    @VisibleForTesting
+    void report(final MapperContext ctx, final Throwable thrown) {
+        ctx.report(error(Subjects.none(), failure(thrown)).asPermanent());
+    }
+
+    // Names the extension that threw. A virtual machine that cannot go on, and what no extension threw, go on. A
+    // recursion without an end is a defect of the code that recurses, so it is reported.
+    @VisibleForTesting
+    String failure(final Throwable thrown) {
+        final var extension = blamed(thrown).filter(name -> isDefect(thrown)).orElseThrow(() -> rethrow(thrown));
+        return "the extension " + extension + " failed: " + thrown;
     }
 
     @VisibleForTesting

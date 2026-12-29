@@ -1,8 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.MapperContext
-import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -23,10 +21,9 @@ class RefuseIgnoredDeclarationsStageSpec extends Specification {
 
     CallableMethodIndexer indexer = Mock()
     CallableMethodFilter filter = Mock()
-    DirectiveReader readerA = Mock()
-    DirectiveReader readerB = Mock()
+    GuardedReaders readers = Mock()
     RefuseIgnoredDeclarationsStage stage =
-            Spy(constructorArgs: [indexer, filter, [readerA, readerB]])
+            Spy(constructorArgs: [indexer, filter, readers])
 
     ExecutableElement element = Mock()
     ResolvedMethod method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
@@ -43,24 +40,25 @@ class RefuseIgnoredDeclarationsStageSpec extends Specification {
         then:
         1 * indexer.index(mapperType, []) >> [descriptor]
         1 * filter.implemented([descriptor]) >> [silent, method]
-        1 * stage.declaresMapping(silent) >> false
-        1 * stage.declaresMapping(method) >> true
+        1 * stage.declaresMapping(ctx, silent) >> false
+        1 * stage.declaresMapping(ctx, method) >> true
         1 * stage.refuse(ctx, method) >> { }
         1 * stage._
         0 * _
     }
 
-    def 'declaresMapping asks each reader'() {
+    def 'declaresMapping takes what the readers declare: #declares'() {
+        def ctx = new MapperContext(Mock(TypeElement))
+        def sink = new DirectiveSinkImpl()
+        if (declares) {
+            sink.ignoreTarget(['a'], Subjects.none())
+        }
+
         when:
-        def actual = stage.declaresMapping(method)
+        def actual = stage.declaresMapping(ctx, method)
 
         then:
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
-            if (declares) {
-                sink.ignoreTarget(['a'], Subjects.none())
-            }
-        }
+        1 * readers.read(ctx, method) >> sink
         1 * stage._
         0 * _
 

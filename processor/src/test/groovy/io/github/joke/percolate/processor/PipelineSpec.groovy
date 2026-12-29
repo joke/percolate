@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.processor.internal.stages.MapperStopped
 import io.github.joke.percolate.processor.internal.stages.Stage
 import spock.lang.Specification
 import spock.lang.Subject
@@ -81,5 +82,21 @@ class PipelineSpec extends Specification {
         1 * diagnosticEmitter.flush(element, [])
         thrown(IllegalStateException)
         0 * _
+    }
+
+    def 'a stage that stops the mapper ends the stages, and the context keeps its error'() {
+        when:
+        def ctx = pipeline.process(element)
+
+        then:
+        1 * first.run{ MapperContext c -> c.mapperType.is(element) } >> { MapperContext context ->
+            context.report(io.github.joke.percolate.processor.Diagnostic.error(
+                    io.github.joke.percolate.spi.Subjects.none(), 'stopped'))
+            throw new MapperStopped()
+        }
+        0 * _
+
+        expect:
+        ctx.diagnostics*.message == ['stopped']
     }
 }

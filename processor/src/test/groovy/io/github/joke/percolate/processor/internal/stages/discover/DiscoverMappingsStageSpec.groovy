@@ -8,9 +8,6 @@ import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MapperShape
 import io.github.joke.percolate.processor.model.ReverseDeclaration
 import io.github.joke.percolate.processor.model.UnmappedLevels
-import io.github.joke.percolate.spi.LevelSink
-import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
@@ -25,32 +22,36 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
 
 /**
- * {@link DiscoverMappingsStage} glue, unit-tested mock-only: the stage runs every registered
- * {@link DirectiveReader} against a fresh {@link DirectiveSinkImpl} per method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}) and installs the resulting {@code MethodDirectives} on the
- * context. The collaborators are mocked; a reader's own
+ * {@link DiscoverMappingsStage} glue, unit-tested mock-only: the stage takes what the readers declare for each method
+ * and installs the resulting {@code MethodDirectives} on the context. The collaborators are mocked; a reader's own
  * {@code javax.lang.model} reading is covered by the compile-based feature-e2e layer — no javac substrate here.
  */
 @Tag('unit')
 class DiscoverMappingsStageSpec extends Specification {
 
-    DirectiveReader readerA = Mock()
-    DirectiveReader readerB = Mock()
+    GuardedReaders readers = Mock()
     ReverseMapping reverses = Mock()
-    DiscoverMappingsStage stage = new DiscoverMappingsStage([readerA, readerB], UnmappedLevels.DEFAULTS, reverses)
+    DiscoverMappingsStage stage = new DiscoverMappingsStage(readers, UnmappedLevels.DEFAULTS, reverses)
 
-    def 'readMethod runs every reader against the same sink'() {
+    static DirectiveSinkImpl declaring(final Closure declarations) {
+        def sink = new DirectiveSinkImpl()
+        declarations(sink)
+        sink
+    }
+
+    def 'readMethod takes what the readers declare'() {
         ExecutableElement element = Mock()
         def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
-        TypeElement mapperType = Mock()
-        def ctx = new MapperContext(mapperType)
+        def ctx = new MapperContext(Mock(TypeElement))
 
         when:
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bindAll([], ['p'], [], Subjects.none()) }
+        1 * readers.read(ctx, method) >> declaring {
+            it.bind(['first'], [], Subjects.none())
+            it.bindAll([], ['p'], [], Subjects.none())
+        }
         0 * _
 
         expect:
@@ -61,18 +62,14 @@ class DiscoverMappingsStageSpec extends Specification {
     }
 
     def 'readMethod keeps the reverse declarations apart from the directives'() {
-        ExecutableElement element = Mock()
-        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         def ctx = new MapperContext(Mock(TypeElement))
 
         when:
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
-            sink.reverse(Optional.of('to'), Subjects.none())
-        }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
+        1 * readers.read(ctx, method) >> declaring { it.reverse(Optional.of('to'), Subjects.none()) }
         0 * _
 
         expect:
@@ -80,19 +77,16 @@ class DiscoverMappingsStageSpec extends Specification {
     }
 
     def 'readMethod reports what a reader rejects, verbatim and permanent'() {
-        ExecutableElement element = Mock()
-        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
-        TypeElement mapperType = Mock()
-        def ctx = new MapperContext(mapperType)
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        def ctx = new MapperContext(Mock(TypeElement))
 
         when:
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink ->
-            sink.reject(Subjects.none(), 'malformed on the reader\'s own terms')
+        1 * readers.read(ctx, method) >> declaring {
+            it.reject(Subjects.none(), 'malformed on the reader\'s own terms')
         }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
         0 * _
 
         expect:
@@ -106,8 +100,7 @@ class DiscoverMappingsStageSpec extends Specification {
 
     def 'run installs the directives of each abstract method'() {
         TypeElement mapperType = Mock()
-        ExecutableElement element = Mock()
-        def method = new ResolvedMethod(element, Mock(TypeMirror), [], [])
+        def method = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
         def ctx = new MapperContext(mapperType)
         ctx.shape = new MapperShape(mapperType, [method])
 
@@ -115,10 +108,8 @@ class DiscoverMappingsStageSpec extends Specification {
         stage.run(ctx)
 
         then:
-        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
-        1 * readerB.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { m, DirectiveSink sink -> sink.bind(['first'], [], Subjects.none()) }
-        1 * readerB.read(element) { it instanceof DirectiveSinkImpl }
+        1 * readers.readMapper(ctx) >> new DirectiveSinkImpl()
+        1 * readers.read(ctx, method) >> declaring { it.bind(['first'], [], Subjects.none()) }
         1 * reverses.apply({ it.directives.method.is(method) }, { it*.directives*.method == [method] }, ctx) >> {
             ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives
         }
@@ -135,18 +126,14 @@ class DiscoverMappingsStageSpec extends Specification {
         TypeElement mapperType = Mock()
         def ctx = new MapperContext(mapperType)
         ctx.shape = new MapperShape(mapperType, [method])
-        def stage = new DiscoverMappingsStage([readerA], new UnmappedLevels(*option), reverses)
+        def stage = new DiscoverMappingsStage(readers, new UnmappedLevels(*option), reverses)
 
         when:
         stage.run(ctx)
 
         then:
-        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl } >> { type, LevelSink sink ->
-            atMapper.each { sink.unmapped(it.key, it.value) }
-        }
-        1 * readerA.read(element) { it instanceof DirectiveSinkImpl } >> { read, DirectiveSink sink ->
-            atMethod.each { sink.unmapped(it.key, it.value) }
-        }
+        1 * readers.readMapper(ctx) >> declaring { sink -> atMapper.each { sink.unmapped(it.key, it.value) } }
+        1 * readers.read(ctx, method) >> declaring { sink -> atMethod.each { sink.unmapped(it.key, it.value) } }
         1 * reverses.apply({ it.reverses == [] }, { it.size() == 1 }, ctx) >> {
             ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives
         }
@@ -172,10 +159,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def levels = stage.readMapper(ctx)
 
         then:
-        1 * readerA.readMapper(mapperType) { it instanceof DirectiveSinkImpl } >> { type, LevelSink sink ->
-            sink.reject(Subjects.none(), 'no level')
-        }
-        1 * readerB.readMapper(mapperType) { it instanceof DirectiveSinkImpl }
+        1 * readers.readMapper(ctx) >> declaring { it.reject(Subjects.none(), 'no level') }
         0 * _
 
         expect:

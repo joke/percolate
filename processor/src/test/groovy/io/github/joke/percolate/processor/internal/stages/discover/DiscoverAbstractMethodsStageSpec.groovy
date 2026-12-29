@@ -45,7 +45,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
-        1 * signatures.haveEqualDirectives([kept]) >> true
+        1 * signatures.haveEqualDirectives(ctx, [kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -72,7 +72,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * reader.readMethods(mapperType) >> [descriptor]
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
-        1 * signatures.haveEqualDirectives([kept]) >> true
+        1 * signatures.haveEqualDirectives(ctx, [kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -94,7 +94,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         def chosen = stage.declarationOf(ctx, [declared, again])
 
         then:
-        1 * signatures.haveEqualDirectives([declared, again]) >> true
+        1 * signatures.haveEqualDirectives(ctx, [declared, again]) >> true
         1 * signatures.satisfyingAll([declared, again]) >> Optional.empty()
         1 * method.toString() >> 'map()'
         1 * ctx.report { Diagnostic diagnostic ->
@@ -119,7 +119,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         def chosen = stage.declarationOf(ctx, [declared, again])
 
         then:
-        1 * signatures.haveEqualDirectives([declared, again]) >> false
+        1 * signatures.haveEqualDirectives(ctx, [declared, again]) >> false
         1 * method.toString() >> 'map()'
         1 * ctx.report { Diagnostic diagnostic ->
             verifyAll(diagnostic) {
