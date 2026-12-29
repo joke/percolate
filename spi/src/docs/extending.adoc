@@ -5,41 +5,314 @@ The consumer pages describe what percolate does out of the box. This page is for
 percolate something new. It is a map of the extension model, not a full contract reference — the
 authoritative, versioned contract is the `spi` module.
 
-== Everything is a strategy
+== Select a role
 
-Percolate's engine is deliberately small and knows nothing about specific containers or conversions. Each
-mapping decision is made by a **strategy** discovered through the JDK `ServiceLoader`. The built-ins you
-have been using — the `List`/`Set`/`Optional` handling, the constructor assembly, the method-call bridge
-behind xref:conversion-methods.adoc[conversion methods] — are themselves just registered strategies, the
-first customers of the same SPI you would use.
+Percolate's engine is small and knows nothing about specific containers or conversions. Each decision about a type or a
+value is made by an **extension** that percolate finds with the JDK `ServiceLoader`. The built-ins, such as the handling
+of `List` and `Optional`, the constructor call, or the call behind xref:conversion-methods.adoc[conversion methods], are
+extensions of the same SPI that you use.
 
-That means an extension is not a special case: you ship a strategy on the annotation-processor classpath and
-percolate treats it exactly like a built-in.
+Each role answers one question. Select the role that fits your question:
 
-== The shape of a strategy
+[cols="2,1"]
+|===
+| Question | Role
 
-A strategy implements an SPI interface and registers itself with Google `@AutoService` so the `ServiceLoader`
-finds it. Each of these interfaces extends `Extension`, and the registration is for `Extension`:
-`@AutoService(Extension.class)`. For values, this interface is `ExpansionStrategy`. It has four questions, and a strategy overrides only
-the ones that it can answer:
+| How does a plain value become a different one? | <<_a_conversion,`Conversion`>>
+| How is this type built? | <<_a_form_of_construction,`Construction`>>
+| What does this segment of a path give? | <<_an_accessor,`Accessor`>>
+| What is this container? | <<_containers,`Sequence` or `Presence`>>
+| What is the text of this type? | <<_the_text_of_a_type,`TextForm`>>
+| What does this annotation declare? | <<_an_annotation,`DirectiveReader`>>
+| Which rule of any kind reaches this goal? (advanced) | <<_a_rule_of_any_kind,`RuleStrategy`>>
+|===
+
+== One registration
+
+Each role extends `Extension`, and `Extension` is the only service. Register a class one time, with Google
+`@AutoService`:
+
+[source,java]
+----
+@AutoService(Extension.class)
+public final class MyExtension implements Conversion {
+}
+----
+
+Percolate finds the roles of a class from the interfaces that it implements. A class can have more than one role, and one
+registration is enough for all of them. Percolate creates one instance of the class for a compilation. A class with no
+role is an error, and so is a class that is a `Sequence` and a `Presence`.
+
+An extension lives longer than a processing round of the compiler. Thus it must not keep a type from one question to the
+next. Ask `ResolveCtx` again for each question.
+
+Two principles apply to each role:
+
+* **An extension is myopic.** It decides from the question and the resolve context only. It never sees the graph of the
+  engine, and it does not know where in the method a question stands. An architecture test fails the build if an
+  extension depends on the engine.
+* **Offer, then let the engine decide.** Give each way that can work. You do not decide whether your way wins. Two ways
+  of the same cost are a compile error, also if they come from two extensions. A weight is never negative.
+
+[#_a_conversion]
+== A conversion
+
+A `Conversion` says how one plain value becomes another one. `conversions(goal, ctx)` gives a `ConversionStep` for each
+way, and nothing if the goal is not one of its pairs of types. `goal.target()` is the type that is needed, and
+`goal.source()` is the type of the source, if the value has one. This conversion gives the seconds of a `Duration` for a
+`long`:
+
+[source,java]
+----
+include::example$extending/DurationSeconds.java[tag=conversion,indent=0]
+----
+
+With it and <<_an_accessor,the accessor below>> on the processor path, this mapper
+
+[source,java]
+----
+include::example$extending/TimingMapper.java[tag=mapper]
+----
+
+gives
+
+[source,java]
+----
+include::example$extending/TimingMapperImpl.java[indent=0]
+----
+
+A factory of `ConversionStep` says which input the step has:
 
 [cols="1,2"]
 |===
-| Question | Meaning
+| Factory | The input of the step
 
-| `rules(Goal goal, ResolveCtx ctx)`
-| How does the source of the goal become its target? The answer is a `Rule` for each way, a `Refusal`, or a `Decline`.
-
-| `shapes(TypeUse target, ResolveCtx ctx)`
-| How is a `target` built from its parts? The answer is a `Shape` for a form of construction, see
-  <<_a_form_of_construction>>.
-
-| `properties(TypeUse parent, ResolveCtx ctx)`
-| Which segments can `reads` answer for a `parent`? An error about an unknown name uses the answer.
-
-| `reads(TypeUse parent, String segment, ResolveCtx ctx)`
-| How is the member `segment` of a `parent` read? The answer is a `Read` for each accessor.
+| `from(type, label, code)` | a value of `type`, which percolate makes from the source
+| `ofSource(source, label, code)` | the source of the goal as it is. With a `BodyCodegen`, the code is a complete method
+  body. A lambda for `code` needs the type of its parameter
+| `constant(label, code)` | none, for a value that the author wrote
 |===
+
+The label is the name of the step in an error. These methods change a step:
+
+[cols="1,2"]
+|===
+| Method | The step
+
+| `weighing(weight)` | has this weight, see `Weights`. The default is `Weights.STEP`
+| `asPartial(partial)` | can throw for a valid value. A total route wins over a partial one
+| `consuming(options)` | uses these options of the author
+| `requesting(members)` | needs these members in the generated class
+| `warning(place -> "...")` | has a warning, which percolate reports if the step is used
+|===
+
+A conversion can also give a <<_refusing_with_a_reason,`Refusal`>> or a <<_declining_a_route,`Decline`>>.
+
+== A form of construction
+
+A `Construction` is one form of construction. `constructions(target, ctx)` gives a `Shape`, which says how a class is
+built. It has an order, the properties of the class, and a function that gives the `Rule`
+for the properties that the author supplies. percolate takes the shape with the lowest order of all forms, so the
+class decides and not the declarations. Two shapes with the same lowest order are an error.
+
+The built-in forms use `Shape.BUILDER` (100), `Shape.RECORD` (200), `Shape.CONSTRUCTOR` (300) and `Shape.SETTERS`
+(400). This form builds each class that has a static method `of` with the static factory:
+
+[source,java]
+----
+include::example$extending/StaticFactory.java[tag=strategy,indent=0]
+----
+
+A `Property` is required or optional. An author can name only an optional property in `@Ignore`, and only an optional
+property can stay unset at a lower xref:unmapped-properties.adoc[level]. A third kind,
+`Property.extra`, is a value that your form accepts but that is no property of the class: an author can supply it, and
+percolate does not ask for it. If a type has your
+form but cannot be built, return `Shape.refused(order, reason)`, and the error gives your reason.
+
+`unavailable(target, ctx)` says why a type does not have the form, such as `it has no static method of`. Percolate asks
+only if no form applies to the type, and the error then contains the text of each form. A form without an answer is not
+part of the text.
+
+== An accessor
+
+An `Accessor` reads one segment of a source path. `accessors(parent, segment, ctx)` gives a `Read` for each way to read
+the segment from a `parent`, and nothing if it has none. `segments(parent, ctx)` names the segments that it answers, for
+the error about an unknown name. A `Read` has a label, a weight, the code and the type of the value.
+
+An accessor describes only the read of a present object. Percolate reads from a parent that can be absent only if the
+object is present, so write no code for an absent one. This accessor reads the segment `x` with a method `fetchX()`:
+
+[source,java]
+----
+include::example$extending/FetchAccessor.java[tag=accessor,indent=0]
+----
+
+== Containers
+
+A new container type is one class that implements one of the two kinds of `Container`. `typeName()` gives the
+qualified name of the type:
+
+[cols="1,3"]
+|===
+| Interface | The type and what it says
+
+| `Sequence`
+| Any number of elements in an order. It names the `intermediate()` type on which the elements are mapped, and says
+  how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements. `close`, `wrap`
+  and `copy` get the complete type of the target. The `modifiability()` of that type says if the result must be unmodifiable, as an
+  annotation at the target asks for it (see xref:collections.adoc#_modifiability[Modifiable and unmodifiable results]).
+  A sequence that does not read it creates the same value for each target.
+
+| `Presence`
+| One value or none. It says how to `wrap` a value, to make an empty one from `null` with `ofNullable`, and to `map`
+  its value.
+|===
+
+The built-in strategies do the rest: the elements of two sequences, one value in a container, and an absent value.
+The content of a presence type is never `null`, and that of a sequence is not if `acceptsNullElements` is `false`.
+
+`Presence.withDefault` gives a presence with `value` as its content if it is absent. The default implementation reads the
+content and wraps it again. Override it if your type can do this without a read of the value, as `Mono` does with
+`defaultIfEmpty`.
+
+A sequence normally gives its elements with its own `open`. A target can instead `read` the source itself into its
+intermediate type. `Flux` does this for a collection and an array, so that it can read them again for a second
+subscriber:
+
+[source,java]
+----
+include::example$reactor/FluxContainer.java[tag=content]
+----
+
+== The text of a type
+
+A `TextForm` says how the values of one type are written as a text. It has these answers:
+
+[cols="1,3"]
+|===
+| Method | Answer
+
+| `matches(type, ctx)` | is the form for this type?
+| `literal(text, type, ctx)` | the code of the value that an author wrote as `constant` or `defaultValue`, or empty if the
+text is no value of the type
+| `toText(value, type, ctx)` | the code of the text of a value. It must not throw. By default, the type has no conversion
+to a `String`
+| `fromText(text, type, ctx)` | the code of the value of a text. It can throw. By default, the type has no conversion from
+a `String`
+|===
+
+Whether `toText` and `fromText` give an answer must not depend on the code that they get, because percolate asks them
+one time without a value. Two forms for one type are a compile error, also if one of them is built in. A method of the
+mapper solves it.
+
+[source,java]
+----
+include::example$extending/MoneyText.java[tag=form,indent=0]
+----
+
+With this form on the processor path, a `Money` converts to and from a `String`, and `constant` accepts a `Money`:
+
+[source,java]
+----
+include::example$extending/PriceMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$extending/PriceMapperImpl.java[indent=0]
+----
+
+== An annotation
+
+A `DirectiveReader` translates the annotations that it owns into calls on `DirectiveSink`. It is the way to support a
+third-party annotation, without a change of percolate:
+
+* `bind`: a target is produced, optionally from a source path
+* `bindAll`: each open property of a target gets the property of a source with the same name. A second path, empty for
+  none, names an object below that source, which supplies what the source does not have
+* `input`: a configuration value of the author, with a key that the engine never interprets
+* `using`: the author names the conversion method of a target
+* `ignoreTarget`: a property keeps the default of its class
+* `ignoreSource`: a property of a source that nothing needs to read
+* `branch`: a subtype of the source has a mapping of its own
+* `scopeInput`: a parameter of the mapper method becomes a named scope input
+* `reverse`: the method takes the declarations of the method of the opposite direction
+* `reject`: what the author wrote is wrong
+
+Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Reverse` and `@Ambient` readers are in
+`strategies-builtin` and use this surface only.
+
+A reader publishes an `input` under a key of its choice, and a conversion or a rule strategy reads that key with
+`goal.option(key)`. A reader can also state the xref:unmapped-properties.adoc[levels] for unmapped properties:
+`DirectiveSink` extends `LevelSink`, and percolate calls `readMapper` with a `LevelSink` for the type of the mapper.
+
+Percolate also calls `readMethod` for each method of the mapper that has a body. What the reader declares there would
+have no effect, so it is a compile error, except a `scopeInput`. Your reader needs no check of its own for this.
+
+=== The reverse of a declaration
+
+Percolate xref:reverse-mapping.adoc[derives a reverse method] from what the readers declare about the first method, so
+your declarations are reversed too: a `bind` is exchanged, a `bindAll` fills the other direction, and an ignored target
+is an ignored source. A reader does not see the other methods of the mapper.
+
+An `input` can only be derived if you state what it becomes, with `DirectiveInput.withReversal`:
+
+[cols="1,2"]
+|===
+| Statement | The reverse method gets
+
+| `Reversal.replacedBy(input)` | this input, which can be the same one
+| `Reversal.dropped()` | no input
+| `Reversal.refused(slot, reason)` | a compile error with your reason
+| none | a compile error that asks for an own declaration
+|===
+
+Set a slot with `DirectiveInput.withSlot` if a target can have more than one input with your key, such as one input for
+each enum constant. An own input of the reverse method replaces a derived one with the same target, key and slot.
+
+=== An own annotation
+
+Percolate does not know the annotation `@Literal`. The reader `LiteralDirectiveReader` and the conversion `LiteralValue`
+are the complete extension for it. They are two classes here. One class can also have both roles:
+
+[source,java]
+----
+include::example$extending/Literal.java[tag=annotation,indent=0]
+----
+
+The reader's whole job is translating the annotation it owns into `DirectiveSink` calls — here, a `bind` with
+no source path (the target is *supplied*, not moved) plus one `input` under a key of its own choosing:
+
+[source,java]
+----
+include::example$extending/LiteralDirectiveReader.java[tag=reader,indent=0]
+----
+
+The conversion does not know `@Literal`. It reads only the key `"literal"` that the reader publishes, as the built-in
+`ConstantValue` reads `"constant"`:
+
+[source,java]
+----
+include::example$extending/LiteralValue.java[tag=strategy,indent=0]
+----
+
+A mapper method using `@Literal` compiles and generates like any built-in-backed mapper:
+
+[source,java]
+----
+include::example$extending/LiteralMapper.java[tag=mapper]
+----
+
+[source,java]
+----
+include::example$extending/LiteralMapperImpl.java[indent=0]
+----
+
+== A rule of any kind
+
+This is the advanced role. A `RuleStrategy` gives rules of any kind, such as a rule with a lambda, with several inputs or
+with branches. Use it only if no role above fits. `rules(goal, ctx)` answers how the source of the goal becomes its
+target, with a `Rule` for each way, a `Refusal` or a `Decline`. Equal questions must get equal answers.
 
 A `Goal` has a `target()`, a `source()` if the value has one, the `options()` of the author's annotations, and the
 declared `branches()` for subtypes of the source. It
@@ -122,247 +395,14 @@ rules of the same case. A strategy states the kind and does not know the order.
 | `CONVERT` | converts one plain value into another one
 |===
 
-Rather than a fictional skeleton, here is a real strategy: `reactor`'s step from a `Mono<T>` to a
-`Mono<Optional<T>>`, which also emits for an empty source:
+`reactor`'s step from a `Mono<T>` to a `Mono<Optional<T>>`, which also emits for an empty source, is such a strategy:
 
 [source,java]
 ----
 include::example$reactor/SingleOptional.java[]
 ----
 
-Two principles keep extensions composable:
-
-* **Strategies are myopic.** A strategy makes a local decision from the goal and the resolve context
-  only. It never sees the engine's graph, and it does not know where in the method a goal stands. Needing that is
-  a sign the decision belongs in the engine. This is not just a guideline: the engine lives in an internal package
-  the SPI never exposes, and an architecture test fails the build if a strategy implementation depends on it.
-* **Offer, then let the engine decide.** A strategy returns each rule that could work. The kinds select the case,
-  and the weight selects the cheapest complete plan in it. You do not decide whether your rule "wins". Two rules of
-  the same cost are a compile error, also if they come from two strategies. A weight is never negative.
-
-== A form of construction
-
-A `Shape` says how a class is built. It has an order, the properties of the class, and a function that gives the `Rule`
-for the properties that the author supplies. percolate takes the shape with the lowest order of all strategies, so the
-class decides and not the declarations. Two shapes with the same lowest order are an error.
-
-The built-in forms use `Shape.BUILDER` (100), `Shape.RECORD` (200), `Shape.CONSTRUCTOR` (300) and `Shape.SETTERS`
-(400). This strategy builds each class that has a static method `of` with the static factory:
-
-[source,java]
-----
-include::example$extending/StaticFactory.java[tag=strategy,indent=0]
-----
-
-A `Property` is required or optional. An author can name only an optional property in `@Ignore`, and only an optional
-property can stay unset at a lower xref:unmapped-properties.adoc[level]. A third kind,
-`Property.extra`, is a value that your form accepts but that is no property of the class: an author can supply it, and
-percolate does not ask for it. If a type has your
-form but cannot be built, return `Shape.refused(order, reason)`, and the error gives your reason.
-
-== Containers
-
-A new container type needs no strategy. It is one class that implements one of the two kinds of `Container`, and is
-registered with `@AutoService(Extension.class)`:
-
-[cols="1,3"]
-|===
-| Interface | The type and what it says
-
-| `Sequence`
-| Any number of elements in an order. It names the `intermediate()` type on which the elements are mapped, and says
-  how to `open` it, `close` it, `wrap` one value, `copy` it, and if it accepts `null` elements. `close`, `wrap`
-  and `copy` get the complete type of the target. The `modifiability()` of that type says if the result must be unmodifiable, as an
-  annotation at the target asks for it (see xref:collections.adoc#_modifiability[Modifiable and unmodifiable results]).
-  A sequence that does not read it creates the same value for each target.
-
-| `Presence`
-| One value or none. It says how to `wrap` a value, to make an empty one from `null` with `ofNullable`, and to `map`
-  its value.
-|===
-
-The built-in strategies do the rest: the elements of two sequences, one value in a container, and an absent value.
-
-== The text of a type
-
-A `TextForm` says how the values of one type are written as a text. Register it with
-`@AutoService(Extension.class)`. It has these answers:
-
-[cols="1,3"]
-|===
-| Method | Answer
-
-| `matches(type, ctx)` | is the form for this type?
-| `literal(text, type, ctx)` | the code of the value that an author wrote as `constant` or `defaultValue`, or empty if the
-text is no value of the type
-| `toText(value, type, ctx)` | the code of the text of a value. It must not throw. By default, the type has no conversion
-to a `String`
-| `fromText(text, type, ctx)` | the code of the value of a text. It can throw. By default, the type has no conversion from
-a `String`
-|===
-
-Whether `toText` and `fromText` give an answer must not depend on the code that they get, because percolate asks them
-one time without a value. Two forms for one type are a compile error, also if one of them is built in. A method of the
-mapper solves it.
-
-[source,java]
-----
-include::example$extending/MoneyText.java[tag=form,indent=0]
-----
-
-With this form on the processor path, a `Money` converts to and from a `String`, and `constant` accepts a `Money`:
-
-[source,java]
-----
-include::example$extending/PriceMapper.java[tag=mapper]
-----
-
-[source,java]
-----
-include::example$extending/PriceMapperImpl.java[indent=0]
-----
-
-== Two SPI roles: ExpansionStrategy and DirectiveReader
-
-Producing a value and reading an annotation are two different jobs, so they are two different SPI roles:
-
-[cols="1,3"]
-|===
-| Role | Job
-
-| `ExpansionStrategy`
-| Answers a goal with rules, or says why it cannot. Never reads an annotation — it only sees the neutral
-  `DirectiveInput` values that a `DirectiveReader` published.
-
-| `DirectiveReader`
-| Translates the annotations it owns — built-in or third-party — into calls on `DirectiveSink`:
-  `bind` (a target is produced, optionally from a source path), `bindAll` (each open property of a target gets the
-  property of a source with the same name; a second path, empty for none, names an object below that source, which
-  supplies what the source does not have), `input` (an author-declared configuration
-  value, keyed by a name the engine never interprets), `using` (the author names the conversion method of a target),
-  `ignoreTarget` (a property keeps the default of its class),
-  `ignoreSource` (a property of a source that nothing needs to read),
-  `branch` (a subtype of the source has a mapping of its own),
-  `scopeInput` (a mapper-method parameter becomes a
-  named scope input), `reverse` (the method takes the declarations of the method of the opposite direction) and `reject` (what the author wrote is
-  malformed on your annotation's own terms). Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`,
-  `@Reverse` and `@Ambient` readers ship in
-  `strategies-builtin` and use exactly this surface — nothing built-in is special-cased.
-|===
-
-Reach for `ExpansionStrategy` to teach percolate how to *produce* a value (a new conversion, a new container,
-a new accessor). Reach for `DirectiveReader` to teach percolate a *new annotation* — your own mapping
-vocabulary, read for a mapper method and turned into the same `bind`/`input`/`scopeInput`/`reject`
-facts the built-in readers produce. The two compose: a reader publishes an `input` under a key of your
-choosing, and a strategy of yours reads that key back with `goal.option(key)` — see below.
-
-A reader can also state the xref:unmapped-properties.adoc[levels] for unmapped properties: `DirectiveSink` extends
-`LevelSink`, and percolate calls `readMapper` with a `LevelSink` for the type of the mapper.
-
-Percolate also calls a reader for each method of the mapper that has a body. What the reader declares there would have no
-effect, so it is a compile error, except a `scopeInput`. Your reader needs no check of its own for this.
-
-=== The reverse of a declaration
-
-percolate xref:reverse-mapping.adoc[derives a reverse method] from what the readers declare about the first method, so
-your declarations are reversed too: a `bind` is exchanged, a `bindAll` fills the other direction, and an ignored target
-is an ignored source. A reader does not see the other methods of the mapper.
-
-An `input` can only be derived if you state what it becomes, with `DirectiveInput.withReversal`:
-
-[cols="1,2"]
-|===
-| Statement | The reverse method gets
-
-| `Reversal.replacedBy(input)` | this input, which can be the same one
-| `Reversal.dropped()` | no input
-| `Reversal.refused(slot, reason)` | a compile error with your reason
-| none | a compile error that asks for an own declaration
-|===
-
-Set a slot with `DirectiveInput.withSlot` if a target can have more than one input with your key, such as one input for
-each enum constant. An own input of the reverse method replaces a derived one with the same target, key and slot.
-
-=== Declaring nullness
-
-A type and its nullness are one value, `TypeUse`. It contains the type of the compiler, its nullness, and a `TypeUse` for
-each part: each type argument, the component of an array, or the bound of a wildcard. `List<@Nullable String>` in
-null-marked code is a `NON_NULL` list with one `NULLABLE` argument. Each goal, premise and read has a `TypeUse`.
-
-A strategy gets a `TypeUse` in one of three ways:
-
-* **From the goal.** `Goal.target()` and `Goal.source()` are the two sides of the question, and `reads` gets the
-  type to read from. The element of a container is `target().argument(0)`, with its nullness.
-* **From a declaration.** `ResolveCtx.typeUse(type, declaration)` reads a type at the method, parameter or field that
-  declares it. Use it for each type that a strategy finds in a class. It applies the null marks of that class and the
-  compiler option `percolate.nullness.default`.
-* **From its parts.** `TypeUse.nonNull(type, element)` and `TypeUse.nullable(type, element)` describe a type that the
-  strategy builds itself, for example a `Stream` of the target's element. Always give the parts, because the engine and
-  the other strategies read the nullness of an element from them.
-
-`Nullability` has only the constants `NON_NULL` and `NULLABLE`. A strategy never sees an unspecified nullness, and it
-never reads an annotation.
-
-The content of a presence type is never `null`, and that of a sequence is not if `acceptsNullElements` is `false`.
-The option `percolate.nullness.default` and the null marks then have no effect on its type arguments. This applies to
-`Optional`, `Mono` and `Flux`.
-
-`Presence.withDefault` gives a presence with `value` as its content if it is absent. The default implementation
-reads the content and wraps it again. Override it if your type can do this without reading the value, as `Mono` does
-with `defaultIfEmpty`.
-
-A sequence normally gives its elements with its own `open`. A target can instead `read` the source itself into its
-intermediate type. `Flux` does this for a collection and an array, so that it can read them again for a second
-subscriber:
-
-[source,java]
-----
-include::example$reactor/FluxContainer.java[tag=content]
-----
-
-A rule and a read declare the nullness of what they give, and the engine honours it. A `NULLABLE` value never
-reaches a `NON_NULL` target directly. The built-in crossing then guards it or applies the default. Thus a strategy
-declares what it really returns and never writes a guard itself.
-
-=== Refusing with a reason
-
-A strategy that recognises a goal as its own but cannot serve it returns a `Refusal` instead of a rule. An empty
-stream still means "not mine" and produces no diagnostic; a refusal is for the narrower case — "this goal is mine,
-and here is exactly why I cannot serve it".
-
-* `Refusal.of(subject, message)` has a fixed text. The `subject` is an opaque positioning handle: a strategy never
-  builds one, it only forwards a `Subject` it received from a `DirectiveInput`, so the diagnostic points at the token
-  the author actually wrote.
-* `Refusal.at(place -> ...)` makes its text from the `Place` in the method. A goal can have more than one place, so
-  the engine calls the function only for the error that it reports.
-* `correcting(advice)` adds what the author can do. Keep it apart from the reason: the error shows each on its own
-  line, see xref:errors.adoc[Reading an error].
-* `asFallback(true)` states that the text is used only if no other reason exists.
-
-=== Declining a route
-
-A strategy that looked at a goal and offers no rule for it can say why, with a `Decline`: the name of its route, the
-reason and, if there is one, the correction that would give the route, such as the signature of a method. A decline is
-no error by itself, and it never replaces a refusal. The error of a goal without a plan shows each decline that has a
-correction, and only counts the others.
-
-=== Options and exceptions
-
-`ExpansionStrategy.options()` returns a `CompilerOption` for each `-A` option that your strategy reads with
-`ResolveCtx.option`. The compiler then knows the name, and percolate reports a value that the option does not accept.
-
-If the code of your rule makes the value of a premise only in a lambda of its own, such as a fallback that is made on
-demand, mark the premise with `deferred()`. A method with a checked exception cannot give such a value.
-
-An exception that a strategy throws is a compile error that names the strategy and the method.
-
-=== `reject` for a malformed declaration, a `Refusal` for a goal
-
-A refusal is heard only if the engine asks a goal. When the declaration itself is wrong ("these two members are
-mutually exclusive"), call `DirectiveSink.reject(subject, message)` instead: it is reported verbatim as a permanent
-error whether or not anything ever asks for the path. The built-in `@Map` reader enforces its own shape rules this way.
-
-== A third-party strategy, exactly like a built-in
+=== A third-party extension, exactly like a built-in
 
 `reactor` is not special-cased by the engine at all — it is just another jar on the
 annotation-processor classpath, alongside the `percolate` starter:
@@ -379,60 +419,86 @@ Percolate generates:
 include::example$extending/PreferenceMapperImpl.java[tag=wrap,indent=0]
 ----
 
-`SingleOptional` is discovered via `ServiceLoader`, and its rule takes part like any built-in one. Nothing here
-required `reactor` to be known to the engine in advance. Your own strategy module joins percolate the same way.
+`SingleOptional` is found with `ServiceLoader`, and its rule takes part as a built-in one does. The engine does not need
+to know `reactor`. Your own module joins percolate in the same way.
 
-== A third-party annotation, via DirectiveReader
+== What all roles share
 
-Percolate has never heard of `@Literal` below — `LiteralDirectiveReader` and its companion strategy
-`LiteralValue`, shipped alongside it and registered the same way as any `ExpansionStrategy`, are the whole
-extension needed to teach percolate a brand-new mapping annotation:
+=== Declaring nullness
 
-[source,java]
-----
-include::example$extending/Literal.java[tag=annotation,indent=0]
-----
+A type and its nullness are one value, `TypeUse`. It contains the type of the compiler, its nullness, and a `TypeUse` for
+each part: each type argument, the component of an array, or the bound of a wildcard. `List<@Nullable String>` in
+null-marked code is a `NON_NULL` list with one `NULLABLE` argument. Each goal, premise and read has a `TypeUse`.
 
-The reader's whole job is translating the annotation it owns into `DirectiveSink` calls — here, a `bind` with
-no source path (the target is *supplied*, not moved) plus one `input` under a key of its own choosing:
+An extension gets a `TypeUse` in one of three ways:
 
-[source,java]
-----
-include::example$extending/LiteralDirectiveReader.java[tag=reader,indent=0]
-----
+* **From the question.** `Goal.target()` and `Goal.source()` are the two sides of a goal, and `accessors` gets the
+  type to read from. The element of a container is `target().argument(0)`, with its nullness.
+* **From a declaration.** `ResolveCtx.typeUse(type, declaration)` reads a type at the method, parameter or field that
+  declares it. Use it for each type that a strategy finds in a class. It applies the null marks of that class and the
+  compiler option `percolate.nullness.default`.
+* **From its parts.** `TypeUse.nonNull(type, element)` and `TypeUse.nullable(type, element)` describe a type that the
+  strategy builds itself, for example a `Stream` of the target's element. Always give the parts, because the engine and
+  the other extensions read the nullness of an element from them.
 
-The strategy side never learns `@Literal` exists — it reads only the `"literal"` key the reader published,
-exactly how the built-in `ConstantValue` reads `"constant"`:
+`Nullability` has only the constants `NON_NULL` and `NULLABLE`. An extension never sees an unspecified nullness, and it
+never reads an annotation.
 
-[source,java]
-----
-include::example$extending/LiteralValue.java[tag=strategy,indent=0]
-----
+A rule and a read declare the nullness of what they give, and the engine honours it. A `NULLABLE` value never
+reaches a `NON_NULL` target directly. The built-in crossing then guards it or applies the default. Thus an extension
+declares what it really returns and never writes a guard itself.
 
-A mapper method using `@Literal` compiles and generates like any built-in-backed mapper:
+=== Refusing with a reason
 
-[source,java]
-----
-include::example$extending/LiteralMapper.java[tag=mapper]
-----
+A conversion or a rule strategy that knows a goal as its own but cannot serve it returns a `Refusal`. It does not emit a
+diagnostic itself. An empty stream means "not mine" and gives no diagnostic. A refusal means "this goal is mine, and this
+is why I cannot serve it", for example that a text is no value of the type.
 
-[source,java]
-----
-include::example$extending/LiteralMapperImpl.java[indent=0]
-----
+* `Refusal.of(subject, message)` has a fixed text. The `subject` is an opaque positioning handle: a strategy never
+  builds one, it only forwards a `Subject` it received from a `DirectiveInput`, so the diagnostic points at the token
+  the author actually wrote.
+* `Refusal.at(place -> ...)` makes its text from the `Place` in the method. A goal can have more than one place, so
+  the engine calls the function only for the error that it reports.
+* `correcting(advice)` adds what the author can do. Keep it apart from the reason: the error shows each on its own
+  line, see xref:errors.adoc[Reading an error].
+* `asFallback(true)` states that the text is used only if no other reason exists.
+
+=== Declining a route
+
+A conversion or a rule strategy that looked at a goal and offers no rule for it can say why, with a `Decline`: the name of its route, the
+reason and, if there is one, the correction that would give the route, such as the signature of a method. A decline is
+no error by itself, and it never replaces a refusal. The error of a goal without a plan shows each decline that has a
+correction, and only counts the others.
+
+=== A rejected declaration
+
+A refusal is heard only if the engine asks a goal. When the declaration itself is wrong, such as two members of an
+annotation that exclude each other, the reader calls `DirectiveSink.reject(subject, message)`. It is reported as it is,
+also if nothing asks for the path. When only the types decide whether a declaration can work, the reader publishes it and
+leaves the decision to a conversion or a rule strategy, which can refuse the goal.
+
+=== Options and exceptions
+
+`options()` of each extension returns a `CompilerOption` for each `-A` option that the extension reads with
+`ResolveCtx.option`. The compiler then knows the name, and percolate reports a value that the option does not accept.
+
+If the code of your rule makes the value of a premise only in a lambda of its own, such as a fallback that is made on
+demand, mark the premise with `deferred()`. A method with a checked exception cannot give such a value.
+
+An exception that an extension throws is a compile error that names its class and the method.
 
 == Migrating from the demand-based SPI
 
 Version 2.0.0 replaces the question "what can produce a value of this type here" with "how does `S` become `T`".
-A strategy written for the old SPI does not compile. The xref:migration.adoc[migration page] lists all changes of
+An extension written for the old SPI does not compile. The xref:migration.adoc[migration page] lists all changes of
 2.0.0, also the changes of the generated code.
 
 [cols="1,1"]
 |===
 | Before | Now
 
-| `expand(ProduceDemand, ResolveCtx)` returns `Offer` | `rules(Goal, ResolveCtx)` returns `Answer`: a `Rule` or a `Refusal`
-| `descend(DescendDemand, ResolveCtx)` returns `Offer` | `reads(TypeUse parent, String segment, ResolveCtx)` returns `Read`
+| `expand(ProduceDemand, ResolveCtx)` returns `Offer` | `Conversion.conversions` or `RuleStrategy.rules`
+| `descend(DescendDemand, ResolveCtx)` returns `Offer` | `Accessor.accessors(TypeUse parent, String segment, ResolveCtx)` returns `Read`
 | `OperationSpec`, `Port`, `PortType` | `Rule`, `Premise`
 | `ChildScopeSpec` | `Premise.each` or `Premise.present` with `Rule.mapping`
 | type variables in a port | concrete types, built from `goal.source()`
@@ -442,90 +508,15 @@ A strategy written for the old SPI does not compile. The xref:migration.adoc[mig
 | `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
 | `demand.declaredChildren()` | nothing: `Construction.constructions(...)` states the form, and the `Rule` gets the supplied names
 | `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
-| `ExpansionStrategy.priority()` | the kind and the weight of the rule
 | `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`
 | a subclass of `Container`, and `SourceProjection` | an implementation of `Sequence` or `Presence`
 |===
 
-=== A conversion
-
-Before, a conversion named its output and its input ports:
-
-[source,java]
-----
-public Stream<Offer> expand(ProduceDemand demand, ResolveCtx ctx) {
-    var to = demand.targetType();
-    return declared(ctx, "java.util.Optional", ctx.typeArgument(to, 0))
-            .map(optional -> OperationSpec.of(
-                    "justOrEmpty", codegen, Weights.CONTAINER,
-                    List.of(new Port("optional", optional, Nullability.NON_NULL)), to, Nullability.NON_NULL))
-            .map(Offer::of)
-            .stream();
-}
-----
-
-Now it names only what it needs. The output is the target of the goal:
-
-[source,java]
-----
-public Stream<Rule> rules(Goal goal, ResolveCtx ctx) {
-    return declared(ctx, "java.util.Optional", goal.target().argument(0)).stream()
-            .map(optional -> Rule.of(
-                    Rule.Kind.CONVERT, "justOrEmpty", Weights.STEP, codegen, Premise.from(optional)));
-}
-----
-
-`SingleOptional` above is the complete compiled form of a strategy.
-
-=== A container
-
-A subclass of the old class `Container` no longer builds rules. Implement `Sequence` or `Presence` instead. The
-built-in strategies make the rules from it.
-
-[cols="1,1"]
-|===
-| Before | Now
-
-| `matches`, `kindErasure` | `matches`, `erasure`
-| `intermediateErasure` | `intermediate()`, the qualified name of the type
-| `iterate`, `collect` | `open`, `close`
-| `wrap`, `unwrap`, `mapPresence` of a type with one value | `wrap`, `valueOrNull`, `map`
-|===
-
-A strategy that wrote its own element mapping replaces the child scope by a premise:
-
-[source,java]
-----
-Rule.mapping(Rule.Kind.EACH, "map", Weights.STEP, weave,
-        Premise.source(sourceSequence), Premise.each(sourceElement, targetElement));
-----
-
-=== Members of a class
-
-`ResolveCtx.members(TypeUse)` is the only way to read the members of a class. Each `Member` has its name, its types
-with the type arguments of the use, its modifiers, and the type variables that it declares itself. It holds the
-declaration only for the position of an error. Do not read a type from it: the declared type has the type variables of
-the class. The query gives only what the generated class can
-use, so a strategy checks no visibility.
-
-=== An accessor
-
-A subclass of `Accessor` implements `accessor(parent, segment, ctx)`, which gets the `TypeUse` of the parent and
-returns a `Step` with the `TypeUse` of the value. A strategy that implemented the descent itself replaces `descend`
-by `reads`:
-
-[source,java]
-----
-// before
-public Stream<Offer> descend(DescendDemand demand, ResolveCtx ctx)
-
-// now
-public Stream<Read> reads(TypeUse parent, String segment, ResolveCtx ctx)
-----
+xref:migration.adoc#_each_role_before_and_after[The migration page] shows each role before and after.
 
 == Depending on the SPI
 
-A strategy author needs only `spi` at compile time (it depends solely on the JDK and JavaPoet,
+An author of an extension needs only `spi` at compile time (it depends solely on the JDK and JavaPoet,
 because `CodeBlock` is part of the contract — it does not drag in the annotations or the processor).
 Versions are managed by the `bom` platform.
 
@@ -542,13 +533,13 @@ dependencies {
 ----
 
 Consumers then add your artifact to their `annotationProcessor` configuration alongside the `percolate`
-starter, and your strategy participates automatically.
+starter, and your extension takes part automatically.
 
 == Reference material
 
-* The `spi` module — the published contract: the strategy interfaces, the value types, and the
+* The `spi` module — the published contract: the roles, the value types, and the
   codegen abstractions.
-* The `strategies-builtin` module — the built-in strategies, worth reading as reference
+* The `strategies-builtin` module — the built-in extensions, worth reading as reference
   implementations of the SPI.
 
 [NOTE]

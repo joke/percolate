@@ -38,15 +38,15 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 6. The old interface
 
-- [ ] 6.1 Remove `ExpansionStrategy`, and change the registration spec so that it lists each role. Verify that no source file contains the name, apart from the migration page and `CHANGELOG.md`.
+- [x] 6.1 Remove `ExpansionStrategy`, and change the registration spec so that it lists each role. Verify that no source file contains the name, apart from the migration page and `CHANGELOG.md`.
 - [x] 6.2 Add a test class with all roles that can be combined, and a compile test with one class that is a reader and a conversion and reads a table in its constructor. Verify that both compile, and that the table is read one time.
 - [x] 6.3 Change the rule in `EngineEncapsulationRules` to the implementations of `Extension`, with a negative fixture for each role. Verify that each fixture is a violation.
 
 ## 7. The documentation
 
-- [ ] 7.1 Write the page for authors again, in the order of the delta of `user-manual`, with a compiled example for each role. Update the table in `spi/README.md`. Verify with the Antora build.
-- [ ] 7.2 Add each role to the migration page, before and after, and start with the new registration, because an old one has no effect and gives no message. Verify that it names each removed type, method and service of the proposal.
-- [ ] 7.3 Correct the Javadoc in `spi` that names the old interface or the base classes. Verify with a search for the removed names.
+- [x] 7.1 Write the page for authors again, in the order of the delta of `user-manual`, with a compiled example for each role. Update the table in `spi/README.md`. Verify with the Antora build.
+- [x] 7.2 Add each role to the migration page, before and after, and start with the new registration, because an old one has no effect and gives no message. Verify that it names each removed type, method and service of the proposal.
+- [x] 7.3 Correct the Javadoc in `spi` that names the old interface or the base classes. Verify with a search for the removed names.
 
 ## 8. Full verification
 

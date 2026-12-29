@@ -1,7 +1,7 @@
 package io.github.joke.percolate.spi;
 
 /**
- * A type whose content percolate can map. It is either a {@link Sequence} or a {@link Presence} type, and a strategy
+ * A type whose content percolate can map. It is either a {@link Sequence} or a {@link Presence} type, and an
  * author writes one class for each container type. The element of a container type is its first type argument, or the
  * component of an array. A raw type has no element, so percolate treats it as a plain value.
  *

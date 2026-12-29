@@ -15,3 +15,5 @@ io.github.joke.percolate.spi.builtins.failing.FailingFixtureReader
 io.github.joke.percolate.spi.builtins.accessor.KeyedFixtureAccessor
 io.github.joke.percolate.spi.builtins.assembly.ReasonFixtureConstruction
 io.github.joke.percolate.spi.builtins.roles.CodeTableFixture
+io.github.joke.percolate.docs.extending.DurationSeconds
+io.github.joke.percolate.docs.extending.FetchAccessor

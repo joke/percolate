@@ -1,23 +1,27 @@
 # spi
 
-The published contract for authors of percolate strategies. A strategy is a class that percolate finds with the JDK
-`ServiceLoader` on the annotation processor classpath. The built-ins use the same interfaces.
+The published contract for authors of percolate extensions. An extension is a class that percolate finds with the JDK
+`ServiceLoader` on the annotation processor classpath. It is registered one time, with
+`@AutoService(Extension.class)`, and can have more than one role. The built-ins use the same interfaces.
 
-| Type | What an implementation says |
+| Role | What an implementation says |
 |---|---|
-| `ExpansionStrategy` | how a source becomes a target (`Rule`, `Refusal`), how a class is built (`Shape`), and how a segment of a source path is read (`Read`) |
-| `Accessor` | how one segment of a source path is read |
+| `Conversion` | how a plain value becomes a different one |
+| `Construction` | how a type is built |
+| `Accessor` | what a segment of a source path gives |
 | `Sequence`, `Presence` | a container type: any number of elements, or one value or none |
+| `TextForm` | what the text of a type is |
 | `DirectiveReader` | what an annotation declares, through `DirectiveSink` |
+| `RuleStrategy` | which rule of any kind reaches a goal (advanced) |
 
-A strategy asks its questions about types through `ResolveCtx`.
+An extension asks its questions about types through `ResolveCtx`.
 
-The [page for strategy authors](src/docs/extending.adoc), also in the
+The [page for extension authors](src/docs/extending.adoc), also in the
 [manual](https://joke.github.io/percolate/), explains the model with compiled examples.
 
 ## Dependency
 
-A strategy needs only `spi` at compile time. It depends on the JDK and on the relocated `javapoet`, because
+An extension needs only `spi` at compile time. It depends on the JDK and on the relocated `javapoet`, because
 `io.github.joke.percolate.lib.javapoet.CodeBlock` is part of the contract. It does not depend on `annotations` or
 `processor`.
 
