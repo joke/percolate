@@ -231,12 +231,12 @@ resolves the name.
 - **WHEN** `MethodCallBridge` determines a candidate parameter's binding name
 - **THEN** it reads the annotation itself rather than asking the type-query seam
 
-### Requirement: MethodCallBridge SHALL emit named premises beside its single mapped premise
+### Requirement: MethodCallBridge SHALL emit named premises beside its mapped premises
 
-`MethodCallBridge` SHALL treat a candidate method's `@Ambient` parameters as `named` premises and its single
-non-annotated parameter as the `from` premise. The emitted `Rule` SHALL carry one premise per declared
-parameter, in **declaration order**: `Premise.from` for the mapped parameter,
-and `Premise.named` for each `@Ambient` parameter, carrying that parameter's binding name.
+The `Rule` that `MethodCallBridge` emits SHALL carry one premise per declared parameter, in **declaration order**.
+Each `@Ambient` parameter SHALL be a `Premise.named` that carries the binding name of the parameter. For a call that
+gets the source, the one parameter without `@Ambient` SHALL be a `Premise.from`. For a goal with named arguments
+(`using` without a `source`), each parameter without `@Ambient` SHALL be a `Premise.input`.
 
 The strategy SHALL remain myopic: it SHALL state the type and the binding name and SHALL NOT resolve the
 binding, or consult the ambient inputs of the method.
@@ -269,6 +269,14 @@ single input.
 
 - **WHEN** the source of `MethodCallBridge` is reviewed
 - **THEN** it contains no lookup of an ambient input; it only states the type and the binding name
+
+#### Scenario: A call by name with one ambient emits an input premise for each other parameter
+
+- **WHEN** `MethodCallBridge` builds a rule for `default Price mapPrice(Integer factor, Integer discount, @Ambient Order order)`
+  and a goal with named arguments
+- **THEN** the rule carries three premises in declaration order
+- **AND** the `factor` and `discount` premises are `input` premises
+- **AND** the `order` premise is a `named` premise with binding name `"order"`
 
 ### Requirement: An ambient input SHALL be found by name with the type verified
 
