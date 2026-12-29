@@ -30,7 +30,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 5. Conversions and rules
 
-- [ ] 5.1 Add `ConversionAnswer` and `ConversionStep` (design D3). Verify with unit specs for each input, and that `match` gives a rule of the kind `CONVERT`.
+- [x] 5.1 Add `ConversionAnswer` and `ConversionStep` (design D3). Verify with unit specs for each input, and that `match` gives a rule of the kind `CONVERT`.
 - [ ] 5.2 Make `Conversion` an interface, add `RuleStrategy`, and add the component `Answers` for `GoalSearch` and `NamedCalls`. Verify with unit specs that both roles are asked, and that a refusal of a conversion reaches the error.
 - [ ] 5.3 Port the 11 conversions and `LiteralValue` of the manual. Verify with their specs and that no generated code changes.
 - [ ] 5.4 Port the 13 strategies for rules, with those of `reactor` and `reactor-blocking`. Verify with their specs.

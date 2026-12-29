@@ -11,7 +11,7 @@ import lombok.Value;
  */
 @Value
 @EqualsAndHashCode(callSuper = false)
-public class Decline extends Answer {
+public class Decline extends ConversionAnswer {
 
     /** The name of the route, such as "a method of the mapper". */
     String route;
