@@ -1,7 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph
 
 import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.processor.test.Graphs
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -186,7 +188,10 @@ class PlanBuilderSpec extends Specification {
 
     def 'one read of one member of one value is one value'() {
         def reading = node(path: ['name'])
-        def accessor = land(reading, rule('getter', 1, Premise.source(type('Person')), Premise.from(type('A'))))
+        def access = new Access(rule('read', 0, Premise.source(type('Person'))), Optional.empty(), type('A'))
+        def accessor = new RuleNode(
+                reading, Graphs.FirstStrategy, rule('getter', 1, Premise.source(type('Person'))), [], Subjects.none(),
+                [access])
         def shared = scope()
 
         when:
@@ -203,12 +208,41 @@ class PlanBuilderSpec extends Specification {
         first.step.get().operands == [person]
     }
 
+    def 'each step of a read takes the value of the step before it, a guarded one in the body of its guard'() {
+        def unwrap = new Access(rule('value', 0, Premise.source(type('Optional'))), Optional.empty(), type('A'))
+        def guard = rule('present', 1, Premise.source(type('A')), Premise.present(type('Inner'), type('B')))
+        def guarded = new Access(rule('read', 0, Premise.source(type('Inner'))), Optional.of(guard), type('B'))
+
+        when:
+        def value = builder.accessed([unwrap, guarded], 'name', person)
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(value) {
+            name == 'name'
+            type == type('B')
+            step.get().rule == guard
+            step.get().operands[0].step.get().rule == unwrap.read
+            step.get().operands[0].step.get().operands == [person]
+            step.get().bodies[0].variable.get().type == type('Inner')
+            step.get().bodies[0].result.step.get().rule == guarded.read
+            step.get().bodies[0].result.step.get().operands[0].is(step.get().bodies[0].variable.get())
+        }
+    }
+
     def 'a source path is read segment by segment before the rest is built'() {
         def rest = node(number: 1)
         settle(rest, [Premise.source(type('A'))] as Premise[])
         def reading = node(path: ['name'])
-        reading.settle(land(
-                reading, rule('getter', 1, Premise.source(type('Person')), Premise.from(type('A'))), [null, rest]))
+        def access = new Access(rule('read', 0, Premise.source(type('Person'))), Optional.empty(), type('A'))
+        def accessor = new RuleNode(
+                reading, Graphs.FirstStrategy, rule('getter', 1, Premise.source(type('Person')), Premise.from(type('A'))),
+                [new Operand(Premise.source(type('Person')), Optional.empty()),
+                 new Operand(Premise.from(type('A')), Optional.of(rest))],
+                Subjects.none(), [access])
+        reading.settle(accessor)
 
         when:
         def value = builder.build(reading, scope())

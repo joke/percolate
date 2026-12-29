@@ -1,23 +1,18 @@
 package io.github.joke.percolate.spi;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
-import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Subjects.none;
-import static io.github.joke.percolate.spi.TypeUse.nullable;
 
 /**
  * Base for a strategy that resolves one segment of a source path to a member of the parent type: a getter, a method, or
- * a field. The author supplies the member and its code. If the parent can be null, the base reads the member only from
- * a parent that is present, and the result can be null.
+ * a field. The author supplies the member and its code, which reads from a parent that is present. percolate reads only
+ * from a present parent, so an accessor contains no code for an absent one.
  */
 public abstract class Accessor implements ExpansionStrategy {
 
@@ -40,40 +35,10 @@ public abstract class Accessor implements ExpansionStrategy {
 
     @Override
     public final Stream<Read> reads(final TypeUse parent, final String segment, final ResolveCtx ctx) {
-        return accessor(parent, segment, ctx).map(step -> readOf(step, parent, ctx)).stream();
-    }
-
-    @VisibleForTesting
-    protected Read readOf(final Step step, final TypeUse parent, final ResolveCtx ctx) {
-        final var result = step.getType();
-        return parent.isNullable()
-                ? new Read(
-                        step.getLabel(),
-                        step.getWeight(),
-                        nullSafe(step.getCodegen(), parent.getType()),
-                        nullableOutput(result, ctx),
-                        step.getSubject())
-                : new Read(step.getLabel(), step.getWeight(), step.getCodegen(), result, step.getSubject());
-    }
-
-    @VisibleForTesting
-    protected TypeUse nullableOutput(final TypeUse output, final ResolveCtx ctx) {
-        final var type = output.getType();
-        return ctx.kind(type).isPrimitive() ? nullable(ctx.boxed(type)) : output.withNullness(NULLABLE);
-    }
-
-    /** The {@code access} over a parent that can be null: it gives null for an absent parent. */
-    @VisibleForTesting
-    protected OperationCodegen nullSafe(final OperationCodegen access, final TypeMirror parentType) {
-        return inputs -> renderNullSafe(access, inputs.lambdaName(parentType), inputs);
-    }
-
-    @VisibleForTesting
-    protected CodeBlock renderNullSafe(
-            final OperationCodegen access, final String present, final IncomingValues inputs) {
-        final var body = access.render(new SingleValue(CodeBlock.of("$N", present), inputs));
-        return CodeBlock.of(
-                "$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)", Optional.class, inputs.single(), present, body);
+        return accessor(parent, segment, ctx)
+                .map(step -> new Read(
+                        step.getLabel(), step.getWeight(), step.getCodegen(), step.getType(), step.getSubject()))
+                .stream();
     }
 
     /** One resolved member access: the produced type, debug label, weight, code, and where the member is declared. */

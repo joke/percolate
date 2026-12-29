@@ -90,10 +90,37 @@ public class PlanBuilder {
                 .computeIfAbsent(parent, key -> new HashMap<>())
                 .computeIfAbsent(
                         segment + ":" + accessor.getRule().getLabel(),
-                        key -> new Expr(
-                                accessor.getOperands().get(1).getPremise().getType(),
-                                segment,
-                                Optional.of(new Expr.Step(accessor.getRule(), List.of(parent), List.of()))));
+                        key -> accessed(accessor.getAccesses(), segment, parent));
+    }
+
+    // Each step reads from the value of the step before it.
+    @VisibleForTesting
+    Expr accessed(final List<Access> accesses, final String name, final Expr parent) {
+        var value = parent;
+        for (final var access : accesses) {
+            value = accessed(access, name, value);
+        }
+        return value;
+    }
+
+    // A guarded read is the body of its guard, which reads from the variable of the body.
+    @VisibleForTesting
+    Expr accessed(final Access access, final String name, final Expr from) {
+        final var guard = access.getGuard();
+        if (guard.isEmpty()) {
+            return read(access, name, from);
+        }
+        final var rule = guard.orElseThrow();
+        final var variable =
+                new Expr(rule.getPremises().get(1).getVariable().orElseThrow(), "element", Optional.empty());
+        final var body = new Expr.Body(Optional.of(variable), read(access, name, variable));
+        return new Expr(access.getResult(), name, Optional.of(new Expr.Step(rule, List.of(from), List.of(body))));
+    }
+
+    @VisibleForTesting
+    Expr read(final Access access, final String name, final Expr from) {
+        return new Expr(
+                access.getResult(), name, Optional.of(new Expr.Step(access.getRead(), List.of(from), List.of())));
     }
 
     @VisibleForTesting

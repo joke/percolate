@@ -22,6 +22,7 @@ import static io.github.joke.percolate.processor.test.Graphs.call
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.key
+import static io.github.joke.percolate.processor.test.Graphs.nullable
 import static io.github.joke.percolate.processor.test.Graphs.rule
 import static io.github.joke.percolate.processor.test.Graphs.type
 
@@ -324,6 +325,29 @@ class GoalFactorySpec extends Specification {
 
         expect:
         factory.after(goal, new Read('get', 1, CODE, type('A'))).chain == GoalKey.Chain.NO_STEP
+    }
+
+    def 'the goal of a read from a present value has no declarations, and only the ambient inputs'() {
+        def goal = key(source: type('P'), path: ['name'], target: type('T'), ceiling: 1,
+                inputs: inputs(person, zone), binding: binding(members: [x: binding()]))
+
+        when:
+        def absent = factory.absent(goal, nullable('A'), type('List', type('B')))
+
+        then:
+        0 * _
+
+        expect:
+        verifyAll(absent) {
+            source() == Optional.of(nullable('A'))
+            target() == type('List', type('B'))
+            path == []
+            binding == Binding.NONE
+            inputs == inputs(zone)
+            chain == GoalKey.Chain.NO_STEP
+            caller.empty
+            ceiling == 2
+        }
     }
 
     def 'the text of the author has no path and is no step, whatever its parent is'() {

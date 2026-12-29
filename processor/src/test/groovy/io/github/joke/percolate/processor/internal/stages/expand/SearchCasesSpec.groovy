@@ -53,10 +53,11 @@ class SearchCasesSpec extends Specification {
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
                 new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker), Mock(NamedCase), Mock(BranchCase))
         def admission = new RuleAdmission(goals, callRules, resultCheck, new ArgumentRefusals(callRules, Mock(ParameterNames), new Suggestions()))
+        def limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
+        def reads = new SourceReads([first, second])
         new GoalSearch(
-                [first, second], new Shapes([first, second]), new SourceReads([first, second]), ctx, goals, structure,
-                admission,
-                new SearchLimits(new TypeDepth(Stub(Types)), report), new NamedGoals(goals))
+                [first, second], new Shapes([first, second]), reads, ctx, goals, structure, admission, limits,
+                new NamedGoals(goals), new Accesses([first, second], reads, ctx, goals, limits))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {

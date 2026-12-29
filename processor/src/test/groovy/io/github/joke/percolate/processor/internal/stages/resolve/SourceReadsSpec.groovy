@@ -10,10 +10,11 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
-import java.util.function.UnaryOperator
+import javax.lang.model.type.TypeKind
 import java.util.stream.Stream
 
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -53,6 +54,23 @@ class SourceReadsSpec extends Specification {
         found*.strategy == [strategy.getClass()]
     }
 
+    def 'after a nullable parent the segment is read from a present value, and can be absent'() {
+        def parent = type('A').withNullness(Nullability.NULLABLE)
+
+        when:
+        def found = reads.reads(parent, 'name', ctx).toList()
+
+        then:
+        1 * ctx.containerOf(type('A')) >> Optional.empty()
+        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
+        0 * _
+
+        expect:
+        found[0].read.result == type('String').withNullness(Nullability.NULLABLE)
+        found[0].read.codegen.is(codegen)
+    }
+
     def 'a presence parent is read through its value'() {
         def parent = type('Optional', type('A'))
 
@@ -62,26 +80,39 @@ class SourceReadsSpec extends Specification {
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
         1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
-        1 * strategy.reads(type('A').withNullness(Nullability.NULLABLE), 'name', ctx) >> Stream.of(read)
-        0 * _
-
-        when:
-        def code = text(found[0].read.codegen.render(values('source')))
-
-        then:
-        1 * presence.valueOrNull(CodeBlock.of('source')) >> Optional.of(CodeBlock.of('source.orElse(null)'))
+        1 * strategy.reads(type('A'), 'name', ctx) >> Stream.of(read)
+        1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
         0 * _
 
         expect:
-        code == 'source.orElse(null).name()'
-        found[0].read.result == type('String')
+        found[0].read.result == type('String').withNullness(Nullability.NULLABLE)
+    }
+
+    def 'a primitive read after a value that can be absent has its wrapper type'() {
+        def primitive = new Read('count()', 3, codegen, type('int'))
+        def boxed = type('Integer').type
+
+        when:
+        def found = reads.absentable(primitive, ctx)
+
+        then:
+        1 * ctx.kind(primitive.result.type) >> TypeKind.INT
+        1 * ctx.boxed(primitive.result.type) >> boxed
+        0 * _
+
+        expect:
+        verifyAll(found) {
+            result == TypeUse.nullable(boxed)
+            label == 'count()'
+            weight == 3
+        }
     }
 
     def 'a presence value that cannot be read without blocking is the parent itself'() {
         def parent = type('Mono', type('A'))
 
         when:
-        def present = reads.present(parent, ctx)
+        def value = reads.value(parent, ctx)
 
         then:
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
@@ -89,32 +120,56 @@ class SourceReadsSpec extends Specification {
         0 * _
 
         expect:
-        present.empty
+        value == parent
     }
 
-    def 'a container that can be null is read only if it is there'() {
-        UnaryOperator<CodeBlock> value = { container -> CodeBlock.of('$L.orElse(null)', container) }
-        def after = reads.after(new SourceReads.Present(type('A'), value, true), read)
-
-        expect:
-        text(after.codegen.render(values('source')))
-                == 'java.util.Optional.ofNullable(source).map(present -> present.orElse(null)).orElse(null).name()'
-        after.label == 'name()'
-        after.weight == 3
-    }
-
-    def 'the value of a presence is nullable, and the parent tells whether the container can be null'() {
+    def 'the value of a presence is nullable'() {
         def parent = type('Optional', type('A')).withNullness(Nullability.NULLABLE)
 
         when:
-        def present = reads.presentOf(parent, new ContainerView(presence, parent))
+        def value = reads.value(parent, ctx)
 
         then:
+        1 * ctx.containerOf(type('Optional', type('A'))) >> Optional.of(new ContainerView(presence, parent))
+        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
         0 * _
 
         expect:
-        present.type == type('A').withNullness(Nullability.NULLABLE)
-        present.nullableContainer
+        value == type('A').withNullness(Nullability.NULLABLE)
+    }
+
+    def 'the value of a presence type is read with the code of the container'() {
+        def parent = type('Optional', type('A'))
+
+        when:
+        def code = reads.unwrap(parent, ctx)
+
+        then:
+        1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
+        1 * presence.valueOrNull(CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        0 * _
+
+        when:
+        def rendered = text(code.get().render(values('source')))
+
+        then:
+        1 * presence.valueOrNull(CodeBlock.of('source')) >> Optional.of(CodeBlock.of('source.orElse(null)'))
+        0 * _
+
+        expect:
+        rendered == 'source.orElse(null)'
+    }
+
+    def 'a parent that is no presence type has nothing to unwrap'() {
+        when:
+        def code = reads.unwrap(type('A'), ctx)
+
+        then:
+        1 * ctx.containerOf(type('A')) >> Optional.empty()
+        0 * _
+
+        expect:
+        code.empty
     }
 
     def 'each property is listed one time, those of the value for a presence'() {

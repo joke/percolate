@@ -46,6 +46,7 @@ class GoalSearch {
     private final RuleAdmission admission;
     private final SearchLimits limits;
     private final NamedGoals namedGoals;
+    private final Accesses accesses;
 
     private final ConcurrentMap<GoalKey, GoalNode> table = new ConcurrentHashMap<>();
     private final Deque<GoalNode> open = new ArrayDeque<>();
@@ -205,14 +206,10 @@ class GoalSearch {
         final var rest = nodeOf(goals.after(goal, read));
         final var parent = source(requireNonNull(goal.source().orElse(null)));
         final var rule = Rule.of(Rule.Kind.USE, read.getLabel(), read.getWeight(), read.getCodegen(), parent);
-        land(new RuleNode(
-                node,
-                strategy,
-                rule,
-                List.of(
-                        new Operand(parent, Optional.empty()),
-                        new Operand(Premise.from(read.getResult()), Optional.of(rest))),
-                read.getSubject()));
+        final var operands = List.of(
+                new Operand(parent, Optional.empty()), new Operand(Premise.from(read.getResult()), Optional.of(rest)));
+        accesses.of(goal, parent.getType(), read)
+                .forEach(steps -> land(new RuleNode(node, strategy, rule, operands, read.getSubject(), steps)));
     }
 
     @VisibleForTesting

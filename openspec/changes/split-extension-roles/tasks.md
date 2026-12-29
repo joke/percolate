@@ -4,9 +4,9 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 1. An absent object in a path
 
-- [ ] 1.1 Prove design D5 in a prototype: read a segment of a parent that is nullable, that is an `Optional`, and that is both, with a primitive result, an `Optional` result, a recursive getter, and two targets that read one path. Verify that the code compiles and gives `null` for each absent object. Record the result in `design.md`. Stop and ask if it contradicts D5.
-- [ ] 1.2 Let the search ask for a `PRESENT` rule before a read, and let `PlanBuilder` put the read into its body. Verify with unit specs, and with compile tests for each case of 1.1 and for the parameter with the name `present`.
-- [ ] 1.3 Remove the code for an absent parent from `SourceReads` and from `Accessor`. Verify that all existing compile tests pass, and that only the names of lambda parameters change in the generated examples.
+- [x] 1.1 Prove design D5 in a prototype: read a segment of a parent that is nullable, that is an `Optional`, and that is both, with a primitive result, an `Optional` result, a recursive getter, and two targets that read one path. Verify that the code compiles and gives `null` for each absent object. Record the result in `design.md`. Stop and ask if it contradicts D5.
+- [x] 1.2 Let the search ask for a `PRESENT` rule before a read, and let `PlanBuilder` put the read into its body. Verify with unit specs, and with compile tests for each case of 1.1 and for the parameter with the name `present`.
+- [x] 1.3 Remove the code for an absent parent from `SourceReads` and from `Accessor`. Verify that all existing compile tests pass, and that only the names of lambda parameters change in the generated examples.
 
 ## 2. The common supertype
 

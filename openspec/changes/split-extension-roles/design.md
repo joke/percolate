@@ -154,7 +154,15 @@ flowchart LR
 - `RuleNode` keeps the accessor as its rule, with its label and its weight, and gets the present steps as an additional list. So the cost, the errors and the dump do not change. `PlanBuilder.read` puts the read into the body of the present steps.
 - The engine already renders a read inside of the body of a `PRESENT` step, for example for a property of an object that can be absent. The variable gets its name there, so the fixed name `present` goes away.
 
-Certainty: about 75 %. Task 1.1 proves it before the other work starts. **If it fails, stop and ask.** The fallback is one component of the engine with this snippet and a free name. It corrects the error, but the engine keeps generated code of its own.
+**Result of task 1.1:** D5 works. The compile spec `AbsentParentSpec` runs a read after a nullable parent, a presence type and both, with a primitive result, an `Optional` result, a recursive getter, two targets on one path and a parameter with the name `present`. Each absent object gives `null`.
+
+Decisions of the implementation:
+
+- The value of a presence type that is not `null` is read with `Presence.valueOrNull`, not with a rule. It is the code of the container, and a rule of the kind `PRESENT` gives the same code. A rule would differ for one case only: if the value is a presence type itself, the built-in rule flattens the two containers, and the read would then see an empty container and not `null`. So only a value that can be `null`, also a nullable container, asks for a rule.
+- `RuleNode` gets a list of `Access` steps: the code of the read, the optional rule that guards it, and the type of the result. The new class `Accesses` makes them.
+- From the rules of the kind `PRESENT` for such a goal, only the rules that map the source with a body for the present value count. Of these, the cheapest are used. Two with the same weight give two rules of the graph, so the usual error for an ambiguity applies. Refusals and declines for this goal are dropped.
+- An accessor gets the type of its parent as `NON_NULL`.
+- `SingleValue` has no user in percolate now. It stays in `spi`, because the change does not plan to remove it.
 
 *Alternative:* the engine contains the snippet in one place. Rejected as the first choice, because the engine makes no choice about generated code.
 
