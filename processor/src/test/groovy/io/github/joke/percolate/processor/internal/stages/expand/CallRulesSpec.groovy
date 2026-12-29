@@ -289,4 +289,37 @@ class CallRulesSpec extends Specification {
         refusal.reason.apply(null).get() == 'no names, or write the key in @Ambient("…")'
     }
 
+    def 'the refusal for unknown names stands at the called method of the mapper'() {
+        CallRules spied = Spy(constructorArgs: [ctx, names])
+        def premise = Premise.named('arg0', type('Zone'), 'arg0')
+        def called = rule('m', 1, premise)
+        io.github.joke.percolate.spi.Subject place = Stub()
+
+        when:
+        def refusal = spied.missingInput(key(), called, premise).get()
+
+        then:
+        1 * spied.unnamedKey(called, premise, Optional.empty()) >> Optional.of('no names')
+        1 * spied.subjectOf(called) >> place
+        1 * spied.suffix(called) >> ''
+        1 * spied._
+        0 * _
+
+        expect:
+        refusal.subject.is(place)
+    }
+
+    def 'a value whose key is written has a known key, also in a method with unknown names'() {
+        def premise = Premise.named('p', type('Zone'), 'zone')
+        def value = new Input('arg1', 'zone', type('Zone'), true, Optional.of('no names'))
+
+        when:
+        def text = rules.unnamedKey(rule('m', 1, premise), premise, Optional.of(value))
+
+        then:
+        0 * _
+
+        expect:
+        text.empty
+    }
 }

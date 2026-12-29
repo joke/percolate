@@ -39,6 +39,12 @@ class ConstructorNamesSpec extends Specification {
         Property.required('arg0', type('String')).at(Subjects.of(parameter, null, null))
     }
 
+    TypeElement typeIn(final ExecutableElement executable) {
+        TypeElement type = Stub()
+        type.enclosingElement >> executable
+        type
+    }
+
     def 'the constructor that declares a property is asked for its names'() {
         def constructor = executable(ElementKind.CONSTRUCTOR)
         TypeElement element = Stub()
@@ -61,6 +67,23 @@ class ConstructorNamesSpec extends Specification {
         TypeElement element = Stub()
         def target = type('T')
         def properties = [declaredBy(executable(ElementKind.METHOD))]
+
+        when:
+        def found = constructors.unknown(ctx, target, properties)
+
+        then:
+        1 * ctx.asTypeElement(target.type) >> Optional.of(element)
+        0 * _
+
+        expect:
+        found.empty
+    }
+
+    def 'a property without a declaration as a variable is none of a constructor'() {
+        TypeElement element = Stub()
+        def constructor = executable(ElementKind.CONSTRUCTOR)
+        def target = type('T')
+        def properties = [Property.required('a', type('String')).at(Subjects.of(typeIn(constructor), null, null))]
 
         when:
         def found = constructors.unknown(ctx, target, properties)

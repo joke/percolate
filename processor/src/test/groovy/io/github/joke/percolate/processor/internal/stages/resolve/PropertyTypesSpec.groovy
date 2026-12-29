@@ -96,6 +96,28 @@ class PropertyTypesSpec extends Specification {
         ['int'] | 1     | 'int'
     }
 
+    def 'with a named method, its results select the type'() {
+        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        def property = optional('a').overloaded([type('int')])
+        def member = binding(path: ['x']).withUsing(Optional.of('conv'))
+        def target = scope()
+
+        when:
+        def selected = spied.chosen(target, property, member, ['a'])
+
+        then:
+        1 * spied.sourcePath(member) >> ['x']
+        1 * sourcePaths.types(['x'], inputs(), ctx) >> [type('S')]
+        1 * spied.isUnread(['x'], [type('S')]) >> false
+        1 * spied.results('conv', type('String'), member, [type('S')], target) >> [type('R')]
+        1 * spied.single(target, property, member, [type('R')], ['a']) >> Optional.of(type('int'))
+        1 * spied._
+        0 * _
+
+        expect:
+        selected == Optional.of(type('int'))
+    }
+
     def 'the source path of a member with a default stands below it: #path'() {
         expect:
         check.sourcePath(member) == path

@@ -40,9 +40,11 @@ class ArgumentRefusalsSpec extends Specification {
         refusal.correction.apply(null)
     }
 
-    def 'a rule that asks for no parameter is not refused'() {
+    def 'a rule that asks for no parameter is not refused, also in a method with unknown names'() {
+        def unnamed = key(inputs: inputs(input('arg0', type('A')).withUnnamed(Optional.of('no names'))))
+
         expect:
-        refusals.refusalOf(goal, rule('m', 1, Premise.from(type('A')))).empty
+        refusals.refusalOf(unnamed, rule('m', 1, Premise.from(type('A')))).empty
     }
 
     def 'unknown names come before missing ones: #unknown'() {
@@ -86,6 +88,7 @@ class ArgumentRefusalsSpec extends Specification {
         expect:
         text(refusal) == 'no names'
         advice(refusal) == proposed
+        refusal.subject == Subjects.none()
 
         where:
         asked      | proposed
@@ -134,6 +137,7 @@ class ArgumentRefusalsSpec extends Specification {
         text(refusal) == "no parameter of the mapper method has the name A of a parameter of 'label()'. " +
                 'The mapper method has S'
         advice(refusal) == Optional.of('do')
+        refusal.subject == Subjects.none()
     }
 
     def 'all names of the mapper method are not refused'() {

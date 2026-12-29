@@ -64,6 +64,21 @@ class OverloadsSpec extends Specification {
         false    | false  | false   | true       | 1
     }
 
+    def 'the candidates of a tier compete by their type'() {
+        def candidates = [TypeUse.nonNull(first)]
+
+        when:
+        def found = overloads.select(candidates, [TypeUse.nonNull(source)], [], ctx)
+
+        then:
+        1 * ctx.isSameType(source, first) >> true
+        1 * specificity.mostSpecific(candidates, { it.apply(candidates[0]) == ['': first] }, ctx) >> candidates
+        0 * _
+
+        expect:
+        found == candidates
+    }
+
     def 'else the candidates that a method gives from the source or its value are left'() {
         Overloads spied = Spy(constructorArgs: [specificity])
         def candidates = [TypeUse.nonNull(first), TypeUse.nonNull(second)]

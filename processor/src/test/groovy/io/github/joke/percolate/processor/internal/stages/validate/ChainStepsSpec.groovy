@@ -162,4 +162,16 @@ class ChainStepsSpec extends Specification {
         expect:
         steps.how(goal, build) == 'by a build or b build'
     }
+
+    def 'two spots are one place if their path, their parts and their argument are equal: #cause'() {
+        expect:
+        steps.isAt(root.member('x'), other) == expected
+
+        where:
+        cause              | other                                                   | expected
+        'the same'         | Spot.root('map()').member('x')                          | true
+        'another path'     | Spot.root('map()').member('y')                          | false
+        'another part'     | new Spot('map()', ['element'], ['x'], ['x'], true)      | false
+        'another argument' | new Spot('map()', [], ['x'], ['x'], true, 'p')          | false
+    }
 }

@@ -149,6 +149,29 @@ class ResolveNamesStageSpec extends Specification {
         result.get().warnings == [Diagnostic.warning(place, 'map(Person): odd')]
     }
 
+    def 'unknown names of the method are reported one time'() {
+        def declared = directives(binds: [
+                new Bind(['a'], ['one'], Stub(Subject)), new Bind(['b'], ['two'], Stub(Subject))])
+        def first = new NameError(Stub(Subject), 'no names')
+        def second = new NameError(Stub(Subject), 'no names')
+
+        when:
+        stage.resolve(context, declared, resolveCtx)
+
+        then:
+        1 * parameterNames.unknown(mapping) >> Optional.of('no names')
+        1 * resolveCtx.typeUse(parameter.asType(), parameter) >> type('Person')
+        1 * sourcePaths.check(declared.binds[0], { it.all*.name == ['person'] }, resolveCtx) >> Optional.of(first)
+        1 * sourcePaths.check(declared.binds[1], { it.all*.name == ['person'] }, resolveCtx) >> Optional.of(second)
+        1 * bindingTree.of(declared) >> binding()
+        1 * resolveCtx.typeUse(mapping.returnType, mapping) >> type('T')
+        1 * targets.check({ it.rejected }, binding(), type('T'), []) >> binding()
+        1 * sourceCheck.check({ TargetCheck.Scope scope -> scope.ctx.is(resolveCtx) }, declared, binding(), true)
+        2 * context.isBroken(mapping) >> true
+        1 * context.report(mapping) { it.message == 'map(Person): no names' }
+        0 * _
+    }
+
     def 'each error is reported with the signature, and the method gets no tree'() {
         def published = inputs(input('person', type('Person')))
         def declared = directives(binds: [new Bind(['a'], ['nope'], Stub(Subject))])
@@ -259,6 +282,7 @@ class ResolveNamesStageSpec extends Specification {
         input.parameter == 'person'
         input.name == 'who'
         input.ambient == ambient
+        input.unnamed.empty
 
         where:
         visibility           || ambient

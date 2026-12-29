@@ -669,6 +669,19 @@ class NamedCaseSpec extends Specification {
         phase << [1, 2]
     }
 
+    def 'without a candidate that takes the arguments, none is closest'() {
+        when:
+        def found = named.closestByName(goal, [one, two])
+
+        then:
+        (2 * 2) * arguments.takes(goal, { it in [one, two] }) { it != null } >> false
+        1 * named._
+        0 * _
+
+        expect:
+        found == []
+    }
+
     def 'the difference is in the text'() {
         when:
         def text = named.differing(goal, [one])
