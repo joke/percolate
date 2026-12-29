@@ -2,10 +2,11 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Binding;
+import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
-import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
+import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -14,7 +15,6 @@ import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
-import javax.lang.model.element.ExecutableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -22,13 +22,13 @@ import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The words for a gap: the conversion that is missing, and the methods that stand near it.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class GapText {
 
     private final UnreachedGoals unreachedGoals;
+    private final NamedCalls calls;
 
     // The conversion that is missing, with the types and the declaration that lead to it.
     @VisibleForTesting
@@ -130,28 +130,46 @@ public class GapText {
         return Signatures.whyUnusable(method);
     }
 
-    // A method whose parameters all have names of the mapper method takes them without a source.
+    // A method that takes no source can take the parameters of the mapper method by their names. The options for the
+    // source have to go with it.
     @VisibleForTesting
     Optional<String> withoutSource(final MapperContext ctx, final MethodPlan plan, final GoalNode miss) {
         final var goal = miss.getGoal();
-        final var names =
-                plan.getInputs().getAll().stream().map(Input::sourceName).collect(toUnmodifiableList());
         return goal.using()
-                .filter(name -> goal.source().isPresent())
-                .filter(name -> requireNonNull(ctx.getCallableMethods())
-                        .named(name)
-                        .anyMatch(method -> takesByName(method.getMethod().getMethod(), names)))
-                .map(name -> "Remove source from @Map, so that '" + name
+                .filter(name -> hasSource(goal))
+                .filter(name -> takesOnlyByName(ctx, plan, goal, name))
+                .map(name -> "Remove source" + options(goal) + " from @Map, so that '" + name
                         + "' gets the parameters of the mapper method by their names");
     }
 
+    // With a default, the source stands below the target.
     @VisibleForTesting
-    boolean takesByName(final ExecutableElement method, final List<String> names) {
-        final var parameters = method.getParameters();
-        return parameters.size() > 1
-                && parameters.stream()
-                        .allMatch(parameter ->
-                                names.contains(parameter.getSimpleName().toString()));
+    boolean hasSource(final GoalKey goal) {
+        return goal.source().isPresent() || goal.getBinding().member(ARGUMENT).isPresent();
+    }
+
+    @VisibleForTesting
+    boolean takesOnlyByName(final MapperContext ctx, final MethodPlan plan, final GoalKey goal, final String name) {
+        final var resolveCtx = requireNonNull(ctx.getResolveCtx());
+        return !calls.takesSource(name, goal.target(), plan.getInputs(), resolveCtx)
+                && calls.takesByName(name, goal.target(), plan.getInputs(), plan.getMethod(), resolveCtx);
+    }
+
+    @VisibleForTesting
+    String options(final GoalKey goal) {
+        final var binding = goal.getBinding();
+        return binding.getOptions().isEmpty() && binding.member(ARGUMENT).isEmpty()
+                ? ""
+                : " and the options that need it";
+    }
+
+    // A reason of a strategy calls what has to take a value the target. For an argument, this is the parameter.
+    @VisibleForTesting
+    String targetOfArgument(final Spot spot) {
+        return spot.getArgument().isEmpty()
+                ? ""
+                : ". Here, \"the target\" means the parameter '" + spot.getArgument()
+                        + "' of the method that using names";
     }
 
     // The source path that the author declared for the target of the spot, if it has one.

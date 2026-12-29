@@ -48,6 +48,32 @@ class NamedArgumentsErrorSpec extends Specification {
         errors.first().contains('Remove source from @Map')
     }
 
+    def 'the source is to be removed with the options that need it: #option'() {
+        expect:
+        def errors = errors(['@Map(target = "v", source = "a", ' + option + ', using = "label") Out map(A a, B b);',
+                             'default String label(A a, B b) { return ""; }'])
+        errors.size() == 1
+        errors.first().contains('Remove source and the options that need it from @Map')
+
+        where:
+        option << ['format = "x"', 'defaultValue = "x"']
+    }
+
+    def 'no advice to remove the source if that gives an error again: #cause'() {
+        expect:
+        def errors = errors(declarations)
+        errors.every { !it.contains('Remove source') }
+
+        where:
+        cause                       | declarations
+        'the generated method'      | ['@Map(source = "a", using = "map") String map(A a, B b);']
+        'two sets of parameters'    | ['@Map(target = "v", source = "a", using = "label") Out map(A a, B b, A c);',
+                                       'default String label(A a, B b) { return ""; }',
+                                       'default String label(A a, A c) { return ""; }']
+        'a method that takes a source' | ['@Map(target = "v", source = "a", using = "label") Out map(A a, @Ambient B b);',
+                                       'default @org.jspecify.annotations.Nullable String label(A a, @Ambient B b) { return ""; }']
+    }
+
     def 'unknown names never connect two methods: #cause'() {
         def base = 'public interface Base { @io.github.joke.percolate.Map(target = "v", using = "label") m.Out map(' +
                 mapped + '); }'

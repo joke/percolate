@@ -106,14 +106,29 @@ class NamedArgumentsSpec extends Specification {
         expect:
         def compilation = compile('@Map(target = "label", using = "label") View convert(' + parameters + '); ' + method)
         compilation.status() == Compilation.Status.FAILURE
-        compilation.errors()*.getMessage(Locale.ROOT).join('\n').contains(expected)
+        def message = compilation.errors()*.getMessage(Locale.ROOT).join('\n')
+        expected.every { message.contains(it) }
 
         where:
         cause                       | parameters                                          | method                                                             | expected
-        'a null for a non-null one' | 'Account account, @org.jspecify.annotations.Nullable Settings settings' | 'default String label(Account account, Settings settings) { return ""; }' | 'settings'
-        'no conversion'             | 'Account account, Settings settings'                | 'default String label(Account account, Integer settings) { return ""; }' | 'settings'
-        'no mapped parameter'       | 'Account account'                                   | 'default String label(@io.github.joke.percolate.Ambient Settings s) { return ""; }' | 'at least one mapped parameter'
-        'no equal name'             | 'Account account, Settings settings'                | 'default String label(Account account, Settings setings) { return ""; }' | 'setings'
+        'a null for a non-null one' | 'Account account, @org.jspecify.annotations.Nullable Settings settings' | 'default String label(Account account, Settings settings) { return ""; }' | ["the argument 'settings' of the target 'label'", 'can be null', "using: 'label(", 'the parameter \'settings\' of the method that using names']
+        'no conversion'             | 'Account account, Settings settings'                | 'default String label(Account account, Integer settings) { return ""; }' | ["the argument 'settings' of the target 'label'", 'm.Settings', 'java.lang.Integer']
+        'no mapped parameter'       | 'Account account'                                   | 'default String label(@io.github.joke.percolate.Ambient Settings s) { return ""; }' | ['at least one mapped parameter']
+        'no equal name'             | 'Account account, Settings settings'                | 'default String label(Account account, Settings setings) { return ""; }' | ["'setings'"]
+    }
+
+    def 'a null argument is an error also for a target that accepts absence'() {
+        def view = 'public class Maybe { public void setLabel(@org.jspecify.annotations.Nullable String v) {} }'
+        def sources = [mapper('@Map(target = "label", using = "label") Maybe convert(' +
+                '@org.jspecify.annotations.Nullable Settings settings); ' +
+                'default String label(Settings settings) { return ""; }'), SETTINGS, view].collect { text ->
+            def name = (text =~ /(?:class|interface) (\w+)/)[0][1]
+            PercolateCompiler.source("m.${name}", 'package m; import io.github.joke.percolate.*;', text)
+        }
+
+        expect:
+        PercolateCompiler.compileAll(sources).errors()*.getMessage(Locale.ROOT)
+                .any { it.contains("the argument 'settings' of the target 'label'") && it.contains('can be null') }
     }
 
     def 'an option requires a source: #option'() {

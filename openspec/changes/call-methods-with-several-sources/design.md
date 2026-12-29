@@ -222,4 +222,11 @@ The errors for names (tasks 6.2 and 6.3):
 
 - `ArgumentRefusals` in `expand` has the refusals. One refusal of a call names all its parameters without an equal name. It stands at the declaration.
 - A similar name is proposed first, else a `source` for a method with one mapped parameter.
-- The proposal to remove `source` comes from `GapText.withoutSource` in `validate`, because the strategy does not see the parameters of the mapper method. It applies if a method with the name has more than one parameter and each name is that of a parameter of the mapper method. An `@Ambient` parameter counts there too, because the engine does not read the annotation.
+- The proposal to remove `source` comes from `GapText.withoutSource` in `validate`, because the strategy does not see the parameters of the mapper method.
+
+Verification:
+
+- The first form of the proposal to remove `source` counted the parameters of the methods. It gave wrong advice for a method that takes a source, for the generated method itself and for overloads with different sets of parameters. `NamedCalls` now asks the strategies: no method takes a source, a method has only names of the mapper method, these methods take one set of names, and none of them is the generated one. The engine thus still reads no annotation.
+- With `defaultValue`, `format` or `zone`, the proposal also says to remove the options for the source, because they require a `source`.
+- A reason of a strategy says "the target" for what has to take a value. At an argument, `GapText.targetOfArgument` adds that this is the parameter. The SPI `Place` and the texts of the strategies do not change.
+- With an overloaded setter and an ambiguity between methods with different result types, the error is that of the setter ("does not select one of them") and not the ambiguity. `using` with a `source` did this before the change too.
