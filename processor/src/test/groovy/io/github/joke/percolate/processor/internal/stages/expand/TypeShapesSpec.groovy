@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.Nullability
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

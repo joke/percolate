@@ -106,7 +106,7 @@ class TypeShapes {
                 .map(ContainerView::getContainer)
                 .filter(Presence.class::isInstance)
                 .map(Presence.class::cast)
-                .filter(presence -> presence.acceptsNull())
+                .filter(Presence::acceptsNull)
                 .isPresent();
     }
 }

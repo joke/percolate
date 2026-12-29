@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import lombok.Getter;
@@ -16,6 +15,7 @@ import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Comparator.comparing;
+import static java.util.Objects.requireNonNullElse;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The extensions of a compilation: one ServiceLoader call, and one instance of each registered class. They are ordered
@@ -28,16 +28,19 @@ class Extensions {
     @Getter(lazy = true)
     private final Loaded loaded = load();
 
+    @VisibleForTesting
     List<Extension> getAll() {
         return getLoaded().getAll();
     }
 
     // What a constructor threw, by the name of its class.
+    @VisibleForTesting
     Map<String, Throwable> getFailures() {
         return getLoaded().getFailures();
     }
 
     // Each extension that has the role, in the same order. A class with two roles is in both lists with one instance.
+    @VisibleForTesting
     <T> List<T> of(final Class<T> role) {
         return getAll().stream().filter(role::isInstance).map(role::cast).collect(toUnmodifiableList());
     }
@@ -57,7 +60,7 @@ class Extensions {
         try {
             into.getAll().add(provider.get());
         } catch (final ServiceConfigurationError e) {
-            into.getFailures().put(provider.type().getName(), Objects.requireNonNullElse(e.getCause(), e));
+            into.getFailures().put(provider.type().getName(), requireNonNullElse(e.getCause(), e));
         }
     }
 

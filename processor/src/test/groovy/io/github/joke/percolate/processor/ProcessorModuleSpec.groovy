@@ -29,13 +29,10 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDup
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
 import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.TextForm
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
@@ -52,7 +49,6 @@ import javax.annotation.processing.Filer
 import javax.annotation.processing.Messager
 import javax.annotation.processing.ProcessingEnvironment
 import javax.lang.model.SourceVersion
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements

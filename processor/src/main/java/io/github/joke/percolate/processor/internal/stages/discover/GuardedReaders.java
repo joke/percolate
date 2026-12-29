@@ -20,6 +20,7 @@ class GuardedReaders {
     private final ExtensionGuard guard;
 
     // What all readers declare for method.
+    @VisibleForTesting
     DirectiveSinkImpl read(final MapperContext ctx, final ResolvedMethod method) {
         final var sink = new DirectiveSinkImpl();
         return guard.guard(ctx, method, () -> ask(sink, reader -> reader.read(method.getMethod(), sink)))
@@ -27,6 +28,7 @@ class GuardedReaders {
     }
 
     // What all readers declare for the type of the mapper.
+    @VisibleForTesting
     DirectiveSinkImpl readMapper(final MapperContext ctx) {
         final var sink = new DirectiveSinkImpl();
         return guard.guard(ctx, () -> ask(sink, reader -> reader.readMapper(ctx.getMapperType(), sink)))

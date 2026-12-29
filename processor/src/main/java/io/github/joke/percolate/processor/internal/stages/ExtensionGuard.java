@@ -17,6 +17,7 @@ import lombok.SneakyThrows;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
+import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.Arrays.stream;
 import static java.util.Objects.requireNonNull;
 
@@ -63,7 +64,7 @@ public class ExtensionGuard {
 
     @VisibleForTesting
     void report(final MapperContext ctx, final Throwable thrown) {
-        ctx.report(error(Subjects.none(), failure(thrown)).asPermanent());
+        ctx.report(error(none(), failure(thrown)).asPermanent());
     }
 
     // Names the extension that threw. A virtual machine that cannot go on, and what no extension threw, go on. A

@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
@@ -14,8 +15,8 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.spi.Container.ARRAY;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static javax.lang.model.type.TypeKind.ARRAY;
 import static javax.lang.model.type.TypeKind.DECLARED;
 import static javax.lang.model.type.TypeKind.TYPEVAR;
 
@@ -95,7 +96,8 @@ public interface ResolveCtx {
     /** {@code use} as the container that it is or extends: a class that implements {@code List<A>} is one. */
     default Optional<ContainerView> viewOf(final TypeUse use) {
         return containerOf(use).or(() -> containers().stream()
-                .flatMap(container -> declarationOf(container)
+                // No declaration has the type name of arrays, so an array container gives no supertype.
+                .flatMap(container -> Optional.ofNullable(typeElementNamed(container.typeName()))
                         .flatMap(erasure -> asSuper(use, erasure))
                         .filter(supertype -> !supertype.getArguments().isEmpty())
                         .map(supertype -> new ContainerView(container, supertype))
@@ -106,13 +108,7 @@ public interface ResolveCtx {
     /** Whether {@code type} is {@code container} itself. */
     default boolean isContainer(final TypeMirror type, final Container container) {
         final var name = container.typeName();
-        return Container.ARRAY.equals(name) ? isArray(type) : isType(type, name);
-    }
-
-    /** The declaration of the type of {@code container}, or empty for arrays and for a type that is not there. */
-    default Optional<TypeElement> declarationOf(final Container container) {
-        final var name = container.typeName();
-        return Container.ARRAY.equals(name) ? Optional.empty() : Optional.ofNullable(typeElementNamed(name));
+        return ARRAY.equals(name) ? isArray(type) : isType(type, name);
     }
 
     // ---- type algebra --------------------------------------------------------------------------------------
@@ -144,7 +140,7 @@ public interface ResolveCtx {
 
     /** Whether {@code type} is an array. */
     default boolean isArray(final TypeMirror type) {
-        return type.getKind() == ARRAY;
+        return type instanceof ArrayType;
     }
 
     /** Whether {@code type} is a declared (class/interface) type. */

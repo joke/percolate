@@ -47,8 +47,7 @@ class ExtensionsSpec extends Specification {
 
         then:
         1 * extensions.load() >> new Extensions.Loaded([], [:])
-        2 * extensions.all
-        2 * extensions.loaded
+        4 * extensions._
         0 * _
 
         expect:
@@ -67,7 +66,7 @@ class ExtensionsSpec extends Specification {
 
         then:
         2 * extensions.all >> [plain, form, inherited, both]
-        2 * extensions.of(_ as Class)
+        2 * extensions._
         0 * _
 
         expect:
@@ -102,8 +101,7 @@ class ExtensionsSpec extends Specification {
 
         then:
         1 * extensions.load() >> new Extensions.Loaded([], failures)
-        1 * extensions.failures
-        1 * extensions.loaded
+        2 * extensions._
         0 * _
 
         expect:

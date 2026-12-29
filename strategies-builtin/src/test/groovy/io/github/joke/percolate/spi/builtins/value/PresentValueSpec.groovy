@@ -2,8 +2,8 @@ package io.github.joke.percolate.spi.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
@@ -412,7 +412,7 @@ class PresentValueSpec extends Specification {
         rule.get().premises[1] == Premise.present(TypeUse.nonNull(value), target)
     }
 
-    def 'a value of another presence type is mapped and then adopted'() {
+    def 'a value of another presence type is mapped and then adopted: #accepts'() {
         Presence from = Mock()
         def to = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))
         def view = new ContainerView(new OptionalContainer(), to)
@@ -423,15 +423,20 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        1 * from.acceptsNull() >> true
+        1 * from.acceptsNull() >> accepts
         1 * ctx.isSameType(value, wanted) >> false
         1 * from.map(CodeBlock.of('o'), 'v', CodeBlock.of('v')) >> CodeBlock.of('mapped')
         1 * from.valueOrNull(CodeBlock.of('mapped')) >> Optional.of(CodeBlock.of('read'))
         0 * _
 
         expect:
-        rule.premises[1] == Premise.present(TypeUse.nonNull(value), TypeUse.nullable(wanted))
+        rule.premises[1] == Premise.present(TypeUse.nonNull(value), new TypeUse(wanted, nullness, []))
         code == 'java.util.Optional.ofNullable(read)'
+
+        where:
+        accepts | nullness
+        true    | Nullability.NULLABLE
+        false   | Nullability.NON_NULL
     }
 
     def 'a flattened value of another presence type is adopted before the mapping'() {
