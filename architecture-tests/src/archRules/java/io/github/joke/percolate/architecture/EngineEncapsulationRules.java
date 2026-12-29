@@ -89,15 +89,15 @@ public class EngineEncapsulationRules implements ArchRulesService {
             .because("the engine interprets no annotation — reading one belongs to the DirectiveReaders, the "
                     + "single nullability resolver and the @Mapper declaration reader, all outside the engine");
 
-    static final ArchRule STRATEGY_MAY_NOT_TOUCH_THE_GRAPH = noClasses()
+    static final ArchRule EXTENSION_MAY_NOT_TOUCH_THE_GRAPH = noClasses()
             .that()
-            .implement(ROOT + ".spi.ExpansionStrategy")
+            .implement(ROOT + ".spi.Extension")
             .should()
             .dependOnClassesThat()
             .resideInAPackage(ENGINE_GRAPH)
             .allowEmptyShould(true)
-            .as("A strategy implementation may not touch the engine graph")
-            .because("a strategy decides locally from its Goal and ResolveCtx; the engine owns the search");
+            .as("An extension may not touch the engine graph")
+            .because("an extension answers one question locally; the engine owns the search");
 
     /**
      * Formerly three near-identical {@code EngineEncapsulationSpec} copies in strategies-builtin, reactor,
@@ -143,7 +143,7 @@ public class EngineEncapsulationRules implements ArchRulesService {
         return Map.of(
                 "processor-reads-no-mapping-annotation", PROCESSOR_READS_NO_MAPPING_ANNOTATION,
                 "engine-reads-no-raw-annotation", ENGINE_READS_NO_RAW_ANNOTATION,
-                "strategy-may-not-touch-graph", STRATEGY_MAY_NOT_TOUCH_THE_GRAPH,
+                "extension-may-not-touch-graph", EXTENSION_MAY_NOT_TOUCH_THE_GRAPH,
                 "engine-internals-encapsulated", ENGINE_INTERNALS_ARE_ENCAPSULATED);
     }
 }
