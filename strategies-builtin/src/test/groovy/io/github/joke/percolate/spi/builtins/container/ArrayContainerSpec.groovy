@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.container
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName
+import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
@@ -23,30 +24,9 @@ class ArrayContainerSpec extends Specification {
     @Subject
     ArrayContainer array = new ArrayContainer()
 
-    def 'it matches an array only: #matches'() {
-        when:
-        def result = array.matches(type, ctx)
-
-        then:
-        1 * ctx.isArray(type) >> matches
-        0 * _
-
+    def 'it is the container of arrays'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'it has no declaration'() {
-        when:
-        def result = array.erasure(ctx)
-
-        then:
-        0 * _
-
-        expect:
-        result.empty
+        array.typeName() == Container.ARRAY
     }
 
     def 'it opens a stream of its elements and copies by a clone'() {

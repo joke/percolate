@@ -87,7 +87,7 @@ public interface ResolveCtx {
             return Optional.empty();
         }
         return containers().stream()
-                .filter(container -> container.matches(use.getType(), this))
+                .filter(container -> isContainer(use.getType(), container))
                 .findFirst()
                 .map(container -> new ContainerView(container, use));
     }
@@ -95,13 +95,24 @@ public interface ResolveCtx {
     /** {@code use} as the container that it is or extends: a class that implements {@code List<A>} is one. */
     default Optional<ContainerView> viewOf(final TypeUse use) {
         return containerOf(use).or(() -> containers().stream()
-                .flatMap(container -> container
-                        .erasure(this)
+                .flatMap(container -> declarationOf(container)
                         .flatMap(erasure -> asSuper(use, erasure))
                         .filter(supertype -> !supertype.getArguments().isEmpty())
                         .map(supertype -> new ContainerView(container, supertype))
                         .stream())
                 .findFirst());
+    }
+
+    /** Whether {@code type} is {@code container} itself. */
+    default boolean isContainer(final TypeMirror type, final Container container) {
+        final var name = container.typeName();
+        return Container.ARRAY.equals(name) ? isArray(type) : isType(type, name);
+    }
+
+    /** The declaration of the type of {@code container}, or empty for arrays and for a type that is not there. */
+    default Optional<TypeElement> declarationOf(final Container container) {
+        final var name = container.typeName();
+        return Container.ARRAY.equals(name) ? Optional.empty() : Optional.ofNullable(typeElementNamed(name));
     }
 
     // ---- type algebra --------------------------------------------------------------------------------------

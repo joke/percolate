@@ -8,7 +8,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVisitor
 
@@ -31,34 +30,9 @@ class FluxContainerSpec extends Specification {
         flux.intermediate() == FLUX
     }
 
-    def 'it matches a Flux only: #matches'() {
-        when:
-        def result = flux.matches(type, ctx)
-
-        then:
-        1 * ctx.isType(type, FLUX) >> matches
-        0 * _
-
+    def 'it is the container of Flux'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is the type of the classpath, if there is one'() {
-        when:
-        def result = flux.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed(FLUX) >> found
-        0 * _
-
-        expect:
-        result == Optional.ofNullable(found)
-
-        where:
-        found << [Mock(TypeElement), null]
+        flux.typeName() == 'reactor.core.publisher.Flux'
     }
 
     def 'it reads an array again for each subscriber'() {

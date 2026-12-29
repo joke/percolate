@@ -8,8 +8,6 @@ import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
 // The sequence java.util.stream.Stream, on which the JDK sequences map their elements.
@@ -20,13 +18,8 @@ public final class StreamContainer implements Sequence {
     static final String STREAM = "java.util.stream.Stream";
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.isStream(type);
-    }
-
-    @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed(STREAM));
+    public String typeName() {
+        return STREAM;
     }
 
     @Override

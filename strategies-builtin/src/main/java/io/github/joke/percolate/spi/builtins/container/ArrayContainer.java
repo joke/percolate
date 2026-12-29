@@ -13,8 +13,6 @@ import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Arrays;
 import java.util.Optional;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -26,13 +24,8 @@ import static io.github.joke.percolate.spi.builtins.container.StreamContainer.ST
 public final class ArrayContainer implements Sequence {
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.isArray(type);
-    }
-
-    @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.empty();
+    public String typeName() {
+        return ARRAY;
     }
 
     @Override

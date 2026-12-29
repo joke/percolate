@@ -7,11 +7,8 @@ import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
-import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
 import java.util.Set;
-import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
@@ -34,13 +31,8 @@ public final class MonoContainer implements Presence, NonNullContent {
     }
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-        return ctx.isType(type, MONO);
-    }
-
-    @Override
-    public Optional<TypeElement> erasure(final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed(MONO));
+    public String typeName() {
+        return MONO;
     }
 
     @Override

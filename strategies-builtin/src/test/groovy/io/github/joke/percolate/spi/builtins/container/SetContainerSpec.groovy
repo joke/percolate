@@ -25,33 +25,9 @@ class SetContainerSpec extends Specification {
     @Subject
     SetContainer set = new SetContainer()
 
-    def 'it matches a Set only: #matches'() {
-        when:
-        def result = set.matches(type, ctx)
-
-        then:
-        1 * ctx.isSet(type) >> matches
-        0 * _
-
+    def 'it is the container of java.util.Set'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is that of java.util.Set'() {
-        TypeElement element = Mock()
-
-        when:
-        def result = set.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.Set') >> element
-        0 * _
-
-        expect:
-        result == Optional.of(element)
+        set.typeName() == 'java.util.Set'
     }
 
     def 'it collects into a LinkedHashSet'() {

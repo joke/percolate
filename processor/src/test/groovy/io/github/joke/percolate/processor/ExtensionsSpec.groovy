@@ -8,7 +8,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** The one place that loads the extensions, and that says which roles each of them has. */
@@ -131,13 +130,8 @@ class ExtensionsSpec extends Specification {
 
     static class FormContainer extends Form implements Container {
         @Override
-        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-            false
-        }
-
-        @Override
-        Optional<TypeElement> erasure(final ResolveCtx ctx) {
-            Optional.empty()
+        String typeName() {
+            'x.FormContainer'
         }
     }
 }

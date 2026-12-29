@@ -7,7 +7,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** {@link StreamContainer}: the sequence Stream. */
@@ -20,33 +19,9 @@ class StreamContainerSpec extends Specification {
     @Subject
     StreamContainer stream = new StreamContainer()
 
-    def 'it matches a Stream only: #matches'() {
-        when:
-        def result = stream.matches(type, ctx)
-
-        then:
-        1 * ctx.isStream(type) >> matches
-        0 * _
-
+    def 'it is the container of java.util.stream.Stream'() {
         expect:
-        result == matches
-
-        where:
-        matches << [true, false]
-    }
-
-    def 'the declaration is that of java.util.stream.Stream'() {
-        TypeElement element = Mock()
-
-        when:
-        def result = stream.erasure(ctx)
-
-        then:
-        1 * ctx.typeElementNamed('java.util.stream.Stream') >> element
-        0 * _
-
-        expect:
-        result == Optional.of(element)
+        stream.typeName() == 'java.util.stream.Stream'
     }
 
     def 'its elements are mapped on itself, and it takes those of a stream only'() {
