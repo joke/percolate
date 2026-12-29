@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the strategy author surface for the expansion engine: immutable result types, strategy interfaces, built-in strategies, and service registration via ServiceLoader and AutoService.
+This spec defines the strategy author surface for the expansion engine: immutable result types, one interface for each role (`Conversion`, `Construction`, `Accessor`, `Sequence`, `Presence`, `TextForm`, `DirectiveReader` and `RuleStrategy`), built-in strategies, and registration of all roles for the one service `Extension` with ServiceLoader and AutoService.
 
 ## Requirements
 
