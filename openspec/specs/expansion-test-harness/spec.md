@@ -15,8 +15,8 @@ without compiling sources.
 
 The remaining discovery reads (member enumeration via `getLocalAndInheritedMethods`/`getAllMembers`, the
 callable-method index) SHALL keep the existing thin-reader split: the raw read in a thin collaborator, the pure
-decision logic (`isAbstract`/`isObjectMethod` filtering, single-parameter/return-type filtering and
-assignability) in a collaborator unit-testable **without javac**, exercised on plain data with any
+decision logic (`isAbstract`/`isObjectMethod` filtering, the filtering of callable methods by access, name and
+return type, and assignability) in a collaborator unit-testable **without javac**, exercised on plain data with any
 `javax.lang.model` value passed through as a never-stubbed opaque token. Thin readers SHALL be covered by the
 compile-based feature-e2e layer, not by a unit-test javac substrate. No discovery-stage unit spec SHALL
 construct a `JavacTask` or a javac-backed type fixture.
