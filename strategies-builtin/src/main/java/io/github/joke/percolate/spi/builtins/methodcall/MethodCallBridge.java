@@ -5,12 +5,12 @@ import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CallableMethods;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.IncomingValues;
 import io.github.joke.percolate.spi.MethodCandidate;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -161,12 +161,12 @@ public final class MethodCallBridge implements RuleStrategy {
     }
 
     @VisibleForTesting
-    OperationCodegen renderCodegen(final MethodCandidate candidate, final List<Premise> premises) {
+    Codegen renderCodegen(final MethodCandidate candidate, final List<Premise> premises) {
         final var receiver = candidate.getReceiver().asExpression();
         final var method = candidate.getMethod();
         final var methodName = method.getMethod().getSimpleName().toString();
         final var premiseNames = premises.stream().map(Premise::getName).collect(toUnmodifiableList());
-        return inputs -> renderCall(receiver, methodName, premiseNames, inputs);
+        return code -> renderCall(receiver, methodName, premiseNames, code);
     }
 
     // CodeBlock.joining is JavaPoet's own collector, not Collectors.joining, which is already static-imported
@@ -177,8 +177,8 @@ public final class MethodCallBridge implements RuleStrategy {
             final CodeBlock receiver,
             final String methodName,
             final List<String> premiseNames,
-            final IncomingValues inputs) {
-        final var args = premiseNames.stream().map(inputs::byName).collect(CodeBlock.joining(", "));
+            final CodeContext code) {
+        final var args = premiseNames.stream().map(code::value).collect(CodeBlock.joining(", "));
         return CodeBlock.of("$L$Z.$N($L)", receiver, methodName, args);
     }
 }

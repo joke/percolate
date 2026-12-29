@@ -7,10 +7,9 @@ import io.github.joke.percolate.spi.builtins.TestMembers
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.BodyCodegen
-import io.github.joke.percolate.spi.BodyRenderContext
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
@@ -94,7 +93,7 @@ class EnumConversionSpec extends Specification {
             weight == Weights.EXPENSIVE
             weight > Weights.STEP
             premises == [Premise.source(TypeUse.nonNull(sourceType))]
-            codegen instanceof BodyCodegen
+            codegen.form() == Codegen.Form.STATEMENTS
             consumed.empty
         }
     }
@@ -118,7 +117,7 @@ class EnumConversionSpec extends Specification {
     // The @MapEnum entries are stamped consumed on the rule, which is how the engine later tells a used entry from one
     // without an effect.
     def 'the conversion stamps the entries as consumed, and its code renders the overrides'() {
-        BodyRenderContext context = Mock()
+        CodeContext context = Mock()
         TypeMirror sourceType = Mock()
         def effective = enumOverride('NEW', 'CREATED')
 
@@ -133,7 +132,7 @@ class EnumConversionSpec extends Specification {
         1 * targetType.toString() >> 'Status'
         1 * ctx.option('percolate.switch.style') >> Optional.of('CLASSIC')
         1 * context.sourceVersion() >> SourceVersion.RELEASE_11
-        1 * context.single() >> CodeBlock.of('v')
+        1 * context.value() >> CodeBlock.of('v')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
         0 * _
 
@@ -168,7 +167,7 @@ class EnumConversionSpec extends Specification {
         TypeMirror sourceType = Mock()
         def source = TypeUse.nonNull(sourceType)
         def refusal = Refusal.of(Subjects.none(), 'uncovered')
-        def rule = ConversionStep.constant('x', Mock(OperationCodegen))
+        def rule = ConversionStep.constant('x', Mock(Codegen))
         EnumConversion spied = Spy()
 
         when:
@@ -402,7 +401,7 @@ return switch (v) {
     // ---- render: dispatches by the effective style, and the classic/arrow coverage split holds end-to-end ----------
 
     def 'render defers coverage entirely to javac on the arrow tier — no throw for the same incomplete coverage'() {
-        BodyRenderContext context = Mock()
+        CodeContext context = Mock()
 
         when:
         def rendered = enumConversion.render(context, targetType, ['NEW', 'CANCELLED'], [NEW: 'NEW'], ctx).toString()
@@ -410,7 +409,7 @@ return switch (v) {
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.of('ARROW')
         1 * context.sourceVersion() >> SourceVersion.RELEASE_17
-        1 * context.single() >> CodeBlock.of('v')
+        1 * context.value() >> CodeBlock.of('v')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
         0 * _
 
@@ -424,7 +423,7 @@ return switch (v) {
 
     // AUTO on a 14+ target must be resolved to ARROW before dispatch — the raw option is never what chooses a tier.
     def 'render resolves an AUTO style against the target version, reaching the arrow tier on 17'() {
-        BodyRenderContext context = Mock()
+        CodeContext context = Mock()
 
         when:
         def rendered = enumConversion.render(context, targetType, ['NEW'], [NEW: 'NEW'], ctx).toString()
@@ -432,7 +431,7 @@ return switch (v) {
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
         1 * context.sourceVersion() >> SourceVersion.RELEASE_17
-        1 * context.single() >> CodeBlock.of('v')
+        1 * context.value() >> CodeBlock.of('v')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
         0 * _
 
@@ -446,7 +445,7 @@ return switch (v) {
 
     // The classic tier is chosen by the same resolveStyle call, from the target version rather than the style option.
     def 'render falls to the classic tier on a pre-14 target version'() {
-        BodyRenderContext context = Mock()
+        CodeContext context = Mock()
 
         when:
         def rendered = enumConversion.render(context, targetType, ['NEW'], [NEW: 'NEW'], ctx).toString()
@@ -454,7 +453,7 @@ return switch (v) {
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
         1 * context.sourceVersion() >> SourceVersion.RELEASE_11
-        1 * context.single() >> CodeBlock.of('v')
+        1 * context.value() >> CodeBlock.of('v')
         1 * targetType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
         0 * _
 

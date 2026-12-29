@@ -13,14 +13,14 @@ public class Read {
 
     String label;
     int weight;
-    OperationCodegen codegen;
+    Codegen codegen;
     TypeUse result;
 
     /** Where the member that is read is declared. It only places the text of an error. */
     @EqualsAndHashCode.Exclude
     Subject subject;
 
-    public Read(final String label, final int weight, final OperationCodegen codegen, final TypeUse result) {
+    public Read(final String label, final int weight, final Codegen codegen, final TypeUse result) {
         this(label, weight, codegen, result, none());
     }
 

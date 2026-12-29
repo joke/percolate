@@ -5,7 +5,7 @@ import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolveCtx
@@ -35,7 +35,7 @@ class BigNumberConversionSpec extends Specification {
     TypeMirror floatType = Mock()
     TypeMirror bigInteger = Mock()
     TypeElement bigIntegerElement = Mock()
-    IncomingValues inputs = Mock()
+    CodeContext inputs = Mock()
     BigNumberConversion conversion = new BigNumberConversion()
 
     def 'a goal without a source has no conversion'() {
@@ -199,7 +199,7 @@ class BigNumberConversionSpec extends Specification {
 
         then:
         1 * ctx.primitiveType(TypeKind.LONG) >> longType
-        1 * inputs.single() >> CodeBlock.of('value')
+        1 * inputs.value() >> CodeBlock.of('value')
         _ * longType.kind >> TypeKind.LONG
         _ * target.kind >> TypeKind.INT
         0 * _
@@ -223,7 +223,7 @@ class BigNumberConversionSpec extends Specification {
         1 * bigIntegerElement.asType() >> bigInteger
         1 * ctx.primitiveType(TypeKind.DOUBLE) >> doubleType
         1 * ctx.primitiveType(TypeKind.FLOAT) >> floatType
-        4 * inputs.single() >> CodeBlock.of('value')
+        4 * inputs.value() >> CodeBlock.of('value')
         _ * longType.kind >> TypeKind.LONG
         _ * bigInteger.kind >> TypeKind.INT
         _ * doubleType.kind >> TypeKind.DOUBLE

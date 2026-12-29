@@ -3,10 +3,12 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Presence;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // The presence type reactor.core.publisher.Mono. Its value cannot be read without blocking, which only the module
 // reactor-blocking does.
@@ -30,29 +32,29 @@ public final class MonoContainer implements Presence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value) {
-        return CodeBlock.of("$T.just($L)", TYPE, value);
+    public Codegen wrap() {
+        return code -> CodeBlock.of("$T.just($L)", TYPE, code.value());
     }
 
     @Override
-    public CodeBlock ofNullable(final CodeBlock value) {
-        return CodeBlock.of("$T.justOrEmpty($L)", TYPE, value);
+    public Codegen ofNullable() {
+        return code -> CodeBlock.of("$T.justOrEmpty($L)", TYPE, code.value());
     }
 
-    // It does not block: the default is a part of the chain.
     @Override
-    public Optional<CodeBlock> withDefault(final CodeBlock container, final CodeBlock value) {
-        return Optional.of(CodeBlock.of("$L$Z.defaultIfEmpty($L)", container, value));
+    public Optional<Codegen> withDefault(final Codegen value) {
+        return Optional.of(code -> CodeBlock.of("$L$Z.defaultIfEmpty($L)", code.value(), value.render(code)));
     }
 
-    // Mono.justOrEmpty also takes an Optional, and unwraps it. So a value that is read from another presence type
-    // goes through an Optional: a content that is an Optional itself then stays as it is.
     @Override
-    public CodeBlock adopt(final Presence other, final CodeBlock value) {
-        return ofNullable(other.asOptional(value)
-                .orElseGet(() -> CodeBlock.of(
-                        "$T.ofNullable($L)",
-                        Optional.class,
-                        other.valueOrNull(value).orElseThrow())));
+    public Codegen adopt(final Presence other) {
+        return ofNullable()
+                .after(other.asOptional()
+                        .orElseGet(() -> optionalOf(other.valueOrNull().orElseThrow())));
+    }
+
+    @VisibleForTesting
+    Codegen optionalOf(final Codegen value) {
+        return code -> CodeBlock.of("$T.ofNullable($L)", Optional.class, value.render(code));
     }
 }

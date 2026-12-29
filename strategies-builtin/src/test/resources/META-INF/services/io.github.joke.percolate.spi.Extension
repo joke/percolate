@@ -19,3 +19,9 @@ io.github.joke.percolate.spi.builtins.assembly.ReasonFixtureConstruction
 io.github.joke.percolate.spi.builtins.roles.CodeTableFixture
 io.github.joke.percolate.docs.extending.DurationSeconds
 io.github.joke.percolate.docs.extending.FetchAccessor
+io.github.joke.percolate.spi.builtins.contract.TallyFixtureStrategy
+io.github.joke.percolate.spi.builtins.contract.TwinNameFixtureStrategy
+io.github.joke.percolate.spi.builtins.contract.TypoFixtureStrategy
+io.github.joke.percolate.spi.builtins.contract.StampFixtureConversion
+io.github.joke.percolate.docs.extending.CrateContainer
+io.github.joke.percolate.docs.extending.TaggedMapping

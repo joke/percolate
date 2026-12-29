@@ -7,6 +7,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.lib.javapoet.WildcardTypeName;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -34,14 +35,15 @@ public final class ArrayContainer implements Sequence {
     }
 
     @Override
-    public CodeBlock open(final CodeBlock sequence) {
-        return CodeBlock.of("$T.stream($L)", Arrays.class, sequence);
+    public Codegen open() {
+        return code -> CodeBlock.of("$T.stream($L)", Arrays.class, code.value());
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(intermediate).filter(STREAM::equals).map(name -> toArray(elements, target.argument(0), ctx));
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of(intermediate)
+                .filter(STREAM::equals)
+                .map(name -> code -> toArray(code.value(), target.argument(0), ctx));
     }
 
     @VisibleForTesting
@@ -51,18 +53,21 @@ public final class ArrayContainer implements Sequence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        final var element = target.argument(0);
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return code -> single(code.value(), target.argument(0), ctx);
+    }
+
+    @VisibleForTesting
+    CodeBlock single(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
         final var creatable = creatable(element, ctx);
         return typed(CodeBlock.of("new $T[] {$L}", creatable, value), element, creatable);
     }
 
     @Override
-    public Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L$Z.clone()", sequence));
+    public Optional<Codegen> copy(final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$L$Z.clone()", code.value()));
     }
 
-    // Java creates no array of a type with type arguments. It does create one with '?' for each argument.
     @VisibleForTesting
     TypeName creatable(final TypeUse use, final ResolveCtx ctx) {
         if (ctx.isArray(use.getType())) {

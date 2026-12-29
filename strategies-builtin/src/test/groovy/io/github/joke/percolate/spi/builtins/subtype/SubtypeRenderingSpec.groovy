@@ -2,9 +2,8 @@ package io.github.joke.percolate.spi.builtins.subtype
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Branch
-import io.github.joke.percolate.spi.ScopeBody
-import io.github.joke.percolate.spi.BranchRenderContext
+import io.github.joke.percolate.spi.Body
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
@@ -19,19 +18,24 @@ import javax.lang.model.type.TypeVisitor
 @Tag('unit')
 class SubtypeRenderingSpec extends Specification {
 
-    static final CodeBlock EMPTY = CodeBlock.builder().build()
-
     ResolveCtx ctx = Mock()
-    BranchRenderContext context = Mock()
+    CodeContext context = Mock()
     SubtypeRendering rendering = new SubtypeRendering()
 
     static String text(final CodeBlock code) {
         code.toString()
     }
 
-    static ScopeBody body(final String value, final String declarations = null) {
-        def declared = declarations == null ? EMPTY : CodeBlock.builder().addStatement(declarations).build()
-        new ScopeBody(declared, CodeBlock.of(value))
+    Body body(final String value, final String declarations = null, final String variable = null) {
+        def declared = CodeBlock.builder()
+        if (declarations != null) {
+            declared.addStatement(declarations)
+        }
+        Body body = Stub()
+        body.declarations() >> declared.build()
+        body.value() >> CodeBlock.of(value)
+        body.variable() >> variable
+        body
     }
 
     // JavaPoet asks a mirror for its name through a visitor.
@@ -45,13 +49,13 @@ class SubtypeRenderingSpec extends Specification {
         SubtypeRendering spy = Spy()
 
         when:
-        def code = spy.render(context, ctx)
+        def code = spy.render(context, [:], false, ctx)
 
         then:
         1 * context.sourceVersion() >> SourceVersion.valueOf("RELEASE_${level}")
         1 * ctx.option('percolate.switch.style') >> Optional.ofNullable(style)
-        switches * spy.typeSwitch(context) >> CodeBlock.of('switch')
-        tests * spy.tests(context, pattern) >> CodeBlock.of('tests')
+        switches * spy.typeSwitch(context, [:], false) >> CodeBlock.of('switch')
+        tests * spy.tests(context, [:], false, pattern) >> CodeBlock.of('tests')
         1 * spy._
         0 * _
 
@@ -71,17 +75,18 @@ class SubtypeRenderingSpec extends Specification {
 
     def 'a switch has an arm for each branch and a default for the other values'() {
         SubtypeRendering spy = Spy()
-        def branch = new Branch(dogType(), 'dog', EMPTY, body('a()'))
+        def branch = body('a()', null, 'dog')
         def other = body('b()')
+        def dog = dogType()
 
         when:
-        def code = spy.typeSwitch(context)
+        def code = spy.typeSwitch(context, [branch1: dog], true)
 
         then:
-        1 * context.source() >> CodeBlock.of('pet')
-        1 * context.branches() >> [branch]
-        1 * context.otherwise() >> Optional.of(other)
-        1 * spy.arm({ CodeBlock label -> label.toString() == 'case p.Dog dog' }, branch.body) >> CodeBlock.of('dog;\n')
+        1 * context.value() >> CodeBlock.of('pet')
+        1 * context.body('branch1') >> branch
+        1 * context.body('otherwise') >> other
+        1 * spy.arm({ CodeBlock label -> label.toString() == 'case p.Dog dog' }, branch) >> CodeBlock.of('dog;\n')
         1 * spy.arm({ CodeBlock label -> label.toString() == 'default' }, other) >> CodeBlock.of('other;\n')
         1 * spy._
         0 * _
@@ -99,17 +104,18 @@ class SubtypeRenderingSpec extends Specification {
 
     def 'the tests of each branch end with the other values'() {
         SubtypeRendering spy = Spy()
-        def branch = new Branch(dogType(), 'dog', EMPTY, body('a()'))
+        def branch = body('a()')
         def other = body('b()')
+        def dog = dogType()
 
         when:
-        def code = spy.tests(context, true)
+        def code = spy.tests(context, [branch1: dog], true, true)
 
         then:
-        1 * context.branches() >> [branch]
-        1 * context.source() >> CodeBlock.of('pet')
-        1 * spy.test(CodeBlock.of('pet'), branch, true) >> CodeBlock.of('test;')
-        1 * context.otherwise() >> Optional.of(other)
+        1 * context.value() >> CodeBlock.of('pet')
+        1 * context.body('branch1') >> branch
+        1 * spy.test(context, CodeBlock.of('pet'), dog, branch, true) >> CodeBlock.of('test;')
+        1 * context.body('otherwise') >> other
         1 * spy.returned(other) >> CodeBlock.of('other;')
         1 * spy._
         0 * _
@@ -122,11 +128,10 @@ class SubtypeRenderingSpec extends Specification {
         SubtypeRendering spy = Spy()
 
         when:
-        def code = spy.tests(context, false)
+        def code = spy.tests(context, [:], false, false)
 
         then:
-        1 * context.branches() >> []
-        1 * context.otherwise() >> Optional.empty()
+        1 * context.value() >> CodeBlock.of('pet')
         1 * spy.unknown() >> CodeBlock.of('unknown;')
         1 * spy._
         0 * _
@@ -135,15 +140,34 @@ class SubtypeRenderingSpec extends Specification {
         code.toString() == 'unknown;'
     }
 
-    def 'a test declares the variable in the pattern or with a cast'() {
-        def cast = CodeBlock.builder().addStatement('p.Dog dog = (p.Dog) pet').build()
-        def branch = new Branch(dogType(), 'dog', cast, body('a()'))
-        def source = CodeBlock.of('pet')
+    def 'a test declares the variable in the pattern'() {
+        def dog = dogType()
+        def body = body('a()', null, 'dog')
+
+        when:
+        def code = rendering.test(context, CodeBlock.of('pet'), dog, body, true)
+
+        then:
+        0 * _
 
         expect:
-        text(rendering.test(source, branch, true)) == 'if (pet instanceof p.Dog dog) {\n  return a();\n}\n'
-        text(rendering.test(source, branch, false)) ==
-                'if (pet instanceof p.Dog) {\n  p.Dog dog = (p.Dog) pet;\n  return a();\n}\n'
+        text(code) == 'if (pet instanceof p.Dog dog) {\n  return a();\n}\n'
+    }
+
+    def 'a test without a pattern declares the variable with a cast'() {
+        def dog = dogType()
+        def body = body('a()', null, 'dog')
+        def declaration = CodeBlock.builder().addStatement('p.Dog dog = (p.Dog) pet').build()
+
+        when:
+        def code = rendering.test(context, CodeBlock.of('pet'), dog, body, false)
+
+        then:
+        1 * context.local(dog, 'dog') { it.toString() == '(p.Dog) pet' } >> declaration
+        0 * _
+
+        expect:
+        text(code) == 'if (pet instanceof p.Dog) {\n  p.Dog dog = (p.Dog) pet;\n  return a();\n}\n'
     }
 
     def 'the body of a branch is returned with its local variables'() {
@@ -151,4 +175,19 @@ class SubtypeRenderingSpec extends Specification {
         text(rendering.returned(body('a()', 'int x = 1'))) == 'int x = 1;\nreturn a();\n'
         text(rendering.unknown()) == 'throw new java.lang.IllegalStateException("Unexpected subtype");\n'
     }
+    def 'a switch without a body for other values has no default'() {
+        SubtypeRendering spy = Spy()
+
+        when:
+        def code = spy.typeSwitch(context, [:], false)
+
+        then:
+        1 * context.value() >> CodeBlock.of('pet')
+        1 * spy._
+        0 * _
+
+        expect:
+        code.toString() == 'return switch (pet) {\n};\n'
+    }
+
 }

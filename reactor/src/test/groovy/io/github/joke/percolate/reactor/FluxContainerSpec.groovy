@@ -1,9 +1,9 @@
 package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.reactor.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -36,19 +36,19 @@ class FluxContainerSpec extends Specification {
 
     def 'it reads an array again for each subscriber'() {
         when:
-        def read = flux.read(CodeBlock.of('a'), TypeUse.nonNull(type), ctx)
+        def read = flux.read(TypeUse.nonNull(type), ctx)
 
         then:
         1 * ctx.isArray(type) >> true
         0 * _
 
         expect:
-        read.get().toString() == 'reactor.core.publisher.Flux.fromArray(a)'
+        Rendering.text(read.get(), Rendering.of('a')) == 'reactor.core.publisher.Flux.fromArray(a)'
     }
 
     def 'it reads a collection, and leaves each other source to its own open: #collection'() {
         when:
-        def read = flux.read(CodeBlock.of('s'), TypeUse.nonNull(type), ctx)
+        def read = flux.read(TypeUse.nonNull(type), ctx)
 
         then:
         1 * ctx.isArray(type) >> false
@@ -56,7 +56,7 @@ class FluxContainerSpec extends Specification {
         0 * _
 
         expect:
-        read.map { it.toString() } == expected
+        read.map { Rendering.text(it, Rendering.of('s')) } == expected
 
         where:
         collection | expected
@@ -65,21 +65,21 @@ class FluxContainerSpec extends Specification {
     }
 
     def 'it takes the elements of #intermediate'() {
-        def closed = flux.close(intermediate, CodeBlock.of('e'), TypeUse.nonNull(type), ctx)
+        def closed = flux.close(intermediate, TypeUse.nonNull(type), ctx)
 
         expect:
-        closed.map { CodeBlock.of('$L\n', it).toString() } == expected
+        closed.map { Rendering.text(it, Rendering.of('e')) } == expected
 
         where:
         intermediate                  | expected
-        'java.util.stream.Stream'     | Optional.of('reactor.core.publisher.Flux.fromStream(e)\n')
-        'reactor.core.publisher.Flux' | Optional.of('e\n')
+        'java.util.stream.Stream'     | Optional.of('reactor.core.publisher.Flux.fromStream(e)')
+        'reactor.core.publisher.Flux' | Optional.of('e')
         'java.util.List'              | Optional.empty()
     }
 
     def 'one value becomes a Flux with that element'() {
         when:
-        def code = flux.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
+        def code = flux.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
         1 * ctx.isArray(type) >> false
@@ -91,7 +91,7 @@ class FluxContainerSpec extends Specification {
 
     def 'an array becomes one element by the type argument'() {
         when:
-        def code = flux.wrap(CodeBlock.of('x'), of(TypeUse.nonNull(type)), ctx)
+        def code = flux.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
         1 * ctx.isArray(type) >> true

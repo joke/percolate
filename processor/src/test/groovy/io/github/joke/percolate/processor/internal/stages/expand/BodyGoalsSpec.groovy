@@ -124,7 +124,7 @@ class BodyGoalsSpec extends Specification {
 
         expect:
         bodies.goal(factory, goal, Premise.source(type('T'))).empty
-        bodies.goal(factory, goal, Premise.branch(type('Sub'), type('Target'))) ==
+        bodies.goal(factory, goal, Premise.branch('branch1', type('Sub'), type('Target'))) ==
                 Optional.of(bodies.branch(factory, goal, type('Sub'), type('Target')))
         bodies.goal(factory, goal, Premise.otherwise(type('Target'), 'why')) ==
                 Optional.of(bodies.otherwise(factory, goal))

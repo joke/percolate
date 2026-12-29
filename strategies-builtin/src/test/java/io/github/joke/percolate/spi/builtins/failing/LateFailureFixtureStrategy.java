@@ -36,7 +36,7 @@ public final class LateFailureFixtureStrategy implements RuleStrategy {
                                 CONVERT,
                                 "hiss",
                                 STEP,
-                                inputs -> CodeBlock.of("null"),
+                                code -> CodeBlock.of("null"),
                                 Premise.from(nonNull(text.asType())))
                         .warning(this::brokenWarning))
                 : Stream.empty();

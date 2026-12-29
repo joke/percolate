@@ -21,7 +21,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.entries;
+import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
@@ -68,7 +68,8 @@ public final class MapMapping implements RuleStrategy {
             final MapCreation.Created created,
             final UnaryOperator<CodeBlock> finished,
             final ResolveCtx ctx) {
-        final var rule = entries(
+        final var rule = Rule.of(
+                EACH,
                 "entries",
                 STEP,
                 new MapEntries(target.getType(), created.getSupplier(), finished),

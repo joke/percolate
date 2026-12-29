@@ -12,7 +12,6 @@ import lombok.Value;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.Rule.statements;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static lombok.AccessLevel.NONE;
@@ -33,23 +32,17 @@ public class ConversionStep extends ConversionAnswer {
     Rule rule;
 
     /** A step from a value of {@code type}, which percolate makes from the source. */
-    public static ConversionStep from(final TypeMirror type, final String label, final OperationCodegen code) {
+    public static ConversionStep from(final TypeMirror type, final String label, final Codegen code) {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.from(nonNull(type))));
     }
 
     /** A step from the source of the goal as it is. */
-    public static ConversionStep ofSource(final TypeUse source, final String label, final OperationCodegen code) {
+    public static ConversionStep ofSource(final TypeUse source, final String label, final Codegen code) {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.source(source.withNullness(NON_NULL))));
     }
 
-    /** A step from the source of the goal as it is, with statements that give the result. */
-    public static ConversionStep ofSource(final TypeUse source, final String label, final BodyCodegen code) {
-        return new ConversionStep(
-                statements(CONVERT, label, STEP, code, Premise.source(source.withNullness(NON_NULL))));
-    }
-
     /** A step without an input, for a value that the author wrote. */
-    public static ConversionStep constant(final String label, final OperationCodegen code) {
+    public static ConversionStep constant(final String label, final Codegen code) {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code));
     }
 

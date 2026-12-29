@@ -1,19 +1,17 @@
 package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
@@ -23,7 +21,6 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
-import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Converts the source of a goal to a text, and a text that is the source to the target, with the form of the other
 // type. It is offered only for the source itself, so the result of a step never becomes a text, and a constant is not
@@ -60,11 +57,10 @@ public final class TextConversion implements Conversion {
                 clash -> clash,
                 () -> Stream.of(unknown(toText, type, ctx)),
                 form -> toText
-                        ? directed(source, target, false, value -> form.toText(value, type, ctx), ctx)
-                        : directed(source, target, true, value -> form.fromText(value, type, ctx), ctx));
+                        ? directed(source, target, false, form.toText(type, ctx))
+                        : directed(source, target, true, form.fromText(type, ctx)));
     }
 
-    // No form says how the text of the type is written or read.
     @VisibleForTesting
     ConversionAnswer unknown(final boolean toText, final TypeMirror type, final ResolveCtx ctx) {
         final var direction = toText ? "writes no text for " : "reads no text as ";
@@ -74,13 +70,10 @@ public final class TextConversion implements Conversion {
     // A form can have one direction only. Then a method of the author is the way to the other one.
     @VisibleForTesting
     Stream<ConversionAnswer> directed(
-            final TypeUse source,
-            final TypeUse target,
-            final boolean partial,
-            final Function<CodeBlock, Optional<CodeBlock>> direction,
-            final ResolveCtx ctx) {
-        final var offered = rule(source, target, partial, direction).collect(toUnmodifiableList());
-        return offered.isEmpty() ? Stream.of(noDirection(source, target)) : offered.stream();
+            final TypeUse source, final TypeUse target, final boolean partial, final Optional<Codegen> direction) {
+        return Stream.of(direction
+                .<ConversionAnswer>map(code -> step(source, target, partial, code))
+                .orElseGet(() -> noDirection(source, target)));
     }
 
     @VisibleForTesting
@@ -96,17 +89,11 @@ public final class TextConversion implements Conversion {
     }
 
     // Whether the form has the direction does not depend on the value, so it is asked one time without one.
+
     @VisibleForTesting
-    Stream<ConversionAnswer> rule(
-            final TypeUse source,
-            final TypeUse target,
-            final boolean partial,
-            final Function<CodeBlock, Optional<CodeBlock>> direction) {
-        final OperationCodegen codegen =
-                inputs -> direction.apply(inputs.single()).orElseThrow();
-        return direction.apply(CodeBlock.of("")).stream()
-                .map(offered -> ConversionStep.ofSource(source, conversion(source.getType(), target.getType()), codegen)
-                        .weighing(LAST_RESORT)
-                        .asPartial(partial));
+    ConversionStep step(final TypeUse source, final TypeUse target, final boolean partial, final Codegen code) {
+        return ConversionStep.ofSource(source, conversion(source.getType(), target.getType()), code)
+                .weighing(LAST_RESORT)
+                .asPartial(partial);
     }
 }

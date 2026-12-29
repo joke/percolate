@@ -9,7 +9,7 @@ import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
@@ -35,13 +35,13 @@ class AccessesSpec extends Specification {
     SearchLimits limits = Mock()
     Accesses accesses = new Accesses(new Answers([], [first, second]), sourceReads, ctx, goals, limits)
 
-    ScopeCodegen weave = Mock()
+    Codegen weave = Mock()
 
     def from = nullable('A')
     def goal = key(source: nullable('A'), target: nullable('B'))
 
     Rule guard(final int weight = 1, final Rule.Kind kind = Rule.Kind.PRESENT) {
-        Rule.mapping(kind, 'present', weight, weave, Premise.source(from), Premise.present(type('A'), nullable('B')))
+        Rule.of(kind, 'present', weight, weave, Premise.source(from), Premise.present(type('A'), nullable('B')))
     }
 
     def 'a value that is present is read as it is'() {
@@ -128,7 +128,7 @@ class AccessesSpec extends Specification {
     }
 
     def 'a rule of another kind, or with other premises, maps no present value'() {
-        def other = Rule.mapping(
+        def other = Rule.of(
                 Rule.Kind.PRESENT, 'present', 1, weave, Premise.source(from), Premise.present(type('X'), type('B')))
         def plain = Rule.of(Rule.Kind.PRESENT, 'plain', 1, CODE, Premise.source(from))
 

@@ -10,8 +10,8 @@ import spock.lang.Tag
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Shape
@@ -382,7 +382,7 @@ class BuilderAssemblySpec extends Specification {
         def byProperty = [name: [setter('setName', target)], age: [setter('setAge', target), setter('setYears', number)]]
         def supplied = [Property.optional('age', number), Property.optional('name', target)]
         def premises = [Premise.member('age', number), Premise.member('name', target)]
-        OperationCodegen codegen = Mock()
+        Codegen codegen = Mock()
 
         when:
         def rule = builder.rule(target, targetElement, opened, byProperty, supplied)
@@ -425,7 +425,7 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the code is one chain of the opener, the setters and build'() {
-        IncomingValues inputs = Mock()
+        CodeContext inputs = Mock()
 
         when:
         def code = builder
@@ -434,8 +434,8 @@ class BuilderAssemblySpec extends Specification {
 
         then:
         1 * builder.entryCall(target, targetElement, opened) >> CodeBlock.of('open()')
-        1 * inputs.byName('name') >> CodeBlock.of('n')
-        1 * inputs.byName('age') >> CodeBlock.of('a')
+        1 * inputs.value('name') >> CodeBlock.of('n')
+        1 * inputs.value('age') >> CodeBlock.of('a')
         1 * builder.renderChain(target, targetElement, opened, ['setName', 'setAge'], ['name', 'age'], inputs) >> {
             callRealMethod()
         }

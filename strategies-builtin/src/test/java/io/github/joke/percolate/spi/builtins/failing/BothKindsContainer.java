@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
@@ -21,14 +22,13 @@ public final class BothKindsContainer implements Sequence, Presence {
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return value;
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return CodeContext::value;
     }
 
     @Override
@@ -37,12 +37,12 @@ public final class BothKindsContainer implements Sequence, Presence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value) {
-        return value;
+    public Codegen wrap() {
+        return CodeContext::value;
     }
 
     @Override
-    public CodeBlock ofNullable(final CodeBlock value) {
-        return value;
+    public Codegen ofNullable() {
+        return CodeContext::value;
     }
 }

@@ -397,7 +397,7 @@ class GoalFactorySpec extends Specification {
 
         where:
         name        | premise                                  || expected
-        'branch'    | Premise.branch(type('Sub'), type('Sub')) || key(source: type('Sub'), target: type('Sub'))
+        'branch'    | Premise.branch('branch1', type('Sub'), type('Sub')) || key(source: type('Sub'), target: type('Sub'))
         'otherwise' | Premise.otherwise(type('Target'), 'why') || key(source: type('Person'), target: type('Target'))
     }
 

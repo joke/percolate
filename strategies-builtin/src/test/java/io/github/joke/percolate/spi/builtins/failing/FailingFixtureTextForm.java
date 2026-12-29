@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins.failing;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public final class FailingFixtureTextForm implements TextForm {
     }
 
     @Override
-    public Optional<CodeBlock> fromText(final CodeBlock text, final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<Codegen> fromText(final TypeMirror type, final ResolveCtx ctx) {
         throw new IllegalStateException("broken form");
     }
 }

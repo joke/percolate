@@ -4,8 +4,8 @@ import io.github.joke.percolate.spi.ConversionStep
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
@@ -43,8 +43,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
     TypeElement offsetDateTimeElement = Mock()
     TypeElement zonedDateTimeElement = Mock()
 
-    static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 
     def 'demanding Instant offers a toInstant() step from every absolute spoke'() {
@@ -437,7 +437,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         TypeMirror sqlDateType = Mock()
         def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(sqlDateType))
         AbsoluteTemporalConversion strategy = Spy()
-        ConversionStep step = ConversionStep.from(dateType, 'x', Mock(OperationCodegen))
+        ConversionStep step = ConversionStep.from(dateType, 'x', Mock(Codegen))
 
         when:
         def rules = Steps.of(strategy.conversions(goal, ctx))

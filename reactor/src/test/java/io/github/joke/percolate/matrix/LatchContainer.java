@@ -2,6 +2,7 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Presence;
 
 /**
@@ -24,12 +25,12 @@ public final class LatchContainer implements Presence {
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value) {
-        return CodeBlock.of("$T.of($L)", TYPE, value);
+    public Codegen wrap() {
+        return code -> CodeBlock.of("$T.of($L)", TYPE, code.value());
     }
 
     @Override
-    public CodeBlock ofNullable(final CodeBlock value) {
-        return CodeBlock.of("$T.ofNullable($L)", TYPE, value);
+    public Codegen ofNullable() {
+        return code -> CodeBlock.of("$T.ofNullable($L)", TYPE, code.value());
     }
 }

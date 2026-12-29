@@ -3,12 +3,15 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
 
 // The sequence reactor.core.publisher.Flux. Its elements are mapped on a Flux, so that nothing blocks. It reads a
 // collection or an array itself, and takes the elements of a Stream. A Flux cannot contain null.
@@ -36,27 +39,30 @@ public final class FluxContainer implements Sequence {
     // A collection and an array are read again for each subscriber. Each other source opens itself: only it knows how
     // its elements are read. The iterator of an Iterable that is no Collection can give something else.
     @Override
-    public Optional<CodeBlock> read(final CodeBlock sequence, final TypeUse source, final ResolveCtx ctx) {
+    public Optional<Codegen> read(final TypeUse source, final ResolveCtx ctx) {
         if (ctx.isArray(source.getType())) {
-            return Optional.of(CodeBlock.of("$T.fromArray($L)", TYPE, sequence));
+            return Optional.of(code -> CodeBlock.of("$T.fromArray($L)", TYPE, code.value()));
         }
-        return Optional.of(CodeBlock.of("$T.fromIterable($L)", TYPE, sequence))
+        return Optional.<Codegen>of(code -> CodeBlock.of("$T.fromIterable($L)", TYPE, code.value()))
                 .filter(code -> ctx.isCollection(source.getType()));
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
         if (STREAM.equals(intermediate)) {
-            return Optional.of(CodeBlock.of("$T.fromStream($L)", TYPE, elements));
+            return Optional.of(code -> CodeBlock.of("$T.fromStream($L)", TYPE, code.value()));
         }
-        return Optional.of(elements).filter(code -> FLUX.equals(intermediate));
+        return Optional.<Codegen>of(CodeContext::value).filter(code -> FLUX.equals(intermediate));
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        final var element = target.argument(0);
-        // just takes an array as a list of elements, unless the type argument says that it is one element.
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return code -> just(code.value(), target.argument(0), ctx);
+    }
+
+    // An array needs the type argument, else its components are the elements of a varargs call.
+    @VisibleForTesting
+    CodeBlock just(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
         return ctx.isArray(element.getType())
                 ? CodeBlock.of("$T.<$T>just($L)", TYPE, element.getType(), value)
                 : CodeBlock.of("$T.just($L)", TYPE, value);

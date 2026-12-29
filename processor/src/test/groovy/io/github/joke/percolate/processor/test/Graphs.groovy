@@ -17,7 +17,8 @@ import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.Rule
@@ -30,7 +31,7 @@ import io.github.joke.percolate.spi.TypeUse
  */
 class Graphs {
 
-    static final OperationCodegen CODE = { values -> CodeBlock.of('code') } as OperationCodegen
+    static final Codegen CODE = { CodeContext code -> CodeBlock.of('code') } as Codegen
 
     static class FirstStrategy implements RuleStrategy {
         @Override

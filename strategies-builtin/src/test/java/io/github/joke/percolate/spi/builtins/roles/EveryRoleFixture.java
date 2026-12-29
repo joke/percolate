@@ -3,6 +3,8 @@ package io.github.joke.percolate.spi.builtins.roles;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
@@ -62,14 +64,13 @@ public final class EveryRoleFixture
     }
 
     @Override
-    public Optional<CodeBlock> close(
-            final String intermediate, final CodeBlock elements, final TypeUse target, final ResolveCtx ctx) {
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
     @Override
-    public CodeBlock wrap(final CodeBlock value, final TypeUse target, final ResolveCtx ctx) {
-        return value;
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return CodeContext::value;
     }
 
     @Override

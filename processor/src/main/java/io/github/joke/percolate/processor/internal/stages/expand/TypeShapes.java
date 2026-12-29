@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -36,7 +35,7 @@ class TypeShapes {
                 .map(ContainerView::getContainer)
                 .filter(Presence.class::isInstance)
                 .map(Presence.class::cast)
-                .map(presence -> presence.valueOrNull(CodeBlock.of("")).isPresent())
+                .map(presence -> presence.valueOrNull().isPresent())
                 .orElse(true);
     }
 

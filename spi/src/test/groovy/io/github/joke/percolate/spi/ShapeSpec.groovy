@@ -11,7 +11,7 @@ class ShapeSpec extends Specification {
     def 'a form has its order, a copy of its properties and the rule for the supplied properties'() {
         def property = Property.optional('name', TypeUse.nonNull(Mock(TypeMirror)))
         def properties = [property]
-        def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, Mock(OperationCodegen), [])
+        def rule = Rule.of(Rule.Kind.BUILD, 'x', 1, Mock(Codegen), [])
 
         when:
         def shape = Shape.of(Shape.BUILDER, properties) { supplied -> rule }

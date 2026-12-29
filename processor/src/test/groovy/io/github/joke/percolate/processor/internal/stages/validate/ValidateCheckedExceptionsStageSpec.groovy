@@ -187,7 +187,7 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         def now = new Expr(type, 'now', Optional.empty())
         def later = new Expr(type, 'later', Optional.empty())
         def mapped = new Expr(type, 'mapped', Optional.empty())
-        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Graphs.CODE, Premise.from(type), Premise.from(type).deferred(),
+        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Graphs.CODE, Premise.from(type), Premise.from('later', type).deferred(),
                 Premise.present(type, type), Premise.otherwise(type, 'why'))
                 .calling(call)
         def direct = new Expr(type, 'direct', Optional.empty())

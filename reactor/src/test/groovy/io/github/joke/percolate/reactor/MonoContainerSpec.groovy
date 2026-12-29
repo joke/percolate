@@ -2,6 +2,9 @@ package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.reactor.test.Rendering
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.CodeContext
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -31,18 +34,20 @@ class MonoContainerSpec extends Specification {
 
     def 'it wraps a value and a value that can be null'() {
         expect:
-        mono.wrap(CodeBlock.of('x')).toString() == 'reactor.core.publisher.Mono.just(x)'
-        mono.ofNullable(CodeBlock.of('x')).toString() == 'reactor.core.publisher.Mono.justOrEmpty(x)'
+        Rendering.text(mono.wrap(), Rendering.of('x')) == 'reactor.core.publisher.Mono.just(x)'
+        Rendering.text(mono.ofNullable(), Rendering.of('x')) == 'reactor.core.publisher.Mono.justOrEmpty(x)'
     }
 
     def 'it takes an Optional as it is'() {
         Presence other = Mock()
+        Codegen asOptional = Mock()
 
         when:
-        def code = mono.adopt(other, CodeBlock.of('o'))
+        def code = mono.adopt(other).render(Rendering.of('o'))
 
         then:
-        1 * other.asOptional(CodeBlock.of('o')) >> Optional.of(CodeBlock.of('o'))
+        1 * other.asOptional() >> Optional.of(asOptional)
+        1 * asOptional.render { CodeContext context -> context.value() == CodeBlock.of('o') } >> CodeBlock.of('o')
         0 * _
 
         expect:
@@ -50,20 +55,30 @@ class MonoContainerSpec extends Specification {
     }
 
     def 'an empty Mono gets the default without blocking'() {
+        Codegen value = Mock()
+
+        when:
+        def code = mono.withDefault(value).get().render(Rendering.of('m'))
+
+        then:
+        1 * value.render { CodeContext context -> context.value() == CodeBlock.of('m') } >> CodeBlock.of('d')
+        0 * _
+
         expect:
-        CodeBlock.of('$L\n', mono.withDefault(CodeBlock.of('m'), CodeBlock.of('d')).get()).toString() ==
-                'm.defaultIfEmpty(d)\n'
+        CodeBlock.of('$L\n', code).toString() == 'm.defaultIfEmpty(d)\n'
     }
 
     def 'of another presence type it takes the value or null'() {
         Presence other = Mock()
+        Codegen read = Mock()
 
         when:
-        def code = mono.adopt(other, CodeBlock.of('o'))
+        def code = mono.adopt(other).render(Rendering.of('o'))
 
         then:
-        1 * other.asOptional(CodeBlock.of('o')) >> Optional.empty()
-        1 * other.valueOrNull(CodeBlock.of('o')) >> Optional.of(CodeBlock.of('o.get()'))
+        1 * other.asOptional() >> Optional.empty()
+        1 * other.valueOrNull() >> Optional.of(read)
+        1 * read.render { CodeContext context -> context.value() == CodeBlock.of('o') } >> CodeBlock.of('o.get()')
         0 * _
 
         expect:

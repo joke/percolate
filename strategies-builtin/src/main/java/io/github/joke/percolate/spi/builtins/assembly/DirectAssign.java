@@ -33,8 +33,7 @@ public final class DirectAssign implements RuleStrategy {
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
         return goal.source().filter(source -> isUsable(source, target, ctx)).stream()
-                .map(source ->
-                        Rule.of(USE, "assign", NOOP, inputs -> CodeBlock.of("$L", inputs.single()), source(target)));
+                .map(source -> Rule.of(USE, "assign", NOOP, code -> CodeBlock.of("$L", code.value()), source(target)));
     }
 
     @VisibleForTesting

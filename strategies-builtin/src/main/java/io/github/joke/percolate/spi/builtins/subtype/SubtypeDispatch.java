@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -25,8 +26,9 @@ import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
+import static io.github.joke.percolate.spi.Codegen.statements;
 import static io.github.joke.percolate.spi.Premise.otherwise;
-import static io.github.joke.percolate.spi.Rule.branching;
+import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
 import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.ARROW;
@@ -218,22 +220,27 @@ public final class SubtypeDispatch implements RuleStrategy {
     Rule rule(final TypeUse source, final TypeUse target, final List<Declared> branches, final ResolveCtx ctx) {
         final var premises = new ArrayList<Premise>();
         premises.add(Premise.source(source));
-        branches.forEach(branch -> premises.add(Premise.branch(nonNull(branch.getSource()), branch.getTarget())));
+        final var named = new LinkedHashMap<String, TypeMirror>();
+        for (final var branch : branches) {
+            final var name = "branch" + (named.size() + 1);
+            named.put(name, branch.getSource());
+            premises.add(Premise.branch(name, nonNull(branch.getSource()), branch.getTarget()));
+        }
         final var sources = branches.stream().map(Declared::getSource).collect(toUnmodifiableList());
         final var missing = missing(source.getType(), sources, ctx);
         if (!missing.isEmpty()) {
             premises.add(otherwise(target, reason(source, missing, ctx)));
         }
-        return branching(
+        final var hasOtherwise = !missing.isEmpty();
+        return Rule.of(
+                        BRANCH,
                         "subtype" + ARROW + simple(target.getType()),
                         STEP,
-                        context -> rendering.render(context, ctx),
+                        statements(code -> rendering.render(code, named, hasOtherwise, ctx)),
                         premises)
                 .withConsumed(branches.stream().map(Declared::getInput).collect(toUnmodifiableSet()));
     }
 
-    // The types below type, or type itself, that no branch covers. A type is covered by a branch for it or for a
-    // supertype. A sealed type that has no object of its own is also covered by all its subtypes.
     @VisibleForTesting
     List<TypeMirror> missing(final TypeMirror type, final List<TypeMirror> sources, final ResolveCtx ctx) {
         if (sources.stream().anyMatch(source -> ctx.isAssignable(ctx.erasure(type), ctx.erasure(source)))) {

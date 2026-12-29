@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.generate
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.BranchCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Rule
 import spock.lang.Specification
@@ -21,7 +21,7 @@ class LocalsSpec extends Specification {
     Expr value(final String name, final List<Expr> operands = null, final Expr.Body body = null) {
         def step = operands == null ? Optional.empty()
                 : Optional.of(new Expr.Step(
-                        rule(name, 1, operands.collect { Premise.from(type('A')) } as Premise[]),
+                        rule(name, 1, operands.indices.collect { Premise.from("p$it", type('A')) } as Premise[]),
                         operands,
                         body == null ? [] : [body]))
         new Expr(type('A'), name, step)
@@ -100,7 +100,7 @@ class LocalsSpec extends Specification {
 
     def 'the source of a step with branches gets a variable, although the step has one argument'() {
         def source = value('pet', [])
-        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(type('A'))])
+        def rule = Rule.of(Rule.Kind.BRANCH, 'b', 1, Mock(Codegen), [Premise.source(type('A'))])
         def locals = new Locals(new Expr(type('A'), 'result', Optional.of(new Expr.Step(rule, [source], []))), [])
 
         expect:
@@ -134,5 +134,31 @@ class LocalsSpec extends Specification {
 
         expect:
         names == ['entry_', 'entry__', 'map']
+    }
+
+    def 'the source of statements with bodies gets a variable, like that of a branch'() {
+        def source = value('pet', [])
+        def premises = [Premise.source(type('A')), Premise.each(type('A'), type('A'))]
+        def rule = Rule.of(Rule.Kind.CONVERT, 's', 1, Codegen.statements { null }, premises)
+        def body = new Expr.Body(Optional.of(value('element')), value('inner'))
+        def locals = new Locals(new Expr(type('A'), 'result', Optional.of(new Expr.Step(rule, [source], [body]))), [])
+
+        expect:
+        locals.isLocal(source)
+    }
+
+    def 'what an isolated rendering declares is declared for it only'() {
+        def locals = new Locals(value('r', []), [])
+        def variable = value('element')
+
+        when:
+        def inside = locals.isolated { locals.declare(variable); locals.isDeclared(variable) }
+
+        then:
+        0 * _
+
+        expect:
+        inside
+        !locals.isDeclared(variable)
     }
 }

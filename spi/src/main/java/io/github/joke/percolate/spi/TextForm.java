@@ -20,26 +20,24 @@ public interface TextForm extends Extension {
     /**
      * The expression for the value that {@code text} stands for, of the type {@code type}. It is empty if the text is no
      * value of the type, and percolate then reports the text. A form that cannot check a text during the compilation
-     * returns the code of {@link #fromText} for it.
+     * returns the expression of its conversion at runtime for it.
      */
     Optional<CodeBlock> literal(String text, TypeMirror type, ResolveCtx ctx);
 
     /**
-     * The text of {@code value}, which has the type {@code type} and is not {@code null}, or empty if a value of this
-     * type does not become a text. The code never throws and declares no checked exception. Whether the answer is empty
-     * must not depend on {@code value}: percolate asks one time to decide if it offers the conversion.
+     * The code that gives the text of its value, which has the type {@code type} and is not {@code null}, or empty if a
+     * value of this type does not become a text. The code never throws and declares no checked exception.
      */
-    default Optional<CodeBlock> toText(final CodeBlock value, final TypeMirror type, final ResolveCtx ctx) {
+    default Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
     /**
-     * The value of the type {@code type} that {@code text} stands for at runtime, or empty if a text does not become a
-     * value of this type. {@code text} is a {@code String} that is not {@code null}. The code can throw for a wrong
-     * text, so the conversion is partial, and it declares no checked exception. Whether the answer is empty must not
-     * depend on {@code text}.
+     * The code that gives the value of the type {@code type} that its value, a {@code String} that is not {@code null},
+     * stands for at runtime, or empty if a text does not become a value of this type. The code can throw for a wrong
+     * text, so the conversion is partial, and it declares no checked exception.
      */
-    default Optional<CodeBlock> fromText(final CodeBlock text, final TypeMirror type, final ResolveCtx ctx) {
+    default Optional<Codegen> fromText(final TypeMirror type, final ResolveCtx ctx) {
         return Optional.empty();
     }
 }

@@ -43,8 +43,7 @@ public final class ContainerCopy implements RuleStrategy {
                 .flatMap(source -> copyCode(target.getType(), source, target, ctx)
                         .or(() -> copyCode(source.getType(), source, target, ctx))
                         .stream()
-                        .map(copy ->
-                                Rule.of(COPY, "copy", NOOP, inputs -> copy.apply(inputs.single()), source(target))));
+                        .map(copy -> Rule.of(COPY, "copy", NOOP, copy, source(target))));
     }
 
     @VisibleForTesting

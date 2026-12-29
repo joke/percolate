@@ -5,17 +5,12 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.BodyCodegen
-import io.github.joke.percolate.spi.BodyRenderContext
-import io.github.joke.percolate.spi.BranchCodegen
-import io.github.joke.percolate.spi.EntryCodegen
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.MemberRequest
-import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
@@ -35,13 +30,11 @@ class MethodBodySpec extends Specification {
     static final TypeUse A = type('A')
     static final TypeUse T = type('T')
 
-    static final OperationCodegen JOIN = { IncomingValues values ->
-        CodeBlock.of('f($L)', values.byGroupPosition(0))
-    } as OperationCodegen
+    static final Codegen JOIN = { CodeContext code -> CodeBlock.of('f($L)', code.value()) } as Codegen
 
-    static final OperationCodegen TWO = { IncomingValues values ->
-        CodeBlock.of('g($L, $L)', values.byName('left'), values.byName('right'))
-    } as OperationCodegen
+    static final Codegen TWO = { CodeContext code ->
+        CodeBlock.of('g($L, $L)', code.value('left'), code.value('right'))
+    } as Codegen
 
     MemberPlan members = Mock()
     TypeNameRenderer typeNames = Mock()
@@ -55,7 +48,7 @@ class MethodBodySpec extends Specification {
         new Expr(T, name, Optional.of(new Expr.Step(rule, operands, body == null ? [] : [body])))
     }
 
-    static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
+    static Rule unary(final Codegen codegen = JOIN, final TypeUse use = A) {
         Rule.of(Rule.Kind.CONVERT, 'u', 1, codegen, Premise.from(use))
     }
 
@@ -105,8 +98,8 @@ class MethodBodySpec extends Specification {
     }
 
     def 'a rule that renders statements is the complete body'() {
-        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('switch ($L);\n', context.single()) } as BodyCodegen
-        def result = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen, Premise.from(A)), [leaf('x')])
+        def codegen = Codegen.statements { CodeContext context -> CodeBlock.of('switch ($L);\n', context.value()) }
+        def result = step('r', Rule.of(Rule.Kind.CONVERT, 's', 1, codegen, Premise.from(A)), [leaf('x')])
 
         when:
         def code = body(result).render(result).toString()
@@ -120,8 +113,8 @@ class MethodBodySpec extends Specification {
     }
 
     def 'statements below the root become a helper method that the expression calls'() {
-        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s($L);\n', context.single()) } as BodyCodegen
-        def rule = Rule.statements(Rule.Kind.CONVERT, 'enum conversion', 1, codegen, Premise.from(A))
+        def codegen = Codegen.statements { CodeContext context -> CodeBlock.of('s($L);\n', context.value()) }
+        def rule = Rule.of(Rule.Kind.CONVERT, 'enum conversion', 1, codegen, Premise.from(A))
         def below = step('i', rule, [leaf('x')])
         def result = step('r', unary(JOIN, T), [below])
         def parameter = new MemberRequest.Parameter(ClassName.get('p', 'A'), 'source')
@@ -142,11 +135,11 @@ class MethodBodySpec extends Specification {
     }
 
     def 'a lambda body with statements or variables is a block'() {
-        BodyCodegen codegen = { BodyRenderContext context -> CodeBlock.of('s();\n') } as BodyCodegen
-        def statements = step('r', Rule.statements(Rule.Kind.CONVERT, 's', 1, codegen), [])
+        def codegen = Codegen.statements { CodeContext context -> CodeBlock.of('s();\n') }
+        def statements = step('r', Rule.of(Rule.Kind.CONVERT, 's', 1, codegen), [])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements, leaf('o'), true)).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(statements).lambdaBody(statements, statements.step.get(), statements)).build().toString()
 
         then:
         0 * _
@@ -161,11 +154,11 @@ class MethodBodySpec extends Specification {
         def result = step('r', binary(), [shared, shared])
 
         when:
-        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, leaf('o'), true)).build().toString()
+        def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, result.step.get(), result)).build().toString()
 
         then:
         2 * ctx.isSameType(A.type, shared.type.type) >> true
-        1 * ctx.isSameType(result.type.type, result.type.type) >> true
+        2 * ctx.isSameType(result.type.type, result.type.type) >> true
         0 * _
 
         expect:
@@ -177,9 +170,10 @@ class MethodBodySpec extends Specification {
         def result = step('r', unary(), [leaf('x')])
 
         when:
-        def code = body(result).lambdaBody(result, leaf('o'), true).toString()
+        def code = body(result).lambdaBody(result, result.step.get(), result).toString()
 
         then:
+        1 * ctx.isSameType(result.type.type, A.type) >> false
         1 * ctx.isSameType(A.type, result.type.type) >> false
         1 * ctx.isSameType(result.type.type, result.type.type) >> true
         0 * _
@@ -189,23 +183,20 @@ class MethodBodySpec extends Specification {
     }
 
     def 'a lambda that gives its operand back as a copy is not cast, another one is: given back #givesBack'() {
-        ExpressionTypes types = Mock()
         def copy = step('r', Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A)), [leaf('x')])
-        def operand = leaf('o', T)
         MethodBody body = Spy(constructorArgs: [
                 new Locals(copy, []), members, new LocalStyle(false, false), typeNames, ctx,
                 SourceVersion.RELEASE_11])
 
         when:
-        def code = body.lambdaBody(copy, operand, givesBack).toString()
+        def code = body.lambdaBody(copy, copy.step.get(), copy).toString()
 
         then:
-        asked * body.types() >> types
-        asked * types.isCopyOf(operand, copy) >> true
-        operands * body.operand(copy) >> CodeBlock.of('plain')
-        results * body.result(copy) >> CodeBlock.of('cast')
         1 * body.statements(copy) >> Optional.empty()
         1 * body.declarations(copy) >> CodeBlock.builder()
+        1 * body.isCopyGivenBack(copy, copy.step.get(), copy) >> givesBack
+        operands * body.operand(copy) >> CodeBlock.of('plain')
+        results * body.result(copy) >> CodeBlock.of('cast')
         1 * body.returned({ CodeBlock.Builder declarations -> declarations.empty }, CodeBlock.of(expected)) >> {
             callRealMethod()
         }
@@ -216,9 +207,50 @@ class MethodBodySpec extends Specification {
         code == expected
 
         where:
-        givesBack | asked | operands | results | expected
-        true      | 1     | 1        | 0       | 'plain'
-        false     | 0     | 0        | 1       | 'cast'
+        givesBack | operands | results | expected
+        true      | 1        | 0       | 'plain'
+        false     | 0        | 1       | 'cast'
+    }
+
+    def 'a copy is given back if the step keeps the type of its source and the result is an inferred copy: #name'() {
+        ExpressionTypes types = Mock()
+        def copy = step('r', Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A)), [leaf('x')])
+        def result = leaf('o', T)
+        MethodBody body = Spy(constructorArgs: [
+                new Locals(copy, []), members, new LocalStyle(false, false), typeNames, ctx,
+                SourceVersion.RELEASE_11])
+
+        when:
+        def givenBack = body.isCopyGivenBack(copy, copy.step.get(), result)
+
+        then:
+        (keeps ? 2 : 1) * body.types() >> types
+        1 * types.givesBack(copy, copy.step.get()) >> keeps
+        (keeps ? 1 : 0) * types.isInferredCopy(copy.step.get().operands[0], result) >> inferred
+        1 * body._
+        0 * _
+
+        expect:
+        givenBack == expected
+
+        where:
+        name            | keeps | inferred | expected
+        'another type'  | false | false    | false
+        'no copy'       | true  | false    | false
+        'a copy'        | true  | true     | true
+    }
+
+    def 'a step without a source gives no copy back'() {
+        def made = step('r', Rule.of(Rule.Kind.CONVERT, 'c', 1, JOIN), [])
+
+        when:
+        def givenBack = body(made).isCopyGivenBack(made, made.step.get(), made)
+
+        then:
+        0 * _
+
+        expect:
+        !givenBack
     }
 
     def 'the result of a lambda is cast if its own type is a subtype'() {
@@ -257,8 +289,6 @@ class MethodBodySpec extends Specification {
         1 * ctx.isSameType(dog.type, element.type) >> false
         1 * ctx.isDeclared(element.type) >> true
         1 * ctx.isPrimitive(dog.type) >> false
-        1 * ctx.isList(result.type.type) >> false
-        1 * ctx.isSet(result.type.type) >> false
         1 * typeNames.render(element.type) >> ClassName.get('p', 'Animal')
         1 * ctx.isSameType(element.type, result.type.type) >> false
         1 * ctx.isSameType(result.type.type, result.type.type) >> true
@@ -285,17 +315,16 @@ class MethodBodySpec extends Specification {
     }
 
     def 'a lambda is woven around its operand with a variable for the element'() {
-        ScopeCodegen weave = { CodeBlock operand, String variable, CodeBlock content ->
-            CodeBlock.of('$L.map($L -> $L)', operand, variable, content)
-        } as ScopeCodegen
+        def weave = { CodeContext code ->
+            CodeBlock.of('$L.map($L)', code.value(), code.body().lambda())
+        } as Codegen
         def variable = leaf('element', type('Person'))
-        def rule = Rule.mapping(Rule.Kind.EACH, 
-                'm', 1, weave, Premise.from(A), Premise.each(type('Person'), A))
+        def rule = Rule.of(Rule.Kind.EACH, 'm', 1, weave, Premise.from(A), Premise.each(type('Person'), A))
         def inner = new Expr(A, '', Optional.empty())
         def result = step('r', rule, [leaf('list')], new Expr.Body(Optional.of(variable), inner))
 
         when:
-        def code = body(result).render(result, result.step.get()).toString()
+        def code = body(result).rendered(result, result.step.get()).toString()
 
         then:
         1 * ctx.isSameType(T.type, A.type) >> false
@@ -306,50 +335,10 @@ class MethodBodySpec extends Specification {
         code.startsWith('list.map(person -> ')
     }
 
-    def 'the incoming values of a step have the members that its rule requests'() {
-        def request = MemberRequest.field(ClassName.get('p', 'F'), CodeBlock.of('null'), 'key')
-        def step = new Expr.Step(unary().withMemberRequests([request]), [leaf('x')], [])
-
-        when:
-        def incoming = body(leaf('r')).incoming(step)
-
-        then:
-        1 * members.reference('key') >> CodeBlock.of('F')
-        0 * _
-
-        expect:
-        incoming.member('key').toString() == 'F'
-        incoming.byName('value').toString() == 'x'
-    }
-
-    def 'a step with branches at the root is the complete body, after the variables that it needs'() {
-        BranchStatements branching = Mock()
-        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(A)])
-        def result = step('r', rule, [leaf('pet')])
-        MethodBody body = Spy(constructorArgs: [
-                new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx,
-                SourceVersion.RELEASE_11])
-
-        when:
-        def code = body.render(result).toString()
-
-        then:
-        1 * body.statements(result) >> Optional.empty()
-        1 * body.selection(result) >> { callRealMethod() }
-        1 * body.declarations(result) >> CodeBlock.builder()
-        1 * body.branching() >> branching
-        1 * branching.statements(result.step.get()) >> CodeBlock.of('selection')
-        1 * body._
-        0 * _
-
-        expect:
-        code == 'selection'
-    }
-
-    def 'a step with branches inside of an expression is a call of its helper'() {
-        BranchStatements branching = Mock()
-        def rule = Rule.branching('b', 1, Mock(BranchCodegen), [Premise.source(A)])
-        def result = step('r', rule, [leaf('pet')])
+    def 'statements inside of an expression are a helper method, of the class if they have bodies: #name'() {
+        def rule = Rule.of(Rule.Kind.BRANCH, 'b', 1, Codegen.statements { CodeBlock.of('') }, Premise.source(A))
+        def result = step('r', rule, [leaf('pet')], bodies)
+        HelperCalls calls = Mock()
         MethodBody body = Spy(constructorArgs: [
                 new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx,
                 SourceVersion.RELEASE_11])
@@ -358,36 +347,55 @@ class MethodBodySpec extends Specification {
         def code = body.expression(result, result.step.get()).toString()
 
         then:
-        1 * body.branching() >> branching
-        1 * branching.call(result, result.step.get()) >> CodeBlock.of('helper()')
+        1 * body.isStatements(result.step.get()) >> true
+        1 * body.calls() >> calls
+        helpers * calls.helperCall(result, result.step.get()) >> CodeBlock.of('helper()')
+        instances * calls.instanceCall(result, result.step.get()) >> CodeBlock.of('helper()')
         1 * body._
         0 * _
 
         expect:
         code == 'helper()'
+
+        where:
+        name             | bodies                                              | helpers | instances
+        'without bodies' | null                                                | 1       | 0
+        'with a body'    | new Expr.Body(Optional.empty(), leaf('other'))      | 0       | 1
     }
 
-    def 'a step with a key and a value is rendered by what renders entries'() {
-        EntryCodegen codegen = Mock()
-        def rule = Rule.entries('entries', 1, codegen,
-                Premise.source(A), Premise.each('key', A, A), Premise.each('value', A, A))
-        def key = new Expr.Body(Optional.of(leaf('element')), leaf('k'))
-        def valueBody = new Expr.Body(Optional.of(leaf('element')), leaf('v'))
-        def result = new Expr(T, 'r', Optional.of(new Expr.Step(rule, [leaf('x')], [key, valueBody])))
-        MethodBody subject = Spy(constructorArgs: [
-                new Locals(result, []), members, new LocalStyle(false, false), typeNames, ctx, SourceVersion.RELEASE_11])
-        EntryExpression entries = Mock()
+    def 'a local variable that the code asks for follows the style: final #isFinal, var #isVar'() {
+        def result = leaf('pet')
 
         when:
-        def code = subject.expression(result, result.step.get())
+        def code = body(result, isFinal, isVar).local(A.type, 'sub', CodeBlock.of('(p.Sub) pet')).toString()
 
         then:
-        1 * subject.entries() >> entries
-        1 * entries.expression(result, result.step.get()) >> CodeBlock.of('mapped()')
-        1 * subject._
+        renders * typeNames.render(A.type) >> ClassName.get('p', 'Sub')
         0 * _
 
         expect:
-        code.toString() == 'mapped()'
+        code == expected
+
+        where:
+        isFinal | isVar | renders | expected
+        false   | false | 1       | 'p.Sub sub = (p.Sub) pet;\n'
+        true    | false | 1       | 'final p.Sub sub = (p.Sub) pet;\n'
+        false   | true  | 0       | 'var sub = (p.Sub) pet;\n'
+        true    | true  | 0       | 'final var sub = (p.Sub) pet;\n'
+    }
+
+    def 'the members, the source version and the sameness of types come from the collaborators'() {
+        def body = body(leaf('r'))
+
+        when:
+        def answers = [body.member('key'), body.sourceVersion(), body.isSameType(A.type, T.type)]
+
+        then:
+        1 * members.reference('key') >> CodeBlock.of('F')
+        1 * ctx.isSameType(A.type, T.type) >> true
+        0 * _
+
+        expect:
+        answers == [CodeBlock.of('F'), SourceVersion.RELEASE_11, true]
     }
 }

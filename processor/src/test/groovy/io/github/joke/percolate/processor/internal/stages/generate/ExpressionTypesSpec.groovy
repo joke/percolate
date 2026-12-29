@@ -1,14 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.generate
 
-import io.github.joke.percolate.spi.Modifiability
-import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.IncomingValues
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
@@ -29,9 +26,9 @@ class ExpressionTypesSpec extends Specification {
     static final TypeUse A = type('A')
     static final TypeUse T = type('T')
 
-    static final OperationCodegen JOIN = { IncomingValues values ->
-        CodeBlock.of('f($L)', values.byGroupPosition(0))
-    } as OperationCodegen
+    static final Codegen JOIN = { CodeContext code -> CodeBlock.of('f($L)', code.value()) } as Codegen
+
+    static final Codegen CREATE = Codegen.inferred(JOIN)
 
     ResolveCtx ctx = Mock()
     @Subject
@@ -45,7 +42,7 @@ class ExpressionTypesSpec extends Specification {
         new Expr(T, name, Optional.of(new Expr.Step(rule, operands, body == null ? [] : [body])))
     }
 
-    static Rule unary(final OperationCodegen codegen = JOIN, final TypeUse use = A) {
+    static Rule unary(final Codegen codegen = JOIN, final TypeUse use = A) {
         Rule.of(Rule.Kind.CONVERT, 'u', 1, codegen, Premise.from(use))
     }
 
@@ -118,57 +115,37 @@ class ExpressionTypesSpec extends Specification {
         many.empty
     }
 
-    def 'a copy of a value is cast where its type is not the declared one: declared type #declared'() {
-        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
-        def copy = step('r', rule, [leaf('x')])
+    def 'the type of an inferred code is found from its place, which matters for a reference type: #name'() {
+        def value = step('r', unary(codegen), [leaf('x')])
 
         when:
-        def result = types.isCopy(copy, A.type)
+        def inferred = types.isInferred(value, A.type)
 
         then:
-        1 * ctx.isDeclared(A.type) >> declared
+        asked * ctx.isDeclared(A.type) >> declared
+        arrays * ctx.isArray(A.type) >> array
         0 * _
 
         expect:
-        result == declared
+        inferred == expected
 
         where:
-        declared << [true, false]
+        name            | codegen | asked | declared | arrays | array | expected
+        'a class'       | CREATE  | 1     | true     | 0      | false | true
+        'an array'      | CREATE  | 1     | false    | 1      | true  | true
+        'a primitive'   | CREATE  | 1     | false    | 1      | false | false
+        'an expression' | JOIN    | 0     | false    | 0      | false | false
     }
 
-    def 'one value in a new collection is a copy: #name'() {
-        def rule = Rule.of(Rule.Kind.WRAP, 'wrap', 1, JOIN, Premise.from(A))
-        def wrap = step('r', rule, [leaf('x')])
-
+    def 'a value without a step has a type of its own'() {
         when:
-        def result = types.makesCopy(wrap, wrap.step.get())
-
-        then:
-        1 * ctx.isList(T.type) >> list
-        (list ? 0 : 1) * ctx.isSet(T.type) >> set
-        0 * _
-
-        expect:
-        result == expected
-
-        where:
-        name       | list  | set   | expected
-        'a List'   | true  | false | true
-        'a Set'    | false | true  | true
-        'no class' | false | false | false
-    }
-
-    def 'a step that wraps nothing makes no new collection'() {
-        def converted = step('r', unary(), [leaf('x')])
-
-        when:
-        def result = types.isNewCollection(converted, converted.step.get())
+        def inferred = types.isInferred(leaf('x'), A.type)
 
         then:
         0 * _
 
         expect:
-        !result
+        !inferred
     }
 
     def 'a step gives its operand back if both have one type: #same'() {
@@ -189,13 +166,12 @@ class ExpressionTypesSpec extends Specification {
         same << [true, false]
     }
 
-    def 'a step that maps a value to a copy of itself makes a copy, too: #same'() {
-        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(A))
-        def copy = step('c', rule, [leaf('element')])
+    def 'a step that maps a value to a copy of itself and gives it back is inferred, too: #same'() {
+        def copy = step('c', unary(CREATE), [leaf('element')])
         def outer = step('r', unary(), [leaf('x')], new Expr.Body(Optional.of(leaf('element')), copy))
 
         when:
-        def result = types.makesCopy(outer, outer.step.get())
+        def result = types.infers(outer, outer.step.get())
 
         then:
         1 * ctx.isSameType(T.type, A.type) >> true
@@ -210,67 +186,16 @@ class ExpressionTypesSpec extends Specification {
         same << [true, false]
     }
 
-    def 'a #kind step for a marked #declared is wrapped: #wrapped'() {
-        TypeElement declaration = Mock()
-        Name name = Mock()
-        def target = T.withModifiability(Modifiability.UNMODIFIABLE)
-        def rule = Rule.of(kind, 'r', 1, JOIN, Premise.from(A))
-        def value = new Expr(target, 'r', Optional.of(new Expr.Step(rule, [leaf('x')], [])))
-
-        when:
-        def result = types.isWrapped(value, value.step.get())
-
-        then:
-        asked * ctx.asTypeElement(T.type) >> Optional.of(declaration)
-        asked * declaration.qualifiedName >> name
-        asked * name.toString() >> declared
-        0 * _
-
-        expect:
-        result == wrapped
-
-        where:
-        kind           | declared           | asked | wrapped
-        Rule.Kind.COPY | 'java.util.List'   | 1     | true
-        Rule.Kind.WRAP | 'java.util.Set'    | 1     | true
-        Rule.Kind.COPY | 'java.lang.Object' | 1     | false
-        Rule.Kind.USE  | 'java.util.List'   | 0     | false
-    }
-
-    def 'a wrapped copy has the declared type and no cast'() {
-        ExpressionTypes subject = Spy(constructorArgs: [ctx])
+    def 'a copy has a type of its own, so its step passes nothing on'() {
         def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(T))
-        def value = step('r', rule, [leaf('x')])
 
         when:
-        def actual = subject.actualType(value)
+        def passed = types.passedOn(new Expr.Step(rule, [leaf('x')], []), T.type)
 
         then:
-        1 * subject.typeOf(value) >> T.type
-        1 * subject.passedOn(value.step.get(), T.type) >> Optional.of(A.type)
-        1 * subject.isWrapped(value, value.step.get()) >> true
-        1 * subject._
         0 * _
 
         expect:
-        actual == T.type
-    }
-
-    def 'a wrapped copy is no copy that needs a cast'() {
-        ExpressionTypes subject = Spy(constructorArgs: [ctx])
-        def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(T))
-        def value = step('r', rule, [leaf('x')])
-
-        when:
-        def cast = subject.isCopy(value, T.type)
-
-        then:
-        1 * subject.makesCopy(value, value.step.get()) >> true
-        1 * subject.isWrapped(value, value.step.get()) >> true
-        1 * subject._
-        0 * _
-
-        expect:
-        !cast
+        passed.empty
     }
 }

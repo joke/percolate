@@ -3,11 +3,12 @@ package io.github.joke.percolate.spi.builtins.value;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CodeContext;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Presence;
@@ -79,7 +80,7 @@ public final class NullnessCrossing implements RuleStrategy {
             final DirectiveInput input,
             final ResolveCtx ctx) {
         final var presence = (Presence) view.getContainer();
-        if (presence.withDefault(CodeBlock.of(""), CodeBlock.of("")).isEmpty()) {
+        if (presence.withDefault(CodeContext::value).isEmpty()) {
             return Stream.of(Refusal.of(
                             input.getSubject(),
                             "'defaultValue' cannot be applied: " + ctx.simpleName(target.getType())
@@ -113,8 +114,7 @@ public final class NullnessCrossing implements RuleStrategy {
     @VisibleForTesting
     Stream<Answer> literalContent(
             final Presence presence, final Premise argument, final CodeBlock literal, final DirectiveInput input) {
-        return Stream.of(
-                coalesceRule(TIE_BREAK, inputs -> filled(presence, inputs.single(), literal), input, argument));
+        return Stream.of(coalesceRule(TIE_BREAK, filled(presence, code -> literal), input, argument));
     }
 
     @VisibleForTesting
@@ -128,23 +128,19 @@ public final class NullnessCrossing implements RuleStrategy {
         final var string =
                 Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
         final var text = text(FALLBACK, nonNull(string.asType()), content, raw).deferred();
-        return Stream.of(coalesceRule(
-                TIE_BREAK,
-                inputs -> filled(presence, inputs.byName(ARGUMENT), inputs.byName(FALLBACK)),
-                input,
-                argument,
-                text));
+        return Stream.of(
+                coalesceRule(TIE_BREAK, filled(presence, code -> code.value(FALLBACK)), input, argument, text));
     }
 
-    // The container of the source, or one with the value if the source is null or empty.
+    // The argument, filled with the value if it or its content is absent. value reads its premise by name.
     @VisibleForTesting
-    CodeBlock filled(final Presence presence, final CodeBlock container, final CodeBlock value) {
-        final var present =
-                CodeBlock.of("$T.requireNonNullElseGet($L, () -> $L)", Objects.class, container, presence.wrap(value));
-        return presence.withDefault(present, value).orElseThrow();
+    Codegen filled(final Presence presence, final Codegen value) {
+        final var wrapped = presence.wrap().after(value);
+        final Codegen present = code -> CodeBlock.of(
+                "$T.requireNonNullElseGet($L, () -> $L)", Objects.class, code.value(ARGUMENT), wrapped.render(code));
+        return presence.withDefault(value).orElseThrow().after(present);
     }
 
-    // A type with a form gets a literal. Each other type gets its value from the text, which is a goal of its own.
     @VisibleForTesting
     Stream<Answer> defaults(final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
         final var refusal = cannotCoerce(input, raw, target.getType(), ctx);
@@ -263,13 +259,13 @@ public final class NullnessCrossing implements RuleStrategy {
             final TypeUse target, final CodeBlock literal, final DirectiveInput input, final ResolveCtx ctx) {
         final var nullable = coalesceRule(
                 TIE_BREAK,
-                inputs -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, inputs.single(), literal),
+                code -> CodeBlock.of("$T.requireNonNullElse($L, $L)", Objects.class, code.value(), literal),
                 input,
                 member(ARGUMENT, target.withNullness(NULLABLE)));
         final var optional = optionalOf(target, ctx)
                 .map(type -> coalesceRule(
                         NOOP,
-                        inputs -> CodeBlock.of("$L$Z.orElse($L)", inputs.single(), literal),
+                        code -> CodeBlock.of("$L$Z.orElse($L)", code.value(), literal),
                         input,
                         member(ARGUMENT, type)));
         return concat(Stream.of(nullable), optional.stream());
@@ -284,19 +280,18 @@ public final class NullnessCrossing implements RuleStrategy {
         final var text = text(FALLBACK, nonNull(string.asType()), target, raw).deferred();
         final var nullable = coalesceRule(
                 TIE_BREAK,
-                inputs -> CodeBlock.of(
+                code -> CodeBlock.of(
                         "$T.requireNonNullElseGet($L, () -> $L)",
                         Objects.class,
-                        inputs.byName(ARGUMENT),
-                        inputs.byName(FALLBACK)),
+                        code.value(ARGUMENT),
+                        code.value(FALLBACK)),
                 input,
                 member(ARGUMENT, target.withNullness(NULLABLE)),
                 text);
         final var optional = optionalOf(target, ctx)
                 .map(type -> coalesceRule(
                         NOOP,
-                        inputs -> CodeBlock.of(
-                                "$L$Z.orElseGet(() -> $L)", inputs.byName(ARGUMENT), inputs.byName(FALLBACK)),
+                        code -> CodeBlock.of("$L$Z.orElseGet(() -> $L)", code.value(ARGUMENT), code.value(FALLBACK)),
                         input,
                         member(ARGUMENT, type),
                         text));
@@ -305,10 +300,7 @@ public final class NullnessCrossing implements RuleStrategy {
 
     @VisibleForTesting
     Answer coalesceRule(
-            final int weight,
-            final OperationCodegen codegen,
-            final DirectiveInput defaultInput,
-            final Premise... premises) {
+            final int weight, final Codegen codegen, final DirectiveInput defaultInput, final Premise... premises) {
         return Rule.of(BUILD, "coalesce", weight, codegen, premises).withConsumed(Set.of(defaultInput));
     }
 

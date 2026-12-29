@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.test.FakeType
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Presence
@@ -25,13 +25,14 @@ class TypeShapesSpec extends Specification {
 
     def 'a presence type is readable if it gives its value without blocking: #readable'() {
         Presence presence = Mock()
+        Codegen code = Mock()
 
         when:
         def result = shapes.isReadable(nullable('Box'))
 
         then:
         1 * ctx.containerOf(type('Box')) >> Optional.of(new ContainerView(presence, type('Box', type('A'))))
-        1 * presence.valueOrNull(CodeBlock.of('')) >> (readable ? Optional.of(CodeBlock.of('x')) : Optional.empty())
+        1 * presence.valueOrNull() >> (readable ? Optional.of(code) : Optional.empty())
         0 * _
 
         expect:

@@ -3,12 +3,12 @@ package io.github.joke.percolate.spi.builtins.value
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Refusal
-import io.github.joke.percolate.spi.OperationCodegen
+import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
@@ -446,7 +446,7 @@ class NullnessCrossingSpec extends Specification {
                 target, new ContainerView(presence, target), 'x', defaultInput(), ctx).toList()
 
         then:
-        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
         1 * ctx.textFormsOf(content) >> [first, second]
         2 * ctx.simpleName(content) >> 'Locale'
@@ -479,7 +479,7 @@ class NullnessCrossingSpec extends Specification {
 
     def 'coalesceRule builds a rule that builds, and consumes the declared default'() {
         def premise = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
-        OperationCodegen codegen = { inputs -> CodeBlock.of('x') }
+        Codegen codegen = { inputs -> CodeBlock.of('x') }
 
         when:
         def rule = crossing.coalesceRule(Weights.TIE_BREAK, codegen, defaultInput(), premise)
@@ -593,7 +593,7 @@ class NullnessCrossingSpec extends Specification {
         def answers = crossing.contentDefaults(target, new ContainerView(presence, target), 'd', defaultInput(), ctx).toList()
 
         then:
-        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.empty()
+        1 * presence.withDefault { it instanceof Codegen } >> Optional.empty()
         1 * ctx.simpleName(type) >> 'Latch'
         0 * _
 
@@ -606,44 +606,48 @@ class NullnessCrossingSpec extends Specification {
 
     def 'a literal default of a presence type is its content, from the container of the source'() {
         Presence presence = Mock()
+        Codegen filled = Mock()
         def argument = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
+        NullnessCrossing strategy = Spy()
 
         when:
-        def rules = crossing.literalContent(presence, argument, CodeBlock.of('7'), defaultInput()).toList()
-        def code = rules[0].codegen.render(singleInput(CodeBlock.of('a'))).toString()
+        def rules = strategy.literalContent(presence, argument, CodeBlock.of('7'), defaultInput()).toList()
 
         then:
-        1 * presence.wrap(CodeBlock.of('7')) >> CodeBlock.of('wrap(7)')
-        1 * presence.withDefault(
-                { it.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> wrap(7))' }, CodeBlock.of('7')) >>
-                Optional.of(CodeBlock.of('filled'))
+        1 * strategy.filled(presence) { Codegen value -> value.render(null) == CodeBlock.of('7') } >> filled
+        1 * strategy.coalesceRule(Weights.TIE_BREAK, filled, defaultInput(), argument) >> { callRealMethod() }
+        1 * strategy._
         0 * _
 
         expect:
         rules.size() == 1
         rules[0].weight == Weights.TIE_BREAK
         rules[0].premises == [argument]
-        code == 'filled'
+        rules[0].codegen.is(filled)
     }
 
     def 'a text default of a presence type converts the text to its content'() {
         Presence presence = Mock()
+        Codegen filled = Mock()
         TypeMirror string = Mock()
         TypeElement stringElement = Mock()
         def content = TypeUse.nonNull(Mock(TypeMirror))
         def argument = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
+        NullnessCrossing strategy = Spy()
 
         when:
-        def rules = crossing.textContent(presence, argument, content, 'x', defaultInput(), ctx).toList()
-        def code = rules[0].codegen.render(byNameInput((Goal.ARGUMENT): CodeBlock.of('a'), fallback: CodeBlock.of('f')))
+        def rules = strategy.textContent(presence, argument, content, 'x', defaultInput(), ctx).toList()
 
         then:
         1 * ctx.typeElementNamed('java.lang.String') >> stringElement
         1 * stringElement.asType() >> string
-        1 * presence.wrap(CodeBlock.of('f')) >> CodeBlock.of('wrap(f)')
-        1 * presence.withDefault(
-                { it.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> wrap(f))' }, CodeBlock.of('f')) >>
-                Optional.of(CodeBlock.of('filled'))
+        1 * strategy.filled(presence) {
+            Codegen value -> value.render(byNameInput(fallback: CodeBlock.of('f'))) == CodeBlock.of('f')
+        } >> filled
+        1 * strategy.coalesceRule(Weights.TIE_BREAK, filled, defaultInput(), argument) { it.type == content } >> {
+            callRealMethod()
+        }
+        1 * strategy._
         0 * _
 
         expect:
@@ -651,7 +655,43 @@ class NullnessCrossingSpec extends Specification {
         rules[0].premises[1].type == content
         rules[0].premises[1].inLambda
         rules[0].weight == Weights.TIE_BREAK
-        code.toString() == 'filled'
+        rules[0].codegen.is(filled)
+    }
+
+    def 'a value is put into the presence type where the argument is absent, or its content is'() {
+        Presence presence = Mock()
+        Codegen value = Mock()
+        Codegen wrap = Mock()
+        Codegen wrapped = Mock()
+        Codegen withDefault = Mock()
+        Codegen result = Mock()
+        Codegen present = null
+        CodeContext context = Mock()
+
+        when:
+        def code = crossing.filled(presence, value)
+
+        then:
+        1 * presence.wrap() >> wrap
+        1 * wrap.after(value) >> wrapped
+        1 * presence.withDefault(value) >> Optional.of(withDefault)
+        1 * withDefault.after { it instanceof Codegen } >> { Codegen first ->
+            present = first
+            result
+        }
+        0 * _
+
+        when:
+        def rendered = present.render(context)
+
+        then:
+        1 * context.value(Goal.ARGUMENT) >> CodeBlock.of('a')
+        1 * wrapped.render(context) >> CodeBlock.of('wrap(7)')
+        0 * _
+
+        expect:
+        code.is(result)
+        rendered.toString() == 'java.util.Objects.requireNonNullElseGet(a, () -> wrap(7))'
     }
 
     def 'a default of a presence target goes to its content'() {
@@ -711,7 +751,7 @@ class NullnessCrossingSpec extends Specification {
         def answers = strategy.contentDefaults(target, view, '7', defaultInput(), ctx).toList()
 
         then:
-        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
         1 * ctx.textFormsOf(content) >> [form]
         1 * form.literal('7', content, ctx) >> literal
@@ -745,7 +785,7 @@ class NullnessCrossingSpec extends Specification {
         def answers = strategy.contentDefaults(target, view, 'd', defaultInput(), ctx).toList()
 
         then:
-        1 * presence.withDefault(CodeBlock.of(''), CodeBlock.of('')) >> Optional.of(CodeBlock.of(''))
+        1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
         1 * strategy.cannotCoerce(defaultInput(), 'd', content, ctx) >> Refusal.of(Subjects.none(), 'no')
         1 * ctx.textFormsOf(content) >> []
@@ -771,11 +811,11 @@ class NullnessCrossingSpec extends Specification {
         DirectiveInput.scalar('defaultValue', 'fallback', Subjects.none())
     }
 
-    private static IncomingValues byNameInput(final Map<String, CodeBlock> values) {
-        [byName: { String name -> values[name] }] as IncomingValues
+    private static CodeContext byNameInput(final Map<String, CodeBlock> values) {
+        [value: { String name -> values[name] }] as CodeContext
     }
 
-    private static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    private static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 }

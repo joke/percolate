@@ -4,7 +4,7 @@ import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
@@ -39,8 +39,8 @@ class LegacyTemporalFormatSpec extends Specification {
     TypeElement dateElement = Mock()
     TypeElement timestampElement = Mock()
 
-    static IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as IncomingValues
+    static CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as CodeContext
     }
 
     def 'formatting to String has one step from a Date, which also reads a Timestamp: no member requested'() {

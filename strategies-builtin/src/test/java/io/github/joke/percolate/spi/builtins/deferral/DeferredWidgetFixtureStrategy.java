@@ -45,7 +45,7 @@ public final class DeferredWidgetFixtureStrategy implements RuleStrategy {
                 CONVERT,
                 "new Widget()",
                 STEP,
-                inputs -> CodeBlock.of("new $T()", WIDGET_TYPE),
+                code -> CodeBlock.of("new $T()", WIDGET_TYPE),
                 Premise.from(nonNull(stringElement.asType()))));
     }
 }

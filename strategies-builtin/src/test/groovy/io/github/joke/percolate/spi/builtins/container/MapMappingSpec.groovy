@@ -156,7 +156,7 @@ class MapMappingSpec extends Specification {
         def from = TypeUse.nonNull(sourceMirror, key, value)
         MapMapping subject = Spy()
         def target = new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
-        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.OperationCodegen)
+        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.Codegen)
         UnaryOperator<CodeBlock> finished = { it }
 
         when:

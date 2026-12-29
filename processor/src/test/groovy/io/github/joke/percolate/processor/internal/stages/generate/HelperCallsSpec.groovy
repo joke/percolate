@@ -1,0 +1,90 @@
+package io.github.joke.percolate.processor.internal.stages.generate
+
+import io.github.joke.percolate.lib.javapoet.ClassName
+import io.github.joke.percolate.lib.javapoet.CodeBlock
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.processor.internal.graph.Expr
+import io.github.joke.percolate.spi.MemberRequest
+import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.Rule
+import spock.lang.Specification
+import spock.lang.Tag
+
+
+import static io.github.joke.percolate.processor.test.Graphs.type
+
+/**
+ * The calls of the helper methods, and what their parameters are.
+ */
+@Tag('unit')
+class HelperCallsSpec extends Specification {
+
+    static final TypeUse A = type('A')
+    static final TypeUse T = type('T')
+
+    static final Codegen JOIN = { CodeContext code -> CodeBlock.of('f($L)', code.value()) } as Codegen
+
+    MemberPlan members = Mock()
+    TypeNameRenderer typeNames = Mock()
+    ResolveCtx ctx = Mock()
+
+    static Expr leaf(final String name, final TypeUse use = A) {
+        new Expr(use, name, Optional.empty())
+    }
+
+    static Expr step(final String name, final Rule rule, final List<Expr> operands, final Expr.Body body = null) {
+        new Expr(T, name, Optional.of(new Expr.Step(rule, operands, body == null ? [] : [body])))
+    }
+
+    static Rule unary() {
+        Rule.of(Rule.Kind.CONVERT, 'u', 1, JOIN, Premise.from(A))
+    }
+
+    def 'the values that the bodies read and do not declare are parameters of the helper'() {
+        def variable = leaf('element', type('Sub'))
+        def inner = leaf('element', type('Sub'))
+        def nested = new Expr.Body(Optional.of(inner), inner)
+        def lambda = Rule.of(Rule.Kind.EACH, 'e', 1, JOIN, Premise.from(A), Premise.each(A, T))
+        def parameter = leaf('tag')
+        def mapped = step('', lambda, [parameter], nested)
+        def value = step('result', unary(), [leaf('pet')], new Expr.Body(Optional.of(variable), mapped))
+
+        expect:
+        new HelperCalls(Mock(MethodBody), Mock(Locals), members, typeNames, ctx).outside(value) == [parameter]
+    }
+
+    def 'a selection that is a part of an expression is the body of a method of the class, which gets what it reads'() {
+        def source = leaf('pet', type('S'))
+        def parameter = leaf('tag', type('Sub'))
+        def value = step('result', unary(), [source], new Expr.Body(Optional.empty(), leaf('other')))
+        MethodBody method = Mock()
+        HelperCalls subject = Spy(constructorArgs: [method, new Locals(value, []), members, typeNames, ctx])
+
+        when:
+        def code = CodeBlock.of('$L\n', subject.instanceCall(value, value.step.get())).toString()
+
+        then:
+        1 * subject.outside(value) >> [parameter, source]
+        1 * method.rendered(value, value.step.get()) >> CodeBlock.of('code')
+        2 * method.typeOf(value) >> T.type
+        1 * method.typeOf(source) >> source.type.type
+        1 * method.typeOf(parameter) >> parameter.type.type
+        1 * typeNames.render(T.type) >> ClassName.get('p', 'T')
+        1 * typeNames.render(source.type.type) >> ClassName.get('p', 'S')
+        1 * typeNames.render(parameter.type.type) >> ClassName.get('p', 'Sub')
+        1 * ctx.simpleName(T.type) >> 'T'
+        1 * members.instanceHelper(
+                'toT',
+                ClassName.get('p', 'T'),
+                { List<MemberRequest.Parameter> parameters -> parameters*.name == ['pet', 'tag'] },
+                CodeBlock.of('code')) >> 'toT'
+        1 * subject._
+        0 * _
+
+        expect:
+        code == 'toT(pet, tag)\n'
+    }
+}

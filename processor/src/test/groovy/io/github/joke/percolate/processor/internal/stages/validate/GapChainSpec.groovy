@@ -73,7 +73,7 @@ class GapChainSpec extends Specification {
         reached.settle(land(reached, rule('leaf')))
         land(outer, rule('around', 1, Premise.member('x', type('A'))), [selection])
         land(selection,
-                rule('select', 1, Premise.branch(type('Dog'), type('A')), Premise.branch(type('Cat'), type('A')),
+                rule('select', 1, Premise.branch('branch1', type('Dog'), type('A')), Premise.branch('branch2', type('Cat'), type('A')),
                         Premise.from(type('A'))),
                 [dog, cat, reached])
 

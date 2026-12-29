@@ -2,11 +2,11 @@ package io.github.joke.percolate.spi.builtins.primitive;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Map;
 import java.util.Set;
@@ -79,7 +79,7 @@ public final class PrimitiveWrapperConversion implements Conversion {
 
     @VisibleForTesting
     ConversionStep box(final TypeMirror wrapperTarget, final TypeMirror primitive) {
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$T.valueOf($L)", wrapperTarget, inputs.single());
+        final Codegen codegen = code -> CodeBlock.of("$T.valueOf($L)", wrapperTarget, code.value());
         return ConversionStep.from(primitive, conversion(primitive, wrapperTarget), codegen);
     }
 
@@ -87,7 +87,7 @@ public final class PrimitiveWrapperConversion implements Conversion {
     ConversionStep unbox(final TypeMirror primitiveTarget, final ResolveCtx ctx) {
         final var wrapper = ctx.boxed(primitiveTarget);
         final var accessor = requireNonNull(UNBOX_ACCESSOR.get(ctx.kind(primitiveTarget)));
-        final OperationCodegen codegen = inputs -> CodeBlock.of("$L$Z.$N()", inputs.single(), accessor);
+        final Codegen codegen = code -> CodeBlock.of("$L$Z.$N()", code.value(), accessor);
         return ConversionStep.from(wrapper, conversion(wrapper, primitiveTarget), codegen);
     }
 

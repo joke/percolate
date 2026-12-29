@@ -49,8 +49,7 @@ public final class MemberConflictFixtureStrategy implements RuleStrategy {
                         CONVERT,
                         "widget-from-" + tag,
                         STEP,
-                        inputs -> CodeBlock.of(
-                                "new $T($L, $L)", WIDGET_TYPE, inputs.single(), inputs.member("widget-member")),
+                        code -> CodeBlock.of("new $T($L, $L)", WIDGET_TYPE, code.value(), code.member("widget-member")),
                         Premise.from(nonNull(stringElement.asType())))
                 .withConsumed(consumed)
                 .withMemberRequests(List.of(request)));

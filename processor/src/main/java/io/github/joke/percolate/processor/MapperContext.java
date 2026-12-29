@@ -69,7 +69,7 @@ public final class MapperContext {
     // The usable types of the uses declaration, in declaration order.
     private List<UsedType> usedTypes = List.of();
 
-    // The per-mapper ResolveCtx the expand stage built, reused by generate for BodyCodegen rendering.
+    // The per-mapper ResolveCtx the expand stage built, reused by generate to render the code of a step.
     private @Nullable ResolveCtx resolveCtx;
 
     // Diagnostics collected for this mapper's round, in report order (design D14) — flushed by MapperStep, never

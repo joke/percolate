@@ -61,7 +61,7 @@ public final class CodeTableFixture implements DirectiveReader, Conversion {
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.option(KEY).stream().flatMap(input -> input.getValue().stream()
-                .map(key -> ConversionStep.constant(key, inputs -> CodeBlock.of("$S", table.get(key)))
+                .map(key -> ConversionStep.constant(key, code -> CodeBlock.of("$S", table.get(key)))
                         .consuming(Set.of(input))));
     }
 }

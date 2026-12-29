@@ -6,7 +6,7 @@ import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
@@ -45,8 +45,8 @@ class TemporalFormatSpec extends Specification {
     TypeElement zonedDateTimeElement = Mock()
     TypeElement instantElement = Mock()
 
-    static IncomingValues memberInput(final CodeBlock single, final String dedupKey, final CodeBlock memberRef) {
-        [single: { -> single }, member: { String key -> key == dedupKey ? memberRef : null }] as IncomingValues
+    static CodeContext memberInput(final CodeBlock single, final String dedupKey, final CodeBlock memberRef) {
+        [value: { -> single }, member: { String key -> key == dedupKey ? memberRef : null }] as CodeContext
     }
 
     def 'parsing String into LocalDate requests a hoisted formatter, stamps format consumed, and is not partial'() {

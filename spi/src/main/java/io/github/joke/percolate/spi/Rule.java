@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -11,8 +12,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import lombok.With;
 
-import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 import static lombok.AccessLevel.PRIVATE;
@@ -51,11 +50,7 @@ public class Rule extends Answer {
     String label;
     int weight;
 
-    /**
-     * An {@link OperationCodegen} or a {@link BodyCodegen}, a {@link ScopeCodegen} if a premise is the content of a
-     * lambda, an {@link EntryCodegen} if the premises are a key and a value, or a {@link BranchCodegen} for the kind
-     * {@code BRANCH}.
-     */
+    /** The code of the step. Its {@link Codegen#form()} says what it gives. */
     Codegen codegen;
 
     List<Premise> premises;
@@ -82,63 +77,19 @@ public class Rule extends Answer {
      */
     List<Function<Place, String>> warnings;
 
+    /** A rule. The names of its premises must be different, so that {@code codegen} can read each one. */
     public static Rule of(
             final Kind kind,
             final String label,
             final int weight,
-            final OperationCodegen codegen,
+            final Codegen codegen,
             final List<Premise> premises) {
         return create(kind, label, weight, codegen, premises);
     }
 
     public static Rule of(
-            final Kind kind,
-            final String label,
-            final int weight,
-            final OperationCodegen codegen,
-            final Premise... premises) {
+            final Kind kind, final String label, final int weight, final Codegen codegen, final Premise... premises) {
         return create(kind, label, weight, codegen, List.of(premises));
-    }
-
-    public static Rule statements(
-            final Kind kind,
-            final String label,
-            final int weight,
-            final BodyCodegen codegen,
-            final Premise... premises) {
-        return create(kind, label, weight, codegen, List.of(premises));
-    }
-
-    /** A step that selects one of the branches among {@code premises} by the subtype of the value. */
-    public static Rule branching(
-            final String label, final int weight, final BranchCodegen codegen, final List<Premise> premises) {
-        return create(BRANCH, label, weight, codegen, premises);
-    }
-
-    /** A step that maps the content of {@code operand} with {@code content}, a scoped premise. */
-    public static Rule mapping(
-            final Kind kind,
-            final String label,
-            final int weight,
-            final ScopeCodegen codegen,
-            final Premise operand,
-            final Premise content) {
-        return create(kind, label, weight, codegen, List.of(operand, content));
-    }
-
-    /**
-     * A step that converts the key and the value of each entry of {@code operand}. {@code key} and {@code value} are
-     * made with {@link Premise#each(String, TypeUse, TypeUse)} under the names {@code "key"} and {@code "value"}. An
-     * entry is an element of the source, so the kind is {@link Kind#EACH}.
-     */
-    public static Rule entries(
-            final String label,
-            final int weight,
-            final EntryCodegen codegen,
-            final Premise operand,
-            final Premise key,
-            final Premise value) {
-        return create(EACH, label, weight, codegen, List.of(operand, key, value));
     }
 
     @Override
@@ -166,6 +117,13 @@ public class Rule extends Answer {
             final int weight,
             final Codegen codegen,
             final List<Premise> premises) {
+        final var names = new HashSet<String>();
+        for (final var premise : premises) {
+            if (!names.add(premise.getName())) {
+                throw new IllegalArgumentException(
+                        "the rule '" + label + "' has two premises with the name '" + premise.getName() + "'");
+            }
+        }
         return new Rule(
                 kind,
                 label,

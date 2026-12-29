@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -35,13 +36,13 @@ public final class EnumText implements TextForm {
     }
 
     @Override
-    public Optional<CodeBlock> toText(final CodeBlock value, final TypeMirror type, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L$Z.name()", value));
+    public Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$L$Z.name()", code.value()));
     }
 
     @Override
-    public Optional<CodeBlock> fromText(final CodeBlock text, final TypeMirror type, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$L.valueOf($L)", typeName(type), text));
+    public Optional<Codegen> fromText(final TypeMirror type, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$L.valueOf($L)", typeName(type), code.value()));
     }
 
     @VisibleForTesting

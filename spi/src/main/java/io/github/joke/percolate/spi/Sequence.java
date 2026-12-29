@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi;
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import java.util.Optional;
 
 /**
@@ -19,39 +18,40 @@ public interface Sequence extends Container {
      */
     String intermediate();
 
-    /** The elements of {@code sequence} as the intermediate type. */
-    default CodeBlock open(final CodeBlock sequence) {
-        return sequence;
+    /** The code that gives the elements of its value, a sequence of this type, as the intermediate type. */
+    default Codegen open() {
+        return CodeContext::value;
     }
 
     /**
-     * The elements of {@code sequence}, which has the type {@code source}, as this sequence reads them into its own
-     * {@link #intermediate}, or empty if the source is opened with its own {@link #open}. A sequence that is read more
-     * than one time, such as a reactive one with a second subscriber, reads a source here that can be read again. A
-     * stream can be read only one time, so it is opened.
+     * The code that reads its value, which has the type {@code source}, into the {@link #intermediate} of this sequence,
+     * or empty if the source is opened with its own {@link #open}. A sequence that is read more than one time, such as a
+     * reactive one with a second subscriber, reads a source here that can be read again. A stream can be read only one
+     * time, so it is opened.
      */
-    default Optional<CodeBlock> read(final CodeBlock sequence, final TypeUse source, final ResolveCtx ctx) {
+    default Optional<Codegen> read(final TypeUse source, final ResolveCtx ctx) {
         return Optional.empty();
     }
 
     /**
-     * The sequence of the type {@code target} with the {@code elements} of an intermediate, or empty if this sequence
-     * cannot be made from {@code intermediate}.
+     * The code that makes the sequence of the type {@code target} from its value, the elements of an intermediate, or
+     * empty if this sequence cannot be made from {@code intermediate}.
      */
-    Optional<CodeBlock> close(String intermediate, CodeBlock elements, TypeUse target, ResolveCtx ctx);
+    Optional<Codegen> close(String intermediate, TypeUse target, ResolveCtx ctx);
 
     /**
-     * A sequence of the type {@code target} with the one element {@code value}, which has the type of the element of
-     * {@code target}.
+     * The code that makes a sequence of the type {@code target} with one element, its value, which has the type of the
+     * element of {@code target}. A code that creates the sequence with a diamond, such as {@code new Box<>(…)}, must be
+     * {@link Codegen#inferred}.
      */
-    CodeBlock wrap(CodeBlock value, TypeUse target, ResolveCtx ctx);
+    Codegen wrap(TypeUse target, ResolveCtx ctx);
 
     /**
-     * A copy of {@code sequence} that feeds {@code target}, or empty if percolate passes such a value on. The type of
-     * {@code target} can be a supertype of this sequence, such as {@code Object}. Whether there is a copy must not
-     * depend on the arguments, because percolate asks one time without a value.
+     * The code that copies its value into a sequence that feeds {@code target}, or empty if percolate passes such a value
+     * on. The type of {@code target} can be a supertype of this sequence, such as {@code Object}. A code that creates the
+     * copy with a diamond, such as {@code new Box<>(…)}, must be {@link Codegen#inferred}.
      */
-    default Optional<CodeBlock> copy(final CodeBlock sequence, final TypeUse target, final ResolveCtx ctx) {
+    default Optional<Codegen> copy(final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
     }
 

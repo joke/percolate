@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
@@ -85,16 +86,16 @@ public final class PrimitiveText implements TextForm {
     }
 
     @Override
-    public Optional<CodeBlock> toText(final CodeBlock value, final TypeMirror type, final ResolveCtx ctx) {
-        return Optional.of(CodeBlock.of("$T.valueOf($L)", String.class, value));
+    public Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
+        return Optional.of(code -> CodeBlock.of("$T.valueOf($L)", String.class, code.value()));
     }
 
     @Override
-    public Optional<CodeBlock> fromText(final CodeBlock text, final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<Codegen> fromText(final TypeMirror type, final ResolveCtx ctx) {
         final var kind = ctx.kind(type);
         return valueKind(kind, type, ctx).flatMap(value -> Optional.ofNullable(PARSERS.get(value))
-                .map(parser ->
-                        CodeBlock.of("$T.$L($L)", WRAPPERS.get(value), value == kind ? parser : "valueOf", text)));
+                .map(parser -> code -> CodeBlock.of(
+                        "$T.$L($L)", WRAPPERS.get(value), value == kind ? parser : "valueOf", code.value())));
     }
 
     // The kind of the primitive type that type is or wraps, or empty.

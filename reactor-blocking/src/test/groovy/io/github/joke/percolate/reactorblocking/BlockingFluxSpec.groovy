@@ -8,10 +8,13 @@ import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ScopeCodegen
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
+import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.Body
+import io.github.joke.percolate.reactorblocking.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -41,6 +44,8 @@ class BlockingFluxSpec extends Specification {
     def fluxView = new ContainerView(Mock(Sequence), sourceType)
 
     def 'a Flux gives a sequence by a mapping of its elements'() {
+        Codegen close = Mock()
+        Codegen closed = Mock()
         def view = new ContainerView(sequence, targetType)
         def nullableTarget = TypeUse.nullable(list, TypeUse.nonNull(other))
 
@@ -54,8 +59,8 @@ class BlockingFluxSpec extends Specification {
         1 * ctx.isType(flux, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
         1 * ctx.isType(list, FLUX) >> false
-        1 * sequence.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.of(CodeBlock.of('closed'))
-        1 * ctx.isSameType(item, other) >> false
+        1 * sequence.close(STREAM, targetType, ctx) >> Optional.of(close)
+        1 * close.after { it instanceof Codegen } >> closed
         1 * ctx.isList(list) >> true
         0 * _
 
@@ -68,21 +73,21 @@ class BlockingFluxSpec extends Specification {
         }
     }
 
-    def 'the rule closes the sequence of the target'() {
-        def view = new ContainerView(sequence, targetType)
+    def 'the rule closes the sequence of the target after the elements are mapped'() {
+        def view = new ContainerView(sequence, TypeUse.nonNull(flux, TypeUse.nonNull(other)))
+        Codegen close = Mock()
+        Codegen closed = Mock()
 
         when:
-        def rule = strategy.ruleFor(fluxView, view, ctx)
-        def code = (rule.codegen as ScopeCodegen).weave(CodeBlock.of('f'), 'item', CodeBlock.of('g(item)'))
+        def rule = strategy.ruleFor(fluxView, view, close, ctx)
 
         then:
-        1 * ctx.isSameType(item, other) >> false
-        1 * ctx.isList(list) >> true
-        1 * sequence.close(STREAM, { it instanceof CodeBlock }, targetType, ctx) >> Optional.of(CodeBlock.of('closed'))
+        1 * ctx.isList(flux) >> false
+        1 * close.after { it instanceof Codegen } >> closed
         0 * _
 
         expect:
-        code.toString() == 'closed'
+        rule.codegen.is(closed)
     }
 
     def 'a #name target gets no rule'() {
@@ -98,7 +103,7 @@ class BlockingFluxSpec extends Specification {
         1 * ctx.isType(flux, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
         asked * ctx.isType(list, FLUX) >> false
-        asked * sequence.close(STREAM, CodeBlock.of(''), targetType, ctx) >> Optional.empty()
+        asked * sequence.close(STREAM, targetType, ctx) >> Optional.empty()
         0 * _
 
         expect:
@@ -144,60 +149,100 @@ class BlockingFluxSpec extends Specification {
         rules.empty
     }
 
-    def 'a sequence is made from a stream only if it can be closed: #closable'() {
+    def 'the sequence of the target is closed from a stream'() {
         def view = new ContainerView(sequence, targetType)
+        Codegen close = Mock()
 
         when:
-        def result = strategy.isClosable(view, ctx)
+        def result = strategy.close(view, ctx)
 
         then:
-        1 * sequence.close(STREAM, CodeBlock.of(''), targetType, ctx) >> closed
+        1 * sequence.close(STREAM, targetType, ctx) >> Optional.of(close)
         0 * _
 
         expect:
-        result == closable
-
-        where:
-        closed                          | closable
-        Optional.of(CodeBlock.of('c')) | true
-        Optional.empty()                | false
+        result == Optional.of(close)
     }
 
     def 'a list that is marked as unmodifiable is made by its sequence'() {
         def marked = targetType.withModifiability(Modifiability.UNMODIFIABLE)
+        def view = new ContainerView(sequence, marked)
+        Codegen close = Mock()
+        Codegen closed = Mock()
 
         when:
-        def codegen = strategy.codegen(sequence, marked, true, ctx)
-        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of('item'))
+        def rule = strategy.ruleFor(fluxView, view, close, ctx)
 
         then:
         1 * ctx.isList(list) >> true
-        1 * sequence.close(STREAM, { CodeBlock.of('$L\n', it).toString() == 'f.toStream()\n' }, marked, ctx) >>
-                Optional.of(CodeBlock.of('made'))
+        1 * close.after { it instanceof Codegen } >> closed
         0 * _
 
         expect:
-        CodeBlock.of('$L\n', code).toString() == 'made\n'
+        rule.codegen.is(closed)
     }
 
-    def 'the code blocks on the elements: #name'() {
-        when:
-        def codegen = strategy.codegen(sequence, targetType, same, ctx)
-        def code = codegen.weave(CodeBlock.of('f'), 'item', CodeBlock.of(body))
-
-        then:
-        1 * ctx.isList(list) >> isList
-        closes * sequence.close(STREAM, _ as CodeBlock, targetType, ctx) >> { args -> Optional.of(args[1]) }
-        0 * _
-
+    def 'the elements are those of the stream, mapped if the mapping changes them: #name'() {
         expect:
-        CodeBlock.of('$L\n', code).toString() == expected + '\n'
+        Rendering.text(strategy.mappedStream(), Rendering.of('f', Rendering.body(body, same))) == expected
 
         where:
-        name                  | same  | body      | isList | closes | expected
-        'a list of the items' | true  | 'item'    | true   | 0      | 'f.collectList().block()'
-        'another sequence'    | true  | 'item'    | false  | 1      | 'f.toStream()'
-        'a mapped element'    | false | 'item'    | true   | 1      | 'f.toStream().map(item -> item)'
-        'a changed element'   | true  | 'g(item)' | true   | 1      | 'f.toStream().map(item -> g(item))'
+        name                 | same  | body      | expected
+        'the items'          | true  | 'item'    | 'f.toStream()'
+        'a mapped element'   | false | 'item'    | 'f.toStream().map(item -> item)'
+        'a changed element'  | true  | 'g(item)' | 'f.toStream().map(item -> g(item))'
     }
+
+    def 'a list of the elements as they are needs no stream'() {
+        CodeContext context = Mock()
+        Body body = Mock()
+
+        when:
+        def code = strategy.blockedList(Mock(Codegen)).render(context)
+
+        then:
+        1 * context.value() >> CodeBlock.of('f')
+        1 * context.body() >> body
+        1 * body.identity >> true
+        0 * _
+
+        expect:
+        CodeBlock.of('$L\n', code).toString() == 'f.collectList().block()\n'
+    }
+
+    def 'a list of changed elements is closed from the stream'() {
+        CodeContext context = Mock()
+        Body body = Mock()
+        Codegen otherwise = Mock()
+
+        when:
+        def code = strategy.blockedList(otherwise).render(context)
+
+        then:
+        1 * context.value() >> CodeBlock.of('f')
+        1 * context.body() >> body
+        1 * body.identity >> false
+        1 * otherwise.render(context) >> CodeBlock.of('closed')
+        0 * _
+
+        expect:
+        code == CodeBlock.of('closed')
+    }
+    def 'the rule of a list that can change collects the elements as they are'() {
+        def view = new ContainerView(sequence, targetType)
+        Codegen close = Mock()
+        Codegen closed = Mock()
+
+        when:
+        def rule = strategy.ruleFor(fluxView, view, close, ctx)
+
+        then:
+        1 * ctx.isList(list) >> true
+        1 * close.after { it instanceof Codegen } >> closed
+        0 * _
+
+        expect:
+        Rendering.text(rule.codegen, Rendering.of('f', Rendering.body('item', true))) == 'f.collectList().block()'
+    }
+
 }

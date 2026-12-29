@@ -8,6 +8,7 @@ import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -85,7 +86,7 @@ class DirectAssignSpec extends Specification {
         1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
         _ * ctx.containers() >> [sequence]
         _ * ctx.isContainer({ it.is(target) || it.is(sourceType) }, sequence) >> { args -> args[0].is(copied) }
-        1 * sequence.copy(CodeBlock.of(''), TypeUse.nonNull(target), ctx) >> Optional.of(CodeBlock.of('copy'))
+        1 * sequence.copy(TypeUse.nonNull(target), ctx) >> Optional.of(Mock(Codegen))
         _ * ctx.asTypeElement { it.is(target) || it.is(sourceType) } >> Optional.empty()
         0 * _
 
@@ -116,7 +117,7 @@ class DirectAssignSpec extends Specification {
         usable
     }
 
-    private static io.github.joke.percolate.spi.IncomingValues singleInput(final CodeBlock value) {
-        [single: { -> value }] as io.github.joke.percolate.spi.IncomingValues
+    private static io.github.joke.percolate.spi.CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as io.github.joke.percolate.spi.CodeContext
     }
 }

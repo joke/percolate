@@ -1,7 +1,7 @@
 package io.github.joke.percolate.spi.builtins.text
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -109,25 +109,25 @@ class PrimitiveTextSpec extends Specification {
 
     def 'each value becomes a text with String.valueOf'() {
         when:
-        def text = form.toText(CodeBlock.of('value'), type, ctx)
+        def text = form.toText(type, ctx)
 
         then:
         0 * _
 
         expect:
-        text.get().toString() == 'java.lang.String.valueOf(value)'
+        Rendering.text(text.get(), Rendering.of('value')) == 'java.lang.String.valueOf(value)'
     }
 
     def 'a text becomes a #kind with #expected'() {
         when:
-        def value = form.fromText(CodeBlock.of('text'), type, ctx)
+        def value = form.fromText(type, ctx)
 
         then:
         1 * ctx.kind(type) >> kind
         0 * _
 
         expect:
-        value.map { it.toString() }.orElse(null) == expected
+        value.map { Rendering.text(it, Rendering.of('text')) }.orElse(null) == expected
 
         where:
         kind             | expected
@@ -143,7 +143,7 @@ class PrimitiveTextSpec extends Specification {
 
     def 'a text becomes the wrapper #name with #expected'() {
         when:
-        def value = form.fromText(CodeBlock.of('text'), type, ctx)
+        def value = form.fromText(type, ctx)
 
         then:
         1 * ctx.kind(type) >> TypeKind.DECLARED
@@ -151,7 +151,7 @@ class PrimitiveTextSpec extends Specification {
         0 * _
 
         expect:
-        value.map { it.toString() }.orElse(null) == expected
+        value.map { Rendering.text(it, Rendering.of('text')) }.orElse(null) == expected
 
         where:
         name                  | expected

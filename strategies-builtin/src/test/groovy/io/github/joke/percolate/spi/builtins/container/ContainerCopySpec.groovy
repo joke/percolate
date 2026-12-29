@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.container
 
 import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
@@ -11,6 +11,7 @@ import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
+import io.github.joke.percolate.spi.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -61,6 +62,7 @@ class ContainerCopySpec extends Specification {
 
     def 'a sequence gets the copy that it states'() {
         Sequence sequence = Mock()
+        Codegen stated = Mock()
 
         when:
         def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx)
@@ -68,18 +70,11 @@ class ContainerCopySpec extends Specification {
         then:
         1 * ctx.containers() >> [sequence]
         1 * ctx.isContainer(type, sequence) >> true
-        1 * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.of(CodeBlock.of('any'))
-        0 * _
-
-        when:
-        def code = copy.get().apply(CodeBlock.of('s'))
-
-        then:
-        1 * sequence.copy(CodeBlock.of('s'), demanded, ctx) >> Optional.of(CodeBlock.of('copy(s)'))
+        1 * sequence.copy(demanded, ctx) >> Optional.of(stated)
         0 * _
 
         expect:
-        code.toString() == 'copy(s)'
+        copy.get().is(stated)
     }
 
     def 'a type that is no copied container gets no copy: #name'() {
@@ -92,7 +87,7 @@ class ContainerCopySpec extends Specification {
         then:
         1 * ctx.containers() >> [sequence]
         1 * ctx.isContainer(type, sequence) >> matches
-        (matches ? 1 : 0) * sequence.copy(CodeBlock.of(''), demanded, ctx) >> Optional.empty()
+        (matches ? 1 : 0) * sequence.copy(demanded, ctx) >> Optional.empty()
         1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)
         0 * _
@@ -331,7 +326,47 @@ class ContainerCopySpec extends Specification {
         def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
 
         when:
-        def code = ContainerCopies.copyCode(type, target, target, ctx).get().apply(CodeBlock.of('s'))
+        def code = ContainerCopies.copyCode(type, target, target, ctx).get().render(single())
+
+        then:
+        1 * ctx.containers() >> []
+        3 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        3 * declaration.qualifiedName >> declared
+        3 * declared.toString() >> 'java.util.Map'
+        0 * _
+
+        expect:
+        code.toString() == 'java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(s))'
+    }
+
+    def 'a copy of a #name with a diamond takes its type from the place'() {
+        TypeElement declaration = Mock()
+        Name declared = Mock()
+
+        when:
+        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx).get()
+
+        then:
+        1 * ctx.containers() >> []
+        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * declaration.qualifiedName >> declared
+        1 * declared.toString() >> name
+        0 * _
+
+        expect:
+        copy.form() == Codegen.Form.INFERRED
+
+        where:
+        name << ['java.util.Collection', 'java.util.Map']
+    }
+
+    def 'a map in a wrapper names its type arguments, so it has the type of the target'() {
+        TypeElement declaration = Mock()
+        Name declared = Mock()
+        def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
+
+        when:
+        def copy = ContainerCopies.copyCode(type, target, target, ctx).get()
 
         then:
         1 * ctx.containers() >> []
@@ -341,11 +376,11 @@ class ContainerCopySpec extends Specification {
         0 * _
 
         expect:
-        code.toString() == 'java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(s))'
+        copy.form() == Codegen.Form.EXPRESSION
     }
 
-    private static IncomingValues single() {
-        [single: { -> CodeBlock.of('s') }] as IncomingValues
+    private static CodeContext single() {
+        [value: { -> CodeBlock.of('s') }] as CodeContext
     }
 
     private static Name nameOf(final String value) {

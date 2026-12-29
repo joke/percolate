@@ -64,7 +64,7 @@ class RuleNodeSpec extends Specification {
     def 'a rule pays for each use of a goal and adds its own partial step'() {
         def needed = node(number: 1)
         needed.settle(land(needed, rule('b', 2)))
-        def subject = land(goal, rule('a', 1, premise, premise).withPartial(true), [needed, needed])
+        def subject = land(goal, rule('a', 1, premise, Premise.from('other', type('A'))).withPartial(true), [needed, needed])
 
         expect:
         subject.cost() == Cost.finite(1, 5, 0)

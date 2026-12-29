@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.IncomingValues
+import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.MemberRequest
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Property
@@ -34,7 +34,7 @@ class ObjectAssemblySpec extends Specification {
     }
 
     def 'without a supplied setter the rule is one call of the constructor'() {
-        IncomingValues inputs = Mock()
+        CodeContext inputs = Mock()
         def required = Property.required('id', text)
 
         when:
@@ -42,7 +42,7 @@ class ObjectAssemblySpec extends Specification {
         def code = rule.codegen.render(inputs)
 
         then:
-        1 * inputs.byName('id') >> CodeBlock.of('x')
+        1 * inputs.value('id') >> CodeBlock.of('x')
         0 * _
 
         expect:
@@ -55,7 +55,7 @@ class ObjectAssemblySpec extends Specification {
     }
 
     def 'the constructor of a generic class gets its type arguments from the context'() {
-        IncomingValues inputs = Mock()
+        CodeContext inputs = Mock()
         def generic = new ObjectAssembly(
                 target, TestMembers.classElement('test', 'Order', [Mock(javax.lang.model.element.TypeParameterElement)]),
                 [], [:])
@@ -64,7 +64,7 @@ class ObjectAssemblySpec extends Specification {
         def code = generic.construction(['v']).render(inputs)
 
         then:
-        1 * inputs.byName('v') >> CodeBlock.of('x')
+        1 * inputs.value('v') >> CodeBlock.of('x')
         0 * _
 
         expect:
@@ -72,7 +72,7 @@ class ObjectAssemblySpec extends Specification {
     }
 
     def 'with a supplied setter the rule calls a helper that constructs, sets and returns'() {
-        IncomingValues inputs = Mock()
+        CodeContext inputs = Mock()
         def assembly = assembly([Property.required('id', text)], [note: [setter('setNote')]])
 
         when:
@@ -82,8 +82,8 @@ class ObjectAssemblySpec extends Specification {
 
         then:
         1 * inputs.member { it.startsWith('setter:test.Order:') } >> CodeBlock.of('assembleOrder')
-        1 * inputs.byName('id') >> CodeBlock.of('x')
-        1 * inputs.byName('note') >> CodeBlock.of('y')
+        1 * inputs.value('id') >> CodeBlock.of('x')
+        1 * inputs.value('note') >> CodeBlock.of('y')
         0 * _
 
         expect:

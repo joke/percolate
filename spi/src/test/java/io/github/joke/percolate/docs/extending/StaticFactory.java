@@ -1,9 +1,9 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -52,11 +52,11 @@ public final class StaticFactory implements Construction {
 
     @VisibleForTesting
     Rule rule(final TypeElement type, final List<Property> properties) {
-        final OperationCodegen code = inputs -> CodeBlock.of(
+        final Codegen code = context -> CodeBlock.of(
                 "$T.of($L)",
                 type,
                 properties.stream()
-                        .map(property -> inputs.byName(property.getName()))
+                        .map(property -> context.value(property.getName()))
                         .collect(CodeBlock.joining(", ")));
         final var premises = properties.stream()
                 .map(property -> member(property.getName(), property.getType()))

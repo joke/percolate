@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi.builtins.text
 
-import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
@@ -49,8 +48,8 @@ class StringTextSpec extends Specification {
 
     def 'it has no direction'() {
         when:
-        def toText = form.toText(CodeBlock.of('value'), type, ctx)
-        def fromText = form.fromText(CodeBlock.of('text'), type, ctx)
+        def toText = form.toText(type, ctx)
+        def fromText = form.fromText(type, ctx)
 
         then:
         0 * _
