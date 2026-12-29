@@ -5,7 +5,24 @@ import io.github.joke.percolate.outside.OutsiderTouchesEngineInternals
 import io.github.joke.percolate.processor.declaration.DeclarationReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.EngineReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.ProcessorReadsMappingAnnotation
-import io.github.joke.percolate.spi.builtins.violators.StrategyTouchesGraph
+import io.github.joke.percolate.spi.Accessor
+import io.github.joke.percolate.spi.Construction
+import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.Conversion
+import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.Extension
+import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.RuleStrategy
+import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.builtins.violators.ConversionTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.ConstructionTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.AccessorTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.SequenceTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.PresenceTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.TextFormTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.DirectiveReaderTouchesGraph
+import io.github.joke.percolate.spi.builtins.violators.RuleStrategyTouchesGraph
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -35,9 +52,21 @@ class EngineEncapsulationRulesSpec extends Specification {
                 .hasViolation()
     }
 
-    def 'a strategy implementation touching the engine graph is reported'() {
+    def 'an extension of the role #role.simpleName touching the engine graph is reported'() {
         expect:
-        Runner.check(EngineEncapsulationRules.STRATEGY_MAY_NOT_TOUCH_THE_GRAPH, StrategyTouchesGraph).hasViolation()
+        Runner.check(EngineEncapsulationRules.EXTENSION_MAY_NOT_TOUCH_THE_GRAPH, violator, Extension, Container, role)
+                .hasViolation()
+
+        where:
+        role            | violator
+        Conversion      | ConversionTouchesGraph
+        Construction    | ConstructionTouchesGraph
+        Accessor        | AccessorTouchesGraph
+        Sequence        | SequenceTouchesGraph
+        Presence        | PresenceTouchesGraph
+        TextForm        | TextFormTouchesGraph
+        DirectiveReader | DirectiveReaderTouchesGraph
+        RuleStrategy    | RuleStrategyTouchesGraph
     }
 
     def 'a class outside the engine reaching a processor internal is reported'() {
