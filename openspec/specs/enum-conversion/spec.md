@@ -116,7 +116,7 @@ consumption rail.
 
 ### Requirement: A strategy converts an enum
 
-An `ExpansionStrategy` SHALL convert an enum to a different enum. No stage of the processor SHALL know enums. For a source that is not an enum, this strategy SHALL give no answer and SHALL NOT throw an exception. A `String` feeds an enum by the rules of `text-conversion`.
+A `Conversion` SHALL convert an enum to a different enum. No stage of the processor SHALL know enums. For a source that is not an enum, this strategy SHALL give no answer and SHALL NOT throw an exception. A `String` feeds an enum by the rules of `text-conversion`.
 
 #### Scenario: Two enums
 - **WHEN** the source and the target of a goal are different enums

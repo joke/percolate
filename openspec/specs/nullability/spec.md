@@ -499,7 +499,7 @@ If a source and a target differ only in the nullness of a type argument, and no 
 
 ### Requirement: The content of some types is never null
 
-A strategy module SHALL be able to declare a type whose type arguments are never `null`. The type arguments SHALL then be `NON_NULL` if no annotation says something different. Percolate SHALL declare this for `Optional`, `Mono` and `Flux`.
+The type argument of a presence type, and of a sequence that does not accept `null` elements, SHALL be `NON_NULL` if no annotation says something different. This follows from the container, without a further declaration. It applies to `Optional`, `Mono` and `Flux`. The processor SHALL contain no name of such a type.
 
 #### Scenario: Code without null marking
 - **WHEN** a mapper without a mark declares `Optional<String>`, and `percolate.nullness.default` is `nullable`

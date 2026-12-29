@@ -8,7 +8,7 @@ This spec defines the built-in conversion strategies for numbers — boxing, unb
 
 ### Requirement: PrimitiveWrapperConversion built-in (boxing and unboxing)
 
-The `percolate-strategies-builtin` module SHALL ship a public final class `PrimitiveWrapperConversion` registered via `@AutoService(ExpansionStrategy.class)`. It SHALL decide solely from the type of `goal.target()` and emit a single unary `Rule` (label `<from>→<to>` via the glyph arrow) whose one `from` premise names the type the engine must answer.
+The `percolate-strategies-builtin` module SHALL ship a public final class `PrimitiveWrapperConversion` registered via `@AutoService(Extension.class)`. It SHALL decide solely from the type of `goal.target()` and emit a single unary `Rule` (label `<from>→<to>` via the glyph arrow) whose one `from` premise names the type the engine must answer.
 
 - When the target type is a primitive wrapper `W` (`Integer`, `Long`, `Short`, `Byte`, `Character`, `Boolean`, `Double`, `Float`), it SHALL emit a rule with premise type `ctx.types().unboxedType(W)`, weight `Weights.STEP`, and codegen rendering `W.valueOf(<input>)` (**boxing**, JLS 5.1.7).
 - When the target type is a primitive `p` that has a wrapper, it SHALL emit a rule with premise type `ctx.types().boxedClass(p).asType()`, weight `Weights.STEP`, and codegen rendering `<input>.<p>Value()` (e.g. `intValue()`, `charValue()`) (**unboxing**, JLS 5.1.8).
@@ -33,7 +33,7 @@ The `percolate-strategies-builtin` module SHALL ship a public final class `Primi
 
 ### Requirement: WidenPrimitive built-in (JLS 5.1.2 widening primitive)
 
-The `percolate-strategies-builtin` module SHALL ship a public final class `WidenPrimitive` registered via `@AutoService(ExpansionStrategy.class)`. When the type of `goal.target()` is a primitive `p`, it SHALL emit one unary `Rule` (label `<q>→<p>` via the glyph arrow) per strictly-narrower primitive `q` that widens to `p` under JLS 5.1.2, each with a single `from` premise of type `q`, weight `Weights.STEP`, and codegen rendering `(p) <input>`. The widening relation SHALL be exactly:
+The `percolate-strategies-builtin` module SHALL ship a public final class `WidenPrimitive` registered via `@AutoService(Extension.class)`. When the type of `goal.target()` is a primitive `p`, it SHALL emit one unary `Rule` (label `<q>→<p>` via the glyph arrow) per strictly-narrower primitive `q` that widens to `p` under JLS 5.1.2, each with a single `from` premise of type `q`, weight `Weights.STEP`, and codegen rendering `(p) <input>`. The widening relation SHALL be exactly:
 
 | target `p` | narrower sources `q` |
 |---|---|
@@ -78,10 +78,10 @@ Neither `PrimitiveWrapperConversion` nor `WidenPrimitive` SHALL emit a spec for 
 
 ### Requirement: Conversion strategies register via ServiceLoader
 
-`PrimitiveWrapperConversion` and `WidenPrimitive` SHALL each be annotated `@AutoService(ExpansionStrategy.class)` and SHALL be discoverable through the standard `ServiceLoader<ExpansionStrategy>` lookup alongside the other built-ins, with no kind-ordering.
+`PrimitiveWrapperConversion` and `WidenPrimitive` SHALL each be annotated `@AutoService(Extension.class)` and SHALL be discoverable through the standard `ServiceLoader<Extension>` lookup alongside the other built-ins, with no kind-ordering.
 
 #### Scenario: both conversion strategies are service-loadable
-- **WHEN** `ServiceLoader.load(ExpansionStrategy.class)` is enumerated on the strategies-builtin classpath
+- **WHEN** `ServiceLoader.load(Extension.class)` is enumerated on the strategies-builtin classpath
 - **THEN** instances of `PrimitiveWrapperConversion` and `WidenPrimitive` are present
 
 ### Requirement: Conversions form a chain

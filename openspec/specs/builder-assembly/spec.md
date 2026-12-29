@@ -30,7 +30,7 @@ The expansion engine, cost fold, plan extraction, and code-generation stage SHAL
 
 ### Requirement: Four builder conventions ship as built-in strategies
 
-The `percolate-strategies-builtin` module SHALL ship four concrete `ExpansionStrategy` implementations in its assembly feature package, each registered with `@AutoService(ExpansionStrategy.class)` and each recognising one builder convention:
+The `percolate-strategies-builtin` module SHALL ship four concrete `Construction` implementations in its assembly feature package, each registered with `@AutoService(Extension.class)` and each recognising one builder convention:
 
 - `FluentBuilder` — a static no-argument `builder()` on the target, single-argument setters named exactly after the child (`name(v)`), and a no-argument `build()` returning the target. Covers Lombok `@Builder`, AutoValue, and most hand-written builders.
 - `ProtobufBuilder` — a static no-argument `newBuilder()` on the target, setters named `setName(v)`, and a no-argument `build()` returning the target.
@@ -70,16 +70,16 @@ Each strategy SHALL resolve the builder type, its setters, and its terminal meth
 
 ### Requirement: Builder support introduces no builder-specific SPI type
 
-The `percolate-spi` module SHALL NOT gain any builder-shaped type — no `Assembler`, `BuilderShape`, `BuilderMutator`, or equivalent — for this capability. Each builder strategy SHALL implement `ExpansionStrategy` directly.
+The `percolate-spi` module SHALL NOT gain any builder-shaped type — no `Assembler`, `BuilderShape`, `BuilderMutator`, or equivalent — for this capability. Each builder strategy SHALL implement `Construction`.
 
-A third party SHALL be able to add an in-house builder convention by shipping its own `@AutoService(ExpansionStrategy.class)` implementation on the processor path, with no core registration, no SPI change, and no engine change. Where the shipped strategies converge on common plumbing, a shared base MAY be extracted into `percolate-strategies-builtin`; it SHALL NOT be published from `percolate-spi` unless a third party demonstrably needs to subclass it.
+A third party SHALL be able to add an in-house builder convention by shipping its own `@AutoService(Extension.class)` implementation on the processor path, with no core registration, no SPI change, and no engine change. Where the shipped strategies converge on common plumbing, a shared base MAY be extracted into `percolate-strategies-builtin`; it SHALL NOT be published from `percolate-spi` unless a third party demonstrably needs to subclass it.
 
 #### Scenario: The SPI module gains no builder type
 - **WHEN** `percolate-spi`'s public surface is inspected after this change
 - **THEN** it declares no type whose name or documentation describes a builder
 
 #### Scenario: A third-party convention needs no core change
-- **WHEN** an external module ships an `ExpansionStrategy` recognising an in-house builder convention
+- **WHEN** an external module ships a `Construction` recognising an in-house builder convention
 - **THEN** it is discovered by `ServiceLoader` and participates in expansion with no change to `percolate-spi`, `percolate-processor`, or `percolate-strategies-builtin`
 
 ### Requirement: Builder codegen renders one wrapped chained expression

@@ -9,8 +9,8 @@ Defines `DirectiveReader`, the SPI role that translates a user-facing annotation
 ### Requirement: DirectiveReader is a service-loaded SPI role
 
 The `percolate-spi` module SHALL define `io.github.joke.percolate.spi.DirectiveReader`, discovered by
-`ServiceLoader` exactly as `ExpansionStrategy` is. A reader SHALL be handed one mapper
-method and a `DirectiveSink`, and SHALL translate the annotations it owns into sink calls.
+`ServiceLoader` as each other extension is (see `extension-roles`). A reader SHALL be handed one mapper
+method and a `DirectiveSink` through `readMethod`, and SHALL translate the annotations it owns into sink calls.
 
 A reader SHALL be the only party that reads a user-facing mapping annotation. The `processor` module SHALL NOT
 read `@Map`, `@MapEnum`, or `@Ambient`; `@Mapper` remains core, read by the processor's own step, because it
