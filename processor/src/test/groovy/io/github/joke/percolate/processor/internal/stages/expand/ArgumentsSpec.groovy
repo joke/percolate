@@ -23,10 +23,10 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class ArgumentsSpec extends Specification {
 
-    CallRules callRules = Mock()
+    ArgumentRefusals refusals = Mock()
 
     @Subject
-    Arguments arguments = new Arguments(callRules)
+    Arguments arguments = new Arguments(refusals)
 
     def goal = key(inputs: inputs(input('a', nullable('A')), input('b', type('B'))))
 
@@ -34,18 +34,16 @@ class ArgumentsSpec extends Specification {
         new Structure.Offer(Specification, Rule.of(Rule.Kind.CALL, 'call', 1, CODE, premises))
     }
 
-    def 'a call is a candidate if each of its names can be used'() {
-        def a = Premise.input('a', type('A'))
-        def other = Premise.input('x', type('X'))
-        def good = offer(a, Premise.named('n', type('N'), 'k'))
-        def bad = offer(other)
+    def 'a call is a candidate if nothing refuses its arguments'() {
+        def good = offer(Premise.input('a', type('A')))
+        def bad = offer(Premise.input('x', type('X')))
 
         when:
         def found = arguments.candidates(goal, [good, bad])
 
         then:
-        1 * callRules.missingArgument(goal, good.rule, a) >> Optional.empty()
-        1 * callRules.missingArgument(goal, bad.rule, other) >> Optional.of(Refusal.of(Subjects.none(), 'no'))
+        1 * refusals.refusalOf(goal, good.rule) >> Optional.empty()
+        1 * refusals.refusalOf(goal, bad.rule) >> Optional.of(Refusal.of(Subjects.none(), 'no'))
         0 * _
 
         expect:

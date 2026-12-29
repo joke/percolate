@@ -37,8 +37,8 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 ## 6. The errors
 
 - [x] 6.1 Give an argument a place of its own in `Spot` and in the chain of an error. Verify with unit specs and a compile test for a missing conversion and a `null` argument.
-- [ ] 6.2 Write the errors for a missing name, with a similar name or a `source` as the proposal, and the proposal to remove `source` for a method with several mapped parameters. Verify with `UsingSpec` for each scenario of the requirement "A parameter without an equal name is an error".
-- [ ] 6.3 Refuse an `INPUT` with an unknown name. Verify with compile tests for each scenario of "Unknown names never connect two methods" that has a named method.
+- [x] 6.2 Write the errors for a missing name, with a similar name or a `source` as the proposal, and the proposal to remove `source` for a method with several mapped parameters. Verify with `UsingSpec` for each scenario of the requirement "A parameter without an equal name is an error".
+- [x] 6.3 Refuse an `INPUT` with an unknown name. Verify with compile tests for each scenario of "Unknown names never connect two methods" that has a named method.
 
 ## 7. The manual
 

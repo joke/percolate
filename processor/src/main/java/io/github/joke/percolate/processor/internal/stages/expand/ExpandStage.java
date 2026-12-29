@@ -9,6 +9,7 @@ import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
+import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -31,6 +32,7 @@ public class ExpandStage implements Stage {
     private final StrategyGuard strategyGuard;
     private final SourcePathCheck sourcePaths;
     private final ParameterNames parameterNames;
+    private final Suggestions suggestions;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -55,7 +57,8 @@ public class ExpandStage implements Stage {
         final var callRules = new CallRules(resolveCtx, parameterNames);
         final var specificity = new Specificity();
         final var resultCheck = new ResultCheck(resolveCtx);
-        final var admission = new RuleAdmission(goals, callRules, resultCheck);
+        final var argumentRefusals = new ArgumentRefusals(callRules, parameterNames, suggestions);
+        final var admission = new RuleAdmission(goals, callRules, resultCheck, argumentRefusals);
         final var typeShapes = new TypeShapes(resolveCtx);
         final var fit = new MethodFit(resolveCtx, callRules, specificity);
         final var offers = new Offers();
@@ -68,7 +71,13 @@ public class ExpandStage implements Stage {
                 new DeclaredCase(typeShapes, offers),
                 new ChainCase(typeShapes, fit, offers),
                 new NamedCase(
-                        resolveCtx, callRules, offers, typeShapes, sourcePaths, specificity, new Arguments(callRules)),
+                        resolveCtx,
+                        callRules,
+                        offers,
+                        typeShapes,
+                        sourcePaths,
+                        specificity,
+                        new Arguments(argumentRefusals)),
                 new BranchCase(typeShapes, offers));
         return new GoalSearch(
                 strategies,

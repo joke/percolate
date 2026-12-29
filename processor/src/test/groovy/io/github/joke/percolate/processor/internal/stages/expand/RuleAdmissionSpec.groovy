@@ -24,7 +24,8 @@ class RuleAdmissionSpec extends Specification {
     CallRules callRules = Mock()
     ResultCheck resultCheck = Mock()
     @Subject
-    RuleAdmission admission = new RuleAdmission(goals, callRules, resultCheck)
+    ArgumentRefusals argumentRefusals = Mock()
+    RuleAdmission admission = new RuleAdmission(goals, callRules, resultCheck, argumentRefusals)
 
     Refusal unfit = Refusal.of(Subjects.none(), 'unfit')
     Refusal endless = Refusal.of(Subjects.none(), 'endless')
@@ -193,17 +194,17 @@ class RuleAdmissionSpec extends Specification {
         admission.undeclared(key(), rule('b', 1, Premise.source(type('T')))).empty
     }
 
-    def 'a parameter by name is asked for where the goal has named arguments: #named'() {
+    def 'a parameter by name is possible and asked for where the goal has named arguments: #named'() {
         def premise = Premise.input('settings', type('A'))
         def goal = key(binding: binding(bound: named).withUsing(named ? Optional.of('f') : Optional.empty()))
         def subject = rule('r', 1, premise)
 
         when:
-        def refusal = admission.missingInput(goal, subject, premise)
+        def refusal = admission.missingInput(goal, subject)
         def possible = admission.isPossible(goal, subject, premise)
 
         then:
-        (named ? 1 : 0) * callRules.missingArgument(goal, subject, premise) >> Optional.empty()
+        (named ? 1 : 0) * argumentRefusals.refusalOf(goal, subject) >> Optional.empty()
         0 * _
 
         expect:

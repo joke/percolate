@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.stages.Specificity
@@ -32,9 +33,10 @@ class NamedCallsSpec extends Specification {
     SourcePathCheck sourcePaths = Mock()
     ParameterNames names = Mock()
     Specificity specificity = Mock()
+    Suggestions suggestions = Mock()
 
     @Subject
-    NamedCalls calls = new NamedCalls([strategy], sourcePaths, names, specificity)
+    NamedCalls calls = new NamedCalls([strategy], sourcePaths, names, specificity, suggestions)
 
     static Rule rule(final Rule.Kind kind, final String result) {
         Rule.of(kind, result, 1, CODE, Premise.from(type('S'))).returning(type(result))
@@ -45,7 +47,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'the results are those of the closest methods, else of all: #cause'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity])
+        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
         NamedCase named = Mock()
         def goal = calls.goal('conv', type('S'), type('T'), inputs())
         def one = offer('A')
@@ -76,7 +78,7 @@ class NamedCallsSpec extends Specification {
     }
 
     def 'by name, the results are those of the selection by name'() {
-        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity])
+        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity, suggestions])
         NamedCase named = Mock()
         def goal = calls.goalByName('conv', type('T'), inputs())
         def one = offer('A')

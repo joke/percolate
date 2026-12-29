@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
+import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.model.Signatures;
@@ -13,6 +14,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
+import javax.lang.model.element.ExecutableElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -20,6 +22,7 @@ import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The words for a gap: the conversion that is missing, and the methods that stand near it.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -125,6 +128,30 @@ public class GapText {
     @VisibleForTesting
     String whyUnusable(final ResolvedMethod method) {
         return Signatures.whyUnusable(method);
+    }
+
+    // A method whose parameters all have names of the mapper method takes them without a source.
+    @VisibleForTesting
+    Optional<String> withoutSource(final MapperContext ctx, final MethodPlan plan, final GoalNode miss) {
+        final var goal = miss.getGoal();
+        final var names =
+                plan.getInputs().getAll().stream().map(Input::sourceName).collect(toUnmodifiableList());
+        return goal.using()
+                .filter(name -> goal.source().isPresent())
+                .filter(name -> requireNonNull(ctx.getCallableMethods())
+                        .named(name)
+                        .anyMatch(method -> takesByName(method.getMethod().getMethod(), names)))
+                .map(name -> "Remove source from @Map, so that '" + name
+                        + "' gets the parameters of the mapper method by their names");
+    }
+
+    @VisibleForTesting
+    boolean takesByName(final ExecutableElement method, final List<String> names) {
+        final var parameters = method.getParameters();
+        return parameters.size() > 1
+                && parameters.stream()
+                        .allMatch(parameter ->
+                                names.contains(parameter.getSimpleName().toString()));
     }
 
     // The source path that the author declared for the target of the spot, if it has one.

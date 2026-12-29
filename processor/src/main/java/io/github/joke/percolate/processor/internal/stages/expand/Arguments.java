@@ -24,15 +24,13 @@ class Arguments {
 
     private static final int ONE = 1;
 
-    private final CallRules callRules;
+    private final ArgumentRefusals refusals;
 
     // The calls whose names are all names of the mapper method. Such a name is known on both sides.
     @VisibleForTesting
     List<Structure.Offer> candidates(final GoalKey goal, final List<Structure.Offer> calls) {
         return calls.stream()
-                .filter(offer -> named(offer).allMatch(premise -> callRules
-                        .missingArgument(goal, offer.getRule(), premise)
-                        .isEmpty()))
+                .filter(offer -> refusals.refusalOf(goal, offer.getRule()).isEmpty())
                 .collect(toUnmodifiableList());
     }
 

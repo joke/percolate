@@ -217,3 +217,9 @@ The new form (tasks 4.1 to 6.1):
 - `Arguments` in `expand` finds the candidates by names with the same check that refuses a call, so the two never disagree. If there is no candidate, each call is offered and the search says why.
 - `NamedCalls.resultsByName` gives `PropertyTypes` the results for a call by name, with the same selection.
 - `SourceCheck.byName` counts the parameters of each method with the name as read (D7).
+
+The errors for names (tasks 6.2 and 6.3):
+
+- `ArgumentRefusals` in `expand` has the refusals. One refusal of a call names all its parameters without an equal name. It stands at the declaration.
+- A similar name is proposed first, else a `source` for a method with one mapped parameter.
+- The proposal to remove `source` comes from `GapText.withoutSource` in `validate`, because the strategy does not see the parameters of the mapper method. It applies if a method with the name has more than one parameter and each name is that of a parameter of the mapper method. An `@Ambient` parameter counts there too, because the engine does not read the annotation.

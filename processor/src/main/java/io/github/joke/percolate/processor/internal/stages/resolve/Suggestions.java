@@ -18,8 +18,7 @@ public class Suggestions {
     private static final int MOST_EDITS = 2;
 
     // The name among candidates that differs only in case, or else by the fewest characters.
-    @VisibleForTesting
-    Optional<String> similar(final String name, final Collection<String> candidates) {
+    public Optional<String> similar(final String name, final Collection<String> candidates) {
         return candidates.stream().filter(name::equalsIgnoreCase).findFirst().or(() -> candidates.stream()
                 .filter(candidate -> distance(name, candidate) <= MOST_EDITS)
                 .filter(candidate -> distance(name, candidate) < candidate.length())

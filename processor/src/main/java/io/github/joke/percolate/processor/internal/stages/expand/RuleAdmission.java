@@ -9,7 +9,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
 import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
@@ -22,6 +21,7 @@ class RuleAdmission {
     private final GoalFactory goals;
     private final CallRules callRules;
     private final ResultCheck resultCheck;
+    private final ArgumentRefusals argumentRefusals;
 
     // Why the goal refuses the rule, or empty.
     @VisibleForTesting
@@ -53,23 +53,15 @@ class RuleAdmission {
         return goal.using().isPresent() && rule.getKind() == CALL;
     }
 
+    // A parameter by name is asked for only where the goal has them.
     @VisibleForTesting
     Optional<Refusal> missingInput(final GoalKey goal, final Rule rule) {
         return rule.getPremises().stream()
-                .map(premise -> missingInput(goal, rule, premise))
+                .filter(premise -> premise.getKind() == NAMED)
+                .map(premise -> callRules.missingInput(goal, rule, premise))
                 .flatMap(Optional::stream)
-                .findFirst();
-    }
-
-    // A parameter by name is asked for only where the goal has them.
-    @VisibleForTesting
-    Optional<Refusal> missingInput(final GoalKey goal, final Rule rule, final Premise premise) {
-        if (premise.getKind() == NAMED) {
-            return callRules.missingInput(goal, rule, premise);
-        }
-        return premise.getKind() == INPUT && goal.hasNamedArguments()
-                ? callRules.missingArgument(goal, rule, premise)
-                : Optional.empty();
+                .findFirst()
+                .or(() -> goal.hasNamedArguments() ? argumentRefusals.refusalOf(goal, rule) : Optional.empty());
     }
 
     // Whether the goal can use a rule that nothing refuses. A rule that does not apply is not an error.
