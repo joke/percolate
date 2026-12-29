@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.Diagnostic
@@ -51,7 +52,7 @@ class SearchCasesSpec extends Specification {
         def picker = new Offers()
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
                 new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker), Mock(NamedCase), Mock(BranchCase))
-        def admission = new RuleAdmission(goals, callRules, resultCheck)
+        def admission = new RuleAdmission(goals, callRules, resultCheck, new ArgumentRefusals(callRules, Mock(ParameterNames), new Suggestions()))
         new GoalSearch(
                 [first, second], new Shapes([first, second]), new SourceReads([first, second]), ctx, goals, structure,
                 admission,

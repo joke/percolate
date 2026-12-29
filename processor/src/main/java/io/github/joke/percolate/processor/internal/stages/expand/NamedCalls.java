@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
+import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -34,6 +35,7 @@ public class NamedCalls {
     private final SourcePathCheck sourcePaths;
     private final ParameterNames parameterNames;
     private final Specificity specificity;
+    private final Suggestions suggestions;
 
     // The result types of the selected methods for this source, or none if no method takes a source.
     public List<TypeUse> results(
@@ -115,6 +117,12 @@ public class NamedCalls {
     NamedCase namedCase(final ResolveCtx ctx) {
         final var callRules = new CallRules(ctx, parameterNames);
         return new NamedCase(
-                ctx, callRules, new Offers(), new TypeShapes(ctx), sourcePaths, specificity, new Arguments(callRules));
+                ctx,
+                callRules,
+                new Offers(),
+                new TypeShapes(ctx),
+                sourcePaths,
+                specificity,
+                new Arguments(new ArgumentRefusals(callRules, parameterNames, suggestions)));
     }
 }

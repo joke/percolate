@@ -153,6 +153,7 @@ class FailureBuilderSpec extends Specification {
         then:
         1 * words.named(context, chain.top(), chain.end().spot) >> '. named'
         1 * words.unusable(context, chain.end().goal) >> '. unusable'
+        1 * words.withoutSource(context, subject, chain.end().goal) >> Optional.empty()
         1 * subjects.of(context, subject, chain.end().spot) >> Subjects.none()
         _ * context.resolveCtx >> null
         0 * _

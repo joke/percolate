@@ -26,6 +26,60 @@ class NamedArgumentsErrorSpec extends Specification {
         PercolateCompiler.compileAll(sources).errors()*.getMessage(Locale.ROOT)
     }
 
+    def 'a parameter without an equal name is an error: #cause'() {
+        expect:
+        def errors = errors(['@Map(target = "v", using = "label") Out map(' + parameters + ');', method])
+        errors.size() == 1
+        expected.every { errors.first().contains(it) }
+
+        where:
+        cause           | parameters  | method                                              | expected
+        'misspelled'    | 'A a, B b'  | 'default String label(A a, B bee) { return ""; }'   | ["'bee'", "The mapper method has 'a' and 'b'"]
+        'similar'       | 'A first, B second' | 'default String label(A first, B secnd) { return ""; }' | ["'secnd'", "Rename the parameter 'secnd' to 'second'"]
+        'one parameter' | 'A person'  | 'default String label(A p) { return ""; }'          | ["'p'", 'Declare source = "person" in @Map']
+    }
+
+    def 'a method with several parameters and a source proposes to remove the source'() {
+        expect:
+        def errors = errors(['@Map(target = "v", source = "a", using = "label") Out map(A a, B b);',
+                             'default String label(A a, B b) { return ""; }'])
+        errors.size() == 1
+        errors.first().contains('must have exactly one mapped parameter')
+        errors.first().contains('Remove source from @Map')
+    }
+
+    def 'unknown names never connect two methods: #cause'() {
+        def base = 'public interface Base { @io.github.joke.percolate.Map(target = "v", using = "label") m.Out map(' +
+                mapped + '); }'
+        def labels = 'public class Labels { public String label(' + called + ') { return ""; } }'
+        def library = [PercolateCompiler.source('m.Labels', 'package m;', labels)]
+        def sources = [PercolateCompiler.source('m.TheMapper',
+                'package m; @io.github.joke.percolate.Mapper(uses = Labels.class) public interface TheMapper ' +
+                        'extends Base {}')]
+        def compiled = [PercolateCompiler.source('m.Base', 'package m;', base), *library] +
+                TYPES.collect { text ->
+                    def name = (text =~ /class (\w+)/)[0][1]
+                    PercolateCompiler.source("m.${name}", 'package m;', text)
+                }
+
+        when:
+        def errors = PercolateCompiler.compileAgainst([], compiled, sources).errors()*.getMessage(Locale.ROOT)
+
+        then:
+        0 * _
+
+        expect:
+        errors.size() == 1
+        errors.first().contains('does not contain the parameter names')
+        errors.first().contains('-parameters')
+        errors.first().contains('Declare a source in @Map') == proposed
+
+        where:
+        cause            | mapped       | called       | proposed
+        'two arguments'  | 'm.A a, m.B b' | 'A a, B b' | false
+        'one argument'   | 'm.A a'      | 'A a'        | true
+    }
+
     def 'a method does not call itself by name'() {
         expect:
         def errors = errors(['@Map(using = "map") String map(A a, B b);'])

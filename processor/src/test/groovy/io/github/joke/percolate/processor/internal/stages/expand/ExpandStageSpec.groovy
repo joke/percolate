@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.stages.StrategyGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
 import io.github.joke.percolate.processor.model.MethodTree
 import io.github.joke.percolate.processor.internal.graph.Binding
@@ -37,7 +38,7 @@ class ExpandStageSpec extends Specification {
     GoalFactory goals = Mock()
     MapperContext context = Mock()
     @Subject
-    ExpandStage stage = Spy(constructorArgs: [[], shapes, sourceReads, new TypeDepth(types), new StrategyGuard([]), Mock(SourcePathCheck), Mock(ParameterNames)])
+    ExpandStage stage = Spy(constructorArgs: [[], shapes, sourceReads, new TypeDepth(types), new StrategyGuard([]), Mock(SourcePathCheck), Mock(ParameterNames), new Suggestions()])
 
     def parameterType = FakeType.declared('Person')
     def parameter = FakeElements.param('person', parameterType)

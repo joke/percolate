@@ -24,6 +24,7 @@ import static java.util.function.Function.identity;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Stream.concat;
 
 // Makes the report of one chain: the headline, the steps, the routes at the gap and the corrections.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -131,7 +132,8 @@ public class FailureBuilder {
                 .code(refusal.isFallback() ? NO_CONVERSION : REFUSED)
                 .headline(naming(text, named));
         listed(found).forEach((reason, each) -> report.route(route(reason, each.getRefusal())));
-        final var own = corrections(found);
+        final var own = concat(corrections(found).stream(), words.withoutSource(ctx, plan, miss.getGoal()).stream())
+                .collect(toUnmodifiableList());
         own.forEach(report::correction);
         return report.replacing(!refusal.isFallback() && !own.isEmpty()).build();
     }

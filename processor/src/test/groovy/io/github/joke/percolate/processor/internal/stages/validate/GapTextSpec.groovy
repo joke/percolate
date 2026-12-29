@@ -18,6 +18,9 @@ import javax.lang.model.element.Name
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
+import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.input
+import static io.github.joke.percolate.processor.test.Graphs.call
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import static io.github.joke.percolate.processor.test.FakeElements.param
 import static io.github.joke.percolate.processor.test.FakeElements.resolved
@@ -43,6 +46,35 @@ class GapTextSpec extends Specification {
 
     static GapChain.Link link(final goal, final Spot spot = Spot.root('map(A)')) {
         new GapChain.Link(goal, spot, Optional.empty())
+    }
+
+    def 'a source is to be removed if a method with the name takes parameters of the mapper method: #cause'() {
+        CallableMethods methods = Mock()
+        def goal = node(source: type('A'), binding: binding(path: ['a'], bound: true).withUsing(Optional.of('conv')))
+        def subject = plan(mapping, node(), [inputs: inputs(input('a', type('A')), input('b', type('B')))])
+        def named = call(method('conv', type('R').type, first as javax.lang.model.element.VariableElement[]))
+
+        when:
+        def advice = words.withoutSource(context, subject, goal)
+
+        then:
+        1 * context.callableMethods >> methods
+        1 * methods.named('conv') >> Stream.of(named)
+        0 * _
+
+        expect:
+        advice.present == proposed
+
+        where:
+        cause               | first                                             | proposed
+        'all names'         | [param('a', type('A').type), param('b', type('B').type)] | true
+        'another name'      | [param('a', type('A').type), param('x', type('B').type)] | false
+        'one parameter'     | [param('a', type('A').type)]                      | false
+    }
+
+    def 'a goal without a named method has nothing to remove'() {
+        expect:
+        words.withoutSource(context, plan(mapping, node()), node(source: type('A'))).empty
     }
 
     def 'a missing conversion names the types and the place'() {
