@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.text;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
 import java.util.Map;
@@ -21,7 +22,7 @@ import static javax.lang.model.type.TypeKind.SHORT;
 
 // The eight primitive types and their wrappers. A text never becomes a boolean or a char: Boolean.parseBoolean("yes")
 // gives false without an error.
-@AutoService(TextForm.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class PrimitiveText implements TextForm {
 

@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -25,7 +26,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Maps a Flux into a sequence that is no Flux, and blocks for it: the elements are converted on the stream of the Flux.
 // A List that can be changed and whose elements are only passed on is collectList().block().
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class BlockingFlux implements ExpansionStrategy {
 

@@ -19,7 +19,8 @@ percolate treats it exactly like a built-in.
 == The shape of a strategy
 
 A strategy implements an SPI interface and registers itself with Google `@AutoService` so the `ServiceLoader`
-finds it. For values, this interface is `ExpansionStrategy`. It has four questions, and a strategy overrides only
+finds it. Each of these interfaces extends `Extension`, and the registration is for `Extension`:
+`@AutoService(Extension.class)`. For values, this interface is `ExpansionStrategy`. It has four questions, and a strategy overrides only
 the ones that it can answer:
 
 [cols="1,2"]
@@ -162,7 +163,7 @@ form but cannot be built, return `Shape.refused(order, reason)`, and the error g
 == Containers
 
 A new container type needs no strategy. It is one class that implements one of the two kinds of `Container`, and is
-registered with `@AutoService(Container.class)`:
+registered with `@AutoService(Extension.class)`:
 
 [cols="1,3"]
 |===
@@ -185,7 +186,7 @@ The built-in strategies do the rest: the elements of two sequences, one value in
 == The text of a type
 
 A `TextForm` says how the values of one type are written as a text. Register it with
-`@AutoService(TextForm.class)`. It has these answers:
+`@AutoService(Extension.class)`. It has these answers:
 
 [cols="1,3"]
 |===

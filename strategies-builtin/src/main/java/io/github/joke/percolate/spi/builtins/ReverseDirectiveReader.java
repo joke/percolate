@@ -5,6 +5,7 @@ import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Reverse;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Subjects;
 import java.util.Optional;
 import javax.lang.model.element.AnnotationMirror;
@@ -20,7 +21,7 @@ import static java.util.function.Predicate.not;
 // for
 // a reader: it sees one method only.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ReverseDirectiveReader implements DirectiveReader {
 

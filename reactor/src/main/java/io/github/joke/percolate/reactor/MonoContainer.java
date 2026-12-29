@@ -3,7 +3,7 @@ package io.github.joke.percolate.reactor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.NonNullContent;
 import io.github.joke.percolate.spi.Nullability;
 import io.github.joke.percolate.spi.Presence;
@@ -18,7 +18,7 @@ import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 
 // The presence type reactor.core.publisher.Mono. Its value cannot be read without blocking, which only the module
 // reactor-blocking does.
-@AutoService({Container.class, NonNullContent.class})
+@AutoService({Extension.class, NonNullContent.class})
 @NoArgsConstructor
 public final class MonoContainer implements Presence, NonNullContent {
 

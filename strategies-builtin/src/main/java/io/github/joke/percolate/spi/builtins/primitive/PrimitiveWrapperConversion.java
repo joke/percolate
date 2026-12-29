@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.primitive;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Map;
@@ -30,7 +30,7 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // target-to-source on the Conversion archetype base. A wrapper target consumes its primitive (box); a primitive
 // target consumes its wrapper (unbox). Each is a single unary conversion; the engine composes longer chains
 // (e.g. int → Long as widen-then-box) through deduped intermediate Values.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class PrimitiveWrapperConversion extends Conversion {
 

@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Refusal;
@@ -31,7 +32,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // Collects the elements of a Flux into a Mono of a sequence, without blocking: each element is converted on the Flux,
 // and collectList gathers them. A List that can be changed is the result of collectList itself, each other sequence is
 // made from it.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class CollectList implements ExpansionStrategy {
 

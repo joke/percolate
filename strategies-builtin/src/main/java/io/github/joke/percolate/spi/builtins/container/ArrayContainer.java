@@ -7,7 +7,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.lib.javapoet.WildcardTypeName;
-import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.builtins.container.StreamContainer.STREAM;
 
 // The sequence of an array. It has no declaration.
-@AutoService(Container.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ArrayContainer implements Sequence {
 

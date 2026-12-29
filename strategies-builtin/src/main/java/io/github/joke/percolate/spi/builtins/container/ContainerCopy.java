@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -27,7 +28,7 @@ import static io.github.joke.percolate.spi.builtins.container.ContainerCopies.is
 //
 // A source that never changes is not copied for a target of the same type that is marked as unmodifiable.
 //
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ContainerCopy implements ExpansionStrategy {
 

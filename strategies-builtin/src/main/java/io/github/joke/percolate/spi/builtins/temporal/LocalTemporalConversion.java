@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.Optional;
@@ -24,7 +24,7 @@ import static java.util.stream.Stream.concat;
 // a hub silently dropping time. The SQL types have no instant, so their toInstant() throws: a java.sql.Date is read as
 // its LocalDate, and a java.sql.Time as its LocalTime. A compilation without the module java.sql has neither type, and
 // then neither step exists.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class LocalTemporalConversion extends Conversion {
 

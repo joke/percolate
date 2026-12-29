@@ -5,6 +5,7 @@ import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Unmapped;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.LevelSink;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.UnmappedLevel;
@@ -25,7 +26,7 @@ import static java.util.function.Predicate.not;
 
 // Reads @Unmapped of a method or of a mapper type into one level for each side that it states.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class UnmappedDirectiveReader implements DirectiveReader {
 

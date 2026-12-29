@@ -4,6 +4,7 @@ import com.google.testing.compile.Compilation
 import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
 import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.DirectiveSink
 import spock.lang.Specification
 import spock.lang.Subject
@@ -62,8 +63,10 @@ class MapAllDirectiveReaderSpec extends Specification {
 
     def 'ServiceLoader discovers the reader'() {
         expect:
-        ServiceLoader.load(DirectiveReader).stream()
-                .map { it.get().class.name }
+        ServiceLoader.load(Extension).stream()
+                .map { it.get() }
+                .filter { it instanceof DirectiveReader }
+                .map { it.class.name }
                 .collect(Collectors.toSet())
                 .contains('io.github.joke.percolate.spi.builtins.MapAllDirectiveReader')
     }

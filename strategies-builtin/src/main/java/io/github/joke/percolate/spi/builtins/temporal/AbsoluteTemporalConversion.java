@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion.Step;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -34,7 +35,7 @@ import static java.util.stream.Stream.concat;
 //
 // A java.sql.Date and a java.sql.Time are a java.util.Date, but their toInstant() throws, so no step from a Date takes
 // them (see LocalTemporalConversion). A Timestamp is read by the toInstant() that it inherits and overrides.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class AbsoluteTemporalConversion implements ExpansionStrategy {
 

@@ -17,7 +17,7 @@ import static io.github.joke.percolate.test.ErrorText.summary
 @Tag('integration')
 class TwoTextFormsSpec extends Specification {
 
-    private static final String FORMS = 'META-INF/services/io.github.joke.percolate.spi.TextForm'
+    private static final String FORMS = 'META-INF/services/io.github.joke.percolate.spi.Extension'
 
     def 'two forms for Locale are refused, the second one #position'() {
         def errors = errors(first, 'java.util.Locale map(String tag);')

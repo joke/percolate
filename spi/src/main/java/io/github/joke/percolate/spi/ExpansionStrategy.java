@@ -11,7 +11,7 @@ import java.util.stream.Stream;
  * <p>The weight of its own rule is the only preference that a strategy can state for a conversion. The order in which
  * the strategies are asked has no effect on the plan.
  */
-public interface ExpansionStrategy {
+public interface ExpansionStrategy extends Extension {
 
     default Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
         return Stream.empty();
@@ -28,11 +28,6 @@ public interface ExpansionStrategy {
 
     /** The segments that {@link #reads} answers for {@code parent}, for the text of an error about an unknown name. */
     default Stream<String> properties(final TypeUse parent, final ResolveCtx ctx) {
-        return Stream.empty();
-    }
-
-    /** The compiler options that this strategy reads, each with the values that it takes. */
-    default Stream<CompilerOption> options() {
         return Stream.empty();
     }
 }

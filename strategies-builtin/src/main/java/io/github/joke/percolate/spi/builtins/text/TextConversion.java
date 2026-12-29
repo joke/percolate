@@ -5,6 +5,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -31,7 +32,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // converted twice (design D3 of change add-text-conversions), and not beside a method of the author for the pair. Each
 // rule is a last resort: every route through methods of the author wins. A text can be wrong, so a rule from a text is
 // also partial.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class TextConversion implements ExpansionStrategy {
 

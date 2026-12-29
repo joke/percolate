@@ -5,6 +5,7 @@ import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.MapAll;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Subjects;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.ExecutableElement;
@@ -18,7 +19,7 @@ import static io.github.joke.percolate.spi.builtins.AnnotationEntries.writtenMem
 // Reads a method's @MapAll/@MapAllList declarations into one DirectiveSink call each. Which properties it supplies is
 // not a question for a reader: it sees neither the classes nor the declarations of other readers.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MapAllDirectiveReader implements DirectiveReader {
 

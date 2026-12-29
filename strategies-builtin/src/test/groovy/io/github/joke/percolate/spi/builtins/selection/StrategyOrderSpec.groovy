@@ -2,7 +2,9 @@ package io.github.joke.percolate.spi.builtins.selection
 
 import com.google.testing.compile.Compilation
 import com.google.testing.compile.JavaFileObjects
+import io.github.joke.percolate.processor.Extensions
 import io.github.joke.percolate.processor.ProcessorModule
+import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
@@ -24,14 +26,15 @@ class StrategyOrderSpec extends Specification {
     def 'the reversed strategy list generates the same code'() {
         SpyStatic(ProcessorModule)
         def sources = documentationMappers()
-        def strategies = ProcessorModule.expansionStrategies()
+        def extensions = new Extensions()
+        def strategies = extensions.of(ExpansionStrategy)
 
         when:
         def normal = PercolateCompiler.compileAll(sources)
         def reversed = PercolateCompiler.compileAll(sources)
 
         then:
-        2 * ProcessorModule.expansionStrategies() >>> [strategies, strategies.reverse()]
+        2 * ProcessorModule.expansionStrategies(_ as Extensions) >>> [strategies, strategies.reverse()]
         _ * ProcessorModule._
         0 * _
 

@@ -7,6 +7,7 @@ import io.github.joke.percolate.MapEnum;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Reversal;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
@@ -35,7 +36,7 @@ import static javax.lang.model.element.ElementKind.ENUM_CONSTANT;
 // own return value (design D4/D7 of change decouple-engine-from-strategy-semantics). Unlike @Map, both members
 // are mandatory (no default), so there is no presence decision.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MapEnumDirectiveReader implements DirectiveReader {
 

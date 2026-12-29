@@ -2,7 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
@@ -14,7 +14,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 // The protobuf convention: a static no-arg newBuilder() on the target, setters named setX, and a no-arg build().
 // It differs from FluentBuilder on both naming axes, which is what proves the archetype is not secretly
 // Lombok-shaped.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ProtobufBuilder extends BuilderAssembly {
 

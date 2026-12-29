@@ -39,7 +39,7 @@ import static java.util.stream.IntStream.range;
 /**
  * The shape every builder convention shares. It lives in {@code percolate-strategies-builtin}, <b>not</b> in
  * {@code percolate-spi}: a third party adds a convention by shipping its own
- * {@code @AutoService(ExpansionStrategy.class)} implementation, so the SPI gains no builder-named type.
+ * {@code @AutoService(Extension.class)} implementation, so the SPI gains no builder-named type.
  *
  * <p>A class has this form if the convention finds its builder, the builder has a {@code build()} method that gives the
  * class, and the names of its one-argument methods follow the convention. Each such method is one optional property. A

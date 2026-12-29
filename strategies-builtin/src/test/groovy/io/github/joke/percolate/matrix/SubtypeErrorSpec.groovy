@@ -57,9 +57,9 @@ class SubtypeErrorSpec extends Specification {
             'default Dog cat(CatDto c) { return new Dog(); }\n' +
             'default Dog other(Pet p) { return new Dog(); }\n'
 
-    // The class path of the processor, with a list of strategies that does not name `leftOut`.
+    // The class path of the processor, with a list of extensions that does not name `leftOut`.
     static URLClassLoader withoutStrategy(final String leftOut) {
-        def list = 'META-INF/services/io.github.joke.percolate.spi.ExpansionStrategy'
+        def list = 'META-INF/services/io.github.joke.percolate.spi.Extension'
         def filtered = File.createTempFile('strategies', '.txt')
         filtered.deleteOnExit()
         filtered.text = Thread.currentThread().contextClassLoader.getResources(list).toList()

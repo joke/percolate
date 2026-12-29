@@ -7,6 +7,7 @@ import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.MemberRequest;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -45,7 +46,7 @@ import static java.util.stream.Stream.concat;
 //
 // The author declares the format and thus accepts that a wrong text throws. A parse is a normal conversion and not a
 // partial operation, so an unrelated method never wins because of that (design D12 of change element-nullness).
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class TemporalFormat implements ExpansionStrategy {
 

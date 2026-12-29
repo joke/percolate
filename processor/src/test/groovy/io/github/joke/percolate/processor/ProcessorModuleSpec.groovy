@@ -31,6 +31,7 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourc
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.DirectiveSink
 import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.TextForm
@@ -255,70 +256,41 @@ class ProcessorModuleSpec extends Specification {
         ]
     }
 
-    def 'directiveReaders loads readers via ServiceLoader, sorted by FQN'() {
-        SpyStatic(ServiceLoader)
-        ServiceLoader<DirectiveReader> loader = Mock()
+    def 'all extensions come from the loaded list'() {
+        Extensions extensions = Mock()
+        Extension extension = Mock()
 
         when:
-        def readers = ProcessorModule.directiveReaders()
+        def all = ProcessorModule.extensions(extensions)
 
         then:
-        1 * ServiceLoader.load(DirectiveReader, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [new SecondReader(), new FirstReader()].spliterator()
+        1 * extensions.all >> [extension]
         0 * _
 
         expect:
-        readers*.class == [FirstReader, SecondReader]
+        all == [extension]
     }
 
-    def 'expansionStrategies loads strategies via ServiceLoader, ordered by FQN'() {
-        SpyStatic(ServiceLoader)
-        ServiceLoader<ExpansionStrategy> loader = Mock()
+    def 'the list of the role #role.simpleName has the extensions of this role'() {
+        Extensions extensions = Mock()
+        def found = []
 
         when:
-        def strategies = ProcessorModule.expansionStrategies()
+        def list = provide.call(extensions)
 
         then:
-        1 * ServiceLoader.load(ExpansionStrategy, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [new Beta(), new Alpha()].spliterator()
+        1 * extensions.of(role) >> found
         0 * _
 
         expect:
-        strategies*.class == [Alpha, Beta]
-    }
+        list.is(found)
 
-    def 'containers loads the containers via ServiceLoader, sorted by FQN'() {
-        SpyStatic(ServiceLoader)
-        ServiceLoader<Container> loader = Mock()
-
-        when:
-        def containers = ProcessorModule.containers()
-
-        then:
-        1 * ServiceLoader.load(Container, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [new SecondContainer(), new FirstContainer()].spliterator()
-        0 * _
-
-        expect:
-        containers*.class == [FirstContainer, SecondContainer]
-    }
-
-    def 'textForms loads the forms via ServiceLoader, sorted by FQN'() {
-        SpyStatic(ServiceLoader)
-        ServiceLoader<TextForm> loader = Mock()
-        TextForm first = new FirstForm()
-        TextForm second = new SecondForm()
-
-        when:
-        def forms = ProcessorModule.textForms()
-
-        then:
-        1 * ServiceLoader.load(TextForm, ProcessorModule.classLoader) >> loader
-        1 * loader.spliterator() >> [second, first].spliterator()
-        0 * _
-
-        expect:
-        forms == [first, second]
+        where:
+        role              | provide
+        ExpansionStrategy | { Extensions e -> ProcessorModule.expansionStrategies(e) }
+        DirectiveReader   | { Extensions e -> ProcessorModule.directiveReaders(e) }
+        Container         | { Extensions e -> ProcessorModule.containers(e) }
+        TextForm          | { Extensions e -> ProcessorModule.textForms(e) }
     }
 
     def 'nonNullContents loads the declarations via ServiceLoader'() {
@@ -429,45 +401,6 @@ class ProcessorModuleSpec extends Specification {
         version == SourceVersion.RELEASE_21
     }
 
-    // Concrete providers for the ServiceLoader features: real classes, so getClass().getName() orders them for real.
-    static class Alpha implements ExpansionStrategy {}
-
-    static class Beta implements ExpansionStrategy {}
-
-    static class FirstReader implements DirectiveReader {
-        @Override
-        void read(final ExecutableElement method, final DirectiveSink sink) {}
-    }
-
-    static class SecondReader implements DirectiveReader {
-        @Override
-        void read(final ExecutableElement method, final DirectiveSink sink) {}
-    }
-
-    static class FirstContainer implements Container {
-        @Override
-        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-            false
-        }
-
-        @Override
-        Optional<TypeElement> erasure(final ResolveCtx ctx) {
-            Optional.empty()
-        }
-    }
-
-    static class SecondContainer implements Container {
-        @Override
-        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
-            false
-        }
-
-        @Override
-        Optional<TypeElement> erasure(final ResolveCtx ctx) {
-            Optional.empty()
-        }
-    }
-
     def 'the component builds the whole pipeline from the environment'() {
         ProcessingEnvironment environment = Mock()
         Elements elements = Mock()
@@ -506,20 +439,5 @@ class ProcessorModuleSpec extends Specification {
                 .docTags(false)
                 .raw([:])
                 .build()
-    }
-
-    static class FirstForm implements TextForm {
-        @Override
-        boolean matches(TypeMirror type, ResolveCtx ctx) {
-            false
-        }
-
-        @Override
-        Optional<CodeBlock> literal(String text, TypeMirror type, ResolveCtx ctx) {
-            Optional.empty()
-        }
-    }
-
-    static class SecondForm extends FirstForm {
     }
 }

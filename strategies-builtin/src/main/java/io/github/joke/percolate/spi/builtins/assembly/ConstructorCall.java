@@ -2,6 +2,7 @@ package io.github.joke.percolate.spi.builtins.assembly;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -30,7 +31,7 @@ import static javax.lang.model.element.ElementKind.CLASS;
 // constructor of a class, with setters for the other properties. A class with more than one constructor and none
 // without
 // parameters cannot be built, because no rule selects one of them without the declarations.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class ConstructorCall implements ExpansionStrategy {
 

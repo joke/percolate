@@ -6,6 +6,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -30,7 +31,7 @@ import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 // declares the checked ParseException; since a production is a single expression (no statement-level codegen),
 // parsing is wrapped in an immediately-invoked cast lambda that rethrows it unchecked — the standard idiom for
 // a checked call in expression position.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class LegacyTemporalFormat implements ExpansionStrategy {
 

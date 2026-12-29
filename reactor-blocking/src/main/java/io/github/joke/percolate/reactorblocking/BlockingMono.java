@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -24,7 +25,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 
 // Blocks for the value of a Mono: into an Optional, or into a @Nullable target. An empty Mono gives an empty Optional
 // or null.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class BlockingMono implements ExpansionStrategy {
 

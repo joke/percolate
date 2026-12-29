@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
@@ -48,7 +49,7 @@ import static javax.lang.model.element.Modifier.ABSTRACT;
 // instanceof tests, as the source level and percolate.switch.style say.
 //
 // A source that can be absent gets no answer: the rules for absence come first, and ask again for the present value.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class SubtypeDispatch implements ExpansionStrategy {
 

@@ -3,7 +3,7 @@ package io.github.joke.percolate.spi.builtins.accessor;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Accessor;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.ResolveCtx;
@@ -24,7 +24,7 @@ import static javax.lang.model.type.TypeKind.VOID;
 // value().
 // The base class Accessor finds the parent type and handles a parent that can be null; this strategy gives only the
 // method and its code parent.value(). The nullness of the value is that of the method, read at its declaration.
-@AutoService(ExpansionStrategy.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MethodPathResolver extends Accessor {
 

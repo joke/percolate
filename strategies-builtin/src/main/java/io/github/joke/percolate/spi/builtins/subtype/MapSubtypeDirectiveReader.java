@@ -6,6 +6,7 @@ import io.github.joke.percolate.MapSubtype;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Subjects;
 import java.util.Map;
 import javax.lang.model.element.AnnotationMirror;
@@ -21,7 +22,7 @@ import static java.util.Objects.requireNonNull;
 // Reads a method's @MapSubtype/@MapSubtypeList declarations into one branch each. A branch gives the two classes as
 // their names; the strategy asks for the types. Both members are mandatory, so there is no presence decision.
 @CoverageIgnore
-@AutoService(DirectiveReader.class)
+@AutoService(Extension.class)
 @NoArgsConstructor
 public final class MapSubtypeDirectiveReader implements DirectiveReader {
 
