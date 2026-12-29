@@ -55,7 +55,7 @@ public class PropertyTypes {
                         property,
                         member,
                         member.getUsing()
-                                .map(name -> results(name, property.getType(), sources, scope))
+                                .map(name -> results(name, property.getType(), member, sources, scope))
                                 .orElse(sources),
                         path);
     }
@@ -64,13 +64,25 @@ public class PropertyTypes {
     // takes a source, each result of the name counts, and the search says why none can be called.
     @VisibleForTesting
     List<TypeUse> results(
-            final String name, final TypeUse target, final List<TypeUse> sources, final TargetCheck.Scope scope) {
+            final String name,
+            final TypeUse target,
+            final Binding member,
+            final List<TypeUse> sources,
+            final TargetCheck.Scope scope) {
         final var ctx = scope.getCtx();
-        final var selected = sources.stream()
-                .flatMap(source -> calls.results(name, source, target, scope.getInputs(), ctx).stream())
+        final var selected = member.isByName()
+                ? calls.resultsByName(name, target, scope.getInputs(), ctx)
+                : bySource(name, target, sources, scope);
+        return selected.isEmpty() ? declared(name, ctx) : selected;
+    }
+
+    @VisibleForTesting
+    List<TypeUse> bySource(
+            final String name, final TypeUse target, final List<TypeUse> sources, final TargetCheck.Scope scope) {
+        return sources.stream()
+                .flatMap(source -> calls.results(name, source, target, scope.getInputs(), scope.getCtx()).stream())
                 .distinct()
                 .collect(toUnmodifiableList());
-        return selected.isEmpty() ? declared(name, ctx) : selected;
     }
 
     @VisibleForTesting

@@ -67,7 +67,8 @@ public class ExpandStage implements Stage {
                 offers,
                 new DeclaredCase(typeShapes, offers),
                 new ChainCase(typeShapes, fit, offers),
-                new NamedCase(resolveCtx, callRules, offers, typeShapes, sourcePaths, specificity),
+                new NamedCase(
+                        resolveCtx, callRules, offers, typeShapes, sourcePaths, specificity, new Arguments(callRules)),
                 new BranchCase(typeShapes, offers));
         return new GoalSearch(
                 strategies,

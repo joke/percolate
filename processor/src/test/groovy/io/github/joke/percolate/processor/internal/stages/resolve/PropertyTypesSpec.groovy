@@ -283,13 +283,13 @@ class PropertyTypesSpec extends Specification {
         PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
         def target = scope()
         def found = selected.collect { type(it) }
+        def member = binding(path: ['s'], bound: true).withUsing(Optional.of('conv'))
 
         when:
-        def results = spied.results('conv', type('T'), [type('S'), type('P')], target)
+        def results = spied.results('conv', type('T'), member, [type('S')], target)
 
         then:
-        1 * calls.results('conv', type('S'), type('T'), inputs(), ctx) >> found
-        1 * calls.results('conv', type('P'), type('T'), inputs(), ctx) >> found
+        1 * spied.bySource('conv', type('T'), [type('S')], target) >> found
         asked * spied.declared('conv', ctx) >> [type('D')]
         1 * spied._
         0 * _
@@ -301,6 +301,35 @@ class PropertyTypesSpec extends Specification {
         selected | asked | expected
         ['A']    | 0     | ['A']
         []       | 1     | ['D']
+    }
+
+    def 'without a source, the methods that get the parameters by name give the results'() {
+        def member = binding(bound: true).withUsing(Optional.of('conv'))
+
+        when:
+        def results = check.results('conv', type('T'), member, [], scope())
+
+        then:
+        1 * calls.resultsByName('conv', type('T'), inputs(), ctx) >> [type('A')]
+        0 * _
+
+        expect:
+        results == [type('A')]
+    }
+
+    def 'each source has its selected methods'() {
+        def target = scope()
+
+        when:
+        def results = check.bySource('conv', type('T'), [type('S'), type('P')], target)
+
+        then:
+        1 * calls.results('conv', type('S'), type('T'), inputs(), ctx) >> [type('A')]
+        1 * calls.results('conv', type('P'), type('T'), inputs(), ctx) >> [type('A')]
+        0 * _
+
+        expect:
+        results == [type('A')]
     }
 
     def 'each result of the methods with a name is listed once'() {

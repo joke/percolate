@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -29,7 +30,8 @@ import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// The goal whose method the author named with using. The types select between the methods of that name as they select
+// The goal whose method the author named with using. With a source, the types select between the methods of that name
+// as they select
 // between own methods, and cost never does. If none takes the source directly, each one is offered, and only one of
 // them can have a plan.
 @RequiredArgsConstructor
@@ -44,10 +46,14 @@ class NamedCase {
     private final TypeShapes shapes;
     private final SourcePathCheck sourcePaths;
     private final Specificity specificity;
+    private final Arguments arguments;
 
     @VisibleForTesting
     List<Structure.Offer> select(final GoalKey goal, final List<Structure.Offer> all, final Consumer<Refusal> refuse) {
         final var calls = offers.of(all, CALL);
+        if (goal.hasNamedArguments()) {
+            return byName(goal, calls, refuse);
+        }
         final var closest = sourceOf(goal).map(source -> closest(source, calls)).orElseGet(List::of);
         final var best = preferred(closest);
         if (best.size() > ONE) {
@@ -59,6 +65,51 @@ class NamedCase {
                 .filter(shapes::canBeAbsent)
                 .map(source -> absent(goal, candidates, all, refuse))
                 .orElseGet(() -> callable(goal, candidates, refuse));
+    }
+
+    // Without a source, the names say which methods are candidates, and the types select between them. A method that
+    // lacks a name is offered only if each one does, so that the search says why.
+    @VisibleForTesting
+    List<Structure.Offer> byName(
+            final GoalKey goal, final List<Structure.Offer> calls, final Consumer<Refusal> refuse) {
+        final var candidates = arguments.candidates(goal, calls);
+        if (candidates.isEmpty()) {
+            return calls;
+        }
+        return arguments.isMixed(candidates)
+                ? rejected(refuse, differing(goal, candidates))
+                : selected(goal, candidates, refuse);
+    }
+
+    // The closest candidate, else each one, so that the search finds the one with a conversion.
+    @VisibleForTesting
+    List<Structure.Offer> selected(
+            final GoalKey goal, final List<Structure.Offer> candidates, final Consumer<Refusal> refuse) {
+        final var best = preferred(closestByName(goal, candidates));
+        if (best.size() > ONE) {
+            return rejected(refuse, ambiguity(goal, best));
+        }
+        return callable(goal, best.isEmpty() ? preferred(candidates) : best, refuse);
+    }
+
+    @VisibleForTesting
+    List<Structure.Offer> rejected(final Consumer<Refusal> refuse, final String text) {
+        refuse(refuse, text, "Give the methods different names");
+        return List.of();
+    }
+
+    // The most specific methods that take the arguments without a conversion, first without boxing; none if no method
+    // does.
+    @VisibleForTesting
+    List<Structure.Offer> closestByName(final GoalKey goal, final List<Structure.Offer> candidates) {
+        return Stream.<BiPredicate<TypeUse, TypeUse>>of(this::isSubtype, ctx::isAssignable)
+                .map(takes -> candidates.stream()
+                        .filter(offer -> arguments.takes(goal, offer, takes))
+                        .collect(toUnmodifiableList()))
+                .filter(found -> !found.isEmpty())
+                .findFirst()
+                .map(found -> specificity.mostSpecific(found, this::signature, ctx))
+                .orElseGet(List::of);
     }
 
     // The source of the binding. With a default, the source stands below the target.
@@ -144,7 +195,8 @@ class NamedCase {
     // The parameter types by their names. With a source there is one, so that its name does not matter.
     @VisibleForTesting
     Map<String, TypeMirror> signature(final Structure.Offer offer) {
-        return Map.of("", parameter(offer).getType());
+        final var named = arguments.signature(offer);
+        return named.isEmpty() ? Map.of("", parameter(offer).getType()) : named;
     }
 
     // A source that can be absent goes to the methods that accept this. If none does, the present value is mapped.
@@ -193,12 +245,21 @@ class NamedCase {
 
     @VisibleForTesting
     String ambiguity(final GoalKey goal, final List<Structure.Offer> found) {
+        return names(goal, found) + ", and neither is more specific";
+    }
+
+    @VisibleForTesting
+    String differing(final GoalKey goal, final List<Structure.Offer> found) {
+        return names(goal, found) + ", which take different parameters";
+    }
+
+    @VisibleForTesting
+    String names(final GoalKey goal, final List<Structure.Offer> found) {
         final var methods = found.stream()
                 .map(offer -> "'" + Signatures.of(call(offer).getMethod()) + "'")
                 .sorted()
                 .collect(joining(" and "));
-        return "ambiguous method: using = \"" + goal.using().orElseThrow() + "\" names " + methods
-                + ", and neither is more specific";
+        return "ambiguous method: using = \"" + goal.using().orElseThrow() + "\" names " + methods;
     }
 
     @VisibleForTesting

@@ -62,6 +62,7 @@ class NamedCallsSpec extends Specification {
         1 * named.closest(type('S'), [one, two]) >> found
         1 * named.preferred(found) >> found
         (closest ? 0 : 1) * named.preferred([one, two]) >> [one, two]
+        1 * spied.resultTypes(closest ? [two] : [one, two]) >> expected.collect { type(it) }
         1 * spied._
         0 * _
 
@@ -72,6 +73,42 @@ class NamedCallsSpec extends Specification {
         cause                   | closest | expected
         'one is closest'        | true    | ['B']
         'none takes the source' | false   | ['A', 'B']
+    }
+
+    def 'by name, the results are those of the selection by name'() {
+        NamedCalls spied = Spy(constructorArgs: [[strategy], sourcePaths, names, specificity])
+        NamedCase named = Mock()
+        def goal = calls.goalByName('conv', type('T'), inputs())
+        def one = offer('A')
+
+        when:
+        def results = spied.resultsByName('conv', type('T'), inputs(), ctx)
+
+        then:
+        1 * spied.goalByName('conv', type('T'), inputs()) >> goal
+        1 * spied.offers(goal, ctx) >> Stream.of(one)
+        1 * spied.namedCase(ctx) >> named
+        1 * named.byName(goal, [one]) { it != null } >> [one]
+        1 * spied.resultTypes([one]) >> [type('A')]
+        1 * spied._
+        0 * _
+
+        expect:
+        results == [type('A')]
+    }
+
+    def 'each result type is listed once'() {
+        expect:
+        calls.resultTypes([offer('A'), offer('A'), offer('B')]) == [type('A'), type('B')]
+    }
+
+    def 'a goal by name has no source and says that the arguments are named'() {
+        expect:
+        verifyAll(calls.goalByName('conv', type('T'), inputs())) {
+            source().empty
+            using() == Optional.of('conv')
+            hasNamedArguments()
+        }
     }
 
     def 'the goal has the named method, the source, the target and the inputs'() {

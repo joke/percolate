@@ -198,6 +198,22 @@ class UnmappedSourceMatrixSpec extends Specification {
         found.every { it.contains('nothing reads \'person.password\' of Person.') }
     }
 
+    def 'a named method reads each parameter that it gets by name: #parameters'() {
+        def mapper = "@Mapper ${FAILS}public interface TheMapper { " +
+                "@Map(target = \"name\", using = \"label\") Human map(${parameters}); " +
+                'default String label(Account account, Settings settings) { return ""; } }'
+        def declarations = [mapper.toString(), HUMAN, 'public record Account(String id) {}',
+                            'public record Settings(String theme) {}', 'public record Theme(String color) {}']
+
+        expect:
+        errors(compile([], declarations))*.contains("nothing reads the parameter 'theme'") == found
+
+        where:
+        parameters                                        | found
+        'Account account, Settings settings'              | []
+        'Account account, Settings settings, Theme theme' | [true]
+    }
+
     private static List<String> orders(String view) {
         ['public record Order(Customer customer, String number) {}',
          'public record Customer(String id, String name) {}', view]

@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.MethodDirectives;
+import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.UnmappedLevel;
@@ -21,6 +22,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
 import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE;
 import static java.lang.String.join;
+import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -82,7 +84,7 @@ public class SourceCheck {
                     .add(notAsked(path, "the method has no declaration that builds its target from parts")));
             return;
         }
-        final var paths = paths(binding).collect(toUnmodifiableList());
+        final var paths = paths(binding, scope.getCtx()).collect(toUnmodifiableList());
         final var objects = checkedObjects.of(scope, directives.getFills(), binding);
         final var wrong = strict(ignored).stream()
                 .flatMap(path -> refusal(scope, path, paths, objects).stream())
@@ -115,10 +117,21 @@ public class SourceCheck {
 
     // Each source path of the tree of bindings.
     @VisibleForTesting
-    Stream<List<String>> paths(final Binding binding) {
+    Stream<List<String>> paths(final Binding binding, final ResolveCtx ctx) {
+        final var declared = Stream.of(binding.getSourcePath()).filter(path -> !path.isEmpty());
         return concat(
-                Stream.of(binding.getSourcePath()).filter(path -> !path.isEmpty()),
-                binding.getMembers().values().stream().flatMap(this::paths));
+                concat(declared, byName(binding, ctx)),
+                binding.getMembers().values().stream().flatMap(member -> paths(member, ctx)));
+    }
+
+    // A method that gets the parameters by name reads each parameter with the name of one of its parameters. This check
+    // runs before the search, so it counts each method with the name, which can only be too tolerant.
+    @VisibleForTesting
+    Stream<List<String>> byName(final Binding binding, final ResolveCtx ctx) {
+        return binding.getUsing().filter(name -> binding.isByName()).stream()
+                .flatMap(name -> requireNonNull(ctx.callableMethods()).named(name))
+                .flatMap(method -> method.getMethod().getMethod().getParameters().stream())
+                .map(parameter -> List.of(parameter.getSimpleName().toString()));
     }
 
     @VisibleForTesting

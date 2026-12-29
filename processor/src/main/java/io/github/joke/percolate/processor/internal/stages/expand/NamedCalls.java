@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.ParameterNames;
+import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.Specificity;
@@ -12,7 +13,9 @@ import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -42,25 +45,50 @@ public class NamedCalls {
         final var offers = offers(goal(name, source, target, inputs), ctx).collect(toUnmodifiableList());
         final var named = namedCase(ctx);
         final var closest = named.preferred(named.closest(source, offers));
-        return (closest.isEmpty() ? named.preferred(offers) : closest)
-                .stream()
-                        .flatMap(offer -> offer.getRule().getResult().stream())
-                        .distinct()
-                        .collect(toUnmodifiableList());
+        return resultTypes(closest.isEmpty() ? named.preferred(offers) : closest);
+    }
+
+    // The same for a method that gets the parameters of the mapper method by name.
+    public List<TypeUse> resultsByName(
+            final String name, final TypeUse target, final MethodInputs inputs, final ResolveCtx ctx) {
+        final var goal = goalByName(name, target, inputs);
+        final var offers = offers(goal, ctx).collect(toUnmodifiableList());
+        return resultTypes(namedCase(ctx).byName(goal, offers, this::ignore));
+    }
+
+    @VisibleForTesting
+    List<TypeUse> resultTypes(final List<Structure.Offer> offers) {
+        return offers.stream()
+                .flatMap(offer -> offer.getRule().getResult().stream())
+                .distinct()
+                .collect(toUnmodifiableList());
     }
 
     // The goal of a target with this named method and this source.
     @VisibleForTesting
     GoalKey goal(final String name, final TypeUse source, final TypeUse target, final MethodInputs inputs) {
-        return GoalKey.builder()
+        return bare(target, inputs)
                 .source(Optional.of(source))
+                .binding(NONE.withUsing(Optional.of(name)))
+                .build();
+    }
+
+    @VisibleForTesting
+    GoalKey goalByName(final String name, final TypeUse target, final MethodInputs inputs) {
+        return bare(target, inputs)
+                .source(Optional.empty())
+                .binding(new Binding(List.of(), Map.of(), List.of(), true, Set.of()).withUsing(Optional.of(name)))
+                .build();
+    }
+
+    @VisibleForTesting
+    GoalKey.GoalKeyBuilder bare(final TypeUse target, final MethodInputs inputs) {
+        return GoalKey.builder()
                 .path(List.of())
                 .target(target)
-                .binding(NONE.withUsing(Optional.of(name)))
                 .inputs(inputs)
                 .chain(NO_STEP)
-                .caller(Optional.empty())
-                .build();
+                .caller(Optional.empty());
     }
 
     // The calls that the strategies offer for the goal. Their refusals are of no interest here: the search has them
@@ -85,7 +113,8 @@ public class NamedCalls {
 
     @VisibleForTesting
     NamedCase namedCase(final ResolveCtx ctx) {
+        final var callRules = new CallRules(ctx, parameterNames);
         return new NamedCase(
-                ctx, new CallRules(ctx, parameterNames), new Offers(), new TypeShapes(ctx), sourcePaths, specificity);
+                ctx, callRules, new Offers(), new TypeShapes(ctx), sourcePaths, specificity, new Arguments(callRules));
     }
 }
