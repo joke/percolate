@@ -1,6 +1,7 @@
 package io.github.joke.percolate.spi.builtins
 
 import io.github.joke.percolate.spi.Accessor
+import io.github.joke.percolate.spi.Construction
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
@@ -24,11 +25,6 @@ class BuiltinServiceRegistrationSpec extends Specification {
         // Conversions and assembly
         discovered.contains('io.github.joke.percolate.spi.builtins.assembly.DirectAssign')
         discovered.contains('io.github.joke.percolate.spi.builtins.methodcall.MethodCallBridge')
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.ConstructorCall')
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.FluentBuilder')
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.ProtobufBuilder')
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.WithBuilder')
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.SideLocatedBuilder')
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.WidenPrimitive')
         discovered.contains('io.github.joke.percolate.spi.builtins.primitive.PrimitiveWrapperConversion')
 
@@ -60,6 +56,15 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
         // Enum-to-enum conversion (change add-enum-conversion-mapping)
         discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    }
+
+    def 'ServiceLoader discovers the forms of construction'() {
+        expect:
+        extensions(Construction)
+                .map { it.class.simpleName }
+                .collect(Collectors.toSet()) ==
+                ['ConstructorCall', 'SetterAssembly', 'FluentBuilder', 'ProtobufBuilder', 'WithBuilder',
+                 'SideLocatedBuilder'] as Set
     }
 
     def 'ServiceLoader discovers the accessors'() {

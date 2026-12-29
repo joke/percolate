@@ -29,6 +29,7 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDup
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
 import io.github.joke.percolate.spi.Accessor
+import io.github.joke.percolate.spi.Construction
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Extension
@@ -287,6 +288,7 @@ class ProcessorModuleSpec extends Specification {
         role              | provide
         ExpansionStrategy | { Extensions e -> ProcessorModule.expansionStrategies(e) }
         Accessor          | { Extensions e -> ProcessorModule.accessors(e) }
+        Construction      | { Extensions e -> ProcessorModule.constructions(e) }
         DirectiveReader   | { Extensions e -> ProcessorModule.directiveReaders(e) }
         Container         | { Extensions e -> ProcessorModule.containers(e) }
         TextForm          | { Extensions e -> ProcessorModule.textForms(e) }

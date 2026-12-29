@@ -1,7 +1,7 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
+import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
@@ -23,10 +23,10 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // tag::strategy[]
-public final class StaticFactory implements ExpansionStrategy {
+public final class StaticFactory implements Construction {
 
     @Override
-    public Stream<Shape> shapes(final TypeUse target, final ResolveCtx ctx) {
+    public Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
         return ctx.asTypeElement(target.getType()).stream().flatMap(type -> ctx.members(target)
                 .filter(member -> member.isMethod() && member.isStatic())
                 .filter(member -> "of".equals(member.getName()))
