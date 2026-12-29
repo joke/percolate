@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.stream.Stream.concat;
 
@@ -23,6 +24,7 @@ public class Answers {
     private final List<RuleStrategy> strategies;
 
     // Each answer, with the class of the extension that gives it: those of the conversions first.
+    @VisibleForTesting
     Stream<Given> of(final Goal goal, final ResolveCtx ctx) {
         final var converted = conversions.stream()
                 .flatMap(conversion ->

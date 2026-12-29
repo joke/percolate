@@ -45,12 +45,8 @@ class BuiltinServiceRegistrationSpec extends Specification {
 
     def 'ServiceLoader discovers the accessors'() {
         expect:
-        // The test classpath has an accessor of its own, of a third party.
-        extensions(Accessor)
-                .map { it.class }
-                .filter { !it.simpleName.contains('Fixture') }
-                .map { it.simpleName }
-                .collect(Collectors.toSet()) ==
+        // The test classpath has accessors of its own, of a third party and for the page about extensions.
+        builtIn(Accessor) ==
                 ['GetterPathResolver', 'FieldPathResolver', 'MethodPathResolver'] as Set
     }
 

@@ -125,6 +125,18 @@ class FieldPathResolverSpec extends Specification {
         [Modifier.STATIC] | Optional.empty()
     }
 
+    def 'the segments of a parent are the names that its members answer to'() {
+        when:
+        def segments = fieldPathResolver.segments(parent, ctx).toList()
+
+        then:
+        1 * ctx.members(parent) >> Stream.of(TestMembers.field('value', fieldType))
+        0 * _
+
+        expect:
+        segments == ['value']
+    }
+
     private static IncomingValues singleInput(final CodeBlock value) {
         [single: { -> value }] as IncomingValues
     }

@@ -4,7 +4,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionAnswer;
 import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Goal;
@@ -17,6 +16,10 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.DirectiveInput.scalar;
+import static java.lang.ThreadLocal.withInitial;
 
 /**
  * Test-only reader and conversion in one class. Its constructor reads a table that both roles use: the reader rejects a
@@ -26,29 +29,33 @@ import javax.lang.model.element.ExecutableElement;
 public final class CodeTableFixture implements DirectiveReader, Conversion {
 
     // Per thread, because a compilation runs on the thread of its test, and tests run in parallel.
-    static final ThreadLocal<AtomicInteger> TABLE_READS = ThreadLocal.withInitial(AtomicInteger::new);
+    static final ThreadLocal<AtomicInteger> TABLE_READS = withInitial(AtomicInteger::new);
 
     private static final String KEY = "code";
 
     private final Map<String, String> table = readTable();
 
-    static Map<String, String> readTable() {
+    @VisibleForTesting
+    Map<String, String> readTable() {
         TABLE_READS.get().incrementAndGet();
         return Map.of("greeting", "hello");
     }
 
     @Override
     public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
-        Optional.ofNullable(method.getAnnotation(Code.class)).ifPresent(code -> {
-            final var subject = Subjects.of(method, null, null);
-            final var path = List.of(code.target());
-            sink.bind(path, List.of(), subject);
-            if (table.containsKey(code.key())) {
-                sink.input(path, DirectiveInput.scalar(KEY, code.key(), subject));
-            } else {
-                sink.reject(subject, "the table has no key " + code.key());
-            }
-        });
+        Optional.ofNullable(method.getAnnotation(Code.class)).ifPresent(code -> declare(method, code, sink));
+    }
+
+    @VisibleForTesting
+    void declare(final ExecutableElement method, final Code code, final DirectiveSink sink) {
+        final var subject = Subjects.of(method, null, null);
+        final var path = List.of(code.target());
+        sink.bind(path, List.of(), subject);
+        if (table.containsKey(code.key())) {
+            sink.input(path, scalar(KEY, code.key(), subject));
+        } else {
+            sink.reject(subject, "the table has no key " + code.key());
+        }
     }
 
     @Override

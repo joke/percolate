@@ -334,6 +334,18 @@ class ConstructorCallSpec extends Specification {
                 'Add a method of your own that creates it'
     }
 
+    def 'says why a type does not have the form'() {
+        when:
+        def reason = subject.unavailable(target, ctx)
+
+        then:
+        1 * subject._
+        0 * _
+
+        expect:
+        reason == Optional.of('it is no record and has no accessible constructor')
+    }
+
     private Member constructor(final TypeUse... types) {
         TestMembers.constructor(target, types.collect { TestMembers.parameter('p', it) })
     }

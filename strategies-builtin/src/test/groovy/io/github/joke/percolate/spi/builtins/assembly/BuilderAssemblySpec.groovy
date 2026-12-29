@@ -465,6 +465,18 @@ class BuilderAssemblySpec extends Specification {
         new FluentBuilder().prefixed('with', 'withName') == Optional.of('name')
     }
 
+    def 'says why a type does not have the form'() {
+        when:
+        def reason = builder.unavailable(target, ctx)
+
+        then:
+        1 * builder._
+        0 * _
+
+        expect:
+        reason == Optional.of('it has no builder')
+    }
+
     private setter(final String name, final TypeUse accepted) {
         TestMembers.method(name, opened, [TestMembers.parameter('value', accepted)])
     }

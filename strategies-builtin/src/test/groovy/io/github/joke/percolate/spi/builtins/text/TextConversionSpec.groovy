@@ -67,6 +67,22 @@ class TextConversionSpec extends Specification {
         both << [true, false]
     }
 
+    def 'the answers are for the source as a present value'() {
+        TextConversion subject = Spy()
+        def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nullable(other))
+
+        when:
+        def answers = subject.conversions(goal, ctx).toList()
+
+        then:
+        1 * subject.answers(TypeUse.nonNull(other), TypeUse.nonNull(string), ctx) >> Stream.empty()
+        1 * subject._
+        0 * _
+
+        expect:
+        answers.empty
+    }
+
     def 'the source becomes a text with a total rule of the last resort'() {
         def source = TypeUse.nullable(other)
         def goal = Goals.demanding(TypeUse.nonNull(string), source)
