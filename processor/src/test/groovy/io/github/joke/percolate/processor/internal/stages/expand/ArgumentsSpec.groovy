@@ -60,6 +60,13 @@ class ArgumentsSpec extends Specification {
         'b'  | true
     }
 
+    def 'candidates with the same names are not mixed, however many they are'() {
+        expect:
+        !arguments.isMixed([
+                offer(Premise.input('a', type('A'))), offer(Premise.input('a', type('B'))),
+                offer(Premise.input('a', type('C')))])
+    }
+
     def 'no candidate is not mixed'() {
         expect:
         !arguments.isMixed([])

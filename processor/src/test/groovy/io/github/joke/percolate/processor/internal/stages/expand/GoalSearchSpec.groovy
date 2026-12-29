@@ -314,6 +314,22 @@ class GoalSearchSpec extends Specification {
         expect:
         needed.empty
     }
+    def 'a parameter of another type is a goal of the search'() {
+        def goal = key()
+        def call = Rule.of(Rule.Kind.CALL, 'call', 1, CODE, Premise.input('p', type('P')))
+        def argument = key(source: type('A'), target: type('P'))
+
+        when:
+        def needed = search.argument(goal, call, call.premises[0])
+
+        then:
+        1 * goals.premiseGoal(goal, call, call.premises[0]) >> Optional.of(argument)
+        0 * _
+
+        expect:
+        needed.get().goal == argument
+    }
+
     private Structure.Offer offer(final Rule rule) {
         new Structure.Offer(strategy.getClass(), rule)
     }

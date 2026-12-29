@@ -436,7 +436,9 @@ class GoalFactorySpec extends Specification {
 
     def 'a parameter of another type has a goal of its own, with the parameter as its source'() {
         def premise = Premise.input('person', type('Name'))
-        def goal = key(inputs: parameters, caller: caller, binding: binding(bound: true).withUsing(Optional.of('f')))
+        def goal = key(inputs: parameters, caller: caller, binding: binding(bound: true).withUsing(Optional.of('f'))).toBuilder()
+                .path(['nested'])
+                .build()
 
         when:
         def argument = factory.argumentByName(goal, premise).get()
@@ -452,7 +454,51 @@ class GoalFactorySpec extends Specification {
             binding == Binding.NONE
             inputs == inputs(zone)
             it.caller == Optional.of(this.caller)
+            path == []
         }
+    }
+
+    def 'the goal of an argument can use the types of the parameter and of the named method: #cause'() {
+        def parameters = inputs(input('p', source))
+        def premise = Premise.input('p', demanded)
+
+        when:
+        def argument = factory.argumentByName(key(inputs: parameters), premise).get()
+
+        then:
+        1 * ctx.isAssignable(source, demanded) >> false
+        0 * _
+
+        expect:
+        argument.ceiling == 3
+
+        where:
+        cause               | source                                | demanded
+        'a deep source'     | type('List', type('List', type('A'))) | type('B')
+        'a deep parameter'  | type('A')                             | type('List', type('List', type('B')))
+    }
+
+    def 'a premise by name is that of an argument'() {
+        def premise = Premise.input('person', type('Name'))
+        def goal = key(inputs: parameters)
+
+        when:
+        def argument = factory.unscopedGoal(goal, rule('r'), premise)
+
+        then:
+        1 * ctx.isAssignable(type('Person'), type('Name')) >> false
+        0 * _
+
+        expect:
+        argument.get().target() == type('Name')
+    }
+
+    def 'the argument of a default is marked in the goal of its member'() {
+        def declared = binding(members: [(Goal.ARGUMENT): binding(path: ['person'], bound: true)])
+
+        expect:
+        factory.memberGoal(key(binding: declared, inputs: parameters), Premise.member(Goal.ARGUMENT, type('Name')))
+                .get().defaulted
     }
 
     def 'a name that no parameter has gives no goal'() {

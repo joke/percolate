@@ -103,4 +103,9 @@ class SpotSpec extends Specification {
         expect:
         root.member('a').member(Goal.ARGUMENT).label() == 'tgt[a]'
     }
+
+    def 'the argument of a default is a declaration of the author'() {
+        expect:
+        Spot.root('map(A)').member(Goal.ARGUMENT).declared
+    }
 }
