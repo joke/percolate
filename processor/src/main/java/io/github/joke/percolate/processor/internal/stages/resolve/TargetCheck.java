@@ -42,6 +42,8 @@ public class TargetCheck {
     private final HiddenMembers hidden;
     private final EqualNames equalNames;
     private final SupplyCheck supplies;
+    private final ConstructorNames constructorNames;
+    private final SequenceTexts sequences;
 
     // The tree of binding for a target of the type. Each violation is added to the errors of the scope.
     @VisibleForTesting
@@ -98,7 +100,7 @@ public class TargetCheck {
                 .orElse("");
         if (reads.isSequence(type, ctx)) {
             scope.getSequences().add(join(".", path));
-            scope.report(path, sequenceText(type, path, first));
+            scope.report(path, sequences.of(described(path), type, first));
             return binding;
         }
         final var form = shapes.of(type, ctx).map(Shapes.Form::getShape);
@@ -117,24 +119,6 @@ public class TargetCheck {
     }
 
     @VisibleForTesting
-    String intoSequence(final TypeUse type, final String part) {
-        return TARGET + part + "' is a property of one element of " + type.text()
-                + ", and a path cannot go into a sequence. Declare this @Map on a method that creates one element";
-    }
-
-    // A target that only a mapping of equal names declares has no part to name.
-    @VisibleForTesting
-    String sequenceText(final TypeUse type, final List<String> path, final String part) {
-        return part.isEmpty() ? filledSequence(type, path) : intoSequence(type, part);
-    }
-
-    @VisibleForTesting
-    String filledSequence(final TypeUse type, final List<String> path) {
-        return described(path) + " is a " + type.text() + ", and @MapAll fills the properties of one object. Declare"
-                + " @MapAll on a method that creates one element";
-    }
-
-    @VisibleForTesting
     String noForm(final TypeUse type, final ResolveCtx ctx, final String part) {
         final var declaration = part.isEmpty() ? "the @MapAll" : "'" + part + "'";
         return creation.noForm(type, ctx) + ". Add a method of your own that creates it, and remove " + declaration;
@@ -143,6 +127,11 @@ public class TargetCheck {
     @VisibleForTesting
     Binding properties(final Scope scope, final Binding binding, final Built built, final List<String> path) {
         final var properties = built.getProperties();
+        final var lost = misnamed(scope, binding, built);
+        if (lost.isPresent()) {
+            scope.report(path, lost.orElseThrow());
+            return binding;
+        }
         final var members = new LinkedHashMap<String, Binding>();
         final var selected = new LinkedHashMap<String, TypeUse>();
         final var before = scope.getErrors().size();
@@ -164,6 +153,21 @@ public class TargetCheck {
         }
         return new Binding(binding.getOptions(), members, binding.getSourcePath(), binding.isBound(), ignored, selected)
                 .withBranches(binding.getBranches());
+    }
+
+    // Without the names of the constructor, a name that does not exist says nothing about the declarations.
+    @VisibleForTesting
+    Optional<String> misnamed(final Scope scope, final Binding binding, final Built built) {
+        return exists(binding, built.getProperties())
+                ? Optional.empty()
+                : constructorNames.unknown(scope.getCtx(), built.getType(), built.getProperties());
+    }
+
+    // Whether each declared and each ignored name is a property.
+    @VisibleForTesting
+    boolean exists(final Binding binding, final List<Property> properties) {
+        return concat(binding.declaredMembers().stream(), binding.getIgnored().stream())
+                .allMatch(name -> match(name, properties).isPresent());
     }
 
     // Adds the member under the name of its property.

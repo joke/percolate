@@ -106,6 +106,61 @@ include::example$errors/BasketMapper.java[tag=mapper]
 include::example$errors/BasketMapper.txt[]
 ----
 
+[#_parameter_names_of_compiled_classes]
+== Parameter names of compiled classes
+
+Some mappings need the name of a parameter: a `target` that names a constructor parameter, the first part of a
+`source`, a parameter of a method that `using` calls by name, and the key of an `@Ambient` parameter without a written
+key. A class file does not always contain these names. The error then says that the class file
+`does not contain the parameter names` of one method or constructor, and it names its class. There is one such error for
+each method or constructor, in place of one error for each missing name.
+
+The names of a class are known as follows. The class is a source of the compilation if the compiler compiles it in the
+same run as the mapper.
+
+[cols="2,1,1,1"]
+|===
+| Element | Compiled without an option | With `-g` | With `-parameters`
+
+| a source of the compilation | known | known | known
+| a record component | known | known | known
+| a constructor, a method with a body | unknown | known | known
+| an abstract method | unknown | unknown | known
+|===
+
+Gradle and Maven set `-g` by default. So you need `-parameters` for abstract methods of compiled classes, such as an
+inherited mapper method, and for classes without debug information.
+
+Set `-parameters` in each project. In Gradle:
+
+[source,groovy]
+----
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-parameters'
+}
+----
+
+In Maven:
+
+[source,xml]
+----
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-compiler-plugin</artifactId>
+  <configuration>
+    <parameters>true</parameters>
+  </configuration>
+</plugin>
+----
+
+*Only an incremental build fails:* an incremental build compiles only the changed sources. It reads an unchanged class
+of the same project from its class file. A mapper that inherits an abstract method of such a class can thus pass a full
+build and fail the next incremental one. `-parameters` corrects this.
+
+You cannot compile a class of a library again. Write the key in `@Ambient("...")` if you can change the declaration, or
+use the position that the class file gives, such as `target = "arg0"`. An unknown name that no declaration needs is no
+error.
+
 == Notes
 
 For each location of the chain and of the routes that is in a source of your compilation, percolate also writes a

@@ -516,6 +516,13 @@ neither declaration allows
 | a compile error. A target uses only the source that its own `@Map` declares
 |===
 
+=== An `@Ambient` key from an unknown name is an error
+
+A compiled class does not always contain the names of its parameters. Before 2.0.0, two such methods were connected if
+their `@Ambient` parameters had the same position, such as `arg1`. This could give a parameter the wrong value. It is
+now an error. Compile the class with `-parameters`, or write the key in `@Ambient("...")`. See
+xref:errors.adoc#_parameter_names_of_compiled_classes[Parameter names of compiled classes].
+
 === Renamed option
 
 `-Apercolate.nullable.annotations` is now `-Apercolate.nullness.annotations.nullable`. The old name has no effect, and

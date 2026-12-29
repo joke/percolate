@@ -49,6 +49,29 @@ final class PercolateCompiler {
         new URLClassLoader(entries.collect { File entry -> entry.toURI().toURL() } as URL[], ClassLoader.platformClassLoader)
     }
 
+    /**
+     * Compiles the library without a processor and with options of its own, and then the sources against the class
+     * files of the library. The library thus has the parameter names that these options give.
+     */
+    static Compilation compileAgainst(
+            final List<String> libraryOptions, final List<JavaFileObject> library, final List<JavaFileObject> sources) {
+        def classes = classFiles(Compiler.javac().withOptions(libraryOptions).compile(library))
+        def classpath = System.getProperty('java.class.path').split(File.pathSeparator).collect { new File(it) }
+        Compiler.javac().withProcessors(new PercolateProcessor()).withClasspath(classpath + classes).compile(sources)
+    }
+
+    /** A new directory with the class files of the compilation, which has to be a success. */
+    static File classFiles(final Compilation compilation) {
+        assert compilation.status() == Compilation.Status.SUCCESS
+        def directory = File.createTempDir('percolate-library')
+        compilation.generatedFiles().findAll { it.kind == JavaFileObject.Kind.CLASS }.each { file ->
+            def target = new File(directory, file.toUri().path - '/CLASS_OUTPUT/')
+            target.parentFile.mkdirs()
+            target.bytes = file.openInputStream().bytes
+        }
+        directory
+    }
+
     static JavaFileObject source(final String qualifiedName, final String... lines) {
         JavaFileObjects.forSourceLines(qualifiedName, lines)
     }

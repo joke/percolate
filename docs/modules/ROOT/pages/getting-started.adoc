@@ -83,6 +83,12 @@ The BOM is imported under `dependencyManagement`; the processor is supplied thro
 </build>
 ----
 
+== Parameter names
+
+Compile with `-parameters`. Percolate connects values by their names, and a class file does not contain each name
+without this option. See xref:errors.adoc#_parameter_names_of_compiled_classes[Parameter names of compiled classes] for
+the configuration of Gradle and Maven.
+
 == Your first mapper
 
 Declare an interface, annotate it `@Mapper`, and describe each target field with `@Map`:

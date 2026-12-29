@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
+import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
@@ -213,5 +214,18 @@ class SourcePathCheckSpec extends Specification {
         expect:
         check.types(['nobody'], people, ctx) == []
         check.types([], people, ctx) == []
+    }
+
+    def 'an unknown first segment of a method without names says so'() {
+        def unnamed = new MethodInputs([input('arg0', type('Person')).withUnnamed(Optional.of('no names'))])
+
+        when:
+        def text = check.text(['person', 'name'], unnamed, ctx)
+
+        then:
+        0 * _
+
+        expect:
+        text == Optional.of('no names')
     }
 }

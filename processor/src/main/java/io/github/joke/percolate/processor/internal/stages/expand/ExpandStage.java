@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.StrategyGuard;
@@ -28,6 +29,7 @@ public class ExpandStage implements Stage {
     private final TypeDepth typeDepth;
     private final StrategyGuard strategyGuard;
     private final SourcePathCheck sourcePaths;
+    private final ParameterNames parameterNames;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -49,7 +51,7 @@ public class ExpandStage implements Stage {
 
     @VisibleForTesting
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
-        final var callRules = new CallRules(resolveCtx);
+        final var callRules = new CallRules(resolveCtx, parameterNames);
         final var resultCheck = new ResultCheck(resolveCtx);
         final var admission = new RuleAdmission(goals, callRules, resultCheck);
         final var typeShapes = new TypeShapes(resolveCtx);
