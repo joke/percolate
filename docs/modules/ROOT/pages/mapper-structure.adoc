@@ -101,6 +101,9 @@ include::example$multiparameter/SubTargetMapper.java[tag=subtarget-mapper]
 include::example$multiparameter/SubTargetMapper.java[tag=subtarget-model]
 ----
 
+A value that needs several parameters can come from a method that gets them by their names, see
+xref:conversion-methods.adoc#_using_by_name[`using` without a `source`].
+
 === The source of a return value
 
 A name connects a source to a target, and a type only selects the conversion. For a return value without a `@Map`,

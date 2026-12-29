@@ -137,7 +137,7 @@ include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
 * Percolate can convert the source before the call and the result after the call. No other route goes around the
   method. Other bindings are not affected.
 * Each method with the name that percolate can call is a candidate: methods of your mapper, inherited methods and
-  methods of used types. The method must have exactly one parameter without `@Ambient`. Of two methods with the same
+  methods of used types. With a `source`, the method must have exactly one parameter without `@Ambient`. Of two methods with the same
   parameter type, the method of your mapper wins, then the order of `uses`. Of several overloads, the exact parameter
   type wins, then the most specific one that fits. If none is clearly best, the mapper does not compile.
 * A `defaultValue`, a `format` and a `zone` apply to the argument, before the call. Without `using`, a default applies
@@ -158,8 +158,74 @@ include::example$conversion/ProductMapperImpl.java[tag=map,indent=0]
 On a method with xref:subtype-mapping.adoc[`@MapSubtype`] branches, `using` for the return value names the method for
 a value without a branch.
 
-`using` needs a `source`. It is an error together with `constant`, with an empty name, or for a target that also has
-nested targets.
+`using` is an error together with `constant`, with an empty name, or for a target that also has nested targets.
+Without a `source`, the method gets its arguments <<_using_by_name,by name>>.
+
+[#_using_by_name]
+== Several parameters: `using` without a `source`
+
+A value can need more than one parameter of the mapper method. Name a method with `using` and write no `source`. Each
+parameter of the method without `@Ambient` gets the parameter of the mapper method with the same name:
+
+[source,java]
+----
+include::example$conversion/ProfileMapper.java[tag=mapper]
+
+include::example$conversion/ProfileMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$conversion/ProfileMapperImpl.java[tag=map,indent=0]
+----
+
+* The names select the arguments. The position and the type select nothing.
+* The method does not have to use all parameters of the mapper method.
+* Percolate converts each argument on its own, if necessary, and the result to the target. A list that Java accepts is
+  given as it is, and not as a copy.
+* If an argument can be `null` and its parameter does not accept this, the mapper does not compile, also if the target
+  accepts `null`. Make the parameter of your method `@Nullable`, or handle the value in the method.
+* `defaultValue`, `format` and `zone` need a `source`.
+* A parameter without an equal name is an error. Percolate proposes a similar name, or a `source` for a method with one
+  parameter.
+* The method cannot be the mapper method itself. Two methods that name each other in this way are an error too.
+* The names of a compiled class can be unknown, see
+  xref:errors.adoc#_parameter_names_of_compiled_classes[Parameter names of compiled classes].
+
+=== `using` or `@Ambient`
+
+Both give a method more than the converted value:
+
+* xref:ambient-parameters.adoc[`@Ambient`] passes a value through all called methods. Each method that needs it declares
+  it, at each depth. The value is not converted.
+* `using` without a `source` gives the parameters of the mapper method to one method, for one target. Percolate converts
+  them.
+
+An `@Ambient` parameter of the mapper method can also feed a parameter without `@Ambient` that has its name.
+
+=== Overloads
+
+Several methods can have the name. A method is a candidate if each of its parameters without `@Ambient` has the name of a
+parameter of the mapper method. Of the candidates, percolate selects as Java does: by the declared types of the
+arguments, and the most specific method wins.
+
+[source,java]
+----
+include::example$conversion/GreetingMapper.java[tag=mapper]
+
+include::example$conversion/GreetingMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$conversion/GreetingMapperImpl.java[tag=duck,indent=0]
+
+include::example$conversion/GreetingMapperImpl.java[tag=pet,indent=0]
+----
+
+* Candidates with different sets of parameters are an error. So are candidates of which none is the most specific one.
+* The type of a value at run time selects no overload. To select by the value, declare
+  xref:subtype-mapping.adoc[`@MapSubtype`] branches on the method that `using` names.
 
 [TIP]
 ====

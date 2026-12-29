@@ -64,8 +64,8 @@ is no value of its target, or a similar reason
 | name a parameter with `@Map(source = ...)`
 
 | `[percolate:using-misfit]`
-| no method with the name of `using` takes the source and gives the target
-| name a different method, or change its parameter or return type
+| no method with the name of `using` takes the source, or the parameters by name, and gives the target
+| name a different method, or change its parameters or return type
 
 | `[percolate:using-null]`
 | the method of `using` can return `null` where the target does not accept it
@@ -76,7 +76,7 @@ is no value of its target, or a similar reason
 | remove one of the methods, or name one with `using`
 
 | `[percolate:ambiguous-using]`
-| `using` names more than one method that takes the source
+| `using` names more than one method that takes the arguments
 | give the methods different names
 |===
 
