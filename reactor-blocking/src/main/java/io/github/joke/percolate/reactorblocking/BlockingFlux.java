@@ -3,11 +3,11 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TypeUse;
@@ -28,7 +28,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // A List that can be changed and whose elements are only passed on is collectList().block().
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class BlockingFlux implements ExpansionStrategy {
+public final class BlockingFlux implements RuleStrategy {
 
     private static final String FLUX = "reactor.core.publisher.Flux";
     private static final String STREAM = "java.util.stream.Stream";

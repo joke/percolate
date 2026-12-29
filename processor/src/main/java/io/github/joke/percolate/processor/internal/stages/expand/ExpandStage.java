@@ -11,10 +11,8 @@ import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathChec
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.processor.model.MethodTree;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.ResolveCtx;
 import jakarta.inject.Inject;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -25,7 +23,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ExpandStage implements Stage {
 
-    private final List<ExpansionStrategy> strategies;
+    private final Answers answers;
     private final Shapes shapes;
     private final SourceReads sourceReads;
     private final TypeDepth typeDepth;
@@ -81,7 +79,7 @@ public class ExpandStage implements Stage {
                         new Arguments(argumentRefusals)),
                 new BranchCase(typeShapes, offers));
         return new GoalSearch(
-                strategies,
+                answers,
                 shapes,
                 sourceReads,
                 resolveCtx,
@@ -90,7 +88,7 @@ public class ExpandStage implements Stage {
                 admission,
                 limits,
                 new NamedGoals(goals),
-                new Accesses(strategies, sourceReads, resolveCtx, goals, limits));
+                new Accesses(answers, sourceReads, resolveCtx, goals, limits));
     }
 
     @VisibleForTesting

@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand
 import io.github.joke.percolate.processor.internal.graph.Access
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
 import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.Refusal
@@ -27,13 +27,13 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class AccessesSpec extends Specification {
 
-    ExpansionStrategy first = Mock(FirstStrategy)
-    ExpansionStrategy second = Mock(SecondStrategy)
+    RuleStrategy first = Mock(FirstStrategy)
+    RuleStrategy second = Mock(SecondStrategy)
     SourceReads sourceReads = Mock()
     ResolveCtx ctx = Mock()
     GoalFactory goals = Mock()
     SearchLimits limits = Mock()
-    Accesses accesses = new Accesses([first, second], sourceReads, ctx, goals, limits)
+    Accesses accesses = new Accesses(new Answers([], [first, second]), sourceReads, ctx, goals, limits)
 
     ScopeCodegen weave = Mock()
 

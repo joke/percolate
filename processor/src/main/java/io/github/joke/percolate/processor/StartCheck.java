@@ -5,10 +5,11 @@ import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Container;
+import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.Sequence;
 import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
@@ -52,7 +53,8 @@ import static javax.tools.Diagnostic.Kind.ERROR;
 class StartCheck {
 
     private static final List<Class<? extends Extension>> ROLES = List.of(
-            ExpansionStrategy.class,
+            Conversion.class,
+            RuleStrategy.class,
             Accessor.class,
             Construction.class,
             Sequence.class,

@@ -3,15 +3,14 @@ package io.github.joke.percolate.spi.builtins.number;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.ConversionAnswer;
+import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Decline;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -23,8 +22,6 @@ import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 import static java.util.stream.Stream.concat;
@@ -43,7 +40,7 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // partial.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class BigNumberConversion implements ExpansionStrategy {
+public final class BigNumberConversion implements Conversion {
 
     private static final ClassName INTEGER = ClassName.get(BigInteger.class);
     private static final ClassName DECIMAL = ClassName.get(BigDecimal.class);
@@ -63,13 +60,13 @@ public final class BigNumberConversion implements ExpansionStrategy {
     private final AuthorMethods authorMethods = new AuthorMethods();
 
     @Override
-    public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
+    public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.source().stream()
                 .flatMap(source -> numberRules(source.getType(), goal.target().getType(), ctx));
     }
 
     @VisibleForTesting
-    Stream<Answer> numberRules(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> numberRules(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
         if (ctx.isType(target, BigInteger.class.getName())) {
             return offered(source, target, ctx, this::integers);
         }
@@ -80,11 +77,11 @@ public final class BigNumberConversion implements ExpansionStrategy {
 
     // Only a number is converted, and not beside a method of the author for the pair.
     @VisibleForTesting
-    Stream<Answer> offered(
+    Stream<ConversionAnswer> offered(
             final TypeMirror source,
             final TypeMirror target,
             final ResolveCtx ctx,
-            final BiFunction<TypeMirror, ResolveCtx, Stream<Answer>> rules) {
+            final BiFunction<TypeMirror, ResolveCtx, Stream<ConversionAnswer>> rules) {
         if (authorMethods.converts(source, target, ctx)) {
             return Stream.empty();
         }
@@ -92,7 +89,7 @@ public final class BigNumberConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Answer noNumber(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+    ConversionAnswer noNumber(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
         return Decline.of(
                 "a number conversion",
                 "only the numbers of Java are converted to " + ctx.simpleName(target) + ", and "
@@ -105,12 +102,12 @@ public final class BigNumberConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Stream<Answer> integers(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> integers(final TypeMirror target, final ResolveCtx ctx) {
         return Stream.of(step(ctx.primitiveType(LONG), target, CodeBlock.of("$T.valueOf", INTEGER), false));
     }
 
     @VisibleForTesting
-    Stream<Answer> decimals(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> decimals(final TypeMirror target, final ResolveCtx ctx) {
         final var valueOf = CodeBlock.of("$T.valueOf", DECIMAL);
         final var constructor = CodeBlock.of("new $T", DECIMAL);
         final var integers = Stream.ofNullable(ctx.typeElementNamed(BigInteger.class.getName()))
@@ -123,20 +120,22 @@ public final class BigNumberConversion implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Rule step(final TypeMirror from, final TypeMirror target, final CodeBlock call, final boolean partial) {
+    ConversionStep step(final TypeMirror from, final TypeMirror target, final CodeBlock call, final boolean partial) {
         return rule(from, target, inputs -> CodeBlock.of("$L($L)", call, inputs.single()), partial);
     }
 
     @VisibleForTesting
-    Rule floatStep(final TypeMirror from, final TypeMirror target) {
+    ConversionStep floatStep(final TypeMirror from, final TypeMirror target) {
         final OperationCodegen codegen =
                 inputs -> CodeBlock.of("new $T($T.toString($L))", DECIMAL, ClassName.get(Float.class), inputs.single());
         return rule(from, target, codegen, true);
     }
 
     @VisibleForTesting
-    Rule rule(final TypeMirror from, final TypeMirror target, final OperationCodegen codegen, final boolean partial) {
-        return Rule.of(CONVERT, conversion(from, target), LAST_RESORT, codegen, Premise.from(nonNull(from)))
-                .withPartial(partial);
+    ConversionStep rule(
+            final TypeMirror from, final TypeMirror target, final OperationCodegen codegen, final boolean partial) {
+        return ConversionStep.from(from, conversion(from, target), codegen)
+                .weighing(LAST_RESORT)
+                .asPartial(partial);
     }
 }

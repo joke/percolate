@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.MethodCandidate
@@ -45,7 +46,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(longType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(longType), ctx))
 
         then:
         1 * ctx.kind(longType) >> TypeKind.LONG
@@ -82,7 +83,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(longType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(longType), ctx))
 
         then:
         1 * ctx.kind(longType) >> TypeKind.LONG
@@ -116,7 +117,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror floatType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(doubleType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(doubleType), ctx))
 
         then:
         1 * ctx.kind(doubleType) >> TypeKind.DOUBLE
@@ -153,7 +154,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror charType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(intType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(intType), ctx))
 
         then:
         1 * ctx.kind(intType) >> TypeKind.INT
@@ -179,7 +180,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror booleanType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(booleanType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(booleanType), ctx))
 
         then:
         1 * ctx.kind(booleanType) >> TypeKind.BOOLEAN
@@ -193,7 +194,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror integerType = Mock()
 
         when:
-        def specs = widenPrimitive.rules(Goals.forTarget(integerType), ctx).toList()
+        def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(integerType), ctx))
 
         then:
         1 * ctx.kind(integerType) >> TypeKind.DECLARED
@@ -208,7 +209,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def rule = widenPrimitive.wideningStep(intType, longType)
+        def rule = Steps.unwrap(widenPrimitive.wideningStep(intType, longType))
         def rendered = rule.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString()
 
         then:
@@ -235,7 +236,7 @@ class WidenPrimitiveSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
 
         when:
-        def rules = widenPrimitive.rules(goal, ctx).toList()
+        def rules = Steps.of(widenPrimitive.conversions(goal, ctx))
 
         then:
         1 * ctx.kind(shortType) >> TypeKind.SHORT

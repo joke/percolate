@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.value
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.TextForm
@@ -28,7 +29,7 @@ class ConstantValueSpec extends Specification {
 
     def 'the literal of the form gives a rule without premises that uses the option'() {
         when:
-        def offers = constantValue.rules(Goals.withConstant(type, '42', Nullability.NULLABLE), ctx).toList()
+        def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, '42', Nullability.NULLABLE), ctx))
 
         then:
         1 * ctx.textFormsOf(type) >> [form]
@@ -64,7 +65,7 @@ class ConstantValueSpec extends Specification {
 
     def 'a type without a form is refused'() {
         when:
-        def offers = constantValue.rules(Goals.withConstant(type, 'abc'), ctx).toList()
+        def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, 'abc'), ctx))
 
         then:
         1 * ctx.textFormsOf(type) >> []
@@ -80,7 +81,7 @@ class ConstantValueSpec extends Specification {
         TextForm other = Mock()
 
         when:
-        def offers = constantValue.rules(Goals.withConstant(type, 'de'), ctx).toList()
+        def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, 'de'), ctx))
 
         then:
         1 * ctx.textFormsOf(type) >> [form, other]
@@ -95,7 +96,7 @@ class ConstantValueSpec extends Specification {
 
     def 'emits nothing (silence, not refusal) without a constant declared'() {
         when:
-        def offers = constantValue.rules(Goals.forTarget(type), ctx).toList()
+        def offers = Steps.of(constantValue.conversions(Goals.forTarget(type), ctx))
 
         then:
         0 * _

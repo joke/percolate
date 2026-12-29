@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
@@ -166,7 +166,7 @@ class BranchCaseSpec extends Specification {
     }
 
     private static Structure.Offer offer(final Rule.Kind kind, final Premise... premises) {
-        new Structure.Offer(ExpansionStrategy, Rule.of(kind, kind.name(), 1, CODE, premises))
+        new Structure.Offer(RuleStrategy, Rule.of(kind, kind.name(), 1, CODE, premises))
     }
 
 }

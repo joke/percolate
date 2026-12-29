@@ -4,7 +4,8 @@ import com.google.testing.compile.Compilation
 import com.google.testing.compile.JavaFileObjects
 import io.github.joke.percolate.processor.Extensions
 import io.github.joke.percolate.processor.ProcessorModule
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.Conversion
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.test.PercolateCompiler
 import spock.lang.Specification
 import spock.lang.Tag
@@ -23,18 +24,20 @@ class StrategyOrderSpec extends Specification {
 
     // compiles all documentation mappers two times, which takes about a minute beside the other compile tests
     @Timeout(value = 5, unit = MINUTES)
-    def 'the reversed strategy list generates the same code'() {
+    def 'the reversed lists of conversions and strategies generate the same code'() {
         SpyStatic(ProcessorModule)
         def sources = documentationMappers()
         def extensions = new Extensions()
-        def strategies = extensions.of(ExpansionStrategy)
+        def conversions = extensions.of(Conversion)
+        def strategies = extensions.of(RuleStrategy)
 
         when:
         def normal = PercolateCompiler.compileAll(sources)
         def reversed = PercolateCompiler.compileAll(sources)
 
         then:
-        2 * ProcessorModule.expansionStrategies { it instanceof Extensions } >>> [strategies, strategies.reverse()]
+        2 * ProcessorModule.conversions { it instanceof Extensions } >>> [conversions, conversions.reverse()]
+        2 * ProcessorModule.ruleStrategies { it instanceof Extensions } >>> [strategies, strategies.reverse()]
         _ * ProcessorModule._
         0 * _
 

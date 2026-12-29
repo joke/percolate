@@ -7,7 +7,7 @@ import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.internal.graph.CostSettler
 import io.github.joke.percolate.spi.Property
 import io.github.joke.percolate.spi.Construction
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
@@ -39,8 +39,8 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class SearchCasesSpec extends Specification {
 
-    ExpansionStrategy first = Mock(FirstStrategy)
-    ExpansionStrategy second = Mock(SecondStrategy)
+    RuleStrategy first = Mock(FirstStrategy)
+    RuleStrategy second = Mock(SecondStrategy)
     Construction firstForm = Mock()
     Construction secondForm = Mock()
     ResolveCtx ctx = Mock()
@@ -59,8 +59,8 @@ class SearchCasesSpec extends Specification {
         def limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
         def reads = new SourceReads([first, second])
         new GoalSearch(
-                [first, second], new Shapes([firstForm, secondForm]), reads, ctx, goals, structure, admission, limits,
-                new NamedGoals(goals), new Accesses([first, second], reads, ctx, goals, limits))
+                new Answers([], [first, second]), new Shapes([firstForm, secondForm]), reads, ctx, goals, structure, admission, limits,
+                new NamedGoals(goals), new Accesses(new Answers([], [first, second]), reads, ctx, goals, limits))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {

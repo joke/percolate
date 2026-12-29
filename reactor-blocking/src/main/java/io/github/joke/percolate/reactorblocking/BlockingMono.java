@@ -3,11 +3,11 @@ package io.github.joke.percolate.reactorblocking;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
@@ -27,7 +27,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // or null.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class BlockingMono implements ExpansionStrategy {
+public final class BlockingMono implements RuleStrategy {
 
     private static final String MONO = "reactor.core.publisher.Mono";
 

@@ -1,8 +1,9 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.ConversionStep
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Conversion
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.OperationCodegen
 import io.github.joke.percolate.spi.ResolveCtx
@@ -48,7 +49,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'demanding Instant offers a toInstant() step from every absolute spoke'() {
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(instantType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(instantType), ctx))
         def rendered = specs.find { it.premises[0].type.type.is(dateType) }.codegen.render(singleInput(CodeBlock.of('d')))
                 .toString()
 
@@ -79,7 +80,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'demanding Date offers a Date.from(Instant) step, no zone'() {
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(dateType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(dateType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -105,7 +106,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'demanding Timestamp offers a Timestamp.from(Instant) step'() {
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(timestampType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(timestampType), ctx))
 
         then:
         1 * ctx.isType(timestampType, 'java.time.Instant') >> false
@@ -125,7 +126,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'demanding OffsetDateTime offers an atOffset(ZoneOffset.UTC) step — fixed, no configured zone read'() {
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(offsetDateTimeType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(offsetDateTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -152,7 +153,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'demanding ZonedDateTime offers an atZone(ZoneOffset.UTC) step — fixed, no configured zone read'() {
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(zonedDateTimeType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(zonedDateTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
@@ -179,7 +180,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         TypeMirror localTimeType = Mock()
 
         when:
-        def specs = absoluteTemporalConversion.rules(Goals.forTarget(localTimeType), ctx).toList()
+        def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(localTimeType), ctx))
 
         then:
         1 * ctx.isType(localTimeType, 'java.time.Instant') >> false
@@ -245,7 +246,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx)
+        def step = Steps.unwrap(absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.util.Date')
@@ -260,7 +261,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx)
+        def step = Steps.unwrap(absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.util.Date') >> dateElement
@@ -275,7 +276,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def steps = absoluteTemporalConversion.toInstantSteps(freshCtx).toList()
+        def steps = Steps.of(absoluteTemporalConversion.toInstantSteps(freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.util.Date')
@@ -334,7 +335,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = absoluteTemporalConversion.fromInstantByFactory(dateType, freshCtx)
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantByFactory(dateType, freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant')
@@ -348,7 +349,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = absoluteTemporalConversion.fromInstantAtFixedOffset(offsetDateTimeType, freshCtx, 'atOffset')
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantAtFixedOffset(offsetDateTimeType, freshCtx, 'atOffset'))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.Instant')
@@ -360,7 +361,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'fromInstantStep dispatches a method-spoke target to the factory form, sourced from Instant'() {
         when:
-        def step = absoluteTemporalConversion.fromInstantStep(dateType, ctx)
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(dateType, ctx))
 
         then:
         1 * ctx.isType(dateType, 'java.util.Date') >> true
@@ -371,14 +372,14 @@ class AbsoluteTemporalConversionSpec extends Specification {
         0 * _
 
         expect:
-        step.get().inputType.is(instantType)
+        step.get().premises[0].type.type.is(instantType)
     }
 
     def 'fromInstantStep dispatches a non-spoke, non-fixed-offset target to empty'() {
         TypeMirror stringType = Mock()
 
         when:
-        def step = absoluteTemporalConversion.fromInstantStep(stringType, ctx)
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(stringType, ctx))
 
         then:
         1 * ctx.isType(stringType, 'java.util.Date') >> false
@@ -393,7 +394,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'conversions dispatches an Instant target to the three toInstantSteps'() {
         when:
-        def steps = absoluteTemporalConversion.conversions(instantType, ctx).toList()
+        def steps = Steps.of(absoluteTemporalConversion.steps(instantType, ctx))
 
         then:
         1 * ctx.isType(instantType, 'java.time.Instant') >> true
@@ -417,7 +418,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'conversions dispatches a non-Instant target through fromInstantStep'() {
         when:
-        def steps = absoluteTemporalConversion.conversions(dateType, ctx).toList()
+        def steps = Steps.of(absoluteTemporalConversion.steps(dateType, ctx))
 
         then:
         1 * ctx.isType(dateType, 'java.time.Instant') >> false
@@ -436,13 +437,13 @@ class AbsoluteTemporalConversionSpec extends Specification {
         TypeMirror sqlDateType = Mock()
         def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(sqlDateType))
         AbsoluteTemporalConversion strategy = Spy()
-        Conversion.Step step = new Conversion.Step(dateType, 'x', 1, Mock(OperationCodegen))
+        ConversionStep step = ConversionStep.from(dateType, 'x', Mock(OperationCodegen))
 
         when:
-        def rules = strategy.rules(goal, ctx).toList()
+        def rules = Steps.of(strategy.conversions(goal, ctx))
 
         then:
-        1 * strategy.conversions(instantType, ctx) >> Stream.of(step)
+        1 * strategy.steps(instantType, ctx) >> Stream.of(step)
         1 * strategy.isWithoutInstant(goal, instantType, ctx) >> true
         1 * strategy._
         0 * _

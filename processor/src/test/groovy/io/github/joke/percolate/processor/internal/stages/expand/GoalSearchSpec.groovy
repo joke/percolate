@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.Access
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.spi.Property
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.Refusal
@@ -35,7 +35,7 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class GoalSearchSpec extends Specification {
 
-    ExpansionStrategy strategy = Mock(FirstStrategy)
+    RuleStrategy strategy = Mock(FirstStrategy)
     ResolveCtx ctx = Mock()
     GoalFactory goals = Mock()
     Structure structure = Mock()
@@ -47,7 +47,7 @@ class GoalSearchSpec extends Specification {
     NamedGoals namedGoals = Mock()
     Accesses accesses = Mock()
     GoalSearch search = new GoalSearch(
-            [strategy], shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals, accesses)
+            new Answers([], [strategy]), shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals, accesses)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 

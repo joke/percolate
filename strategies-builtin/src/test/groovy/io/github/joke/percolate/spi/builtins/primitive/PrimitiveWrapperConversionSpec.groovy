@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
@@ -36,7 +37,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = primitiveWrapperConversion.rules(Goals.forTarget(integerType), ctx).toList()
+        def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(integerType), ctx))
 
         then:
         1 * ctx.isPrimitive(integerType) >> false
@@ -65,7 +66,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror integerType = Mock()
 
         when:
-        def specs = primitiveWrapperConversion.rules(Goals.forTarget(intType), ctx).toList()
+        def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(intType), ctx))
 
         then:
         1 * ctx.isPrimitive(intType) >> true
@@ -90,7 +91,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeElement stringElement = Mock()
 
         when:
-        def specs = primitiveWrapperConversion.rules(Goals.forTarget(stringType), ctx).toList()
+        def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(stringType), ctx))
 
         then:
         1 * ctx.isPrimitive(stringType) >> false
@@ -107,7 +108,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror primitive = Mock()
 
         when:
-        def step = primitiveWrapperConversion.box(wrapperTarget, primitive)
+        def step = Steps.unwrap(primitiveWrapperConversion.box(wrapperTarget, primitive))
         def rendered = step.codegen.render(singleInput(CodeBlock.of('$N', 'i'))).toString()
 
         then:
@@ -120,7 +121,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         0 * _
 
         expect:
-        step.inputType.is(primitive)
+        step.premises[0].type.type.is(primitive)
         step.weight == Weights.STEP
         step.label == 'int' + Labels.ARROW + 'Integer'
         rendered == 'java.lang.Integer.valueOf(i)'
@@ -131,7 +132,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror wrapper = Mock()
 
         when:
-        def step = primitiveWrapperConversion.unbox(primitiveTarget, ctx)
+        def step = Steps.unwrap(primitiveWrapperConversion.unbox(primitiveTarget, ctx))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'w')))).toString()
 
         then:
@@ -144,7 +145,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         0 * _
 
         expect:
-        step.inputType.is(wrapper)
+        step.premises[0].type.type.is(wrapper)
         step.weight == Weights.STEP
         step.label == 'Long' + Labels.ARROW + 'long'
         rendered == 'w.longValue()\n'
@@ -235,7 +236,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror integerType = Mock()
 
         when:
-        def steps = primitiveWrapperConversion.conversions(intType, ctx).toList()
+        def steps = Steps.of(primitiveWrapperConversion.steps(intType, ctx))
 
         then:
         1 * ctx.isPrimitive(intType) >> true
@@ -249,7 +250,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
 
         expect:
         steps.size() == 1
-        steps[0].inputType.is(integerType)
+        steps[0].premises[0].type.type.is(integerType)
     }
 
     def 'conversions dispatches a non-primitive, non-wrapper target to an empty stream'() {
@@ -257,7 +258,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeElement stringElement = Mock()
 
         when:
-        def steps = primitiveWrapperConversion.conversions(stringType, ctx).toList()
+        def steps = Steps.of(primitiveWrapperConversion.steps(stringType, ctx))
 
         then:
         1 * ctx.isPrimitive(stringType) >> false

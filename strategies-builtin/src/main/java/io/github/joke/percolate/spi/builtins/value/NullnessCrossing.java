@@ -5,7 +5,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.OperationCodegen;
@@ -15,6 +14,7 @@ import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TextForm;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.text.FormChoice;
@@ -49,7 +49,7 @@ import static java.util.stream.Stream.concat;
 //   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class NullnessCrossing implements ExpansionStrategy {
+public final class NullnessCrossing implements RuleStrategy {
 
     static final String DEFAULT_VALUE_KEY = "defaultValue";
     private static final String FALLBACK = "fallback";
@@ -94,6 +94,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
                 content.getType(),
                 input.getSubject(),
                 ctx,
+                clash -> clash,
                 () -> ctx.isReferenceType(content.getType())
                         ? concat(
                                 textContent(presence, argument, content, raw, input, ctx),
@@ -153,6 +154,7 @@ public final class NullnessCrossing implements ExpansionStrategy {
                 target.getType(),
                 input.getSubject(),
                 ctx,
+                clash -> clash,
                 () -> textsOrRefusal(target, value, raw, input, refusal, ctx),
                 form -> literalsOrRefusal(form, target, value, raw, input, refusal, ctx));
     }

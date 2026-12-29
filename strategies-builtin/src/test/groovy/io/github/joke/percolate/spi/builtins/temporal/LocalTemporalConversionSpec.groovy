@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.IncomingValues
 import io.github.joke.percolate.spi.ResolveCtx
@@ -31,7 +32,7 @@ class LocalTemporalConversionSpec extends Specification {
 
     def 'demanding LocalDateTime from LocalDate uses atStartOfDay() — the source inherently has no time'() {
         when:
-        def specs = localTemporalConversion.rules(Goals.forTarget(localDateTimeType), ctx).toList()
+        def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(localDateTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
 
         then:
@@ -56,7 +57,7 @@ class LocalTemporalConversionSpec extends Specification {
 
     def 'demanding LocalDate from LocalDateTime uses toLocalDate() — a requested narrowing, not a hub truncation'() {
         when:
-        def specs = localTemporalConversion.rules(Goals.forTarget(localDateType), ctx).toList()
+        def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(localDateType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
@@ -84,7 +85,7 @@ class LocalTemporalConversionSpec extends Specification {
         TypeMirror instantType = Mock()
 
         when:
-        def specs = localTemporalConversion.rules(Goals.forTarget(instantType), ctx).toList()
+        def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(instantType), ctx))
 
         then:
         1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
@@ -103,7 +104,7 @@ class LocalTemporalConversionSpec extends Specification {
         TypeElement sqlTimeElement = Mock()
 
         when:
-        def specs = localTemporalConversion.rules(Goals.forTarget(localTimeType), ctx).toList()
+        def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(localTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('t'))).toString()
 
         then:
@@ -128,7 +129,7 @@ class LocalTemporalConversionSpec extends Specification {
 
     def 'no SQL step exists without the type of the source'() {
         when:
-        def step = localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx)
+        def step = Steps.unwrap(localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
 
         then:
         1 * ctx.typeElementNamed('java.sql.Date')
@@ -141,7 +142,7 @@ class LocalTemporalConversionSpec extends Specification {
 
     def 'no SQL step exists without the type of the target'() {
         when:
-        def step = localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx)
+        def step = Steps.unwrap(localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
 
         then:
         1 * ctx.typeElementNamed('java.sql.Date') >> localDateElement
@@ -156,7 +157,7 @@ class LocalTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = localTemporalConversion.atStartOfDayStep(freshCtx)
+        def step = Steps.unwrap(localTemporalConversion.atStartOfDayStep(freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.LocalDate')
@@ -171,7 +172,7 @@ class LocalTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = localTemporalConversion.atStartOfDayStep(freshCtx)
+        def step = Steps.unwrap(localTemporalConversion.atStartOfDayStep(freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.LocalDate') >> localDateElement
@@ -186,7 +187,7 @@ class LocalTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = localTemporalConversion.toLocalDateStep(freshCtx)
+        def step = Steps.unwrap(localTemporalConversion.toLocalDateStep(freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.LocalDate')
@@ -201,7 +202,7 @@ class LocalTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = localTemporalConversion.toLocalDateStep(freshCtx)
+        def step = Steps.unwrap(localTemporalConversion.toLocalDateStep(freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.time.LocalDate') >> localDateElement

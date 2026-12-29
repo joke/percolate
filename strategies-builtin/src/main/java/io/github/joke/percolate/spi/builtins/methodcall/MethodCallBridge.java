@@ -6,7 +6,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.Decline;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.IncomingValues;
@@ -16,6 +15,7 @@ import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
@@ -40,7 +40,7 @@ import static java.util.stream.IntStream.range;
 // annotations. The engine refuses a call whose result does not fit, and a call that would never end.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class MethodCallBridge implements ExpansionStrategy {
+public final class MethodCallBridge implements RuleStrategy {
 
     private static final int NON_AMBIENT_PARAM_COUNT = 1;
 

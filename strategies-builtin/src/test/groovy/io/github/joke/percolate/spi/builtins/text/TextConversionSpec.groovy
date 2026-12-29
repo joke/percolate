@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.text
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Decline
@@ -39,7 +40,7 @@ class TextConversionSpec extends Specification {
 
     def 'a goal without a source has no conversion'() {
         when:
-        def answers = conversion.rules(Goals.forTarget(string), ctx).toList()
+        def answers = Steps.of(conversion.conversions(Goals.forTarget(string), ctx))
 
         then:
         0 * _
@@ -52,7 +53,7 @@ class TextConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(string, 'java.lang.String') >> both
@@ -72,7 +73,7 @@ class TextConversionSpec extends Specification {
         IncomingValues inputs = Mock()
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
         def code = answers[0].codegen.render(inputs).toString()
 
         then:
@@ -103,7 +104,7 @@ class TextConversionSpec extends Specification {
         IncomingValues inputs = Mock()
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
         def code = answers[0].codegen.render(inputs).toString()
 
         then:
@@ -131,7 +132,7 @@ class TextConversionSpec extends Specification {
                 : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
@@ -162,7 +163,7 @@ class TextConversionSpec extends Specification {
                 : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
@@ -186,7 +187,7 @@ class TextConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
 
         when:
-        def answers = conversion.rules(goal, ctx).toList()
+        def answers = Steps.of(conversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true

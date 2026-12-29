@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
@@ -44,7 +45,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'formatting to String has one step from a Date, which also reads a Timestamp: no member requested'() {
         when:
-        def specs = legacyTemporalFormat.rules(Goals.withFormat(dateType, 'yyyy-MM-dd'), ctx).toList()
+        def specs = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(dateType, 'yyyy-MM-dd'), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
 
         then:
@@ -68,7 +69,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'parsing String into Date wraps the checked ParseException, no member requested'() {
         when:
-        def specs = legacyTemporalFormat.rules(Goals.withFormat(dateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx).toList()
+        def specs = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(dateType, 'yyyy-MM-dd', null, Nullability.NULLABLE), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
@@ -94,7 +95,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'parsing String into Timestamp wraps the parsed Date in a new Timestamp'() {
         when:
-        def specs = legacyTemporalFormat.rules(Goals.withFormat(timestampType, 'yyyy-MM-dd'), ctx).toList()
+        def specs = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(timestampType, 'yyyy-MM-dd'), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
@@ -116,7 +117,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'a demand with no format directive is not matched'() {
         when:
-        def specs = legacyTemporalFormat.rules(Goals.forTarget(dateType), ctx).toList()
+        def specs = Steps.of(legacyTemporalFormat.conversions(Goals.forTarget(dateType), ctx))
 
         then:
         0 * _
@@ -129,7 +130,7 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def specs = legacyTemporalFormat.rules(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx).toList()
+        def specs = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx))
 
         then:
         1 * ctx.isType(intType, 'java.lang.String') >> false
@@ -145,7 +146,7 @@ class LegacyTemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = legacyTemporalFormat.formatStep('java.util.Date', TypeUse.nonNull(stringType), 'p', formatInput(), freshCtx)
+        def step = Steps.unwrap(legacyTemporalFormat.formatStep('java.util.Date', TypeUse.nonNull(stringType), 'p', formatInput(), freshCtx))
 
         then:
         1 * freshCtx.typeElementNamed('java.util.Date')
@@ -181,7 +182,7 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror otherType = Mock()
 
         when:
-        def step = legacyTemporalFormat.parseStep(TypeUse.nonNull(otherType), 'p', formatInput(), ctx)
+        def step = Steps.unwrap(legacyTemporalFormat.parseStep(TypeUse.nonNull(otherType), 'p', formatInput(), ctx))
 
         then:
         1 * ctx.isType(otherType, 'java.util.Date') >> false
@@ -196,7 +197,7 @@ class LegacyTemporalFormatSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = legacyTemporalFormat.parseStep(TypeUse.nonNull(dateType), 'p', formatInput(), freshCtx)
+        def step = Steps.unwrap(legacyTemporalFormat.parseStep(TypeUse.nonNull(dateType), 'p', formatInput(), freshCtx))
 
         then:
         1 * freshCtx.isType(dateType, 'java.util.Date') >> true
@@ -242,7 +243,7 @@ class LegacyTemporalFormatSpec extends Specification {
 
     def 'a pattern that SimpleDateFormat does not take is refused for a text and for a legacy target: #toText'() {
         when:
-        def answers = legacyTemporalFormat.refusal(TypeUse.nonNull(dateType), toText, formatInput(), 'wrong', ctx).toList()
+        def answers = Steps.of(legacyTemporalFormat.refusal(TypeUse.nonNull(dateType), toText, formatInput(), 'wrong', ctx))
 
         then:
         asked * ctx.isType(dateType, 'java.util.Date') >> true
@@ -262,7 +263,7 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def answers = legacyTemporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx).toList()
+        def answers = Steps.of(legacyTemporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx))
 
         then:
         1 * ctx.isType(intType, 'java.util.Date') >> false
@@ -298,7 +299,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(dateType), TypeUse.nonNull(sourceType))
 
         when:
-        def rules = legacyTemporalFormat.formats(goal, 'HH', formatInput(), true, ctx).toList()
+        def rules = Steps.of(legacyTemporalFormat.formats(goal, 'HH', formatInput(), true, ctx))
 
         then:
         1 * ctx.qualifiedName(sourceType) >> 'java.time.LocalDate'
@@ -312,7 +313,7 @@ class LegacyTemporalFormatSpec extends Specification {
         TypeMirror textType = Mock()
 
         when:
-        def answers = legacyTemporalFormat.rules(Goals.withFormat(textType, 'b'), ctx).toList()
+        def answers = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(textType, 'b'), ctx))
 
         then:
         1 * ctx.isType(textType, 'java.lang.String') >> true

@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi.builtins.enumconversion
 
+import io.github.joke.percolate.spi.ConversionStep
+import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.Member
 import io.github.joke.percolate.spi.builtins.TestMembers
 import io.github.joke.percolate.spi.TypeUse
@@ -45,8 +47,8 @@ class EnumConversionSpec extends Specification {
 
     def 'expand yields no production when the demanded target is not an enum'() {
         when:
-        def specs = enumConversion.rules(
-                Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(Mock(TypeMirror))), ctx).toList()
+        def specs = Steps.of(enumConversion.conversions(
+                Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(Mock(TypeMirror))), ctx))
 
         then:
         1 * ctx.isEnum(targetType) >> false
@@ -58,7 +60,7 @@ class EnumConversionSpec extends Specification {
 
     def 'a goal without a source gets no answer'() {
         when:
-        def answers = enumConversion.rules(Goals.forTarget(targetType), ctx).toList()
+        def answers = Steps.of(enumConversion.conversions(Goals.forTarget(targetType), ctx))
 
         then:
         1 * ctx.isEnum(targetType) >> true
@@ -73,7 +75,7 @@ class EnumConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nullable(targetType), TypeUse.nullable(sourceType))
 
         when:
-        def answers = enumConversion.rules(goal, ctx).toList()
+        def answers = Steps.of(enumConversion.conversions(goal, ctx))
 
         then:
         1 * ctx.isEnum(targetType) >> true
@@ -101,8 +103,8 @@ class EnumConversionSpec extends Specification {
         TypeMirror sourceType = Mock()
 
         when:
-        def answers = enumConversion.rules(
-                Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(sourceType)), ctx).toList()
+        def answers = Steps.of(enumConversion.conversions(
+                Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(sourceType)), ctx))
 
         then:
         1 * ctx.isEnum(targetType) >> true
@@ -121,7 +123,7 @@ class EnumConversionSpec extends Specification {
         def effective = enumOverride('NEW', 'CREATED')
 
         when:
-        def rule = enumConversion.conversion(TypeUse.nonNull(sourceType), targetType, [effective], ctx)
+        def rule = Steps.unwrap(enumConversion.conversion(TypeUse.nonNull(sourceType), targetType, [effective], ctx))
         def rendered = rule.codegen.render(context).toString()
 
         then:
@@ -166,7 +168,7 @@ class EnumConversionSpec extends Specification {
         TypeMirror sourceType = Mock()
         def source = TypeUse.nonNull(sourceType)
         def refusal = Refusal.of(Subjects.none(), 'uncovered')
-        def rule = Rule.of(Rule.Kind.CONVERT, 'x', 1, Mock(OperationCodegen), [])
+        def rule = ConversionStep.constant('x', Mock(OperationCodegen))
         EnumConversion spied = Spy()
 
         when:

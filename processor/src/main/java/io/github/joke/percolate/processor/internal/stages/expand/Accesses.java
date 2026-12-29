@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.internal.graph.Access;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.OperationCodegen;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Read;
@@ -31,7 +30,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor
 class Accesses {
 
-    private final List<ExpansionStrategy> strategies;
+    private final Answers answers;
     private final SourceReads sourceReads;
     private final ResolveCtx ctx;
     private final GoalFactory goals;
@@ -60,24 +59,26 @@ class Accesses {
                 : Stream.of(new Access(rule, Optional.empty(), to));
     }
 
-    // The cheapest rules of the strategies that map a present value of the source of goal.
+    // The cheapest rules of the extensions that map a present value of the source of goal.
     @VisibleForTesting
     Stream<Rule> guards(final GoalKey goal) {
-        final var found =
-                strategies.stream().flatMap(strategy -> rules(strategy, goal)).collect(toUnmodifiableList());
+        final var found = answers.of(goal, ctx)
+                .flatMap(given -> rules(given, goal).stream())
+                .collect(toUnmodifiableList());
         final var cheapest = found.stream().min(comparingInt(Rule::getWeight));
         return found.stream()
                 .filter(rule -> rule.getWeight() == cheapest.orElseThrow().getWeight());
     }
 
-    // The refusals of a strategy are of no use here: the goal is not one that the author declared.
+    // The refusals of an extension are of no use here: the goal is not one that the author declared.
     @VisibleForTesting
-    Stream<Rule> rules(final ExpansionStrategy strategy, final GoalKey goal) {
+    List<Rule> rules(final Answers.Given given, final GoalKey goal) {
         final var rules = Stream.<Rule>builder();
-        strategy.rules(goal, ctx).forEach(answer -> answer.match(rules::add, refusal -> {}, decline -> {}));
+        given.getAnswer().match(rules::add, refusal -> {}, decline -> {});
         return rules.build()
                 .filter(rule -> isGuard(goal, rule))
-                .filter(rule -> limits.permitsWeight(strategy.getClass(), rule.getWeight()));
+                .filter(rule -> limits.permitsWeight(given.getExtension(), rule.getWeight()))
+                .collect(toUnmodifiableList());
     }
 
     // Whether the rule maps the source of goal with a body that gets the present value.

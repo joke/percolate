@@ -3,9 +3,10 @@ package io.github.joke.percolate.spi.builtins
 import io.github.joke.percolate.spi.Accessor
 import io.github.joke.percolate.spi.Construction
 import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.Conversion
 import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.ExpansionStrategy
 import io.github.joke.percolate.spi.Extension
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
@@ -16,46 +17,20 @@ import java.util.stream.Stream
 @Tag('unit')
 class BuiltinServiceRegistrationSpec extends Specification {
 
-    def 'ServiceLoader discovers every builtin under the unified ExpansionStrategy type'() {
+    def 'ServiceLoader discovers the conversions'() {
         expect:
-        final discovered = extensions(ExpansionStrategy)
-                .map { it.class.name }
-                .collect(Collectors.toSet())
+        // The test classpath has a conversion of its own, for the page about extensions.
+        builtIn(Conversion) ==
+                ['BigNumberConversion', 'PrimitiveWrapperConversion', 'WidenPrimitive', 'TextConversion',
+                 'AbsoluteTemporalConversion', 'LocalTemporalConversion', 'InstantLocalDateTimeBridge', 'TemporalFormat',
+                 'LegacyTemporalFormat', 'EnumConversion', 'ConstantValue'] as Set
+    }
 
-        // Conversions and assembly
-        discovered.contains('io.github.joke.percolate.spi.builtins.assembly.DirectAssign')
-        discovered.contains('io.github.joke.percolate.spi.builtins.methodcall.MethodCallBridge')
-        discovered.contains('io.github.joke.percolate.spi.builtins.primitive.WidenPrimitive')
-        discovered.contains('io.github.joke.percolate.spi.builtins.primitive.PrimitiveWrapperConversion')
-
-        // A simple type to a text and from a text
-        discovered.contains('io.github.joke.percolate.spi.builtins.text.TextConversion')
-
-        // A number to BigInteger and BigDecimal
-        discovered.contains('io.github.joke.percolate.spi.builtins.number.BigNumberConversion')
-
-        // Constants, the default for an absent value, and the null-safe mapping
-        discovered.contains('io.github.joke.percolate.spi.builtins.value.ConstantValue')
-        discovered.contains('io.github.joke.percolate.spi.builtins.value.NullnessCrossing')
-        discovered.contains('io.github.joke.percolate.spi.builtins.value.PresentValue')
-
-        // Containers: the elements of a sequence, and one value into a container
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.SequenceMapping')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.MapMapping')
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.ValueWrapping')
-
-        // The copy of a container with the same content
-        discovered.contains('io.github.joke.percolate.spi.builtins.container.ContainerCopy')
-
-        // Temporal hubs + zone bridge + format (change add-temporal-type-mapping)
-        discovered.contains('io.github.joke.percolate.spi.builtins.temporal.AbsoluteTemporalConversion')
-        discovered.contains('io.github.joke.percolate.spi.builtins.temporal.LocalTemporalConversion')
-        discovered.contains('io.github.joke.percolate.spi.builtins.temporal.InstantLocalDateTimeBridge')
-        discovered.contains('io.github.joke.percolate.spi.builtins.temporal.TemporalFormat')
-        discovered.contains('io.github.joke.percolate.spi.builtins.temporal.LegacyTemporalFormat')
-
-        // Enum-to-enum conversion (change add-enum-conversion-mapping)
-        discovered.contains('io.github.joke.percolate.spi.builtins.enumconversion.EnumConversion')
+    def 'ServiceLoader discovers the strategies for rules'() {
+        expect:
+        builtIn(RuleStrategy) ==
+                ['DirectAssign', 'ContainerCopy', 'MapMapping', 'SequenceMapping', 'ValueWrapping', 'MethodCallBridge',
+                 'SubtypeDispatch', 'NullnessCrossing', 'PresentValue'] as Set
     }
 
     def 'ServiceLoader discovers the forms of construction'() {
@@ -114,27 +89,21 @@ class BuiltinServiceRegistrationSpec extends Specification {
                  'LocaleText'] as Set
     }
 
-    def 'the retired per-operation and per-SPI builtins are gone'() {
-        expect:
-        final discovered = extensions(ExpansionStrategy)
-                .map { it.class.name }
-                .collect(Collectors.toSet())
-
-        !discovered.contains('io.github.joke.percolate.spi.builtins.IterableUnwrap')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.OptionalUnwrap')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.SetCollect')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.ListCollect')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.ListWrap')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.GetterRead')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.RecordPathResolver')
-        !discovered.contains('io.github.joke.percolate.spi.builtins.DefaultValue')
-    }
-
     def 'spec does not import from processor package'() {
         expect:
         // Structural assertion verified by the test compiling: the class imports only from
         // io.github.joke.percolate.spi, spock.lang, and java.util.stream.
         true
+    }
+
+    // The simple names of the built-in classes of a role, without the fixtures and the classes of the documentation.
+    private static <T> Set<String> builtIn(final Class<T> role) {
+        extensions(role)
+                .map { it.class }
+                .filter { it.name.startsWith('io.github.joke.percolate.spi.builtins') }
+                .filter { !it.name.contains('Fixture') && !it.name.contains('.failing.') }
+                .map { it.simpleName }
+                .collect(Collectors.toSet())
     }
 
     private static <T> Stream<T> extensions(final Class<T> role) {

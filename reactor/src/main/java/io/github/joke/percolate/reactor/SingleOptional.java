@@ -2,11 +2,11 @@ package io.github.joke.percolate.reactor;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ExpansionStrategy;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
+import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.ScopeCodegen;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -24,7 +24,7 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 // wraps each value, and that one would stay empty.
 @AutoService(Extension.class)
 @NoArgsConstructor
-public final class SingleOptional implements ExpansionStrategy {
+public final class SingleOptional implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {

@@ -1,5 +1,9 @@
 package io.github.joke.percolate.processor.test
 
+import io.github.joke.percolate.spi.Answer
+import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.ResolveCtx
+import java.util.stream.Stream
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.processor.internal.graph.GoalKey
@@ -9,7 +13,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.Operand
 import io.github.joke.percolate.processor.internal.graph.RuleNode
-import io.github.joke.percolate.spi.ExpansionStrategy
+import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Nullability
@@ -28,9 +32,13 @@ class Graphs {
 
     static final OperationCodegen CODE = { values -> CodeBlock.of('code') } as OperationCodegen
 
-    static class FirstStrategy implements ExpansionStrategy {}
+    static class FirstStrategy implements RuleStrategy {
+        Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) { Stream.empty() }
+    }
 
-    static class SecondStrategy implements ExpansionStrategy {}
+    static class SecondStrategy implements RuleStrategy {
+        Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) { Stream.empty() }
+    }
 
     static TypeUse type(final String name, final Object... arguments) {
         FakeType.use(FakeType.declared(name, arguments*.type as javax.lang.model.type.TypeMirror[]))
