@@ -114,6 +114,23 @@ class GoalFactory {
                 .build();
     }
 
+    // The goal of a step that reads only from a present value: from, which can be absent, becomes to. It has no
+    // declarations and only the ambient inputs, and only its rule is used, never its premises.
+    @VisibleForTesting
+    GoalKey absent(final GoalKey goal, final TypeUse from, final TypeUse to) {
+        return raised(goal, to).toBuilder()
+                .source(Optional.of(from))
+                .path(List.of())
+                .target(to)
+                .binding(NONE)
+                .inputs(goal.getInputs().ambient())
+                .chain(NO_STEP)
+                .caller(Optional.empty())
+                .defaulted(false)
+                .returnedBy(Optional.empty())
+                .build();
+    }
+
     // The same goal with a type that a declaration names, which its premises can use.
     @VisibleForTesting
     GoalKey raised(final GoalKey goal, final TypeUse declared) {

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.processor.internal.graph.Access
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.spi.Property
@@ -44,7 +45,9 @@ class GoalSearchSpec extends Specification {
     SourceReads sourceReads = Mock()
     @Subject
     NamedGoals namedGoals = Mock()
-    GoalSearch search = new GoalSearch([strategy], shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals)
+    Accesses accesses = Mock()
+    GoalSearch search = new GoalSearch(
+            [strategy], shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals, accesses)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 
@@ -164,6 +167,7 @@ class GoalSearchSpec extends Specification {
         def reading = key(source: type('A'), path: ['name'], target: type('T'))
         def read = new Read('getter', 1, CODE, type('B'))
         def rest = key(source: type('B'), target: type('T'))
+        def access = new Access(rule('read', 0), Optional.empty(), type('B'))
 
         when:
         def node = search.search(reading)
@@ -172,6 +176,7 @@ class GoalSearchSpec extends Specification {
         1 * sourceReads.reads(type('A'), 'name', ctx) >> Stream.of(new SourceReads.Found(strategy.getClass(), read))
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * goals.after(reading, read) >> rest
+        1 * accesses.of(reading, type('A'), read) >> Stream.of([access])
         1 * strategy.rules(rest, ctx) >> Stream.empty()
         1 * structure.select(rest, []) { it instanceof Consumer } >> []
         0 * _
@@ -182,6 +187,7 @@ class GoalSearchSpec extends Specification {
             rule.premises*.kind == [Premise.Kind.SOURCE]
             operands[0].goal.empty
             operands[1].goal.get().goal == rest
+            it.accesses == [access]
         }
     }
 

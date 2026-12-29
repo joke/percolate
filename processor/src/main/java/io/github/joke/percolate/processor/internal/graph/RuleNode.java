@@ -30,12 +30,16 @@ public final class RuleNode {
     // Where the member that an accessor reads is declared, or none for each other rule.
     private final Subject subject;
 
+    // How the value of an accessor is read from its parent, one step after the other, or empty for each other rule.
+    // The steps have no cost of their own: the rule is that of the accessor.
+    private final List<Access> accesses;
+
     public RuleNode(
             final GoalNode goal,
             final Class<? extends ExpansionStrategy> strategy,
             final Rule rule,
             final List<Operand> operands) {
-        this(goal, strategy, rule, operands, none());
+        this(goal, strategy, rule, operands, none(), List.of());
     }
 
     public Stream<GoalNode> needs() {

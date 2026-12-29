@@ -62,6 +62,7 @@ public class ExpandStage implements Stage {
         final var typeShapes = new TypeShapes(resolveCtx);
         final var fit = new MethodFit(resolveCtx, callRules, specificity);
         final var offers = new Offers();
+        final var limits = new SearchLimits(typeDepth, ctx::report);
         final var structure = new Structure(
                 callRules,
                 resultCheck,
@@ -87,8 +88,9 @@ public class ExpandStage implements Stage {
                 goals,
                 structure,
                 admission,
-                new SearchLimits(typeDepth, ctx::report),
-                new NamedGoals(goals));
+                limits,
+                new NamedGoals(goals),
+                new Accesses(strategies, sourceReads, resolveCtx, goals, limits));
     }
 
     @VisibleForTesting

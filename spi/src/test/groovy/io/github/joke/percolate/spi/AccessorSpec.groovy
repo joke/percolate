@@ -5,7 +5,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.element.Element
-import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
 
@@ -48,71 +47,24 @@ class AccessorSpec extends Specification {
         reads.empty
     }
 
-    def 'a step is a read with the type that the step has'() {
-        TypeMirror parentType = Mock()
+    def 'a step is a read with the type, the code and the declaration that the step has'() {
         OperationCodegen codegen = Mock()
         def output = TypeUse.nullable(stringType, TypeUse.nonNull(intType))
         Subject declared = Mock()
+        TestAccessor accessor = Spy(constructorArgs: [stringType])
 
         when:
-        def read = new TestAccessor(stringType).readOf(
-                new Accessor.Step(output, 'label()', 4, codegen).at(declared), TypeUse.nonNull(parentType), ctx)
+        def reads = accessor.reads(TypeUse.nonNull(intType), 'name', ctx).toList()
 
         then:
+        1 * accessor.accessor(TypeUse.nonNull(intType), 'name', ctx) >>
+                Optional.of(new Accessor.Step(output, 'label()', 4, codegen).at(declared))
+        1 * accessor._
         0 * _
 
         expect:
-        read == new Read('label()', 4, codegen, output)
-        read.subject.is(declared)
-    }
-
-    def 'a nullable parent gives a null-safe access with a nullable result, and a wrapper for a primitive: #kind'() {
-        TypeMirror parentType = Mock()
-        TypeMirror outputType = Mock()
-        TypeMirror wrapper = Mock()
-        def codegen = { IncomingValues inputs -> CodeBlock.of('$L.known()', inputs.single()) } as OperationCodegen
-        Subject declared = Mock()
-        def step = new Accessor.Step(TypeUse.nonNull(outputType, TypeUse.nonNull(stringType)), 'known()', 4, codegen).at(declared)
-        def inputs = [single: { -> CodeBlock.of('x') }, lambdaName: { TypeMirror t -> parentType.is(t) ? 'p' : 'other' }] as IncomingValues
-
-        when:
-        def read = new TestAccessor(outputType).readOf(step, TypeUse.nullable(parentType), ctx)
-
-        then:
-        1 * ctx.kind(outputType) >> kind
-        boxed * ctx.boxed(outputType) >> wrapper
-        0 * _
-
-        expect:
-        read.label == 'known()'
-        read.subject.is(declared)
-        read.weight == 4
-        read.result == (boxed ? TypeUse.nullable(wrapper) : TypeUse.nullable(outputType, TypeUse.nonNull(stringType)))
-        read.codegen.render(inputs) ==
-                CodeBlock.of('$T.ofNullable($L)$Z.map($N -> $L)$Z.orElse(null)', Optional, 'x', 'p', 'p.known()')
-
-        where:
-        kind              | boxed
-        TypeKind.DECLARED | 0
-        TypeKind.INT      | 1
-    }
-
-    def 'nullSafe renders the access over a parameter whose name the generator gives'() {
-        TypeMirror parentType = Mock()
-        IncomingValues inputs = Mock()
-        def access = { IncomingValues values -> CodeBlock.of('$L.known()', values.single()) } as OperationCodegen
-
-        when:
-        def rendered = CodeBlock.of('$L\n', new TestAccessor(stringType).nullSafe(access, parentType).render(inputs))
-                .toString()
-
-        then:
-        1 * inputs.lambdaName(parentType) >> 'parent_'
-        1 * inputs.single() >> CodeBlock.of('x.getParent()')
-        0 * _
-
-        expect:
-        rendered == 'java.util.Optional.ofNullable(x.getParent()).map(parent_ -> parent_.known()).orElse(null)\n'
+        reads == [new Read('label()', 4, codegen, output)]
+        reads[0].subject.is(declared)
     }
 
     def 'by default a member gives no segment'() {
