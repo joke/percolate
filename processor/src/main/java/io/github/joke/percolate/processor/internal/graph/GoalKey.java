@@ -80,6 +80,11 @@ public class GoalKey implements Goal {
         return binding.getUsing();
     }
 
+    @Override
+    public boolean hasNamedArguments() {
+        return binding.isByName();
+    }
+
     // The options of a binding with a named method apply to its argument.
     @Override
     public List<DirectiveInput> options() {

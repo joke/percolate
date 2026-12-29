@@ -299,6 +299,21 @@ class GoalSearchSpec extends Specification {
         needed.empty
     }
 
+
+    def 'an argument by name gets its goal as each premise does'() {
+        def goal = key()
+        def call = Rule.of(Rule.Kind.CALL, 'call', 1, CODE, Premise.input('p', type('P')))
+
+        when:
+        def needed = search.argument(goal, call, call.premises[0])
+
+        then:
+        1 * goals.premiseGoal(goal, call, call.premises[0]) >> Optional.empty()
+        0 * _
+
+        expect:
+        needed.empty
+    }
     private Structure.Offer offer(final Rule rule) {
         new Structure.Offer(strategy.getClass(), rule)
     }

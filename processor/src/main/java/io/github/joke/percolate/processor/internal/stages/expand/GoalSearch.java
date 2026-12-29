@@ -185,9 +185,12 @@ class GoalSearch {
     // The goal of the argument, or empty if the source or an ambient input is the value.
     @VisibleForTesting
     Optional<GoalNode> argument(final GoalKey goal, final Rule rule, final Premise premise) {
-        return premise.getKind() == FROM && !goals.isPassed(goal, rule, premise)
-                ? Optional.of(nodeOf(namedGoals.argument(goal, premise.getType())))
-                : Optional.empty();
+        if (premise.getKind() != FROM) {
+            return needed(goal, rule, premise);
+        }
+        return goals.isPassed(goal, rule, premise)
+                ? Optional.empty()
+                : Optional.of(nodeOf(namedGoals.argument(goal, premise.getType())));
     }
 
     @VisibleForTesting

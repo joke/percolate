@@ -21,14 +21,14 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 4. The SPI and the declaration
 
-- [ ] 4.1 Add `Goal.hasNamedArguments()` and `Premise.input` with the kind `INPUT` (design D2). Verify with unit specs, and that each `switch` over the kinds handles the new one.
-- [ ] 4.2 Permit `using` without a `source` in `MapDirectiveReader`, refuse `defaultValue`, `format` and `zone` for it, and adapt the Javadoc of `Map` and `DirectiveSink`. Verify with `MapDirectiveReaderSpec` and a compile test for each refused option.
-- [ ] 4.3 Emit the premises in `MethodCallBridge`, with a refusal for a method without a mapped parameter. Verify with `MethodCallBridgeSpec` for one, two and mixed `@Ambient` parameters.
+- [x] 4.1 Add `Goal.hasNamedArguments()` and `Premise.input` with the kind `INPUT` (design D2). Verify with unit specs, and that each `switch` over the kinds handles the new one.
+- [x] 4.2 Permit `using` without a `source` in `MapDirectiveReader`, refuse `defaultValue`, `format` and `zone` for it, and adapt the Javadoc of `Map` and `DirectiveSink`. Verify with `MapDirectiveReaderSpec` and a compile test for each refused option.
+- [x] 4.3 Emit the premises in `MethodCallBridge`, with a refusal for a method without a mapped parameter. Verify with `MethodCallBridgeSpec` for one, two and mixed `@Ambient` parameters.
 
 ## 5. The engine
 
-- [ ] 5.1 Derive the named arguments from the binding, keep all inputs, and do not use the implicit source (design D1, D3). Verify with unit specs of `GoalFactory` for a property, a nested target and the return value.
-- [ ] 5.2 Resolve `INPUT` in `RuleAdmission`, `CallRules`, `GoalFactory` and `PlanBuilder`. Verify with `UsingSpec` for each scenario of the requirements "Without a source the arguments have the names of the parameters" and "Each argument by name is converted on its own".
+- [x] 5.1 Derive the named arguments from the binding, keep all inputs, and do not use the implicit source (design D1, D3). Verify with unit specs of `GoalFactory` for a property, a nested target and the return value.
+- [x] 5.2 Resolve `INPUT` in `RuleAdmission`, `CallRules`, `GoalFactory` and `PlanBuilder`. Verify with `UsingSpec` for each scenario of the requirements "Without a source the arguments have the names of the parameters" and "Each argument by name is converted on its own".
 - [ ] 5.3 Select the candidates by names and then the most specific one (design D4), also for an overloaded setter. Verify with a compile test for each scenario of the requirements "The names decide which overloads are candidates" and "The types select between overloads as in Java", for own, inherited and used methods, and with a component model that injects the used type.
 - [ ] 5.4 Verify the interaction with `@MapSubtype` with a run test for each scenario of the requirement "Only declared branches use the type of the value".
 - [ ] 5.5 Refuse a call of the method itself, a cycle of two methods, and branches without one source (design D6). Verify with compile tests, and that `BranchCase` does not call the declaration a constant.
@@ -36,7 +36,7 @@ Load the convention skills and `percolate-testing-conventions` before you write 
 
 ## 6. The errors
 
-- [ ] 6.1 Give an argument a place of its own in `Spot` and in the chain of an error. Verify with unit specs and a compile test for a missing conversion and a `null` argument.
+- [x] 6.1 Give an argument a place of its own in `Spot` and in the chain of an error. Verify with unit specs and a compile test for a missing conversion and a `null` argument.
 - [ ] 6.2 Write the errors for a missing name, with a similar name or a `source` as the proposal, and the proposal to remove `source` for a method with several mapped parameters. Verify with `UsingSpec` for each scenario of the requirement "A parameter without an equal name is an error".
 - [ ] 6.3 Refuse an `INPUT` with an unknown name. Verify with compile tests for each scenario of "Unknown names never connect two methods" that has a named method.
 

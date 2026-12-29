@@ -57,6 +57,8 @@ public final class MapDirectiveReader implements DirectiveReader {
     private static final String ZONE = "zone";
     private static final List<String> OPTIONAL_MEMBERS = List.of(CONSTANT, DEFAULT_VALUE, FORMAT, ZONE);
 
+    private static final List<String> SOURCE_OPTIONS = List.of(DEFAULT_VALUE, FORMAT, ZONE);
+
     private final TemporalValues values = new TemporalValues();
 
     @Override
@@ -192,7 +194,16 @@ public final class MapDirectiveReader implements DirectiveReader {
                 return Optional.of("@Map declares 'using' = \"" + name
                         + "\" and 'constant'. A constant is not converted" + " by a method; remove one of them");
             }
-            return hasSource() ? Optional.empty() : Optional.of("@Map 'using' = \"" + name + "\" requires a 'source'");
+            return hasSource() ? Optional.empty() : optionWithoutSource();
+        }
+
+        // Without a source, the method gets the parameters by their names, so no option has a value to apply to.
+        @VisibleForTesting
+        Optional<String> optionWithoutSource() {
+            return SOURCE_OPTIONS.stream()
+                    .filter(written::containsKey)
+                    .map(option -> "@Map '" + option + "' requires a 'source'")
+                    .findFirst();
         }
 
         @VisibleForTesting
@@ -208,7 +219,7 @@ public final class MapDirectiveReader implements DirectiveReader {
 
         @VisibleForTesting
         boolean declinesNeitherSourceNorConstant() {
-            if (hasSource() || hasConstant()) {
+            if (hasSource() || hasConstant() || written.containsKey(USING)) {
                 return false;
             }
             refuse(Subjects.of(method, mirror, written.get(TARGET)), "@Map must declare a 'source' or a 'constant'");

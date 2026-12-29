@@ -67,4 +67,17 @@ class BindingSpec extends Specification {
         subject.optionsByTarget() == ['': [first, second]]
         subject != binding(options: [first], bound: true)
     }
+
+    def 'a named method gets the parameters by name if no source is declared: #cause'() {
+        expect:
+        binding(values).withUsing(using).byName == expected
+
+        where:
+        cause               | values                                            | using            | expected
+        'no source'         | [bound: true]                                     | Optional.of('f') | true
+        'no method'         | [bound: true]                                     | Optional.empty() | false
+        'only a table'      | [:]                                               | Optional.of('f') | false
+        'a source'          | [bound: true, path: ['a']]                        | Optional.of('f') | false
+        'a default'         | [bound: true, members: [(Goal.ARGUMENT): binding()]] | Optional.of('f') | false
+    }
 }

@@ -86,6 +86,12 @@ class GoalKeySpec extends Specification {
         [source: type('A'), path: ['b', 'c']]         | 'A.b.c → Target'
     }
 
+
+    def 'a key says that the arguments are named if its binding does'() {
+        expect:
+        key(binding: binding(bound: true).withUsing(Optional.of('f'))).hasNamedArguments()
+        !key(binding: binding(bound: true)).hasNamedArguments()
+    }
     private static TypeUse use(final String name, final TypeUse element) {
         TypeUse.nonNull(type(name).type, element)
     }

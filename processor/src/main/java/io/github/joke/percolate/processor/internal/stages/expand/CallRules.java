@@ -170,6 +170,23 @@ class CallRules {
         return Optional.of(Refusal.of(subjectOf(rule), text));
     }
 
+    // Why the parameter of the mapper method that premise asks for cannot be used, or empty if it can. Unknown names
+    // never connect two methods.
+    @VisibleForTesting
+    Optional<Refusal> missingArgument(final GoalKey goal, final Rule rule, final Premise premise) {
+        final var unnamed = rule.getCall()
+                .flatMap(call -> names.unknown(call.getMethod().getMethod()))
+                .or(goal.getInputs()::unnamed);
+        if (unnamed.isPresent()) {
+            return Optional.of(Refusal.of(subjectOf(rule), unnamed.orElseThrow() + suffix(rule)));
+        }
+        if (goal.getInputs().published(premise.getName()).isPresent()) {
+            return Optional.empty();
+        }
+        final var text = "no parameter of the mapper method has the name '" + premise.getName() + "'";
+        return Optional.of(Refusal.of(subjectOf(rule), text + suffix(rule)));
+    }
+
     // What an error says if the key is the name of a parameter that a class file does not contain, on the side of the
     // called method or of the one that supplies the value. Such names never connect two methods.
     @VisibleForTesting

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
 import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
@@ -29,7 +30,7 @@ public class GapRoutes {
     private static final int ONE = 1;
 
     // The premises whose value is a place of its own in the source or in the target.
-    private static final Set<Premise.Kind> PLACES = Set.of(MEMBER, EACH, PRESENT, BRANCH, OTHERWISE);
+    private static final Set<Premise.Kind> PLACES = Set.of(MEMBER, EACH, PRESENT, BRANCH, OTHERWISE, INPUT);
 
     // The rules that an author can act on, sorted by their strategy and label.
     @VisibleForTesting

@@ -87,6 +87,18 @@ class SpotSpec extends Specification {
         root.what() == 'the return value'
     }
 
+    def 'an argument of a named method has a place of its own'() {
+        def spot = Spot.root('m').of(new Operand(Premise.input('settings', type('S')), Optional.empty()))
+
+        expect:
+        spot.argument == 'settings'
+        spot.what() == "the argument 'settings' of the return value"
+        spot.element
+        spot.declared
+        spot.of(new Operand(Premise.each(type('E'), type('T')), Optional.empty())).what() ==
+                "an element of the argument 'settings' of the return value"
+    }
+
     def 'the argument of a default stands at the place of the target'() {
         expect:
         root.member('a').member(Goal.ARGUMENT).label() == 'tgt[a]'

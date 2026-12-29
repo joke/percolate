@@ -288,4 +288,29 @@ class CallRulesSpec extends Specification {
         expect:
         refusal.reason.apply(null).get() == 'no names, or write the key in @Ambient("…")'
     }
+
+    def 'a parameter of the mapper method with the name satisfies the premise'() {
+        def premise = Premise.input('settings', type('A'))
+        def goal = key(inputs: inputs(input('settings', type('B'))))
+
+        expect:
+        rules.missingArgument(goal, rule('m', 1, premise), premise).empty
+    }
+
+    def 'a premise for a name that no parameter has is refused'() {
+        def premise = Premise.input('setings', type('A'))
+        def goal = key(inputs: inputs(input('settings', type('B'))))
+
+        expect:
+        rules.missingArgument(goal, rule('m', 1, premise), premise).get().reason.apply(null).get() ==
+                "no parameter of the mapper method has the name 'setings'"
+    }
+
+    def 'unknown names of the mapper method never connect'() {
+        def premise = Premise.input('arg0', type('A'))
+        def goal = key(inputs: inputs(input('arg0', type('A')).withUnnamed(Optional.of('no names'))))
+
+        expect:
+        rules.missingArgument(goal, rule('m', 1, premise), premise).get().reason.apply(null).get() == 'no names'
+    }
 }

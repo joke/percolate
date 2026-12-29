@@ -23,8 +23,6 @@ import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Premise.Kind.FROM;
-import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
 import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
@@ -72,11 +70,17 @@ class GoalFactory {
                 .path(path.isEmpty() ? path : List.copyOf(path.subList(1, path.size())))
                 .target(target)
                 .binding(known(binding))
-                .inputs(binding.isStructural() ? inputs : inputs.ambient())
+                .inputs(visible(binding, inputs))
                 .chain(NO_STEP)
                 .caller(Optional.empty())
                 .ceiling(typeDepth.declared(target))
                 .build();
+    }
+
+    // A target with members and a method that gets the parameters by name can use each input by its name.
+    @VisibleForTesting
+    MethodInputs visible(final Binding binding, final MethodInputs inputs) {
+        return binding.isStructural() || binding.isByName() ? inputs : inputs.ambient();
     }
 
     // A binding without options, members, branches and a named method has no effect on the answer.
@@ -188,15 +192,45 @@ class GoalFactory {
 
     @VisibleForTesting
     Optional<GoalKey> unscopedGoal(final GoalKey goal, final Rule rule, final Premise premise) {
-        if (premise.getKind() == MEMBER) {
-            return goal.getBinding()
-                    .member(premise.getName())
-                    .map(member -> member(goal, member, premise.getType()))
-                    .map(key -> fed(key, premise.getName()));
+        switch (premise.getKind()) {
+            case INPUT:
+                return argumentByName(goal, premise);
+            case MEMBER:
+                return memberGoal(goal, premise);
+            case FROM:
+                return stepGoal(goal, rule, premise);
+            default:
+                return Optional.empty();
         }
-        return premise.getKind() == FROM && !isPassed(goal, rule, premise)
-                ? Optional.of(step(goal, rule, premise.getType()))
-                : Optional.empty();
+    }
+
+    @VisibleForTesting
+    Optional<GoalKey> memberGoal(final GoalKey goal, final Premise premise) {
+        return goal.getBinding()
+                .member(premise.getName())
+                .map(member -> member(goal, member, premise.getType()))
+                .map(key -> fed(key, premise.getName()));
+    }
+
+    @VisibleForTesting
+    Optional<GoalKey> stepGoal(final GoalKey goal, final Rule rule, final Premise premise) {
+        return isPassed(goal, rule, premise) ? Optional.empty() : Optional.of(step(goal, rule, premise.getType()));
+    }
+
+    // The argument that the parameter of the mapper method with the name of premise becomes, or empty if Java accepts
+    // the parameter as it is. It has no declarations, and it keeps the caller, so a call can still never end.
+    @VisibleForTesting
+    Optional<GoalKey> argumentByName(final GoalKey goal, final Premise premise) {
+        return goal.getInputs()
+                .published(premise.getName())
+                .map(Input::getType)
+                .filter(source -> !ctx.isAssignable(source, premise.getType()))
+                .map(source -> to(raised(raised(goal, source), premise.getType()), premise.getType()).toBuilder()
+                        .source(Optional.of(source))
+                        .path(List.of())
+                        .binding(NONE)
+                        .inputs(goal.getInputs().ambient())
+                        .build());
     }
 
     // The value that a call or a conversion needs is a step of a chain. The value of each other rule is not.

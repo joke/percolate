@@ -32,7 +32,9 @@ import static java.util.stream.IntStream.range;
 
 // Gives a target type by calling a method that returns it: one rule for each method, with one premise for each
 // parameter, in the order of the declaration. The one parameter without @Ambient gets the source; a parameter with
-// @Ambient names the ambient value that it needs. The strategy reads @Ambient itself, because it belongs to the
+// @Ambient names the ambient value that it needs. A named method without a source gets each parameter without
+// @Ambient from the parameter of the mapper method with the same name. The strategy reads @Ambient itself, because it
+// belongs to the
 // built-in
 // annotations. The engine refuses a call whose result does not fit, and a call that would never end.
 @AutoService(ExpansionStrategy.class)
@@ -48,7 +50,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
             return Stream.empty();
         }
         return goal.using()
-                .map(name -> named(name, callableMethods, ctx))
+                .map(name -> named(name, goal.hasNamedArguments(), callableMethods, ctx))
                 .orElseGet(() -> producing(goal, callableMethods, ctx));
     }
 
@@ -59,7 +61,7 @@ public final class MethodCallBridge implements ExpansionStrategy {
                 .collect(toUnmodifiableList());
         return found.isEmpty()
                 ? goal.source().stream().map(source -> missing(source, goal.target()))
-                : found.stream().map(candidate -> ruleFor(candidate, ctx));
+                : found.stream().map(candidate -> ruleFor(candidate, false, ctx));
     }
 
     // No method gives the target. A method that takes the source is the route that the author can add.
@@ -70,14 +72,24 @@ public final class MethodCallBridge implements ExpansionStrategy {
                 .correcting("Add a method such as '" + target.text() + " convert(" + source.text() + " source)'");
     }
 
-    // Each method with the name that has one mapped parameter, whatever it returns: the engine converts the result.
+    // Each method with the name that can take the arguments, whatever it returns: the engine converts the result. A
+    // source is one argument; without one, the names of the parameters say what the method gets.
     @VisibleForTesting
-    Stream<Answer> named(final String name, final CallableMethods methods, final ResolveCtx ctx) {
+    Stream<Answer> named(final String name, final boolean byName, final CallableMethods methods, final ResolveCtx ctx) {
         final var named = methods.named(name).collect(toUnmodifiableList());
-        final var usable = named.stream().filter(this::hasOneMappedParameter).collect(toUnmodifiableList());
+        final var usable = named.stream()
+                .filter(candidate -> takesArguments(candidate, byName))
+                .collect(toUnmodifiableList());
         return usable.isEmpty()
-                ? named.stream().map(candidate -> wrongParameters(name, candidate))
-                : usable.stream().map(candidate -> ruleFor(candidate, ctx));
+                ? named.stream().map(candidate -> wrongParameters(name, byName, candidate))
+                : usable.stream().map(candidate -> ruleFor(candidate, byName, ctx));
+    }
+
+    @VisibleForTesting
+    boolean takesArguments(final MethodCandidate candidate, final boolean byName) {
+        return byName
+                ? nonAmbientParameterCount(candidate.getMethod().getMethod()) > 0
+                : hasOneMappedParameter(candidate);
     }
 
     @VisibleForTesting
@@ -86,10 +98,13 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Answer wrongParameters(final String name, final MethodCandidate candidate) {
+    Answer wrongParameters(final String name, final boolean byName, final MethodCandidate candidate) {
         final var method = candidate.getMethod().getMethod();
-        final var text = "using = \"" + name + "\": the method must have exactly one mapped parameter, and '" + method
-                + "' has " + nonAmbientParameterCount(method) + " parameters without @Ambient";
+        final var needed = byName
+                ? "at least one mapped parameter, and '" + method + "' has none without @Ambient"
+                : "exactly one mapped parameter, and '" + method + "' has " + nonAmbientParameterCount(method)
+                        + " parameters without @Ambient";
+        final var text = "using = \"" + name + "\": the method must have " + needed;
         return Refusal.at(place -> Optional.of(text));
     }
 
@@ -118,12 +133,12 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Rule ruleFor(final MethodCandidate candidate, final ResolveCtx ctx) {
+    Rule ruleFor(final MethodCandidate candidate, final boolean byName, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
         final var params = method.getMethod().getParameters();
         final var premises = range(0, params.size())
                 .mapToObj(index ->
-                        premiseFor(params.get(index), method.getParameterTypes().get(index), ctx))
+                        premiseFor(params.get(index), method.getParameterTypes().get(index), byName, ctx))
                 .collect(toUnmodifiableList());
         return Rule.of(CALL, labelOf(candidate), STEP, renderCodegen(candidate, premises), premises)
                 .calling(candidate)
@@ -136,10 +151,12 @@ public final class MethodCallBridge implements ExpansionStrategy {
     }
 
     @VisibleForTesting
-    Premise premiseFor(final VariableElement param, final TypeMirror type, final ResolveCtx ctx) {
+    Premise premiseFor(final VariableElement param, final TypeMirror type, final boolean byName, final ResolveCtx ctx) {
         final var name = param.getSimpleName().toString();
         final var use = ctx.typeUse(type, param);
-        return ambientKey(param).map(key -> Premise.named(name, use, key)).orElseGet(() -> Premise.from(name, use));
+        return ambientKey(param)
+                .map(key -> Premise.named(name, use, key))
+                .orElseGet(() -> byName ? Premise.input(name, use) : Premise.from(name, use));
     }
 
     @VisibleForTesting

@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,6 +15,7 @@ import lombok.Value;
 import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.util.stream.Collectors.toCollection;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
@@ -101,6 +101,12 @@ public class Binding {
         return !declaredMembers().isEmpty() || !ignored.isEmpty() || !fills.isEmpty();
     }
 
+    // Whether the named method gets the parameters by their names: the author declared no source, and none for a
+    // default.
+    public boolean isByName() {
+        return bound && using.isPresent() && sourcePath.isEmpty() && !members.containsKey(ARGUMENT);
+    }
+
     public Optional<Binding> member(final String name) {
         return Optional.ofNullable(members.get(name));
     }
@@ -108,7 +114,7 @@ public class Binding {
     // The properties that are supplied. The argument of a default is none of them.
     public Set<String> declaredMembers() {
         return members.keySet().stream()
-                .filter(name -> !Goal.ARGUMENT.equals(name))
+                .filter(name -> !ARGUMENT.equals(name))
                 .collect(toCollection(LinkedHashSet::new));
     }
 
@@ -131,7 +137,7 @@ public class Binding {
             found.put(path, declared);
         }
         members.entrySet().stream()
-                .filter(member -> !Goal.ARGUMENT.equals(member.getKey()))
+                .filter(member -> !ARGUMENT.equals(member.getKey()))
                 .forEach(member -> member.getValue()
                         .collectOptions(path.isEmpty() ? member.getKey() : path + "." + member.getKey(), found));
     }

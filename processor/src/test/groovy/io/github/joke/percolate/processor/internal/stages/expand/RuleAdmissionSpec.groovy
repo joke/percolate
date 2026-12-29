@@ -192,4 +192,25 @@ class RuleAdmissionSpec extends Specification {
         expect:
         admission.undeclared(key(), rule('b', 1, Premise.source(type('T')))).empty
     }
+
+    def 'a parameter by name is asked for where the goal has named arguments: #named'() {
+        def premise = Premise.input('settings', type('A'))
+        def goal = key(binding: binding(bound: named).withUsing(named ? Optional.of('f') : Optional.empty()))
+        def subject = rule('r', 1, premise)
+
+        when:
+        def refusal = admission.missingInput(goal, subject, premise)
+        def possible = admission.isPossible(goal, subject, premise)
+
+        then:
+        (named ? 1 : 0) * callRules.missingArgument(goal, subject, premise) >> Optional.empty()
+        0 * _
+
+        expect:
+        refusal.empty
+        possible == named
+
+        where:
+        named << [true, false]
+    }
 }

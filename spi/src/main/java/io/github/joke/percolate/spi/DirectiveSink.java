@@ -48,6 +48,8 @@ public interface DirectiveSink extends LevelSink {
     /**
      * Declares that only a call of a method with the name {@code method} gives the value of the binding at
      * {@code targetPath}. The inputs and the source of the binding apply to the argument of that method.
+     * For a binding without a source, the arguments are the parameters of the mapper method with the names of the
+     * parameters of the method.
      */
     void using(List<String> targetPath, String method, Subject subject);
 
