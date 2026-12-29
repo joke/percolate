@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the answers of an `ExpansionStrategy`: a `Rule`, an empty stream meaning "not mine", a `Refusal` carrying a reason and an opaque `Subject`, or a `Decline` that says why a route offers nothing. A refusal is data, not a side effect — strategies never touch the `Messager`. A refusal belongs to the goal that was asked, and the realisation renderer makes the nearest one the headline of the error in place of that of a missing conversion, so a strategy that recognised a goal but could not serve it explains why. `Subject` is an opaque position handle the SPI alone constructs, keeping javax positioning out of strategy code.
+Defines the answers of a `Conversion` and of a `RuleStrategy`. A `Conversion` answers with a `ConversionStep`, and a `RuleStrategy` answers with a `Rule`. Each of them can also answer with a `Refusal`, which has a reason and an opaque `Subject`, or with a `Decline`, which says why a route offers nothing. An empty stream means "not mine". A refusal is data, not a side effect — strategies never touch the `Messager`. A refusal belongs to the goal that was asked, and the realisation renderer makes the nearest one the headline of the error in place of that of a missing conversion, so a strategy that recognised a goal but could not serve it explains why. `Subject` is an opaque position handle the SPI alone constructs, keeping javax positioning out of strategy code.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines source-path-segment resolution: the `ExpansionStrategy` implementations (the `Getter` / `Method` / `Field` path resolvers) that turn one segment of a `@Map` source path (like `person.address.street`) into a typed accessor. Each resolver answers `reads(parent, segment)` with a `Read`; the engine reads the path segment by segment from the parameter.
+This spec defines source-path-segment resolution: the `Accessor` implementations (the `Getter` / `Method` / `Field` path resolvers) that turn one segment of a `@Map` source path (like `person.address.street`) into a typed accessor. Each resolver answers one segment with a `Read`; the engine reads the path segment by segment from the parameter.
 
 ## Requirements
 

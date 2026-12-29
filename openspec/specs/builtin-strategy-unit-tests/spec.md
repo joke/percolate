@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the discipline contract for testing the strategies in `percolate-strategies-builtin` in isolation. It specifies that every built-in `ExpansionStrategy` has a corresponding Spock specification, where it lives, how it is tagged, what it must verify (preconditions, happy path, element scope, codegen surface), the test-time substrate it consumes (a Spock-mocked `io.github.joke.percolate.spi.ResolveCtx`, stubbing the seam questions each scenario needs), and the boundary at which mocking is appropriate (the `ResolveCtx` seam itself; `TypeMirror`/`Element` values are opaque, never-stubbed tokens).
+This spec defines the discipline contract for testing the strategies in `percolate-strategies-builtin` in isolation. It specifies that every built-in extension that is a `Conversion`, `Construction`, `Accessor`, `RuleStrategy` or `Container` has a corresponding Spock specification, where it lives, how it is tagged, what it must verify (preconditions, happy path, element scope, codegen surface), the test-time substrate it consumes (a Spock-mocked `io.github.joke.percolate.spi.ResolveCtx`, stubbing the seam questions each scenario needs), and the boundary at which mocking is appropriate (the `ResolveCtx` seam itself; `TypeMirror`/`Element` values are opaque, never-stubbed tokens).
 
 The contract exists to make per-strategy regressions diagnosable in seconds (a failing spec names the strategy that broke), to establish the copyable pattern third-party strategy authors should follow, and to keep the unit suite javac-free and parallel-safe so mutation testing can run threaded.
 

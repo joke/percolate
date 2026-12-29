@@ -5,7 +5,7 @@
 Defines enum-to-enum mapping: a user-declared conversion method whose body percolate generates, with automatic
 same-name constant matching, `@MapEnum` per-constant overrides, and compile-time coverage safety (javac
 exhaustiveness on a Java 14+ target, percolate's own coverage validation on the Java 11 classic tier). The
-conversion is realised as an ordinary `ExpansionStrategy` via graph expansion — no dedicated processor stage.
+conversion is realised as an ordinary `Conversion` via graph expansion — no dedicated processor stage.
 
 ## Requirements
 
