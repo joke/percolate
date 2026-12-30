@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
+import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
@@ -14,8 +15,8 @@ import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Case 9: two plain values. A generated method is no step of a chain, a step needs no container, and a built-in
-// conversion reads a text only as the first step. A method for the pair excludes each conversion, and a target with
-// two text forms is not made from a text through a different type (design D1 and D3 of change
+// conversion reads a text only as the first step. A method for the pair excludes each conversion, and a target with two
+// text forms is not made from a text through a different type (design D1 and D3 of change
 // move-shared-decisions-into-engine).
 @RequiredArgsConstructor
 class ChainCase {
@@ -25,11 +26,13 @@ class ChainCase {
     private final Offers offers;
     private final TextForms textForms;
     private final ResolveCtx ctx;
+    private final ExcludedRoutes routes;
 
     @VisibleForTesting
-    List<Structure.Offer> chain(final TypeUse source, final TypeUse target, final List<Structure.Offer> all) {
+    List<Structure.Offer> chain(final GoalKey goal, final TypeUse source, final List<Structure.Offer> all) {
+        final var target = goal.target();
         final var usable = usable(source, target, all);
-        return hasMethodForPair(source, target, all) ? methodsOnly(source, target, usable) : usable;
+        return hasMethodForPair(source, target, all) ? methodsOnly(goal, source, usable) : usable;
     }
 
     // The conversions and calls that can be a step from the source.
@@ -44,26 +47,35 @@ class ChainCase {
                 .collect(toUnmodifiableList());
     }
 
-    // Without the conversions. A method for the pair that excluded a conversion of the source says so, for the advice
-    // of
-    // its error.
+    // Without the conversions. If one of them had a route from the source, each method for the pair says that it
+    // excluded it, for the advice of its error.
     @VisibleForTesting
-    List<Structure.Offer> methodsOnly(final TypeUse source, final TypeUse target, final List<Structure.Offer> usable) {
+    List<Structure.Offer> methodsOnly(final GoalKey goal, final TypeUse source, final List<Structure.Offer> usable) {
+        final var target = goal.target();
         final var calls = offers.of(usable, CALL);
-        return offers.of(usable, CONVERT).stream().noneMatch(offer -> takes(offer.getRule(), source))
-                ? calls
-                : calls.stream()
+        final var excluded = offers.of(usable, CONVERT);
+        return routes.exist(goal, excluded, rule -> isRouteStep(rule, source, target))
+                ? calls.stream()
                         .map(offer ->
                                 offer.withExcluding(fit.isForPair(offer.getRule(), source.getType(), target.getType())))
-                        .collect(toUnmodifiableList());
+                        .collect(toUnmodifiableList())
+                : calls;
     }
 
-    // Whether a premise of the rule is the source itself. A conversion of a different value is no conversion of the
-    // pair
-    // that the author has.
+    // Whether the rule can lead from the source to the value of an excluded conversion.
     @VisibleForTesting
-    boolean takes(final Rule rule, final TypeUse source) {
-        return rule.getPremises().stream().anyMatch(premise -> premise.getType().equals(source));
+    boolean isRouteStep(final Rule rule, final TypeUse source, final TypeUse target) {
+        return (rule.getKind() == CONVERT || isOtherCall(rule, source, target))
+                && rule.getPremises().stream().noneMatch(premise -> isForbidden(rule, premise, source));
+    }
+
+    // A call of a method of the author that is not for the pair. A method for the pair is the one that excludes, so it
+    // is no step to what it excluded.
+    @VisibleForTesting
+    boolean isOtherCall(final Rule rule, final TypeUse source, final TypeUse target) {
+        return rule.getKind() == CALL
+                && !fit.isGenerated(rule)
+                && !fit.isForPair(rule, source.getType(), target.getType());
     }
 
     // Whether the source is a text that percolate cannot read as the target, because two forms are for it.

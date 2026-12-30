@@ -47,8 +47,8 @@ class AnswersSpec extends Specification {
         def given = answers.of(goal, ctx).toList()
 
         then:
-        1 * conversion.conversions(goal, ctx) >> Stream.of(decline, decline).map { throw new TwoTextFormsException(refusal) }
-        1 * strategy.rules(goal, ctx) >> { throw new TwoTextFormsException(refusal) }
+        1 * conversion.conversions(goal, ctx) >> Stream.of(decline, decline).map { throw new TwoTextFormsException('two forms', refusal) }
+        1 * strategy.rules(goal, ctx) >> { throw new TwoTextFormsException('two forms', refusal) }
         0 * _
 
         expect:

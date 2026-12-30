@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.processor.internal.stages.expand.RecordingNullabilityResolver;
+import io.github.joke.percolate.processor.internal.stages.RecordingNullabilityResolver;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.CallParameter;

@@ -1,4 +1,4 @@
-package io.github.joke.percolate.processor.internal.stages.expand
+package io.github.joke.percolate.processor.internal.stages
 
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse

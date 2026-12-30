@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ProcessorOptions;
 import io.github.joke.percolate.processor.internal.stages.CompleteTypes;
+import io.github.joke.percolate.processor.internal.stages.RecordingNullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.Container;
 import io.github.joke.percolate.spi.ResolveCtx;

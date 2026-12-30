@@ -28,7 +28,7 @@ public class TextForms {
     Optional<TextForm> one(final TypeMirror type, final ResolveCtx ctx) {
         final var matching = matching(type, ctx);
         if (matching.size() > SINGLE_FORM) {
-            throw new TwoTextFormsException(refusal(matching, type, ctx));
+            throw refused(matching, type, ctx);
         }
         return matching.stream().findFirst();
     }
@@ -43,11 +43,13 @@ public class TextForms {
         return forms.stream().filter(form -> form.matches(type, ctx)).collect(toUnmodifiableList());
     }
 
+    // The message is the text of the refusal, so that an exception that no one catches still names the forms.
     @VisibleForTesting
-    Refusal refusal(final List<TextForm> matching, final TypeMirror type, final ResolveCtx ctx) {
+    TwoTextFormsException refused(final List<TextForm> matching, final TypeMirror type, final ResolveCtx ctx) {
         final var names =
                 matching.stream().map(form -> form.getClass().getName()).collect(joining(" and "));
         final var text = "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names;
-        return Refusal.of(none(), text).correcting("Remove one of them from the processor path");
+        return new TwoTextFormsException(
+                text, Refusal.of(none(), text).correcting("Remove one of them from the processor path"));
     }
 }
