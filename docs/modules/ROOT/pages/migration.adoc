@@ -172,6 +172,8 @@ It is a compile error now, and the error says that the result of `find` can be `
 date, a boxed value and a conversion of an extension. See xref:structure.adoc#_methods_for_a_pair[Methods for a pair].
 Solve it in one of these ways:
 
+* if the method is a helper that is not meant for this pair, put
+  xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`] on it. Percolate then calls it only with `using`;
 * if the method is the route for this pair, remove `@Nullable` from its result, or make the target `@Nullable`;
 * add a method for exactly this pair, such as `default long widen(int cents)`. It wins over the general method;
 * give the method a parameter or a result type that is more specific than the pair needs.
@@ -928,7 +930,7 @@ type variables that it declares itself. `membersOf`, `superclassOf`, `isField`, 
   element.
 * A `MethodCandidate` holds a `ResolvedMethod`, which has the types of the method as a member of its class.
   `candidate.getMethod().getMethod()` gives the element.
-* `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input`, `scopeInput` and `reject`,
+* `CallableMethods` has the abstract method `named(String)`. Beside `bind`, `input` and `reject`,
   `DirectiveSink` has the abstract methods `using`, `ignoreTarget`, `ignoreSource`, `branch` and `bindAll`. Only a class that implements one of
   these interfaces must add them. A class that implements
   `DirectiveSink` must also add `reverse`, see xref:reverse-mapping.adoc[The reverse of a method]. `DirectiveSink`
@@ -963,8 +965,30 @@ lists each type that changes:
 * `ResolveCtx.isIterable` and `ResolveCtx.typeArgumentCount` no longer exist.
 * `ResolveCtx.typeUse(type, declaration)` reads the nullness of a type at its declaration.
 * `LiteralCoercion` no longer exists. The new role xref:extending.adoc#_the_text_of_a_type[`TextForm`] gives the text
-  of one type. Ask `ResolveCtx.textFormsOf(type)` and call `literal(text, type, ctx)` of the form.
-* `ResolveCtx` has the abstract method `textForms()`. Only a class that implements the interface must add it.
+  of one type. Ask `ResolveCtx.textForm(type)` and call `literal(text, type, ctx)` of the form.
+* `ResolveCtx` has the abstract method `textForm(type)`. Only a class that implements the interface must add it.
+* An extension that was written for a development build of 2.0.0 changes these points:
++
+[cols="1,1"]
+|===
+| Before | Now
+
+| `ResolveCtx.textFormsOf(type)`, and a choice between the forms
+| `ResolveCtx.textForm(type)`. Percolate refuses a type with two forms
+
+| `ResolveCtx.textForms()`
+| removed. Ask `textForm(type)`
+
+| `DirectiveSink.scopeInput(...)` in `readMethod`
+| `CallableSink.scopeInput(...)` in `DirectiveReader.readCallable`
+
+| `new MethodCandidate(method, receiver)`
+| a `MethodCandidate` also has its parameters
+
+| a strategy that reads `@Ambient` at a parameter of a called method
+| `candidate.getParameters()`, with the key of an inherited parameter
+|===
+
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy
   that returned `UNKNOWN` returns the answer of `ResolveCtx.typeUse` instead.
 * `ResolveCtx.fits(source, needed)` answers if a source can be used for a premise, and `isAssignable(result, needed)`

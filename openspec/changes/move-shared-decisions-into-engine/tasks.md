@@ -35,13 +35,13 @@
 
 ## 6. The documentation
 
-- [ ] 6.1 Correct the page for authors: `readCallable`, the text form, and that a conversion needs no check for a method of the author. Verify with the Antora build.
-- [ ] 6.2 Add `textForms`, `textFormsOf` and `scopeInput` to the migration page, before and after, and `@OnlyByName` as a solution for a mapper that no longer compiles. Verify that it names each removed method of the proposal.
+- [x] 6.1 Correct the page for authors: `readCallable`, the text form, and that a conversion needs no check for a method of the author. Verify with the Antora build.
+- [x] 6.2 Add `textForms`, `textFormsOf` and `scopeInput` to the migration page, before and after, and `@OnlyByName` as a solution for a mapper that no longer compiles. Verify that it names each removed method of the proposal.
 
 ## 7. Full verification
 
-- [ ] 7.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 7.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
+- [x] 7.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 7.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
