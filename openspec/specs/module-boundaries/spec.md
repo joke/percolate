@@ -78,7 +78,7 @@ treated as a side effect; a strategy SHALL NOT emit a diagnostic, write to the `
 state.
 
 A `DirectiveReader` is explicitly **not** myopic in the same sense — it sees a whole mapper method — but it SHALL
-likewise depend on no engine internal package and SHALL communicate only through its `DirectiveSink`.
+likewise depend on no engine internal package and SHALL communicate only through the sinks that percolate gives to it.
 
 #### Scenario: A strategy reaches no engine internal
 - **WHEN** the architecture test analyses the strategy modules
@@ -94,7 +94,7 @@ likewise depend on no engine internal package and SHALL communicate only through
 
 #### Scenario: A reader reaches no engine internal
 - **WHEN** the architecture test analyses the directive readers
-- **THEN** no reader depends on an engine internal package, and each communicates only through its sink
+- **THEN** no reader depends on an engine internal package, and each communicates only through its sinks
 
 ### Requirement: javax.lang.model.util (Types/Elements) is confined to the type-boundary packages
 

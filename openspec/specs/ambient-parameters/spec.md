@@ -9,7 +9,8 @@ input with inherited visibility**, and a candidate method's annotated parameter 
 mechanism and names this feature nowhere. It covers the annotation itself, the reader that owns its meaning,
 name-based resolution with type verification, duplicate-name and unresolvable-name reporting, how
 `MethodCallBridge` declares `named` premises, and that an `@Ambient` parameter remains an ordinary `@Map` source
-root.
+root. The reader publishes these inputs for a mapper method and for each method that percolate can call. A
+strategy for calls reads no annotation.
 
 ## Requirements
 
@@ -43,8 +44,8 @@ the key. The annotation SHALL NOT be applicable to methods, types, or fields.
 ### Requirement: @Ambient's meaning is owned by a directive reader
 
 `@Ambient` SHALL be interpreted by a `DirectiveReader` shipped beside the built-in strategies, which publishes
-each annotated mapper-method parameter as a **named scope input with inherited visibility**. No class in the
-`processor` module SHALL read `@Ambient`.
+each annotated parameter as a **named scope input with inherited visibility**, for a mapper method and for each method that percolate can call. No class in the
+`processor` module and no strategy for calls SHALL read `@Ambient`.
 
 The engine SHALL know only the mechanism — a scope input that carries a name and is visible to descendant
 scopes — and SHALL use no term naming this feature in any type, field, method, parameter, or enum constant.
@@ -216,21 +217,6 @@ underlying `-parameters` exposure is out of scope for this capability.
 - **THEN** the refusal names the binding name the consumer asked for
 - **AND** it does NOT bind a differently-named input of a compatible type
 
-### Requirement: A candidate's named parameter is requested as a named premise
-
-A strategy that offers a production calling a method with a named-binding parameter SHALL declare that
-parameter's premise as `Premise.named`, carrying the binding name. The strategy
-SHALL read the annotation itself — it is SPI-side — and SHALL NOT consult the scope's named inputs; the engine
-resolves the name.
-
-#### Scenario: MethodCallBridge declares a by-name premise
-- **WHEN** `MethodCallBridge` offers a call to a candidate whose parameter is annotated
-- **THEN** it emits a `named` premise carrying that parameter's binding name, and resolves nothing itself
-
-#### Scenario: The strategy reads the annotation directly
-- **WHEN** `MethodCallBridge` determines a candidate parameter's binding name
-- **THEN** it reads the annotation itself rather than asking the type-query seam
-
 ### Requirement: MethodCallBridge SHALL emit named premises beside its mapped premises
 
 The `Rule` that `MethodCallBridge` emits SHALL carry one premise per declared parameter, in **declaration order**.
@@ -350,3 +336,15 @@ A source path SHALL use the name of an `@Ambient` parameter. The key SHALL only 
 #### Scenario: A parameter with a key
 - **WHEN** a method has the parameter `@Ambient("tenant") Context ctx`, and a binding declares the source `ctx.id`
 - **THEN** the generated code reads the value from `ctx`
+
+### Requirement: A reader alone reads the annotation of a called method
+
+A strategy that calls a method with a named-binding parameter SHALL declare the premise of this parameter as `Premise.named`, with the name that percolate gives for the parameter. The strategy SHALL NOT read the annotation, and SHALL NOT consult the named inputs of the scope. The engine resolves the name.
+
+#### Scenario: MethodCallBridge declares a by-name premise
+- **WHEN** `MethodCallBridge` offers a call to a candidate whose parameter is annotated
+- **THEN** it emits a `named` premise with the name that the candidate states for this parameter
+
+#### Scenario: An annotation of a third party
+- **WHEN** a reader of a third party declares a parameter of the candidate as inherited, and the parameter has no `@Ambient`
+- **THEN** `MethodCallBridge` treats it as one with `@Ambient`
