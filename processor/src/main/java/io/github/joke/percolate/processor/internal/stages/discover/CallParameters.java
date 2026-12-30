@@ -26,6 +26,12 @@ class CallParameters {
     private final GuardedReaders readers;
     private final NullabilityResolver nullness;
 
+    // Whether the readers declare that only a mapping that names the method calls it.
+    @VisibleForTesting
+    boolean isOnlyByName(final MapperContext ctx, final ResolvedMethod method) {
+        return readers.callable(ctx, method).isOnlyByName();
+    }
+
     @VisibleForTesting
     List<CallParameter> of(final MapperContext ctx, final ResolvedMethod method) {
         final var declared = readers.callable(ctx, method).getScopeInputs();

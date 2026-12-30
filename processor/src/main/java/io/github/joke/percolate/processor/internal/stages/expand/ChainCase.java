@@ -3,7 +3,6 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.Rule.Kind;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -29,14 +28,42 @@ class ChainCase {
 
     @VisibleForTesting
     List<Structure.Offer> chain(final TypeUse source, final TypeUse target, final List<Structure.Offer> all) {
-        final var kinds = hasMethodForPair(source, target, all) ? new Kind[] {CALL} : new Kind[] {CONVERT, CALL};
+        final var usable = usable(source, target, all);
+        return hasMethodForPair(source, target, all) ? methodsOnly(source, target, usable) : usable;
+    }
+
+    // The conversions and calls that can be a step from the source.
+    @VisibleForTesting
+    List<Structure.Offer> usable(final TypeUse source, final TypeUse target, final List<Structure.Offer> all) {
         final var isUnreadable = isUnreadableText(source, target);
-        return offers.of(all, kinds).stream()
+        return offers.of(all, CONVERT, CALL).stream()
                 .filter(offer -> !fit.isGenerated(offer.getRule()))
                 .filter(offer -> offer.getRule().getPremises().stream()
                         .noneMatch(premise -> isForbidden(offer.getRule(), premise, source)
                                 || (isUnreadable && isDetour(offer.getRule(), premise, source))))
                 .collect(toUnmodifiableList());
+    }
+
+    // Without the conversions. A method for the pair that excluded a conversion of the source says so, for the advice
+    // of
+    // its error.
+    @VisibleForTesting
+    List<Structure.Offer> methodsOnly(final TypeUse source, final TypeUse target, final List<Structure.Offer> usable) {
+        final var calls = offers.of(usable, CALL);
+        return offers.of(usable, CONVERT).stream().noneMatch(offer -> takes(offer.getRule(), source))
+                ? calls
+                : calls.stream()
+                        .map(offer ->
+                                offer.withExcluding(fit.isForPair(offer.getRule(), source.getType(), target.getType())))
+                        .collect(toUnmodifiableList());
+    }
+
+    // Whether a premise of the rule is the source itself. A conversion of a different value is no conversion of the
+    // pair
+    // that the author has.
+    @VisibleForTesting
+    boolean takes(final Rule rule, final TypeUse source) {
+        return rule.getPremises().stream().anyMatch(premise -> premise.getType().equals(source));
     }
 
     // Whether the source is a text that percolate cannot read as the target, because two forms are for it.

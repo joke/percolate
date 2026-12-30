@@ -164,6 +164,7 @@ class GoalSearch {
     void weigh(final GoalNode node, final Structure.Offer offer) {
         admission
                 .refusalOf(node.getGoal(), offer.getRule())
+                .map(refusal -> offer.isExcluding() ? admission.hinted(offer.getRule(), refusal) : refusal)
                 .ifPresentOrElse(node.getRefusals()::add, () -> admit(node, offer));
     }
 

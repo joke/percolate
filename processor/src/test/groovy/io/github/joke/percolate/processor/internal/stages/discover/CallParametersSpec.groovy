@@ -41,7 +41,7 @@ class CallParametersSpec extends Specification {
         def result = subject.of(ctx, method)
 
         then:
-        1 * readers.callable(ctx, method) >> new CallableDeclarations(declared)
+        1 * readers.callable(ctx, method) >> new CallableDeclarations(declared, false)
         1 * element.parameters >> [parameter]
         1 * subject.parameter({ it != null }, parameter, type, declared) >> described
         1 * subject._
@@ -78,5 +78,22 @@ class CallParametersSpec extends Specification {
         visibility           | key
         Visibility.INHERITED | Optional.of('tenant')
         Visibility.LOCAL     | Optional.empty()
+    }
+
+    def 'a method is called only by its name if a reader declares it: #declared'() {
+        def method = new ResolvedMethod(Mock(ExecutableElement), type, [], [])
+
+        when:
+        def result = parameters.isOnlyByName(ctx, method)
+
+        then:
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], declared)
+        0 * _
+
+        expect:
+        result == declared
+
+        where:
+        declared << [true, false]
     }
 }

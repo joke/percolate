@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.Place
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.Subjects
@@ -213,5 +214,27 @@ class RuleAdmissionSpec extends Specification {
 
         where:
         named << [true, false]
+    }
+
+    def 'the refusal of a method that excluded a conversion also names @OnlyByName: #advice'() {
+        def refusal = advice.empty
+                ? Refusal.of(Subjects.none(), 'no')
+                : Refusal.of(Subjects.none(), 'no').correcting(advice)
+        Place place = Mock()
+
+        when:
+        def hinted = admission.hinted(rule('find(…)'), refusal)
+        def correction = hinted.correction.apply(place)
+
+        then:
+        0 * _
+
+        expect:
+        correction == Optional.of(expected)
+
+        where:
+        advice    | expected
+        'Do this' | "Do this. Or put @OnlyByName on 'find(…)', so that percolate does not select it by its types"
+        ''        | "Percolate selected it by its types: put @OnlyByName on 'find(…)', so that percolate does not select it by its types"
     }
 }

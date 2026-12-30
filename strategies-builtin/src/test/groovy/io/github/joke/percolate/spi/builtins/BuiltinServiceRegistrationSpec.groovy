@@ -56,7 +56,7 @@ class BuiltinServiceRegistrationSpec extends Specification {
         builtIn(DirectiveReader) ==
                 ['MapDirectiveReader', 'MapAllDirectiveReader', 'MapEnumDirectiveReader', 'MapSubtypeDirectiveReader',
                  'IgnoreDirectiveReader', 'UnmappedDirectiveReader',
-                 'AmbientDirectiveReader', 'ReverseDirectiveReader'] as Set
+                 'AmbientDirectiveReader', 'OnlyByNameDirectiveReader', 'ReverseDirectiveReader'] as Set
     }
 
     def 'ServiceLoader discovers each container as data for the strategies'() {

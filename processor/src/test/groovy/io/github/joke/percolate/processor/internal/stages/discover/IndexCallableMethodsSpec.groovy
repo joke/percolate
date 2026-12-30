@@ -23,7 +23,7 @@ class IndexCallableMethodsSpec extends Specification {
     def overload = descriptor('text', ThisReceiver.INSTANCE, 'Integer')
     def used = descriptor('text', new FieldReceiver('texts', 1), 'String')
     def other = descriptor('other', ThisReceiver.INSTANCE, 'String')
-    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], { [] }, types)
+    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], { [] }, { false }, types)
 
     def 'named returns overloads and used methods'() {
         when:
@@ -53,6 +53,23 @@ class IndexCallableMethodsSpec extends Specification {
 
         expect:
         found == [candidate(overload)]
+    }
+
+    def 'a method that is called only by its name is no answer by type'() {
+        def demanded = type('Text').type
+        def subject = new IndexCallableMethods([own, used], { [] }, { it == own.method }, types)
+
+        when:
+        def produced = subject.producing(demanded).toList()
+        def named = subject.named('text').toList()
+
+        then:
+        1 * types.isAssignable({ it != null }, demanded) >> true
+        0 * _
+
+        expect:
+        produced == [candidate(used)]
+        named == [candidate(own), candidate(used)]
     }
 
     private static MethodCandidate candidate(final CandidateDescriptor descriptor) {

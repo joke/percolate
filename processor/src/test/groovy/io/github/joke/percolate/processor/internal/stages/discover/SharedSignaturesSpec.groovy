@@ -301,7 +301,7 @@ class SharedSignaturesSpec extends Specification {
 
         then:
         1 * readers.read(ctx, method) >> new DirectiveSinkImpl()
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * element.parameters >> []
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures._
@@ -330,7 +330,7 @@ class SharedSignaturesSpec extends Specification {
             sink.input(['t'], DirectiveInput.scalar('format', 'yy', subject))
         }
         1 * readers.callable(ctx, method) >> new CallableDeclarations(
-                [new ScopeInputOverride(parameter, 'tenant', Visibility.INHERITED)])
+                [new ScopeInputOverride(parameter, 'tenant', Visibility.INHERITED)], false)
         1 * element.parameters >> [parameter]
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures.bindText { Bind bind -> bind.targetPath == ['t'] } >> 'c'
@@ -396,7 +396,7 @@ class SharedSignaturesSpec extends Specification {
         1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.bindAll(['t'], ['s'], ['o'], Subjects.none())
         }
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * element.parameters >> []
         1 * signatures.fillText(new Fill(['t'], ['s'], ['o'], Subjects.none())) >> { callRealMethod() }
         1 * signatures.branchTexts([]) >> { callRealMethod() }
@@ -419,7 +419,7 @@ class SharedSignaturesSpec extends Specification {
             sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'Z'], Subjects.none()))
             sink.branch(DirectiveInput.structured('b', [target: 'T', source: 'A'], Subjects.none()))
         }
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * element.parameters >> []
         1 * signatures.branchTexts { it*.members*.source == ['Z', 'A'] } >> { callRealMethod() }
         1 * signatures._
@@ -427,6 +427,25 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         actual == '[branch 0 b {source=Z, target=T}, branch 1 b {source=A, target=T}] []'
+    }
+
+    def 'a method that is called only by its name declares it'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.directives(ctx, method)
+
+        then:
+        1 * readers.read(ctx, method) >> new DirectiveSinkImpl()
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], true)
+        1 * element.parameters >> []
+        1 * signatures.branchTexts([]) >> { callRealMethod() }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == '[onlyByName] []'
     }
 
     def 'a reverse declaration is written with its name: #name'() {
@@ -450,7 +469,7 @@ class SharedSignaturesSpec extends Specification {
         1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
             sink.reverse(Optional.of('to'), Subjects.none())
         }
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * element.parameters >> []
         1 * signatures.branchTexts([]) >> { callRealMethod() }
         1 * signatures.reverseText { it.method == Optional.of('to') } >> 'r'

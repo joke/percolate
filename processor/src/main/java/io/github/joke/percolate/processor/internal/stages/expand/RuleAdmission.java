@@ -34,6 +34,18 @@ class RuleAdmission {
                         .or(() -> undeclared(goal, rule));
     }
 
+    // The refusal of a method that excluded a conversion also names the way to hide the method (design D1 and D6 of
+    // change move-shared-decisions-into-engine).
+    @VisibleForTesting
+    Refusal hinted(final Rule rule, final Refusal refusal) {
+        final var hint =
+                "put @OnlyByName on '" + rule.getLabel() + "', so that percolate does not select it by its" + " types";
+        return refusal.correcting(place -> refusal.getCorrection()
+                .apply(place)
+                .map(advice -> advice + ". Or " + hint)
+                .orElse("Percolate selected it by its types: " + hint));
+    }
+
     // A rule for branches needs a declaration for the values without a branch: a source of the return value, or parts
     // of the target. The strategy does not know whether the author wrote one, so it says why one is necessary.
     @VisibleForTesting
