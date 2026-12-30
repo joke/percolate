@@ -405,14 +405,109 @@ class StructureSpec extends Specification {
         def conversion = offer(Rule.Kind.CONVERT)
 
         when:
-        def chain = chainCase.chain(type('A'), [generated, conversion, offer(Rule.Kind.BUILD)])
+        def chain = chainCase.chain(type('A'), type('C'), [generated, conversion, offer(Rule.Kind.BUILD)])
 
         then:
-        1 * callRules.isGenerated(candidate) >> true
+        2 * callRules.isGenerated(candidate) >> true
         0 * _
 
         expect:
         chain == [conversion]
+    }
+
+    def 'a method for the pair excludes each conversion: #forPair'() {
+        MethodFit methods = Mock()
+        def subject = new ChainCase(shapes, methods, picker)
+        def call = offer(Rule.Kind.CALL)
+        def conversion = offer(Rule.Kind.CONVERT)
+
+        when:
+        def chain = subject.chain(type('A'), type('C'), [conversion, call])
+
+        then:
+        _ * methods.isGenerated { it instanceof Rule } >> false
+        1 * methods.isForPair(call.rule, { it.toString() == 'A' }, { it.toString() == 'C' }) >> forPair
+        _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
+        0 * _
+
+        expect:
+        labels(chain) == expected
+
+        where:
+        forPair | expected
+        true    | ['CALL']
+        false   | ['CONVERT', 'CALL']
+    }
+
+    def 'only a call of the author can be a method for the pair: #kind, generated #generated'() {
+        def candidate = io.github.joke.percolate.processor.test.Graphs.call(
+                io.github.joke.percolate.processor.test.FakeElements.method('m', null))
+        def rule = offer(kind).rule.calling(candidate)
+        MethodFit methods = Mock()
+        def subject = new ChainCase(shapes, methods, picker)
+        def source = type('A')
+        def target = type('C')
+
+        when:
+        def found = subject.hasMethodForPair(source, target, [new Structure.Offer(RuleStrategy, rule)])
+
+        then:
+        (kind == Rule.Kind.CALL ? 1 : 0) * methods.isGenerated(rule) >> generated
+        asked * methods.isForPair(rule, source.type, target.type) >> true
+        0 * _
+
+        expect:
+        found == expected
+
+        where:
+        kind              | generated | asked | expected
+        Rule.Kind.CALL    | false     | 1     | true
+        Rule.Kind.CALL    | true      | 0     | false
+        Rule.Kind.CONVERT | false     | 0     | false
+    }
+
+    def 'a method for the pair takes the source and returns the target or its box: #takes, #back, #forth'() {
+        def rule = exact(type('P'), type('R')).rule
+        def source = FakeType.declared('A')
+        def target = FakeType.declared('C')
+
+        when:
+        def forPair = fit.isForPair(rule, source, target)
+
+        then:
+        1 * callRules.argument(rule) >> Optional.of(type('P'))
+        1 * ctx.isAssignable(source, { it.toString() == 'P' }) >> takes
+        (takes ? 1 : 0) * ctx.isAssignable({ it.toString() == 'R' }, target) >> back
+        (takes && back ? 1 : 0) * ctx.isAssignable(target, { it.toString() == 'R' }) >> forth
+        0 * _
+
+        expect:
+        forPair == expected
+
+        where:
+        takes | back  | forth | expected
+        true  | true  | true  | true
+        true  | true  | false | false
+        true  | false | true  | false
+        false | true  | true  | false
+    }
+
+    def 'a call without a result of its own gives the target, and one without an argument takes no source'() {
+        def rule = offer(Rule.Kind.CALL).rule
+        def source = FakeType.declared('A')
+
+        when:
+        def given = fit.isForPair(rule, source, source)
+        def refused = fit.isForPair(rule, source, source)
+
+        then:
+        2 * callRules.argument(rule) >>> [Optional.of(type('P')), Optional.empty()]
+        1 * ctx.isAssignable(source, { it.toString() == 'P' }) >> true
+        0 * _
+
+        expect:
+        given
+        !refused
     }
 
     def 'a step of #kind from #needed with the source #source is forbidden: #expected'() {

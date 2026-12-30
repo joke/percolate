@@ -1,15 +1,10 @@
 package io.github.joke.percolate.spi.builtins.text
 
 import io.github.joke.percolate.spi.builtins.test.Steps
-import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TextForm
@@ -21,8 +16,6 @@ import io.github.joke.percolate.spi.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import java.util.stream.Stream
@@ -93,7 +86,6 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
         1 * form.toText(other, ctx) >> Optional.of(written)
         _ * other.kind >> TypeKind.INT
@@ -121,7 +113,6 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
         1 * form.fromText(other, ctx) >> Optional.of(parsed)
         _ * other.kind >> TypeKind.INT
@@ -146,7 +137,6 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form]
         (toText ? 1 : 0) * form.toText(other, ctx) >> Optional.empty()
         (toText ? 0 : 1) * form.fromText(other, ctx) >> Optional.empty()
@@ -177,7 +167,6 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> []
         1 * ctx.simpleName(other) >> 'Locale'
         0 * _
@@ -201,7 +190,6 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(other) >> [form, second]
         1 * ctx.simpleName(other) >> 'Locale'
         0 * _
@@ -209,30 +197,6 @@ class TextConversionSpec extends Specification {
         expect:
         answers*.class == [Refusal]
         answers[0].subject == Subjects.none()
-    }
-
-    def 'a method of the author for the pair stops the conversion'() {
-        CallableMethods methods = Mock()
-        ExecutableElement element = Mock()
-        VariableElement parameter = Mock()
-        def method = new ResolvedMethod(element, string, [other], [])
-
-        when:
-        def answers = conversion.answers(TypeUse.nonNull(other), TypeUse.nonNull(string), ctx).toList()
-
-        then:
-        1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.callableMethods() >> methods
-        1 * methods.producing(string) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
-        1 * ctx.isAssignable(string, string) >> true
-        1 * element.parameters >> [parameter]
-        1 * parameter.getAnnotation(Ambient) >> null
-        1 * ctx.isAssignable(other, other) >> true
-        0 * _
-
-        expect:
-        answers.empty
     }
 
     def 'two types that are no String give an empty stream'() {

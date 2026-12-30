@@ -11,7 +11,6 @@ import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Set;
@@ -33,9 +32,9 @@ import static javax.lang.model.type.TypeKind.LONG;
 import static javax.lang.model.type.TypeKind.SHORT;
 
 // A number to BigInteger and BigDecimal (design D7 of change add-text-conversions). It is offered only if the source of
-// the goal is a number, so that an unrelated method does not take over the conversion of a different value, and not
-// beside a method of the author for the pair. Each step is a last resort, so every route through methods of the author
-// wins. A smaller integer reaches long first, which is total. A float has its own step: through double, 0.1f would
+// the goal is a number, so that an unrelated method does not take over the conversion of a different value. Each
+// step is a last resort, so every route through methods of the author wins. A smaller integer reaches long first, which
+// is total. A float has its own step: through double, 0.1f would
 // become 0.10000000149011612. NaN and infinity have no BigDecimal, so the steps from a floating point number are
 // partial.
 @AutoService(Extension.class)
@@ -57,8 +56,6 @@ public final class BigNumberConversion implements Conversion {
             "java.lang.Double",
             "java.math.BigInteger");
 
-    private final AuthorMethods authorMethods = new AuthorMethods();
-
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.source().stream()
@@ -75,16 +72,13 @@ public final class BigNumberConversion implements Conversion {
                 : Stream.empty();
     }
 
-    // Only a number is converted, and not beside a method of the author for the pair.
+    // Only a number is converted.
     @VisibleForTesting
     Stream<ConversionAnswer> offered(
             final TypeMirror source,
             final TypeMirror target,
             final ResolveCtx ctx,
             final BiFunction<TypeMirror, ResolveCtx, Stream<ConversionAnswer>> rules) {
-        if (authorMethods.converts(source, target, ctx)) {
-            return Stream.empty();
-        }
         return isNumber(source, ctx) ? rules.apply(target, ctx) : Stream.of(noNumber(source, target, ctx));
     }
 

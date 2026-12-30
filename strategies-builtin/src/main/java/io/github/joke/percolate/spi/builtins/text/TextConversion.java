@@ -10,7 +10,6 @@ import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
@@ -34,7 +33,6 @@ public final class TextConversion implements Conversion {
     private static final String STRING = "java.lang.String";
 
     private final FormChoice formChoice = new FormChoice();
-    private final AuthorMethods authorMethods = new AuthorMethods();
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
@@ -45,7 +43,7 @@ public final class TextConversion implements Conversion {
     @VisibleForTesting
     Stream<ConversionAnswer> answers(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         final var toText = ctx.isType(target.getType(), STRING);
-        if (!offers(toText, source.getType(), target.getType(), ctx)) {
+        if (!offers(toText, source.getType(), ctx)) {
             return Stream.empty();
         }
         final var type = toText ? source.getType() : target.getType();
@@ -82,10 +80,10 @@ public final class TextConversion implements Conversion {
                 .correcting("Add a method such as '" + target.text() + " convert(" + source.text() + " source)'");
     }
 
-    // One side is a String and the other one is not, and the author has no method for the pair.
+    // One side is a String and the other one is not.
     @VisibleForTesting
-    boolean offers(final boolean toText, final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
-        return toText != ctx.isType(source, STRING) && !authorMethods.converts(source, target, ctx);
+    boolean offers(final boolean toText, final TypeMirror source, final ResolveCtx ctx) {
+        return toText != ctx.isType(source, STRING);
     }
 
     // Whether the form has the direction does not depend on the value, so it is asked one time without one.

@@ -1,27 +1,19 @@
 package io.github.joke.percolate.spi.builtins.number
 
 import io.github.joke.percolate.spi.builtins.test.Steps
-import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
-import java.util.stream.Stream
 
 /** The numbers that feed a BigInteger and a BigDecimal, only for a source that is a number. */
 @Tag('unit')
@@ -86,7 +78,6 @@ class BigNumberConversionSpec extends Specification {
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> true
         1 * ctx.kind(source) >> TypeKind.INT
-        1 * ctx.callableMethods() >> null
         1 * ctx.primitiveType(TypeKind.LONG) >> longType
         _ * longType.kind >> TypeKind.LONG
         _ * target.kind >> TypeKind.INT
@@ -102,7 +93,6 @@ class BigNumberConversionSpec extends Specification {
 
         then:
         1 * ctx.isType(target, 'java.math.BigInteger') >> true
-        1 * ctx.callableMethods() >> null
         1 * ctx.kind(source) >> TypeKind.DECLARED
         1 * ctx.qualifiedName(source) >> 'java.lang.String'
         1 * ctx.simpleName(target) >> 'BigInteger'
@@ -114,30 +104,6 @@ class BigNumberConversionSpec extends Specification {
                 'a number conversion', 'only the numbers of Java are converted to BigInteger, and String is none of them')]
     }
 
-    def 'a method of the author for the pair stops the conversion'() {
-        CallableMethods methods = Mock()
-        ExecutableElement element = Mock()
-        VariableElement parameter = Mock()
-        def method = new ResolvedMethod(element, target, [source], [])
-
-        when:
-        def rules = Steps.of(conversion.numberRules(source, target, ctx))
-
-        then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> false
-        1 * ctx.isType(target, 'java.math.BigDecimal') >> true
-        1 * ctx.callableMethods() >> methods
-        1 * methods.producing(target) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
-        1 * ctx.isAssignable(target, target) >> true
-        1 * element.parameters >> [parameter]
-        1 * parameter.getAnnotation(Ambient) >> null
-        1 * ctx.isAssignable(source, source) >> true
-        0 * _
-
-        expect:
-        rules.empty
-    }
-
     def 'a source that is a number has the conversions of the target: BigInteger #integer'() {
         when:
         def rules = Steps.of(conversion.numberRules(source, target, ctx))
@@ -146,7 +112,6 @@ class BigNumberConversionSpec extends Specification {
         1 * ctx.isType(target, 'java.math.BigInteger') >> integer
         (integer ? 0 : 1) * ctx.isType(target, 'java.math.BigDecimal') >> true
         1 * ctx.kind(source) >> TypeKind.INT
-        1 * ctx.callableMethods() >> null
         1 * ctx.primitiveType(TypeKind.LONG) >> longType
         (integer ? 0 : 1) * ctx.typeElementNamed('java.math.BigInteger') >> null
         (integer ? 0 : 1) * ctx.primitiveType(TypeKind.DOUBLE) >> doubleType

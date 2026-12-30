@@ -1,6 +1,7 @@
 io.github.joke.percolate.docs.extending.LiteralDirectiveReader
 io.github.joke.percolate.thirdparty.OverlayDirectiveReader
 io.github.joke.percolate.thirdparty.LinkDirectiveReader
+io.github.joke.percolate.thirdparty.CentsConversion
 io.github.joke.percolate.spi.builtins.memberconflict.MemberConflictFixtureStrategy
 io.github.joke.percolate.spi.builtins.deferral.DeferredWidgetFixtureStrategy
 io.github.joke.percolate.docs.extending.LiteralValue

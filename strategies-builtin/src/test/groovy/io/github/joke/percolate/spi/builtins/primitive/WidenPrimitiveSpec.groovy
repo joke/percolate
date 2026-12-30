@@ -1,7 +1,6 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
 import io.github.joke.percolate.spi.builtins.test.Steps
-import io.github.joke.percolate.Ambient
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Receiver
@@ -10,7 +9,6 @@ import io.github.joke.percolate.spi.TextForm
 import io.github.joke.percolate.spi.TypeUse
 
 import javax.lang.model.element.ExecutableElement
-import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeVisitor
 import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.lib.javapoet.TypeName
@@ -242,7 +240,7 @@ class WidenPrimitiveSpec extends Specification {
         1 * ctx.kind(shortType) >> TypeKind.SHORT
         1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
         1 * ctx.isType(string, 'java.lang.String') >> true
-        2 * ctx.callableMethods() >> null
+        1 * ctx.callableMethods() >> null
         1 * ctx.textFormsOf(shortType) >> [first, second]
         0 * _
 
@@ -262,7 +260,7 @@ class WidenPrimitiveSpec extends Specification {
 
         then:
         1 * ctx.isType(source, 'java.lang.String') >> text
-        (text ? 2 : 0) * ctx.callableMethods() >> null
+        (text ? 1 : 0) * ctx.callableMethods() >> null
         (text ? 1 : 0) * ctx.textFormsOf(shortType) >> [form]
         0 * _
 
@@ -271,34 +269,6 @@ class WidenPrimitiveSpec extends Specification {
 
         where:
         text << [true, false]
-    }
-
-    def 'a method of the author for the pair replaces no parse with a narrower one'() {
-        TypeMirror string = Mock()
-        TypeMirror shortType = Mock()
-        TypeMirror byteType = Mock()
-        CallableMethods methods = Mock()
-        ExecutableElement element = Mock()
-        VariableElement parameter = Mock()
-        def method = new ResolvedMethod(element, shortType, [string], [])
-        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
-
-        when:
-        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
-
-        then:
-        1 * ctx.isType(string, 'java.lang.String') >> true
-        2 * ctx.callableMethods() >> methods
-        1 * methods.producing(byteType) >> Stream.empty()
-        1 * methods.producing(shortType) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
-        1 * ctx.isAssignable(shortType, shortType) >> true
-        1 * element.parameters >> [parameter]
-        1 * parameter.getAnnotation(Ambient) >> null
-        1 * ctx.isAssignable(string, string) >> true
-        0 * _
-
-        expect:
-        replaces
     }
 
     def 'a widening of a value that a method gives stays'() {

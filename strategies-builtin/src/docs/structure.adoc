@@ -45,6 +45,13 @@ method for the pair. So `Integer size(@Nullable String text)` gets the `null` of
 `@Nullable Integer`. A method with the result `@Nullable Integer` wins over it. This rule does not apply if source and
 target are the same type apart from `@Nullable`: such a value is used or copied.
 
+A method for a pair also excludes each conversion of this pair, a built-in one and one of an extension. This applies
+if the method takes the source and returns the target type or its box, also if percolate cannot call it because of the
+nullness. So `@Nullable Status find(Other other)` for a `Status` that is not `@Nullable` is an error, and percolate
+does not convert the enum itself. Also a method with a general parameter counts: `@Nullable Long find(Object key)`
+excludes the widening from an `int` to a `long`. A method that percolate generates does not count, and neither does a
+method that returns a narrower type, such as a `Short` for an `int`. Other methods can still be a step to the target.
+
 == The cases in one mapper
 
 [source,java]
