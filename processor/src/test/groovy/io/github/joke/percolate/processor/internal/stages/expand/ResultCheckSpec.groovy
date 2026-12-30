@@ -130,4 +130,21 @@ class ResultCheckSpec extends Specification {
         expect:
         text.startsWith("'m' cannot produce the place, because its result has the type B")
     }
+
+    def 'the advice for a declared target names a defaultValue only for a binding: element #isElement'() {
+        when:
+        def advice = check.nullableTarget(place, 'do this')
+
+        then:
+        1 * place.element >> isElement
+        0 * _
+
+        expect:
+        advice == expected
+
+        where:
+        isElement | expected
+        false     | 'Make the target @Nullable, declare a defaultValue in @Map, or do this'
+        true      | 'Make the target @Nullable, or do this'
+    }
 }

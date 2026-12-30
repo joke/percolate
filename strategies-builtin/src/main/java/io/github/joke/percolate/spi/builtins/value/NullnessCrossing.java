@@ -9,7 +9,6 @@ import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.Refusal;
@@ -21,7 +20,6 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
@@ -45,8 +43,8 @@ import static java.util.stream.Stream.concat;
 //   (design D4 of change select-by-cost-only), so no route can ignore the default. A type with a form for texts gets a
 //   literal; each other type gets the value that the text converts to (design D5 of change structure-by-type).
 //
-//   a refusal if a declared target that accepts no absence has a source that can be absent, and no default. Percolate
-//   never generates a check that throws, so the author must decide (design D9 of change make-nullness-explicit).
+// Without a default, percolate itself explains an absent source (design D4 of change
+// move-shared-decisions-into-engine).
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class NullnessCrossing implements RuleStrategy {
@@ -60,7 +58,7 @@ public final class NullnessCrossing implements RuleStrategy {
         final var defaultInput = goal.option(DEFAULT_VALUE_KEY);
         final var raw = defaultInput.flatMap(DirectiveInput::getValue);
         if (raw.isEmpty()) {
-            return contradiction(goal, ctx).stream();
+            return Stream.empty();
         }
         final var presence = ctx.containerOf(target).filter(ContainerView::isPresence);
         return presence.isPresent()
@@ -168,76 +166,6 @@ public final class NullnessCrossing implements RuleStrategy {
             return Stream.of(refusal);
         }
         return concat(textDefaults(value, raw, input, ctx), Stream.of(refusal.asFallback(true)));
-    }
-
-    // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness.
-    @VisibleForTesting
-    Optional<Answer> contradiction(final Goal goal, final ResolveCtx ctx) {
-        return goal.source()
-                .flatMap(source -> absence(goal, source, ctx).or(() -> differentParts(source, goal.target(), ctx)));
-    }
-
-    // Only a target that the author declared states the contradiction.
-    @VisibleForTesting
-    Answer declared(final Function<Place, String> text, final Function<Place, String> advice) {
-        return Refusal.at(place -> place.isDeclared() ? Optional.of(text.apply(place)) : Optional.empty())
-                .correcting(advice);
-    }
-
-    @VisibleForTesting
-    Optional<Answer> absence(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
-        if (acceptsAbsence(goal.target(), ctx) || !source.canBeAbsent(ctx)) {
-            return Optional.empty();
-        }
-        final var method = "'" + goal.target().text() + " convert(" + source.text() + " source)'";
-        return Optional.of(declared(
-                place -> message(place.description(), source.isNullable()),
-                place -> solution(place.isElement(), method)));
-    }
-
-    // An empty sequence does not stand for an absent value.
-    @VisibleForTesting
-    boolean acceptsAbsence(final TypeUse target, final ResolveCtx ctx) {
-        return target.isNullable()
-                || ctx.containerOf(target).filter(ContainerView::isPresence).isPresent();
-    }
-
-    // A raw type has no arguments, so there is nothing to compare.
-    @VisibleForTesting
-    boolean hasNoParts(final TypeUse source, final TypeUse demanded) {
-        return source.getArguments().isEmpty() || demanded.getArguments().isEmpty();
-    }
-
-    // The types are equal for Java, and only the nullness of a type argument is different. It is reported if no
-    // element mapping and no method solves the difference.
-    @VisibleForTesting
-    Optional<Answer> differentParts(final TypeUse source, final TypeUse demanded, final ResolveCtx ctx) {
-        if (hasNoParts(source, demanded)
-                || !ctx.isAssignable(source.getType(), demanded.getType())
-                || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
-            return Optional.empty();
-        }
-        return Optional.of(declared(
-                place -> "the source of " + place.description() + " has the type " + source.text()
-                        + ", but the target has the type " + demanded.text(),
-                place -> "Declare the same nullness, or add a method that converts it"));
-    }
-
-    @VisibleForTesting
-    String message(final String target, final boolean isNullable) {
-        return "the source of " + target + " can be " + (isNullable ? "null" : "empty") + ", but the target is not"
-                + " @Nullable";
-    }
-
-    @VisibleForTesting
-    String solution(final boolean isElement, final String method) {
-        return "Make the target @Nullable, " + defaultSolution(isElement) + "or add a method such as " + method;
-    }
-
-    // A default belongs to a binding, so an element has none.
-    @VisibleForTesting
-    String defaultSolution(final boolean isElement) {
-        return isElement ? "" : "declare a defaultValue in @Map, ";
     }
 
     // Both forms that can produce target: from a nullable value and from an Optional<T>.

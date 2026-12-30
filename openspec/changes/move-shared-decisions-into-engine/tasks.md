@@ -16,8 +16,8 @@
 
 ## 3. The null contradiction
 
-- [ ] 3.1 Move both explanations from `NullnessCrossing` into the engine, beside `ResultCheck` (design D4). Verify that `NullContradictionSpec` and `ElementContradictionSpec` pass without a change, and with a compile test without the built-in strategies.
-- [ ] 3.2 Give the engine one place for the advice text that `ResultCheck` and the contradiction share. Verify that each text of an error stays equal, with the existing specs.
+- [x] 3.1 Move both explanations from `NullnessCrossing` into the engine, beside `ResultCheck` (design D4). Verify that `NullContradictionSpec` and `ElementContradictionSpec` pass without a change, and with a compile test without the built-in strategies.
+- [x] 3.2 Give the engine one place for the advice text that `ResultCheck` and the contradiction share. Verify that each text of an error stays equal, with the existing specs.
 
 ## 4. The parameters of a method
 

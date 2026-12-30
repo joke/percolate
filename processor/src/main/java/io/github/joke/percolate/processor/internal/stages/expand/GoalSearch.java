@@ -15,6 +15,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Shape;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
@@ -47,6 +48,7 @@ class GoalSearch {
     private final SearchLimits limits;
     private final NamedGoals namedGoals;
     private final Accesses accesses;
+    private final NullContradiction contradiction;
 
     private final ConcurrentMap<GoalKey, GoalNode> table = new ConcurrentHashMap<>();
     private final Deque<GoalNode> open = new ArrayDeque<>();
@@ -126,15 +128,25 @@ class GoalSearch {
     // The rules that the extensions offer. Their refusals belong to the goal, whatever rule is used.
     @VisibleForTesting
     Stream<Structure.Offer> offers(final GoalNode node) {
-        final var offers = Stream.<Structure.Offer>builder();
+        final var offers = new ArrayList<Structure.Offer>();
         answers.of(node.getGoal(), ctx).forEach(given -> given.getAnswer()
                 .match(
                         rule -> offers.add(new Structure.Offer(given.getExtension(), rule)),
                         node.getRefusals()::add,
                         node.getDeclines()::add));
-        return offers.build()
+        explain(node, offers);
+        return offers.stream()
                 .filter(offer -> limits.permitsWeight(
                         offer.getStrategy(), offer.getRule().getWeight()));
+    }
+
+    // Percolate explains an absent source itself, if no strategy says why it refuses the goal.
+    @VisibleForTesting
+    void explain(final GoalNode node, final List<Structure.Offer> offers) {
+        if (node.getRefusals().isEmpty()) {
+            final var rules = offers.stream().map(Structure.Offer::getRule).collect(toUnmodifiableList());
+            contradiction.refusalOf(node.getGoal(), rules).ifPresent(node.getRefusals()::add);
+        }
     }
 
     // One segment of the source path, read from the source of the goal.

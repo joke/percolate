@@ -60,7 +60,8 @@ class SearchCasesSpec extends Specification {
         def reads = new SourceReads([first, second])
         new GoalSearch(
                 new Answers([], [first, second]), new Shapes([firstForm, secondForm]), reads, ctx, goals, structure, admission, limits,
-                new NamedGoals(goals), new Accesses(new Answers([], [first, second]), reads, ctx, goals, limits))
+                new NamedGoals(goals), new Accesses(new Answers([], [first, second]), reads, ctx, goals, limits),
+                new NullContradiction(ctx, resultCheck))
     }
 
     def 'a rule that uses the source gives way to a rule for the declared children'() {

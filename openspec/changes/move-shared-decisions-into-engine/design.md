@@ -101,6 +101,7 @@ The two explanations of `NullnessCrossing` move to a class beside `ResultCheck`:
 
 - The engine adds the explanation after it asked the strategies. It adds none if a strategy refused the goal, or if a rule of the kind `BUILD` uses an option of the goal. This is how the engine sees a `defaultValue` without knowing its name.
 - As today, only a target that the author declared gets it.
+- The class is `NullContradiction`. `ResultCheck.nullableTarget` is the one place for the advice that both give.
 - The text can now appear without the built-in strategies.
 
 *Alternative:* always add it. Rejected: a wrong `defaultValue` would get a second error that proposes a `defaultValue`.
