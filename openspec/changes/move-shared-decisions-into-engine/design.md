@@ -60,6 +60,7 @@ flowchart TD
 
 Decided during the implementation:
 
+- A method of a used type with the types of the generated method does not count for the complete return value of this method. The delta of `mapping-structure` states this exception.
 - "The offers for the goal" are the calls that the goal can use. A call that percolate refuses for this goal does not count: a method of a used type with the same types as the generated method. Else the requirement "A generated method does not delegate to its equal" of `conversion-goals` would fail for a pair with a conversion. Before this change, a text and a big number were not converted beside such a method. Now they are converted, as each other pair was before.
 
 *Alternative:* a conversion states if it accepts a method beside it. Rejected: the default would be wrong for the extensions that forget it, and no conversion has a reason to win over the author.
@@ -73,9 +74,9 @@ Decided during the implementation:
 Optional<TextForm> textForm(TypeMirror type);
 ```
 
-- With two forms, the call does not return. The engine throws an exception of its own, and the component that asks the strategies catches it. It adds a `Refusal` to the goal that names both forms and the solution. A strategy gives nothing for this goal then.
+- With two forms, the call does not return. The engine throws an exception of its own, and the component that asks the strategies catches it. Its message is the text of the refusal. So it still names the forms if a different extension asks, such as an accessor, or if code asks that is rendered after the search. The error then says that this extension failed. It adds a `Refusal` to the goal that names both forms and the solution. A strategy gives nothing for this goal then.
 - As each refusal, it is reported only if no other route exists. A method of the author still solves it.
-- The component is the only caller of the strategies: for the search, for named methods, and for the read of an absent object. So the exception never reaches the guard for extensions, which would report it as a defect of the extension.
+- The component is the only caller of the strategies: for the search, for named methods, and for the read of an absent object. So the exception of a strategy never reaches the guard for extensions, which would report it as a defect of the extension.
 - The position of the error for a `constant` or a `defaultValue` changes: it is the one of the mapping, and not of the text. The text of the author is not the problem, but the processor path.
 
 In the processor, `TextForms` holds the forms. It gives the one form, and it says if a type has two, which D3 needs. `Answers` is the component that catches the exception. It reads all answers of one extension at once, because an extension can ask while percolate reads them.
@@ -146,6 +147,8 @@ flowchart LR
 - The type of a `CallParameter` is a `TypeUse`, so `MethodCallBridge` no longer asks for the nullness of a parameter.
 - The names stay neutral: no type or method of the SPI and of the engine is named after `@Ambient`.
 
+`RecordingNullabilityResolver` moved to `internal.stages`, because the stages `discover` and `expand` both use it.
+
 In the processor, `CallParameters` describes the parameters, and `MapperContext` keeps what the readers declare, so each method is asked one time. The class of each described method is recorded for the originating elements, as each other question about nullness is.
 
 *Alternative:* call `readMethod` also for methods of used types, and drop all but the scope inputs. Rejected: a class can be a mapper and a used type, so its `@Map` declarations and their errors would be read a second time and dropped.
@@ -176,8 +179,13 @@ default @Nullable Long find(Object key) { ... }     // never used because of its
 
 Decided during the implementation:
 
-- The error names the annotation only if a removed conversion takes the source itself. A goal is also offered conversions of other values, for example the unboxing of an `Integer` for an `int`. They are no conversion of the pair that the author has, so the error of such a method stays as before.
+- The error names the annotation only if a removed conversion had a route from the source. A goal is also offered conversions of other values, for example the unboxing of an `Integer` for an `int` with a `Customer` source. Without such a route, the method excluded nothing.
+- The route can have more than one step, for example the unboxing and the widening of an `Integer` for a `long`, or a date through a hub. The search does not expand an excluded conversion. So `ExcludedRoutes` asks the extensions for the values that the conversion needs, and so on until it finds the source. A step is a conversion, or a call of a method that is not for the pair. It asks each type one time, and the depth limit of the search also ends it. It runs only if a method for the pair cannot be used.
 - The advice is added to the refusal of the method. Its offer records that it excluded a conversion.
+
+*Alternative:* the advice for each removed conversion. Rejected: it appears where the method excluded nothing, and two expected texts of the existing specs change.
+
+*Alternative:* the advice only if a removed conversion takes the source itself. Rejected: it is missing for a chain.
 
 *Alternative:* the method is hidden from `using` too. Rejected: a method that nothing can call needs no annotation, but a `private` one.
 

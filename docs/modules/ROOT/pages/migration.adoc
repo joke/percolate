@@ -169,8 +169,9 @@ public interface AccountMapper {
 ----
 
 It is a compile error now, and the error says that the result of `find` can be `null`. The same applies to an enum, a
-date, a boxed value and a conversion of an extension. See xref:structure.adoc#_methods_for_a_pair[Methods for a pair].
-Solve it in one of these ways:
+date, a boxed value and a conversion of an extension. One method does not count: a method of a used type with the same
+types as the generated method, for the complete return value of this method. See
+xref:structure.adoc#_methods_for_a_pair[Methods for a pair]. Solve the error in one of these ways:
 
 * if the method is a helper that is not meant for this pair, put
   xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`] on it. Percolate then calls it only with `using`;

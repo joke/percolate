@@ -30,7 +30,6 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // precision-losing IEEE legs (int → float, long → float, long → double) are included, matching javac's
 // implicit-assignment behaviour. The engine composes cross-domain chains (e.g. Integer → long as unbox-then-widen)
 // through deduped intermediate Values.
-//
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class WidenPrimitive implements Conversion {
