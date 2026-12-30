@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.graph.StepOrigin;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolvedMethod;
@@ -26,8 +27,9 @@ import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 
-// Turns what an extension threw into an error of the method that names the extension. The stack trace says which
-// extension it was, also if it threw in code that it gave to the engine or inherits from a superclass. The frame that
+// Turns what an extension threw into an error of the method that names the extension. An error of the code of a step
+// carries the extension that gave the step. For each other one, the stack trace says which extension it was, also if it
+// threw in code that it gave to the engine or inherits from a superclass. The frame that
 // is nearest to the exception decides, so a container is named before the strategy that calls it. What has no frame of
 // an extension is not from an extension and goes on unchanged.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -76,7 +78,7 @@ public class ExtensionGuard {
     // recursion without an end is a defect of the code that recurses, so it is reported.
     @VisibleForTesting
     String failure(final Throwable thrown) {
-        return failure(blamed(thrown).orElseThrow(() -> rethrow(thrown)), thrown);
+        return failure(origin(thrown).or(() -> blamed(thrown)).orElseThrow(() -> rethrow(thrown)), thrown);
     }
 
     // The same for an extension that is known.
@@ -96,6 +98,14 @@ public class ExtensionGuard {
     @VisibleForTesting
     RuntimeException rethrow(final Throwable thrown) {
         throw thrown;
+    }
+
+    // The extension that the error names as its origin.
+    @VisibleForTesting
+    Optional<String> origin(final Throwable failure) {
+        return Optional.ofNullable(failure.getCause())
+                .filter(StepOrigin.class::isInstance)
+                .map(cause -> ((StepOrigin) cause).getExtension().getName());
     }
 
     // The class of the extension that is nearest to the place of the exception.

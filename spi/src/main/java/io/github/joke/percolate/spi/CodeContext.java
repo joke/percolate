@@ -32,7 +32,8 @@ public interface CodeContext {
 
     /**
      * The body of the premise with the name {@code premise}, whose variable is read with {@code variable}, such as the
-     * key of an entry. percolate gives it no name of its own.
+     * key of an entry. percolate gives it no name of its own. The first question for a body states how its variable is
+     * read. A later one with a different expression, or one for a body without a variable, is an error.
      */
     Body body(String premise, CodeBlock variable);
 

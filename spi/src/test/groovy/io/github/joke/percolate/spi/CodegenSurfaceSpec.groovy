@@ -29,6 +29,21 @@ class CodegenSurfaceSpec extends Specification {
         0 * _
     }
 
+    def 'the removed type #type is not part of the SPI'() {
+        when:
+        Class.forName("io.github.joke.percolate.spi.$type")
+
+        then:
+        thrown(ClassNotFoundException)
+        0 * _
+
+        where:
+        type << [
+                'OperationCodegen', 'BodyCodegen', 'ScopeCodegen', 'EntryCodegen', 'BranchCodegen', 'IncomingValues',
+                'BodyRenderContext', 'BranchRenderContext', 'EntryRenderContext', 'Branch', 'ScopeBody', 'SingleValue',
+        ]
+    }
+
     def 'Codegen.render takes only a CodeContext'() {
         when:
         def renders = Codegen.declaredMethods.findAll { it.name == 'render' }

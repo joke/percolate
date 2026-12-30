@@ -16,6 +16,7 @@ import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Body
+import io.github.joke.percolate.lib.javapoet.ClassName
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -172,7 +173,7 @@ class CollectListSpec extends Specification {
         then:
         1 * sequence.close(STREAM, marked, ctx) >> Optional.of(close)
         1 * ctx.isList(list) >> true
-        1 * spy.collected(close, false) >> { callRealMethod() }
+        1 * spy.collected(close, marked, false) >> { callRealMethod() }
         1 * spy._
         0 * _
 
@@ -185,7 +186,7 @@ class CollectListSpec extends Specification {
         Body body = Mock()
 
         when:
-        def code = strategy.collected(Mock(Codegen), true).render(context)
+        def code = strategy.collected(Mock(Codegen), targetList, true).render(context)
 
         then:
         1 * context.value() >> CodeBlock.of('f')
@@ -210,7 +211,7 @@ class CollectListSpec extends Specification {
         Codegen close = Mock()
 
         when:
-        def code = strategy.collected(close, false).render(context)
+        def code = strategy.collected(close, targetList, false).render(context)
 
         then:
         1 * context.value() >> CodeBlock.of('f')
@@ -219,6 +220,7 @@ class CollectListSpec extends Specification {
         1 * context.newName('collected') >> 'collected_'
         1 * context.with { it.toString() == 'collected_.stream()' } >> collected
         1 * close.render(collected) >> CodeBlock.of('made')
+        1 * close.form() >> Codegen.Form.EXPRESSION
         0 * _
 
         expect:
@@ -237,7 +239,7 @@ class CollectListSpec extends Specification {
         then:
         1 * sequence.close(STREAM, type, ctx) >> Optional.of(close)
         1 * ctx.isList(list) >> isList
-        1 * spy.collected(close, expected) >> collected
+        1 * spy.collected(close, type, expected) >> collected
         1 * spy._
         0 * _
 
@@ -251,4 +253,25 @@ class CollectListSpec extends Specification {
         'another sequence'   | false  | false  | false
     }
 
+
+    def 'a close whose type is found from the place gets a cast inside of the lambda: #form'() {
+        Codegen close = Mock()
+        TypeMirror wanted = Mock()
+
+        when:
+        def rendered = strategy.typed(close, TypeUse.nonNull(wanted), CodeBlock.of('made'))
+
+        then:
+        1 * close.form() >> form
+        (casts ? 1 : 0) * wanted.accept({ it != null }, null) >> ClassName.get('p', 'Wanted')
+        0 * _
+
+        expect:
+        rendered.toString() == expected
+
+        where:
+        form                    | casts | expected
+        Codegen.Form.INFERRED   | true  | '(p.Wanted) made'
+        Codegen.Form.EXPRESSION | false | 'made'
+    }
 }

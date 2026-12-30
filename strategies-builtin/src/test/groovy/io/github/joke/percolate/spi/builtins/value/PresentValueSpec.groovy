@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.value
 
+import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Body
 import io.github.joke.percolate.spi.CodeContext
@@ -450,6 +451,26 @@ class PresentValueSpec extends Specification {
         false   | Nullability.NON_NULL
     }
 
+    def 'an adopted value that is passed on gets a cast to the type of the target if its type is found from the place'() {
+        def from = new OptionalContainer()
+        Presence type = Mock()
+        def to = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))
+        def view = new ContainerView(type, to)
+
+        when:
+        def rule = strategy.adopting(optionalOfValue, from, TypeUse.nonNull(value), view, ctx)
+        def code = render(rule, 'o', 'v', true)
+
+        then:
+        1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        2 * type.adopt(from) >> Codegen.inferred { CodeBlock.of('made') }
+        1 * optional.accept({ it != null }, null) >> ClassName.get('p', 'Box')
+        0 * _
+
+        expect:
+        code == '(p.Box) made'
+    }
+
     def 'a flattened value of another presence type is adopted before the mapping'() {
         def from = new OptionalContainer()
         Presence to = Mock()
@@ -476,7 +497,7 @@ class PresentValueSpec extends Specification {
         Codegen otherwise = Mock()
 
         when:
-        def code = strategy.passOn(context, isFlat, passed, otherwise)
+        def code = strategy.passOn(context, isFlat, passed, otherwise, TypeUse.nonNull(wanted))
 
         then:
         1 * context.value() >> CodeBlock.of('o')
@@ -484,6 +505,8 @@ class PresentValueSpec extends Specification {
         (isFlat ? 0 : 1) * body.identity >> identity
         (passes ? 1 : 0) * passed.render(context) >> CodeBlock.of('passed')
         (passes ? 0 : 1) * otherwise.render(context) >> CodeBlock.of('mapped')
+        (passes ? 1 : 0) * passed.form() >> Codegen.Form.EXPRESSION
+        (passes ? 0 : 1) * otherwise.form() >> Codegen.Form.EXPRESSION
         0 * _
 
         expect:
@@ -494,6 +517,26 @@ class PresentValueSpec extends Specification {
         'the value as it is'   | false  | true     | true
         'a converted value'    | false  | false    | false
         'a flat mapping stays' | true   | true     | false
+    }
+
+    def 'a code whose type is found from the place gets a cast: #form'() {
+        Codegen code = Mock()
+
+        when:
+        def rendered = strategy.typed(code, TypeUse.nonNull(wanted), CodeBlock.of('made'))
+
+        then:
+        1 * code.form() >> form
+        (casts ? 1 : 0) * wanted.accept({ it != null }, null) >> ClassName.get('p', 'Wanted')
+        0 * _
+
+        expect:
+        rendered.toString() == expected
+
+        where:
+        form                    | casts | expected
+        Codegen.Form.INFERRED   | true  | '(p.Wanted) made'
+        Codegen.Form.EXPRESSION | false | 'made'
     }
 
 }

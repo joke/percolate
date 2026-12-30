@@ -26,6 +26,10 @@ final class StepBody implements Body {
     // Empty if the code reads the variable itself, or if the body has none.
     private final Optional<String> name;
 
+    // How the code reads the variable, if it states it.
+    @Getter(PACKAGE)
+    private final Optional<CodeBlock> read;
+
     @Getter(value = PACKAGE, lazy = true)
     private final CodeBlock content = locals.isolated(() -> method.lambdaBody(mapped, step, result));
 
@@ -47,7 +51,7 @@ final class StepBody implements Body {
 
     @Override
     public String variable() {
-        return name.orElseThrow(() -> new IllegalStateException("the step '"
+        return name.orElseThrow(() -> step.defect("the step '"
                 + step.getRule().getLabel() + "' has no variable with a name of its own for the body '"
                 + premise.getName() + "'"));
     }

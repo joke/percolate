@@ -137,6 +137,20 @@ class ExpressionTypesSpec extends Specification {
         'an expression' | JOIN    | 0     | false    | 0      | false | false
     }
 
+    def 'the code alone decides: a list whose code is an expression gets no question about its type'() {
+        TypeUse list = type('java.util.List')
+        def value = new Expr(list, 'r', Optional.of(new Expr.Step(unary(), [leaf('x')], [])))
+
+        when:
+        def inferred = types.isInferred(value, list.type)
+
+        then:
+        0 * _
+
+        expect:
+        !inferred
+    }
+
     def 'a value without a step has a type of its own'() {
         when:
         def inferred = types.isInferred(leaf('x'), A.type)

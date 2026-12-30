@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.Sequence;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
@@ -22,6 +23,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.reactor.FluxContainer.FLUX;
 import static io.github.joke.percolate.reactor.FluxContainer.STREAM;
 import static io.github.joke.percolate.reactor.MonoContainer.MONO;
+import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Premise.source;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
@@ -65,7 +67,7 @@ public final class CollectList implements RuleStrategy {
                 EACH,
                 "collectList",
                 STEP,
-                collected(close.orElseThrow(), isList),
+                collected(close.orElseThrow(), type, isList),
                 source(flux.getType()),
                 each(flux.element(), sequence.element())));
     }
@@ -73,12 +75,12 @@ public final class CollectList implements RuleStrategy {
     // The elements of the source, mapped if the mapping changes them, collected into a list, which close turns into the
     // target unless it is one. The source is asked before the body, so the names of the source are taken first.
     @VisibleForTesting
-    Codegen collected(final Codegen close, final boolean isList) {
-        return code -> collect(code, close, isList);
+    Codegen collected(final Codegen close, final TypeUse type, final boolean isList) {
+        return code -> collect(code, close, type, isList);
     }
 
     @VisibleForTesting
-    CodeBlock collect(final CodeContext code, final Codegen close, final boolean isList) {
+    CodeBlock collect(final CodeContext code, final Codegen close, final TypeUse type, final boolean isList) {
         final var operand = code.value();
         final var body = code.body();
         final var elements = body.isIdentity() ? operand : CodeBlock.of("$L$Z.map($L)", operand, body.lambda());
@@ -88,7 +90,13 @@ public final class CollectList implements RuleStrategy {
         }
         final var name = code.newName("collected");
         final var closed = close.render(code.with(CodeBlock.of("$N.stream()", name)));
-        return CodeBlock.of("$L$Z.map($N -> $L)", list, name, closed);
+        return CodeBlock.of("$L$Z.map($N -> $L)", list, name, typed(close, type, closed));
+    }
+
+    // The lambda gives the expression no type, so a code that needs one gets a cast.
+    @VisibleForTesting
+    CodeBlock typed(final Codegen code, final TypeUse type, final CodeBlock expression) {
+        return code.form() == INFERRED ? CodeBlock.of("($T) $L", type.getType(), expression) : expression;
     }
 
     @VisibleForTesting

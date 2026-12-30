@@ -139,6 +139,59 @@ class StepCodeSpec extends Specification {
         0 * _
     }
 
+    def 'a later question reads the variable of a body as the first one does'() {
+        def code = code([each('key')], [new Expr.Body(Optional.of(variable), converted)])
+        def read = CodeBlock.of('entry.getKey()')
+
+        when:
+        def bodies = [code.body('key', read), code.body('key', CodeBlock.of('entry.getKey()')), code.body('key')]
+
+        then:
+        1 * locals.bind(variable, read)
+        0 * _
+
+        expect:
+        bodies*.is(bodies[0]) == [true, true, true]
+    }
+
+    def 'a variable that is read in two ways is an error: #name'() {
+        def code = code([each('key')], [new Expr.Body(Optional.of(variable), converted)])
+
+        when:
+        first(code)
+        code.body('key', CodeBlock.of(second))
+
+        then:
+        binds * locals.bind(variable, _ as CodeBlock)
+        declares * locals.declareElement(variable) >> 'sub'
+        def error = thrown(IllegalStateException)
+        0 * _
+
+        expect:
+        error.message == "the step 'c' reads the variable of the body 'key' in two ways. " +
+                'A code states how it is read with its first question for the body'
+
+        where:
+        name                  | first                                           | second       | binds | declares
+        'a different one'     | { it.body('key', CodeBlock.of('a')) }           | 'b'          | 1     | 0
+        'after its own name'  | { it.body('key') }                              | 'b'          | 0     | 1
+        'behind a wrap mark'  | { it.body('key', CodeBlock.of('a$Z.b()')) }     | 'a$Z.c()'    | 1     | 0
+    }
+
+    def 'a code cannot state how a variable is read that the body does not have'() {
+        def code = code([each('otherwise')], [new Expr.Body(Optional.empty(), converted)])
+
+        when:
+        code.body('otherwise', CodeBlock.of('x'))
+
+        then:
+        def error = thrown(IllegalStateException)
+        0 * _
+
+        expect:
+        error.message == "the step 'c' has no variable for the body 'otherwise', so a code cannot state how it is read"
+    }
+
     def 'a body without a variable has no name'() {
         def code = code([each('otherwise')], [new Expr.Body(Optional.empty(), converted)])
 

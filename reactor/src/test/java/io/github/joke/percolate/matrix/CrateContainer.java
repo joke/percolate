@@ -32,6 +32,6 @@ public final class CrateContainer implements Presence {
 
     @Override
     public Codegen ofNullable() {
-        return code -> CodeBlock.of("$T.ofNullable($L)", TYPE, code.value());
+        return inferred(code -> CodeBlock.of("new $T<>($L)", TYPE, code.value()));
     }
 }

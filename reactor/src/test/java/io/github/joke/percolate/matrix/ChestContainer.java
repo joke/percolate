@@ -1,0 +1,48 @@
+package io.github.joke.percolate.matrix;
+
+import io.github.joke.percolate.lib.javapoet.ClassName;
+import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.Codegen;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Sequence;
+import io.github.joke.percolate.spi.TypeUse;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import static io.github.joke.percolate.spi.Codegen.inferred;
+
+/**
+ * Test-only sequence of a third party: {@code m.Chest}, which is created with a diamond from a stream. It is inert for
+ * each other type.
+ */
+public final class ChestContainer implements Sequence {
+
+    private static final String STREAM = "java.util.stream.Stream";
+    private static final ClassName TYPE = ClassName.get("m", "ChestImpl");
+
+    @Override
+    public String typeName() {
+        return "m.Chest";
+    }
+
+    @Override
+    public String intermediate() {
+        return STREAM;
+    }
+
+    @Override
+    public Codegen open() {
+        return code -> CodeBlock.of("$L.stream()", code.value());
+    }
+
+    @Override
+    public Optional<Codegen> close(final String intermediate, final TypeUse target, final ResolveCtx ctx) {
+        return Optional.of(inferred(code -> CodeBlock.of("new $T<>($L)", TYPE, code.value())))
+                .filter(code -> STREAM.equals(intermediate));
+    }
+
+    @Override
+    public Codegen wrap(final TypeUse target, final ResolveCtx ctx) {
+        return inferred(code -> CodeBlock.of("new $T<>($T.of($L))", TYPE, Stream.class, code.value()));
+    }
+}

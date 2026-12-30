@@ -855,8 +855,26 @@ Codegen wrap(TypeUse target, ResolveCtx ctx)
 Optional<Codegen> close(String intermediate, TypeUse target, ResolveCtx ctx)
 ----
 
-The same applies to `open`, `read` and `copy` of a `Sequence`, and to `wrap`, `ofNullable`, `valueOrNull`, `asOptional`,
-`withDefault`, `adopt`, `map` and `flatMap` of a `Presence`. If an operation creates its object with a diamond, put it
+The same applies to `open`, `read` and `copy` of a `Sequence`, and to `wrap`, `ofNullable`, `valueOrNull` and
+`asOptional` of a `Presence`. The other operations of a `Presence` take and give code too, and `map` and `flatMap` read
+their lambda from the body:
+
+[source,java]
+----
+// before
+Optional<CodeBlock> withDefault(CodeBlock container, CodeBlock value)
+CodeBlock adopt(Presence other, CodeBlock value)
+CodeBlock map(CodeBlock container, String variable, CodeBlock body)
+CodeBlock flatMap(CodeBlock container, String variable, CodeBlock body)
+
+// now
+Optional<Codegen> withDefault(Codegen value)
+Codegen adopt(Presence other)
+Codegen map()
+Codegen flatMap()
+----
+
+If an operation creates its object with a diamond, put it
 into `Codegen.inferred`.
 
 A text form gives its code in the same way:

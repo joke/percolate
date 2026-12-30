@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages
 
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.internal.graph.StepOrigin
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.ResolvedMethod
 import spock.lang.Specification
@@ -69,6 +70,13 @@ class ExtensionGuardSpec extends Specification {
 
         where:
         nested << ['', '$1']
+    }
+
+    def 'an error that carries its origin names it, and no other error does'() {
+        expect:
+        guard.origin(new IllegalStateException('broken', new StepOrigin(Base))) == Optional.of(Base.name)
+        guard.origin(new IllegalStateException('broken', new IllegalStateException())) == Optional.empty()
+        guard.origin(new IllegalStateException('broken')) == Optional.empty()
     }
 
     def 'a failure without a frame of an extension goes on'() {
