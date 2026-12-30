@@ -6,12 +6,10 @@ import io.github.joke.percolate.spi.UnmappedLevel
 import io.github.joke.percolate.spi.UnmappedSide
 import io.github.joke.percolate.spi.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.Visibility
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.VariableElement
 
 /**
  * {@link DirectiveSinkImpl} unit-tested directly: each reader call is collected as plain data, keyed by the dotted
@@ -63,22 +61,6 @@ class DirectiveSinkImplSpec extends Specification {
 
         expect:
         sink.inputsByTarget == ['a.b': [first, second]]
-    }
-
-    def 'scopeInput records the parameter, name and visibility of the override'() {
-        VariableElement parameter = Mock()
-
-        when:
-        sink.scopeInput(parameter, 'locale', Visibility.INHERITED)
-
-        then:
-        0 * _
-
-        expect:
-        sink.scopeInputOverrides.size() == 1
-        sink.scopeInputOverrides[0].parameter.is(parameter)
-        sink.scopeInputOverrides[0].name == 'locale'
-        sink.scopeInputOverrides[0].visibility == Visibility.INHERITED
     }
 
     def 'reject records a permanent diagnostic at the subject'() {
@@ -142,13 +124,6 @@ class DirectiveSinkImplSpec extends Specification {
         expect:
         sink.levels == [(UnmappedSide.SOURCE): UnmappedLevel.WARN]
         sink.ignoredSources == [new IgnoredPath(['person', 'age'], Subjects.none())]
-    }
-
-    def 'a name for a parameter declares no mapping'() {
-        sink.scopeInput(Mock(VariableElement), 'locale', Visibility.INHERITED)
-
-        expect:
-        !sink.declaresMapping()
     }
 
     def 'reverse records the name and the place, and is a mapping declaration'() {

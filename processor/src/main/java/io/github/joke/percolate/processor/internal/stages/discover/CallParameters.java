@@ -1,0 +1,62 @@
+package io.github.joke.percolate.processor.internal.stages.discover;
+
+import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.internal.stages.expand.RecordingNullabilityResolver;
+import io.github.joke.percolate.processor.model.ScopeInputOverride;
+import io.github.joke.percolate.processor.nullability.NullabilityResolver;
+import io.github.joke.percolate.spi.CallParameter;
+import io.github.joke.percolate.spi.ResolvedMethod;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Optional;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.TypeMirror;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static io.github.joke.percolate.spi.Visibility.INHERITED;
+import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.IntStream.range;
+
+// Describes the parameters of a method that percolate can call (design D5 of change
+// move-shared-decisions-into-engine), so that no strategy reads an annotation of a parameter.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+class CallParameters {
+
+    private final GuardedReaders readers;
+    private final NullabilityResolver nullness;
+
+    @VisibleForTesting
+    List<CallParameter> of(final MapperContext ctx, final ResolvedMethod method) {
+        final var declared = readers.callable(ctx, method).getScopeInputs();
+        final var recording = new RecordingNullabilityResolver(nullness, ctx);
+        final var parameters = method.getMethod().getParameters();
+        return range(0, parameters.size())
+                .mapToObj(index -> parameter(
+                        recording,
+                        parameters.get(index),
+                        method.getParameterTypes().get(index),
+                        declared))
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    CallParameter parameter(
+            final NullabilityResolver resolver,
+            final VariableElement parameter,
+            final TypeMirror type,
+            final List<ScopeInputOverride> declared) {
+        return new CallParameter(
+                parameter.getSimpleName().toString(), resolver.resolve(type, parameter), key(parameter, declared));
+    }
+
+    // Only an inherited value is one that the parameter takes; each other parameter is mapped.
+    @VisibleForTesting
+    Optional<String> key(final VariableElement parameter, final List<ScopeInputOverride> declared) {
+        return declared.stream()
+                .filter(input -> input.getParameter().equals(parameter))
+                .findFirst()
+                .filter(input -> input.getVisibility() == INHERITED)
+                .map(ScopeInputOverride::getName);
+    }
+}

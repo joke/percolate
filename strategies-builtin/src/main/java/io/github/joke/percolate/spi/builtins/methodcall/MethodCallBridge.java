@@ -1,9 +1,9 @@
 package io.github.joke.percolate.spi.builtins.methodcall;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.Ambient;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Answer;
+import io.github.joke.percolate.spi.CallParameter;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.CodeContext;
 import io.github.joke.percolate.spi.Codegen;
@@ -20,8 +20,6 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -29,20 +27,17 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static java.util.stream.Collectors.toUnmodifiableList;
-import static java.util.stream.IntStream.range;
 
 // Gives a target type by calling a method that returns it: one rule for each method, with one premise for each
-// parameter, in the order of the declaration. The one parameter without @Ambient gets the source; a parameter with
-// @Ambient names the ambient value that it needs. A named method without a source gets each parameter without
-// @Ambient from the parameter of the mapper method with the same name. The strategy reads @Ambient itself, because it
-// belongs to the
-// built-in
-// annotations. The engine refuses a call whose result does not fit, and a call that would never end.
+// parameter, in the order of the declaration. The one parameter without a key gets the source; a parameter with a key
+// takes the inherited value with this name. A named method without a source gets each parameter without a key from the
+// parameter of the mapper method with the same name. The engine refuses a call whose result does not fit, and a call
+// that would never end.
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class MethodCallBridge implements RuleStrategy {
 
-    private static final int NON_AMBIENT_PARAM_COUNT = 1;
+    private static final int MAPPED_PARAM_COUNT = 1;
 
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
@@ -88,14 +83,12 @@ public final class MethodCallBridge implements RuleStrategy {
 
     @VisibleForTesting
     boolean takesArguments(final MethodCandidate candidate, final boolean byName) {
-        return byName
-                ? nonAmbientParameterCount(candidate.getMethod().getMethod()) > 0
-                : hasOneMappedParameter(candidate);
+        return byName ? mappedParameterCount(candidate) > 0 : hasOneMappedParameter(candidate);
     }
 
     @VisibleForTesting
     boolean hasOneMappedParameter(final MethodCandidate candidate) {
-        return nonAmbientParameterCount(candidate.getMethod().getMethod()) == NON_AMBIENT_PARAM_COUNT;
+        return mappedParameterCount(candidate) == MAPPED_PARAM_COUNT;
     }
 
     @VisibleForTesting
@@ -103,7 +96,7 @@ public final class MethodCallBridge implements RuleStrategy {
         final var method = candidate.getMethod().getMethod();
         final var needed = byName
                 ? "at least one mapped parameter, and '" + method + "' has none without @Ambient"
-                : "exactly one mapped parameter, and '" + method + "' has " + nonAmbientParameterCount(method)
+                : "exactly one mapped parameter, and '" + method + "' has " + mappedParameterCount(candidate)
                         + " parameters without @Ambient";
         final var text = "using = \"" + name + "\": the method must have " + needed;
         return Refusal.at(place -> Optional.of(text));
@@ -116,30 +109,19 @@ public final class MethodCallBridge implements RuleStrategy {
         return hasOneMappedParameter(candidate) && ctx.isAssignable(method.getReturnType(), targetType);
     }
 
+    // The parameters that take no inherited value.
     @VisibleForTesting
-    long nonAmbientParameterCount(final ExecutableElement method) {
-        return method.getParameters().stream()
-                .filter(param -> ambientKey(param).isEmpty())
+    long mappedParameterCount(final MethodCandidate candidate) {
+        return candidate.getParameters().stream()
+                .filter(parameter -> parameter.getKey().isEmpty())
                 .count();
-    }
-
-    // The binding key @Ambient publishes for param: its own name, or the annotation's override.
-    @VisibleForTesting
-    Optional<String> ambientKey(final VariableElement param) {
-        final var ambient = param.getAnnotation(Ambient.class);
-        if (ambient == null) {
-            return Optional.empty();
-        }
-        return Optional.of(ambient.value().isEmpty() ? param.getSimpleName().toString() : ambient.value());
     }
 
     @VisibleForTesting
     Rule ruleFor(final MethodCandidate candidate, final boolean byName, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
-        final var params = method.getMethod().getParameters();
-        final var premises = range(0, params.size())
-                .mapToObj(index ->
-                        premiseFor(params.get(index), method.getParameterTypes().get(index), byName, ctx))
+        final var premises = candidate.getParameters().stream()
+                .map(parameter -> premiseFor(parameter, byName))
                 .collect(toUnmodifiableList());
         return Rule.of(CALL, labelOf(candidate), STEP, renderCodegen(candidate, premises), premises)
                 .calling(candidate)
@@ -152,12 +134,13 @@ public final class MethodCallBridge implements RuleStrategy {
     }
 
     @VisibleForTesting
-    Premise premiseFor(final VariableElement param, final TypeMirror type, final boolean byName, final ResolveCtx ctx) {
-        final var name = param.getSimpleName().toString();
-        final var use = ctx.typeUse(type, param);
-        return ambientKey(param)
-                .map(key -> Premise.named(name, use, key))
-                .orElseGet(() -> byName ? Premise.input(name, use) : Premise.from(name, use));
+    Premise premiseFor(final CallParameter parameter, final boolean byName) {
+        final var name = parameter.getName();
+        final var type = parameter.getType();
+        return parameter
+                .getKey()
+                .map(key -> Premise.named(name, type, key))
+                .orElseGet(() -> byName ? Premise.input(name, type) : Premise.from(name, type));
     }
 
     @VisibleForTesting

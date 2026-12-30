@@ -38,7 +38,7 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         then:
         1 * completeTypes.hasAllSupertypes(mapperType) >> true
         1 * indexer.index(mapperType, []) >> [descriptor]
-        1 * filter.filter([descriptor]) >> callableMethods
+        1 * filter.filter(ctx, [descriptor]) >> callableMethods
         1 * filter.unusable([descriptor]) >> []
         1 * filter.names([descriptor]) >> []
         0 * _
@@ -63,7 +63,7 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         1 * completeTypes.hasAllSupertypes(usedType) >> false
         1 * completeTypes.incomplete(usedType) >> diagnostic
         1 * indexer.index(mapperType, [used]) >> []
-        1 * filter.filter([]) >> Mock(CallableMethods)
+        1 * filter.filter(ctx, []) >> Mock(CallableMethods)
         1 * filter.unusable([]) >> []
         1 * filter.names([]) >> []
         0 * _

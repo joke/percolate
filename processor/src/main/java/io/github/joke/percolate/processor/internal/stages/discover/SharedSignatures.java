@@ -131,7 +131,8 @@ final class SharedSignatures {
                         sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
                         branchTexts(sink.getBranches()),
                         sink.getReverses().stream().map(this::reverseText),
-                        sink.getScopeInputOverrides().stream().map(override -> parameterText(override, parameters)))
+                        readers.callable(ctx, method).getScopeInputs().stream()
+                                .map(override -> parameterText(override, parameters)))
                 .flatMap(identity())
                 .sorted()
                 .collect(toUnmodifiableList());

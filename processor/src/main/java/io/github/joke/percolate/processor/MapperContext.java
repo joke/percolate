@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor;
 
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
+import io.github.joke.percolate.processor.model.CallableDeclarations;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.MethodTree;
@@ -17,8 +18,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.function.Function;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import lombok.Getter;
@@ -47,6 +50,10 @@ public final class MapperContext {
     private final Set<ExecutableElement> brokenMethods = new LinkedHashSet<>();
 
     private boolean mapperError;
+
+    @Getter(NONE)
+    private final ConcurrentMap<ExecutableElement, CallableDeclarations> callableDeclarations =
+            new ConcurrentHashMap<>();
 
     // The plan of each abstract method, or none before the search.
     private List<MethodPlan> plans = List.of();
@@ -80,6 +87,12 @@ public final class MapperContext {
     // The classes whose nullness was read for this mapper, by qualified name, in the order of the first read.
     @Getter(NONE)
     private final Set<String> readClasses = new LinkedHashSet<>();
+
+    // What the readers declare about the method, which they are asked one time.
+    public CallableDeclarations callableDeclarations(
+            final ExecutableElement method, final Function<ExecutableElement, CallableDeclarations> read) {
+        return callableDeclarations.computeIfAbsent(method, read);
+    }
 
     public void keepDebugFiles(final Map<String, String> files) {
         debugFiles.putAll(files);

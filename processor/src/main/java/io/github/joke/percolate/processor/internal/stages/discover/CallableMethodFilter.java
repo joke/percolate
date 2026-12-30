@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.ThisReceiver;
@@ -11,6 +12,7 @@ import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableMap;
@@ -32,12 +34,17 @@ final class CallableMethodFilter {
 
     private final Types types;
     private final SharedSignatures signatures;
+    private final CallParameters parameters;
 
     @VisibleForTesting
-    CallableMethods filter(final List<CandidateDescriptor> descriptors) {
-        final var callable =
-                descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList());
-        return new IndexCallableMethods(withoutRepetition(callable), types);
+    CallableMethods filter(final MapperContext ctx, final List<CandidateDescriptor> descriptors) {
+        final var callable = withoutRepetition(
+                descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList()));
+        final var read = callable.stream()
+                .map(CandidateDescriptor::getMethod)
+                .distinct()
+                .collect(toUnmodifiableMap(method -> method, method -> parameters.of(ctx, method)));
+        return new IndexCallableMethods(callable, method -> requireNonNull(read.get(method)), types);
     }
 
     // The names of the methods that can be called, for a proposal for an unknown name.

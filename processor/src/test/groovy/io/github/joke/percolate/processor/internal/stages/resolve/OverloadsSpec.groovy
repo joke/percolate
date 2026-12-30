@@ -116,7 +116,7 @@ class OverloadsSpec extends Specification {
     def 'a method converts if it gives the candidate and takes the source'() {
         CallableMethods methods = Mock()
         def method = new MethodCandidate(
-                new ResolvedMethod(Mock(ExecutableElement), second, [first], []), ThisReceiver.INSTANCE)
+                new ResolvedMethod(Mock(ExecutableElement), second, [first], []), ThisReceiver.INSTANCE, [])
 
         when:
         def found = overloads.converts(source, second, ctx)

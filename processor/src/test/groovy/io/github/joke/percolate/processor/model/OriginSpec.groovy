@@ -13,7 +13,7 @@ class OriginSpec extends Specification {
 
     def 'the position of a method is that of its used type, or 0 for the mapper itself'() {
         expect:
-        Origin.of(new MethodCandidate(null, ThisReceiver.INSTANCE)).position() == 0
-        Origin.of(new MethodCandidate(null, new FieldReceiver('texts', 2))).position() == 2
+        Origin.of(new MethodCandidate(null, ThisReceiver.INSTANCE, [])).position() == 0
+        Origin.of(new MethodCandidate(null, new FieldReceiver('texts', 2), [])).position() == 2
     }
 }

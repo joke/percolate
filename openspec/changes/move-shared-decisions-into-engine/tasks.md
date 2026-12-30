@@ -21,10 +21,10 @@
 
 ## 4. The parameters of a method
 
-- [ ] 4.1 Add `CallableSink` and `DirectiveReader.readCallable`, and move `scopeInput` there (design D5). Port `AmbientDirectiveReader`. Ask the readers for the methods of the mapper through it. Verify with the specs of the readers, and that two inherited declarations with a different ambient parameter are still an error.
-- [ ] 4.2 Ask the readers for each method that percolate can call, and add `MethodCandidate.getParameters` with `CallParameter`. Verify with unit specs for a method of the mapper and of a used type.
-- [ ] 4.3 Port `MethodCallBridge` to the parameters. Verify with its spec, and that it imports no annotation.
-- [ ] 4.4 Add a compile test with an annotation of a third party for ambient values: on the mapper method, on a called method of the mapper, and on a method of a used type. Verify that the value arrives in each case.
+- [x] 4.1 Add `CallableSink` and `DirectiveReader.readCallable`, and move `scopeInput` there (design D5). Port `AmbientDirectiveReader`. Ask the readers for the methods of the mapper through it. Verify with the specs of the readers, and that two inherited declarations with a different ambient parameter are still an error.
+- [x] 4.2 Ask the readers for each method that percolate can call, and add `MethodCandidate.getParameters` with `CallParameter`. Verify with unit specs for a method of the mapper and of a used type.
+- [x] 4.3 Port `MethodCallBridge` to the parameters. Verify with its spec, and that it imports no annotation.
+- [x] 4.4 Add a compile test with an annotation of a third party for ambient values: on the mapper method, on a called method of the mapper, and on a method of a used type. Verify that the value arrives in each case.
 
 ## 5. `@OnlyByName`
 

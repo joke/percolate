@@ -1,8 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.spi.CallParameter;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.MethodCandidate;
+import io.github.joke.percolate.spi.ResolvedMethod;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
@@ -20,6 +23,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 final class IndexCallableMethods implements CallableMethods {
 
     private final List<CandidateDescriptor> candidates;
+    private final Function<ResolvedMethod, List<CallParameter>> parameters;
     private final Types types;
 
     @Override
@@ -36,7 +40,8 @@ final class IndexCallableMethods implements CallableMethods {
     Stream<MethodCandidate> matching(final Predicate<CandidateDescriptor> wanted) {
         return candidates.stream()
                 .filter(wanted)
-                .map(candidate -> new MethodCandidate(candidate.getMethod(), candidate.getReceiver()))
+                .map(candidate -> new MethodCandidate(
+                        candidate.getMethod(), candidate.getReceiver(), parameters.apply(candidate.getMethod())))
                 .collect(toUnmodifiableList())
                 .stream();
     }

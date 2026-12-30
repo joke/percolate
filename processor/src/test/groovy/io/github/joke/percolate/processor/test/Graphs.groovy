@@ -90,7 +90,7 @@ class Graphs {
     }
 
     static MethodCandidate call(final def method, final Receiver receiver = ThisReceiver.INSTANCE) {
-        new MethodCandidate(FakeElements.resolved(method), receiver)
+        new MethodCandidate(FakeElements.resolved(method), receiver, [])
     }
 
     /** Adds a rule to {@code goal}; each entry of {@code needed} is the goal of one premise, or {@code null}. */
