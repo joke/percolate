@@ -254,9 +254,8 @@ third-party annotation, without a change of percolate:
 * `reverse`: the method takes the declarations of the method of the opposite direction
 * `reject`: what the author wrote is wrong
 
-Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Reverse`, `@Ambient` and `@OnlyByName` readers
-are in
-`strategies-builtin` and use this surface only.
+Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Reverse`, `@Ambient` and `@OnlyByName`
+readers are in `strategies-builtin` and use this surface only.
 
 A reader publishes an `input` under a key of its choice, and a conversion or a rule strategy reads that key with
 `goal.option(key)`. A reader can also state the xref:unmapped-properties.adoc[levels] for unmapped properties:

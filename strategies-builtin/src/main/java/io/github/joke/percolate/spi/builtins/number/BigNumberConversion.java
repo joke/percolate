@@ -34,9 +34,8 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // A number to BigInteger and BigDecimal (design D7 of change add-text-conversions). It is offered only if the source of
 // the goal is a number, so that an unrelated method does not take over the conversion of a different value. Each
 // step is a last resort, so every route through methods of the author wins. A smaller integer reaches long first, which
-// is total. A float has its own step: through double, 0.1f would
-// become 0.10000000149011612. NaN and infinity have no BigDecimal, so the steps from a floating point number are
-// partial.
+// is total. A float has its own step: through double, 0.1f would become 0.10000000149011612. NaN and infinity have no
+// BigDecimal, so the steps from a floating point number are partial.
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class BigNumberConversion implements Conversion {
