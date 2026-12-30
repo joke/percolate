@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.present;
@@ -80,20 +81,32 @@ public final class PresentValue implements RuleStrategy {
         final var content = isFlat ? target : to.element();
         final var wrap = wrapped(type, isContainer);
         final var mapped = mapped(type, isFlat).after(wrap);
-        return rule(source, value, content, passingOn(isFlat, wrap, mapped));
+        return rule(source, value, content, passingOn(isFlat, wrap, mapped, target));
     }
 
     // passed renders the step if the body only reads its variable, so no call for it is necessary. A flat mapping
     // needs the call. The value is asked before the body, so the names of the value are taken first.
     @VisibleForTesting
-    Codegen passingOn(final boolean isFlat, final Codegen passed, final Codegen otherwise) {
-        return code -> passOn(code, isFlat, passed, otherwise);
+    Codegen passingOn(final boolean isFlat, final Codegen passed, final Codegen otherwise, final TypeUse type) {
+        return code -> passOn(code, isFlat, passed, otherwise, type);
     }
 
     @VisibleForTesting
-    CodeBlock passOn(final CodeContext code, final boolean isFlat, final Codegen passed, final Codegen otherwise) {
+    CodeBlock passOn(
+            final CodeContext code,
+            final boolean isFlat,
+            final Codegen passed,
+            final Codegen otherwise,
+            final TypeUse type) {
         code.value();
-        return !isFlat && code.body().isIdentity() ? passed.render(code) : otherwise.render(code);
+        final var chosen = !isFlat && code.body().isIdentity() ? passed : otherwise;
+        return typed(chosen, type, chosen.render(code));
+    }
+
+    // The form of the step cannot say which of the two codes renders, so a code that needs a type gets its cast here.
+    @VisibleForTesting
+    CodeBlock typed(final Codegen code, final TypeUse type, final CodeBlock expression) {
+        return code.form() == INFERRED ? CodeBlock.of("($T) $L", type.getType(), expression) : expression;
     }
 
     @VisibleForTesting
@@ -164,7 +177,7 @@ public final class PresentValue implements RuleStrategy {
             return Optional.empty();
         }
         return type.valueOrNull()
-                .map(read -> rule(source, value, target, passingOn(false, read, read.after(type.map()))));
+                .map(read -> rule(source, value, target, passingOn(false, read, read.after(type.map()), target)));
     }
 
     @VisibleForTesting
@@ -196,7 +209,8 @@ public final class PresentValue implements RuleStrategy {
         final var isFlat = isFlat(isPresence(value, ctx), to, ctx);
         final var content = isFlat ? to.getType() : to.element().withNullness(from.acceptsNull() ? NULLABLE : NON_NULL);
         final var adopted = adopter(from, type);
-        return rule(source, value, content, passingOn(isFlat, adopted, adoptedMapping(from, type, isFlat)));
+        final var mapped = adoptedMapping(from, type, isFlat);
+        return rule(source, value, content, passingOn(isFlat, adopted, mapped, to.getType()));
     }
 
     @VisibleForTesting

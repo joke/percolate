@@ -27,6 +27,7 @@ final class StepCode implements CodeContext {
     private static final int ONE = 1;
     private static final String A_VALUE = "value";
     private static final String A_BODY = "body";
+    private static final String THE_STEP = "the step '";
 
     private final MethodBody method;
     private final Locals locals;
@@ -79,7 +80,7 @@ final class StepCode implements CodeContext {
         if (step.getRule().getMemberRequests().stream()
                 .map(MemberRequest::getDedupKey)
                 .noneMatch(dedupKey::equals)) {
-            throw new IllegalStateException("No member reference for dedup key: " + dedupKey);
+            throw step.defect("No member reference for dedup key: " + dedupKey);
         }
         return method.member(dedupKey);
     }
@@ -109,26 +110,51 @@ final class StepCode implements CodeContext {
         return new StepCode(method, locals, mapped, step, arguments, values, bodies, value);
     }
 
+    // A body is made for the first question and then kept, so a later question cannot read its variable differently.
     @VisibleForTesting
     StepBody body(final String premise, final Optional<CodeBlock> variable) {
         final var index = indexOf(step.bodyPremises(), premise, A_BODY);
-        return bodies.computeIfAbsent(premise, name -> stepBody(index, variable));
+        final var body = bodies.computeIfAbsent(premise, name -> stepBody(index, variable));
+        variable.ifPresent(read -> requireSameVariable(premise, body, read));
+        return body;
+    }
+
+    @VisibleForTesting
+    void requireSameVariable(final String premise, final StepBody body, final CodeBlock variable) {
+        if (!body.getRead().map(this::text).equals(Optional.of(text(variable)))) {
+            throw step.defect(THE_STEP + step.getRule().getLabel() + "' reads the variable of the body '" + premise
+                    + "' in two ways. A code states how it is read with its first question for the body");
+        }
+    }
+
+    // Not variable.toString(): that drops the code after a wrap mark, until JavaPoet flushes it.
+    @VisibleForTesting
+    String text(final CodeBlock code) {
+        return CodeBlock.of("$L\n", code).toString();
     }
 
     // The variable of a body gets its name here, so it is taken before the body is rendered.
     @VisibleForTesting
     StepBody stepBody(final int index, final Optional<CodeBlock> read) {
         final var body = step.getBodies().get(index);
-        read.ifPresent(reference -> body.getVariable().ifPresent(variable -> locals.bind(variable, reference)));
+        read.ifPresent(reference -> bind(step.bodyPremises().get(index), body, reference));
         final var name = body.getVariable().filter(variable -> read.isEmpty()).map(locals::declareElement);
-        return new StepBody(method, locals, mapped, step, step.bodyPremises().get(index), body.getResult(), name);
+        return new StepBody(method, locals, mapped, step, step.bodyPremises().get(index), body.getResult(), name, read);
+    }
+
+    @VisibleForTesting
+    void bind(final Premise premise, final Expr.Body body, final CodeBlock reference) {
+        final var variable = body.getVariable()
+                .orElseThrow(() -> step.defect(THE_STEP + step.getRule().getLabel() + "' has no variable for the body '"
+                        + premise.getName() + "', so a code cannot state how it is read"));
+        locals.bind(variable, reference);
     }
 
     @VisibleForTesting
     String only(final List<Premise> premises, final String what) {
         if (premises.size() != ONE) {
-            throw new IllegalStateException("the step '" + step.getRule().getLabel() + "' has no single " + what + ". "
-                    + existing(premises, what));
+            throw step.defect(
+                    THE_STEP + step.getRule().getLabel() + "' has no single " + what + ". " + existing(premises, what));
         }
         return premises.get(0).getName();
     }
@@ -138,7 +164,7 @@ final class StepCode implements CodeContext {
         return range(0, premises.size())
                 .filter(index -> premises.get(index).getName().equals(name))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("the step '"
+                .orElseThrow(() -> step.defect(THE_STEP
                         + step.getRule().getLabel() + "' has no " + what + " with the name '" + name + "'. "
                         + existing(premises, what)));
     }

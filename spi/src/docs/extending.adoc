@@ -454,8 +454,7 @@ necessary, percolate makes a helper method with these statements
 
 State `inferred` for each expression with a diamond, such as `new BoxImpl<>(value)`, and for a call of a generic method
 whose type arguments come only from the place. percolate then adds a cast where the place gives no type, such as the
-result of a lambda. Without the statement, javac reports incompatible types for such a mapper, because it finds
-`BoxImpl<String>` where `Box<String>` is necessary. This container puts a value into a `Crate` with a diamond:
+result of a lambda. This container puts a value into a `Crate` with a diamond:
 
 [source,java]
 ----
@@ -475,6 +474,19 @@ percolate generates a cast in the lambda:
 ----
 include::example$extending/CrateMapperImpl.java[indent=0]
 ----
+
+Without the statement there is no cast. javac then finds `Optional<CrateImpl<String>>` where `Optional<Crate<String>>`
+is necessary, and the generated class does not compile:
+
+----
+error: incompatible types: invalid method reference
+        .<List<Optional<Crate<String>>>>collect(ArrayList::new, List::add, List::addAll);
+                                                                ^
+----
+
+percolate reads the statement from the code of a rule. If your code puts the code of a container inside of its own
+expression, such as inside of its own lambda, give your code the statement too, or write the cast yourself if
+`form()` of the other code is `INFERRED`.
 
 === A body
 

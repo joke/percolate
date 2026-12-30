@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph
 
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Extension
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -40,6 +41,21 @@ class ExprAndMethodPlanSpec extends Specification {
 
         expect:
         value.values().collect() == [value, operand, variable, result]
+    }
+
+    def 'the error of the code of a step carries the extension that gave the step'() {
+        def step = new Expr.Step(rule('top', 1), [], [], Optional.of(Extension))
+
+        when:
+        def error = step.defect('broken')
+
+        then:
+        0 * _
+
+        expect:
+        error.message == 'broken'
+        (error.cause as StepOrigin).extension == Extension
+        new Expr.Step(rule('top', 1), [], []).defect('broken').cause == null
     }
 
     def 'a value is only equal to itself'() {

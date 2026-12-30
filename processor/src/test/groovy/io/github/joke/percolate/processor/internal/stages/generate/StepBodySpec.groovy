@@ -24,7 +24,7 @@ class StepBodySpec extends Specification {
     Expr.Step step = new Expr.Step(Rule.of(Rule.Kind.EACH, 'e', 1, Mock(Codegen), [premise]), [], [])
 
     StepBody body(final Optional<String> name = Optional.of('item')) {
-        new StepBody(method, new Locals(result, []), mapped, step, premise, result, name)
+        new StepBody(method, new Locals(result, []), mapped, step, premise, result, name, Optional.empty())
     }
 
     def 'the lambda has the variable and the content, which is rendered one time'() {

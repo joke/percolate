@@ -215,7 +215,14 @@ The names of D6 are the names of the code. These choices add detail to D1 to D5:
 - `CollectList` takes the name of the collected list from `newName("collected")`, so a second one in one method gets a different name.
 - Whether a body gives its variable back is only the answer of `isIdentity()`. The comparison of types that some strategies did themselves is removed.
 - `HelperCalls` in the processor renders the calls of the two helper methods, so that `MethodBody` stays small.
-- The manual shows the contract with two new compiled examples, `CrateContainer` and `TaggedMapping`. An extension must not ask `ResolveCtx` for a type by name if a source file of this name is on the classpath, so `TaggedMapping` compares the qualified name.
+- The manual shows the contract with two new compiled examples, `CrateContainer` and `TaggedMapping`. `TaggedMapping` compares the qualified name. If `ResolveCtx` looks up a type by name and finds only a source file of this name on the classpath, javac compiles the file implicitly and warns, which is an error with `-Werror`. This is how javac works, and this change does not cause it. The tests of the manual have the sources of the examples on the classpath.
+
+Choices that were made during the verification:
+
+- The errors of the engine about a premise or a member carry the extension that gave the step, as the cause of the exception (`StepOrigin`). The stack trace is not sufficient: a code such as `CodeContext::value`, or a default of `Presence`, has no frame of the extension. The step that the engine makes for a read of a path has no origin, so there the stack trace decides.
+- The first question for a body states how its variable is read. A later `body(premise, variable)` with a different expression is an error, and so is one for a body without a variable. A later `body(premise)` gives the same body.
+- The form is that of the code of the rule. `PresentValue` and `CollectList` put a code of a container inside of their own expression, so each of them adds the cast itself if that code is `inferred`. A contract that keeps the form through each composition is not possible, because `PresentValue` selects the code only when it renders.
+- A step that maps a value to a copy of itself and gives it back stays a fact of the plan (`ExpressionTypes.infers`), as the facts in D3.
 
 ## Risks / Trade-offs
 

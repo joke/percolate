@@ -87,4 +87,37 @@ class HelperCallsSpec extends Specification {
         expect:
         code == 'toT(pet, tag)\n'
     }
+
+    def 'statements without bodies are a shared helper, whose parameters have names of their own'() {
+        def statements = Codegen.statements { CodeContext code -> CodeBlock.of('return $L;\n', code.value()) }
+        def operand = leaf('text')
+        def value = step('result', Rule.of(Rule.Kind.CONVERT, 's', 1, statements, Premise.from(A)), [operand])
+        MethodBody method = Mock()
+        MethodBody helper = Mock()
+        def names = new HelperCalls(method, new Locals(value, []), members, typeNames, ctx)
+
+        when:
+        def call = CodeBlock.of('$L\n', names.helperCall(value, value.step.get())).toString()
+
+        then:
+        2 * method.declaredType(value.step.get(), 0) >> A.type
+        1 * typeNames.render(A.type) >> ClassName.get('p', 'A')
+        1 * method.helper(value, ['source']) >> helper
+        1 * helper.code(value, value.step.get()) { it.apply(0).toString() == 'source' } >> { List arguments ->
+            new StepCode(helper, new Locals(value, []), arguments[0], arguments[1], arguments[2])
+        }
+        2 * method.typeOf(value) >> T.type
+        1 * ctx.simpleName(T.type) >> 'T'
+        1 * typeNames.render(T.type) >> ClassName.get('p', 'T')
+        1 * members.bodyHelper(
+                'toT',
+                ClassName.get('p', 'T'),
+                [new MemberRequest.Parameter(ClassName.get('p', 'A'), 'source')],
+                CodeBlock.of('return $L;\n', CodeBlock.of('$N', 'source'))) >> 'toT'
+        1 * method.typed(operand, A.type) >> CodeBlock.of('text')
+        0 * _
+
+        expect:
+        call == 'toT(text)\n'
+    }
 }

@@ -25,3 +25,5 @@ io.github.joke.percolate.spi.builtins.contract.TypoFixtureStrategy
 io.github.joke.percolate.spi.builtins.contract.StampFixtureConversion
 io.github.joke.percolate.docs.extending.CrateContainer
 io.github.joke.percolate.docs.extending.TaggedMapping
+io.github.joke.percolate.spi.builtins.contract.VersionedFixtureContainer
+io.github.joke.percolate.spi.builtins.contract.BareFixtureContainer

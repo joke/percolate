@@ -79,7 +79,8 @@ public class PlanBuilder {
                 .filter(operand -> operand.getPremise().isScoped())
                 .map(operand -> body(goal, operand, scope))
                 .collect(toUnmodifiableList());
-        return new Expr(type, scope.getName(), Optional.of(new Expr.Step(rule.getRule(), operands, bodies)));
+        final var made = new Expr.Step(rule.getRule(), operands, bodies, Optional.of(rule.getStrategy()));
+        return new Expr(type, scope.getName(), Optional.of(made));
     }
 
     // One read of a member of one value, for all targets that need it.

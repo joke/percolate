@@ -112,6 +112,25 @@ class MethodBodySpec extends Specification {
         body(result).statements(leaf('x')).empty
     }
 
+    def 'statements at the start of a method stand after the variables that their values need'() {
+        def codegen = Codegen.statements { CodeContext context ->
+            CodeBlock.of('s($L, $L);\n', context.value('left'), context.value('right'))
+        }
+        def shared = step('name', unary(), [leaf('x')])
+        def rule = Rule.of(Rule.Kind.CONVERT, 's', 1, codegen, Premise.from('left', A), Premise.from('right', A))
+        def result = step('r', rule, [shared, shared])
+
+        when:
+        def code = body(result).render(result).toString()
+
+        then:
+        2 * ctx.isSameType(A.type, shared.type.type) >> true
+        0 * _
+
+        expect:
+        code == 'var name = f(x);\ns(name, name);\n'
+    }
+
     def 'statements below the root become a helper method that the expression calls'() {
         def codegen = Codegen.statements { CodeContext context -> CodeBlock.of('s($L);\n', context.value()) }
         def rule = Rule.of(Rule.Kind.CONVERT, 'enum conversion', 1, codegen, Premise.from(A))

@@ -35,6 +35,39 @@ class GeneratedCodeSpec extends Specification {
         errors(compilation).empty
     }
 
+    def 'an operation of a container keeps its statement inside of other code: #member'() {
+        when:
+        def compilation = compile(['-Xlint:cast', '-Werror'], member)
+        def content = errors(compilation).empty
+                ? compilation.generatedSourceFile('m.MImpl').get().getCharContent(false).toString()
+                : ''
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+        content.contains(expected)
+
+        where:
+        member                                                        | expected
+        'List<Mono<Chest<String>>> map(List<Flux<String>> source);'    | '(Chest<String>) new ChestImpl<>('
+        'List<Crate<String>> map(List<@Nullable String> source);'      | '(Crate<String>) new CrateImpl<>('
+        'List<Crate<String>> map(List<Optional<String>> source);'      | '(Crate<String>) new CrateImpl<>('
+    }
+
+    def 'a presence type whose value cannot be read gives no mapping to a @Nullable target'() {
+        when:
+        def compilation = compile([], '@Nullable String map(Mono<String> source);')
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).size() == 1
+        !errors(compilation).first().contains('failed')
+    }
+
     def 'no cast stands where the expression has its type already'() {
         when:
         def compilation = compile(
@@ -43,6 +76,8 @@ class GeneratedCodeSpec extends Specification {
                 'List<Optional<@Unmodifiable List<String>>> fixedLists(List<String> source);',
                 'List<Optional<List<String>>> copies(List<List<String>> source);',
                 'List<Optional<Set<String>>> sets(List<String> source);',
+                'List<Optional<@Unmodifiable Set<String>>> fixedSets(List<String> source);',
+                'List<Optional<@Unmodifiable Map<String, String>>> fixedMaps(List<Map<String, String>> source);',
                 'List<Optional<Map<String, String>>> maps(List<Map<String, String>> source);',
                 'List<Optional<Crate<String>>> crates(List<String> source);')
 
@@ -64,6 +99,7 @@ class GeneratedCodeSpec extends Specification {
                         'm.M',
                         'package m;',
                         'import java.util.*;',
+                        'import org.jspecify.annotations.Nullable;',
                         'import reactor.core.publisher.Flux;',
                         'import reactor.core.publisher.Mono;',
                         '@io.github.joke.percolate.Mapper',
@@ -76,6 +112,19 @@ class GeneratedCodeSpec extends Specification {
                         '@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)',
                         'public @interface Unmodifiable {}'),
                 PercolateCompiler.source(
+                        'm.Chest',
+                        'package m;',
+                        'public interface Chest<T> {',
+                        'java.util.stream.Stream<T> stream();',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.ChestImpl',
+                        'package m;',
+                        'public final class ChestImpl<T> implements Chest<T> {',
+                        'public ChestImpl(java.util.stream.Stream<T> values) {}',
+                        'public java.util.stream.Stream<T> stream() { return null; }',
+                        '}'),
+                PercolateCompiler.source(
                         'm.Crate',
                         'package m;',
                         'public interface Crate<T> {',
@@ -86,7 +135,6 @@ class GeneratedCodeSpec extends Specification {
                         'package m;',
                         'public final class CrateImpl<T> implements Crate<T> {',
                         'public CrateImpl(T value) {}',
-                        'public static <T> Crate<T> ofNullable(T value) { return null; }',
                         '}'))
     }
 }

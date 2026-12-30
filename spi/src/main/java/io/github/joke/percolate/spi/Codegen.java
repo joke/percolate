@@ -38,7 +38,9 @@ public interface Codegen {
 
     /**
      * {@code code} as an expression whose type the compiler finds only from its place, such as
-     * {@code new ArrayList<>(…)}. Where the place gives no type, percolate adds a cast to the declared type.
+     * {@code new ArrayList<>(…)}. Where the place gives no type, percolate adds a cast to the declared type. percolate
+     * reads the form of the code of a rule. A code that puts such a code inside of its own expression, such as inside of
+     * its own lambda, keeps the statement with its own form or with its own cast.
      */
     static Codegen inferred(final Codegen code) {
         return new FormedCodegen(INFERRED, code);

@@ -2,12 +2,13 @@ package examples.extending;
 
 import io.github.joke.percolate.Mapper;
 import java.util.List;
+import java.util.Optional;
 
 // tag::mapper[]
 @Mapper
 public interface CrateMapper {
 
-    List<Crate<String>> pack(List<String> names);
+    List<Optional<Crate<String>>> pack(List<String> names);
 }
 // end::mapper[]
 
