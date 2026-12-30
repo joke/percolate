@@ -29,3 +29,23 @@
 #### Scenario: named returns empty for an unknown name
 - **WHEN** `named("missing")` is invoked
 - **THEN** the returned stream is empty
+
+### Requirement: MethodCandidate is the nullability source for callable methods
+
+`MethodCandidate.method` SHALL be the source for the nullness of the result of a callable method. When `MethodCallBridge` produces a callable-method `Rule`, it SHALL give the nullness of the result through the type-query seam. It SHALL use the resolved return type, with the method as the scope. This includes the nullness of each type argument (see the `nullability` capability). `MethodCandidate` SHALL NOT have a field for the nullness of the result.
+
+When percolate collects the callable methods, it SHALL resolve each parameter to a `TypeUse`, which includes its nullness. It SHALL use the resolved type of the parameter and its declaration. `MethodCandidate.parameters` SHALL give this `TypeUse`. `MethodCallBridge` SHALL use it for the premise of the parameter, and SHALL NOT ask for the nullness of a parameter.
+
+#### Scenario: MethodCandidate exposes ExecutableElement unchanged
+- **WHEN** the source of `MethodCandidate` is inspected
+- **THEN** it exposes exactly the three fields `method`, `receiver` and `parameters`, with the accessors that Lombok generates
+- **AND** it has no field for the nullness of the result, and no `producedFrom` field
+
+#### Scenario: Bridge derives return-type nullability from MethodCandidate.method
+- **WHEN** `MethodCallBridge` produces a callable-method `Rule` for a `MethodCandidate`
+- **THEN** the nullness of the result of the rule is the nullness of the return position of that method, as the `nullability` capability defines it
+
+#### Scenario: A parameter that can be null
+- **WHEN** a callable method has the parameter `@Nullable String name`
+- **THEN** the `TypeUse` of this parameter in `MethodCandidate.parameters` is `NULLABLE`
+- **AND** the premise that `MethodCallBridge` produces for it has this `TypeUse`

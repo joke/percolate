@@ -107,25 +107,23 @@ Two implementations SHALL exist: `ThisReceiver` for the methods of the mapper it
 
 ### Requirement: MethodCandidate is the nullability source for callable methods
 
-`MethodCandidate.method` SHALL be the authoritative source for callable-method nullability derivation. When `MethodCallBridge` produces a callable-method `Rule`, it SHALL state the result's `Nullability` via the type-query seam, from the resolved return type, the declared return type and the method as the scope, including the nullness of each type argument (see the `nullability` capability). No nullness field is added to `MethodCandidate`.
+`MethodCandidate.method` SHALL be the source for the nullness of the result of a callable method. When `MethodCallBridge` produces a callable-method `Rule`, it SHALL give the nullness of the result through the type-query seam. It SHALL use the resolved return type, with the method as the scope. This includes the nullness of each type argument (see the `nullability` capability). `MethodCandidate` SHALL NOT have a field for the nullness of the result.
 
-Parameter nullability of the callable's input is similarly derived on demand from the resolved type and the declaration of the parameter when the bridge types the rule's premise.
-
-The `DiscoverCallableMethodsStage` stage SHALL NOT precompute, cache, or attach any `Nullability` data to the candidate index. Nullability resolution is deferred to spec-production time.
+When percolate collects the callable methods, it SHALL resolve each parameter to a `TypeUse`, which includes its nullness. It SHALL use the resolved type of the parameter and its declaration. `MethodCandidate.parameters` SHALL give this `TypeUse`. `MethodCallBridge` SHALL use it for the premise of the parameter, and SHALL NOT ask for the nullness of a parameter.
 
 #### Scenario: MethodCandidate exposes ExecutableElement unchanged
 - **WHEN** the source of `MethodCandidate` is inspected
-- **THEN** it exposes exactly the three fields `method`, `receiver` and `parameters` plus their Lombok-generated accessors
-- **AND** no `nullability` or `producedFrom` field is added
+- **THEN** it exposes exactly the three fields `method`, `receiver` and `parameters`, with the accessors that Lombok generates
+- **AND** it has no field for the nullness of the result, and no `producedFrom` field
 
 #### Scenario: Bridge derives return-type nullability from MethodCandidate.method
-- **WHEN** `MethodCallBridge` produces a callable-method `Rule` for `MethodCandidate(method, receiver)`
-- **THEN** the spec's output nullness is the nullness of the return position of that method, as the `nullability` capability defines it
+- **WHEN** `MethodCallBridge` produces a callable-method `Rule` for a `MethodCandidate`
+- **THEN** the nullness of the result of the rule is the nullness of the return position of that method, as the `nullability` capability defines it
 
-#### Scenario: DiscoverCallableMethodsStage produces no Nullability state
-- **WHEN** `DiscoverCallableMethodsStage.run(ctx)` completes
-- **THEN** the produced `CallableMethods` instance carries no precomputed `Nullability` values
-- **AND** no class in `processor/src/main/java/io/github/joke/percolate/processor/stages/discover/` imports `Nullability` or `NullabilityResolver`
+#### Scenario: A parameter that can be null
+- **WHEN** a callable method has the parameter `@Nullable String name`
+- **THEN** the `TypeUse` of this parameter in `MethodCandidate.parameters` is `NULLABLE`
+- **AND** the premise that `MethodCallBridge` produces for it has this `TypeUse`
 
 ### Requirement: SPI types live in processor.spi and respect the package boundary
 
