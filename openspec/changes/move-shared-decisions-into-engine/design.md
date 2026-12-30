@@ -58,6 +58,10 @@ flowchart TD
 - The engine reads this from the offered calls. It does not need `ResolveCtx.callableMethods()`, and a strategy for calls of a third party has the same effect.
 - The error exists already: `ResultCheck` says why a call is not used. If the method excluded a conversion, the advice also names `@OnlyByName` (D6).
 
+Decided during the implementation:
+
+- "The offers for the goal" are the calls that the goal can use. A call that percolate refuses for this goal does not count: a method of a used type with the same types as the generated method. Else the requirement "A generated method does not delegate to its equal" of `conversion-goals` would fail for a pair with a conversion. Before this change, a text and a big number were not converted beside such a method. Now they are converted, as each other pair was before.
+
 *Alternative:* a conversion states if it accepts a method beside it. Rejected: the default would be wrong for the extensions that forget it, and no conversion has a reason to win over the author.
 
 *Alternative:* only a method whose parameter is the source type or its box counts. Rejected by the user: the rule stays strict, and the author hides a method that is too general (D6).

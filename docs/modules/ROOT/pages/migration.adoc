@@ -149,6 +149,33 @@ value. If a conversion for the first parameter exists, the method compiles witho
 parameter. Before 2.0.0, it returned the `@Ambient` parameter.
 ====
 
+=== A method for a pair excludes each conversion
+
+A method of the mapper or of a used type that takes the source and returns the target type, or its box, is the route of
+the author for this pair. If percolate cannot call it because its result can be `null`, percolate does not use a
+conversion in its place. This mapper compiled before, with the widening from `int` to `long`, and the method had no
+effect on it:
+
+[source,java]
+----
+@Mapper
+public interface AccountMapper {
+    long balance(int cents);
+
+    default @Nullable Long find(Object key) {
+        return accounts.get(key);
+    }
+}
+----
+
+It is a compile error now, and the error says that the result of `find` can be `null`. The same applies to an enum, a
+date, a boxed value and a conversion of an extension. See xref:structure.adoc#_methods_for_a_pair[Methods for a pair].
+Solve it in one of these ways:
+
+* if the method is the route for this pair, remove `@Nullable` from its result, or make the target `@Nullable`;
+* add a method for exactly this pair, such as `default long widen(int cents)`. It wins over the general method;
+* give the method a parameter or a result type that is more specific than the pair needs.
+
 === The compiler reports an ambiguous conversion
 
 Only the cost selects a conversion. Before 2.0.0, percolate used the method that is declared first if two methods had

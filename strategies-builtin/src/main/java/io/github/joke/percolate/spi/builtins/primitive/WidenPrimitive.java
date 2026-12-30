@@ -32,8 +32,8 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // implicit-assignment behaviour. The engine composes cross-domain chains (e.g. Integer → long as unbox-then-widen)
 // through deduped intermediate Values.
 //
-// A text is parsed into the target type itself. If percolate has no such parse, because the author has a method for the
-// pair or the type has two forms, a narrower type is not parsed and widened instead. Only a method of the author can
+// A text is parsed into the target type itself. If percolate has no such parse, because the type has two forms, a
+// narrower type is not parsed and widened instead. Only a method of the author can
 // then give the narrower value of a text (change add-text-conversions).
 @AutoService(Extension.class)
 @NoArgsConstructor
@@ -75,8 +75,7 @@ public final class WidenPrimitive implements Conversion {
         return goal.source()
                 .filter(source -> ctx.isType(source.getType(), String.class.getName()))
                 .filter(source -> !authorMethods.gives(from, ctx))
-                .filter(source -> authorMethods.converts(source.getType(), target, ctx)
-                        || ctx.textFormsOf(target).size() > ONE)
+                .filter(source -> ctx.textFormsOf(target).size() > ONE)
                 .isPresent();
     }
 

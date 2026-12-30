@@ -4,9 +4,9 @@
 
 ## 1. A method for the pair
 
-- [ ] 1.1 Write compile tests for a pair with a `@Nullable` method of the author and a conversion of each kind: an enum, a date, a box, and a conversion of a third party. Verify that each one compiles today and must fail after 1.2. Commit them together with 1.2.
-- [ ] 1.2 Add the rule to `ChainCase` (design D1), and remove the question for the method from `BigNumberConversion`, `TextConversion` and `WidenPrimitive`. Verify with unit specs, with the tests of 1.1, and with `UnfitMethodSpec` without a change.
-- [ ] 1.3 Add the rule to `structure.adoc`, and the changed behaviour to the migration page with an example and its solutions. Verify with the Antora build.
+- [x] 1.1 Write compile tests for a pair with a `@Nullable` method of the author and a conversion of each kind: an enum, a date, a box, and a conversion of a third party. Verify that each one compiles today and must fail after 1.2. Commit them together with 1.2.
+- [x] 1.2 Add the rule to `ChainCase` (design D1), and remove the question for the method from `BigNumberConversion`, `TextConversion` and `WidenPrimitive`. Verify with unit specs, with the tests of 1.1, and with `UnfitMethodSpec` without a change.
+- [x] 1.3 Add the rule to `structure.adoc`, and the changed behaviour to the migration page with an example and its solutions. Verify with the Antora build.
 
 ## 2. The text form of a type
 

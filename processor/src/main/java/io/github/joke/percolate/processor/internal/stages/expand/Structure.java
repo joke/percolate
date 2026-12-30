@@ -228,7 +228,7 @@ class Structure {
             refuse(goal, source, "a sequence never becomes one value", refuse);
             return List.of();
         }
-        return chainCase.chain(source, all);
+        return chainCase.chain(source, goal.target(), all);
     }
 
     // The text names a method that solves it. A step of a chain says nothing: the author did not write its type.
