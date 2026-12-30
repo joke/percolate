@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TextForm;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -11,6 +10,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.Subjects.none;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -19,7 +19,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class TextForms {
 
-    private static final int ONE = 1;
+    private static final int SINGLE_FORM = 1;
 
     private final List<TextForm> forms;
 
@@ -27,7 +27,7 @@ public class TextForms {
     @VisibleForTesting
     Optional<TextForm> one(final TypeMirror type, final ResolveCtx ctx) {
         final var matching = matching(type, ctx);
-        if (matching.size() > ONE) {
+        if (matching.size() > SINGLE_FORM) {
             throw new TwoTextFormsException(refusal(matching, type, ctx));
         }
         return matching.stream().findFirst();
@@ -35,7 +35,7 @@ public class TextForms {
 
     @VisibleForTesting
     boolean hasTwo(final TypeMirror type, final ResolveCtx ctx) {
-        return matching(type, ctx).size() > ONE;
+        return matching(type, ctx).size() > SINGLE_FORM;
     }
 
     @VisibleForTesting
@@ -48,6 +48,6 @@ public class TextForms {
         final var names =
                 matching.stream().map(form -> form.getClass().getName()).collect(joining(" and "));
         final var text = "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names;
-        return Refusal.of(Subjects.none(), text).correcting("Remove one of them from the processor path");
+        return Refusal.of(none(), text).correcting("Remove one of them from the processor path");
     }
 }

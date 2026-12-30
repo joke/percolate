@@ -182,7 +182,7 @@ class NullContradictionSpec extends Specification {
 
     def 'an intermediate value gets no text, because the author did not declare it'() {
         when:
-        def text = contradiction.declared({ 'text' }, { 'advice' }).reason.apply(place)
+        def text = contradiction.declared({ 'text' }) { 'advice' }.reason.apply(place)
 
         then:
         1 * place.declared >> false
