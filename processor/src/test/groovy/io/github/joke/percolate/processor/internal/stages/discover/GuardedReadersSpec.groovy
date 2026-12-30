@@ -3,6 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.discover
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.processor.internal.stages.MapperStopped
+import io.github.joke.percolate.processor.model.CallableDeclarations
+import io.github.joke.percolate.spi.CallableSink
+import io.github.joke.percolate.spi.Visibility
 import io.github.joke.percolate.spi.DirectiveReader
 import io.github.joke.percolate.spi.ResolvedMethod
 import spock.lang.Specification
@@ -10,7 +13,9 @@ import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
+import java.util.function.Function
 import java.util.function.Supplier
 
 /**
@@ -83,6 +88,57 @@ class GuardedReadersSpec extends Specification {
 
         then:
         1 * guard.guard(ctx) { it instanceof Supplier } >> Optional.empty()
+        thrown(MapperStopped)
+        0 * _
+    }
+
+    def 'what the readers declare about a callable method is asked through the context'() {
+        MapperContext ctx = Mock()
+        GuardedReaders subject = Spy(constructorArgs: [[readerA, readerB], guard])
+        def declarations = new CallableDeclarations([])
+
+        when:
+        def result = subject.callable(ctx, method)
+
+        then:
+        1 * ctx.callableDeclarations(element, { it instanceof Function }) >> { e, Function read -> read.apply(e) }
+        1 * subject.readCallable(ctx, method) >> declarations
+        1 * subject._
+        0 * _
+
+        expect:
+        result.is(declarations)
+    }
+
+    def 'each reader is asked about a callable method, with one sink'() {
+        MapperContext ctx = Mock()
+        VariableElement parameter = Mock()
+
+        when:
+        def result = readers.readCallable(ctx, method)
+
+        then:
+        1 * guard.guard(ctx, method) { it instanceof Supplier } >> { c, m, Supplier work -> Optional.of(work.get()) }
+        1 * readerA.readCallable(element) { it instanceof CallableSink } >> { e, CallableSink sink ->
+            sink.scopeInput(parameter, 'a', Visibility.INHERITED)
+        }
+        1 * readerB.readCallable(element) { it instanceof CallableSink } >> { e, CallableSink sink ->
+            sink.scopeInput(parameter, 'b', Visibility.LOCAL)
+        }
+        0 * _
+
+        expect:
+        result.scopeInputs*.name == ['a', 'b']
+    }
+
+    def 'a failure for a callable method stops the mapper'() {
+        MapperContext ctx = Mock()
+
+        when:
+        readers.readCallable(ctx, method)
+
+        then:
+        1 * guard.guard(ctx, method) { it instanceof Supplier } >> Optional.empty()
         thrown(MapperStopped)
         0 * _
     }

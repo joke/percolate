@@ -6,13 +6,11 @@ import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.NamedMethod;
 import io.github.joke.percolate.processor.model.ReverseDeclaration;
-import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.UnmappedLevel;
 import io.github.joke.percolate.spi.UnmappedSide;
-import io.github.joke.percolate.spi.Visibility;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -21,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.element.VariableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
@@ -37,7 +34,6 @@ final class DirectiveSinkImpl implements DirectiveSink {
 
     private final List<Bind> binds = new ArrayList<>();
     private final Map<String, List<DirectiveInput>> inputsByTarget = new LinkedHashMap<>();
-    private final List<ScopeInputOverride> scopeInputOverrides = new ArrayList<>();
     private final List<Diagnostic> rejections = new ArrayList<>();
     private final List<IgnoredPath> ignoredTargets = new ArrayList<>();
     private final List<IgnoredPath> ignoredSources = new ArrayList<>();
@@ -84,11 +80,6 @@ final class DirectiveSinkImpl implements DirectiveSink {
     }
 
     @Override
-    public void scopeInput(final VariableElement parameter, final String name, final Visibility visibility) {
-        scopeInputOverrides.add(new ScopeInputOverride(parameter, name, visibility));
-    }
-
-    @Override
     public void ignoreTarget(final List<String> targetPath, final Subject subject) {
         ignoredTargets.add(new IgnoredPath(List.copyOf(targetPath), subject));
     }
@@ -108,8 +99,7 @@ final class DirectiveSinkImpl implements DirectiveSink {
         rejections.add(error(subject, message).asPermanent());
     }
 
-    // Whether a reader declared something about the result of the method, also if it was rejected. A scope input only
-    // names a parameter.
+    // Whether a reader declared something about the result of the method, also if it was rejected.
     @VisibleForTesting
     boolean declaresMapping() {
         return Stream.of(
@@ -169,11 +159,6 @@ final class DirectiveSinkImpl implements DirectiveSink {
     @VisibleForTesting
     Map<UnmappedSide, UnmappedLevel> getLevels() {
         return Map.copyOf(levels);
-    }
-
-    @VisibleForTesting
-    List<ScopeInputOverride> getScopeInputOverrides() {
-        return List.copyOf(scopeInputOverrides);
     }
 
     @VisibleForTesting

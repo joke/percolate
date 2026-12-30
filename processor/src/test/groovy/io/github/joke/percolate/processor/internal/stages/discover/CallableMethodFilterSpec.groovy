@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ThisReceiver
@@ -35,7 +36,9 @@ class CallableMethodFilterSpec extends Specification {
 
     Types types = Mock()
     SharedSignatures signatures = Mock()
-    CallableMethodFilter filter = new CallableMethodFilter(types, signatures)
+    CallParameters parameters = Mock()
+    MapperContext ctx = Mock()
+    CallableMethodFilter filter = new CallableMethodFilter(types, signatures, parameters)
 
     def 'keeps every non-Object method regardless of arity; producing answers the assignable ones with a this-receiver'() {
         def makeHuman = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
@@ -55,7 +58,7 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(output).toList()
 
         then: 'every non-Object METHOD survives the filter and reaches the assignability check'
         1 * signatures.groups([makeHuman, noArg, pair]) >> [[makeHuman], [noArg], [pair]]
@@ -65,6 +68,9 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(humanReturn, output) >> true
         1 * types.isAssignable(irrelevant, output) >> false
         1 * types.isAssignable(irrelevant, output) >> false
+        1 * parameters.of(ctx, makeHuman) >> []
+        1 * parameters.of(ctx, noArg) >> []
+        1 * parameters.of(ctx, pair) >> []
         0 * _
 
         expect:
@@ -84,7 +90,7 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(output).toList()
 
         then:
         1 * signatures.groups([makeHuman, describe]) >> [[makeHuman], [describe]]
@@ -92,6 +98,8 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.satisfyingAll([describe]) >> Optional.of(describe)
         1 * types.isAssignable(humanReturn, output) >> false
         1 * types.isAssignable(stringReturn, output) >> true
+        1 * parameters.of(ctx, makeHuman) >> []
+        1 * parameters.of(ctx, describe) >> []
         0 * _
 
         expect:
@@ -108,12 +116,13 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(output).toList()
 
         then:
         1 * signatures.groups([method]) >> [[method]]
         1 * signatures.satisfyingAll([method]) >> Optional.of(method)
         1 * types.isAssignable(returnType, output) >> true
+        1 * parameters.of(ctx, method) >> []
         0 * _
 
         expect:

@@ -13,8 +13,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.error;
 
 // Refuses mapping declarations on a method of the mapper that has a body. Percolate does not generate such a method, so
-// the declarations would have no effect. A name for a parameter is no such declaration: percolate reads it when it
-// calls the method.
+// the declarations would have no effect.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class RefuseIgnoredDeclarationsStage implements Stage {
 

@@ -23,7 +23,7 @@ class IndexCallableMethodsSpec extends Specification {
     def overload = descriptor('text', ThisReceiver.INSTANCE, 'Integer')
     def used = descriptor('text', new FieldReceiver('texts', 1), 'String')
     def other = descriptor('other', ThisReceiver.INSTANCE, 'String')
-    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], types)
+    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], { [] }, types)
 
     def 'named returns overloads and used methods'() {
         when:
@@ -56,7 +56,7 @@ class IndexCallableMethodsSpec extends Specification {
     }
 
     private static MethodCandidate candidate(final CandidateDescriptor descriptor) {
-        new MethodCandidate(descriptor.method, descriptor.receiver)
+        new MethodCandidate(descriptor.method, descriptor.receiver, [])
     }
 
     private static CandidateDescriptor descriptor(final String name, final Object receiver, final String result) {

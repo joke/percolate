@@ -60,7 +60,7 @@ public final class DiscoverMappingsStage implements Stage {
                 method,
                 sink.getBinds(),
                 sink.getInputsByTarget(),
-                sink.getScopeInputOverrides(),
+                readers.callable(ctx, method).getScopeInputs(),
                 sink.getIgnoredTargets(),
                 sink.getMethods(),
                 sink.getBranches(),

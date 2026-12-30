@@ -328,7 +328,7 @@ class GapTextSpec extends Specification {
         1 * context.resolveCtx >> resolveCtx
         1 * context.callableMethods >> callables
         1 * callables.named('conv') >> Stream.of(
-                new MethodCandidate(first, ThisReceiver.INSTANCE), new MethodCandidate(second, ThisReceiver.INSTANCE))
+                new MethodCandidate(first, ThisReceiver.INSTANCE, []), new MethodCandidate(second, ThisReceiver.INSTANCE, []))
         1 * resolveCtx.typeUse(first.returnType, first.method) >> type('R')
         1 * resolveCtx.typeUse(second.returnType, second.method) >> type('S')
         1 * spied.typeParameters(first) >> ''

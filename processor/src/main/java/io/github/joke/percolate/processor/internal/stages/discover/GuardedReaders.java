@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.MapperStopped;
+import io.github.joke.percolate.processor.model.CallableDeclarations;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.ResolvedMethod;
 import jakarta.inject.Inject;
@@ -27,6 +28,20 @@ class GuardedReaders {
                 .orElseThrow(MapperStopped::new);
     }
 
+    // What all readers declare about a method that percolate generates or can call. Each method is asked one time.
+    @VisibleForTesting
+    CallableDeclarations callable(final MapperContext ctx, final ResolvedMethod method) {
+        return ctx.callableDeclarations(method.getMethod(), element -> readCallable(ctx, method));
+    }
+
+    @VisibleForTesting
+    CallableDeclarations readCallable(final MapperContext ctx, final ResolvedMethod method) {
+        final var sink = new CallableSinkImpl();
+        return guard.guard(ctx, method, () -> ask(sink, reader -> reader.readCallable(method.getMethod(), sink)))
+                .orElseThrow(MapperStopped::new)
+                .declarations();
+    }
+
     // What all readers declare for the type of the mapper.
     @VisibleForTesting
     DirectiveSinkImpl readMapper(final MapperContext ctx) {
@@ -36,7 +51,7 @@ class GuardedReaders {
     }
 
     @VisibleForTesting
-    DirectiveSinkImpl ask(final DirectiveSinkImpl sink, final Consumer<DirectiveReader> question) {
+    <S> S ask(final S sink, final Consumer<DirectiveReader> question) {
         readers.forEach(question);
         return sink;
     }

@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.methodcall;
 import com.google.auto.service.AutoService;
 import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Ambient;
+import io.github.joke.percolate.spi.CallableSink;
 import io.github.joke.percolate.spi.DirectiveReader;
 import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Extension;
@@ -25,12 +26,17 @@ public final class AmbientDirectiveReader implements DirectiveReader {
 
     @Override
     public void readMethod(final ExecutableElement method, final DirectiveSink sink) {
+        // An ambient parameter declares no mapping.
+    }
+
+    @Override
+    public void readCallable(final ExecutableElement method, final CallableSink sink) {
         method.getParameters().forEach(param -> publishAmbient(param, sink));
     }
 
     // Publishes param as an INHERITED scope input when it carries @Ambient, and says nothing otherwise.
     @VisibleForTesting
-    void publishAmbient(final VariableElement param, final DirectiveSink sink) {
+    void publishAmbient(final VariableElement param, final CallableSink sink) {
         final var ambient = param.getAnnotation(Ambient.class);
         if (ambient == null) {
             return;

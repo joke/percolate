@@ -18,7 +18,7 @@ import static java.util.stream.Stream.iterate;
 // align-nullness-with-jspecify): the annotations that answer it are in this class. The graph and the strategies do
 // not know about it.
 @RequiredArgsConstructor
-final class RecordingNullabilityResolver implements NullabilityResolver {
+public final class RecordingNullabilityResolver implements NullabilityResolver {
 
     private final NullabilityResolver resolver;
     private final MapperContext context;

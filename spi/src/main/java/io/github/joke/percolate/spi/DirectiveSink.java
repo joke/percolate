@@ -2,18 +2,16 @@ package io.github.joke.percolate.spi;
 
 import java.util.List;
 import java.util.Optional;
-import javax.lang.model.element.VariableElement;
 
 /**
  * What a {@link DirectiveReader} declares about one mapper method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}): exactly eleven entry points, each a neutral structural fact the
+ * {@code decouple-engine-from-strategy-semantics}): exactly ten entry points, each a neutral structural fact the
  * engine assembles without ever learning the annotation vocabulary behind it.
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
  * open property of a target gets the property of a source that has the same name, optionally with a second object below
- * that source; {@link #input} attaches an author-declared configuration value to a binding, keyed by a name the core does not interpret; {@link #scopeInput}
- * publishes a mapper-method parameter as a named scope input; {@link #ignoreTarget} leaves a property to
- * the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
+ * that source; {@link #input} attaches an author-declared configuration value to a binding, keyed by a name the core does
+ * not interpret; {@link #ignoreTarget} leaves a property to the default of its class; {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives the value of a target; {@link #branch} declares
  * a mapping of its own for a subtype of the source of the return value; {@link #unmapped} sets how unmapped properties of
  * the method are reported; {@link #reverse} declares that the method is the reverse of a different one; {@link #reject} states that what the author
  * wrote is malformed on the reader's own terms.
@@ -75,7 +73,4 @@ public interface DirectiveSink extends LevelSink {
      * readers declare about it, so a reader does not see it.
      */
     void reverse(Optional<String> method, Subject subject);
-
-    /** Publishes {@code parameter} as a named scope input with the declared {@code visibility}. */
-    void scopeInput(VariableElement parameter, String name, Visibility visibility);
 }
