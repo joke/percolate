@@ -199,30 +199,6 @@ Per-mapper isolation SHALL hold: a skipped mapper SHALL NOT cause other mappers 
 - **THEN** `Filer.createSourceFile` is invoked for `BImpl`
 - **AND** is not invoked for `AImpl`
 
-### Requirement: IncomingValues runtime implementation
-
-The processor module SHALL ship one package-private `IncomingValuesImpl` under `io.github.joke.percolate.processor.internal.stages.generate`, implementing the SPI `IncomingValues` interface. There SHALL be no `VarNames` implementation (the `VarNames` type has been removed from the codegen surface).
-
-`IncomingValuesImpl` SHALL be constructed with an indexed `List<CodeBlock>` (for `byGroupPosition(int)`) and a `Map<String, CodeBlock>` (for `byName(String)` and `single()`). `single()` SHALL return the sole positional entry when the list has size 1; it MAY throw `IllegalStateException` if invoked when there is more than one positional entry.
-
-#### Scenario: IncomingValues delegates by name and position
-
-- **WHEN** an `IncomingValuesImpl` instance is constructed with `byName = {"firstName" → CB1, "lastName" → CB2}` and positional list `[CB1, CB2]`
-- **THEN** `byName("firstName")` returns `CB1`
-- **AND** `byName("lastName")` returns `CB2`
-- **AND** `byGroupPosition(0)` returns `CB1`
-- **AND** `byGroupPosition(1)` returns `CB2`
-
-#### Scenario: IncomingValues single() returns the only positional entry
-
-- **WHEN** an `IncomingValuesImpl` instance is constructed with a single-entry positional list `[CB]`
-- **THEN** `single()` returns `CB`
-
-#### Scenario: Codegen renders with only IncomingValues
-
-- **WHEN** `BuildMethodBodies` invokes a producer's `OperationCodegen.render(...)`
-- **THEN** the sole argument is an `IncomingValues` instance and no `VarNames` argument is passed
-
 ### Requirement: Hoisted locals are named after their slot
 
 A hoisted local SHALL be named after the slot its value materialises — the target member
@@ -313,7 +289,7 @@ otherwise manage wrap points — it continues to only thread operand expressions
 
 ### Requirement: Any chain-continuation codegen rendering carries a wrap point
 
-Every first-party `OperationCodegen`/`ScopeCodegen` rendering SHALL carry a `$Z` immediately before the
+Every first-party `Codegen` SHALL carry a `$Z` immediately before the
 leading `.` of any call it chains onto a rendered operand (its format string appends `.methodName(...)`
 after the spliced-in operand) — not only container/stream pipelines, but any capability's strategy.
 This covers, without limitation: the nullness `[coalesce]` crossing's `Optional.orElse(D)` form, the
@@ -474,7 +450,7 @@ values of the plan yields such an order.
 
 The hoist decision and variable naming SHALL be a **pure function of the plan**, implemented
 as a separable helper within the generate stage. It SHALL NOT mutate the plan, SHALL NOT add a codegen intermediate representation, and SHALL be invisible to
-strategies (a strategy still receives its operand `CodeBlock`s through `IncomingValues` and cannot
+strategies (the code of a strategy gets its values from the `CodeContext` and cannot
 observe whether an operand is an inline expression or a variable reference).
 
 #### Scenario: Constructor arguments become locals
@@ -491,8 +467,8 @@ observe whether an operand is an inline expression or a variable reference).
 - **THEN** the body's final statement is `return new <Type>(<arg references>);`, with no `<Type> v = ...; return v;` temporary
 
 #### Scenario: Hoisting is invisible to strategies
-- **WHEN** the `OperationCodegen.render(IncomingValues)` of an n-ary rule is invoked for a hoisted argument
-- **THEN** the `IncomingValues` operand it reads is a variable-reference `CodeBlock`, and the strategy makes no distinction from an inline-expression operand
+- **WHEN** the code of an n-ary rule asks for a hoisted argument
+- **THEN** the value that it gets is a variable-reference `CodeBlock`, and the strategy makes no distinction from an inline-expression operand
 
 #### Scenario: A bare parameter argument is not aliased
 - **WHEN** a two-arg rule `new Pair(Person, Person)` is fed directly by the parameters `person` and `person2`
@@ -509,45 +485,6 @@ duplicate evaluation.
 #### Scenario: A value feeding two premises is emitted once
 - **WHEN** one value `name:String` feeds premises of two rules of the plan
 - **THEN** the generated code declares one local for it and references that local at both use sites, evaluating the producing expression exactly once
-
-### Requirement: Method bodies render by walking the plan
-
-`BuildMethodBodies` SHALL compose each method body from the plan of the method (`plan-extraction`), from the goal of
-its return value: it SHALL render the selected rule of the goal by invoking its codegen with `IncomingValues` keyed by
-**premise name**, where each incoming value is the recursively materialised value of that premise — a **variable
-reference** when it is hoisted to a local (see "Assembly arguments are hoisted to local variables"), otherwise its
-inline expression. A **direct container-return** method SHALL render exactly like any other: the selected rule of the
-return value is the `collect`/`wrap` rule, and the per-element transform is the content of a lambda. The generator
-SHALL NOT infer wiring from shared codegen instances or labels, and SHALL NOT read `Nullability` to decide wiring.
-
-#### Scenario: Fan-in renders from the chosen producer
-- **WHEN** the selected rule of the root is `new Address(int,String)` with premises `number`,
-  `street`
-- **THEN** the body renders the codegen of that rule once, with incoming values keyed `number` and
-  `street`
-
-#### Scenario: No group or label reads
-- **WHEN** the source of `BuildMethodBodies` is inspected
-- **THEN** it references no grouping label, no group id, and no edge-carried consumer slot
-
-#### Scenario: A direct container-return body renders from the return value
-- **WHEN** `List<DAO> mapAddresses(Set<DTO>)` has a plan whose rule for the return value is `collect` over a `map` delegating to `mapAddress`
-- **THEN** the body renders `return src.stream().map(e -> mapAddress(e)).collect(...)`, ignoring each rule that was not selected
-
-When the selected rule of the return value carries a **`BodyCodegen`** rather than an
-`OperationCodegen`, `BuildMethodBodies` SHALL render the **complete body of that rule verbatim** as the
-method body — it SHALL NOT wrap the output in `return <expr>;`. All expression-shaped
-(`OperationCodegen`) rules continue to render as `return <expr>;`. The generator SHALL dispatch
-**solely** on which codegen shape the rule supplied and SHALL make no code-generation choice of its
-own — it SHALL read no target Java version and no processor option to decide the body form.
-
-#### Scenario: A return-root BodyCodegen renders verbatim
-- **WHEN** the selected rule of the return value carries a `BodyCodegen` (e.g. an enum conversion emitting a
-  `switch` body)
-- **THEN** `BuildMethodBodies` emits the rendered body of that rule verbatim as the method body, with no
-  enclosing `return <expr>;`
-- **AND** the generator branches only on the codegen shape, reading no target Java version and no
-  processor option
 
 ### Requirement: A scoped premise renders as a lambda body
 
@@ -652,3 +589,42 @@ If a rule with branches stands where only an expression is possible, the engine 
 #### Scenario: An ambient value in a helper method
 - **WHEN** a branch of this method needs an `@Ambient` value
 - **THEN** the helper method has a parameter for it
+
+### Requirement: A method body renders by walking the plan
+
+`BuildMethodBodies` SHALL compose each method body from the plan of the method (`plan-extraction`), from the goal of
+its return value: it SHALL render the selected rule of the goal by invoking its code with a `CodeContext` that gives each value by its
+**premise name**, where each value is the recursively materialised value of that premise — a **variable
+reference** when it is hoisted to a local (see "Assembly arguments are hoisted to local variables"), otherwise its
+inline expression. A **direct container-return** method SHALL render exactly like any other: the selected rule of the
+return value is the `collect`/`wrap` rule, and the per-element transform is the content of a lambda. The generator
+SHALL NOT infer wiring from shared codegen instances or labels, and SHALL NOT read `Nullability` to decide wiring.
+
+#### Scenario: Fan-in renders from the chosen producer
+- **WHEN** the selected rule of the root is `new Address(int,String)` with premises `number`,
+  `street`
+- **THEN** the body renders the codegen of that rule once, with the values `number` and
+  `street`
+
+#### Scenario: No group or label reads
+- **WHEN** the source of `BuildMethodBodies` is inspected
+- **THEN** it references no grouping label, no group id, and no edge-carried consumer slot
+
+#### Scenario: A direct container-return body renders from the return value
+- **WHEN** `List<DAO> mapAddresses(Set<DTO>)` has a plan whose rule for the return value is `collect` over a `map` delegating to `mapAddress`
+- **THEN** the body renders `return src.stream().map(e -> mapAddress(e)).collect(...)`, ignoring each rule that was not selected
+
+When the selected rule of the return value has code in the form of **statements** rather than an
+expression, `BuildMethodBodies` SHALL render the **complete body of that rule verbatim** as the
+method body — it SHALL NOT wrap the output in `return <expr>;`. All rules with an
+expression continue to render as `return <expr>;`. The generator SHALL dispatch
+**solely** on the form that the code states (see `generated-code-contract`) and SHALL make no code-generation choice of its
+own — it SHALL read no target Java version and no processor option to decide the body form.
+
+#### Scenario: Statements for the return value render verbatim
+- **WHEN** the selected rule of the return value has code in the form of statements (e.g. an enum conversion emitting a
+  `switch` body)
+- **THEN** `BuildMethodBodies` emits the rendered body of that rule verbatim as the method body, with no
+  enclosing `return <expr>;`
+- **AND** the generator branches only on the form, reading no target Java version and no
+  processor option

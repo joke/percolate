@@ -93,7 +93,7 @@ The reason is structural, not stylistic. Totality is enforced only by the member
 
 ### Requirement: Setter assembly renders a call to a generated helper method
 
-The operation's `OperationCodegen` SHALL render exactly one method call. The setter statements SHALL live in a class member the operation requests through `MemberRequest.method`, so the operation still renders a single expression and the SPI gains no composable statement shape.
+The code of the operation SHALL render exactly one method call. The setter statements SHALL live in a class member the operation requests through `MemberRequest.method`, so the operation still renders a single expression and the SPI gains no composable statement shape.
 
 The requested method SHALL declare the target type as its return type, one parameter per declared child in declared order typed by that child's setter parameter, and a body that constructs the target through its no-argument constructor, calls each setter in declared order, and returns the constructed value. The body SHALL allocate its local name through a `NameAllocator`, because a bean may declare a property named after that local.
 
