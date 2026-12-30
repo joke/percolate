@@ -73,7 +73,7 @@ class TextFormsSpec extends Specification {
 
         then:
         1 * subject.matching(type, ctx) >> [first, second]
-        1 * subject.refusal([first, second], type, ctx) >> refusal
+        1 * subject.refused([first, second], type, ctx) >> new TwoTextFormsException('two', refusal)
         1 * subject._
         def thrown = thrown(TwoTextFormsException)
         0 * _
@@ -82,9 +82,10 @@ class TextFormsSpec extends Specification {
         thrown.refusal.is(refusal)
     }
 
-    def 'the refusal names both forms and the solution'() {
+    def 'the refusal names both forms and the solution, and the message is its text'() {
         when:
-        def refusal = forms.refusal([first, second], type, ctx)
+        def refused = forms.refused([first, second], type, ctx)
+        def refusal = refused.refusal
 
         then:
         1 * ctx.simpleName(type) >> 'Locale'
@@ -96,6 +97,7 @@ class TextFormsSpec extends Specification {
         refusal.reason.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
                 "${first.class.name} and ${second.class.name}")
         refusal.correction.apply(null) == Optional.of('Remove one of them from the processor path')
+        refused.message == refusal.reason.apply(null).get()
     }
 
     def 'a type has two forms only if more than one matches: #matching'() {

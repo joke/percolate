@@ -23,6 +23,7 @@ import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Types
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 import static io.github.joke.percolate.processor.test.Graphs.CODE
 import static io.github.joke.percolate.processor.test.Graphs.binding
@@ -405,7 +406,7 @@ class StructureSpec extends Specification {
         def conversion = offer(Rule.Kind.CONVERT)
 
         when:
-        def chain = chainCase.chain(type('A'), type('C'), [generated, conversion, offer(Rule.Kind.BUILD)])
+        def chain = chainCase.chain(key(source: type('A'), target: type('C')), type('A'), [generated, conversion, offer(Rule.Kind.BUILD)])
 
         then:
         2 * callRules.isGenerated(candidate) >> true
@@ -416,57 +417,112 @@ class StructureSpec extends Specification {
         chain == [conversion]
     }
 
-    def 'a method for the pair excludes each conversion: #forPair'() {
+    def 'a method for the pair excludes each conversion: #forPair, a route #route'() {
         MethodFit methods = Mock()
-        def subject = new ChainCase(shapes, methods, picker, textForms, ctx)
+        def subject = new ChainCase(shapes, methods, picker, textForms, ctx, routes)
+        def goal = key(source: type('A'), target: type('C'))
         def call = offer(Rule.Kind.CALL)
         def conversion = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'CONVERT', 1, CODE, Premise.from(type('A'))))
 
         when:
-        def chain = subject.chain(type('A'), type('C'), [conversion, call])
+        def chain = subject.chain(goal, type('A'), [conversion, call])
 
         then:
         _ * methods.isGenerated { it instanceof Rule } >> false
-        (forPair ? 2 : 1) * methods.isForPair(call.rule, { it.toString() == 'A' }) { it.toString() == 'C' } >> forPair
+        (forPair ? asked : 1) * methods.isForPair(call.rule, { it.toString() == 'A' }) { it.toString() == 'C' } >> forPair
+        (forPair ? 1 : 0) * routes.exist(goal, [conversion]) { it instanceof Predicate } >> route
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
         0 * _
 
         expect:
         labels(chain) == expected
-        chain.last().excluding == forPair
+        chain.last().excluding == (forPair && route)
 
         where:
-        forPair | expected
-        true    | ['CALL']
-        false   | ['CONVERT', 'CALL']
+        forPair | route | asked | expected
+        true    | true  | 2     | ['CALL']
+        true    | false | 1     | ['CALL']
+        false   | true  | 1     | ['CONVERT', 'CALL']
     }
 
-    def 'a rule takes the source if a premise is the source: #premise'() {
-        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, CODE, Premise.from(type(premise)))
-
-        expect:
-        chainCase.takes(rule, type('A')) == takes
-
-        where:
-        premise | takes
-        'A'     | true
-        'B'     | false
-    }
-
-    def 'a method for the pair that excluded no conversion of the source says nothing'() {
-        def call = offer(Rule.Kind.CALL)
-        def other = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'parse', 1, CODE, Premise.from(type('String'))))
+    def 'the route to an excluded conversion is asked with the steps of this pair: #step'() {
+        ChainCase subject = Spy(constructorArgs: [shapes, fit, picker, textForms, ctx, routes])
+        def goal = key(source: type('A'), target: type('C'))
+        def rule = offer(Rule.Kind.CONVERT).rule
+        def tested = null
 
         when:
-        def found = chainCase.methodsOnly(type('A'), type('C'), [other, call])
+        subject.methodsOnly(goal, type('A'), [])
 
         then:
+        1 * routes.exist(goal, []) { it instanceof Predicate } >> { GoalKey asked, List excluded, Predicate<Rule> isStep ->
+            tested = isStep.test(rule)
+            false
+        }
+        1 * subject.isRouteStep(rule, type('A'), type('C')) >> step
+        1 * subject._
         0 * _
 
         expect:
-        found == [call]
-        !found.first().excluding
+        tested == step
+
+        where:
+        step << [true, false]
+    }
+
+    def 'a step to an excluded conversion is a conversion or another call: #kind, other #other, forbidden #forbidden'() {
+        def rule = offer(kind).rule
+        ChainCase subject = Spy(constructorArgs: [shapes, fit, picker, textForms, ctx, routes])
+        def source = type('A')
+        def target = type('C')
+
+        when:
+        def isStep = subject.isRouteStep(rule, source, target)
+
+        then:
+        (kind == Rule.Kind.CONVERT ? 0 : 1) * subject.isOtherCall(rule, source, target) >> other
+        (asked ? 1 : 0) * subject.isForbidden(rule, rule.premises[0], source) >> forbidden
+        1 * subject._
+        0 * _
+
+        expect:
+        isStep == expected
+
+        where:
+        kind              | other | forbidden | asked | expected
+        Rule.Kind.CONVERT | false | false     | true  | true
+        Rule.Kind.CONVERT | false | true      | true  | false
+        Rule.Kind.CALL    | true  | false     | true  | true
+        Rule.Kind.CALL    | false | false     | false | false
+    }
+
+    def 'another call is a method of the author that is not for the pair: #kind, generated #generated, for the pair #forPair'() {
+        def candidate = io.github.joke.percolate.processor.test.Graphs.call(
+                io.github.joke.percolate.processor.test.FakeElements.method('m', null))
+        def rule = offer(kind).rule.calling(candidate)
+        MethodFit methods = Mock()
+        def subject = new ChainCase(shapes, methods, picker, textForms, ctx, routes)
+        def source = type('A')
+        def target = type('C')
+
+        when:
+        def isOther = subject.isOtherCall(rule, source, target)
+
+        then:
+        (kind == Rule.Kind.CALL ? 1 : 0) * methods.isGenerated(rule) >> generated
+        (kind == Rule.Kind.CALL && !generated ? 1 : 0) * methods.isForPair(rule, source.type, target.type) >> forPair
+        0 * _
+
+        expect:
+        isOther == expected
+
+        where:
+        kind              | generated | forPair | expected
+        Rule.Kind.CALL    | false     | false   | true
+        Rule.Kind.CALL    | true      | false   | false
+        Rule.Kind.CALL    | false     | true    | false
+        Rule.Kind.CONVERT | false     | false   | false
     }
 
     def 'only a call of the author can be a method for the pair: #kind, generated #generated'() {
@@ -474,7 +530,7 @@ class StructureSpec extends Specification {
                 io.github.joke.percolate.processor.test.FakeElements.method('m', null))
         def rule = offer(kind).rule.calling(candidate)
         MethodFit methods = Mock()
-        def subject = new ChainCase(shapes, methods, picker, textForms, ctx)
+        def subject = new ChainCase(shapes, methods, picker, textForms, ctx, routes)
         def source = type('A')
         def target = type('C')
 
@@ -544,7 +600,7 @@ class StructureSpec extends Specification {
         def source = type('A')
         def target = type('C')
         TypeShapes typeShapes = Mock()
-        def subject = new ChainCase(typeShapes, fit, picker, textForms, ctx)
+        def subject = new ChainCase(typeShapes, fit, picker, textForms, ctx, routes)
 
         when:
         def unreadable = subject.isUnreadableText(source, target)
@@ -577,15 +633,20 @@ class StructureSpec extends Specification {
         Rule.Kind.CALL    | 'byte'   | false
     }
 
+    def 'a premise that takes no value of a step is no detour'() {
+        expect:
+        !chainCase.isDetour(offer(Rule.Kind.CONVERT).rule, Premise.source(type('byte')), type('String'))
+    }
+
     def 'a text that no form can read gives no detour'() {
         TypeShapes typeShapes = Mock()
         MethodFit methods = Mock()
-        ChainCase subject = Spy(constructorArgs: [typeShapes, methods, picker, textForms, ctx])
+        ChainCase subject = Spy(constructorArgs: [typeShapes, methods, picker, textForms, ctx, routes])
         def detour = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'widen', 1, CODE, Premise.from(type('byte'))))
         def direct = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'parse', 1, CODE, Premise.source(type('String'))))
 
         when:
-        def chain = subject.chain(type('String'), type('int'), [detour, direct])
+        def chain = subject.chain(key(source: type('String'), target: type('int')), type('String'), [detour, direct])
 
         then:
         1 * subject.usable(type('String'), type('int'), [detour, direct]) >> { callRealMethod() }
@@ -838,7 +899,8 @@ class StructureSpec extends Specification {
     Offers picker = new Offers()
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
     TextForms textForms = Mock()
-    ChainCase chainCase = new ChainCase(shapes, fit, picker, textForms, ctx)
+    ExcludedRoutes routes = Mock()
+    ChainCase chainCase = new ChainCase(shapes, fit, picker, textForms, ctx, routes)
     NamedCase namedCase = Mock()
     BranchCase branchCase = Mock()
     @Subject

@@ -39,7 +39,7 @@ class RuleAdmission {
     @VisibleForTesting
     Refusal hinted(final Rule rule, final Refusal refusal) {
         final var hint =
-                "put @OnlyByName on '" + rule.getLabel() + "', so that percolate does not select it by its" + " types";
+                "put @OnlyByName on '" + rule.getLabel() + "', so that percolate does not select it by its types";
         return refusal.correcting(place -> refusal.getCorrection()
                 .apply(place)
                 .map(advice -> advice + ". Or " + hint)

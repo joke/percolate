@@ -69,7 +69,13 @@ public class ExpandStage implements Stage {
                 fit,
                 offers,
                 new DeclaredCase(typeShapes, offers),
-                new ChainCase(typeShapes, fit, offers, textForms, resolveCtx),
+                new ChainCase(
+                        typeShapes,
+                        fit,
+                        offers,
+                        textForms,
+                        resolveCtx,
+                        new ExcludedRoutes(answers, goals, limits, resolveCtx)),
                 new NamedCase(
                         resolveCtx,
                         callRules,

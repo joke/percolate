@@ -231,7 +231,7 @@ class Structure {
             refuse(goal, source, "a sequence never becomes one value", refuse);
             return List.of();
         }
-        return chainCase.chain(source, goal.target(), all);
+        return chainCase.chain(goal, source, all);
     }
 
     // The text names a method that solves it. A step of a chain says nothing: the author did not write its type.
@@ -252,8 +252,7 @@ class Structure {
         Class<? extends Extension> strategy;
         Rule rule;
 
-        // Whether the rule is a method for the pair that excluded a conversion. It is the same offer with and without
-        // it.
+        // Whether the rule is a method for the pair that excluded a conversion. Equality does not use it.
         @With
         @EqualsAndHashCode.Exclude
         boolean excluding;

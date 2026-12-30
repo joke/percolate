@@ -1,4 +1,4 @@
-package io.github.joke.percolate.processor.internal.stages.expand;
+package io.github.joke.percolate.processor.internal.stages;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;

@@ -58,6 +58,12 @@ class OnlyByNameSpec extends Specification {
         errors("long map(int a); ${HIDDEN} default @Nullable Long find(Object key) { return null; }").empty
     }
 
+    def 'an annotation of a third party hides a method in the same way'() {
+        expect:
+        errors('long map(int a); @io.github.joke.percolate.thirdparty.Unlisted ' +
+                'default @Nullable Long find(Object key) { return null; }').empty
+    }
+
     def 'a method for the pair that excluded a conversion is named with the annotation'() {
         def found = errors('long map(int a); default @Nullable Long find(Object key) { return null; }')
 
