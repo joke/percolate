@@ -10,7 +10,8 @@ import lombok.Value;
 import static io.github.joke.percolate.processor.model.UnmappedLevels.DEFAULTS;
 
 // One method's raw, un-validated io.github.joke.percolate.spi.DirectiveSink recordings (design D7 of change
-// decouple-engine-from-strategy-semantics) — every reader's bind/input/scopeInput/reject call, merged,
+// decouple-engine-from-strategy-semantics) — every reader's bind/input/reject call, merged — and the scope inputs
+// from io.github.joke.percolate.spi.CallableSink.scopeInput (design D5 of change move-shared-decisions-into-engine),
 // before the duplicate-target and source-root rules diagnose and the binding tree is built (see BindingTree).
 @Value
 @AllArgsConstructor
