@@ -420,25 +420,53 @@ class StructureSpec extends Specification {
         MethodFit methods = Mock()
         def subject = new ChainCase(shapes, methods, picker, textForms, ctx)
         def call = offer(Rule.Kind.CALL)
-        def conversion = offer(Rule.Kind.CONVERT)
+        def conversion = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'CONVERT', 1, CODE, Premise.from(type('A'))))
 
         when:
         def chain = subject.chain(type('A'), type('C'), [conversion, call])
 
         then:
         _ * methods.isGenerated { it instanceof Rule } >> false
-        1 * methods.isForPair(call.rule, { it.toString() == 'A' }, { it.toString() == 'C' }) >> forPair
+        (forPair ? 2 : 1) * methods.isForPair(call.rule, { it.toString() == 'A' }, { it.toString() == 'C' }) >> forPair
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
         0 * _
 
         expect:
         labels(chain) == expected
+        chain.last().excluding == forPair
 
         where:
         forPair | expected
         true    | ['CALL']
         false   | ['CONVERT', 'CALL']
+    }
+
+    def 'a rule takes the source if a premise is the source: #premise'() {
+        def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, CODE, Premise.from(type(premise)))
+
+        expect:
+        chainCase.takes(rule, type('A')) == takes
+
+        where:
+        premise | takes
+        'A'     | true
+        'B'     | false
+    }
+
+    def 'a method for the pair that excluded no conversion of the source says nothing'() {
+        def call = offer(Rule.Kind.CALL)
+        def other = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'parse', 1, CODE, Premise.from(type('String'))))
+
+        when:
+        def found = chainCase.methodsOnly(type('A'), type('C'), [other, call])
+
+        then:
+        0 * _
+
+        expect:
+        found == [call]
+        !found.first().excluding
     }
 
     def 'only a call of the author can be a method for the pair: #kind, generated #generated'() {
@@ -560,6 +588,7 @@ class StructureSpec extends Specification {
         def chain = subject.chain(type('String'), type('int'), [detour, direct])
 
         then:
+        1 * subject.usable(type('String'), type('int'), [detour, direct]) >> { callRealMethod() }
         1 * subject.hasMethodForPair(type('String'), type('int'), [detour, direct]) >> false
         1 * subject.isUnreadableText(type('String'), type('int')) >> true
         _ * methods.isGenerated { it instanceof Rule } >> false

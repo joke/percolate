@@ -19,16 +19,19 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // return type is assignable to the demanded output and .named with those of a name, each invoked on its own receiver.
 // Assignability is the one type question it asks, routed through Types.isAssignable — a single seam call a unit
 // spec stubs while the return-type/output TypeMirrors stay opaque never-stubbed tokens.
+// A method that is called only by its name is no answer to producing.
 @RequiredArgsConstructor
 final class IndexCallableMethods implements CallableMethods {
 
     private final List<CandidateDescriptor> candidates;
     private final Function<ResolvedMethod, List<CallParameter>> parameters;
+    private final Predicate<ResolvedMethod> onlyByName;
     private final Types types;
 
     @Override
     public Stream<MethodCandidate> producing(final TypeMirror outputType) {
-        return matching(candidate -> types.isAssignable(candidate.getReturnType(), outputType));
+        return matching(candidate ->
+                !onlyByName.test(candidate.getMethod()) && types.isAssignable(candidate.getReturnType(), outputType));
     }
 
     @Override

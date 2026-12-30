@@ -174,6 +174,11 @@ default @Nullable Long find(Object key) { ... }     // never used because of its
 - A new reader in `strategies-builtin` declares it through `CallableSink.onlyByName()`. So the engine reads no annotation, and a third party can use an annotation of its own.
 - Two supertypes that declare one method, one with and one without it, are an error, as for each other declaration.
 
+Decided during the implementation:
+
+- The error names the annotation only if a removed conversion takes the source itself. A goal is also offered conversions of other values, for example the unboxing of an `Integer` for an `int`. They are no conversion of the pair that the author has, so the error of such a method stays as before.
+- The advice is added to the refusal of the method. Its offer records that it excluded a conversion.
+
 *Alternative:* the method is hidden from `using` too. Rejected: a method that nothing can call needs no annotation, but a `private` one.
 
 *Alternative:* the name `@Ignore`. Not possible: it exists, and it is about properties. `@Hidden` does not say that `using` still works.

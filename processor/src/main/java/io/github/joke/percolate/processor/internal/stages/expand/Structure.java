@@ -8,8 +8,11 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
+import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
@@ -244,8 +247,19 @@ class Structure {
 
     // A rule with the strategy that offers it.
     @Value
+    @AllArgsConstructor
     static class Offer {
         Class<? extends Extension> strategy;
         Rule rule;
+
+        // Whether the rule is a method for the pair that excluded a conversion. It is the same offer with and without
+        // it.
+        @With
+        @EqualsAndHashCode.Exclude
+        boolean excluding;
+
+        Offer(final Class<? extends Extension> strategy, final Rule rule) {
+            this(strategy, rule, false);
+        }
     }
 }

@@ -69,8 +69,11 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(irrelevant, output) >> false
         1 * types.isAssignable(irrelevant, output) >> false
         1 * parameters.of(ctx, makeHuman) >> []
+        1 * parameters.isOnlyByName(ctx, makeHuman) >> false
         1 * parameters.of(ctx, noArg) >> []
+        1 * parameters.isOnlyByName(ctx, noArg) >> false
         1 * parameters.of(ctx, pair) >> []
+        1 * parameters.isOnlyByName(ctx, pair) >> false
         0 * _
 
         expect:
@@ -99,7 +102,9 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(humanReturn, output) >> false
         1 * types.isAssignable(stringReturn, output) >> true
         1 * parameters.of(ctx, makeHuman) >> []
+        1 * parameters.isOnlyByName(ctx, makeHuman) >> false
         1 * parameters.of(ctx, describe) >> []
+        1 * parameters.isOnlyByName(ctx, describe) >> false
         0 * _
 
         expect:
@@ -123,6 +128,7 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.satisfyingAll([method]) >> Optional.of(method)
         1 * types.isAssignable(returnType, output) >> true
         1 * parameters.of(ctx, method) >> []
+        1 * parameters.isOnlyByName(ctx, method) >> false
         0 * _
 
         expect:

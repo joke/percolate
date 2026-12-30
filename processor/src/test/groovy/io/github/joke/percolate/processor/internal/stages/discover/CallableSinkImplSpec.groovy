@@ -25,4 +25,16 @@ class CallableSinkImplSpec extends Specification {
         expect:
         sink.declarations().scopeInputs == [new ScopeInputOverride(parameter, 'locale', Visibility.INHERITED)]
     }
+
+    def 'onlyByName is recorded: #declared'() {
+        if (declared) {
+            sink.onlyByName()
+        }
+
+        expect:
+        sink.declarations().onlyByName == declared
+
+        where:
+        declared << [true, false]
+    }
 }

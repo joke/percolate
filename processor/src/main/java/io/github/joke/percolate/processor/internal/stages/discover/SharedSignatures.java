@@ -121,6 +121,7 @@ final class SharedSignatures {
     String directives(final MapperContext ctx, final ResolvedMethod method) {
         final var sink = readers.read(ctx, method);
         final var parameters = method.getMethod().getParameters();
+        final var callable = readers.callable(ctx, method);
         final var declared = Stream.of(
                         sink.getBinds().stream().map(this::bindText),
                         sink.getFills().stream().map(this::fillText),
@@ -131,8 +132,8 @@ final class SharedSignatures {
                         sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
                         branchTexts(sink.getBranches()),
                         sink.getReverses().stream().map(this::reverseText),
-                        readers.callable(ctx, method).getScopeInputs().stream()
-                                .map(override -> parameterText(override, parameters)))
+                        callable.getScopeInputs().stream().map(override -> parameterText(override, parameters)),
+                        Stream.of("onlyByName").filter(text -> callable.isOnlyByName()))
                 .flatMap(identity())
                 .sorted()
                 .collect(toUnmodifiableList());

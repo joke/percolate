@@ -50,7 +50,8 @@ if the method takes the source and returns the target type or its box, also if p
 nullness. So `@Nullable Status find(Other other)` for a `Status` that is not `@Nullable` is an error, and percolate
 does not convert the enum itself. Also a method with a general parameter counts: `@Nullable Long find(Object key)`
 excludes the widening from an `int` to a `long`. A method that percolate generates does not count, and neither does a
-method that returns a narrower type, such as a `Short` for an `int`. Other methods can still be a step to the target.
+method that returns a narrower type, such as a `Short` for an `int`. Other methods can still be a step to the target. To keep such a helper without this effect, put
+xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`] on it.
 
 == The cases in one mapper
 

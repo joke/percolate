@@ -16,6 +16,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableMap;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 import static javax.lang.model.element.ElementKind.METHOD;
 import static javax.lang.model.element.Modifier.ABSTRACT;
 import static javax.lang.model.element.Modifier.PRIVATE;
@@ -44,7 +45,10 @@ final class CallableMethodFilter {
                 .map(CandidateDescriptor::getMethod)
                 .distinct()
                 .collect(toUnmodifiableMap(method -> method, method -> parameters.of(ctx, method)));
-        return new IndexCallableMethods(callable, method -> requireNonNull(read.get(method)), types);
+        final var named = read.keySet().stream()
+                .filter(method -> parameters.isOnlyByName(ctx, method))
+                .collect(toUnmodifiableSet());
+        return new IndexCallableMethods(callable, method -> requireNonNull(read.get(method)), named::contains, types);
     }
 
     // The names of the methods that can be called, for a proposal for an unknown name.

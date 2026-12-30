@@ -95,7 +95,7 @@ class GuardedReadersSpec extends Specification {
     def 'what the readers declare about a callable method is asked through the context'() {
         MapperContext ctx = Mock()
         GuardedReaders subject = Spy(constructorArgs: [[readerA, readerB], guard])
-        def declarations = new CallableDeclarations([])
+        def declarations = new CallableDeclarations([], false)
 
         when:
         def result = subject.callable(ctx, method)

@@ -49,7 +49,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * readers.read(ctx, method) >> declaring {
             it.bind(['first'], [], Subjects.none())
             it.bindAll([], ['p'], [], Subjects.none())
@@ -71,7 +71,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * readers.read(ctx, method) >> declaring { it.reverse(Optional.of('to'), Subjects.none()) }
         0 * _
 
@@ -87,7 +87,7 @@ class DiscoverMappingsStageSpec extends Specification {
         def result = stage.readMethod(method, UnmappedLevels.DEFAULTS, ctx)
 
         then:
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * readers.read(ctx, method) >> declaring {
             it.reject(Subjects.none(), 'malformed on the reader\'s own terms')
         }
@@ -113,7 +113,7 @@ class DiscoverMappingsStageSpec extends Specification {
 
         then:
         1 * readers.readMapper(ctx) >> new DirectiveSinkImpl()
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * readers.read(ctx, method) >> declaring { it.bind(['first'], [], Subjects.none()) }
         1 * reverses.apply({ it.directives.method.is(method) }, { it*.directives*.method == [method] }, ctx) >> {
             ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives
@@ -138,7 +138,7 @@ class DiscoverMappingsStageSpec extends Specification {
 
         then:
         1 * readers.readMapper(ctx) >> declaring { sink -> atMapper.each { sink.unmapped(it.key, it.value) } }
-        1 * readers.callable(ctx, method) >> new CallableDeclarations([])
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * readers.read(ctx, method) >> declaring { sink -> atMethod.each { sink.unmapped(it.key, it.value) } }
         1 * reverses.apply({ it.reverses == [] }, { it.size() == 1 }, ctx) >> {
             ReadMethod read, List<ReadMethod> all, MapperContext context -> read.directives

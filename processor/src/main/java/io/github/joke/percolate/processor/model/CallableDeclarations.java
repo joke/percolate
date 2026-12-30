@@ -7,4 +7,7 @@ import lombok.Value;
 @Value
 public class CallableDeclarations {
     List<ScopeInputOverride> scopeInputs;
+
+    // Whether only a mapping that names the method calls it.
+    boolean onlyByName;
 }

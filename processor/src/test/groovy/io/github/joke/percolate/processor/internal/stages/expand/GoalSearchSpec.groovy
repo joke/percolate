@@ -126,6 +126,24 @@ class GoalSearchSpec extends Specification {
         node.rules == []
     }
 
+    def 'the refusal of a method that excluded a conversion gets the hint'() {
+        def offered = rule('find')
+        def refused = Refusal.of(Subjects.none(), 'by the engine')
+        def hinted = Refusal.of(Subjects.none(), 'with a hint')
+        def node = search.nodeOf(root)
+
+        when:
+        search.weigh(node, offer(offered).withExcluding(true))
+
+        then:
+        1 * admission.refusalOf(root, offered) >> Optional.of(refused)
+        1 * admission.hinted(offered, refused) >> hinted
+        0 * _
+
+        expect:
+        node.refusals == [hinted]
+    }
+
     def 'a rule with a weight that is not permitted, or that does not apply, is dropped'() {
         def heavy = rule('heavy', -1)
         def useless = rule('useless')

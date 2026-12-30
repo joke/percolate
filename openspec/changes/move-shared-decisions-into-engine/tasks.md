@@ -28,10 +28,10 @@
 
 ## 5. `@OnlyByName`
 
-- [ ] 5.1 Add the annotation, `CallableSink.onlyByName` and the reader in `strategies-builtin` (design D6). Leave such a method out of `CallableMethods.producing`. Verify with unit specs, and with compile tests for a method with a body, an abstract one and one of a used type: each is not called because of its types, and is called with `using`.
-- [ ] 5.2 Verify with compile tests that a hidden method excludes no conversion, that it is no part of an ambiguity, that `@Reverse` still finds it, and that two inherited declarations with and without it are an error.
-- [ ] 5.3 Name the annotation in the error of a method that excludes a conversion. Verify with the pair `int` and `long` beside `@Nullable Long find(Object key)`, and that the error of other calls does not change.
-- [ ] 5.4 Document the annotation on the page about conversion methods, with a compiled example, and link it from `structure.adoc`. Verify with the Antora build.
+- [x] 5.1 Add the annotation, `CallableSink.onlyByName` and the reader in `strategies-builtin` (design D6). Leave such a method out of `CallableMethods.producing`. Verify with unit specs, and with compile tests for a method with a body, an abstract one and one of a used type: each is not called because of its types, and is called with `using`.
+- [x] 5.2 Verify with compile tests that a hidden method excludes no conversion, that it is no part of an ambiguity, that `@Reverse` still finds it, and that two inherited declarations with and without it are an error.
+- [x] 5.3 Name the annotation in the error of a method that excludes a conversion. Verify with the pair `int` and `long` beside `@Nullable Long find(Object key)`, and that the error of other calls does not change.
+- [x] 5.4 Document the annotation on the page about conversion methods, with a compiled example, and link it from `structure.adoc`. Verify with the Antora build.
 
 ## 6. The documentation
 

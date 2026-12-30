@@ -115,6 +115,37 @@ Nested containers can cause the same error, because the types do not contain the
 `List<List<String>>` with one list for each element, or with one list for all elements. Write a `default` method for
 the pair of types, and it wins.
 
+[#_only_by_name]
+== Hide a method from the search by types: `@OnlyByName`
+
+A method of your mapper counts for each pair of types that it accepts, also if its parameter is general. So a helper
+such as `@Nullable Long find(Object key)` is a method for the pair `int` and `long`. It excludes the widening, and a
+`long` target that is not `@Nullable` does not compile (see xref:structure.adoc#_methods_for_a_pair[Methods for a pair]).
+
+Put `@OnlyByName` on such a method:
+
+[source,java]
+----
+include::example$conversion/VisitMapper.java[tag=mapper]
+
+include::example$conversion/VisitMapper.java[tag=model]
+----
+
+[source,java]
+----
+include::example$conversion/VisitMapperImpl.java[tag=map,indent=0]
+----
+
+* Percolate never selects the method because of its types: not for a pair, not as a step of a chain, not as a method
+  that fits and not for an element. It excludes no conversion and is no part of an ambiguity.
+* `using` with its name still calls it.
+* You can use it on a method of your mapper and on a method of a xref:used-mappers.adoc[used type]. Percolate still
+  generates the body of an abstract method with it.
+* Percolate reads it at the declaration that it calls. A method that overrides a method with the annotation must repeat
+  it.
+* For a class of a library, you cannot add the annotation. Add a method for the pair to your mapper instead. It wins over
+  the method of the library.
+
 [#_using]
 == Name the method: `using`
 
