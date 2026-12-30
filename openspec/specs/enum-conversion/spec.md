@@ -189,9 +189,9 @@ statement; `ARROW` SHALL always render the modern expression. This selection SHA
 strategy; the engine SHALL make no part of it.
 
 The strategy SHALL obtain the option value through the generic seam lookup
-`ResolveCtx.option("percolate.switch.style")`, reached from its render context's `resolveCtx()`, and SHALL parse
+`ResolveCtx.option("percolate.switch.style")`, reached from the `ResolveCtx` that it gets with the goal, and SHALL parse
 the raw value itself (an absent value means `AUTO`, and an unknown value is an error). It SHALL NOT read a feature-named accessor;
-`BodyRenderContext.switchStyle()` no longer exists.
+Neither `ResolveCtx` nor `CodeContext` has a `switchStyle()` accessor.
 
 #### Scenario: AUTO on a Java 11 target renders a classic switch statement
 - **WHEN** `switch.style` is absent (AUTO) and the target is Java 11
@@ -207,8 +207,8 @@ the raw value itself (an absent value means `AUTO`, and an unknown value is an e
 
 #### Scenario: The style is read through the generic seam
 - **WHEN** the enum conversion codegen resolves the effective switch style
-- **THEN** it reads the raw value via `resolveCtx().option("percolate.switch.style")` and parses it itself
-- **AND** its source contains no call to a `switchStyle()` accessor on the render context
+- **THEN** it reads the raw value via `ResolveCtx.option("percolate.switch.style")` and parses it itself
+- **AND** its source contains no call to a `switchStyle()` accessor on the `ResolveCtx` or the `CodeContext`
 
 #### Scenario: An unknown style is an error
 - **WHEN** `-Apercolate.switch.style=nonsense` is set
