@@ -17,14 +17,14 @@ public interface Presence extends Container {
     boolean acceptsNull();
 
     /**
-     * The code that makes a container with its value. A code that creates the container with a diamond, such as
-     * {@code new Box<>(…)}, must be {@link Codegen#inferred}.
+     * The code that makes a container with its value. A code that creates a different class with a diamond, such as
+     * {@code new BoxImpl<>(…)} for a {@code Box}, must be {@link Codegen#inferred}.
      */
     Codegen wrap();
 
     /**
      * The code that makes a container with its value, or an empty one if the value is {@code null}. As for
-     * {@link #wrap}, a code with a diamond must be {@link Codegen#inferred}.
+     * {@link #wrap}, a code that creates a different class with a diamond must be {@link Codegen#inferred}.
      */
     Codegen ofNullable();
 

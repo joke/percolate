@@ -100,4 +100,24 @@ class StepBodySpec extends Specification {
         expect:
         answers*.toString() == ['var x = 1;\n', 'x', 'var x = 1;\n']
     }
+
+    def 'a second rendering of a body starts with the names of the first one'() {
+        def locals = new Locals(result, [])
+        def body = new StepBody(method, locals, mapped, step, premise, result, Optional.of('item'), Optional.empty())
+
+        when:
+        def lambda = body.lambda()
+        def value = body.value()
+
+        then:
+        1 * method.lambdaBody(mapped, step, result) >> { CodeBlock.of('$N', locals.newName('n')) }
+        1 * method.declarations(result) >> CodeBlock.builder()
+        1 * method.inline(result) >> { CodeBlock.of('$N', locals.newName('n')) }
+        0 * _
+
+        expect:
+        lambda.toString() == 'item -> n'
+        value.toString() == 'n'
+        locals.newName('n') == 'n_'
+    }
 }

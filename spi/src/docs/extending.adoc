@@ -452,9 +452,11 @@ A code states what its result is. percolate reads only this statement. It does n
 necessary, percolate makes a helper method with these statements
 |===
 
-State `inferred` for each expression with a diamond, such as `new BoxImpl<>(value)`, and for a call of a generic method
-whose type arguments come only from the place. percolate then adds a cast where the place gives no type, such as the
-result of a lambda. This container puts a value into a `Crate` with a diamond:
+State `inferred` for an expression whose type the compiler finds only from its place: a diamond that creates a
+different class than the declared one, such as `new BoxImpl<>(value)` for a `Box`, and a call of a generic method whose
+type arguments come only from the place. percolate then adds a cast where the place gives no type, such as the result of
+a lambda. A diamond that creates the declared class from its value, such as `new Box<>(value)` for a `Box`, states
+nothing: javac reports a cast to the same type as redundant. This container puts a value into a `Crate` with a diamond:
 
 [source,java]
 ----

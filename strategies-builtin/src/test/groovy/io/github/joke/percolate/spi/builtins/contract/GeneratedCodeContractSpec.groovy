@@ -34,6 +34,23 @@ class GeneratedCodeContractSpec extends Specification {
                 .contains('Tally.of(values.stream().map(')
     }
 
+    def 'a body that is asked two times leaves no helper method without a call'() {
+        def sifted = type('Sifted', '''
+                public static Sifted of(java.util.stream.Stream<String> texts) { return new Sifted(); }''')
+        def probe = type('Probe', '''
+                public static Probe of(java.util.stream.Stream<?> sifted) { return new Probe(); }''')
+
+        when:
+        def compilation = compile('Probe map(java.util.List<java.util.List<Integer>> values);', sifted, probe)
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+        (generated(compilation) =~ /private Sifted toSifted/).count == 1
+    }
+
     def 'a defect of a rule is an error that names the extension and the step: #type'() {
         when:
         def compilation = compile("$type map(String value);", type(type, ''))

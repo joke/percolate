@@ -1,14 +1,17 @@
 package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.spi.Body;
 import io.github.joke.percolate.spi.Premise;
 import java.util.Optional;
+import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
 
 import static lombok.AccessLevel.PACKAGE;
 
@@ -30,11 +33,14 @@ final class StepBody implements Body {
     @Getter(PACKAGE)
     private final Optional<CodeBlock> read;
 
-    @Getter(value = PACKAGE, lazy = true)
-    private final CodeBlock content = locals.isolated(() -> method.lambdaBody(mapped, step, result));
+    // The names that were taken before the first rendering of the body.
+    private @Nullable NameAllocator start;
 
     @Getter(value = PACKAGE, lazy = true)
-    private final Apart apart = locals.isolated(this::renderApart);
+    private final CodeBlock content = rendering(() -> method.lambdaBody(mapped, step, result));
+
+    @Getter(value = PACKAGE, lazy = true)
+    private final Apart apart = rendering(this::renderApart);
 
     @Override
     public CodeBlock lambda() {
@@ -64,6 +70,16 @@ final class StepBody implements Body {
     @Override
     public CodeBlock value() {
         return getApart().getValue();
+    }
+
+    @VisibleForTesting
+    <T> T rendering(final Supplier<T> body) {
+        final var first = start;
+        if (first == null) {
+            start = locals.snapshot();
+            return locals.isolated(body);
+        }
+        return locals.replayed(first, () -> locals.isolated(body));
     }
 
     @VisibleForTesting

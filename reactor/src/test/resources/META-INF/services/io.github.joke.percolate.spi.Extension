@@ -3,3 +3,5 @@ io.github.joke.percolate.matrix.LatchContainer
 io.github.joke.percolate.matrix.BagContainer
 io.github.joke.percolate.matrix.CrateContainer
 io.github.joke.percolate.matrix.ChestContainer
+io.github.joke.percolate.matrix.ParcelContainer
+io.github.joke.percolate.matrix.TinContainer
