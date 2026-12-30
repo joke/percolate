@@ -29,7 +29,7 @@ class ThirdPartyAmbientSpec extends Specification {
 
         expect:
         new MapperRunner().run(
-                ["@Mapper public interface TheMapper { @Map(target = \"item\", source = \"item\") " +
+                ['@Mapper public interface TheMapper { @Map(target = "item", source = "item") ' +
                          "Box map(${FROM} Context ctx, Item item); ${conversion} }", *TYPES],
                 'map', 'new Context(), new Item()') == 'ic'
     }
@@ -40,7 +40,7 @@ class ThirdPartyAmbientSpec extends Specification {
 
         expect:
         new MapperRunner().run(
-                ["@Mapper(uses = Helper.class) public interface TheMapper { @Map(target = \"item\", source = \"item\") " +
+                ['@Mapper(uses = Helper.class) public interface TheMapper { @Map(target = "item", source = "item") ' +
                          "Box map(${FROM} Context ctx, Item item); }", helper, *TYPES],
                 'map', 'new Context(), new Item()') == 'ic'
     }

@@ -52,8 +52,7 @@ public final class MapperContext {
     private boolean mapperError;
 
     @Getter(NONE)
-    private final ConcurrentMap<ExecutableElement, CallableDeclarations> callableDeclarations =
-            new ConcurrentHashMap<>();
+    private final ConcurrentMap<ExecutableElement, CallableDeclarations> declarations = new ConcurrentHashMap<>();
 
     // The plan of each abstract method, or none before the search.
     private List<MethodPlan> plans = List.of();
@@ -91,7 +90,7 @@ public final class MapperContext {
     // What the readers declare about the method, which they are asked one time.
     public CallableDeclarations callableDeclarations(
             final ExecutableElement method, final Function<ExecutableElement, CallableDeclarations> read) {
-        return callableDeclarations.computeIfAbsent(method, read);
+        return declarations.computeIfAbsent(method, read);
     }
 
     public void keepDebugFiles(final Map<String, String> files) {

@@ -196,7 +196,7 @@ class MethodCallBridgeSpec extends Specification {
     }
 
     def 'premiseFor makes a premise with the name and the type of the parameter: by name #byName'() {
-        def type = Mock(TypeMirror)
+        TypeMirror type = Mock()
 
         when:
         def premise = new MethodCallBridge().premiseFor(mapped('arg', type), byName)

@@ -101,7 +101,7 @@ class GuardedReadersSpec extends Specification {
         def result = subject.callable(ctx, method)
 
         then:
-        1 * ctx.callableDeclarations(element, { it instanceof Function }) >> { e, Function read -> read.apply(e) }
+        1 * ctx.callableDeclarations(element) { it instanceof Function } >> { e, Function read -> read.apply(e) }
         1 * subject.readCallable(ctx, method) >> declarations
         1 * subject._
         0 * _

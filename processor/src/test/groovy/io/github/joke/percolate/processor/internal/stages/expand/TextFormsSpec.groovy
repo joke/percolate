@@ -75,9 +75,8 @@ class TextFormsSpec extends Specification {
         1 * subject.matching(type, ctx) >> [first, second]
         1 * subject.refusal([first, second], type, ctx) >> refusal
         1 * subject._
-        0 * _
-
         def thrown = thrown(TwoTextFormsException)
+        0 * _
 
         expect:
         thrown.refusal.is(refusal)
@@ -94,8 +93,8 @@ class TextFormsSpec extends Specification {
         expect:
         refusal.subject == Subjects.none()
         !refusal.fallback
-        refusal.reason.apply(null) == Optional.of("percolate finds more than one form for the text of Locale: " +
-                "${first.class.name} and ${second.class.name}".toString())
+        refusal.reason.apply(null) == Optional.of('percolate finds more than one form for the text of Locale: ' +
+                "${first.class.name} and ${second.class.name}")
         refusal.correction.apply(null) == Optional.of('Remove one of them from the processor path')
     }
 

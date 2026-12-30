@@ -14,11 +14,11 @@ final class CallableSinkImpl implements CallableSink {
 
     private final List<ScopeInputOverride> scopeInputs = new ArrayList<>();
 
-    private boolean onlyByName;
+    private boolean calledByNameOnly;
 
     @Override
     public void onlyByName() {
-        onlyByName = true;
+        calledByNameOnly = true;
     }
 
     @Override
@@ -28,6 +28,6 @@ final class CallableSinkImpl implements CallableSink {
 
     @VisibleForTesting
     CallableDeclarations declarations() {
-        return new CallableDeclarations(List.copyOf(scopeInputs), onlyByName);
+        return new CallableDeclarations(List.copyOf(scopeInputs), calledByNameOnly);
     }
 }

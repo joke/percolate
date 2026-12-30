@@ -361,9 +361,6 @@ class GoalSearchSpec extends Specification {
         needed.get().goal == argument
     }
 
-    private Structure.Offer offer(final Rule rule) {
-        new Structure.Offer(strategy.getClass(), rule)
-    }
 
     def 'percolate explains an absent source after the strategies, if none refused the goal: #refused'() {
         def node = search.nodeOf(root)
@@ -385,5 +382,9 @@ class GoalSearchSpec extends Specification {
         refused                                   | asked
         []                                        | 1
         [Refusal.of(Subjects.none(), 'by a strategy')] | 0
+    }
+
+    private Structure.Offer offer(final Rule rule) {
+        new Structure.Offer(strategy.getClass(), rule)
     }
 }

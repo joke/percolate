@@ -3,10 +3,8 @@ package io.github.joke.percolate.spi.builtins.text
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TextForm
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Weights
