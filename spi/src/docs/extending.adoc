@@ -206,7 +206,9 @@ answer is empty, and the type has no conversion to a `String`
 the type has no conversion from a `String`
 |===
 
+A strategy asks `ResolveCtx.textForm(type)` for the form of a type, and gets an empty answer if the type has none.
 Two forms for one type are a compile error, also if one of them is built in. A method of the mapper solves it.
+Percolate reports the error itself, so your extension needs no code for it.
 
 [source,java]
 ----
@@ -225,6 +227,17 @@ include::example$extending/PriceMapper.java[tag=mapper]
 include::example$extending/PriceMapperImpl.java[indent=0]
 ----
 
+== What percolate decides for each extension
+
+Some rules are about all extensions together. Percolate applies them, so your extension needs no code for them:
+
+* A method of the author for a pair of types excludes each conversion of this pair, also yours, and also if percolate
+  cannot call the method because of the nullness (see xref:structure.adoc#_methods_for_a_pair[Methods for a pair]).
+* Two text forms for one type are refused, and the text is not read as a different type first.
+* A source that can be absent, for a target that cannot take this, is explained, and so is a type argument with a
+  different nullness. A `Refusal` of your extension for the same target replaces the text of percolate.
+* A method with xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`] is not found by its types.
+
 == An annotation
 
 A `DirectiveReader` translates the annotations that it owns into calls on `DirectiveSink`. It is the way to support a
@@ -238,11 +251,11 @@ third-party annotation, without a change of percolate:
 * `ignoreTarget`: a property keeps the default of its class
 * `ignoreSource`: a property of a source that nothing needs to read
 * `branch`: a subtype of the source has a mapping of its own
-* `scopeInput`: a parameter of the mapper method becomes a named scope input
 * `reverse`: the method takes the declarations of the method of the opposite direction
 * `reject`: what the author wrote is wrong
 
-Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Reverse` and `@Ambient` readers are in
+Percolate's own `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Reverse`, `@Ambient` and `@OnlyByName` readers
+are in
 `strategies-builtin` and use this surface only.
 
 A reader publishes an `input` under a key of its choice, and a conversion or a rule strategy reads that key with
@@ -250,7 +263,36 @@ A reader publishes an `input` under a key of its choice, and a conversion or a r
 `DirectiveSink` extends `LevelSink`, and percolate calls `readMapper` with a `LevelSink` for the type of the mapper.
 
 Percolate also calls `readMethod` for each method of the mapper that has a body. What the reader declares there would
-have no effect, so it is a compile error, except a `scopeInput`. Your reader needs no check of its own for this.
+have no effect, so it is a compile error. Your reader needs no check of its own for this.
+
+=== Facts about a method
+
+Percolate calls `readCallable` one time for each method that it generates or can call: a method of the mapper, with or
+without a body, and a method of a used type. There the reader declares facts about the method with a `CallableSink`:
+
+* `scopeInput`: a parameter has a name in the scope. With `Visibility.INHERITED`, the parameter of the mapper method
+  provides an ambient value, and the parameter of a called method takes it, as with
+  xref:ambient-parameters.adoc[`@Ambient`].
+* `onlyByName`: percolate never selects the method because of its types, as with
+  xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`].
+
+This reader makes an annotation of its own, `@FromContext`, declare ambient values:
+
+[source,java]
+----
+@Override
+public void readCallable(ExecutableElement method, CallableSink sink) {
+    method.getParameters().forEach(parameter -> {
+        var annotation = parameter.getAnnotation(FromContext.class);
+        if (annotation != null) {
+            sink.scopeInput(parameter, annotation.value(), Visibility.INHERITED);
+        }
+    });
+}
+----
+
+A strategy that calls methods reads the result from `MethodCandidate.getParameters()`: the name, the `TypeUse` and, for
+an inherited parameter, the key.
 
 === The reverse of a declaration
 
