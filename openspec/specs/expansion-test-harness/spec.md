@@ -10,7 +10,7 @@ This spec defines the test infrastructure for the engine: the `ResolveCtx` type-
 
 The discovery stage SHALL contain no annotation interpretation: it invokes the registered `DirectiveReader`s and
 assembles what they declare. Every raw `javax.lang.model` read of a mapping annotation SHALL live in a reader,
-outside the `processor` module, and each reader SHALL be unit-testable against a **mocked `DirectiveSink`**
+outside the `processor` module, and each reader SHALL be unit-testable against a **mocked sink** (`DirectiveSink` or `CallableSink`)
 without compiling sources.
 
 The remaining discovery reads (member enumeration via `getLocalAndInheritedMethods`/`getAllMembers`, the
@@ -24,7 +24,7 @@ construct a `JavacTask` or a javac-backed type fixture.
 #### Scenario: A directive reader unit-tests against a mocked sink
 
 - **WHEN** a `DirectiveReader`'s unit spec exercises it
-- **THEN** it passes an opaque mocked method element and asserts the calls made on a mocked `DirectiveSink`, compiling nothing
+- **THEN** it passes an opaque mocked method element and asserts the calls made on a mocked `DirectiveSink` or `CallableSink`, compiling nothing
 
 #### Scenario: Discovery's pure decision logic is unit-tested without javac
 

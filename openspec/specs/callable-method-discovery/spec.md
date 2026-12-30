@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This spec defines the callable method discovery stage that walks the `@Mapper` interface's full method linearisation and produces an index of the methods that percolate can call: by the type of their result for a conversion, and by their name for a binding with `@Map(using)`.
+This spec defines the callable method discovery stage that walks the `@Mapper` interface's full method linearisation and produces an index of the methods that percolate can call: by the type of their result for a conversion, and by their name for a binding with `@Map(using)`. A method that is called only by its name is found by its name only.
 
 ## Requirements
 
@@ -59,19 +59,20 @@ The stage SHALL NOT walk methods declared on any other types — including types
 
 ### Requirement: MethodCandidate carries method and receiver
 
-`MethodCandidate` SHALL be an immutable Lombok `@Value` type with two fields:
+`MethodCandidate` SHALL be an immutable Lombok `@Value` type with three fields:
 
 - `ResolvedMethod method` — the method, with its parameter types, return type and exception types resolved against the type that contains it. It also exposes the `ExecutableElement` for names, annotations and modifiers.
 - `Receiver receiver` — an abstraction over the call expression's receiver (e.g. `this`).
+- `List<CallParameter> parameters` — the parameters in the order of the declaration (see `expansion-strategy-spi`).
 
 `MethodCandidate` SHALL NOT carry pre-computed weights; consumers compute weight from the candidate's method and the bridge query.
 
-#### Scenario: MethodCandidate exposes both fields
-- **WHEN** a `MethodCandidate` is constructed with a method and receiver
-- **THEN** `getMethod()` and `getReceiver()` return those values
+#### Scenario: MethodCandidate exposes its fields
+- **WHEN** a `MethodCandidate` is constructed with a method, a receiver and parameters
+- **THEN** `getMethod()`, `getReceiver()` and `getParameters()` return those values
 
 #### Scenario: MethodCandidate is value-equal
-- **WHEN** two `MethodCandidate` instances are constructed with equal method and receiver
+- **WHEN** two `MethodCandidate` instances are constructed with equal method, receiver and parameters
 - **THEN** they are `equal` and have equal `hashCode`s
 
 #### Scenario: One inherited method in two containers gives two candidates
@@ -114,7 +115,7 @@ The `DiscoverCallableMethodsStage` stage SHALL NOT precompute, cache, or attach 
 
 #### Scenario: MethodCandidate exposes ExecutableElement unchanged
 - **WHEN** the source of `MethodCandidate` is inspected
-- **THEN** it exposes exactly the two fields `method` and `receiver` plus their Lombok-generated accessors
+- **THEN** it exposes exactly the three fields `method`, `receiver` and `parameters` plus their Lombok-generated accessors
 - **AND** no `nullability` or `producedFrom` field is added
 
 #### Scenario: Bridge derives return-type nullability from MethodCandidate.method
@@ -192,11 +193,15 @@ A private or a static method of the mapper SHALL NOT be a conversion method. The
 
 ### Requirement: CallableMethods has a query by type and a query by name
 
-`CallableMethods` SHALL expose exactly two queries. `producing(TypeMirror)` SHALL return each candidate whose resolved return type is assignable to the type. `named(String)` SHALL return each candidate with that method name. Both SHALL return an empty stream if nothing matches. The interface SHALL NOT expose a mutation.
+`CallableMethods` SHALL expose exactly two queries. `producing(TypeMirror)` SHALL return each candidate whose resolved return type is assignable to the type, apart from a candidate that a reader declared as called only by its name (see `explicit-conversion-method`). `named(String)` SHALL return each candidate with that method name, also such a one. Both SHALL return an empty stream if nothing matches. The interface SHALL NOT expose a mutation.
 
 #### Scenario: producing matches covariantly
 - **WHEN** `producing(<Animal>)` is invoked and the index contains `Pet adopt(Dog d)`, where `Pet` is assignable to `Animal`
 - **THEN** the returned stream contains the candidate for `adopt(Dog)`
+
+#### Scenario: A candidate that is called only by its name
+- **WHEN** the index contains `@OnlyByName Pet find(Object key)`
+- **THEN** `producing(<Pet>)` does not return it, and `named("find")` returns it
 
 #### Scenario: producing returns empty when no candidate matches
 - **WHEN** `producing(<UnrelatedType>)` is invoked and no return type is assignable to it

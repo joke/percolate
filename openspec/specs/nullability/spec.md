@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the SPI-level `Nullability` enum with its two states, and the processor-internal `NullabilityResolver` / `NullabilityAnnotations` machinery that derives them for the types of mapper code. Establishes the package boundary (the resolver is processor-internal, a strategy reads a type with `ResolveCtx.typeUse`), the order of the rules for one position (primitive → declaration → type argument → nearest mark → `percolate.nullness.default`), and the error for annotations that the compiler hides.
+Defines the SPI-level `Nullability` enum with its two states, and the processor-internal `NullabilityResolver` / `NullabilityAnnotations` machinery that derives them for the types of mapper code. Establishes the package boundary (the resolver is processor-internal, a strategy reads a type with `ResolveCtx.typeUse`), the order of the rules for one position (primitive → declaration → type argument → nearest mark → `percolate.nullness.default`), and the error for annotations that the compiler hides. It also defines that the engine explains a null contradiction.
 
 ## Requirements
 
@@ -508,3 +508,15 @@ The type argument of a presence type, and of a sequence that does not accept `nu
 #### Scenario: An explicit annotation
 - **WHEN** a mapper declares `Flux<@Nullable String>`
 - **THEN** the elements are nullable
+
+### Requirement: The engine explains a null contradiction
+
+Percolate SHALL explain itself that a source can be absent and its declared target cannot, and that a type argument of the source has a different nullness. A strategy SHALL NOT need code for it. If a strategy refuses the same mapping, or handles the absent value with an option of the author, percolate SHALL NOT add this explanation.
+
+#### Scenario: Without the built-in strategies
+- **WHEN** only extensions of a third party are on the processor path, and a `@Nullable A` feeds an `A` that is not `@Nullable`
+- **THEN** the error says that the source can be `null`, and names the solutions
+
+#### Scenario: A wrong default
+- **WHEN** a `@Nullable Integer` feeds an `int`, and the binding declares `defaultValue = "abc"`
+- **THEN** the error names the wrong text, and does not propose a `defaultValue`

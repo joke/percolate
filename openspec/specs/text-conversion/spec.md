@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how a value of a simple type becomes a text and how a text becomes such a value: the built-in types, the form that a strategy author writes for one type, the check of a text in a declaration, and which route wins if a method of the author is also possible.
+Defines how a value of a simple type becomes a text and how a text becomes such a value: the built-in types, the form that a strategy author writes for one type, and the check of a text in a declaration. For the route that wins if a method of the author is also possible, refer to `mapping-structure`.
 
 ## Requirements
 
@@ -104,28 +104,20 @@ If methods of the author give a route from the source to the target, percolate S
 
 ### Requirement: Two forms for one type are an error
 
-If more than one form is for the type of a mapping, and no other route exists, the compilation SHALL fail, and the error SHALL name the forms. The order of the processor path SHALL have no effect. A type that no mapper uses SHALL cause no error.
+If more than one form is for the type of a mapping, and no other route exists, the compilation SHALL fail, and the error SHALL name the forms. The order of the processor path SHALL have no effect. Percolate SHALL NOT read the text as a different type and convert the result to this type. A strategy SHALL need no code for two forms. A type that no mapper uses SHALL cause no error.
 
 #### Scenario: A second form for a built-in type
 - **WHEN** a module has a form for `Locale`, and a `String` feeds a `Locale`
 - **THEN** the compilation fails, and the error names both forms
 
+#### Scenario: A narrower number
+- **WHEN** two forms are for `int`, and a `String` feeds an `int`
+- **THEN** the compilation fails, and the generated code does not parse a `byte`
+
+#### Scenario: A constant
+- **WHEN** two forms are for `Locale`, and a `constant` feeds a `Locale`
+- **THEN** the compilation fails, and the error names both forms and does not call the text wrong
+
 #### Scenario: A method beside two forms
 - **WHEN** the same mapper has the method `Locale parse(String tag)`
 - **THEN** the mapper compiles and calls `parse`
-
-### Requirement: A method for the pair is not replaced
-
-If a method that percolate can call takes the source and returns the target type or its box, percolate SHALL NOT use a built-in conversion to a text, from a text, or of a number to `BigInteger` or `BigDecimal` for this pair, also if the method cannot be used because of the nullness. An abstract method of the mapper SHALL NOT count.
-
-#### Scenario: A nullable result
-- **WHEN** a `String` feeds a `Status` that is not `@Nullable`, and the mapper has `@Nullable Status parse(String s)`
-- **THEN** the compilation fails, and the error says that the result can be `null`
-
-#### Scenario: A generated method beside the conversion
-- **WHEN** the mapper has the abstract method `@Nullable String text(@Nullable Integer value)`, and an `Integer` feeds a `String`
-- **THEN** the mapper compiles
-
-#### Scenario: A private method
-- **WHEN** the mapper has only a `private` method for the pair
-- **THEN** percolate uses the built-in conversion

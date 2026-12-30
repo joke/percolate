@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`DiscoverMappingsStage` is the second pipeline stage. It owns no annotation knowledge: it invokes the service-loaded `DirectiveReader`s (see `directive-reading`) and assembles one `MethodDirectives` per abstract method from what they declare through their `DirectiveSink` — the ordered bindings, the inputs keyed by target path, the published scope inputs, and the attached constraints. Every binding and input retains the underlying `AnnotationMirror` and the `AnnotationValue` of the member it came from, so later validation and diagnostic stages can point at the exact source token rather than the enclosing method.
+`DiscoverMappingsStage` is the second pipeline stage. It owns no annotation knowledge: it invokes the service-loaded `DirectiveReader`s (see `directive-reading`) and assembles one `MethodDirectives` per abstract method from what they declare through their `DirectiveSink` and `CallableSink` — the ordered bindings, the inputs keyed by target path, the published scope inputs, and the attached constraints. Every binding and input retains the underlying `AnnotationMirror` and the `AnnotationValue` of the member it came from, so later validation and diagnostic stages can point at the exact source token rather than the enclosing method.
 
 ## Requirements
 
@@ -11,7 +11,7 @@
 `DiscoverMappingsStage` SHALL produce one `MethodDirectives` for each abstract method of the `MapperShape`, in
 the same order. Each `MethodDirectives` carries the `ExecutableElement` together with what the readers declared
 for it: the ordered bindings, the inputs keyed by target path, the published scope inputs, and the attached
-constraints. The stage SHALL assemble these from `DirectiveSink` calls and SHALL read no annotation itself, so
+constraints. The stage SHALL assemble these from `DirectiveSink` and `CallableSink` calls and SHALL read no annotation itself, so
 what a binding means is the reader's knowledge and never the stage's.
 
 #### Scenario: A method with one @Map produces one binding
@@ -84,7 +84,7 @@ a pure reshaping of already-discovered directives.
 ### Requirement: Discovery runs directive readers and owns no annotation knowledge
 
 The discovery stage SHALL, for each abstract mapper method, invoke every registered `DirectiveReader` with a
-`DirectiveSink` and assemble the resulting bindings, inputs, scope inputs and constraints into the per-mapper
+`DirectiveSink` and a `CallableSink`, and assemble the resulting bindings, inputs, scope inputs and constraints into the per-mapper
 state the engine consumes. It SHALL interpret no annotation itself.
 
 What a reader **rejects** SHALL be reported here as a permanent diagnostic carrying the reader's own message
@@ -96,7 +96,7 @@ reading is now performed by readers, which live outside the `processor` module.
 
 #### Scenario: Discovery invokes every registered reader
 - **WHEN** an abstract mapper method is discovered
-- **THEN** each registered `DirectiveReader` is invoked exactly once for that method with a sink
+- **THEN** each registered `DirectiveReader` is invoked exactly once for that method with each sink
 
 #### Scenario: Discovery interprets no annotation
 - **WHEN** the discovery stage's sources are inspected

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, scope inputs, reverse declarations, reversal statements for options and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. Eight built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`, `@Reverse`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
+Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, reverse declarations, reversal statements for options and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. For each method that percolate generates or can call, a reader gets a `CallableSink`. Through this sink, it publishes scope inputs and declares that a method is called only by its name. Nine built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`, `@OnlyByName`, `@Reverse`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
 
 ## Requirements
 
@@ -30,15 +30,15 @@ decides **what to generate** rather than how a mapping behaves.
 
 ### Requirement: One built-in reader for each annotation
 
-`strategies-builtin` SHALL ship exactly eight readers, one per annotation: a `@Map`/`@MapList` reader, a
+`strategies-builtin` SHALL ship exactly nine readers, one per annotation: a `@Map`/`@MapList` reader, a
 `@MapAll`/`@MapAllList` reader, a
 `@MapEnum`/`@MapEnumList` reader, a `@MapSubtype`/`@MapSubtypeList` reader, an
-`@Ignore`/`@IgnoreList` reader, an `@Unmapped` reader, an `@Ambient` reader, and a `@Reverse` reader. Each SHALL live in the feature package of the
+`@Ignore`/`@IgnoreList` reader, an `@Unmapped` reader, an `@Ambient` reader, an `@OnlyByName` reader, and a `@Reverse` reader. Each SHALL live in the feature package of the
 strategies it serves.
 
 #### Scenario: One reader per annotation
 - **WHEN** the built-in readers are enumerated
-- **THEN** exactly eight are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Unmapped`, `@Ambient`, and `@Reverse` respectively
+- **THEN** exactly nine are registered, reading `@Map`, `@MapAll`, `@MapEnum`, `@MapSubtype`, `@Ignore`, `@Unmapped`, `@Ambient`, `@OnlyByName`, and `@Reverse` respectively
 
 #### Scenario: A reader ships beside its strategies
 - **WHEN** the `@MapEnum` reader is located
@@ -127,7 +127,7 @@ would see only a generic "no plan" line, or an unrelated refusal at a shallower 
 
 ### Requirement: The entries of the sink of a reader
 
-A reader SHALL be able to declare a binding, a mapping of all equal names of a source, optionally laid over a second object, an option of a binding, the named method of a binding, a property that is not set, a branch of the return value for a subtype, a named input of the method, the method that this one is a reverse of, and a rejection of a declaration. A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
+A reader SHALL be able to declare a binding, a mapping of all equal names of a source, optionally laid over a second object, an option of a binding, the named method of a binding, a property that is not set, a branch of the return value for a subtype, the method that this one is a reverse of, and a rejection of a declaration. A named input is declared apart (see "A reader declares facts about a method that can be called"). A rejection SHALL be reported in each case, also if nothing uses the declared target. The declared children of a target SHALL be derived from the bound paths.
 
 #### Scenario: A rejection
 - **WHEN** a reader rejects a declaration
@@ -174,7 +174,7 @@ Percolate SHALL call each reader also for the methods of the mapper with a body,
 - **THEN** percolate reports that the declaration has no effect
 
 #### Scenario: A scope input
-- **WHEN** a reader only publishes a scope input for a `default` method
+- **WHEN** a reader only declares the name of a parameter of a `default` method
 - **THEN** percolate reports no error
 
 ### Requirement: A reader can read the mapper type
@@ -224,3 +224,23 @@ If a reader declares a named method for a binding without a source, the argument
 #### Scenario: A default
 - **WHEN** a reader declares a default, a source for its argument, and a named method
 - **THEN** the method gets the one declared source, as before
+
+### Requirement: A reader declares facts about a method that can be called
+
+A reader SHALL be able to declare that a parameter of a method is a named scope input, with a visibility, and that a method is called only by its name. Percolate SHALL ask each reader for this for each method that it generates or can call, also of a used type, and one time for each method. There, a reader SHALL be able to declare nothing else. A reader that declares none of them SHALL work without a change.
+
+#### Scenario: An annotation of a third party on a called method
+- **WHEN** the reader of a third-party annotation declares the parameter `order` of a method of a used type as inherited, and the mapper method publishes `order`
+- **THEN** the generated code gives the value to this method
+
+#### Scenario: An annotation of a third party that hides a method
+- **WHEN** the reader of a third-party annotation declares that a method is called only by its name
+- **THEN** it has the same effect as `@OnlyByName`
+
+#### Scenario: A used type that is a mapper
+- **WHEN** a used type has methods with `@Map` declarations
+- **THEN** a reader can declare the names of their parameters, and cannot declare a mapping for them
+
+#### Scenario: A reader that throws
+- **WHEN** a reader throws for a parameter of a used type
+- **THEN** the compilation fails with an error that names the reader

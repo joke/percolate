@@ -45,7 +45,7 @@ The `percolate-strategies-builtin` module SHALL ship a public final class `Widen
 
 `boolean` SHALL appear in no row (it has no widening). `char` SHALL be a source only (`byte`/`short` do NOT widen to `char`). The full set includes the precision-losing IEEE legs `int → float`, `long → float`, and `long → double`, matching javac's implicit-assignment behaviour.
 
-A rule for `q` SHALL be left out if the source of the goal is a `String`, no method gives a `q`, and percolate has no own conversion of the text to `p`: the author has a method for the pair, or `p` has more than one form.
+`WidenPrimitive` SHALL read neither the source of the goal nor the methods of the author. That a text is not parsed as a narrower type is a rule of percolate (see `mapping-structure` and `text-conversion`).
 
 #### Scenario: single-step widening offers the narrower source
 - **WHEN** `WidenPrimitive` is offered a demand whose target type is `long`
