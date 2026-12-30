@@ -8,9 +8,9 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: `Extension` and the interfaces for its roles (see `extension-roles`): `Conversion`, `Construction`, `Accessor`, `Sequence` and `Presence` (both a `Container`), `TextForm`, `DirectiveReader` and `RuleStrategy`; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `ConversionStep`, `Refusal`, `Decline`, `Read`, `Shape`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the codegen interfaces (`Codegen`, `OperationCodegen`, `ScopeCodegen`, `BodyCodegen`, `IncomingValues`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the codegen interface surface's `CodeBlock` is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: `Extension` and the interfaces for its roles (see `extension-roles`): `Conversion`, `Construction`, `Accessor`, `Sequence` and `Presence` (both a `Container`), `TextForm`, `DirectiveReader` and `RuleStrategy`; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `ConversionStep`, `Refusal`, `Decline`, `Read`, `Shape`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the contract for generated code (`Codegen`, `CodeContext`, `Body`, see `generated-code-contract`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the `CodeBlock` of generated code is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
-The package SHALL NOT contain `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `OperationCodegen` surface.
+The package SHALL NOT contain `OperationCodegen`, `BodyCodegen`, `ScopeCodegen`, `EntryCodegen`, `BranchCodegen`, `IncomingValues`, `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `Codegen` surface.
 
 The package SHALL declare `@NullMarked` via `package-info.java`.
 
@@ -22,11 +22,11 @@ Built-in strategies SHALL ship from a separate Gradle module `percolate-strategi
 
 #### Scenario: retired SPI types do not exist
 - **WHEN** the `io.github.joke.percolate.spi` package source tree is inspected
-- **THEN** no class or enum named `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, or `ScopeTransition` exists
+- **THEN** no class or enum named `OperationCodegen`, `BodyCodegen`, `ScopeCodegen`, `EntryCodegen`, `BranchCodegen`, `IncomingValues`, `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, or `ScopeTransition` exists
 
 #### Scenario: result and context types are present
 - **WHEN** the `io.github.joke.percolate.spi` package is inspected
-- **THEN** the types `Goal`, `Rule`, `Premise`, `Refusal`, `Read` and the codegen interfaces `Codegen` / `OperationCodegen` / `ScopeCodegen` are present
+- **THEN** the types `Goal`, `Rule`, `Premise`, `Refusal`, `Read` and the interfaces `Codegen` / `CodeContext` / `Body` are present
 
 #### Scenario: Built-in strategies have no forbidden imports
 - **WHEN** the import statements of the built-in strategies are inspected
@@ -160,21 +160,6 @@ A `DirectiveReader` is **not** an exception to this rule but a different role en
 - **WHEN** a unit test drives a strategy or stage with a mocked `ResolveCtx`
 - **THEN** the `TypeMirror` values handed in are plain tokens with no stubbed interactions, and the test stubs only seam methods
 
-### Requirement: Codegen surface omits VarNames and LoopContainerCodegen
-
-The `io.github.joke.percolate.spi` codegen surface SHALL NOT declare a `VarNames` type or a
-`LoopContainerCodegen` type. `OperationCodegen.render` SHALL take only `IncomingValues`; there SHALL
-be no `VarNames` parameter threaded through the render contract. The `Codegen` marker and its
-`OperationCodegen` (scalar `render`) / `ScopeCodegen` (`weave`) split are retained.
-
-#### Scenario: VarNames does not exist in the SPI
-- **WHEN** the `io.github.joke.percolate.spi` package is inspected
-- **THEN** no `VarNames` type exists, and no `render` signature references it
-
-#### Scenario: LoopContainerCodegen does not exist
-- **WHEN** the `io.github.joke.percolate.spi` package is inspected
-- **THEN** no `LoopContainerCodegen` type exists
-
 ### Requirement: Directive keys are declared by their owning strategy
 
 Each strategy that reads a directive input SHALL declare the key it reads as its own constant, in the module
@@ -264,11 +249,15 @@ A strategy SHALL decide only from the question of its role and the type seam: a 
 
 ### Requirement: A rule states what it needs
 
-A rule SHALL have a label, a weight, its code and its premises. A premise SHALL be one of: the same source as a different type, the source as it is, a function for each element, a function for a present value, an ambient value, a parameter of the mapper method by its name, a declared child of the target, the source as one of its subtypes, or the declared target for a source without a branch. A rule SHALL be able to state that it can throw for a valid value.
+A rule SHALL have a label, a weight, its code and its premises. A premise SHALL be one of: the same source as a different type, the source as it is, a function for each element, a function for a present value, an ambient value, a parameter of the mapper method by its name, a declared child of the target, the source as one of its subtypes, or the declared target for a source without a branch. The premises of one rule SHALL have different names. A rule SHALL be able to state that it can throw for a valid value.
 
 #### Scenario: A function for each element
 - **WHEN** a rule needs a function from `A` to `B` for each element
 - **THEN** its code gets a complete lambda or the body for one element
+
+#### Scenario: Two premises with one name
+- **WHEN** a strategy gives a rule with two premises that have the name `value`
+- **THEN** the compilation fails with an error that names the extension, the step and `value`
 
 #### Scenario: A rule that can throw
 - **WHEN** one rule can throw and a different rule of the goal cannot
@@ -321,30 +310,6 @@ A rule SHALL be able to request a constant, a field or a helper method. Equal re
 #### Scenario: Two equal formatters
 - **WHEN** two properties need the same formatter
 - **THEN** the generated class contains one constant for it
-
-### Requirement: BodyCodegen gives a complete method body
-
-The `io.github.joke.percolate.spi` codegen surface SHALL provide a `BodyCodegen` shape, a sibling of `OperationCodegen`, whose render returns a **complete method body** (a statement sequence, for example a classic `switch` statement) rather than an inline expression. A strategy gives such a rule with `Rule.statements`. The engine renders it only at the root of a method; below the root it SHALL fail with a message that names the rule.
-
-#### Scenario: BodyCodegen exists alongside OperationCodegen
-- **WHEN** the `io.github.joke.percolate.spi` codegen surface is inspected
-- **THEN** it declares `BodyCodegen`, `OperationCodegen` and `ScopeCodegen`
-
-#### Scenario: A rule may carry a BodyCodegen
-- **WHEN** a strategy gives a rule with a `BodyCodegen` for the root of a method
-- **THEN** the engine renders it as the whole body (see `code-generation`)
-
-### Requirement: The render context of a BodyCodegen
-
-A `BodyCodegen` SHALL render against a context that is a **superset of `IncomingValues`** and that additionally gives the target `SourceVersion`. A codegen whose text depends on the shape of the source (for example the constants of a source enum) SHALL get it from the strategy, which reads `goal.source()` when it makes the rule. `OperationCodegen.render` SHALL continue to receive only `IncomingValues`. The context SHALL NOT give a feature-named option accessor; a strategy reads a processor option with `ResolveCtx.option(key)`.
-
-#### Scenario: The context gives the source version
-- **WHEN** a `BodyCodegen` renders
-- **THEN** its context gives the incoming expressions and the target `SourceVersion`
-
-#### Scenario: OperationCodegen still receives only IncomingValues
-- **WHEN** an `OperationCodegen` renders
-- **THEN** its only argument is an `IncomingValues`
 
 ### Requirement: Defaults, null-safe mappings and accessors are strategies
 
@@ -419,18 +384,6 @@ A goal SHALL tell a strategy which branches the author declared for it, apart fr
 #### Scenario: A JDK without sealed types
 - **WHEN** the processor runs with a JDK 11
 - **THEN** the answer is empty, and there is no error
-
-### Requirement: A rule can render branches
-
-The codegen surface SHALL have a form for a rule with branches. Its code SHALL get the source, the source level, and for each branch and for the "otherwise" the local variables and the value apart, so that it can end a body with `return` or with `yield`. The engine SHALL render the bodies, and SHALL NOT select the form.
-
-#### Scenario: A body with a local variable
-- **WHEN** a branch needs a local variable, and the code of the rule is a `switch` expression
-- **THEN** the branch is a block that ends with `yield`
-
-#### Scenario: A branch without a local variable
-- **WHEN** a branch is one expression
-- **THEN** the code of the rule can use it without a block
 
 ### Requirement: The seam gives the text forms
 

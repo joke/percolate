@@ -257,7 +257,7 @@ single input.
 - **WHEN** the above rule renders
 - **THEN** the emitted call is `mapPrice(<taxFactor expression>, order)` with the arguments in declaration
   order
-- **AND** the rendering does not call `inputs.single()`
+- **AND** the rendering reads each argument by the name of its premise
 
 #### Scenario: An ambient-first signature still renders in declaration order
 

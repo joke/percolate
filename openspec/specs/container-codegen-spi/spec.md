@@ -8,19 +8,17 @@ The container SPI is the seam through which a developer adds a container type, w
 
 ### Requirement: Container codegen handles attach to rules
 
-Container codegen handles (per-paradigm snippet providers) SHALL attach to the container `Rule`: the handle of a rule
-with a scoped premise weaves the container call around the rendered lambda; the handle of a wrap or unwrap rule renders
-inline like any scalar codegen. The composer obtains every container `CodeBlock` from a handle and owns only the
-recursive plan walk — adding a container still requires no engine or composer change.
+The code of a container SHALL be the code of the rule that uses it, or a part of it. The code of a rule with a body SHALL
+write the call of the container around the lambda that it gets. The engine SHALL own only the walk through the plan, and
+SHALL get each text about a container from the code of a rule. A new container SHALL need no change of the engine.
 
 #### Scenario: Handle weaves around the lambda
-- **WHEN** the composer renders a container rule with a scoped premise
-- **THEN** it obtains the container snippet from the handle of the rule and inserts the rendered plan of the premise as
-  the lambda body
+- **WHEN** the engine renders a rule of a container that has a body
+- **THEN** the code of the rule gets the rendered plan of the premise as a lambda, and writes the call around it
 
 #### Scenario: One class per container still suffices
 - **WHEN** a developer adds support for a new container type
-- **THEN** one class provides both candidacy and the codegen handle, with no composer modification
+- **THEN** one class states the type and gives the code, and the engine does not change
 
 #### Scenario: Nested containers nest lambdas
 - **WHEN** the target is `List<List<B>>` from `List<List<A>>`
@@ -117,3 +115,23 @@ The content of a presence type SHALL never be `null`. A sequence SHALL state if 
 #### Scenario: A presence type
 - **WHEN** a mapper without a mark declares `Maybe<String>` with a presence type of a third party, and `percolate.nullness.default` is `nullable`
 - **THEN** the content is non-null
+
+### Requirement: An operation of a container is code that exists or not
+
+Each operation of a container SHALL give its code without the value to which it is applied. An operation that a container does not have SHALL give no code. Percolate SHALL decide from this alone if a mapping is possible, and SHALL NOT render code for this decision.
+
+#### Scenario: A sequence that cannot be made
+- **WHEN** a sequence of a third party has no code to end a `java.util.stream.Stream`
+- **THEN** a `List<A>` does not feed it, and percolate renders no code of the sequence
+
+#### Scenario: A presence type that blocks
+- **WHEN** a presence type has no code to read its value, and a mapper maps it to a `@Nullable` value
+- **THEN** percolate offers no mapping, and does not fail
+
+### Requirement: A container states that its type is found from the place
+
+A container SHALL be able to state for each operation that the compiler finds the type of the created value only from its place (see `generated-code-contract`). The built-in containers SHALL use the same statement.
+
+#### Scenario: A container with a different class
+- **WHEN** a container `Box` is created as `new BoxImpl<>(value)`, and states this
+- **THEN** it can be the content of each other container

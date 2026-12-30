@@ -84,7 +84,7 @@ A third party SHALL be able to add an in-house builder convention by shipping it
 
 ### Requirement: Builder codegen renders one wrapped chained expression
 
-A builder strategy's `OperationCodegen` SHALL render a single expression chaining the entry point, one setter call per declared child, and the terminal `build()`. Every chain continuation SHALL carry a JavaPoet `$Z` wrap marker so long generated chains wrap at call boundaries.
+The code of a builder strategy SHALL render a single expression chaining the entry point, one setter call per declared child, and the terminal `build()`. Every chain continuation SHALL carry a JavaPoet `$Z` wrap marker so long generated chains wrap at call boundaries.
 
 Setter calls SHALL be emitted in the demand's declared-children iteration order, which is insertion-ordered, so generated output is deterministic across builds.
 
