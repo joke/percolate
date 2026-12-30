@@ -236,7 +236,7 @@ processor options, both defaulting to off, and both advertised by `getSupportedO
 The two options SHALL compose (`final var <name> = <expr>;`). Neither option SHALL change *which*
 values hoist, the declaration order, or the chosen names — only the declaration syntax. The style
 SHALL be invisible to strategies (a strategy still receives operand `CodeBlock`s through
-`IncomingValues` and cannot observe the declaration syntax of any local).
+the `CodeContext` and cannot observe the declaration syntax of any local).
 
 #### Scenario: Default style is an explicit-type, non-final declaration
 - **WHEN** neither option is set

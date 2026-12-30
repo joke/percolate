@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The container SPI is the seam through which a developer adds a container type, with one class that implements `Sequence` or `Presence`. The strategies make the rules and take each container `CodeBlock` from the container. So adding a container needs no change of the engine or of a strategy.
+The container SPI is the seam through which a developer adds a container type, with one class that implements `Sequence` or `Presence`. The strategies make the rules and take the code of each operation from the container. Each operation gives a `Codegen`, or none if the container does not have it. So adding a container needs no change of the engine or of a strategy.
 
 ## Requirements
 
