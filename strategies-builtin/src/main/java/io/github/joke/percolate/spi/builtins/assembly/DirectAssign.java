@@ -36,8 +36,8 @@ public final class DirectAssign implements RuleStrategy {
                 .map(source -> Rule.of(USE, "assign", NOOP, code -> CodeBlock.of("$L", code.value()), source(target)));
     }
 
-    @VisibleForTesting
-    boolean isUsable(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+    // PresentValue asks this too: whether the body for a value is the value itself.
+    public boolean isUsable(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         return ctx.isAssignable(source, target) && (isPassedOn(source, target, ctx) || !isCopied(source, target, ctx));
     }
 

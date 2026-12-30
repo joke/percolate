@@ -1,12 +1,12 @@
 package io.github.joke.percolate.spi.builtins.value
 
-import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.Body
 import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.ResolveCtx
@@ -21,6 +21,7 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 /** {@link PresentValue}: the present value of a source that can be absent. */
@@ -104,6 +105,11 @@ class PresentValueSpec extends Specification {
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
         1 * ctx.containerOf(target) >> Optional.of(view)
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * ctx.isSameType(value, wanted) >> same
+        (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nonNull(wanted)) >> true
+        (same ? 2 : 0) * ctx.containers() >> []
+        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
         0 * _
 
         expect:
@@ -144,6 +150,11 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
+        1 * ctx.isSameType(optional, optional) >> true
+        1 * ctx.isAssignable(inner, inner) >> true
+        2 * ctx.containers() >> []
+        2 * ctx.asTypeElement(optional) >> Optional.empty()
+        (1.._) * value.kind >> TypeKind.ARRAY
         0 * _
 
         expect:
@@ -193,6 +204,11 @@ class PresentValueSpec extends Specification {
         def rule = strategy.ofPresence(optionalOfValue, optionalView, target, Optional.empty(), ctx).get()
 
         then:
+        1 * ctx.isSameType(value, wanted) >> same
+        (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), target) >> true
+        (same ? 2 : 0) * ctx.containers() >> []
+        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
         0 * _
 
         expect:
@@ -226,6 +242,11 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * ctx.isSameType(value, wanted) >> same
+        (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nullable(wanted)) >> true
+        (same ? 2 : 0) * ctx.containers() >> []
+        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
         0 * _
 
         expect:
@@ -281,6 +302,7 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(optionalOfValue) >> Optional.of(optionalView)
         1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.empty()
+        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -326,6 +348,7 @@ class PresentValueSpec extends Specification {
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -415,6 +438,7 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(optionalOfValue) >> Optional.of(optionalView)
         1 * ctx.containerOf(TypeUse.nonNull(wanted)) >> Optional.of(new ContainerView(Mock(Sequence), target))
+        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -439,6 +463,7 @@ class PresentValueSpec extends Specification {
         1 * from.map() >> mapping
         1 * mapping.render { CodeContext context -> context.value().toString() == 'o' } >> CodeBlock.of('mapped')
         1 * read.render { CodeContext context -> context.value().toString() == 'mapped' } >> CodeBlock.of('read')
+        1 * ctx.isSameType(value, wanted) >> false
         0 * _
 
         expect:
@@ -449,26 +474,6 @@ class PresentValueSpec extends Specification {
         accepts | nullness
         true    | Nullability.NULLABLE
         false   | Nullability.NON_NULL
-    }
-
-    def 'an adopted value that is passed on gets a cast to the type of the target if its type is found from the place'() {
-        def from = new OptionalContainer()
-        Presence type = Mock()
-        def to = TypeUse.nonNull(optional, TypeUse.nonNull(wanted))
-        def view = new ContainerView(type, to)
-
-        when:
-        def rule = strategy.adopting(optionalOfValue, from, TypeUse.nonNull(value), view, ctx)
-        def code = render(rule, 'o', 'v', true)
-
-        then:
-        1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
-        2 * type.adopt(from) >> Codegen.inferred { CodeBlock.of('made') }
-        1 * optional.accept({ it != null }, null) >> ClassName.get('p', 'Box')
-        0 * _
-
-        expect:
-        code == '(p.Box) made'
     }
 
     def 'a flattened value of another presence type is adopted before the mapping'() {
@@ -497,7 +502,7 @@ class PresentValueSpec extends Specification {
         Codegen otherwise = Mock()
 
         when:
-        def code = strategy.passOn(context, isFlat, passed, otherwise, TypeUse.nonNull(wanted))
+        def code = strategy.passOn(context, isFlat, passed, otherwise)
 
         then:
         1 * context.value() >> CodeBlock.of('o')
@@ -505,8 +510,6 @@ class PresentValueSpec extends Specification {
         (isFlat ? 0 : 1) * body.identity >> identity
         (passes ? 1 : 0) * passed.render(context) >> CodeBlock.of('passed')
         (passes ? 0 : 1) * otherwise.render(context) >> CodeBlock.of('mapped')
-        (passes ? 1 : 0) * passed.form() >> Codegen.Form.EXPRESSION
-        (passes ? 0 : 1) * otherwise.form() >> Codegen.Form.EXPRESSION
         0 * _
 
         expect:
@@ -519,24 +522,114 @@ class PresentValueSpec extends Specification {
         'a flat mapping stays' | true   | true     | false
     }
 
-    def 'a code whose type is found from the place gets a cast: #form'() {
-        Codegen code = Mock()
+    def 'the rule states the form of the code that is expected to render: #name'() {
+        Codegen passed = Mock()
+        Codegen otherwise = Mock()
 
         when:
-        def rendered = strategy.typed(code, TypeUse.nonNull(wanted), CodeBlock.of('made'))
+        def form = strategy.passingOn(false, isPassed, passed, otherwise).form()
 
         then:
-        1 * code.form() >> form
-        (casts ? 1 : 0) * wanted.accept({ it != null }, null) >> ClassName.get('p', 'Wanted')
+        (isPassed ? 1 : 0) * passed.form() >> stated
+        (isPassed ? 0 : 1) * otherwise.form() >> stated
         0 * _
 
         expect:
-        rendered.toString() == expected
+        form == stated
 
         where:
-        form                    | casts | expected
-        Codegen.Form.INFERRED   | true  | '(p.Wanted) made'
-        Codegen.Form.EXPRESSION | false | 'made'
+        name                | isPassed | stated
+        'the value as it is'| true     | Codegen.Form.INFERRED
+        'the value, typed'  | true     | Codegen.Form.EXPRESSION
+        'the other code'    | false    | Codegen.Form.INFERRED
+        'the other, typed'  | false    | Codegen.Form.EXPRESSION
     }
 
+    def 'a body is expected to be its variable if the content takes the value as it is: #name'() {
+        def from = TypeUse.nonNull(value)
+        def to = TypeUse.nonNull(wanted)
+
+        when:
+        def kept = strategy.isKept(from, to, ctx)
+
+        then:
+        1 * ctx.isSameType(value, wanted) >> same
+        (same ? 1 : 0) * ctx.isAssignable(from, to) >> assignable
+        (same && assignable ? 2 : 0) * ctx.containers() >> []
+        (same && assignable ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
+        (same && assignable ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        0 * _
+
+        expect:
+        kept == expected
+
+        where:
+        name                 | same  | assignable | expected
+        'the same type'      | true  | true       | true
+        'a type that unfits' | true  | false      | false
+        'a conversion'       | false | true       | false
+    }
+
+    def 'a value is passed on if it is kept and the mapping is not flat: #name'() {
+        def type = TypeUse.nonNull(value)
+
+        when:
+        def passed = strategy.isPassed(isFlat, type, type, ctx)
+
+        then:
+        (isFlat ? 0 : 1) * ctx.isSameType(value, value) >> same
+        (!isFlat && same ? 1 : 0) * ctx.isAssignable(type, type) >> true
+        (!isFlat && same ? 2 : 0) * ctx.containers() >> []
+        (!isFlat && same ? 2 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        0 * _
+
+        expect:
+        passed == expected
+
+        where:
+        name           | isFlat | same  | expected
+        'a kept value' | false  | true  | true
+        'a conversion' | false  | false | false
+        'flat'         | true   | true  | false
+    }
+
+    def 'a content with a part that needs a mapping of its own does not keep the value'() {
+        TypeMirror part = Mock()
+        def from = TypeUse.nonNull(value, TypeUse.nonNull(part))
+        def to = TypeUse.nonNull(value, TypeUse.nonNull(part).withModifiability(Modifiability.UNMODIFIABLE))
+
+        when:
+        def kept = strategy.isKept(from, to, ctx)
+
+        then:
+        1 * ctx.isSameType(value, value) >> true
+        1 * ctx.isAssignable(from, to) >> true
+        2 * ctx.containers() >> []
+        2 * ctx.asTypeElement(value) >> Optional.empty()
+        (1.._) * part.kind >> TypeKind.TYPEVAR
+        0 * _
+
+        expect:
+        !kept
+    }
+
+    def 'the rule for the value of a presence type states the form of its read if the value is kept'() {
+        Presence type = Mock()
+        Codegen read = Mock()
+        Codegen mapping = Mock()
+        Codegen mapped = Mock()
+
+        when:
+        def rule = strategy.valueRule(optionalOfValue, type, TypeUse.nonNull(value), TypeUse.nullable(wanted), read, ctx)
+
+        then:
+        1 * type.map() >> mapping
+        1 * read.after(mapping) >> mapped
+        1 * ctx.isSameType(value, wanted) >> false
+        1 * mapped.form() >> Codegen.Form.INFERRED
+        0 * _
+
+        expect:
+        rule.codegen.form() == Codegen.Form.INFERRED
+    }
 }

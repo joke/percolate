@@ -161,4 +161,14 @@ class LocalsSpec extends Specification {
         inside
         !locals.isDeclared(variable)
     }
+
+    def 'a rendering with the names of before gives them again, and the names that are taken stay taken'() {
+        def locals = new Locals(new Expr(type('T'), '', Optional.empty()), [])
+        def start = locals.snapshot()
+        def first = locals.newName('n')
+
+        expect:
+        locals.replayed(start) { locals.newName('n') } == first
+        locals.newName('n') == 'n_'
+    }
 }

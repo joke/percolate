@@ -221,11 +221,15 @@ Choices that were made during the verification:
 
 - The errors of the engine about a premise or a member carry the extension that gave the step, as the cause of the exception (`StepOrigin`). The stack trace is not sufficient: a code such as `CodeContext::value`, or a default of `Presence`, has no frame of the extension. The step that the engine makes for a read of a path has no origin, so there the stack trace decides.
 - The first question for a body states how its variable is read. A later `body(premise, variable)` with a different expression is an error, and so is one for a body without a variable. A later `body(premise)` gives the same body.
-- The form is that of the code of the rule. `PresentValue` and `CollectList` put a code of a container inside of their own expression, so each of them adds the cast itself if that code is `inferred`. A contract that keeps the form through each composition is not possible, because `PresentValue` selects the code only when it renders.
+- The form is that of the code of the rule, and the engine decides about the place. `PresentValue` selects one of two codes only when it renders, so the rule states the form of the code that it expects: the one that passes the value on, if `DirectAssign` passes such a value on, and else the other one. It adds no cast itself. "Inferred if one of the two is" is not possible, because the cast on the other code, such as `new CrateImpl<>(x).map(…)`, is redundant. A method that is pinned for the content of an equal type is the case that this does not see.
+- `CollectList` puts the close of a sequence inside of its own lambda, so it adds that cast itself. `BlockingFlux` renders its other code inside of its own only for `java.util.List`, whose close states no form.
+- A diamond that creates the declared class from its value is not `inferred`: its type does not come only from the place, and javac reports a cast to it as redundant.
+- A body can be rendered two times, as a lambda and apart. The second rendering starts with the names of the first one, so a helper method that both need is the same one.
 - A step that maps a value to a copy of itself and gives it back stays a fact of the plan (`ExpressionTypes.infers`), as the facts in D3.
 
 ## Risks / Trade-offs
 
+- [A read of a `Presence` states `inferred`, and a different container adopts it inside of a lambda] → The generated code does not compile, as before the change. The code of the rule does not see the form of the read, and `adopt` gets no type for a cast.
 - [An author forgets `Codegen.inferred` for a container with a diamond] → The generated code does not compile in a nested mapping, as today. The manual shows the case, and the Javadoc of `wrap` and `copy` names it.
 - [An author reads one value two times, and the source is evaluated two times] → As today. The Javadoc of `value` says it.
 - [The port is one large commit] → The old and the new `Codegen` have one name and cannot exist beside each other. The spike shows that the port is mechanical. The test files are ported in the same commit.

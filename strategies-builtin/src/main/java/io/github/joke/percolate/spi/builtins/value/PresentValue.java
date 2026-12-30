@@ -13,6 +13,7 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.builtins.assembly.DirectAssign;
 import io.github.joke.percolate.spi.builtins.container.OptionalContainer;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -20,6 +21,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
+import static io.github.joke.percolate.spi.Codegen.inferred;
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.present;
@@ -36,6 +38,8 @@ import static io.github.joke.percolate.spi.Weights.STEP;
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class PresentValue implements RuleStrategy {
+
+    private final DirectAssign directAssign = new DirectAssign();
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
@@ -81,32 +85,40 @@ public final class PresentValue implements RuleStrategy {
         final var content = isFlat ? target : to.element();
         final var wrap = wrapped(type, isContainer);
         final var mapped = mapped(type, isFlat).after(wrap);
-        return rule(source, value, content, passingOn(isFlat, wrap, mapped, target));
+        final var isPassed = isPassed(isFlat, value, content, ctx);
+        return rule(source, value, content, passingOn(isFlat, isPassed, wrap, mapped));
+    }
+
+    // Whether the body for value is expected to be its variable: the content has the Java type of the value, and takes
+    // the value as it is. A container that percolate copies is not passed on, so its body is the copy.
+    @VisibleForTesting
+    boolean isKept(final TypeUse value, final TypeUse content, final ResolveCtx ctx) {
+        return ctx.isSameType(value.getType(), content.getType())
+                && directAssign.isUsable(value, content, ctx)
+                && value.partsAgree(content);
+    }
+
+    // A flat mapping needs its call, also for a value that is kept.
+    @VisibleForTesting
+    boolean isPassed(final boolean isFlat, final TypeUse value, final TypeUse content, final ResolveCtx ctx) {
+        return !isFlat && isKept(value, content, ctx);
     }
 
     // passed renders the step if the body only reads its variable, so no call for it is necessary. A flat mapping
-    // needs the call. The value is asked before the body, so the names of the value are taken first.
+    // needs the call. The rule states the form of the code that is expected to render, so the engine adds a cast only
+    // where the place gives no type.
     @VisibleForTesting
-    Codegen passingOn(final boolean isFlat, final Codegen passed, final Codegen otherwise, final TypeUse type) {
-        return code -> passOn(code, isFlat, passed, otherwise, type);
+    Codegen passingOn(final boolean isFlat, final boolean isPassed, final Codegen passed, final Codegen otherwise) {
+        final Codegen code = context -> passOn(context, isFlat, passed, otherwise);
+        final var expected = isPassed ? passed : otherwise;
+        return expected.form() == INFERRED ? inferred(code) : code;
     }
 
+    // The value is asked before the body, so the names of the value are taken first.
     @VisibleForTesting
-    CodeBlock passOn(
-            final CodeContext code,
-            final boolean isFlat,
-            final Codegen passed,
-            final Codegen otherwise,
-            final TypeUse type) {
+    CodeBlock passOn(final CodeContext code, final boolean isFlat, final Codegen passed, final Codegen otherwise) {
         code.value();
-        final var chosen = !isFlat && code.body().isIdentity() ? passed : otherwise;
-        return typed(chosen, type, chosen.render(code));
-    }
-
-    // The form of the step cannot say which of the two codes renders, so a code that needs a type gets its cast here.
-    @VisibleForTesting
-    CodeBlock typed(final Codegen code, final TypeUse type, final CodeBlock expression) {
-        return code.form() == INFERRED ? CodeBlock.of("($T) $L", type.getType(), expression) : expression;
+        return !isFlat && code.body().isIdentity() ? passed.render(code) : otherwise.render(code);
     }
 
     @VisibleForTesting
@@ -176,8 +188,19 @@ public final class PresentValue implements RuleStrategy {
         if (!target.isNullable()) {
             return Optional.empty();
         }
-        return type.valueOrNull()
-                .map(read -> rule(source, value, target, passingOn(false, read, read.after(type.map()), target)));
+        return type.valueOrNull().map(read -> valueRule(source, type, value, target, read, ctx));
+    }
+
+    @VisibleForTesting
+    Rule valueRule(
+            final TypeUse source,
+            final Presence type,
+            final TypeUse value,
+            final TypeUse target,
+            final Codegen read,
+            final ResolveCtx ctx) {
+        final var passing = passingOn(false, isKept(value, target, ctx), read, read.after(type.map()));
+        return rule(source, value, target, passing);
     }
 
     @VisibleForTesting
@@ -210,7 +233,8 @@ public final class PresentValue implements RuleStrategy {
         final var content = isFlat ? to.getType() : to.element().withNullness(from.acceptsNull() ? NULLABLE : NON_NULL);
         final var adopted = adopter(from, type);
         final var mapped = adoptedMapping(from, type, isFlat);
-        return rule(source, value, content, passingOn(isFlat, adopted, mapped, to.getType()));
+        final var isPassed = isPassed(isFlat, value, content, ctx);
+        return rule(source, value, content, passingOn(isFlat, isPassed, adopted, mapped));
     }
 
     @VisibleForTesting

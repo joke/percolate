@@ -3,7 +3,10 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.processor.internal.graph.Expr;
+import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -25,10 +28,11 @@ final class Locals {
     // The equality of Expr is identity.
     private final ConcurrentMap<Expr, Integer> uses = new ConcurrentHashMap<>();
     private final ConcurrentMap<Expr, CodeBlock> variables = new ConcurrentHashMap<>();
-    private final NameAllocator names = new NameAllocator();
+    // The allocator of the current rendering is the first one.
+    private final Deque<NameAllocator> names = new ArrayDeque<>(List.of(new NameAllocator()));
 
     Locals(final Expr result, final Collection<String> parameters) {
-        parameters.forEach(names::newName);
+        parameters.forEach(this::newName);
         count(result);
     }
 
@@ -84,7 +88,7 @@ final class Locals {
 
     @VisibleForTesting
     String declare(final Expr value) {
-        final var name = names.newName(value.getName().isEmpty() ? "value" : value.getName());
+        final var name = newName(value.getName().isEmpty() ? "value" : value.getName());
         variables.put(value, CodeBlock.of("$N", name));
         return name;
     }
@@ -105,10 +109,26 @@ final class Locals {
         return rendered;
     }
 
+    // The names that are taken now.
+    @VisibleForTesting
+    NameAllocator snapshot() {
+        return names.getFirst().clone();
+    }
+
+    // What rendering gives if it starts with the names of start. The names that are taken stay as they are. A second
+    // rendering of a body starts with the names of the first one, so both give the same text and the same helpers.
+    @VisibleForTesting
+    <T> T replayed(final NameAllocator start, final Supplier<T> rendering) {
+        names.addFirst(start.clone());
+        final var rendered = rendering.get();
+        names.removeFirst();
+        return rendered;
+    }
+
     // A name that no other variable of the method has.
     @VisibleForTesting
     String newName(final String hint) {
-        return names.newName(hint);
+        return names.getFirst().newName(hint);
     }
 
     // The variable of a lambda, named after its type.
@@ -124,7 +144,7 @@ final class Locals {
         final var simple = type instanceof DeclaredType
                 ? ((DeclaredType) type).asElement().getSimpleName().toString()
                 : "";
-        return names.newName(simple.isEmpty() ? "element" : toLowerCase(simple.charAt(0)) + simple.substring(1));
+        return newName(simple.isEmpty() ? "element" : toLowerCase(simple.charAt(0)) + simple.substring(1));
     }
 
     @VisibleForTesting

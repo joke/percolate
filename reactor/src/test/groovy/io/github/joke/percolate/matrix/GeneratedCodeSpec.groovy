@@ -56,6 +56,54 @@ class GeneratedCodeSpec extends Specification {
         'List<Crate<String>> map(List<Optional<String>> source);'      | '(Crate<String>) new CrateImpl<>('
     }
 
+    def 'a container has its cast only where the place gives no type: #member'() {
+        when:
+        def compilation = compile(['-Xlint:cast', '-Werror'], member)
+        def content = errors(compilation).empty
+                ? compilation.generatedSourceFile('m.MImpl').get().getCharContent(false).toString()
+                : ''
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+        content.contains(expected)
+
+        where:
+        member                                                                     | expected
+        'Crate<String> map(@Nullable String source);'                              | 'return new CrateImpl<>('
+        'Crate<String> map(Optional<String> source);'                              | 'return new CrateImpl<>('
+        'List<Crate<String>> map(List<@Nullable String> source);'                  | '(Crate<String>) new CrateImpl<>('
+        'List<Crate<String>> map(List<Optional<String>> source);'                  | '(Crate<String>) new CrateImpl<>('
+        'List<Crate<Integer>> map(List<@Nullable String> source);'                 | 'new CrateImpl<>('
+        'List<Crate<Integer>> map(List<Optional<String>> source);'                 | 'new CrateImpl<>('
+        'List<Crate<@Unmodifiable List<String>>> map(List<@Nullable List<String>> s);' | 'new CrateImpl<>('
+        'List<Crate<List<String>>> map(List<@Nullable List<String>> source);'          | 'new CrateImpl<>('
+        'Parcel<String> map(@Nullable String source);'                                | 'return new Parcel<>('
+        'Parcel<String> map(Optional<String> source);'                                | 'return new Parcel<>('
+        'List<Parcel<String>> map(List<@Nullable String> source);'                    | 'new Parcel<>('
+        'List<Parcel<String>> map(List<Optional<String>> source);'                    | 'new Parcel<>('
+        'List<Parcel<Integer>> map(List<@Nullable String> source);'                   | 'new Parcel<>('
+    }
+
+    def 'a default and a read of a third party compile where their place gives no type: #member'() {
+        when:
+        def compilation = compile(['-Xlint:cast', '-Werror'], member)
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+
+        where:
+        member << [
+                '@io.github.joke.percolate.Map(target = "value", source = "source.value", defaultValue = "x") ' +
+                        'TinBean map(Source source);',
+        ]
+    }
+
     def 'a presence type whose value cannot be read gives no mapping to a @Nullable target'() {
         when:
         def compilation = compile([], '@Nullable String map(Mono<String> source);')
@@ -129,6 +177,42 @@ class GeneratedCodeSpec extends Specification {
                         'package m;',
                         'public interface Crate<T> {',
                         'default <R> Crate<R> map(java.util.function.Function<T, R> mapper) { return null; }',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.Parcel',
+                        'package m;',
+                        'public final class Parcel<T> {',
+                        'public Parcel(T value) {}',
+                        'public <R> Parcel<R> map(java.util.function.Function<T, R> mapper) { return null; }',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.Tin',
+                        'package m;',
+                        'public interface Tin<T> {',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.Tins',
+                        'package m;',
+                        'public final class Tins {',
+                        'public static <R> R read(Tin<?> tin) { return null; }',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.TinImpl',
+                        'package m;',
+                        'public final class TinImpl<T> implements Tin<T> {',
+                        'public TinImpl(T value) {}',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.TinBean',
+                        'package m;',
+                        'public final class TinBean {',
+                        'public TinBean(Tin<String> value) {}',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.Source',
+                        'package m;',
+                        'public final class Source {',
+                        'public @org.jspecify.annotations.Nullable Tin<String> getValue() { return null; }',
                         '}'),
                 PercolateCompiler.source(
                         'm.CrateImpl',

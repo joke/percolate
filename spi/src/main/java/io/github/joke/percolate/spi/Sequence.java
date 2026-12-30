@@ -41,15 +41,16 @@ public interface Sequence extends Container {
 
     /**
      * The code that makes a sequence of the type {@code target} with one element, its value, which has the type of the
-     * element of {@code target}. A code that creates the sequence with a diamond, such as {@code new Box<>(…)}, must be
-     * {@link Codegen#inferred}.
+     * element of {@code target}. A code that creates a different class with a diamond, such as {@code new BoxImpl<>(…)}
+     * for a {@code Box}, must be {@link Codegen#inferred}.
      */
     Codegen wrap(TypeUse target, ResolveCtx ctx);
 
     /**
      * The code that copies its value into a sequence that feeds {@code target}, or empty if percolate passes such a value
      * on. The type of {@code target} can be a supertype of this sequence, such as {@code Object}. A code that creates the
-     * copy with a diamond, such as {@code new Box<>(…)}, must be {@link Codegen#inferred}.
+     * copy as a different class with a diamond, such as {@code new BoxImpl<>(…)} for a {@code Box}, must be
+     * {@link Codegen#inferred}.
      */
     default Optional<Codegen> copy(final TypeUse target, final ResolveCtx ctx) {
         return Optional.empty();
