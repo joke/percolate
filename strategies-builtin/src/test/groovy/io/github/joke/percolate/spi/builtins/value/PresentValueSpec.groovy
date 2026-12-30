@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.Body
 import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.spi.Codegen
 import io.github.joke.percolate.spi.ContainerView
+import io.github.joke.percolate.spi.Goal
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Nullability
@@ -59,7 +60,7 @@ class PresentValueSpec extends Specification {
         def target = TypeUse.nullable(wanted)
 
         when:
-        def rule = strategy.mapping(source, target, ctx).get()
+        def rule = strategy.mapping(source, target, false, ctx).get()
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
@@ -83,7 +84,7 @@ class PresentValueSpec extends Specification {
         def source = TypeUse.nullable(value)
 
         when:
-        def rule = strategy.mapping(source, source, ctx).get()
+        def rule = strategy.mapping(source, source, false, ctx).get()
 
         then:
         2 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
@@ -99,7 +100,7 @@ class PresentValueSpec extends Specification {
         def view = new ContainerView(new OptionalContainer(), target)
 
         when:
-        def rule = strategy.mapping(source, target, ctx).get()
+        def rule = strategy.mapping(source, target, false, ctx).get()
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
@@ -127,7 +128,7 @@ class PresentValueSpec extends Specification {
         def source = TypeUse.nullable(optional, TypeUse.nonNull(value))
 
         when:
-        def rule = strategy.intoNullable(source, inner, to, new ContainerView(new OptionalContainer(), to), ctx)
+        def rule = strategy.intoNullable(source, inner, to, new ContainerView(new OptionalContainer(), to), false, ctx)
 
         then:
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
@@ -145,7 +146,7 @@ class PresentValueSpec extends Specification {
 
         when:
         def rule = strategy.intoNullable(
-                TypeUse.nullable(value), inner, to, new ContainerView(new OptionalContainer(), to), ctx)
+                TypeUse.nullable(value), inner, to, new ContainerView(new OptionalContainer(), to), false, ctx)
 
         then:
         1 * ctx.containerOf(inner) >> Optional.of(optionalView)
@@ -186,7 +187,7 @@ class PresentValueSpec extends Specification {
 
     def 'a value that is always present and no container gets no rule'() {
         when:
-        def rule = strategy.mapping(TypeUse.nonNull(value), TypeUse.nonNull(wanted), ctx)
+        def rule = strategy.mapping(TypeUse.nonNull(value), TypeUse.nonNull(wanted), false, ctx)
 
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
@@ -314,7 +315,7 @@ class PresentValueSpec extends Specification {
         def target = TypeUse.nonNull(wanted)
 
         when:
-        def rule = strategy.mapping(source, target, ctx)
+        def rule = strategy.mapping(source, target, false, ctx)
 
         then:
         1 * ctx.containerOf(source) >> Optional.of(new ContainerView(Mock(Sequence), source))
@@ -399,41 +400,11 @@ class PresentValueSpec extends Specification {
         Rendering.text(strategy.wrapContainer(type), Rendering.of('o')) == 'java.util.Optional.ofNullable(o)'
     }
 
-    def 'another presence type is adopted only if its value can be read: #readable'() {
-        Presence from = Mock()
-
-        when:
-        def adoptable = strategy.isAdoptable(from, new OptionalContainer())
-
-        then:
-        1 * from.valueOrNull() >> (readable ? Optional.of(Mock(Codegen)) : Optional.empty())
-        0 * _
-
-        expect:
-        adoptable == readable
-
-        where:
-        readable << [true, false]
-    }
-
-    def 'the same presence type is adopted without a question'() {
-        Presence type = Mock()
-
-        when:
-        def adoptable = strategy.isAdoptable(type, type)
-
-        then:
-        0 * _
-
-        expect:
-        adoptable
-    }
-
     def 'an Optional gives its value or null to a nullable sequence, which is no presence type'() {
         def target = TypeUse.nullable(wanted)
 
         when:
-        def rule = strategy.mapping(optionalOfValue, target, ctx)
+        def rule = strategy.mapping(optionalOfValue, target, false, ctx)
 
         then:
         1 * ctx.containerOf(optionalOfValue) >> Optional.of(optionalView)
@@ -459,7 +430,9 @@ class PresentValueSpec extends Specification {
         then:
         1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
         1 * from.acceptsNull() >> accepts
-        2 * from.valueOrNull() >> Optional.of(read)
+        4 * from.valueOrNull() >> Optional.of(read)
+        2 * from.asOptional() >> Optional.empty()
+        2 * read.form() >> Codegen.Form.EXPRESSION
         1 * from.map() >> mapping
         1 * mapping.render { CodeContext context -> context.value().toString() == 'o' } >> CodeBlock.of('mapped')
         1 * read.render { CodeContext context -> context.value().toString() == 'mapped' } >> CodeBlock.of('read')
@@ -476,25 +449,6 @@ class PresentValueSpec extends Specification {
         false   | Nullability.NON_NULL
     }
 
-    def 'a flattened value of another presence type is adopted before the mapping'() {
-        def from = new OptionalContainer()
-        Presence to = Mock()
-        Codegen adopted = Mock()
-        Codegen flat = Mock()
-        Codegen chained = Mock()
-
-        when:
-        def code = strategy.adoptedMapping(from, to, true)
-
-        then:
-        1 * to.adopt(from) >> adopted
-        1 * to.flatMap() >> flat
-        1 * flat.after(adopted) >> chained
-        0 * _
-
-        expect:
-        code.is(chained)
-    }
     def 'a step passes the value on only if the body gives it back and the mapping is not flat: #name'() {
         CodeContext context = Mock()
         Body body = Mock()
@@ -631,5 +585,45 @@ class PresentValueSpec extends Specification {
 
         expect:
         rule.codegen.form() == Codegen.Form.INFERRED
+    }
+
+    def 'a value is not passed on if a mapping names a method with using: #name'() {
+        def target = TypeUse.nonNull(optional, TypeUse.nonNull(value))
+        Presence type = Mock()
+        Codegen wrapping = Mock()
+        Codegen mapping = Mock()
+        Codegen mapped = Mock()
+        Goal goal = Mock()
+
+        when:
+        def rule = strategy.rules(goal, ctx).findFirst().get()
+        def form = rule.codegen.form()
+
+        then:
+        1 * goal.source() >> Optional.of(TypeUse.nullable(value))
+        1 * goal.target() >> target
+        1 * goal.using() >> using
+        1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * ctx.containerOf(target) >> Optional.of(new ContainerView(type, target))
+        1 * ctx.containerOf(TypeUse.nonNull(value)) >> Optional.empty()
+        1 * type.ofNullable() >> wrapping
+        1 * type.map() >> mapping
+        1 * mapping.after(wrapping) >> mapped
+        (using.present ? 0 : 1) * ctx.isSameType(value, value) >> same
+        (!using.present && same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nonNull(value)) >> true
+        (!using.present && same ? 2 : 0) * ctx.containers() >> []
+        (!using.present && same ? 2 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (passed ? 1 : 0) * wrapping.form() >> Codegen.Form.INFERRED
+        (passed ? 0 : 1) * mapped.form() >> Codegen.Form.EXPRESSION
+        0 * _
+
+        expect:
+        form == (passed ? Codegen.Form.INFERRED : Codegen.Form.EXPRESSION)
+
+        where:
+        name                | using               | same  | passed
+        'a kept value'      | Optional.empty()    | true  | true
+        'a converted value' | Optional.empty()    | false | false
+        'a pinned method'   | Optional.of('conv') | true  | false
     }
 }

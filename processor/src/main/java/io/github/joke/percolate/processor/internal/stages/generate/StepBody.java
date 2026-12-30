@@ -36,8 +36,10 @@ final class StepBody implements Body {
     // The names that were taken before the first rendering of the body.
     private @Nullable NameAllocator start;
 
+    private boolean isRenderedApart;
+
     @Getter(value = PACKAGE, lazy = true)
-    private final CodeBlock content = rendering(() -> method.lambdaBody(mapped, step, result));
+    private final CodeBlock content = rendering(this::renderContent);
 
     @Getter(value = PACKAGE, lazy = true)
     private final Apart apart = rendering(this::renderApart);
@@ -88,8 +90,18 @@ final class StepBody implements Body {
                 premise.getVariable().orElseThrow().getType(), premise.getType().getType());
     }
 
+    // Statements that were rendered apart are a call of their helper method. The lambda calls it too, so that no helper
+    // method stays without a call.
+    @VisibleForTesting
+    CodeBlock renderContent() {
+        return isRenderedApart && result.getStep().filter(method::isStatements).isPresent()
+                ? method.returned(declarations().toBuilder(), value())
+                : method.lambdaBody(mapped, step, result);
+    }
+
     @VisibleForTesting
     Apart renderApart() {
+        isRenderedApart = true;
         final var declarations = method.declarations(result).build();
         return new Apart(declarations, method.inline(result));
     }

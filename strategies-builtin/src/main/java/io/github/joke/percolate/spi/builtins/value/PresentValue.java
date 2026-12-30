@@ -41,17 +41,22 @@ public final class PresentValue implements RuleStrategy {
 
     private final DirectAssign directAssign = new DirectAssign();
 
+    private final Adoption adoption = new Adoption();
+
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        return goal.source().flatMap(source -> mapping(source, goal.target(), ctx)).stream();
+        return goal
+                .source()
+                .flatMap(source -> mapping(source, goal.target(), goal.using().isPresent(), ctx))
+                .stream();
     }
 
     @VisibleForTesting
-    Optional<Rule> mapping(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+    Optional<Rule> mapping(final TypeUse source, final TypeUse target, final boolean isPinned, final ResolveCtx ctx) {
         final var from = ctx.containerOf(source.withNullness(NON_NULL)).filter(ContainerView::isPresence);
         final var to = ctx.containerOf(target.withNullness(NON_NULL)).filter(ContainerView::isPresence);
         if (source.isNullable()) {
-            return ofNullable(source, target, to, ctx);
+            return ofNullable(source, target, to, isPinned, ctx);
         }
         return from.flatMap(presence -> ofPresence(source, presence, target, to, ctx));
     }
@@ -59,7 +64,11 @@ public final class PresentValue implements RuleStrategy {
     // A nullable value, which can also be a container.
     @VisibleForTesting
     Optional<Rule> ofNullable(
-            final TypeUse source, final TypeUse target, final Optional<ContainerView> to, final ResolveCtx ctx) {
+            final TypeUse source,
+            final TypeUse target,
+            final Optional<ContainerView> to,
+            final boolean isPinned,
+            final ResolveCtx ctx) {
         final var value = source.withNullness(NON_NULL);
         if (target.isNullable()) {
             // For equal types the present value is mapped as a value of equal types, so no method takes it. The content
@@ -67,7 +76,7 @@ public final class PresentValue implements RuleStrategy {
             final var content = source.equals(target) ? target.withNullness(NON_NULL) : target;
             return Optional.of(rule(source, value, content, nullableToNullable()));
         }
-        return to.map(presence -> intoNullable(source, value, target, presence, ctx));
+        return to.map(presence -> intoNullable(source, value, target, presence, isPinned, ctx));
     }
 
     // A nullable value into a presence type. A value that is a presence type itself is flattened, unless the elements
@@ -78,6 +87,7 @@ public final class PresentValue implements RuleStrategy {
             final TypeUse value,
             final TypeUse target,
             final ContainerView to,
+            final boolean isPinned,
             final ResolveCtx ctx) {
         final var type = (Presence) to.getContainer();
         final var isContainer = isPresence(value, ctx);
@@ -85,7 +95,8 @@ public final class PresentValue implements RuleStrategy {
         final var content = isFlat ? target : to.element();
         final var wrap = wrapped(type, isContainer);
         final var mapped = mapped(type, isFlat).after(wrap);
-        final var isPassed = isPassed(isFlat, value, content, ctx);
+        // A method that a mapping names with using is called in the body, so the value is not passed on.
+        final var isPassed = !isPinned && isPassed(isFlat, value, content, ctx);
         return rule(source, value, content, passingOn(isFlat, isPassed, wrap, mapped));
     }
 
@@ -210,15 +221,9 @@ public final class PresentValue implements RuleStrategy {
             final TypeUse value,
             final ContainerView to,
             final ResolveCtx ctx) {
-        return isAdoptable(from, (Presence) to.getContainer())
+        return adoption.isAdoptable(from, (Presence) to.getContainer())
                 ? Optional.of(adopting(source, from, value, to, ctx))
                 : Optional.empty();
-    }
-
-    // Another presence type takes the value only if it can be read without blocking.
-    @VisibleForTesting
-    boolean isAdoptable(final Presence from, final Presence to) {
-        return from.getClass() == to.getClass() || from.valueOrNull().isPresent();
     }
 
     @VisibleForTesting
@@ -231,21 +236,10 @@ public final class PresentValue implements RuleStrategy {
         final var type = (Presence) to.getContainer();
         final var isFlat = isFlat(isPresence(value, ctx), to, ctx);
         final var content = isFlat ? to.getType() : to.element().withNullness(from.acceptsNull() ? NULLABLE : NON_NULL);
-        final var adopted = adopter(from, type);
-        final var mapped = adoptedMapping(from, type, isFlat);
+        final var adopted = adoption.adopter(from, type, value);
+        final var mapped = adoption.mapped(from, type, isFlat, value, content);
         final var isPassed = isPassed(isFlat, value, content, ctx);
         return rule(source, value, content, passingOn(isFlat, isPassed, adopted, mapped));
-    }
-
-    @VisibleForTesting
-    Codegen adoptedMapping(final Presence from, final Presence to, final boolean isFlat) {
-        final var adopted = adopter(from, to);
-        return isFlat ? to.flatMap().after(adopted) : adopted.after(from.map());
-    }
-
-    @VisibleForTesting
-    Codegen adopter(final Presence from, final Presence to) {
-        return from.getClass() == to.getClass() ? CodeContext::value : to.adopt(from);
     }
 
     @VisibleForTesting

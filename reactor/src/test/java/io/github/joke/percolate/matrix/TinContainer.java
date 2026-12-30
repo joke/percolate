@@ -9,8 +9,8 @@ import java.util.Optional;
 import static io.github.joke.percolate.spi.Codegen.inferred;
 
 /**
- * Test-only presence type of a third party: {@code m.Tin}, which is created with a diamond. Its value is read with a
- * generic method, whose type the compiler finds only from its place. It is inert for each other type.
+ * Test-only presence type of a third party: {@code m.Tin}, which is created with a diamond. Its value is read with
+ * generic methods, whose types the compiler finds only from their places. It is inert for each other type.
  */
 public final class TinContainer implements Presence {
 
@@ -39,5 +39,10 @@ public final class TinContainer implements Presence {
     @Override
     public Optional<Codegen> valueOrNull() {
         return Optional.of(inferred(code -> CodeBlock.of("$T.read($L)", ClassName.get("m", "Tins"), code.value())));
+    }
+
+    @Override
+    public Optional<Codegen> asOptional() {
+        return Optional.of(inferred(code -> CodeBlock.of("$T.optional($L)", ClassName.get("m", "Tins"), code.value())));
     }
 }
