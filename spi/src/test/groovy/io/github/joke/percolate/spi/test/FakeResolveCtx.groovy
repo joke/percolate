@@ -81,8 +81,8 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    List<TextForm> textForms() {
-        []
+    Optional<TextForm> textForm(final TypeMirror type) {
+        Optional.empty()
     }
 
     @Override

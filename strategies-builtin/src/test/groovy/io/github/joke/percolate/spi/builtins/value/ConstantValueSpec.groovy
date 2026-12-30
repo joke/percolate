@@ -32,7 +32,7 @@ class ConstantValueSpec extends Specification {
         def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, '42', Nullability.NULLABLE), ctx))
 
         then:
-        1 * ctx.textFormsOf(type) >> [form]
+        1 * ctx.textForm(type) >> Optional.of(form)
         1 * form.literal('42', type, ctx) >> Optional.of(CodeBlock.of('42L'))
         0 * _
 
@@ -68,30 +68,13 @@ class ConstantValueSpec extends Specification {
         def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, 'abc'), ctx))
 
         then:
-        1 * ctx.textFormsOf(type) >> []
+        1 * ctx.textForm(type) >> Optional.empty()
         1 * ctx.simpleName(type) >> 'Date'
         0 * _
 
         expect:
         offers*.class == [Refusal]
         offers[0].reason.apply(null) == Optional.of("cannot coerce 'abc' to Date")
-    }
-
-    def 'two forms are refused at the constant'() {
-        TextForm other = Mock()
-
-        when:
-        def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, 'de'), ctx))
-
-        then:
-        1 * ctx.textFormsOf(type) >> [form, other]
-        1 * ctx.simpleName(type) >> 'Locale'
-        0 * _
-
-        expect:
-        offers*.class == [Refusal]
-        offers[0].subject.is(Subjects.none())
-        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form')
     }
 
     def 'emits nothing (silence, not refusal) without a constant declared'() {

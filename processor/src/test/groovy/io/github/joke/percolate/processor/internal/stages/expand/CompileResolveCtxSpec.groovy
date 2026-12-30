@@ -44,7 +44,7 @@ class CompileResolveCtxSpec extends Specification {
     PackageElement from = Mock()
 
     @Subject
-    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], [], from, incomplete)
+    CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], Mock(TextForms), from, incomplete)
 
     def 'exposes the injected types, elements and callable methods unchanged'() {
         when:
@@ -63,7 +63,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'the containers are the injected ones'() {
         Container container = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], [], from, incomplete)
+        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], Mock(TextForms), from, incomplete)
 
         when:
         def containers = with.containers()
@@ -75,22 +75,25 @@ class CompileResolveCtxSpec extends Specification {
         containers == [container]
     }
 
-    def 'the forms for texts are the injected ones'() {
+    def 'the one form of a type comes from the forms of the processor path'() {
+        TextForms forms = Mock()
         TextForm form = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [], [form], from, incomplete)
+        TypeMirror type = Mock()
+        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [], forms, from, incomplete)
 
         when:
-        def forms = with.textForms()
+        def found = with.textForm(type)
 
         then:
+        1 * forms.one(type, with) >> Optional.of(form)
         0 * _
 
         expect:
-        forms == [form]
+        found == Optional.of(form)
     }
 
     def 'callable methods are absent when none were injected'() {
-        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], [], from, incomplete)
+        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete)
 
         when:
         def resolved = bare.callableMethods()
@@ -223,7 +226,7 @@ class CompileResolveCtxSpec extends Specification {
         DeclaredType mirror = Mock()
         TypeElement type = Mock()
         TypeMirror superclass = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
         def use = TypeUse.nonNull(mirror)
 
         when:
@@ -247,7 +250,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'a type that is no class has no member'() {
         TypeMirror type = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
         def use = TypeUse.nonNull(type)
 
         when:
@@ -267,7 +270,7 @@ class CompileResolveCtxSpec extends Specification {
     def 'a member is given if it is usable or revealed: usable #usable, revealed #shown'() {
         Element member = Mock()
         TypeElement type = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
         def given = spied.isGiven(member, type)
@@ -292,7 +295,7 @@ class CompileResolveCtxSpec extends Specification {
     def 'a constructor of a class that cannot be created is never given: creatable #creatable'() {
         Element member = Mock()
         TypeElement type = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
         def given = spied.isGiven(member, type)
@@ -313,7 +316,7 @@ class CompileResolveCtxSpec extends Specification {
     def 'only a constructor needs a class that can be created: #kind, creatable #creatable'() {
         Element member = Mock()
         TypeElement type = Mock()
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
         def callable = spied.canBeCalled(member, type)
@@ -373,7 +376,7 @@ class CompileResolveCtxSpec extends Specification {
     def 'a member is writable if the generated class can write its type and those of its parameters: #refused'() {
         def result = TypeUse.nonNull(Mock(TypeMirror))
         def argument = TypeUse.nullable(Mock(TypeMirror))
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
         def member = new Member(
                 Member.Kind.METHOD, 'x', result, [new Member.Parameter('a', argument)], [], [] as Set, false, Mock(Element))
 
@@ -419,7 +422,7 @@ class CompileResolveCtxSpec extends Specification {
         TypeElement element = Mock()
         Element declaration = Mock()
         def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, declaration)
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
         def found = spied.members(use).toList()
@@ -446,7 +449,7 @@ class CompileResolveCtxSpec extends Specification {
         def use = TypeUse.nonNull(Mock(TypeMirror))
         TypeElement element = Mock()
         def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, Mock(Element))
-        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], [], from, incomplete])
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
         def found = spied.everyMember(use).toList()

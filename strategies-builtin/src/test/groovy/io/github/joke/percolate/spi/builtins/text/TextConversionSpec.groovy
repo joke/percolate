@@ -86,7 +86,7 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.textFormsOf(other) >> [form]
+        1 * ctx.textForm(other) >> Optional.of(form)
         1 * form.toText(other, ctx) >> Optional.of(written)
         _ * other.kind >> TypeKind.INT
         _ * string.kind >> TypeKind.INT
@@ -113,7 +113,7 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.textFormsOf(other) >> [form]
+        1 * ctx.textForm(other) >> Optional.of(form)
         1 * form.fromText(other, ctx) >> Optional.of(parsed)
         _ * other.kind >> TypeKind.INT
         _ * string.kind >> TypeKind.INT
@@ -137,7 +137,7 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.textFormsOf(other) >> [form]
+        1 * ctx.textForm(other) >> Optional.of(form)
         (toText ? 1 : 0) * form.toText(other, ctx) >> Optional.empty()
         (toText ? 0 : 1) * form.fromText(other, ctx) >> Optional.empty()
         _ * other.kind >> TypeKind.INT
@@ -167,7 +167,7 @@ class TextConversionSpec extends Specification {
         then:
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.textFormsOf(other) >> []
+        1 * ctx.textForm(other) >> Optional.empty()
         1 * ctx.simpleName(other) >> 'Locale'
         0 * _
 
@@ -178,25 +178,6 @@ class TextConversionSpec extends Specification {
         toText | direction
         true   | 'writes no text for'
         false  | 'reads no text as'
-    }
-
-    def 'two forms of the type are refused'() {
-        TextForm second = Mock()
-        def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
-
-        when:
-        def answers = Steps.of(conversion.conversions(goal, ctx))
-
-        then:
-        1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.isType(other, 'java.lang.String') >> false
-        1 * ctx.textFormsOf(other) >> [form, second]
-        1 * ctx.simpleName(other) >> 'Locale'
-        0 * _
-
-        expect:
-        answers*.class == [Refusal]
-        answers[0].subject == Subjects.none()
     }
 
     def 'two types that are no String give an empty stream'() {

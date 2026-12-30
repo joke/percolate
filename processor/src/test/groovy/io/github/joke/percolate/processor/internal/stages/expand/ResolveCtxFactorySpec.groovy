@@ -21,7 +21,7 @@ class ResolveCtxFactorySpec extends Specification {
     Elements elements = Mock()
     CompleteTypes completeTypes = Mock()
     ResolveCtxFactory factory = new ResolveCtxFactory(
-            Mock(Types), elements, Mock(NullabilityResolver), options, [], [], completeTypes)
+            Mock(Types), elements, Mock(NullabilityResolver), options, [], Mock(TextForms), completeTypes)
 
     def 'the ResolveCtx reads the callable methods and the options of this mapper'() {
         TypeElement mapperType = Mock()

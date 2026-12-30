@@ -17,7 +17,6 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
 import static io.github.joke.percolate.spi.builtins.Labels.conversion;
 
@@ -32,8 +31,6 @@ public final class TextConversion implements Conversion {
 
     private static final String STRING = "java.lang.String";
 
-    private final FormChoice formChoice = new FormChoice();
-
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.source().stream().flatMap(source -> answers(source.withNullness(NON_NULL), goal.target(), ctx));
@@ -47,16 +44,11 @@ public final class TextConversion implements Conversion {
             return Stream.empty();
         }
         final var type = toText ? source.getType() : target.getType();
-        return formChoice.choose(
-                ctx.textFormsOf(type),
-                type,
-                none(),
-                ctx,
-                clash -> clash,
-                () -> Stream.of(unknown(toText, type, ctx)),
-                form -> toText
+        return ctx.textForm(type)
+                .map(form -> toText
                         ? directed(source, target, false, form.toText(type, ctx))
-                        : directed(source, target, true, form.fromText(type, ctx)));
+                        : directed(source, target, true, form.fromText(type, ctx)))
+                .orElseGet(() -> Stream.of(unknown(toText, type, ctx)));
     }
 
     @VisibleForTesting

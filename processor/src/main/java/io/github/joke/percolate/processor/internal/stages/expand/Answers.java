@@ -8,11 +8,13 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.RuleStrategy;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
 // The answers to a goal. A conversion and a strategy for rules answer the same question, and only this place knows both
@@ -27,11 +29,21 @@ public class Answers {
     @VisibleForTesting
     Stream<Given> of(final Goal goal, final ResolveCtx ctx) {
         final var converted = conversions.stream()
-                .flatMap(conversion ->
-                        conversion.conversions(goal, ctx).map(answer -> new Given(conversion.getClass(), answer)));
-        final var ruled = strategies.stream()
-                .flatMap(strategy -> strategy.rules(goal, ctx).map(answer -> new Given(strategy.getClass(), answer)));
+                .flatMap(conversion -> given(conversion.getClass(), () -> conversion.conversions(goal, ctx)));
+        final var ruled =
+                strategies.stream().flatMap(strategy -> given(strategy.getClass(), () -> strategy.rules(goal, ctx)));
         return concat(converted, ruled);
+    }
+
+    // The answers of one extension. If it asks for the form of a type that has two, percolate refuses the goal for it,
+    // and it gives nothing else. The answers are collected here, because the extension can ask while they are read.
+    @VisibleForTesting
+    Stream<Given> given(final Class<? extends Extension> extension, final Supplier<Stream<? extends Answer>> asked) {
+        try {
+            return asked.get().map(answer -> new Given(extension, answer)).collect(toUnmodifiableList()).stream();
+        } catch (final TwoTextFormsException refused) {
+            return Stream.of(new Given(extension, refused.getRefusal()));
+        }
     }
 
     // An answer with the class of the extension that gives it.

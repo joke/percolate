@@ -54,7 +54,7 @@ class SearchCasesSpec extends Specification {
         def fit = new MethodFit(ctx, callRules, new Specificity())
         def picker = new Offers()
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
-                new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker), Mock(NamedCase), Mock(BranchCase))
+                new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker, Mock(TextForms), ctx), Mock(NamedCase), Mock(BranchCase))
         def admission = new RuleAdmission(goals, callRules, resultCheck, new ArgumentRefusals(callRules, Mock(ParameterNames), new Suggestions()))
         def limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
         def reads = new SourceReads([first, second])
@@ -145,6 +145,7 @@ class SearchCasesSpec extends Specification {
         _ * ctx.viewOf { it instanceof TypeUse } >> Optional.empty()
         _ * ctx.isArray { it.toString() == 'A' } >> false
         _ * ctx.isPrimitive { it.toString() == 'A' } >> false
+        1 * ctx.isType({ it.toString() == 'A' }, 'java.lang.String') >> false
         0 * _
 
         expect:

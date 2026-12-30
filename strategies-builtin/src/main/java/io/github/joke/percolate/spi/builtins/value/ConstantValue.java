@@ -10,7 +10,6 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
-import io.github.joke.percolate.spi.builtins.text.FormChoice;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
@@ -27,8 +26,6 @@ public final class ConstantValue implements Conversion {
 
     static final String CONSTANT_KEY = "constant";
 
-    private final FormChoice formChoice = new FormChoice();
-
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
         return goal.option(CONSTANT_KEY).stream().flatMap(input -> input.getValue().stream()
@@ -38,14 +35,9 @@ public final class ConstantValue implements Conversion {
     @VisibleForTesting
     Stream<ConversionAnswer> answers(
             final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
-        return formChoice.choose(
-                ctx.textFormsOf(target),
-                target,
-                input.getSubject(),
-                ctx,
-                clash -> clash,
-                () -> Stream.of(refusal(input, raw, target, ctx)),
-                form -> Stream.of(answerFor(form, input, raw, target, ctx)));
+        return Stream.of(ctx.textForm(target)
+                .map(form -> answerFor(form, input, raw, target, ctx))
+                .orElseGet(() -> refusal(input, raw, target, ctx)));
     }
 
     @VisibleForTesting

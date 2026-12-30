@@ -24,13 +24,10 @@ public final class LiteralValue implements Conversion {
                 .map(raw -> answerFor(input, raw, goal.target().getType(), ctx)));
     }
 
-    // The form of the target type says what the text stands for. Two forms for one type give no literal here.
+    // The form of the target type says what the text stands for. Percolate refuses a type with two forms itself.
     static ConversionAnswer answerFor(
             final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
-        final var forms = ctx.textFormsOf(target);
-        return forms.stream()
-                .filter(form -> forms.size() == 1)
-                .findFirst()
+        return ctx.textForm(target)
                 .flatMap(form -> form.literal(raw, target, ctx))
                 .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), code -> literal)
                         .consuming(Set.of(input)))

@@ -409,6 +409,7 @@ class StructureSpec extends Specification {
 
         then:
         2 * callRules.isGenerated(candidate) >> true
+        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
         0 * _
 
         expect:
@@ -417,7 +418,7 @@ class StructureSpec extends Specification {
 
     def 'a method for the pair excludes each conversion: #forPair'() {
         MethodFit methods = Mock()
-        def subject = new ChainCase(shapes, methods, picker)
+        def subject = new ChainCase(shapes, methods, picker, textForms, ctx)
         def call = offer(Rule.Kind.CALL)
         def conversion = offer(Rule.Kind.CONVERT)
 
@@ -428,6 +429,7 @@ class StructureSpec extends Specification {
         _ * methods.isGenerated { it instanceof Rule } >> false
         1 * methods.isForPair(call.rule, { it.toString() == 'A' }, { it.toString() == 'C' }) >> forPair
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
+        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
         0 * _
 
         expect:
@@ -444,7 +446,7 @@ class StructureSpec extends Specification {
                 io.github.joke.percolate.processor.test.FakeElements.method('m', null))
         def rule = offer(kind).rule.calling(candidate)
         MethodFit methods = Mock()
-        def subject = new ChainCase(shapes, methods, picker)
+        def subject = new ChainCase(shapes, methods, picker, textForms, ctx)
         def source = type('A')
         def target = type('C')
 
@@ -508,6 +510,68 @@ class StructureSpec extends Specification {
         expect:
         given
         !refused
+    }
+
+    def 'a text is unreadable as a target that two forms describe: #isText, #two'() {
+        def source = type('A')
+        def target = type('C')
+        TypeShapes typeShapes = Mock()
+        def subject = new ChainCase(typeShapes, fit, picker, textForms, ctx)
+
+        when:
+        def unreadable = subject.isUnreadableText(source, target)
+
+        then:
+        1 * typeShapes.isString(source) >> isText
+        (isText ? 1 : 0) * textForms.hasTwo(target.type, ctx) >> two
+        0 * _
+
+        expect:
+        unreadable == expected
+
+        where:
+        isText | two   | expected
+        true   | true  | true
+        true   | false | false
+        false  | true  | false
+    }
+
+    def 'a detour is a conversion that first needs a different type: #kind from #needed'() {
+        def rule = offer(kind).rule
+
+        expect:
+        chainCase.isDetour(rule, Premise.from(type(needed)), type('String')) == expected
+
+        where:
+        kind              | needed   | expected
+        Rule.Kind.CONVERT | 'byte'   | true
+        Rule.Kind.CONVERT | 'String' | false
+        Rule.Kind.CALL    | 'byte'   | false
+    }
+
+    def 'a text that no form can read gives no detour'() {
+        TypeShapes typeShapes = Mock()
+        MethodFit methods = Mock()
+        ChainCase subject = Spy(constructorArgs: [typeShapes, methods, picker, textForms, ctx])
+        def detour = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'widen', 1, CODE, Premise.from(type('byte'))))
+        def direct = new Structure.Offer(RuleStrategy, Rule.of(Rule.Kind.CONVERT, 'parse', 1, CODE, Premise.source(type('String'))))
+
+        when:
+        def chain = subject.chain(type('String'), type('int'), [detour, direct])
+
+        then:
+        1 * subject.hasMethodForPair(type('String'), type('int'), [detour, direct]) >> false
+        1 * subject.isUnreadableText(type('String'), type('int')) >> true
+        _ * methods.isGenerated { it instanceof Rule } >> false
+        _ * subject.isForbidden({ it instanceof Rule }, { it instanceof Premise }, type('String')) >> false
+        _ * subject.isDetour({ it instanceof Rule }, { it instanceof Premise }, type('String')) >> { Rule rule, Premise premise, TypeUse source ->
+            premise.kind == Premise.Kind.FROM
+        }
+        1 * subject._
+        0 * _
+
+        expect:
+        chain == [direct]
     }
 
     def 'a step of #kind from #needed with the source #source is forbidden: #expected'() {
@@ -744,7 +808,8 @@ class StructureSpec extends Specification {
     MethodFit fit = new MethodFit(ctx, callRules, new Specificity())
     Offers picker = new Offers()
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
-    ChainCase chainCase = new ChainCase(shapes, fit, picker)
+    TextForms textForms = Mock()
+    ChainCase chainCase = new ChainCase(shapes, fit, picker, textForms, ctx)
     NamedCase namedCase = Mock()
     BranchCase branchCase = Mock()
     @Subject

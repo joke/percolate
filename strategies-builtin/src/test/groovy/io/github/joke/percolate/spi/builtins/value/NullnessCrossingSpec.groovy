@@ -404,7 +404,7 @@ class NullnessCrossingSpec extends Specification {
         1 * ctx.containerOf { it.type.is(type) } >> Optional.empty()
         1 * ctx.simpleName(type) >> 'Integer'
         1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textFormsOf(type) >> [form]
+        1 * ctx.textForm(type) >> Optional.of(form)
         1 * form.literal('abc', type, ctx) >> Optional.empty()
         0 * _
 
@@ -412,50 +412,6 @@ class NullnessCrossingSpec extends Specification {
         offers*.class == [Refusal]
         offers[0].subject.is(Subjects.none())
         offers[0].reason.apply(null) == Optional.of("cannot coerce 'abc' to Integer")
-    }
-
-    def 'two forms of the target are refused, and the text is not converted'() {
-        TypeMirror type = Mock()
-        TextForm first = Mock()
-        TextForm second = Mock()
-
-        when:
-        def offers = crossing.defaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
-
-        then:
-        2 * ctx.simpleName(type) >> 'Locale'
-        1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textFormsOf(type) >> [first, second]
-        0 * _
-
-        expect:
-        offers*.class == [Refusal]
-        offers[0].subject.is(Subjects.none())
-        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form')
-    }
-
-    def 'two forms of the content of a presence target are refused'() {
-        Presence presence = Mock()
-        TypeMirror content = Mock()
-        TextForm first = Mock()
-        TextForm second = Mock()
-        def target = TypeUse.nonNull(Mock(TypeMirror), TypeUse.nullable(content))
-
-        when:
-        def offers = crossing.contentDefaults(
-                target, new ContainerView(presence, target), 'x', defaultInput(), ctx).toList()
-
-        then:
-        1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
-        _ * content.kind
-        1 * ctx.textFormsOf(content) >> [first, second]
-        2 * ctx.simpleName(content) >> 'Locale'
-        0 * _
-
-        expect:
-        offers*.class == [Refusal]
-        offers[0].subject.is(Subjects.none())
-        offers[0].reason.apply(null).get().startsWith('percolate finds more than one form for the text of Locale')
     }
 
     def 'a type that is neither primitive with a form nor a reference refuses the default'() {
@@ -468,7 +424,7 @@ class NullnessCrossingSpec extends Specification {
         _ * type.kind
         1 * ctx.simpleName(type) >> 'T'
         1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textFormsOf(type) >> []
+        1 * ctx.textForm(type) >> Optional.empty()
         1 * ctx.isReferenceType(type) >> false
         0 * _
 
@@ -542,7 +498,7 @@ class NullnessCrossingSpec extends Specification {
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
         1 * ctx.simpleName(type) >> 'T'
         1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textFormsOf(type) >> []
+        1 * ctx.textForm(type) >> Optional.empty()
         1 * ctx.isReferenceType(type) >> true
         1 * ctx.typeElementNamed('java.lang.String') >> stringElement
         1 * stringElement.asType() >> string
@@ -574,7 +530,7 @@ class NullnessCrossingSpec extends Specification {
         1 * ctx.simpleName(type) >> 'int'
         1 * ctx.isPrimitive(type) >> true
         1 * ctx.boxed(type) >> boxed
-        1 * ctx.textFormsOf(type) >> [form]
+        1 * ctx.textForm(type) >> Optional.of(form)
         1 * form.literal('5', type, ctx) >> Optional.of(CodeBlock.of('5'))
         1 * ctx.typeElementNamed('java.util.Optional') >> null
         0 * _
@@ -753,7 +709,7 @@ class NullnessCrossingSpec extends Specification {
         then:
         1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
-        1 * ctx.textFormsOf(content) >> [form]
+        1 * ctx.textForm(content) >> Optional.of(form)
         1 * form.literal('7', content, ctx) >> literal
         literals * strategy.literalContent(
                 presence, { it.name == Goal.ARGUMENT && it.type.nullable }, CodeBlock.of('7'),
@@ -788,7 +744,7 @@ class NullnessCrossingSpec extends Specification {
         1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
         1 * strategy.cannotCoerce(defaultInput(), 'd', content, ctx) >> Refusal.of(Subjects.none(), 'no')
-        1 * ctx.textFormsOf(content) >> []
+        1 * ctx.textForm(content) >> Optional.empty()
         1 * ctx.isReferenceType(content) >> reference
         texts * strategy.textContent(
                 presence, { it.name == Goal.ARGUMENT }, TypeUse.nonNull(content), 'd', defaultInput(), ctx) >>

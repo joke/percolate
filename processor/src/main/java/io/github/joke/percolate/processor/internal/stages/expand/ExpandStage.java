@@ -31,6 +31,7 @@ public class ExpandStage implements Stage {
     private final SourcePathCheck sourcePaths;
     private final ParameterNames parameterNames;
     private final Suggestions suggestions;
+    private final TextForms textForms;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -68,7 +69,7 @@ public class ExpandStage implements Stage {
                 fit,
                 offers,
                 new DeclaredCase(typeShapes, offers),
-                new ChainCase(typeShapes, fit, offers),
+                new ChainCase(typeShapes, fit, offers, textForms, resolveCtx),
                 new NamedCase(
                         resolveCtx,
                         callRules,
