@@ -80,11 +80,17 @@ class ResultCheck {
 
     @VisibleForTesting
     String nullableCorrection(final Place place) {
-        if (!place.isDeclared()) {
-            return "Use a method whose result is not @Nullable";
-        }
-        return "Make the target @Nullable,"
-                + (place.isElement() ? "" : " declare a defaultValue in @Map,")
-                + " or use a method whose result is not @Nullable";
+        return place.isDeclared()
+                ? nullableTarget(place, "use a method whose result is not @Nullable")
+                : "Use a method whose result is not @Nullable";
+    }
+
+    // The advice for a declared target that cannot take an absent value. A default belongs to a binding, so an element
+    // has none. The other solution depends on where the value comes from.
+    @VisibleForTesting
+    String nullableTarget(final Place place, final String other) {
+        return "Make the target @Nullable, "
+                + (place.isElement() ? "" : "declare a defaultValue in @Map, ")
+                + "or " + other;
     }
 }

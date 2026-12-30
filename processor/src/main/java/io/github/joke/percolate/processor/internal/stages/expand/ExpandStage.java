@@ -89,7 +89,8 @@ public class ExpandStage implements Stage {
                 admission,
                 limits,
                 new NamedGoals(goals),
-                new Accesses(answers, sourceReads, resolveCtx, goals, limits));
+                new Accesses(answers, sourceReads, resolveCtx, goals, limits),
+                new NullContradiction(resolveCtx, resultCheck));
     }
 
     @VisibleForTesting

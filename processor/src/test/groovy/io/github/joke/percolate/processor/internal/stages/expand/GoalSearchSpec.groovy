@@ -46,8 +46,9 @@ class GoalSearchSpec extends Specification {
     @Subject
     NamedGoals namedGoals = Mock()
     Accesses accesses = Mock()
+    NullContradiction contradiction = Mock()
     GoalSearch search = new GoalSearch(
-            new Answers([], [strategy]), shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals, accesses)
+            new Answers([], [strategy]), shapes, sourceReads, ctx, goals, structure, admission, limits, namedGoals, accesses, contradiction)
 
     GoalKey root = key(source: type('A'), target: type('T'))
 
@@ -58,6 +59,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.empty()
+        1 * contradiction.refusalOf(root, []) >> Optional.empty()
         1 * structure.select(root, []) { it instanceof Consumer } >> []
         0 * _
 
@@ -85,6 +87,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
+        1 * contradiction.refusalOf(root, [offered]) >> Optional.empty()
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
@@ -93,6 +96,7 @@ class GoalSearchSpec extends Specification {
         1 * limits.permitsDepth(root, strategy.getClass(), offered) >> true
         1 * goals.premiseGoal(root, offered, premise) >> Optional.of(needed)
         1 * strategy.rules(needed, ctx) >> Stream.empty()
+        1 * contradiction.refusalOf(needed, []) >> Optional.empty()
         1 * structure.select(needed, []) { it instanceof Consumer } >> []
         0 * _
 
@@ -131,6 +135,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(heavy, useless)
+        1 * contradiction.refusalOf(root, [heavy, useless]) >> Optional.empty()
         1 * limits.permitsWeight(strategy.getClass(), -1) >> false
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(useless)]) { it instanceof Consumer } >> [offer(useless)]
@@ -151,6 +156,7 @@ class GoalSearchSpec extends Specification {
 
         then:
         1 * strategy.rules(root, ctx) >> Stream.of(offered)
+        1 * contradiction.refusalOf(root, [offered]) >> Optional.empty()
         1 * limits.permitsWeight(strategy.getClass(), 1) >> true
         1 * structure.select(root, [offer(offered)]) { it instanceof Consumer } >> [offer(offered)]
         1 * admission.refusalOf(root, offered) >> Optional.empty()
@@ -178,6 +184,7 @@ class GoalSearchSpec extends Specification {
         1 * goals.after(reading, read) >> rest
         1 * accesses.of(reading, type('A'), read) >> Stream.of([access])
         1 * strategy.rules(rest, ctx) >> Stream.empty()
+        1 * contradiction.refusalOf(rest, []) >> Optional.empty()
         1 * structure.select(rest, []) { it instanceof Consumer } >> []
         0 * _
 
@@ -338,5 +345,27 @@ class GoalSearchSpec extends Specification {
 
     private Structure.Offer offer(final Rule rule) {
         new Structure.Offer(strategy.getClass(), rule)
+    }
+
+    def 'percolate explains an absent source after the strategies, if none refused the goal: #refused'() {
+        def node = search.nodeOf(root)
+        def offered = rule('convert')
+        def explanation = Refusal.of(Subjects.none(), 'the source can be null')
+        node.refusals.addAll(refused)
+
+        when:
+        search.explain(node, [offer(offered)])
+
+        then:
+        asked * contradiction.refusalOf(root, [offered]) >> Optional.of(explanation)
+        0 * _
+
+        expect:
+        node.refusals == (asked == 1 ? [explanation] : refused)
+
+        where:
+        refused                                   | asked
+        []                                        | 1
+        [Refusal.of(Subjects.none(), 'by a strategy')] | 0
     }
 }
