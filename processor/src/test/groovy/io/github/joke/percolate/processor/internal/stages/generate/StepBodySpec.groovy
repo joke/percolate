@@ -120,4 +120,58 @@ class StepBodySpec extends Specification {
         value.toString() == 'n'
         locals.newName('n') == 'n_'
     }
+
+    def 'the lambda of statements that were rendered apart calls their helper method'() {
+        def sifted = new Expr(type('T'), '', Optional.of(step))
+        def body = new StepBody(method, new Locals(sifted, []), mapped, step, premise, sifted, Optional.of('item'), Optional.empty())
+        def declared = CodeBlock.builder()
+
+        when:
+        body.value()
+        def lambda = body.lambda()
+
+        then:
+        1 * method.declarations(sifted) >> declared
+        1 * method.inline(sifted) >> CodeBlock.of('helper(item)')
+        1 * method.isStatements(step) >> true
+        1 * method.returned({ it.build().empty }, CodeBlock.of('helper(item)')) >> CodeBlock.of('helper(item)')
+        0 * _
+
+        expect:
+        lambda.toString() == 'item -> helper(item)'
+    }
+
+    def 'an expression that was rendered apart is rendered again as a lambda'() {
+        def inner = new Expr(type('T'), '', Optional.of(step))
+        def body = new StepBody(method, new Locals(inner, []), mapped, step, premise, inner, Optional.of('item'), Optional.empty())
+
+        when:
+        body.value()
+        def lambda = body.lambda()
+
+        then:
+        1 * method.declarations(inner) >> CodeBlock.builder()
+        1 * method.inline(inner) >> CodeBlock.of('f(item)')
+        1 * method.isStatements(step) >> false
+        1 * method.lambdaBody(mapped, step, inner) >> CodeBlock.of('g(item)')
+        0 * _
+
+        expect:
+        lambda.toString() == 'item -> g(item)'
+    }
+
+    def 'statements that were not rendered apart are the body of the lambda'() {
+        def sifted = new Expr(type('T'), '', Optional.of(step))
+        def body = new StepBody(method, new Locals(sifted, []), mapped, step, premise, sifted, Optional.of('item'), Optional.empty())
+
+        when:
+        def lambda = body.lambda()
+
+        then:
+        1 * method.lambdaBody(mapped, step, sifted) >> CodeBlock.of('{}')
+        0 * _
+
+        expect:
+        lambda.toString() == 'item -> {}'
+    }
 }

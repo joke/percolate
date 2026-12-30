@@ -51,6 +51,24 @@ class GeneratedCodeContractSpec extends Specification {
         (generated(compilation) =~ /private Sifted toSifted/).count == 1
     }
 
+    def 'a body that is asked apart and then used as a lambda calls its helper method'() {
+        def sifted = type('Sifted', '''
+                public static Sifted of(java.util.stream.Stream<String> texts) { return new Sifted(); }''')
+        def trial = type('Trial', '''
+                public static Trial of(java.util.stream.Stream<?> sifted) { return new Trial(); }''')
+
+        when:
+        def compilation = compile('Trial map(java.util.List<java.util.List<Integer>> values);', sifted, trial)
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+        (generated(compilation) =~ /private Sifted toSifted/).count == 1
+        (generated(compilation) =~ /[ .]toSifted\w*\(\w+\)/).count == 1
+    }
+
     def 'a defect of a rule is an error that names the extension and the step: #type'() {
         when:
         def compilation = compile("$type map(String value);", type(type, ''))

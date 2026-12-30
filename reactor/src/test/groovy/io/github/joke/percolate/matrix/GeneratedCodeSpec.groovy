@@ -87,6 +87,63 @@ class GeneratedCodeSpec extends Specification {
         'List<Parcel<Integer>> map(List<@Nullable String> source);'                   | 'new Parcel<>('
     }
 
+    def 'a container takes a value whose read states no type: #member'() {
+        when:
+        def compilation = compile(['-Xlint:cast', '-Werror'], member)
+        def content = errors(compilation).empty
+                ? compilation.generatedSourceFile('m.MImpl').get().getCharContent(false).toString()
+                : ''
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+        content.contains(expected)
+
+        where:
+        member                                                   | expected
+        'Mono<String> map(Tin<String> source);'                  | '.justOrEmpty((Optional<String>) Tins.optional('
+        'List<Mono<String>> map(List<Tin<String>> source);'      | '.justOrEmpty((Optional<String>) Tins.optional('
+        'List<Mono<String>> map(List<Tin<Integer>> source);'     | '.justOrEmpty((Optional<String>) Tins.optional('
+        'Parcel<String> map(Tin<String> source);'                | 'new Parcel<>((String) Tins.read('
+        'List<Parcel<String>> map(List<Tin<String>> source);'    | 'new Parcel<>((String) Tins.read('
+        'List<Parcel<String>> map(List<Tin<Integer>> source);'   | 'new Parcel<>((String) Tins.read('
+        'Mono<String> map(Tin<Optional<String>> source);'        | '(Optional<Optional<String>>) Tins.optional('
+    }
+
+    def 'a pinned method for a content of an equal type gives no cast without a need: #member'() {
+        when:
+        def compilation = compile(
+                ['-Xlint:cast', '-Werror', '-Apercolate.locals.var=true'],
+                member + ' default String upper(String s) { return s; }')
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation).empty
+
+        where:
+        member << [
+                '@io.github.joke.percolate.Map(target = "value", source = "source.name", using = "upper") ' +
+                        'CrateBean map(Named source);',
+                '@io.github.joke.percolate.Map(target = "value", source = "source.name", using = "upper") ' +
+                        'TinBean map(Named source);',
+                '@io.github.joke.percolate.Map(target = "value", source = "source.name", using = "upper") ' +
+                        'DeepBean map(Named source);',
+                '@io.github.joke.percolate.Map(target = "value", source = "source.maybe", using = "upper") ' +
+                        'DeepBean map(Named source);',
+                '@io.github.joke.percolate.Map(target = "value", source = "source.name", using = "upper") ' +
+                        'Optional<CrateBean> map(Optional<Named> source);',
+                '@io.github.joke.percolate.Map(target = "value", source = "source.name", using = "upper") ' +
+                        'Optional<TinBean> map(Optional<Named> source);',
+                '@io.github.joke.percolate.Map(target = "a", source = "source.name", using = "upper") ' +
+                        '@io.github.joke.percolate.Map(target = "b", source = "source.name", using = "upper") ' +
+                        'TwoBean map(Named source);',
+        ]
+    }
+
     def 'a default and a read of a third party compile where their place gives no type: #member'() {
         when:
         def compilation = compile(['-Xlint:cast', '-Werror'], member)
@@ -189,12 +246,14 @@ class GeneratedCodeSpec extends Specification {
                         'm.Tin',
                         'package m;',
                         'public interface Tin<T> {',
+                        'default <R> Tin<R> map(java.util.function.Function<T, R> mapper) { return null; }',
                         '}'),
                 PercolateCompiler.source(
                         'm.Tins',
                         'package m;',
                         'public final class Tins {',
                         'public static <R> R read(Tin<?> tin) { return null; }',
+                        'public static <R> R optional(Tin<?> tin) { return null; }',
                         '}'),
                 PercolateCompiler.source(
                         'm.TinImpl',
@@ -213,6 +272,31 @@ class GeneratedCodeSpec extends Specification {
                         'package m;',
                         'public final class Source {',
                         'public @org.jspecify.annotations.Nullable Tin<String> getValue() { return null; }',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.Named',
+                        'package m;',
+                        'public final class Named {',
+                        'public @org.jspecify.annotations.Nullable String getName() { return null; }',
+                        'public java.util.Optional<@org.jspecify.annotations.Nullable String> getMaybe() { return null; }',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.CrateBean',
+                        'package m;',
+                        'public final class CrateBean {',
+                        'public CrateBean(Crate<String> value) {}',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.TwoBean',
+                        'package m;',
+                        'public final class TwoBean {',
+                        'public TwoBean(Crate<String> a, Crate<String> b) {}',
+                        '}'),
+                PercolateCompiler.source(
+                        'm.DeepBean',
+                        'package m;',
+                        'public final class DeepBean {',
+                        'public DeepBean(java.util.Optional<Crate<String>> value) {}',
                         '}'),
                 PercolateCompiler.source(
                         'm.CrateImpl',
