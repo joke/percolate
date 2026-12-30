@@ -151,6 +151,8 @@ flowchart LR
 
 In the processor, `CallParameters` describes the parameters, and `MapperContext` keeps what the readers declare, so each method is asked one time. The class of each described method is recorded for the originating elements, as each other question about nullness is.
 
+The delta of `callable-method-discovery` for the requirement about the source of nullness was forgotten, and was added during the archive.
+
 *Alternative:* call `readMethod` also for methods of used types, and drop all but the scope inputs. Rejected: a class can be a mapper and a used type, so its `@Map` declarations and their errors would be read a second time and dropped.
 
 *Alternative:* `ResolveCtx` answers which parameters are ambient. Rejected: the candidate already describes the method, and `narrow-type-seam` makes `ResolveCtx` smaller.
