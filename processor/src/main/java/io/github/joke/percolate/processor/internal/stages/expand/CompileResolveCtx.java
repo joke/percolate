@@ -45,7 +45,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final Map<String, String> elemOptions;
     private final NullabilityResolver elemNullness;
     private final List<Container> elemContainers;
-    private final List<TextForm> elemTextForms;
+    private final TextForms elemTextForms;
     private final Supertypes supertypes;
     private final NullnessRelation nullnessRelation;
     private final Consumer<TypeElement> incomplete;
@@ -66,7 +66,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
-            final List<TextForm> textForms,
+            final TextForms textForms,
             final PackageElement from,
             final Consumer<TypeElement> incomplete) {
         this(
@@ -89,7 +89,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
-            final List<TextForm> textForms,
+            final TextForms textForms,
             final PackageElement from,
             final Consumer<TypeElement> incomplete,
             final Predicate<Element> revealed) {
@@ -269,7 +269,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     @Override
-    public List<TextForm> textForms() {
-        return elemTextForms;
+    public Optional<TextForm> textForm(final TypeMirror type) {
+        return elemTextForms.one(type, this);
     }
 }

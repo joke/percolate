@@ -1,14 +1,7 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
 import io.github.joke.percolate.spi.builtins.test.Steps
-import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Receiver
-import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.TextForm
-import io.github.joke.percolate.spi.TypeUse
 
-import javax.lang.model.element.ExecutableElement
 import javax.lang.model.type.TypeVisitor
 import io.github.joke.percolate.spi.CodeContext
 import io.github.joke.percolate.lib.javapoet.TypeName
@@ -23,7 +16,6 @@ import spock.lang.Tag
 
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
-import java.util.stream.Stream
 
 /**
  * {@link WidenPrimitive} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
@@ -223,74 +215,6 @@ class WidenPrimitiveSpec extends Specification {
         rule.weight == Weights.STEP
         rule.label == 'int→long'
         rendered == '(long) n'
-    }
-
-    def 'a narrower primitive that no method gives is not widened from a text that has no parse'() {
-        TypeMirror string = Mock()
-        TypeMirror shortType = Mock()
-        TypeMirror byteType = Mock()
-        TextForm first = Mock()
-        TextForm second = Mock()
-        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
-
-        when:
-        def rules = Steps.of(widenPrimitive.conversions(goal, ctx))
-
-        then:
-        1 * ctx.kind(shortType) >> TypeKind.SHORT
-        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.callableMethods() >> null
-        1 * ctx.textFormsOf(shortType) >> [first, second]
-        0 * _
-
-        expect:
-        rules.empty
-    }
-
-    def 'a widening stays if the source is no text or the target is parsed: text #text'() {
-        TypeMirror source = Mock()
-        TypeMirror shortType = Mock()
-        TypeMirror byteType = Mock()
-        TextForm form = Mock()
-        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(source))
-
-        when:
-        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
-
-        then:
-        1 * ctx.isType(source, 'java.lang.String') >> text
-        (text ? 1 : 0) * ctx.callableMethods() >> null
-        (text ? 1 : 0) * ctx.textFormsOf(shortType) >> [form]
-        0 * _
-
-        expect:
-        !replaces
-
-        where:
-        text << [true, false]
-    }
-
-    def 'a widening of a value that a method gives stays'() {
-        TypeMirror string = Mock()
-        TypeMirror shortType = Mock()
-        TypeMirror byteType = Mock()
-        CallableMethods methods = Mock()
-        ExecutableElement element = Mock()
-        def method = new ResolvedMethod(element, byteType, [string], [])
-        def goal = Goals.demanding(TypeUse.nonNull(shortType), TypeUse.nonNull(string))
-
-        when:
-        def replaces = widenPrimitive.replacesParse(goal, byteType, ctx)
-
-        then:
-        1 * ctx.isType(string, 'java.lang.String') >> true
-        1 * ctx.callableMethods() >> methods
-        1 * methods.producing(byteType) >> Stream.of(new MethodCandidate(method, Mock(Receiver)))
-        0 * _
-
-        expect:
-        !replaces
     }
 
     private static CodeContext singleInput(final CodeBlock value) {

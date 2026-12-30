@@ -78,6 +78,8 @@ Optional<TextForm> textForm(TypeMirror type);
 - The component is the only caller of the strategies: for the search, for named methods, and for the read of an absent object. So the exception never reaches the guard for extensions, which would report it as a defect of the extension.
 - The position of the error for a `constant` or a `defaultValue` changes: it is the one of the mapping, and not of the text. The text of the author is not the problem, but the processor path.
 
+In the processor, `TextForms` holds the forms. It gives the one form, and it says if a type has two, which D3 needs. `Answers` is the component that catches the exception. It reads all answers of one extension at once, because an extension can ask while percolate reads them.
+
 *Alternative:* return an object with a form or a refusal. Rejected: an author can forget the refusal, and the example `LiteralValue` shows that this happens. Its error says today that the text is wrong.
 
 *Alternative:* a callback that gets the form. Rejected: it has five parameters today, and each caller becomes harder to read.

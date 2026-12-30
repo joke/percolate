@@ -1,0 +1,53 @@
+package io.github.joke.percolate.processor.internal.stages.expand;
+
+import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.TextForm;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Optional;
+import javax.lang.model.type.TypeMirror;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.VisibleForTesting;
+
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableList;
+
+// The text forms of the processor path (design D2 of change move-shared-decisions-into-engine). Percolate gives the one
+// form of a type. The order of the processor path never decides between two.
+@RequiredArgsConstructor(onConstructor_ = @Inject)
+public class TextForms {
+
+    private static final int ONE = 1;
+
+    private final List<TextForm> forms;
+
+    // The one form for the type, or none. Two forms refuse the goal.
+    @VisibleForTesting
+    Optional<TextForm> one(final TypeMirror type, final ResolveCtx ctx) {
+        final var matching = matching(type, ctx);
+        if (matching.size() > ONE) {
+            throw new TwoTextFormsException(refusal(matching, type, ctx));
+        }
+        return matching.stream().findFirst();
+    }
+
+    @VisibleForTesting
+    boolean hasTwo(final TypeMirror type, final ResolveCtx ctx) {
+        return matching(type, ctx).size() > ONE;
+    }
+
+    @VisibleForTesting
+    List<TextForm> matching(final TypeMirror type, final ResolveCtx ctx) {
+        return forms.stream().filter(form -> form.matches(type, ctx)).collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    Refusal refusal(final List<TextForm> matching, final TypeMirror type, final ResolveCtx ctx) {
+        final var names =
+                matching.stream().map(form -> form.getClass().getName()).collect(joining(" and "));
+        final var text = "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names;
+        return Refusal.of(Subjects.none(), text).correcting("Remove one of them from the processor path");
+    }
+}

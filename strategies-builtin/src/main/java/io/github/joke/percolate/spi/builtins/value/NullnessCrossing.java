@@ -18,7 +18,6 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.RuleStrategy;
 import io.github.joke.percolate.spi.TextForm;
 import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.builtins.text.FormChoice;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -55,8 +54,6 @@ public final class NullnessCrossing implements RuleStrategy {
     static final String DEFAULT_VALUE_KEY = "defaultValue";
     private static final String FALLBACK = "fallback";
 
-    private final FormChoice formChoice = new FormChoice();
-
     @Override
     public Stream<? extends Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().withNullness(NON_NULL);
@@ -90,20 +87,15 @@ public final class NullnessCrossing implements RuleStrategy {
         final var content = view.element().withNullness(NON_NULL);
         final var refusal = cannotCoerce(input, raw, content.getType(), ctx);
         final var argument = member(ARGUMENT, target.withNullness(NULLABLE));
-        return formChoice.choose(
-                ctx.textFormsOf(content.getType()),
-                content.getType(),
-                input.getSubject(),
-                ctx,
-                clash -> clash,
-                () -> ctx.isReferenceType(content.getType())
+        return ctx.textForm(content.getType())
+                .map(form -> form.literal(raw, content.getType(), ctx)
+                        .map(literal -> literalContent(presence, argument, literal, input))
+                        .orElseGet(() -> Stream.of(refusal)))
+                .orElseGet(() -> ctx.isReferenceType(content.getType())
                         ? concat(
                                 textContent(presence, argument, content, raw, input, ctx),
                                 Stream.of(refusal.asFallback(true)))
-                        : Stream.of(refusal),
-                form -> form.literal(raw, content.getType(), ctx)
-                        .map(literal -> literalContent(presence, argument, literal, input))
-                        .orElseGet(() -> Stream.of(refusal)));
+                        : Stream.of(refusal));
     }
 
     @VisibleForTesting
@@ -145,14 +137,9 @@ public final class NullnessCrossing implements RuleStrategy {
     Stream<Answer> defaults(final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
         final var refusal = cannotCoerce(input, raw, target.getType(), ctx);
         final var value = ctx.isPrimitive(target.getType()) ? nonNull(ctx.boxed(target.getType())) : target;
-        return formChoice.choose(
-                ctx.textFormsOf(target.getType()),
-                target.getType(),
-                input.getSubject(),
-                ctx,
-                clash -> clash,
-                () -> textsOrRefusal(target, value, raw, input, refusal, ctx),
-                form -> literalsOrRefusal(form, target, value, raw, input, refusal, ctx));
+        return ctx.textForm(target.getType())
+                .map(form -> literalsOrRefusal(form, target, value, raw, input, refusal, ctx))
+                .orElseGet(() -> textsOrRefusal(target, value, raw, input, refusal, ctx));
     }
 
     @VisibleForTesting

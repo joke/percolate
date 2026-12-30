@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.builtins.AuthorMethods;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -32,9 +31,6 @@ import static javax.lang.model.type.TypeKind.SHORT;
 // implicit-assignment behaviour. The engine composes cross-domain chains (e.g. Integer → long as unbox-then-widen)
 // through deduped intermediate Values.
 //
-// A text is parsed into the target type itself. If percolate has no such parse, because the type has two forms, a
-// narrower type is not parsed and widened instead. Only a method of the author can
-// then give the narrower value of a text (change add-text-conversions).
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class WidenPrimitive implements Conversion {
@@ -51,10 +47,6 @@ public final class WidenPrimitive implements Conversion {
             DOUBLE,
             Set.of(BYTE, SHORT, CHAR, TypeKind.INT, LONG, FLOAT));
 
-    private static final int ONE = 1;
-
-    private final AuthorMethods authorMethods = new AuthorMethods();
-
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().getType();
@@ -62,21 +54,7 @@ public final class WidenPrimitive implements Conversion {
         if (narrower == null) {
             return Stream.empty();
         }
-        return narrower.stream()
-                .map(ctx::primitiveType)
-                .filter(from -> !replacesParse(goal, from, ctx))
-                .map(from -> wideningStep(from, target));
-    }
-
-    // Whether the widening would give a parsed text for a target that percolate does not parse itself.
-    @VisibleForTesting
-    boolean replacesParse(final Goal goal, final TypeMirror from, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
-        return goal.source()
-                .filter(source -> ctx.isType(source.getType(), String.class.getName()))
-                .filter(source -> !authorMethods.gives(from, ctx))
-                .filter(source -> ctx.textFormsOf(target).size() > ONE)
-                .isPresent();
+        return narrower.stream().map(ctx::primitiveType).map(from -> wideningStep(from, target));
     }
 
     @VisibleForTesting

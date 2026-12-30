@@ -38,7 +38,7 @@ class ExpandStageSpec extends Specification {
     GoalFactory goals = Mock()
     MapperContext context = Mock()
     @Subject
-    ExpandStage stage = Spy(constructorArgs: [new Answers([], []), shapes, sourceReads, new TypeDepth(types), new ExtensionGuard([]), Mock(SourcePathCheck), Mock(ParameterNames), new Suggestions()])
+    ExpandStage stage = Spy(constructorArgs: [new Answers([], []), shapes, sourceReads, new TypeDepth(types), new ExtensionGuard([]), Mock(SourcePathCheck), Mock(ParameterNames), new Suggestions(), Mock(TextForms)])
 
     def parameterType = FakeType.declared('Person')
     def parameter = FakeElements.param('person', parameterType)

@@ -38,4 +38,21 @@ class AnswersSpec extends Specification {
         given*.answer == [refusal, decline]
         given*.extension == [conversion.getClass(), strategy.getClass()]
     }
+
+    def 'an extension that asks for the form of a type with two gives only the refusal'() {
+        def refusal = Refusal.of(Subjects.none(), 'two forms')
+        def decline = Decline.of('a route', 'no')
+
+        when:
+        def given = answers.of(goal, ctx).toList()
+
+        then:
+        1 * conversion.conversions(goal, ctx) >> Stream.of(decline, decline).map { throw new TwoTextFormsException(refusal) }
+        1 * strategy.rules(goal, ctx) >> { throw new TwoTextFormsException(refusal) }
+        0 * _
+
+        expect:
+        given*.answer == [refusal, refusal]
+        given*.extension == [conversion.getClass(), strategy.getClass()]
+    }
 }

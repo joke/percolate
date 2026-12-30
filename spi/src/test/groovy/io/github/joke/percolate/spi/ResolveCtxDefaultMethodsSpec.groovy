@@ -681,28 +681,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         result.empty
     }
 
-    def 'the forms of a type are those that match it: #matching of two'() {
-        TextForm first = Mock()
-        TextForm second = Mock()
-        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
-
-        when:
-        def result = spy.textFormsOf(a)
-
-        then:
-        1 * spy.textForms() >> [first, second]
-        1 * first.matches(a, spy) >> (matching > 0)
-        1 * second.matches(a, spy) >> (matching > 1)
-        1 * spy._
-        0 * _
-
-        expect:
-        result == [first, second].take(matching)
-
-        where:
-        matching << [0, 1, 2]
-    }
-
     /** Implements only the abstract {@link ResolveCtx} members, leaving every other method as the real default. */
     private static class LeafDefaultsCtx implements ResolveCtx {
         private final Types typesDelegate
@@ -735,8 +713,8 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         }
 
         @Override
-        List<TextForm> textForms() {
-            []
+        Optional<TextForm> textForm(final TypeMirror type) {
+            Optional.empty()
         }
 
         @Override

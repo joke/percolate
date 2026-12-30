@@ -53,6 +53,20 @@ class TwoTextFormsSpec extends Specification {
         errors.any { it.contains('more than one form for the text of int') && it.contains(SecondIntText.name) }
     }
 
+    def 'a #key beside two forms is refused, and the text is not called wrong'() {
+        def errors = errors(true, method)
+
+        expect:
+        errors.any { it.contains('more than one form for the text of Locale') }
+        errors.every { !it.contains('cannot coerce') }
+
+        where:
+        key            | method
+        'constant'     | '@io.github.joke.percolate.Map(constant = "de") java.util.Locale map();'
+        'defaultValue' | '@io.github.joke.percolate.Map(source = "tag", defaultValue = "de") ' +
+                'java.util.Locale map(java.util.@org.jspecify.annotations.Nullable Locale tag);'
+    }
+
     private static List<String> errors(final boolean first, final String members, final Class<?> second = SecondLocaleText) {
         def forms = Thread.currentThread().contextClassLoader.getResources(FORMS).toList()
                 .collectMany { it.text.readLines() }

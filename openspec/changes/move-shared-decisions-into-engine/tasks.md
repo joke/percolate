@@ -10,9 +10,9 @@
 
 ## 2. The text form of a type
 
-- [ ] 2.1 Add `ResolveCtx.textForm`, and let the component that asks the extensions refuse the goal if there are two (design D2). Verify with unit specs for no form, one and two, and that all callers of the strategies use this component.
-- [ ] 2.2 Port `ConstantValue`, `TextConversion`, `NullnessCrossing` and `LiteralValue` of the manual, and remove `FormChoice`, `textForms` and `textFormsOf`. Verify with their specs, and with `TwoTextFormsSpec`.
-- [ ] 2.3 Exclude a detour from a text whose target has two forms (design D3), and remove the rest of the exception from `WidenPrimitive`. Verify that `AuthorMethods` has no user and remove it, and that the feature of `TwoTextFormsSpec` for a narrower text passes without a change.
+- [x] 2.1 Add `ResolveCtx.textForm`, and let the component that asks the extensions refuse the goal if there are two (design D2). Verify with unit specs for no form, one and two, and that all callers of the strategies use this component.
+- [x] 2.2 Port `ConstantValue`, `TextConversion`, `NullnessCrossing` and `LiteralValue` of the manual, and remove `FormChoice`, `textForms` and `textFormsOf`. Verify with their specs, and with `TwoTextFormsSpec`.
+- [x] 2.3 Exclude a detour from a text whose target has two forms (design D3), and remove the rest of the exception from `WidenPrimitive`. Verify that `AuthorMethods` has no user and remove it, and that the feature of `TwoTextFormsSpec` for a narrower text passes without a change.
 
 ## 3. The null contradiction
 
