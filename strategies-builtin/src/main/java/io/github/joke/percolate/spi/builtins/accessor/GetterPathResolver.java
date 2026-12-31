@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -78,8 +77,7 @@ public final class GetterPathResolver implements Accessor {
     Read read(final Member method) {
         final var methodName = method.getName();
         final Codegen codegen = code -> CodeBlock.of("$L$Z.$N()", code.value(), methodName);
-        return new Read(methodName + "()", STEP_GETTER, codegen, method.getType())
-                .at(Subjects.of(method.getElement(), null, null));
+        return Read.of(method, methodName + "()", STEP_GETTER, codegen);
     }
 
     @VisibleForTesting

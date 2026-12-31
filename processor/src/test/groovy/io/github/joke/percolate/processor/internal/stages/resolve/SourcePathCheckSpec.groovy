@@ -27,7 +27,7 @@ class SourcePathCheckSpec extends Specification {
     def people = inputs(input('person', type('Person')), input('pet', type('Pet')))
 
     static SourceReads.Found found(final String result) {
-        new SourceReads.Found(null, new Read('x', 1, null, type(result)))
+        new SourceReads.Found(null, Read.withoutMember('x', 1, null, type(result)))
     }
 
     def 'a binding without a source has no error'() {

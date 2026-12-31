@@ -35,7 +35,7 @@ class ObjectSelectionSpec extends Specification {
     }
 
     static SourceReads.Found found() {
-        new SourceReads.Found(null, new Read('read', 1, { it }, type('String')))
+        new SourceReads.Found(null, Read.withoutMember('read', 1, { it }, type('String')))
     }
 
     TargetCheck.Scope scope(final boolean rejected = false) {

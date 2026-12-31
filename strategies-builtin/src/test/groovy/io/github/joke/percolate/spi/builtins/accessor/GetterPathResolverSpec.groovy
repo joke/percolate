@@ -44,6 +44,7 @@ class GetterPathResolverSpec extends Specification {
         specs[0].codegen.form() == Codegen.Form.EXPRESSION
         specs[0].weight == Weights.STEP_GETTER
         specs[0].result == result
+        specs[0].member.get().is(getter)
         Subjects.resolve(specs[0].subject, Mock(Element)).element.is(getter.element)
     }
 
@@ -218,8 +219,10 @@ class GetterPathResolverSpec extends Specification {
     }
 
     def 'a read renders a zero-arg method call named after the method, weighted STEP_GETTER'() {
+        def method = TestMembers.method('getName', result)
+
         when:
-        def step = getterPathResolver.read(TestMembers.method('getName', result))
+        def step = getterPathResolver.read(method)
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
@@ -228,6 +231,7 @@ class GetterPathResolverSpec extends Specification {
         expect:
         step.result == result
         step.label == 'getName()'
+        step.member.get().is(method)
         step.weight == Weights.STEP_GETTER
         rendered.contains('p.getName()')
     }

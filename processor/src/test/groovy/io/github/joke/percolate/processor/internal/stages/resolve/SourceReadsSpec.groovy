@@ -29,7 +29,7 @@ class SourceReadsSpec extends Specification {
 
     Codegen codegen = { CodeContext code -> CodeBlock.of('$L.name()', code.value()) } as Codegen
     Codegen unwrapping = Mock()
-    Read read = new Read('name()', 3, codegen, type('String'))
+    Read read = Read.withoutMember('name()', 3, codegen, type('String'))
 
     def 'each read of a plain parent comes with its accessor'() {
         when:
@@ -80,7 +80,7 @@ class SourceReadsSpec extends Specification {
     }
 
     def 'a primitive read after a value that can be absent has its wrapper type'() {
-        def primitive = new Read('count()', 3, codegen, type('int'))
+        def primitive = Read.withoutMember('count()', 3, codegen, type('int'))
         def boxed = type('Integer')
 
         when:
@@ -96,6 +96,7 @@ class SourceReadsSpec extends Specification {
             result == boxed.withNullness(Nullability.NULLABLE)
             label == 'count()'
             weight == 3
+            member == primitive.member
         }
     }
 

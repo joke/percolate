@@ -189,7 +189,7 @@ class GoalSearchSpec extends Specification {
 
     def 'a goal with a path asks for the accessors of the first segment'() {
         def reading = key(source: type('A'), path: ['name'], target: type('T'))
-        def read = new Read('getter', 1, CODE, type('B'))
+        def read = Read.withoutMember('getter', 1, CODE, type('B'))
         def rest = key(source: type('B'), target: type('T'))
         def access = new Access(rule('read', 0), Optional.empty(), type('B'))
 

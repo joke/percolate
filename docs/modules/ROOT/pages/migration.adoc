@@ -704,6 +704,24 @@ public final class FetchAccessor implements Accessor {
 `Accessor.Step` no longer exists. Also implement `segments`, so that the error about an unknown name can name your
 segments. Write no code for an absent parent: percolate handles it.
 
+A `Read` states the member that its code reads, and it has no public constructor:
+
+[source,java]
+----
+// before
+new Read(label, weight, codegen, method.getType())
+        .at(Subjects.of(method.getElement(), null, null))
+
+// now
+Read.of(method, label, weight, codegen)
+
+// now, for a read without a member, such as node.get("x")
+Read.withoutMember(label, weight, codegen, result)
+----
+
+`Read.at` no longer exists: the position of an error comes from the member. See
+xref:extending.adoc#_an_accessor[An accessor].
+
 A container was a base class that built the steps. Now it describes the type, and the built-in strategies make the
 steps:
 
@@ -948,7 +966,7 @@ lists each type that changes:
 
 * `Refusal` gives its reason and its correction apart: `getText()` is `getReason()`, and `correcting(...)` adds the
   advice. `Answer` has the third kind `Decline`, and `match` takes three consumers.
-* `Property` and `Read` carry the `Subject` of their declaration, with `at(subject)`.
+* `Property` carries the `Subject` of its declaration, with `at(subject)`. A `Read` has it from its member.
 
 * A form of construction is a `Shape` now, and the form gives its properties without regard to the declarations,
   see xref:extending.adoc#_a_form_of_construction[A form of construction].
