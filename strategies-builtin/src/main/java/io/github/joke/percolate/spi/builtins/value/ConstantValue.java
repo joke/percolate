@@ -10,9 +10,9 @@ import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -28,13 +28,13 @@ public final class ConstantValue implements Conversion {
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
-        return goal.option(CONSTANT_KEY).stream().flatMap(input -> input.getValue().stream()
-                .flatMap(raw -> answers(input, raw, goal.target().getType(), ctx)));
+        return goal.option(CONSTANT_KEY).stream()
+                .flatMap(input -> input.getValue().stream().flatMap(raw -> answers(input, raw, goal.target(), ctx)));
     }
 
     @VisibleForTesting
     Stream<ConversionAnswer> answers(
-            final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
+            final DirectiveInput input, final String raw, final TypeUse target, final ResolveCtx ctx) {
         return Stream.of(ctx.textForm(target)
                 .map(form -> answerFor(form, input, raw, target, ctx))
                 .orElseGet(() -> refusal(input, raw, target, ctx)));
@@ -45,7 +45,7 @@ public final class ConstantValue implements Conversion {
             final TextForm form,
             final DirectiveInput input,
             final String raw,
-            final TypeMirror target,
+            final TypeUse target,
             final ResolveCtx ctx) {
         return form.literal(raw, target, ctx)
                 .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), code -> literal)
@@ -54,8 +54,7 @@ public final class ConstantValue implements Conversion {
     }
 
     @VisibleForTesting
-    ConversionAnswer refusal(
-            final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
+    ConversionAnswer refusal(final DirectiveInput input, final String raw, final TypeUse target, final ResolveCtx ctx) {
         return Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(target));
     }
 }

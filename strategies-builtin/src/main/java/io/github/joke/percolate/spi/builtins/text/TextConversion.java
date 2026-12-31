@@ -12,7 +12,6 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -39,11 +38,11 @@ public final class TextConversion implements Conversion {
     // Exactly one side is a String; the form belongs to the other one.
     @VisibleForTesting
     Stream<ConversionAnswer> answers(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        final var toText = ctx.isType(target.getType(), STRING);
-        if (!offers(toText, source.getType(), ctx)) {
+        final var toText = ctx.isType(target, STRING);
+        if (!offers(toText, source, ctx)) {
             return Stream.empty();
         }
-        final var type = toText ? source.getType() : target.getType();
+        final var type = toText ? source : target;
         return ctx.textForm(type)
                 .map(form -> toText
                         ? directed(source, target, false, form.toText(type, ctx))
@@ -52,7 +51,7 @@ public final class TextConversion implements Conversion {
     }
 
     @VisibleForTesting
-    ConversionAnswer unknown(final boolean toText, final TypeMirror type, final ResolveCtx ctx) {
+    ConversionAnswer unknown(final boolean toText, final TypeUse type, final ResolveCtx ctx) {
         final var direction = toText ? "writes no text for " : "reads no text as ";
         return Decline.of("a text conversion", "percolate " + direction + ctx.simpleName(type));
     }
@@ -74,7 +73,7 @@ public final class TextConversion implements Conversion {
 
     // One side is a String and the other one is not.
     @VisibleForTesting
-    boolean offers(final boolean toText, final TypeMirror source, final ResolveCtx ctx) {
+    boolean offers(final boolean toText, final TypeUse source, final ResolveCtx ctx) {
         return toText != ctx.isType(source, STRING);
     }
 
@@ -82,7 +81,7 @@ public final class TextConversion implements Conversion {
 
     @VisibleForTesting
     ConversionStep step(final TypeUse source, final TypeUse target, final boolean partial, final Codegen code) {
-        return ConversionStep.ofSource(source, conversion(source.getType(), target.getType()), code)
+        return ConversionStep.ofSource(source, conversion(source, target), code)
                 .weighing(LAST_RESORT)
                 .asPartial(partial);
     }

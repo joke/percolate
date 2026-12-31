@@ -7,9 +7,9 @@ import io.github.joke.percolate.spi.DirectiveInput;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 
 // tag::strategy[]
 // The strategy side reads only the "literal" key LiteralDirectiveReader published — exactly how the
@@ -20,18 +20,18 @@ public final class LiteralValue implements Conversion {
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
-        return goal.option(LITERAL_KEY).stream().flatMap(input -> input.getValue().stream()
-                .map(raw -> answerFor(input, raw, goal.target().getType(), ctx)));
+        return goal.option(LITERAL_KEY).stream()
+                .flatMap(input -> input.getValue().stream().map(raw -> answerFor(input, raw, goal.target(), ctx)));
     }
 
     // The form of the target type says what the text stands for. Percolate refuses a type with two forms itself.
     static ConversionAnswer answerFor(
-            final DirectiveInput input, final String raw, final TypeMirror target, final ResolveCtx ctx) {
+            final DirectiveInput input, final String raw, final TypeUse target, final ResolveCtx ctx) {
         return ctx.textForm(target)
                 .flatMap(form -> form.literal(raw, target, ctx))
                 .<ConversionAnswer>map(literal -> ConversionStep.constant(literal.toString(), code -> literal)
                         .consuming(Set.of(input)))
-                .orElseGet(() -> Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + target));
+                .orElseGet(() -> Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + target.getType()));
     }
 }
 // end::strategy[]

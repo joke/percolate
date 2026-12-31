@@ -6,10 +6,10 @@ import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Map;
 import java.util.Optional;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -73,25 +73,25 @@ public final class PrimitiveText implements TextForm {
     private final PrimitiveLiterals literals = new PrimitiveLiterals();
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+    public boolean matches(final TypeUse type, final ResolveCtx ctx) {
         return valueKind(ctx.kind(type), type, ctx).isPresent();
     }
 
     // The literal of a wrapper is the literal of its primitive type, boxed.
     @Override
-    public Optional<CodeBlock> literal(final String text, final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<CodeBlock> literal(final String text, final TypeUse type, final ResolveCtx ctx) {
         final var kind = ctx.kind(type);
         return valueKind(kind, type, ctx).flatMap(value -> literals.literal(text, value)
                 .map(literal -> value == kind ? literal : boxed(value, literal)));
     }
 
     @Override
-    public Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<Codegen> toText(final TypeUse type, final ResolveCtx ctx) {
         return Optional.of(code -> CodeBlock.of("$T.valueOf($L)", String.class, code.value()));
     }
 
     @Override
-    public Optional<Codegen> fromText(final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<Codegen> fromText(final TypeUse type, final ResolveCtx ctx) {
         final var kind = ctx.kind(type);
         return valueKind(kind, type, ctx).flatMap(value -> Optional.ofNullable(PARSERS.get(value))
                 .map(parser -> code -> CodeBlock.of(
@@ -100,7 +100,7 @@ public final class PrimitiveText implements TextForm {
 
     // The kind of the primitive type that type is or wraps, or empty.
     @VisibleForTesting
-    Optional<TypeKind> valueKind(final TypeKind kind, final TypeMirror type, final ResolveCtx ctx) {
+    Optional<TypeKind> valueKind(final TypeKind kind, final TypeUse type, final ResolveCtx ctx) {
         return WRAPPERS.containsKey(kind)
                 ? Optional.of(kind)
                 : Optional.ofNullable(WRAPPED.get(ctx.qualifiedName(type)));

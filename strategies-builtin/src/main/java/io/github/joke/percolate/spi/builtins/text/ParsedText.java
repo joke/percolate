@@ -4,9 +4,9 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.IllformedLocaleException;
 import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -27,22 +27,22 @@ abstract class ParsedText implements TextForm {
     protected abstract CodeBlock parsing(CodeBlock text);
 
     @Override
-    public final boolean matches(final TypeMirror asked, final ResolveCtx ctx) {
+    public final boolean matches(final TypeUse asked, final ResolveCtx ctx) {
         return ctx.isType(asked, type.getCanonicalName());
     }
 
     @Override
-    public final Optional<CodeBlock> literal(final String text, final TypeMirror asked, final ResolveCtx ctx) {
+    public final Optional<CodeBlock> literal(final String text, final TypeUse asked, final ResolveCtx ctx) {
         return parsed(text).map(value -> parsing(CodeBlock.of("$S", text)));
     }
 
     @Override
-    public Optional<Codegen> toText(final TypeMirror asked, final ResolveCtx ctx) {
+    public Optional<Codegen> toText(final TypeUse asked, final ResolveCtx ctx) {
         return Optional.of(code -> CodeBlock.of("$L$Z.toString()", code.value()));
     }
 
     @Override
-    public final Optional<Codegen> fromText(final TypeMirror asked, final ResolveCtx ctx) {
+    public final Optional<Codegen> fromText(final TypeUse asked, final ResolveCtx ctx) {
         return Optional.of(code -> parsing(code.value()));
     }
 

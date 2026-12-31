@@ -21,7 +21,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -31,7 +30,6 @@ import static io.github.joke.percolate.spi.Nullability.NULLABLE;
 import static io.github.joke.percolate.spi.Premise.member;
 import static io.github.joke.percolate.spi.Premise.text;
 import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.NOOP;
 import static io.github.joke.percolate.spi.Weights.TIE_BREAK;
 import static java.util.stream.Stream.concat;
@@ -78,18 +76,18 @@ public final class NullnessCrossing implements RuleStrategy {
         if (presence.withDefault(CodeContext::value).isEmpty()) {
             return Stream.of(Refusal.of(
                             input.getSubject(),
-                            "'defaultValue' cannot be applied: " + ctx.simpleName(target.getType())
+                            "'defaultValue' cannot be applied: " + ctx.simpleName(target)
                                     + " cannot give a value if it is empty")
                     .correcting("Remove the defaultValue"));
         }
         final var content = view.element().withNullness(NON_NULL);
-        final var refusal = cannotCoerce(input, raw, content.getType(), ctx);
+        final var refusal = cannotCoerce(input, raw, content, ctx);
         final var argument = member(ARGUMENT, target.withNullness(NULLABLE));
-        return ctx.textForm(content.getType())
-                .map(form -> form.literal(raw, content.getType(), ctx)
+        return ctx.textForm(content)
+                .map(form -> form.literal(raw, content, ctx)
                         .map(literal -> literalContent(presence, argument, literal, input))
                         .orElseGet(() -> Stream.of(refusal)))
-                .orElseGet(() -> ctx.isReferenceType(content.getType())
+                .orElseGet(() -> ctx.isReferenceType(content)
                         ? concat(
                                 textContent(presence, argument, content, raw, input, ctx),
                                 Stream.of(refusal.asFallback(true)))
@@ -97,7 +95,7 @@ public final class NullnessCrossing implements RuleStrategy {
     }
 
     @VisibleForTesting
-    Refusal cannotCoerce(final DirectiveInput input, final String raw, final TypeMirror type, final ResolveCtx ctx) {
+    Refusal cannotCoerce(final DirectiveInput input, final String raw, final TypeUse type, final ResolveCtx ctx) {
         return Refusal.of(input.getSubject(), "cannot coerce '" + raw + "' to " + ctx.simpleName(type));
     }
 
@@ -115,9 +113,8 @@ public final class NullnessCrossing implements RuleStrategy {
             final String raw,
             final DirectiveInput input,
             final ResolveCtx ctx) {
-        final var string =
-                Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
-        final var text = text(FALLBACK, nonNull(string.asType()), content, raw).deferred();
+        final var string = ctx.typeNamed("java.lang.String").orElseThrow();
+        final var text = text(FALLBACK, string, content, raw).deferred();
         return Stream.of(
                 coalesceRule(TIE_BREAK, filled(presence, code -> code.value(FALLBACK)), input, argument, text));
     }
@@ -133,9 +130,9 @@ public final class NullnessCrossing implements RuleStrategy {
 
     @VisibleForTesting
     Stream<Answer> defaults(final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
-        final var refusal = cannotCoerce(input, raw, target.getType(), ctx);
-        final var value = ctx.isPrimitive(target.getType()) ? nonNull(ctx.boxed(target.getType())) : target;
-        return ctx.textForm(target.getType())
+        final var refusal = cannotCoerce(input, raw, target, ctx);
+        final var value = ctx.isPrimitive(target) ? ctx.boxed(target) : target;
+        return ctx.textForm(target)
                 .map(form -> literalsOrRefusal(form, target, value, raw, input, refusal, ctx))
                 .orElseGet(() -> textsOrRefusal(target, value, raw, input, refusal, ctx));
     }
@@ -149,7 +146,7 @@ public final class NullnessCrossing implements RuleStrategy {
             final DirectiveInput input,
             final Refusal refusal,
             final ResolveCtx ctx) {
-        return form.literal(raw, target.getType(), ctx)
+        return form.literal(raw, target, ctx)
                 .map(literal -> literalDefaults(value, literal, input, ctx))
                 .orElseGet(() -> Stream.of(refusal));
     }
@@ -162,7 +159,7 @@ public final class NullnessCrossing implements RuleStrategy {
             final DirectiveInput input,
             final Refusal refusal,
             final ResolveCtx ctx) {
-        if (!ctx.isReferenceType(target.getType())) {
+        if (!ctx.isReferenceType(target)) {
             return Stream.of(refusal);
         }
         return concat(textDefaults(value, raw, input, ctx), Stream.of(refusal.asFallback(true)));
@@ -189,10 +186,9 @@ public final class NullnessCrossing implements RuleStrategy {
     @VisibleForTesting
     Stream<Answer> textDefaults(
             final TypeUse target, final String raw, final DirectiveInput input, final ResolveCtx ctx) {
-        final var string =
-                Optional.ofNullable(ctx.typeElementNamed("java.lang.String")).orElseThrow();
+        final var string = ctx.typeNamed("java.lang.String").orElseThrow();
         // The code makes the fallback only if it needs it.
-        final var text = text(FALLBACK, nonNull(string.asType()), target, raw).deferred();
+        final var text = text(FALLBACK, string, target, raw).deferred();
         final var nullable = coalesceRule(
                 TIE_BREAK,
                 code -> CodeBlock.of(
@@ -222,10 +218,6 @@ public final class NullnessCrossing implements RuleStrategy {
     // Optional<element> for a reference element, or empty (no Optional of a primitive).
     @VisibleForTesting
     Optional<TypeUse> optionalOf(final TypeUse element, final ResolveCtx ctx) {
-        final var optionalElement = ctx.typeElementNamed("java.util.Optional");
-        if (optionalElement == null) {
-            return Optional.empty();
-        }
-        return Optional.of(nonNull(ctx.declaredType(optionalElement, element.getType()), element));
+        return ctx.typeNamed("java.util.Optional", element);
     }
 }

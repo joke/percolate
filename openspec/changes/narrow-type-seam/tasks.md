@@ -22,8 +22,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 4. Texts and values
 
-- [ ] 4.1 Change `TextForm` to `TypeUse`, and port `TextForms`, each form, `ConstantValue`, `TextConversion`, and the forms in the test sources and in the manual (`MoneyText`, `LiteralValue`). Verify with their specs, `TwoTextFormsSpec` and the compile tests for texts.
-- [ ] 4.2 Port the package `value`. Verify with its specs and with the compile tests for defaults.
+- [x] 4.1 Change `TextForm` to `TypeUse`, and port `TextForms`, each form, `ConstantValue`, `TextConversion`, and the forms in the test sources and in the manual (`MoneyText`, `LiteralValue`). Verify with their specs, `TwoTextFormsSpec` and the compile tests for texts.
+- [x] 4.2 Port the package `value`. Verify with its specs and with the compile tests for defaults.
 
 ## 5. Numbers
 

@@ -24,13 +24,15 @@ class TextConversionSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     TextForm form = Mock()
-    TypeMirror string = Mock()
-    TypeMirror other = Mock()
+    TypeMirror stringType = Mock()
+    TypeMirror otherType = Mock()
+    TypeUse string = TypeUse.nonNull(stringType)
+    TypeUse other = TypeUse.nonNull(otherType)
     TextConversion conversion = new TextConversion()
 
     def 'a goal without a source has no conversion'() {
         when:
-        def answers = Steps.of(conversion.conversions(Goals.forTarget(string), ctx))
+        def answers = Steps.of(conversion.conversions(Goals.forTarget(stringType), ctx))
 
         then:
         0 * _
@@ -40,7 +42,7 @@ class TextConversionSpec extends Specification {
     }
 
     def 'nothing is offered if neither or both are a String: #both'() {
-        def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
+        def goal = Goals.demanding(string, other)
 
         when:
         def answers = Steps.of(conversion.conversions(goal, ctx))
@@ -59,13 +61,13 @@ class TextConversionSpec extends Specification {
 
     def 'the answers are for the source as a present value'() {
         TextConversion subject = Spy()
-        def goal = Goals.demanding(TypeUse.nonNull(string), TypeUse.nullable(other))
+        def goal = Goals.demanding(string, TypeUse.nullable(otherType))
 
         when:
         def answers = subject.conversions(goal, ctx).toList()
 
         then:
-        1 * subject.answers(TypeUse.nonNull(other), TypeUse.nonNull(string), ctx) >> Stream.empty()
+        1 * subject.answers(other, string, ctx) >> Stream.empty()
         1 * subject._
         0 * _
 
@@ -74,8 +76,8 @@ class TextConversionSpec extends Specification {
     }
 
     def 'the source becomes a text with a total rule of the last resort'() {
-        def source = TypeUse.nullable(other)
-        def goal = Goals.demanding(TypeUse.nonNull(string), source)
+        def source = TypeUse.nullable(otherType)
+        def goal = Goals.demanding(string, source)
         Codegen written = Mock()
 
         when:
@@ -86,8 +88,8 @@ class TextConversionSpec extends Specification {
         1 * ctx.isType(other, 'java.lang.String') >> false
         1 * ctx.textForm(other) >> Optional.of(form)
         1 * form.toText(other, ctx) >> Optional.of(written)
-        _ * other.kind >> TypeKind.INT
-        _ * string.kind >> TypeKind.INT
+        _ * otherType.kind >> TypeKind.INT
+        _ * stringType.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -95,14 +97,14 @@ class TextConversionSpec extends Specification {
         answers[0].kind == Rule.Kind.CONVERT
         answers[0].weight == Weights.LAST_RESORT
         !answers[0].partial
-        answers[0].premises == [Premise.source(TypeUse.nonNull(other))]
+        answers[0].premises == [Premise.source(other)]
         answers[0].label == Labels.conversion(other, string)
         answers[0].codegen.is(written)
     }
 
     def 'a text becomes a value with a partial rule of the last resort'() {
-        def source = TypeUse.nonNull(string)
-        def goal = Goals.demanding(TypeUse.nonNull(other), source)
+        def source = string
+        def goal = Goals.demanding(other, source)
         Codegen parsed = Mock()
 
         when:
@@ -113,8 +115,8 @@ class TextConversionSpec extends Specification {
         1 * ctx.isType(string, 'java.lang.String') >> true
         1 * ctx.textForm(other) >> Optional.of(form)
         1 * form.fromText(other, ctx) >> Optional.of(parsed)
-        _ * other.kind >> TypeKind.INT
-        _ * string.kind >> TypeKind.INT
+        _ * otherType.kind >> TypeKind.INT
+        _ * stringType.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -126,8 +128,8 @@ class TextConversionSpec extends Specification {
 
     def 'a form without the direction declines and names a method: to a text #toText'() {
         def goal = toText
-                ? Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
-                : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
+                ? Goals.demanding(string, other)
+                : Goals.demanding(other, string)
 
         when:
         def answers = Steps.of(conversion.conversions(goal, ctx))
@@ -138,8 +140,8 @@ class TextConversionSpec extends Specification {
         1 * ctx.textForm(other) >> Optional.of(form)
         (toText ? 1 : 0) * form.toText(other, ctx) >> Optional.empty()
         (toText ? 0 : 1) * form.fromText(other, ctx) >> Optional.empty()
-        _ * other.kind >> TypeKind.INT
-        _ * string.kind >> TypeKind.INT
+        _ * otherType.kind >> TypeKind.INT
+        _ * stringType.kind >> TypeKind.INT
         0 * _
 
         expect:
@@ -156,8 +158,8 @@ class TextConversionSpec extends Specification {
 
     def 'a type without a text form is declined: to a text #toText'() {
         def goal = toText
-                ? Goals.demanding(TypeUse.nonNull(string), TypeUse.nonNull(other))
-                : Goals.demanding(TypeUse.nonNull(other), TypeUse.nonNull(string))
+                ? Goals.demanding(string, other)
+                : Goals.demanding(other, string)
 
         when:
         def answers = Steps.of(conversion.conversions(goal, ctx))
@@ -180,7 +182,7 @@ class TextConversionSpec extends Specification {
 
     def 'two types that are no String give an empty stream'() {
         when:
-        def answers = conversion.answers(TypeUse.nonNull(other), TypeUse.nonNull(other), ctx)
+        def answers = conversion.answers(other, other, ctx)
 
         then:
         2 * ctx.isType(other, 'java.lang.String') >> false

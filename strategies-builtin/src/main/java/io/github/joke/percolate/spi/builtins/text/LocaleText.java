@@ -5,9 +5,9 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Locale;
 import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
 // A Locale is written as its language tag. Locale.forLanguageTag gives an empty locale for "de_DE" without an error, so
@@ -20,7 +20,7 @@ public final class LocaleText extends ParsedText {
     }
 
     @Override
-    public Optional<Codegen> toText(final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<Codegen> toText(final TypeUse type, final ResolveCtx ctx) {
         return Optional.of(code -> CodeBlock.of("$L$Z.toLanguageTag()", code.value()));
     }
 

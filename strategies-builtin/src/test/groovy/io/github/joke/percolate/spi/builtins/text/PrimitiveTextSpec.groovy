@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.text
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.builtins.test.Rendering
 import spock.lang.Specification
@@ -13,7 +14,8 @@ import javax.lang.model.type.TypeMirror
 class PrimitiveTextSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror type = Mock()
+    TypeMirror mirror = Mock()
+    TypeUse type = TypeUse.nonNull(mirror)
     PrimitiveText form = new PrimitiveText()
 
     def 'a primitive type has this form: #kind'() {

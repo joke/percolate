@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.TextForm
@@ -13,7 +14,7 @@ import javax.lang.model.type.TypeMirror
 class TextFormsSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror type = Mock()
+    TypeUse type = TypeUse.nonNull(Mock(TypeMirror))
     TextForm first = Mock()
     TextForm second = Mock()
     TextForms forms = new TextForms([first, second])

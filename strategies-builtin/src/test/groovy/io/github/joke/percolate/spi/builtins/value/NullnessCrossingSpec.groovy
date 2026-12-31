@@ -23,7 +23,6 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import java.util.stream.Stream
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
@@ -54,7 +53,6 @@ class NullnessCrossingSpec extends Specification {
 
     def 'a literal default is over the argument of the target, from a nullable value and from an Optional'() {
         TypeMirror type = Mock()
-        TypeElement optionalElement = Mock()
         TypeMirror optionalOfType = Mock()
 
         when:
@@ -64,8 +62,8 @@ class NullnessCrossingSpec extends Specification {
         def optional = CodeBlock.of('$L\n', rules[1].codegen.render(singleInput(CodeBlock.of('box')))).toString()
 
         then:
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, type) >> optionalOfType
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(type)) >>
+                Optional.of(TypeUse.nonNull(optionalOfType, TypeUse.nonNull(type)))
         0 * _
 
         expect:
@@ -82,16 +80,14 @@ class NullnessCrossingSpec extends Specification {
     def 'a type without literals gets its value from the text, which is a premise of its own'() {
         TypeMirror type = Mock()
         TypeMirror string = Mock()
-        TypeElement stringElement = Mock()
 
         when:
         def rules = crossing.textDefaults(TypeUse.nonNull(type), 'x', defaultInput(), ctx).toList()
         def code = rules[0].codegen.render(byNameInput((Goal.ARGUMENT): CodeBlock.of('a'), fallback: CodeBlock.of('f')))
 
         then:
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> string
-        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(string))
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(type)) >> Optional.empty()
         0 * _
 
         expect:
@@ -112,10 +108,10 @@ class NullnessCrossingSpec extends Specification {
         then:
         _ * type.kind
         1 * ctx.containerOf { it.type.is(type) } >> Optional.empty()
-        1 * ctx.simpleName(type) >> 'Integer'
-        1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textForm(type) >> Optional.of(form)
-        1 * form.literal('abc', type, ctx) >> Optional.empty()
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'Integer'
+        1 * ctx.isPrimitive(TypeUse.nonNull(type)) >> false
+        1 * ctx.textForm(TypeUse.nonNull(type)) >> Optional.of(form)
+        1 * form.literal('abc', TypeUse.nonNull(type), ctx) >> Optional.empty()
         0 * _
 
         expect:
@@ -132,10 +128,10 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         _ * type.kind
-        1 * ctx.simpleName(type) >> 'T'
-        1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textForm(type) >> Optional.empty()
-        1 * ctx.isReferenceType(type) >> false
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'T'
+        1 * ctx.isPrimitive(TypeUse.nonNull(type)) >> false
+        1 * ctx.textForm(TypeUse.nonNull(type)) >> Optional.empty()
+        1 * ctx.isReferenceType(TypeUse.nonNull(type)) >> false
         0 * _
 
         expect:
@@ -168,7 +164,7 @@ class NullnessCrossingSpec extends Specification {
         def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
-        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(stringType)) >> Optional.empty()
         0 * _
 
         expect:
@@ -177,15 +173,14 @@ class NullnessCrossingSpec extends Specification {
 
     def 'optionalOf wraps an element in Optional'() {
         TypeMirror stringType = Mock()
-        TypeElement optionalElement = Mock()
         TypeMirror optionalOfString = Mock()
 
         when:
         def optional = crossing.optionalOf(TypeUse.nonNull(stringType), ctx)
 
         then:
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, stringType) >> optionalOfString
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(stringType)) >>
+                Optional.of(TypeUse.nonNull(optionalOfString, TypeUse.nonNull(stringType)))
         0 * _
 
         expect:
@@ -196,8 +191,6 @@ class NullnessCrossingSpec extends Specification {
         TypeMirror type = Mock()
         TypeMirror string = Mock()
         TypeMirror optionalOfType = Mock()
-        TypeElement stringElement = Mock()
-        TypeElement optionalElement = Mock()
 
         when:
         def offers = crossing.rules(Goals.crossing(type, 'x', Nullability.NULLABLE), ctx).toList()
@@ -206,14 +199,13 @@ class NullnessCrossingSpec extends Specification {
         then:
         _ * type.kind >> TypeKind.NONE
         1 * ctx.containerOf(TypeUse.nonNull(type)) >> Optional.empty()
-        1 * ctx.simpleName(type) >> 'T'
-        1 * ctx.isPrimitive(type) >> false
-        1 * ctx.textForm(type) >> Optional.empty()
-        1 * ctx.isReferenceType(type) >> true
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> string
-        1 * ctx.typeElementNamed('java.util.Optional') >> optionalElement
-        1 * ctx.declaredType(optionalElement, type) >> optionalOfType
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'T'
+        1 * ctx.isPrimitive(TypeUse.nonNull(type)) >> false
+        1 * ctx.textForm(TypeUse.nonNull(type)) >> Optional.empty()
+        1 * ctx.isReferenceType(TypeUse.nonNull(type)) >> true
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(string))
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(type)) >>
+                Optional.of(TypeUse.nonNull(optionalOfType, TypeUse.nonNull(type)))
         0 * _
 
         expect:
@@ -236,13 +228,14 @@ class NullnessCrossingSpec extends Specification {
         def offers = crossing.defaults(TypeUse.nonNull(type), '5', defaultInput(), ctx).toList()
 
         then:
-        _ * type.kind
-        1 * ctx.simpleName(type) >> 'int'
-        1 * ctx.isPrimitive(type) >> true
-        1 * ctx.boxed(type) >> boxed
-        1 * ctx.textForm(type) >> Optional.of(form)
-        1 * form.literal('5', type, ctx) >> Optional.of(CodeBlock.of('5'))
-        1 * ctx.typeElementNamed('java.util.Optional') >> null
+        _ * type.kind >> TypeKind.INT
+        _ * boxed.kind >> TypeKind.DECLARED
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'int'
+        1 * ctx.isPrimitive(TypeUse.nonNull(type)) >> true
+        1 * ctx.boxed(TypeUse.nonNull(type)) >> TypeUse.nonNull(boxed)
+        1 * ctx.textForm(TypeUse.nonNull(type)) >> Optional.of(form)
+        1 * form.literal('5', TypeUse.nonNull(type), ctx) >> Optional.of(CodeBlock.of('5'))
+        1 * ctx.typeNamed('java.util.Optional', TypeUse.nonNull(boxed)) >> Optional.empty()
         0 * _
 
         expect:
@@ -260,7 +253,7 @@ class NullnessCrossingSpec extends Specification {
 
         then:
         1 * presence.withDefault { it instanceof Codegen } >> Optional.empty()
-        1 * ctx.simpleName(type) >> 'Latch'
+        1 * ctx.simpleName(target) >> 'Latch'
         0 * _
 
         expect:
@@ -296,7 +289,6 @@ class NullnessCrossingSpec extends Specification {
         Presence presence = Mock()
         Codegen filled = Mock()
         TypeMirror string = Mock()
-        TypeElement stringElement = Mock()
         def content = TypeUse.nonNull(Mock(TypeMirror))
         def argument = Premise.member(Goal.ARGUMENT, TypeUse.nullable(Mock(TypeMirror)))
         NullnessCrossing strategy = Spy()
@@ -305,8 +297,7 @@ class NullnessCrossingSpec extends Specification {
         def rules = strategy.textContent(presence, argument, content, 'x', defaultInput(), ctx).toList()
 
         then:
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> string
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(string))
         1 * strategy.filled(presence) {
             Codegen value -> value.render(byNameInput(fallback: CodeBlock.of('f'))) == CodeBlock.of('f')
         } >> filled
@@ -419,13 +410,13 @@ class NullnessCrossingSpec extends Specification {
         then:
         1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
-        1 * ctx.textForm(content) >> Optional.of(form)
-        1 * form.literal('7', content, ctx) >> literal
+        1 * ctx.textForm(TypeUse.nonNull(content)) >> Optional.of(form)
+        1 * form.literal('7', TypeUse.nonNull(content), ctx) >> literal
         literals * strategy.literalContent(
                 presence, { it.name == Goal.ARGUMENT && it.type.nullable }, CodeBlock.of('7'),
                 defaultInput()) >>
                 Stream.of(answer)
-        1 * strategy.cannotCoerce(defaultInput(), '7', content, ctx) >> Refusal.of(Subjects.none(), 'no')
+        1 * strategy.cannotCoerce(defaultInput(), '7', TypeUse.nonNull(content), ctx) >> Refusal.of(Subjects.none(), 'no')
         1 * strategy._
         0 * _
 
@@ -453,9 +444,9 @@ class NullnessCrossingSpec extends Specification {
         then:
         1 * presence.withDefault { it instanceof Codegen } >> Optional.of(Mock(Codegen))
         _ * content.kind
-        1 * strategy.cannotCoerce(defaultInput(), 'd', content, ctx) >> Refusal.of(Subjects.none(), 'no')
-        1 * ctx.textForm(content) >> Optional.empty()
-        1 * ctx.isReferenceType(content) >> reference
+        1 * strategy.cannotCoerce(defaultInput(), 'd', TypeUse.nonNull(content), ctx) >> Refusal.of(Subjects.none(), 'no')
+        1 * ctx.textForm(TypeUse.nonNull(content)) >> Optional.empty()
+        1 * ctx.isReferenceType(TypeUse.nonNull(content)) >> reference
         texts * strategy.textContent(
                 presence, { it.name == Goal.ARGUMENT }, TypeUse.nonNull(content), 'd', defaultInput(), ctx) >>
                 Stream.of(answer)
