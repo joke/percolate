@@ -88,6 +88,30 @@ class PropertyNamesSpec extends Specification {
         'get'  | ''            | 'get'
     }
 
+    def '#name has the prefix "#prefix" and then a capital letter: #expected'() {
+        expect:
+        PropertyNames.isPrefixed(name, prefix) == expected
+
+        where:
+        name     | prefix | expected
+        'getX'   | 'get'  | true
+        'get'    | 'get'  | false
+        'getter' | 'get'  | false
+        'setX'   | 'get'  | false
+    }
+
+    def '#name decapitalized is #expected'() {
+        expect:
+        PropertyNames.decapitalize(name) == expected
+
+        where:
+        name   | expected
+        'Name' | 'name'
+        'X'    | 'x'
+        'URL'  | 'URL'
+        'aB'   | 'aB'
+    }
+
     // No production code calls the constructor: the holder is a namespace.
     def 'the holder cannot be constructed'() {
         def constructor = PropertyNames.declaredConstructors.first()

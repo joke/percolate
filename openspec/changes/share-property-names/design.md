@@ -25,7 +25,7 @@ This change is no shift in the architecture. It adds no type to the SPI and no d
 
 - Only one class decides how a method name and a property name belong to each other.
 - Each built-in extension has the same answer to "is this method a getter".
-- Each path reads what it reads today, and each target stays as it is.
+- Each path reads what it reads today, and each target stays as it is, except for the builder of D3.
 
 **Non-Goals:**
 
@@ -89,6 +89,13 @@ The new name in the list has these effects:
 - `@MapAll` does not change. It reads each property of the target by its name, and does not use the list.
 
 In `ExtraMethods`, an abstract `String isOpen()` is data with the name `isOpen`, not `open`. A builder method `open` is then no property because of this method. The requirement "A method of a builder can be no property" says "no accessor of its name", so this follows it better.
+
+Such a builder behaves differently in two cases:
+
+- With the builder methods `isOpen` and `open`, `open` is now an extra. As for each extra, completeness does not demand it, and `@MapAll` does not supply it. So a mapper with a `@MapAll` no longer sets `open`, although its source has this name. A `@Map` sets it.
+- With a method `open` and no method `isOpen`, the methods do not cover the data of the class. So each method of the builder is a property, also one that was an extra before, such as `tag`.
+
+Both are accepted. They follow from the rule, and extras and `@MapAll` are new in 2.0.0.
 
 *Alternative: `isX()` with each result is a getter.* This is one rule, too. But JavaBeans does not say so, and `person.open` would then call `isOpen()` for a `String`. Rejected.
 

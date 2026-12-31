@@ -149,7 +149,7 @@ names is asked for under one. A calculated value such as `getFullName()` is thus
 
 This rule has limits. In each of these cases percolate is silent about the property:
 
-* a field with a different name than its accessor, such as `mName`, or a field `isActive` with `isActive()`;
+* a field with a different name than its accessor, such as `mName`, or a field `isActive` with `boolean isActive()`;
 * a Protobuf message, whose fields have names such as `name_`;
 * an accessor that a processor, such as Lombok, adds after percolate ran. Put this processor before percolate on the
   processor path;

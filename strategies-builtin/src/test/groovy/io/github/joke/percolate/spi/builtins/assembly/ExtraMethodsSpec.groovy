@@ -35,6 +35,7 @@ class ExtraMethodsSpec extends Specification {
         'a method with a parameter reads nothing'               | [field('name'), withParameter('x')]              | ['name', 'x']         | ['x']
         'a getter names a property'                             | [accessor('getName'), accessor('isDone', TypeKind.BOOLEAN)] | ['name', 'done', 'x'] | ['x']
         'a method with is and no boolean result keeps its name'  | [abstractAccessor('isOpen')]                     | ['isOpen', 'open']    | ['open']
+        'the name without is does not cover such a method'       | [abstractAccessor('isOpen')]                     | ['open', 'add']       | []
         'an accessor with the name of the method names it'      | [accessor('name')]                               | ['name', 'x']         | ['x']
         'a field without a method of its name keeps all'        | [field('name'), field('zipCode')]                | ['name', 'zip']       | []
         'an abstract accessor without a method keeps all'       | [accessor('name'), abstractAccessor('getZip')]   | ['name', 'postal']    | []
@@ -45,6 +46,18 @@ class ExtraMethodsSpec extends Specification {
         'an accessor that gives the builder reads nothing'      | [field('name'), givingBuilder('toBuilder')]      | ['name', 'x']         | ['x']
         'a field is no accessor'                                | [field('name'), field('cache', [Modifier.TRANSIENT])] | ['name', 'cache'] | ['cache']
         'a method without a result reads nothing'               | [field('name'), accessor('clear', TypeKind.VOID)] | ['name', 'clear']    | ['clear']
+    }
+
+    def 'the property of the accessor #name with a #result result is #property'() {
+        expect:
+        ExtraMethods.propertyOf(accessor(name, result), context([])) == property
+
+        where:
+        name      | result            | property
+        'getName' | TypeKind.DECLARED | 'name'
+        'isDone'  | TypeKind.BOOLEAN  | 'done'
+        'isOpen'  | TypeKind.DECLARED | 'isOpen'
+        'name'    | TypeKind.DECLARED | 'name'
     }
 
     // No production code calls the constructor: the holder is a namespace.
