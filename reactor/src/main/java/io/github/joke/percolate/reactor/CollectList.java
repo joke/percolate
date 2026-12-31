@@ -39,14 +39,10 @@ public final class CollectList implements RuleStrategy {
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
-        if (!ctx.isType(target.getType(), MONO)) {
+        if (!ctx.isType(target, MONO)) {
             return Stream.empty();
         }
-        return goal
-                .source()
-                .flatMap(ctx::viewOf)
-                .filter(view -> ctx.isType(view.getType().getType(), FLUX))
-                .stream()
+        return goal.source().flatMap(ctx::viewOf).filter(view -> ctx.isType(view.getType(), FLUX)).stream()
                 .flatMap(flux -> ctx.containerOf(target.argument(0)).filter(ContainerView::isSequence).stream()
                         .flatMap(sequence -> answer(flux, sequence, ctx).stream()));
     }
@@ -62,7 +58,7 @@ public final class CollectList implements RuleStrategy {
             return Optional.of(Refusal.at(this::nullElements));
         }
         final var type = sequence.getType();
-        final var isList = ctx.isList(type.getType()) && !type.isUnmodifiable();
+        final var isList = ctx.isType(type, "java.util.List") && !type.isUnmodifiable();
         return Optional.of(Rule.of(
                 EACH,
                 "collectList",

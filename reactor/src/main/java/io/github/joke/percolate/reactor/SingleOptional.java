@@ -28,18 +28,18 @@ public final class SingleOptional implements RuleStrategy {
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
-        if (!ctx.isType(target.getType(), MONO)) {
+        if (!ctx.isType(target, MONO)) {
             return Stream.empty();
         }
         return ctx
                 .containerOf(target.argument(0))
-                .filter(optional -> ctx.isOptional(optional.getType().getType()))
+                .filter(optional -> ctx.isType(optional.getType(), "java.util.Optional"))
                 .stream()
-                .flatMap(
-                        optional -> goal
+                .flatMap(optional ->
+                        goal
                                 .source()
                                 .flatMap(ctx::containerOf)
-                                .filter(mono -> ctx.isType(mono.getType().getType(), MONO))
+                                .filter(mono -> ctx.isType(mono.getType(), MONO))
                                 .stream()
                                 .map(mono -> Rule.of(
                                         PRESENT,

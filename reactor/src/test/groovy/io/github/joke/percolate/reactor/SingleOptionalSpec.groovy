@@ -41,11 +41,11 @@ class SingleOptionalSpec extends Specification {
         def rules = strategy.rules(Goals.demanding(TypeUse.nullable(wanted, optionalType), sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.isType({ it.type.is(wanted) }, MONO) >> true
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
-        1 * ctx.isOptional(optional) >> true
+        1 * ctx.isType({ it.type.is(optional) }, 'java.util.Optional') >> true
         1 * ctx.containerOf(sourceType) >> Optional.of(new ContainerView(presence, sourceType))
-        1 * ctx.isType(source, MONO) >> true
+        1 * ctx.isType({ it.type.is(source) }, MONO) >> true
         0 * _
 
         expect:
@@ -63,7 +63,7 @@ class SingleOptionalSpec extends Specification {
         def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, MONO) >> false
+        1 * ctx.isType({ it.type.is(wanted) }, MONO) >> false
         0 * _
 
         expect:
@@ -75,9 +75,9 @@ class SingleOptionalSpec extends Specification {
         def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.isType({ it.type.is(wanted) }, MONO) >> true
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
-        1 * ctx.isOptional(optional) >> false
+        1 * ctx.isType({ it.type.is(optional) }, 'java.util.Optional') >> false
         0 * _
 
         expect:
@@ -89,11 +89,11 @@ class SingleOptionalSpec extends Specification {
         def rules = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(wanted, MONO) >> true
+        1 * ctx.isType({ it.type.is(wanted) }, MONO) >> true
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
-        1 * ctx.isOptional(optional) >> true
+        1 * ctx.isType({ it.type.is(optional) }, 'java.util.Optional') >> true
         1 * ctx.containerOf(sourceType) >> Optional.of(new ContainerView(presence, sourceType))
-        1 * ctx.isType(source, MONO) >> false
+        1 * ctx.isType({ it.type.is(source) }, MONO) >> false
         0 * _
 
         expect:

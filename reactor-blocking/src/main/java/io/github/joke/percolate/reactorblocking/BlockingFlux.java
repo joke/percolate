@@ -35,13 +35,9 @@ public final class BlockingFlux implements RuleStrategy {
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target().withNullness(NON_NULL);
-        return goal
-                .source()
-                .flatMap(ctx::viewOf)
-                .filter(view -> ctx.isType(view.getType().getType(), FLUX))
-                .stream()
+        return goal.source().flatMap(ctx::viewOf).filter(view -> ctx.isType(view.getType(), FLUX)).stream()
                 .flatMap(flux -> ctx.containerOf(target).filter(ContainerView::isSequence).stream()
-                        .filter(sequence -> !ctx.isType(sequence.getType().getType(), FLUX))
+                        .filter(sequence -> !ctx.isType(sequence.getType(), FLUX))
                         .flatMap(sequence ->
                                 close(sequence, ctx).stream().map(close -> ruleFor(flux, sequence, close, ctx))));
     }
@@ -54,7 +50,7 @@ public final class BlockingFlux implements RuleStrategy {
     @VisibleForTesting
     Rule ruleFor(final ContainerView flux, final ContainerView sequence, final Codegen close, final ResolveCtx ctx) {
         final var type = sequence.getType();
-        final var isList = ctx.isList(type.getType()) && !type.isUnmodifiable();
+        final var isList = ctx.isType(type, "java.util.List") && !type.isUnmodifiable();
         final var closed = close.after(mappedStream());
         return Rule.of(
                 EACH,

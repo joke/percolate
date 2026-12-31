@@ -56,12 +56,12 @@ class BlockingFluxSpec extends Specification {
         1 * goal.target() >> nullableTarget
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
-        1 * ctx.isType(list, FLUX) >> false
+        1 * ctx.isType({ it.type.is(list) }, FLUX) >> false
         1 * sequence.close(STREAM, targetType, ctx) >> Optional.of(close)
         1 * close.after { it instanceof Codegen } >> closed
-        1 * ctx.isList(list) >> true
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> true
         0 * _
 
         expect:
@@ -82,7 +82,7 @@ class BlockingFluxSpec extends Specification {
         def rule = strategy.ruleFor(fluxView, view, close, ctx)
 
         then:
-        1 * ctx.isList(flux) >> false
+        1 * ctx.isType({ it.type.is(flux) }, 'java.util.List') >> false
         1 * close.after { it instanceof Codegen } >> closed
         0 * _
 
@@ -100,9 +100,9 @@ class BlockingFluxSpec extends Specification {
         1 * goal.target() >> targetType
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
-        asked * ctx.isType(list, FLUX) >> false
+        asked * ctx.isType({ it.type.is(list) }, FLUX) >> false
         asked * sequence.close(STREAM, targetType, ctx) >> Optional.empty()
         0 * _
 
@@ -123,7 +123,7 @@ class BlockingFluxSpec extends Specification {
         1 * goal.target() >> targetType
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> false
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> false
         0 * _
 
         expect:
@@ -140,9 +140,9 @@ class BlockingFluxSpec extends Specification {
         1 * goal.target() >> targetType
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> true
         1 * ctx.containerOf(targetType) >> Optional.of(view)
-        1 * ctx.isType(list, FLUX) >> true
+        1 * ctx.isType({ it.type.is(list) }, FLUX) >> true
         0 * _
 
         expect:
@@ -174,7 +174,7 @@ class BlockingFluxSpec extends Specification {
         def rule = strategy.ruleFor(fluxView, view, close, ctx)
 
         then:
-        1 * ctx.isList(list) >> true
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> true
         1 * close.after { it instanceof Codegen } >> closed
         0 * _
 
@@ -237,7 +237,7 @@ class BlockingFluxSpec extends Specification {
         def rule = strategy.ruleFor(fluxView, view, close, ctx)
 
         then:
-        1 * ctx.isList(list) >> true
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> true
         1 * close.after { it instanceof Codegen } >> closed
         0 * _
 

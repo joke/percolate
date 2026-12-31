@@ -43,12 +43,12 @@ class BlockingMonoSpec extends Specification {
 
         then:
         1 * goal.target() >> optionalType
-        1 * ctx.isType(optional, MONO) >> false
+        1 * ctx.isType({ it.type.is(optional) }, MONO) >> false
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.containerOf(sourceType) >> Optional.of(monoView)
-        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> true
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
-        1 * ctx.isOptional(optional) >> true
+        1 * ctx.isType({ it.type.is(optional) }, 'java.util.Optional') >> true
         1 * ctx.containerOf(TypeUse.nonNull(item)) >> Optional.empty()
         0 * _
 
@@ -134,7 +134,7 @@ class BlockingMonoSpec extends Specification {
 
         then:
         1 * ctx.containerOf(optionalType) >> Optional.of(new ContainerView(presence, optionalType))
-        1 * ctx.isOptional(optional) >> false
+        1 * ctx.isType({ it.type.is(optional) }, 'java.util.Optional') >> false
         0 * _
 
         expect:
@@ -148,10 +148,10 @@ class BlockingMonoSpec extends Specification {
 
         then:
         1 * goal.target() >> optionalType
-        1 * ctx.isType(optional, MONO) >> false
+        1 * ctx.isType({ it.type.is(optional) }, MONO) >> false
         1 * goal.source() >> Optional.of(sourceType)
         1 * ctx.containerOf(sourceType) >> Optional.of(monoView)
-        1 * ctx.isType(mono, MONO) >> false
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> false
         0 * _
 
         expect:
@@ -176,7 +176,7 @@ class BlockingMonoSpec extends Specification {
 
         then:
         1 * goal.target() >> sourceType
-        1 * ctx.isType(mono, MONO) >> isMono
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> isMono
         (isMono ? 0 : 1) * goal.source() >> Optional.of(TypeUse.nullable(mono))
         0 * _
 

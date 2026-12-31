@@ -54,12 +54,12 @@ class CollectListSpec extends Specification {
         def answers = strategy.rules(Goals.demanding(TypeUse.nullable(mono, targetList), sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> true
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> true
         1 * ctx.containerOf(targetList) >> Optional.of(view)
         1 * sequence.close(STREAM, targetList, ctx) >> Optional.of(Mock(Codegen))
-        1 * ctx.isList(list) >> true
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> true
         0 * _
 
         expect:
@@ -76,7 +76,7 @@ class CollectListSpec extends Specification {
         def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(mono, MONO) >> false
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> false
         0 * _
 
         expect:
@@ -90,9 +90,9 @@ class CollectListSpec extends Specification {
         def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> true
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> true
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> true
         1 * ctx.containerOf(targetList) >> Optional.of(view)
         0 * _
 
@@ -105,9 +105,9 @@ class CollectListSpec extends Specification {
         def answers = strategy.rules(Goals.demanding(target, sourceType), ctx).toList()
 
         then:
-        1 * ctx.isType(mono, MONO) >> true
+        1 * ctx.isType({ it.type.is(mono) }, MONO) >> true
         1 * ctx.viewOf(sourceType) >> Optional.of(fluxView)
-        1 * ctx.isType(flux, FLUX) >> false
+        1 * ctx.isType({ it.type.is(flux) }, FLUX) >> false
         0 * _
 
         expect:
@@ -172,7 +172,7 @@ class CollectListSpec extends Specification {
 
         then:
         1 * sequence.close(STREAM, marked, ctx) >> Optional.of(close)
-        1 * ctx.isList(list) >> true
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> true
         1 * spy.collected(close, marked, false) >> { callRealMethod() }
         1 * spy._
         0 * _
@@ -238,7 +238,7 @@ class CollectListSpec extends Specification {
 
         then:
         1 * sequence.close(STREAM, type, ctx) >> Optional.of(close)
-        1 * ctx.isList(list) >> isList
+        1 * ctx.isType({ it.type.is(list) }, 'java.util.List') >> isList
         1 * spy.collected(close, type, expected) >> collected
         1 * spy._
         0 * _

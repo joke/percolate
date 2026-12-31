@@ -40,11 +40,11 @@ public final class FluxContainer implements Sequence {
     // its elements are read. The iterator of an Iterable that is no Collection can give something else.
     @Override
     public Optional<Codegen> read(final TypeUse source, final ResolveCtx ctx) {
-        if (ctx.isArray(source.getType())) {
+        if (ctx.isArray(source)) {
             return Optional.of(code -> CodeBlock.of("$T.fromArray($L)", TYPE, code.value()));
         }
         return Optional.<Codegen>of(code -> CodeBlock.of("$T.fromIterable($L)", TYPE, code.value()))
-                .filter(code -> ctx.isCollection(source.getType()));
+                .filter(code -> ctx.isAssignableToNamed(source, "java.util.Collection"));
     }
 
     @Override
@@ -63,7 +63,7 @@ public final class FluxContainer implements Sequence {
     // An array needs the type argument, else its components are the elements of a varargs call.
     @VisibleForTesting
     CodeBlock just(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return ctx.isArray(element.getType())
+        return ctx.isArray(element)
                 ? CodeBlock.of("$T.<$T>just($L)", TYPE, element.getType(), value)
                 : CodeBlock.of("$T.just($L)", TYPE, value);
     }
