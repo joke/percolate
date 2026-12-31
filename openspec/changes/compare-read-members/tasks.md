@@ -27,9 +27,9 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 5. Full verification
 
-- [ ] 5.1 Verify with `git diff` against the start of the change that no existing expected text and no expected generated code of a compile test changed.
-- [ ] 5.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 5.3 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
+- [x] 5.1 Verify with `git diff` against the start of the change that no existing expected text and no expected generated code of a compile test changed.
+- [x] 5.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 5.3 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
