@@ -33,46 +33,30 @@ public final class InstantLocalDateTimeBridge implements Conversion {
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
-        if (ctx.isType(target.getType(), LOCAL_DATE_TIME)) {
-            return toLocalDateTimeSpec(goal, target, ctx).stream();
+        if (ctx.isType(target, LOCAL_DATE_TIME)) {
+            return crossing(goal, INSTANT, LOCAL_DATE_TIME, "toLocalDateTime", ctx).stream();
         }
-        if (ctx.isType(target.getType(), INSTANT)) {
-            return toInstantSpec(goal, target, ctx).stream();
+        if (ctx.isType(target, INSTANT)) {
+            return crossing(goal, LOCAL_DATE_TIME, INSTANT, "toInstant", ctx).stream();
         }
         return Stream.empty();
     }
 
-    // Instant -> LocalDateTime via instant.atZone(zone).toLocalDateTime().
+    // One side becomes the other one via value.atZone(zone).<method>().
     @VisibleForTesting
-    Optional<ConversionStep> toLocalDateTimeSpec(final Goal goal, final TypeUse target, final ResolveCtx ctx) {
-        final var instantElement = ctx.typeElementNamed(INSTANT);
-        final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
-        if (instantElement == null || localDateTimeElement == null) {
-            return Optional.empty();
-        }
-        final var instantType = instantElement.asType();
-        final var localDateTimeType = localDateTimeElement.asType();
-        final var zoneInput = mappingZone.declared(goal);
-        final var zoneExpr = mappingZone.expression(zoneInput, ctx);
-        final Codegen codegen = code -> CodeBlock.of("$L.atZone($L).toLocalDateTime()", code.value(), zoneExpr);
-        return Optional.of(ConversionStep.from(instantType, conversion(instantType, localDateTimeType), codegen)
-                .consuming(zoneInput.stream().collect(toUnmodifiableSet())));
+    Optional<ConversionStep> crossing(
+            final Goal goal, final String source, final String target, final String method, final ResolveCtx ctx) {
+        return ctx.typeNamed(source)
+                .flatMap(from -> ctx.typeNamed(target).map(to -> step(goal, from, to, method, ctx)));
     }
 
-    // LocalDateTime -> Instant via localDateTime.atZone(zone).toInstant().
     @VisibleForTesting
-    Optional<ConversionStep> toInstantSpec(final Goal goal, final TypeUse target, final ResolveCtx ctx) {
-        final var instantElement = ctx.typeElementNamed(INSTANT);
-        final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
-        if (instantElement == null || localDateTimeElement == null) {
-            return Optional.empty();
-        }
-        final var instantType = instantElement.asType();
-        final var localDateTimeType = localDateTimeElement.asType();
+    ConversionStep step(
+            final Goal goal, final TypeUse from, final TypeUse to, final String method, final ResolveCtx ctx) {
         final var zoneInput = mappingZone.declared(goal);
         final var zoneExpr = mappingZone.expression(zoneInput, ctx);
-        final Codegen codegen = code -> CodeBlock.of("$L.atZone($L).toInstant()", code.value(), zoneExpr);
-        return Optional.of(ConversionStep.from(localDateTimeType, conversion(localDateTimeType, instantType), codegen)
-                .consuming(zoneInput.stream().collect(toUnmodifiableSet())));
+        final Codegen codegen = code -> CodeBlock.of("$L.atZone($L).$N()", code.value(), zoneExpr, method);
+        return ConversionStep.from(from, conversion(from, to), codegen)
+                .consuming(zoneInput.stream().collect(toUnmodifiableSet()));
     }
 }

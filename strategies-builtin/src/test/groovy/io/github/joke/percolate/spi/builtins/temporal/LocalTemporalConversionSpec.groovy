@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.temporal
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.CodeContext
@@ -36,11 +37,9 @@ class LocalTemporalConversionSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
 
         then:
-        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.LocalDate') >> localDateElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * localDateElement.asType() >> localDateType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(localDateTimeType), 'java.time.LocalDateTime') >> true
+        1 * ctx.typeNamed('java.time.LocalDate') >> Optional.of(TypeUse.nonNull(localDateType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * localDateType.kind
         1 * localDateTimeType.kind
         0 * _
@@ -61,16 +60,13 @@ class LocalTemporalConversionSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
-        1 * ctx.isType(localDateType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
-        1 * ctx.typeElementNamed('java.time.LocalDate') >> localDateElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * localDateElement.asType() >> localDateType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.LocalDate') >> true
+        1 * ctx.typeNamed('java.time.LocalDate') >> Optional.of(TypeUse.nonNull(localDateType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * localDateTimeType.kind
         1 * localDateType.kind
-        1 * ctx.typeElementNamed('java.sql.Date')
-        1 * ctx.typeElementNamed('java.time.LocalDate')
+        1 * ctx.typeNamed('java.sql.Date') >> Optional.empty()
         0 * _
 
         expect:
@@ -88,9 +84,9 @@ class LocalTemporalConversionSpec extends Specification {
         def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(instantType), ctx))
 
         then:
-        1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(instantType, 'java.time.LocalDate') >> false
-        1 * ctx.isType(instantType, 'java.time.LocalTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.LocalDate') >> false
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.LocalTime') >> false
         0 * _
 
         expect:
@@ -100,21 +96,17 @@ class LocalTemporalConversionSpec extends Specification {
     def 'demanding LocalTime reads a java.sql.Time by its own method'() {
         TypeMirror localTimeType = Mock()
         TypeMirror sqlTimeType = Mock()
-        TypeElement localTimeElement = Mock()
-        TypeElement sqlTimeElement = Mock()
 
         when:
         def specs = Steps.of(localTemporalConversion.conversions(Goals.forTarget(localTimeType), ctx))
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('t'))).toString()
 
         then:
-        1 * ctx.isType(localTimeType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(localTimeType, 'java.time.LocalDate') >> false
-        1 * ctx.isType(localTimeType, 'java.time.LocalTime') >> true
-        1 * ctx.typeElementNamed('java.sql.Time') >> sqlTimeElement
-        1 * ctx.typeElementNamed('java.time.LocalTime') >> localTimeElement
-        1 * sqlTimeElement.asType() >> sqlTimeType
-        1 * localTimeElement.asType() >> localTimeType
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.LocalDate') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.LocalTime') >> true
+        1 * ctx.typeNamed('java.sql.Time') >> Optional.of(TypeUse.nonNull(sqlTimeType))
+        1 * ctx.typeNamed('java.time.LocalTime') >> Optional.of(TypeUse.nonNull(localTimeType))
         1 * sqlTimeType.kind
         1 * localTimeType.kind
         0 * _
@@ -127,86 +119,25 @@ class LocalTemporalConversionSpec extends Specification {
         rendered == 't.toLocalTime()'
     }
 
-    def 'no SQL step exists without the type of the source'() {
+    def 'no step exists without the type of the source'() {
         when:
-        def step = Steps.unwrap(localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
+        def step = Steps.unwrap(localTemporalConversion.methodStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
 
         then:
-        1 * ctx.typeElementNamed('java.sql.Date')
-        1 * ctx.typeElementNamed('java.time.LocalDate') >> localDateElement
+        1 * ctx.typeNamed('java.sql.Date') >> Optional.empty()
         0 * _
 
         expect:
         step.empty
     }
 
-    def 'no SQL step exists without the type of the target'() {
+    def 'no step exists without the type of the target'() {
         when:
-        def step = Steps.unwrap(localTemporalConversion.sqlStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
+        def step = Steps.unwrap(localTemporalConversion.methodStep('java.sql.Date', 'java.time.LocalDate', 'toLocalDate', ctx))
 
         then:
-        1 * ctx.typeElementNamed('java.sql.Date') >> localDateElement
-        1 * ctx.typeElementNamed('java.time.LocalDate')
-        0 * _
-
-        expect:
-        step.empty
-    }
-
-    def 'atStartOfDayStep returns empty when LocalDate is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def step = Steps.unwrap(localTemporalConversion.atStartOfDayStep(freshCtx))
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.LocalDate')
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        0 * _
-
-        expect:
-        step.empty
-    }
-
-    def 'atStartOfDayStep returns empty when LocalDateTime is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def step = Steps.unwrap(localTemporalConversion.atStartOfDayStep(freshCtx))
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.LocalDate') >> localDateElement
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
-        0 * _
-
-        expect:
-        step.empty
-    }
-
-    def 'toLocalDateStep returns empty when LocalDate is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def step = Steps.unwrap(localTemporalConversion.toLocalDateStep(freshCtx))
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.LocalDate')
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        0 * _
-
-        expect:
-        step.empty
-    }
-
-    def 'toLocalDateStep returns empty when LocalDateTime is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def step = Steps.unwrap(localTemporalConversion.toLocalDateStep(freshCtx))
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.LocalDate') >> localDateElement
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
+        1 * ctx.typeNamed('java.sql.Date') >> Optional.of(TypeUse.nonNull(localDateType))
+        1 * ctx.typeNamed('java.time.LocalDate') >> Optional.empty()
         0 * _
 
         expect:

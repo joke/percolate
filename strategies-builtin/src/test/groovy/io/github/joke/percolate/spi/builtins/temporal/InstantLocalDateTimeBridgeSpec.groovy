@@ -40,11 +40,9 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * instantElement.asType() >> instantType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(localDateTimeType), 'java.time.LocalDateTime') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * instantType.kind
         1 * localDateTimeType.kind
         0 * _
@@ -65,11 +63,9 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * instantElement.asType() >> instantType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nullable(localDateTimeType), 'java.time.LocalDateTime') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * instantType.kind
         1 * localDateTimeType.kind
         1 * ctx.option('percolate.time.zone') >> Optional.of('UTC')
@@ -87,11 +83,9 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(localDateTimeType, 'java.time.LocalDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * instantElement.asType() >> instantType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(localDateTimeType), 'java.time.LocalDateTime') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * instantType.kind
         1 * localDateTimeType.kind
         1 * ctx.option('percolate.time.zone') >> Optional.empty()
@@ -109,12 +103,10 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
-        1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * instantElement.asType() >> instantType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.Instant') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * localDateTimeType.kind
         1 * instantType.kind
         1 * ctx.option('percolate.time.zone') >> Optional.empty()
@@ -136,12 +128,10 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('dt'))).toString()
 
         then:
-        1 * ctx.isType(instantType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * instantElement.asType() >> instantType
-        1 * localDateTimeElement.asType() >> localDateTimeType
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.Instant') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
         1 * localDateTimeType.kind
         1 * instantType.kind
         0 * _
@@ -159,72 +149,33 @@ class InstantLocalDateTimeBridgeSpec extends Specification {
         def specs = Steps.of(instantLocalDateTimeBridge.conversions(Goals.forTarget(stringType), ctx))
 
         then:
-        1 * ctx.isType(stringType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(stringType, 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.time.Instant') >> false
         0 * _
 
         expect:
         specs.empty
     }
 
-    def 'toLocalDateTimeSpec returns empty when Instant is not resolvable'() {
+    def 'no crossing exists without one of the two types: #missing'() {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Goals.forTarget(localDateTimeType), TypeUse.nonNull(localDateTimeType), freshCtx)
+        def step = instantLocalDateTimeBridge.crossing(
+                Goals.forTarget(instantType), 'a.Source', 'a.Target', 'toInstant', freshCtx)
 
         then:
-        1 * freshCtx.typeElementNamed('java.time.Instant')
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
+        1 * freshCtx.typeNamed('a.Source') >> source
+        asked * freshCtx.typeNamed('a.Target') >> Optional.empty()
         0 * _
 
         expect:
-        spec.empty
-    }
+        step.empty
 
-    def 'toLocalDateTimeSpec returns empty when LocalDateTime is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def spec = instantLocalDateTimeBridge.toLocalDateTimeSpec(Goals.forTarget(localDateTimeType), TypeUse.nonNull(localDateTimeType), freshCtx)
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
-        0 * _
-
-        expect:
-        spec.empty
-    }
-
-    def 'toInstantSpec returns empty when Instant is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def spec = instantLocalDateTimeBridge.toInstantSpec(Goals.forTarget(instantType), TypeUse.nonNull(instantType), freshCtx)
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.Instant')
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        0 * _
-
-        expect:
-        spec.empty
-    }
-
-    def 'toInstantSpec returns empty when LocalDateTime is not resolvable'() {
-        ResolveCtx freshCtx = Mock()
-
-        when:
-        def spec = instantLocalDateTimeBridge.toInstantSpec(Goals.forTarget(instantType), TypeUse.nonNull(instantType), freshCtx)
-
-        then:
-        1 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * freshCtx.typeElementNamed('java.time.LocalDateTime')
-        0 * _
-
-        expect:
-        spec.empty
+        where:
+        missing      | source                                        | asked
+        'the source' | Optional.empty()                              | 0
+        'the target' | Optional.of(TypeUse.nonNull(Stub(TypeMirror))) | 1
     }
 
     private static CodeContext singleInput(final CodeBlock value) {

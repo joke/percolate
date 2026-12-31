@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins
 
+import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -155,6 +156,27 @@ class LabelsSpec extends Specification {
         expect:
         label == 'int' + Labels.ARROW + 'Long'
         label == 'int→Long'
+    }
+
+    def 'a type use is named by its type'() {
+        TypeMirror intType = Mock()
+        TypeMirror longType = Mock()
+
+        when:
+        def labels = [
+                Labels.simple(TypeUse.nonNull(intType)),
+                Labels.conversion(TypeUse.nonNull(intType), TypeUse.nullable(longType)),
+        ]
+
+        then:
+        2 * intType.kind >> TypeKind.INT
+        1 * longType.kind >> TypeKind.LONG
+        2 * intType.toString() >> 'int'
+        1 * longType.toString() >> 'long'
+        0 * _
+
+        expect:
+        labels == ['int', 'int' + Labels.ARROW + 'long']
     }
 
     // The @UtilityClass contract: Lombok generates a private constructor that refuses instantiation. Nothing in

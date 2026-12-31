@@ -49,9 +49,8 @@ class LegacyTemporalFormatSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('d'))).toString()
 
         then:
-        1 * ctx.isType(dateType, 'java.lang.String') >> true
-        1 * ctx.typeElementNamed('java.util.Date') >> dateElement
-        1 * dateElement.asType() >> dateType
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.lang.String') >> true
+        1 * ctx.typeNamed('java.util.Date') >> Optional.of(TypeUse.nonNull(dateType))
         2 * dateType.kind >> TypeKind.ERROR
         0 * _
 
@@ -73,10 +72,9 @@ class LegacyTemporalFormatSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
-        1 * ctx.isType(dateType, 'java.lang.String') >> false
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> stringType
+        1 * ctx.isType(TypeUse.nullable(dateType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nullable(dateType), 'java.util.Date') >> true
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         1 * stringType.kind
         1 * dateType.kind
         0 * _
@@ -99,11 +97,10 @@ class LegacyTemporalFormatSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('s'))).toString()
 
         then:
-        1 * ctx.isType(timestampType, 'java.lang.String') >> false
-        1 * ctx.isType(timestampType, 'java.util.Date') >> false
-        1 * ctx.isType(timestampType, 'java.sql.Timestamp') >> true
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> stringType
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.sql.Timestamp') >> true
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         1 * stringType.kind
         1 * timestampType.kind
         0 * _
@@ -133,9 +130,9 @@ class LegacyTemporalFormatSpec extends Specification {
         def specs = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx))
 
         then:
-        1 * ctx.isType(intType, 'java.lang.String') >> false
-        1 * ctx.isType(intType, 'java.util.Date') >> false
-        1 * ctx.isType(intType, 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.sql.Timestamp') >> false
         0 * _
 
         expect:
@@ -149,7 +146,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def step = Steps.unwrap(legacyTemporalFormat.formatStep('java.util.Date', TypeUse.nonNull(stringType), 'p', formatInput(), freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.util.Date')
+        1 * freshCtx.typeNamed('java.util.Date') >> Optional.empty()
         0 * _
 
         expect:
@@ -165,11 +162,11 @@ class LegacyTemporalFormatSpec extends Specification {
         def otherKind = legacyTemporalFormat.legacyTargetKind(TypeUse.nonNull(otherType), ctx)
 
         then:
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.isType(timestampType, 'java.util.Date') >> false
-        1 * ctx.isType(timestampType, 'java.sql.Timestamp') >> true
-        1 * ctx.isType(otherType, 'java.util.Date') >> false
-        1 * ctx.isType(otherType, 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.sql.Timestamp') >> true
+        1 * ctx.isType(TypeUse.nonNull(otherType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(otherType), 'java.sql.Timestamp') >> false
         0 * _
 
         expect:
@@ -185,8 +182,8 @@ class LegacyTemporalFormatSpec extends Specification {
         def step = Steps.unwrap(legacyTemporalFormat.parseStep(TypeUse.nonNull(otherType), 'p', formatInput(), ctx))
 
         then:
-        1 * ctx.isType(otherType, 'java.util.Date') >> false
-        1 * ctx.isType(otherType, 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(otherType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(otherType), 'java.sql.Timestamp') >> false
         0 * _
 
         expect:
@@ -200,8 +197,8 @@ class LegacyTemporalFormatSpec extends Specification {
         def step = Steps.unwrap(legacyTemporalFormat.parseStep(TypeUse.nonNull(dateType), 'p', formatInput(), freshCtx))
 
         then:
-        1 * freshCtx.isType(dateType, 'java.util.Date') >> true
-        1 * freshCtx.typeElementNamed('java.lang.String')
+        1 * freshCtx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * freshCtx.typeNamed('java.lang.String') >> Optional.empty()
         0 * _
 
         expect:
@@ -246,7 +243,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def answers = Steps.of(legacyTemporalFormat.refusal(TypeUse.nonNull(dateType), toText, formatInput(), 'wrong', ctx))
 
         then:
-        asked * ctx.isType(dateType, 'java.util.Date') >> true
+        asked * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
         0 * _
 
         expect:
@@ -266,8 +263,8 @@ class LegacyTemporalFormatSpec extends Specification {
         def answers = Steps.of(legacyTemporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx))
 
         then:
-        1 * ctx.isType(intType, 'java.util.Date') >> false
-        1 * ctx.isType(intType, 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.sql.Timestamp') >> false
         0 * _
 
         expect:
@@ -282,7 +279,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def javaTime = legacyTemporalFormat.isJavaTime(goal, ctx)
 
         then:
-        1 * ctx.qualifiedName(sourceType) >> name
+        1 * ctx.qualifiedName(TypeUse.nonNull(sourceType)) >> name
         0 * _
 
         expect:
@@ -302,7 +299,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def rules = Steps.of(legacyTemporalFormat.formats(goal, 'HH', formatInput(), true, ctx))
 
         then:
-        1 * ctx.qualifiedName(sourceType) >> 'java.time.LocalDate'
+        1 * ctx.qualifiedName(TypeUse.nonNull(sourceType)) >> 'java.time.LocalDate'
         0 * _
 
         expect:
@@ -316,7 +313,7 @@ class LegacyTemporalFormatSpec extends Specification {
         def answers = Steps.of(legacyTemporalFormat.conversions(Goals.withFormat(textType, 'b'), ctx))
 
         then:
-        1 * ctx.isType(textType, 'java.lang.String') >> true
+        1 * ctx.isType(TypeUse.nonNull(textType), 'java.lang.String') >> true
         0 * _
 
         expect:

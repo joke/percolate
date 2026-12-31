@@ -9,10 +9,10 @@ import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -48,22 +48,22 @@ public final class AbsoluteTemporalConversion implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
+        final var target = goal.target();
         return steps(target, ctx).filter(step -> !isWithoutInstant(goal, target, ctx));
     }
 
     // Whether the step would ask a source for its instant that has none.
     @VisibleForTesting
-    boolean isWithoutInstant(final Goal goal, final TypeMirror target, final ResolveCtx ctx) {
+    boolean isWithoutInstant(final Goal goal, final TypeUse target, final ResolveCtx ctx) {
         return goal.source()
-                        .filter(source -> SQL_WITHOUT_INSTANT.stream()
-                                .anyMatch(fqn -> ctx.isAssignableToNamed(source.getType(), fqn)))
+                        .filter(source ->
+                                SQL_WITHOUT_INSTANT.stream().anyMatch(fqn -> ctx.isAssignableToNamed(source, fqn)))
                         .isPresent()
                 && ctx.isType(target, INSTANT);
     }
 
     @VisibleForTesting
-    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeUse target, final ResolveCtx ctx) {
         if (ctx.isType(target, INSTANT)) {
             return toInstantSteps(ctx);
         }
@@ -79,22 +79,14 @@ public final class AbsoluteTemporalConversion implements Conversion {
                         .flatMap(Optional::stream));
     }
 
-    // spokeFqn's no-arg toInstant() accessor: $L.toInstant(), input type spokeFqn.
     @VisibleForTesting
     Optional<ConversionStep> toInstantByMethod(final String spokeFqn, final ResolveCtx ctx) {
-        final var spokeElement = ctx.typeElementNamed(spokeFqn);
-        final var instantElement = ctx.typeElementNamed(INSTANT);
-        if (spokeElement == null || instantElement == null) {
-            return Optional.empty();
-        }
-        final var spokeType = spokeElement.asType();
-        final var instantType = instantElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$L.toInstant()", code.value());
-        return Optional.of(ConversionStep.from(spokeType, conversion(spokeType, instantType), codegen));
+        return ctx.typeNamed(spokeFqn).flatMap(spoke -> ctx.typeNamed(INSTANT)
+                .map(instant -> step(spoke, instant, code -> CodeBlock.of("$L.toInstant()", code.value()))));
     }
 
     @VisibleForTesting
-    Optional<ConversionStep> fromInstantStep(final TypeMirror target, final ResolveCtx ctx) {
+    Optional<ConversionStep> fromInstantStep(final TypeUse target, final ResolveCtx ctx) {
         if (isMethodSpoke(target, ctx)) {
             return fromInstantByFactory(target, ctx);
         }
@@ -102,13 +94,13 @@ public final class AbsoluteTemporalConversion implements Conversion {
     }
 
     @VisibleForTesting
-    boolean isMethodSpoke(final TypeMirror target, final ResolveCtx ctx) {
+    boolean isMethodSpoke(final TypeUse target, final ResolveCtx ctx) {
         return METHOD_SPOKES.stream().anyMatch(fqn -> ctx.isType(target, fqn));
     }
 
     // The Instant accessor method name for a fixed-offset spoke target, or empty when target is neither.
     @VisibleForTesting
-    Optional<String> fixedOffsetMethodName(final TypeMirror target, final ResolveCtx ctx) {
+    Optional<String> fixedOffsetMethodName(final TypeUse target, final ResolveCtx ctx) {
         if (ctx.isType(target, OFFSET_DATE_TIME)) {
             return Optional.of("atOffset");
         }
@@ -118,28 +110,22 @@ public final class AbsoluteTemporalConversion implements Conversion {
         return Optional.empty();
     }
 
-    // target's static from(Instant) factory: Target.from($L).
     @VisibleForTesting
-    Optional<ConversionStep> fromInstantByFactory(final TypeMirror target, final ResolveCtx ctx) {
-        final var instantElement = ctx.typeElementNamed(INSTANT);
-        if (instantElement == null) {
-            return Optional.empty();
-        }
-        final var instantType = instantElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$T.from($L)", target, code.value());
-        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
+    Optional<ConversionStep> fromInstantByFactory(final TypeUse target, final ResolveCtx ctx) {
+        return ctx.typeNamed(INSTANT)
+                .map(instant ->
+                        step(instant, target, code -> CodeBlock.of("$T.from($L)", target.getType(), code.value())));
     }
 
-    // Instant.atOffset/.atZone fixed at the literal ZoneOffset.UTC — zone-free, no truncation.
     @VisibleForTesting
-    Optional<ConversionStep> fromInstantAtFixedOffset(
-            final TypeMirror target, final ResolveCtx ctx, final String method) {
-        final var instantElement = ctx.typeElementNamed(INSTANT);
-        if (instantElement == null) {
-            return Optional.empty();
-        }
-        final var instantType = instantElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$L.$N($T.UTC)", code.value(), method, ZONE_OFFSET);
-        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target), codegen));
+    Optional<ConversionStep> fromInstantAtFixedOffset(final TypeUse target, final ResolveCtx ctx, final String method) {
+        return ctx.typeNamed(INSTANT)
+                .map(instant -> step(
+                        instant, target, code -> CodeBlock.of("$L.$N($T.UTC)", code.value(), method, ZONE_OFFSET)));
+    }
+
+    @VisibleForTesting
+    ConversionStep step(final TypeUse from, final TypeUse to, final Codegen codegen) {
+        return ConversionStep.from(from, conversion(from, to), codegen);
     }
 }
