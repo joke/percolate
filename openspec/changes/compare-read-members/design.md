@@ -24,7 +24,8 @@ A throw-away compile test on 2026-12-31, with the level `ERROR` for the source a
 
 The last two rows show that the rule for `get` and `is` has no effect for a target. `TargetCheck` refuses such a name before, and the check of the source then does not run.
 
-Not tested: the new comparison itself, and its time for a class with many properties.
+Not tested at the time of the plan: the new comparison itself, and its time for a class with many properties. See "Measured
+time" below.
 
 ## Goals / Non-Goals
 
@@ -113,6 +114,34 @@ This changes the case `String isOpen()` beside `open` in the table above. `Gette
 A property that a different declaration replaces is a path below the object at the `over`, with the name of the target. `SourcePaths.below` resolves it as `@MapAll` does, so `name` replaces the value of `fetchName()`, too.
 
 *Alternative: compare without regard to the case.* It accepts more than `TargetCheck`, so two properties that differ only in their case could be confused. Rejected.
+
+### Decisions during the implementation
+
+- `Read` includes its member in `equals`. The position of the error is no field any more; `getSubject` makes it from the
+  member.
+- `NamedCase` was a fourth caller of `SourcePathCheck.types`. It uses `SourcePaths.resolve`, too.
+- `CheckedObjects` resolves the path of each property that is data one time for each object (`Checked.properties`), so
+  the refusal of an `@Ignore` does not read them again for each path.
+- "Two properties that read the same element are one datum" uses `PathMatch.isSameSegment`, so two names that differ only
+  in their case are one datum, too, as before.
+- `TargetCheck.match` stays as a call of `TargetNames.match`.
+
+### Measured time (task 4.4)
+
+A compile test on 2026-12-31 with a source of 200 properties and the level `ERROR`, median of the last 5 of 7 runs in
+one JVM. "Before" is the commit before group 4.
+
+| Case | Before | Group 4, members read each time | Group 4, members kept |
+|---|---|---|---|
+| one property read, 199 reported | 161 ms | 3041 ms | 133 ms |
+| `@MapAll` of all properties | 1530 ms | 3668 ms | 172 ms |
+| 199 properties in `@Ignore` | 8369 ms | 3718 ms | 93 ms |
+
+Without a cache, the difference was more than one second: each property is one segment, and each segment asked each
+accessor, which read all members of the class. Keeping the reads of one parent does not help, because each segment is a
+different read. So `CompileResolveCtx` keeps the members of one use of a class for the mapper. The key is the type of the
+compiler itself with the nullness and the modifiability of each part, because the equality of `TypeUse` compares names
+only. The class is still asked for each time, so an incomplete type is still reported.
 
 ## Risks / Trade-offs
 

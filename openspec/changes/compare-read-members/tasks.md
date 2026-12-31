@@ -19,11 +19,11 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 4. The comparison and the data
 
-- [ ] 4.1 Write compile tests with `FetchAccessor` for the first two rows of the table in the design, for `@MapAll`, and for a value that a different declaration replaces, and one for each row with `isOpen`. Verify that they fail before 4.2 and 4.3, and commit them together with these tasks.
-- [ ] 4.2 Compare the segments in `PathMatch` by their elements, else by their names (design D3), and use a `SourcePath` in `SourceCheck` and `CheckedObjects`. Verify with `PathMatchSpec`, `SourceCheckSpec` and `CheckedObjectsSpec`, and that no text of an error changes.
-- [ ] 4.3 Find the data in `SourceData` from the reads (design D4), and remove `propertyOf`, `isGetter`, `decapitalized` and `candidates`. Verify with `SourceDataSpec`, also for two names of one method, that `UnmappedSourceDataSpec` passes without a change, and that no class of `processor` contains `"get"` or `"is"` as a prefix.
-- [ ] 4.4 Measure the compilation of a mapper with the level `ERROR` for a source with 200 properties, before and after this group. Verify that the difference is less than one second, or keep the reads of one parent (design, Risks), and record the numbers in the design.
-- [ ] 4.5 Correct "Which names are properties" in `unmapped-properties.adoc`, and add the case `isOpen` with its solutions to the migration page. Verify with the Antora build.
+- [x] 4.1 Write compile tests with `FetchAccessor` for the first two rows of the table in the design, for `@MapAll`, and for a value that a different declaration replaces, and one for each row with `isOpen`. Verify that they fail before 4.2 and 4.3, and commit them together with these tasks.
+- [x] 4.2 Compare the segments in `PathMatch` by their elements, else by their names (design D3), and use a `SourcePath` in `SourceCheck` and `CheckedObjects`. Verify with `PathMatchSpec`, `SourceCheckSpec` and `CheckedObjectsSpec`, and that no text of an error changes.
+- [x] 4.3 Find the data in `SourceData` from the reads (design D4), and remove `propertyOf`, `isGetter`, `decapitalized` and `candidates`. Verify with `SourceDataSpec`, also for two names of one method, that `UnmappedSourceDataSpec` passes without a change, and that no class of `processor` contains `"get"` or `"is"` as a prefix.
+- [x] 4.4 Measure the compilation of a mapper with the level `ERROR` for a source with 200 properties, before and after this group. Verify that the difference is less than one second, or keep the reads of one parent (design, Risks), and record the numbers in the design.
+- [x] 4.5 Correct "Which names are properties" in `unmapped-properties.adoc`, and add the case `isOpen` with its solutions to the migration page. Verify with the Antora build.
 
 ## 5. Full verification
 

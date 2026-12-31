@@ -135,12 +135,17 @@ A property is read if a source path of the method, also one from a `@MapAll`, en
 an object that contains it. Thus a method of yours that gets a complete object reads all its properties: percolate
 cannot see what the method does with it, and a new property of this object is not reported.
 
+Two segments of source paths, also one in `@Ignore`, are the same property if an accessor reads the same method or field
+for both, or if their names are equal without regard to the case. Thus `person.getName` reads the property `name`, and
+a segment of an accessor of a third party reads the method that it calls. The first segment is the name of the parameter,
+as it is.
+
 === Which names are properties
 
 Percolate asks for a name only if a path can read it and it is data: the class or a superclass has an instance field
-with this name that is not `transient`, or the name belongs to an abstract accessor, as in an interface, whose result
-is not the class itself. The case of the letters has no effect. A calculated value such as `getFullName()` is thus not
-asked for, but a path can read it.
+with this name that is not `transient`, or an accessor reads the name with an abstract method, as in an interface, whose
+result is not the class itself. The name of this method and the case of the letters have no effect. A method that has two
+names is asked for under one. A calculated value such as `getFullName()` is thus not asked for, but a path can read it.
 
 This rule has limits. In each of these cases percolate is silent about the property:
 
