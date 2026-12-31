@@ -17,7 +17,7 @@ The copies already differ. A method such as `String isOpen()` is no getter, beca
 - **BREAKING** The check for unread source properties asks for such a method if it is data. A mapper with the level `ERROR` can get a new error.
 - A builder of a class with `String isOpen()` no longer counts a method `open` as a property because of this method.
 - `GetterPathResolver` no longer lists a static method such as `static String getDefault()`, because no path can read it. So the error for an unknown name does not propose it, and the check for unread source properties does not ask for a field because of it.
-- No path changes what it reads, and the generated code does not change.
+- No path changes what it reads. The generated code changes only for a builder of such a class with a method `open` and a `@MapAll`: `open` is no property then, so `@MapAll` does not set it (design D3).
 
 Not in this change:
 
