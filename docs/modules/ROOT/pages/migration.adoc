@@ -445,6 +445,18 @@ A path reads a property if it reads the same method or field as the accessor of 
 @Ignore(source = "person.open")
 ----
 
+`String isOpen()` itself is a property with the name `isOpen`, and the error for a property that does not exist lists
+it. With the level `ERROR` for the source, percolate asks for `isOpen` if it is data, for example a method of an
+interface, see xref:unmapped-properties.adoc#_which_names_are_properties[Which names are properties]. So a mapper that
+compiled before can report that nothing reads `person.isOpen`. Read it, or leave it out:
+
+[source,java]
+----
+@Map(target = "status", source = "person.isOpen")
+
+@Ignore(source = "person.isOpen")
+----
+
 === Declarations without an effect are errors
 
 These declarations compiled before 2.0.0, or gave an unclear error:

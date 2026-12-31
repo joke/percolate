@@ -16,10 +16,10 @@ Each group ends with a signed-off commit. Before it, `./gradlew :strategies-buil
 
 ## 3. One rule for a getter
 
-- [ ] 3.1 Write compile tests for the scenarios of the spec "A getter is named by its prefix and its result". Verify that they fail where the behaviour is new before 3.2 and 3.3, and commit them together with these tasks.
-- [ ] 3.2 Use `getterProperty` in `MethodPathResolver`, and remove the pattern (design D3). Verify with `MethodPathResolverSpec` for a `String isOpen()` and a `boolean isActive()`, with the rows of 1.1 unchanged.
-- [ ] 3.3 Use `getterProperty` in `ExtraMethods`, and remove `propertyOf(Member)` if it then has no content. Verify with `ExtraMethodsSpec` for a `String isOpen()`.
-- [ ] 3.4 Leave out static methods in `GetterPathResolver.segment` (design D4). Verify with `GetterPathResolverSpec`, and with compile tests for the two scenarios with a static getter that fail before this task.
+- [x] 3.1 Write compile tests for the scenarios of the spec "A getter is named by its prefix and its result". Verify that they fail where the behaviour is new before 3.2 and 3.3, and commit them together with these tasks.
+- [x] 3.2 Use `getterProperty` in `MethodPathResolver`, and remove the pattern (design D3). Verify with `MethodPathResolverSpec` for a `String isOpen()` and a `boolean isActive()`, with the rows of 1.1 unchanged.
+- [x] 3.3 Use `getterProperty` in `ExtraMethods`, and remove `propertyOf(Member)` if it then has no content. Verify with `ExtraMethodsSpec` for a `String isOpen()`.
+- [x] 3.4 Leave out static methods in `GetterPathResolver.segment` (design D4). Verify with `GetterPathResolverSpec`, and with compile tests for the two scenarios with a static getter that fail before this task.
 - [ ] 3.5 Add the case to the migration page, at the case `isOpen` of `compare-read-members`, and check "Which names are properties" in `unmapped-properties.adoc`. Verify with the Antora build.
 - [ ] 3.6 Verify with a search that in the main sources of `strategies-builtin` only `PropertyNames` calls `isUpperCase`, `toLowerCase` or `toUpperCase` of `Character`, and that no class has a pattern for a getter.
 

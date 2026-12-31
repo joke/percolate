@@ -134,7 +134,7 @@ class GetterPathResolverSpec extends Specification {
         segment == Optional.of('name')
     }
 
-    def 'a member that is no method without parameters has no property: #reason'() {
+    def 'only an instance method without parameters has a property: #reason'() {
         when:
         def segment = getterPathResolver.segment(member.call(result), ctx)
 
@@ -148,6 +148,7 @@ class GetterPathResolverSpec extends Specification {
         reason        | member
         'a field'     | { TypeUse it -> TestMembers.field('getName', it) }
         'a parameter' | { TypeUse it -> TestMembers.method('getName', it, [TestMembers.parameter('at', it)]) }
+        'static'      | { TypeUse it -> TestMembers.method('getName', it, [], [Modifier.STATIC]) }
     }
 
     def 'the getter #name of a #kind result is the property #property'() {

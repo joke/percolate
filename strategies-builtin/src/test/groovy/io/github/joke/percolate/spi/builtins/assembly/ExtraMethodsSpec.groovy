@@ -33,7 +33,8 @@ class ExtraMethodsSpec extends Specification {
         'names of abstract accessors are compared without case' | [abstractAccessor('getURL')]                     | ['url', 'add']        | ['add']
         'a static method reads nothing'                         | [field('name'), accessor('x', TypeKind.DECLARED, [Modifier.STATIC])] | ['name', 'x'] | ['x']
         'a method with a parameter reads nothing'               | [field('name'), withParameter('x')]              | ['name', 'x']         | ['x']
-        'a getter names a property'                             | [accessor('getName'), accessor('isDone')]        | ['name', 'done', 'x'] | ['x']
+        'a getter names a property'                             | [accessor('getName'), accessor('isDone', TypeKind.BOOLEAN)] | ['name', 'done', 'x'] | ['x']
+        'a method with is and no boolean result keeps its name'  | [abstractAccessor('isOpen')]                     | ['isOpen', 'open']    | ['open']
         'an accessor with the name of the method names it'      | [accessor('name')]                               | ['name', 'x']         | ['x']
         'a field without a method of its name keeps all'        | [field('name'), field('zipCode')]                | ['name', 'zip']       | []
         'an abstract accessor without a method keeps all'       | [accessor('name'), abstractAccessor('getZip')]   | ['name', 'postal']    | []
@@ -74,6 +75,7 @@ class ExtraMethodsSpec extends Specification {
                 },
                 isSameType : { TypeUse a, TypeUse b -> a.type.is(b.type) },
                 kind       : { TypeUse type -> type.type.kind },
+                qualifiedName: { TypeUse type -> 'java.lang.String' },
         ] as ResolveCtx
     }
 

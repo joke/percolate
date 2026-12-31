@@ -11,14 +11,13 @@ import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Weights.STEP_METHOD;
+import static io.github.joke.percolate.spi.builtins.PropertyNames.getterProperty;
 import static io.github.joke.percolate.spi.builtins.accessor.Members.noArgMethods;
-import static java.util.regex.Pattern.compile;
 import static javax.lang.model.type.TypeKind.VOID;
 
 // Reads one segment of a source path with a method without parameters that has the name of the segment, such as
@@ -27,8 +26,6 @@ import static javax.lang.model.type.TypeKind.VOID;
 @AutoService(Extension.class)
 @NoArgsConstructor
 public final class MethodPathResolver implements Accessor {
-
-    private static final Pattern GETTER = compile("(get|is)\\p{Lu}.*");
 
     // A class can declare these again, but an author does not look for them in a list of properties.
     private static final Set<String> OBJECT_METHODS = Set.of("clone", "hashCode", "toString");
@@ -54,9 +51,9 @@ public final class MethodPathResolver implements Accessor {
         return Optional.of(member)
                 .filter(method -> method.isMethod() && method.getParameters().isEmpty() && !method.isStatic())
                 .filter(method -> ctx.kind(method.getType()) != VOID)
+                .filter(method -> getterProperty(method, ctx).isEmpty())
                 .map(Member::getName)
-                .filter(name ->
-                        !OBJECT_METHODS.contains(name) && !GETTER.matcher(name).matches());
+                .filter(name -> !OBJECT_METHODS.contains(name));
     }
 
     @VisibleForTesting
