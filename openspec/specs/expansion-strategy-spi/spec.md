@@ -512,7 +512,7 @@ For each method that can be called, percolate SHALL give a strategy the paramete
 
 ### Requirement: A strategy reads a class through its members
 
-A strategy SHALL read the constructors, methods, fields and enum constants of a class only through `members` and `everyMember` (see `member-access`). Each `Member` SHALL have the types of its use and the type variables that it declares itself. The declaration that it holds SHALL serve only for the position of an error.
+A strategy SHALL read the constructors, methods, fields and enum constants of a class only through `members` and `everyMember` (see `member-access`). Each `Member` SHALL have the types of its use and the type variables that it declares itself. A strategy SHALL use the declaration that it holds only for the position of an error. The engine also compares it, to find which member a read states.
 
 #### Scenario: A member of a generic class
 - **WHEN** a strategy calls `ctx.members` for a `Box<String>` that declares `T getValue()`
