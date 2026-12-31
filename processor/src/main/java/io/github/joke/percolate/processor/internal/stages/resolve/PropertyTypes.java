@@ -15,7 +15,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
 import static java.lang.String.join;
-import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
@@ -87,7 +86,7 @@ public class PropertyTypes {
 
     @VisibleForTesting
     List<TypeUse> declared(final String name, final ResolveCtx ctx) {
-        return requireNonNull(ctx.callableMethods())
+        return ctx.callableMethods()
                 .named(name)
                 .map(MethodCandidate::getMethod)
                 .map(method -> ctx.typeUse(method.getReturnType(), method.getMethod()))

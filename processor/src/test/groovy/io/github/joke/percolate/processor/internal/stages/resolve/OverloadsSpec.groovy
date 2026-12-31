@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.processor.internal.stages.Specificity
+import io.github.joke.percolate.processor.internal.stages.expand.Specificity
 import io.github.joke.percolate.spi.CallableMethods
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
@@ -12,7 +12,6 @@ import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.type.TypeMirror
-import javax.lang.model.util.Types
 import java.util.stream.Stream
 
 /** Which type of a property that accepts more than one takes the source. */
@@ -20,7 +19,6 @@ import java.util.stream.Stream
 class OverloadsSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    Types types = Mock()
     Specificity specificity = Mock()
     Overloads overloads = new Overloads(specificity)
     TypeMirror source = Mock(name: 'source')
@@ -42,9 +40,8 @@ class OverloadsSpec extends Specification {
         _ * ctx.isSameType(source, second) >> declared
         _ * ctx.isSameType(value, first) >> peeled
         _ * ctx.isSameType(value, second) >> false
-        _ * ctx.types() >> types
-        _ * types.isSubtype(value, first) >> false
-        _ * types.isSubtype(value, second) >> subtype
+        _ * specificity.isSubtype(value, first) >> false
+        _ * specificity.isSubtype(value, second) >> subtype
         _ * ctx.isAssignableType(value, first) >> assignable
         _ * ctx.isAssignableType(value, second) >> false
         _ * specificity.mostSpecific({ it.size() <= 1 }, { it != null }, ctx) >> { args -> args[0] }
@@ -132,10 +129,5 @@ class OverloadsSpec extends Specification {
 
         where:
         takes << [true, false]
-    }
-
-    def 'without callable methods nothing converts'() {
-        expect:
-        !overloads.converts(source, second, ctx)
     }
 }

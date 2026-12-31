@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
@@ -66,7 +65,7 @@ class MethodFit {
                 .filter(offer -> isFitting(offer.getRule(), source, target))
                 .collect(toUnmodifiableList());
         final var subtypes = fitting.stream()
-                .filter(offer -> isSubtype(source.getType(), parameter(offer)))
+                .filter(offer -> specificity.isSubtype(source.getType(), parameter(offer)))
                 .collect(toUnmodifiableList());
         final var candidates = subtypes.isEmpty() ? fitting : subtypes;
         return specificity.mostSpecific(candidates, offer -> Map.of("", parameter(offer)), ctx);
@@ -98,10 +97,5 @@ class MethodFit {
     @VisibleForTesting
     TypeMirror parameter(final Structure.Offer offer) {
         return callRules.argument(offer.getRule()).orElseThrow().getType();
-    }
-
-    @VisibleForTesting
-    boolean isSubtype(final TypeMirror type, final TypeMirror supertype) {
-        return ctx.types().isSubtype(type, supertype);
     }
 }

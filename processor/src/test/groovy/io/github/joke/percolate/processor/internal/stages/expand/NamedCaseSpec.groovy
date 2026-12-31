@@ -1,7 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey
-import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.ContainerView
@@ -18,7 +17,6 @@ import spock.lang.Subject
 import spock.lang.Tag
 
 import javax.lang.model.type.TypeMirror
-import javax.lang.model.util.Types
 import java.util.function.Consumer
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
@@ -43,7 +41,6 @@ class NamedCaseSpec extends Specification {
     Consumer<Refusal> refusals = Mock()
     Specificity specificity = Mock()
     Arguments arguments = Mock()
-    Types types = Mock()
     @Subject
     NamedCase named = Spy(constructorArgs: [ctx, callRules, picker, shapes, sourcePaths, specificity, arguments])
 
@@ -462,8 +459,7 @@ class NamedCaseSpec extends Specification {
         then:
         1 * ctx.isPrimitive(value) >> first
         askedSecond * ctx.isPrimitive(parameter) >> second
-        asked * ctx.types() >> types
-        asked * types.isSubtype(value, parameter) >> subtype
+        asked * specificity.isSubtype(value, parameter) >> subtype
         1 * named._
         0 * _
 

@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.processor.internal.graph.GoalKey
-import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
 import io.github.joke.percolate.spi.Answer
 import io.github.joke.percolate.spi.Decline
@@ -233,7 +232,7 @@ class NamedCallsSpec extends Specification {
                 .returning(type('A'))
 
         when:
-        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(), suggestions)
+        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(Stub(Types)), suggestions)
                 .results('conv', type('S'), type('T'), inputs(), ctx)
 
         then:
@@ -252,7 +251,7 @@ class NamedCallsSpec extends Specification {
                 .returning(type('R'))
 
         when:
-        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(), suggestions)
+        def results = new NamedCalls(new Answers([], [strategy]), sourcePaths, names, new Specificity(Stub(Types)), suggestions)
                 .resultsByName('conv', type('T'), inputs(input('a', type('A'))), ctx)
 
         then:
@@ -260,7 +259,6 @@ class NamedCallsSpec extends Specification {
         _ * names.unknown(offered.call.get().method.method) >> Optional.empty()
         _ * ctx.fits(type('A'), type('A')) >> true
         _ * ctx.isSameType({ it.toString() == 'A' }) { it.toString() == 'A' } >> true
-        _ * ctx.types() >> Stub(Types)
         0 * _
 
         expect:

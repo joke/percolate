@@ -7,7 +7,6 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.ArrayType;
-import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -32,7 +31,6 @@ public interface ResolveCtx {
 
     Elements elements();
 
-    @Nullable
     CallableMethods callableMethods();
 
     /**
@@ -145,26 +143,9 @@ public interface ResolveCtx {
         return type.getKind() == DECLARED;
     }
 
-    /** The {@code index}-th type argument of the declared type {@code type}. */
-    default TypeMirror typeArgument(final TypeMirror type, final int index) {
-        if (!isDeclared(type)) {
-            throw new IllegalArgumentException("Not a declared type: " + type);
-        }
-        final var args = ((DeclaredType) type).getTypeArguments();
-        if (index < 0 || index >= args.size()) {
-            throw new IndexOutOfBoundsException("Index " + index + " out of bounds for type arguments of " + type);
-        }
-        return args.get(index);
-    }
-
     /** The declared type {@code element<args…>}. */
     default TypeMirror declaredType(final TypeElement element, final TypeMirror... args) {
         return types().getDeclaredType(element, args);
-    }
-
-    /** The array type over {@code component}. */
-    default TypeMirror arrayType(final TypeMirror component) {
-        return types().getArrayType(component);
     }
 
     /** The boxed wrapper type of the primitive {@code primitive}. */
@@ -218,19 +199,9 @@ public interface ResolveCtx {
         return isType(type, "java.util.List");
     }
 
-    /** Whether {@code type}'s erasure is {@code java.util.Set}. */
-    default boolean isSet(final TypeMirror type) {
-        return isType(type, "java.util.Set");
-    }
-
     /** Whether {@code type}'s erasure is {@code java.util.Optional}. */
     default boolean isOptional(final TypeMirror type) {
         return isType(type, "java.util.Optional");
-    }
-
-    /** Whether {@code type}'s erasure is {@code java.util.stream.Stream}. */
-    default boolean isStream(final TypeMirror type) {
-        return isType(type, "java.util.stream.Stream");
     }
 
     /** Whether {@code type} is assignable to {@code java.util.Collection}. */

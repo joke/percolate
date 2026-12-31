@@ -13,6 +13,8 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 
+import static java.util.Objects.requireNonNull;
+
 // Makes the ResolveCtx of one mapper.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ResolveCtxFactory {
@@ -29,7 +31,7 @@ public class ResolveCtxFactory {
         return new CompileResolveCtx(
                 elements,
                 types,
-                ctx.getCallableMethods(),
+                requireNonNull(ctx.getCallableMethods(), "the methods are discovered before the ResolveCtx is made"),
                 options.getRaw(),
                 new RecordingNullabilityResolver(resolver, ctx),
                 containers,

@@ -31,6 +31,7 @@ class SpecificMethodSpec extends Specification {
         'default Integer a(Number o) { return 1; }'             | 'default Integer b(Integer o) { return 1; }'      | 'Long'         | 'a'
         'default Integer a(Collection<String> o) { return 1; }' | 'default Integer b(List<String> o) { return 1; }' | 'List<String>' | 'b'
         'default Integer a(Collection<String> o) { return 1; }' | 'default Integer b(List<String> o) { return 1; }' | 'Set<String>'  | 'a'
+        'default Integer a(long o) { return 1; }'               | 'default Integer b(int o) { return 1; }'          | 'int'          | 'b'
     }
 
     def 'two unrelated parameters are an ambiguity'() {
@@ -66,6 +67,39 @@ class SpecificMethodSpec extends Specification {
         expect:
         compilation.errors().empty
         generated(compilation).contains('return this.used.b(s);')
+    }
+
+    def 'a parameter List<String> is more specific than a raw List, which is no subtype of it'() {
+        def used = PercolateCompiler.source(
+                'examples.Used',
+                'package examples;',
+                '@org.jspecify.annotations.NullMarked',
+                'public final class Used {',
+                '    public Integer b(java.util.List s) { return 1; }',
+                '}')
+
+        when:
+        def compilation = PercolateCompiler.compile(used,
+                mapper('uses = Used.class', 'default Integer a(List<String> s) { return 1; }', 'Integer map(List<String> s);'))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        generated(compilation).contains('return this.a(s);')
+    }
+
+    def 'a mapper without a method of its own that can be called is generated'() {
+        when:
+        def compilation = compile('String map(int s);')
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors().empty
+        generated(compilation).contains('return String.valueOf(s);')
     }
 
     def 'a method #member maps a #source to a #target with #code'() {

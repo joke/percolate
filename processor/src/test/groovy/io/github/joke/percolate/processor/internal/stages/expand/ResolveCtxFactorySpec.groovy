@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ProcessorOptions
 import io.github.joke.percolate.processor.internal.stages.CompleteTypes
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
+import io.github.joke.percolate.spi.CallableMethods
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -25,12 +26,13 @@ class ResolveCtxFactorySpec extends Specification {
 
     def 'the ResolveCtx reads the callable methods and the options of this mapper'() {
         TypeElement mapperType = Mock()
+        CallableMethods methods = Mock()
 
         when:
         def ctx = factory.of(context)
 
         then:
-        1 * context.callableMethods >> null
+        1 * context.callableMethods >> methods
         1 * options.raw >> [key: 'value']
         1 * context.mapperType >> mapperType
         1 * elements.getPackageOf(mapperType) >> Mock(PackageElement)
@@ -38,5 +40,6 @@ class ResolveCtxFactorySpec extends Specification {
 
         expect:
         ctx.option('key') == Optional.of('value')
+        ctx.callableMethods().is(methods)
     }
 }

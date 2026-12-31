@@ -137,78 +137,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         !ctx.isArray(Mock(DeclaredType))
     }
 
-    def 'typeArgument reads the requested type argument of a declared type'() {
-        TypeMirror first = Mock()
-        TypeMirror second = Mock()
-        DeclaredType declared = Mock()
-
-        when:
-        def results = [ctx.typeArgument(declared, 0), ctx.typeArgument(declared, 1)]
-
-        then:
-        2 * declared.kind >> TypeKind.DECLARED
-        2 * declared.typeArguments >> [first, second]
-        0 * _
-
-        expect:
-        results[0].is(first)
-        results[1].is(second)
-    }
-
-    def 'typeArgument throws on a non-declared type, naming the offending type'() {
-        TypeMirror primitive = Mock()
-
-        when:
-        ctx.typeArgument(primitive, 0)
-
-        then:
-        1 * primitive.kind >> TypeKind.INT
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not a declared type: ${primitive}"
-    }
-
-    // The bound is exclusive, so `index == size` is the boundary that separates `>=` from `>`; asserting the message
-    // distinguishes this method's own refusal from the one List.get would raise a moment later on its own.
-    def 'typeArgument throws on an index at or past the last type argument'() {
-        TypeMirror component = Mock()
-        DeclaredType declared = Mock()
-
-        when:
-        ctx.typeArgument(declared, index)
-
-        then:
-        1 * declared.kind >> TypeKind.DECLARED
-        1 * declared.typeArguments >> [component]
-        def error = thrown(IndexOutOfBoundsException)
-        0 * _
-
-        expect:
-        error.message == "Index ${index} out of bounds for type arguments of ${declared}"
-
-        where:
-        index << [1, 5]
-    }
-
-    def 'typeArgument throws on a negative index'() {
-        TypeMirror component = Mock()
-        DeclaredType declared = Mock()
-
-        when:
-        ctx.typeArgument(declared, -1)
-
-        then:
-        1 * declared.kind >> TypeKind.DECLARED
-        1 * declared.typeArguments >> [component]
-        def error = thrown(IndexOutOfBoundsException)
-        0 * _
-
-        expect:
-        error.message == "Index -1 out of bounds for type arguments of ${declared}"
-    }
-
     def 'declaredType delegates to Types.getDeclaredType'() {
         TypeElement element = Mock()
         DeclaredType result = Mock()
@@ -218,20 +146,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         then:
         1 * types.getDeclaredType(element, a, b) >> result
-        0 * _
-
-        expect:
-        actual.is(result)
-    }
-
-    def 'arrayType delegates to Types.getArrayType'() {
-        ArrayType result = Mock()
-
-        when:
-        def actual = ctx.arrayType(a)
-
-        then:
-        1 * types.getArrayType(a) >> result
         0 * _
 
         expect:

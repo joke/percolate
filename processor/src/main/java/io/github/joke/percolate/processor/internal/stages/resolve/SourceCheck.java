@@ -22,7 +22,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
 import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE;
 import static java.lang.String.join;
-import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -129,7 +128,7 @@ public class SourceCheck {
     @VisibleForTesting
     Stream<List<String>> byName(final Binding binding, final ResolveCtx ctx) {
         return binding.getUsing().filter(name -> binding.isByName()).stream()
-                .flatMap(name -> requireNonNull(ctx.callableMethods()).named(name))
+                .flatMap(name -> ctx.callableMethods().named(name))
                 .flatMap(method -> method.getMethod().getMethod().getParameters().stream())
                 .map(parameter -> List.of(parameter.getSimpleName().toString()));
     }

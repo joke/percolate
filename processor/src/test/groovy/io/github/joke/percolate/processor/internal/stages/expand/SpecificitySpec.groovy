@@ -1,4 +1,4 @@
-package io.github.joke.percolate.processor.internal.stages
+package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
@@ -20,10 +20,10 @@ class SpecificitySpec extends Specification {
     TypeMirror specific = Mock(name: 'specific')
 
     @Subject
-    Specificity specificity = new Specificity()
+    Specificity specificity = new Specificity(types)
 
     def 'the candidates with no more specific one are left'() {
-        Specificity spied = Spy()
+        Specificity spied = Spy(constructorArgs: [types])
         def parameters = { [a: it] }
 
         when:
@@ -39,6 +39,23 @@ class SpecificitySpec extends Specification {
 
         expect:
         found == [specific]
+    }
+
+    def 'a subtype is what the compiler says it is: #cause'() {
+        when:
+        def result = specificity.isSubtype(specific, general)
+
+        then:
+        1 * types.isSubtype(specific, general) >> answer
+        0 * _
+
+        expect:
+        result == answer
+
+        where:
+        cause                              | answer
+        'an int is a subtype of a long'    | true
+        'a raw List is none of a List<A>'  | false
     }
 
     def 'parameters are the same if their names and their types are: #second'() {
@@ -71,7 +88,7 @@ class SpecificitySpec extends Specification {
     }
 
     def 'one is more specific if each parameter is a subtype and not all are the same: #cause'() {
-        Specificity spied = Spy()
+        Specificity spied = Spy(constructorArgs: [types])
         def first = [a: specific, b: general]
         def second = [a: general, b: general]
 
@@ -80,9 +97,8 @@ class SpecificitySpec extends Specification {
 
         then:
         1 * spied.isSame(first, second, ctx) >> same
-        _ * ctx.types() >> types
-        _ * types.isSubtype(specific, general) >> subtype
-        _ * types.isSubtype(general, general) >> true
+        _ * spied.isSubtype(specific, general) >> subtype
+        _ * spied.isSubtype(general, general) >> true
         1 * spied._
         0 * _
 

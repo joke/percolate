@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.processor.internal.stages.Specificity
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Container
@@ -150,7 +149,6 @@ class StructureSpec extends Specification {
         _ * ctx.isSameType({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> { TypeMirror a, TypeMirror b ->
             a.toString() == b.toString()
         }
-        _ * ctx.types() >> types
         _ * types.isSubtype({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> {
             TypeMirror a, TypeMirror b -> a.toString() == b.toString() || b.toString() in SUPERTYPES[a.toString()]
         }
@@ -822,7 +820,6 @@ class StructureSpec extends Specification {
         _ * ctx.isSameType({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> { TypeMirror a, TypeMirror b ->
             a.toString() == b.toString()
         }
-        _ * ctx.types() >> types
         _ * types.isSubtype({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> {
             TypeMirror a, TypeMirror b -> a.toString() == b.toString() || b.toString() in SUPERTYPES[a.toString()]
         }
@@ -895,7 +892,7 @@ class StructureSpec extends Specification {
     Types types = Mock()
     Consumer<Refusal> refusals = Mock()
     TypeShapes shapes = new TypeShapes(ctx)
-    MethodFit fit = new MethodFit(ctx, callRules, new Specificity())
+    MethodFit fit = new MethodFit(ctx, callRules, new Specificity(types))
     Offers picker = new Offers()
     DeclaredCase declaredCase = new DeclaredCase(shapes, picker)
     TextForms textForms = Mock()

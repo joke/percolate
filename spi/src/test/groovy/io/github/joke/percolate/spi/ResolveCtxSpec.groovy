@@ -28,8 +28,6 @@ class ResolveCtxSpec extends Specification {
                                                       getSuperclass: { -> objectType }])
     TypeElement integerElement = standIn(TypeElement, [asType: { -> INTEGER }])
     TypeElement listElement = standIn(TypeElement, [asType: { -> FakeType.declared(listElement) }])
-    TypeElement setElement = standIn(TypeElement, [asType: { -> FakeType.declared(setElement) }])
-    TypeElement streamElement = standIn(TypeElement, [asType: { -> FakeType.declared(streamElement) }])
     TypeElement optionalElement = standIn(TypeElement, [asType: { -> FakeType.declared(optionalElement) }])
     TypeElement collectionElement = standIn(TypeElement, [asType: { -> FakeType.declared(collectionElement) }])
     TypeElement iterableElement = standIn(TypeElement, [asType: { -> FakeType.declared(iterableElement) }])
@@ -40,8 +38,6 @@ class ResolveCtxSpec extends Specification {
         named('java.lang.String', stringElement)
         named('java.lang.Integer', integerElement)
         named('java.util.List', listElement)
-        named('java.util.Set', setElement)
-        named('java.util.stream.Stream', streamElement)
         named('java.util.Optional', optionalElement)
         named('java.util.Collection', collectionElement)
         named('java.lang.Iterable', iterableElement)
@@ -55,8 +51,6 @@ class ResolveCtxSpec extends Specification {
     TypeMirror stringArray = FakeType.array(STRING)
     TypeMirror listOfString = FakeType.declared(listElement, STRING)
     TypeMirror listOfInteger = FakeType.declared(listElement, INTEGER)
-    TypeMirror setOfString = FakeType.declared(setElement, STRING)
-    TypeMirror streamOfString = FakeType.declared(streamElement, STRING)
     TypeMirror optionalOfString = FakeType.declared(optionalElement, STRING)
     TypeMirror objectType = FakeType.declared(objectElement)
     TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
@@ -127,52 +121,15 @@ class ResolveCtxSpec extends Specification {
         }
     }
 
-    def 'typeArgument reads the generic arguments of a declared type'() {
-        when:
-        def argument = ctx.typeArgument(listOfString, 0)
-
-        then:
-        0 * _
-
-        expect:
-        ctx.isSameType(argument, STRING)
-    }
-
-    def 'typeArgument throws on a non-declared type, naming the offending type'() {
-        when:
-        ctx.typeArgument(INT, 0)
-
-        then:
-        def error = thrown(IllegalArgumentException)
-        0 * _
-
-        expect:
-        error.message == "Not a declared type: ${INT}"
-    }
-
-    def 'typeArgument throws on an out-of-bounds index'() {
-        when:
-        ctx.typeArgument(listOfString, 5)
-
-        then:
-        def error = thrown(IndexOutOfBoundsException)
-        0 * _
-
-        expect:
-        error.message == "Index 5 out of bounds for type arguments of ${listOfString}"
-    }
-
-    def 'declaredType/arrayType construct a concrete type over an element/component'() {
+    def 'declaredType constructs a concrete type over an element'() {
         when:
         def declared = ctx.declaredType(listElement, STRING)
-        def array = ctx.arrayType(STRING)
 
         then:
         0 * _
 
         expect:
         ctx.isSameType(declared, listOfString)
-        ctx.isSameType(array, stringArray)
     }
 
     def 'boxed/unboxed convert between a primitive and its wrapper'() {
@@ -251,16 +208,12 @@ class ResolveCtxSpec extends Specification {
         missing == null
     }
 
-    def 'isList/isSet/isOptional/isStream/isCollection classify container kinds'() {
+    def 'isList/isOptional/isCollection classify container kinds'() {
         when:
         def list = ctx.isList(listOfString)
         def notList = ctx.isList(STRING)
-        def set = ctx.isSet(setOfString)
-        def notSet = ctx.isSet(STRING)
         def optional = ctx.isOptional(optionalOfString)
         def notOptional = ctx.isOptional(STRING)
-        def stream = ctx.isStream(streamOfString)
-        def notStream = ctx.isStream(STRING)
         def collection = ctx.isCollection(listOfString)
         def notCollection = ctx.isCollection(STRING)
 
@@ -271,12 +224,8 @@ class ResolveCtxSpec extends Specification {
         verifyAll {
             list
             !notList
-            set
-            !notSet
             optional
             !notOptional
-            stream
-            !notStream
             collection
             !notCollection
         }
