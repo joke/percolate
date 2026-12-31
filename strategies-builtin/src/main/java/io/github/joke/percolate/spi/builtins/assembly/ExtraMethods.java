@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.builtins.assembly.Setters.property;
+import static io.github.joke.percolate.spi.builtins.PropertyNames.property;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;

@@ -152,7 +152,7 @@ class GetterPathResolverSpec extends Specification {
 
     def 'the getter #name of a #kind result is the property #property'() {
         when:
-        def segment = getterPathResolver.getterSegment(TestMembers.method(name, result), ctx)
+        def segment = getterPathResolver.segment(TestMembers.method(name, result), ctx)
 
         then:
         booleans * ctx.kind { it.type.is(returnType) } >> kind
@@ -178,68 +178,26 @@ class GetterPathResolverSpec extends Specification {
         'setName'  | TypeKind.DECLARED | 0        | 0      | Optional.empty()
     }
 
-    def 'capitalize upper-cases the first character and leaves the rest, empty stays empty'() {
-        when:
-        def capitalized = getterPathResolver.capitalize('name')
-        def already = getterPathResolver.capitalize('Name')
-        def empty = getterPathResolver.capitalize('')
-
-        then:
-        0 * _
-
-        expect:
-        capitalized == 'Name'
-        already == 'Name'
-        empty == ''
-    }
-
     def 'a method matches by its getter name, or by its is name if it gives a boolean: #name'() {
         def method = TestMembers.method(name, result)
-        GetterPathResolver resolver = Spy()
 
         when:
-        def matched = resolver.matches(method, 'getFlag', 'isFlag', ctx)
+        def matched = getterPathResolver.matches(method, 'getFlag', 'isFlag', ctx)
 
         then:
-        asked * resolver.isBooleanReturn(method, ctx) >> bool
-        1 * resolver._
+        asked * ctx.kind { it.type.is(returnType) } >> kind
+        others * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.String'
         0 * _
 
         expect:
         matched == expected
 
         where:
-        name      | bool  | asked | expected
-        'getFlag' | false | 0     | true
-        'isFlag'  | true  | 1     | true
-        'isFlag'  | false | 1     | false
-        'other'   | true  | 0     | false
-    }
-
-    def 'isBooleanReturn is true for the java.lang.Boolean wrapper return type'() {
-        when:
-        def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
-
-        then:
-        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.DECLARED
-        1 * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.Boolean'
-        0 * _
-
-        expect:
-        found
-    }
-
-    def 'isBooleanReturn is false for a non-boolean declared return type'() {
-        when:
-        def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
-
-        then:
-        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.DECLARED
-        1 * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.String'
-        0 * _
-
-        expect:
-        !found
+        name      | kind              | asked | others | expected
+        'getFlag' | TypeKind.DECLARED | 0     | 0      | true
+        'isFlag'  | TypeKind.BOOLEAN  | 1     | 0      | true
+        'isFlag'  | TypeKind.DECLARED | 1     | 1      | false
+        'other'   | TypeKind.BOOLEAN  | 0     | 0      | false
     }
 
     def 'a read renders a zero-arg method call named after the method, weighted STEP_GETTER'() {

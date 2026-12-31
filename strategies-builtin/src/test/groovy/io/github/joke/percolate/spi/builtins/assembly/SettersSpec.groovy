@@ -94,21 +94,6 @@ class SettersSpec extends Specification {
         Setters.accepting([name: [text, count], other: [text]], Property.optional('name', number)).is(count)
     }
 
-    def 'the property of #name with the prefix "#prefix" is #property'() {
-        expect:
-        Setters.property(name, prefix) == Optional.ofNullable(property)
-
-        where:
-        name       | prefix | property
-        'name'     | ''     | 'name'
-        'setName'  | 'set'  | 'name'
-        'setURL'   | 'set'  | 'URL'
-        'setX'     | 'set'  | 'x'
-        'set'      | 'set'  | null
-        'settle'   | 'set'  | null
-        'getName'  | 'set'  | null
-    }
-
     def 'a property is optional, has the type of the first setter and accepts those of the others'() {
         expect:
         Setters.propertyOf('age', [setter('setAge', string), setter('setAge', number)]) ==
