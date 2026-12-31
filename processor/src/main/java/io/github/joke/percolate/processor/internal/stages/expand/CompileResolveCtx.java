@@ -60,7 +60,8 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final Set<TypeElement> reported = new HashSet<>();
 
     // The members of one use of a class, kept for the mapper: each segment of a source path asks for all of them, and
-    // to read them again for each one makes a class with many properties slow.
+    // to read them again for each one makes a class with many properties slow. The context ends with the mapper and
+    // its round, so a later round reads the members that a different processor added.
     private final Map<List<Object>, List<Member>> given = new ConcurrentHashMap<>();
 
     // The unusable members that are given although the generated code cannot use them.
@@ -135,10 +136,16 @@ final class CompileResolveCtx implements RevealingResolveCtx {
 
     @Override
     public Stream<Member> members(final TypeUse type) {
-        return classOf(type)
-                .map(element -> given.computeIfAbsent(identity(type), key -> writable(type, element)))
-                .orElseGet(List::of)
-                .stream();
+        return classOf(type).map(element -> kept(type, element)).orElseGet(List::of).stream();
+    }
+
+    // The compiler captures a use with a wildcard again for each read of its members, as javac does for each
+    // expression. Such a use is not kept, so that two reads never share one captured type.
+    @VisibleForTesting
+    List<Member> kept(final TypeUse type, final TypeElement element) {
+        return reader.hasWildcard(type)
+                ? writable(type, element)
+                : given.computeIfAbsent(identity(type), key -> writable(type, element));
     }
 
     @VisibleForTesting
@@ -149,8 +156,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     // What the members of a use depend on: the type of the compiler itself and the qualifiers of each part. The
-    // equality
-    // of TypeUse compares names and ignores the modifiability, so it cannot be the key.
+    // equality of TypeUse compares names and ignores the modifiability, so it cannot be the key.
     @VisibleForTesting
     List<Object> identity(final TypeUse type) {
         return List.of(

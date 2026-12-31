@@ -210,6 +210,36 @@ class SourceDataSpec extends Specification {
         found
     }
 
+    def 'an abstract method without another value is no abstract read'() {
+        SourceData spied = Spy(constructorArgs: [reads, match])
+        def copy = method('copy')
+
+        when:
+        def found = spied.isAbstractRead(copy, type('P'), ctx)
+
+        then:
+        1 * spied.isOtherValue(copy, type('P'), ctx) >> false
+        1 * spied._
+        0 * _
+
+        expect:
+        !found
+    }
+
+    def 'a result of void is no value'() {
+        def nothing = method('clear')
+
+        when:
+        def found = data.isOtherValue(nothing, type('P'), ctx)
+
+        then:
+        1 * ctx.kind(nothing.type) >> TypeKind.VOID
+        0 * _
+
+        expect:
+        !found
+    }
+
     def 'a result of the class itself is no value'() {
         def parent = type('P')
         def self = member(Member.Kind.METHOD, 'copy', [] as Set, 'P')

@@ -9,8 +9,7 @@ import static java.util.stream.IntStream.range;
 
 // Whether source paths name the same properties (design D3 of change compare-read-members). A path starts with the name
 // of a parameter as it is. Two later segments are one property if they read the same member, or if their names are
-// equal
-// without their case. It asks no accessor: the paths are resolved before.
+// equal without their case. It asks no accessor: the paths are resolved before.
 @NoArgsConstructor(onConstructor_ = @Inject)
 public class PathMatch {
 

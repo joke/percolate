@@ -143,6 +143,15 @@ different read. So `CompileResolveCtx` keeps the members of one use of a class f
 compiler itself with the nullness and the modifiability of each part, because the equality of `TypeUse` compares names
 only. The class is still asked for each time, so an incomplete type is still reported.
 
+The cache lives as long as its `ResolveCtx`, which is one mapper in one round. So a member that a different processor adds
+is read in the round that asks again.
+
+### Decisions during the verification
+
+- A use with a wildcard as a type argument is not kept. The compiler captures such a use each time its members are read,
+  so a kept member would give two reads of one segment the same captured type, and the engine could accept code that
+  `javac` refuses. A source with such a type and many properties is thus as slow as without the cache.
+
 ## Risks / Trade-offs
 
 - [A class with many properties makes the check slow, because each property is read by each accessor] → The check only runs if a level, an `@Ignore` for a source or an `over` needs it. A task measures it with 200 properties. If it is slow, `SourcePaths` keeps the reads of one parent for one method.

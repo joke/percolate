@@ -201,4 +201,25 @@ class CheckedObjectsSpec extends Specification {
         found[['current']].is(filled)
         found[['patch']].is(filledPatch)
     }
+
+    def 'a mapping without an over has no object below it'() {
+        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames(), data])
+        def fill = new Fill([], ['person'], [], declared)
+        def source = checked('person', declared)
+        def filled = checked('person', method)
+        def target = scope()
+
+        when:
+        def found = spied.of(target, [fill], binding())
+
+        then:
+        1 * spied.parameters(target) >> [].stream()
+        1 * spied.source(target, fill) >> source
+        1 * spied.withProperties(source, ctx) >> filled
+        1 * spied._
+        0 * _
+
+        expect:
+        found == [(['person']): filled]
+    }
 }
