@@ -178,6 +178,28 @@ class CompilerTypesSpec extends Specification {
         }
     }
 
+    def 'a wrong number of other arguments is an error that names the type and the arguments'() {
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
+        TypeMirror enclosing = Mock()
+        def argument = TypeUse.nonNull(Mock(TypeMirror))
+        def cause = new IllegalArgumentException('wrong number')
+
+        when:
+        compiler.withArguments(TypeUse.nonNull(declared), argument)
+
+        then:
+        1 * declared.asElement() >> element
+        1 * declared.enclosingType >> enclosing
+        1 * types.getDeclaredType(element) { it.toList() == [argument.type] } >> { throw cause }
+        def error = thrown(IllegalArgumentException)
+        0 * _
+
+        expect:
+        error.message == "${element} does not take the type arguments [${argument}]"
+        error.cause.is(cause)
+    }
+
     def 'a class in a generic class takes the use of that class: #typeArguments'() {
         DeclaredType enclosing = Mock()
         DeclaredType inner = Mock()
@@ -201,6 +223,23 @@ class CompilerTypesSpec extends Specification {
         typeArguments      | generic
         [Stub(TypeMirror)] | 1
         []                 | 0
+    }
+
+    def 'the supertype with a name is the one of the class of this name'() {
+        TypeElement element = Mock()
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        def supertype = TypeUse.nonNull(Mock(TypeMirror))
+
+        when:
+        def answer = compiler.asSuper(use, 'a.B')
+
+        then:
+        1 * elements.getTypeElement('a.B') >> element
+        1 * supertypes.asSuper(use, element) >> Optional.of(supertype)
+        0 * _
+
+        expect:
+        answer.get().is(supertype)
     }
 
     def 'no type is a supertype of an unknown name'() {

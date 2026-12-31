@@ -30,13 +30,12 @@ class CompilerTypes {
         return Optional.ofNullable(elements.getTypeElement(name)).map(element -> applied(element, arguments));
     }
 
-    // The compiler does not say which type and which arguments are wrong, so the text adds them.
     @VisibleForTesting
     TypeUse applied(final TypeElement element, final TypeUse... arguments) {
         try {
             return nonNull(types.getDeclaredType(element, mirrors(arguments)), arguments);
         } catch (final IllegalArgumentException e) {
-            throw new IllegalArgumentException(element + " does not take the type arguments " + List.of(arguments), e);
+            throw refused(element, e, arguments);
         }
     }
 
@@ -44,11 +43,22 @@ class CompilerTypes {
     TypeUse withArguments(final TypeUse type, final TypeUse... arguments) {
         final var declared = (DeclaredType) type.getType();
         final var element = (TypeElement) declared.asElement();
-        return new TypeUse(
-                declaredType(declared.getEnclosingType(), element, mirrors(arguments)),
-                type.getNullness(),
-                List.of(arguments),
-                type.getModifiability());
+        try {
+            return new TypeUse(
+                    declaredType(declared.getEnclosingType(), element, mirrors(arguments)),
+                    type.getNullness(),
+                    List.of(arguments),
+                    type.getModifiability());
+        } catch (final IllegalArgumentException e) {
+            throw refused(element, e, arguments);
+        }
+    }
+
+    // The compiler does not say which type and which arguments are wrong, so the text adds them.
+    @VisibleForTesting
+    IllegalArgumentException refused(
+            final TypeElement element, final IllegalArgumentException cause, final TypeUse... arguments) {
+        return new IllegalArgumentException(element + " does not take the type arguments " + List.of(arguments), cause);
     }
 
     // A class inside a generic class needs the use of that class, which the compiler takes separately.

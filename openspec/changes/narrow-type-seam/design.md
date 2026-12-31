@@ -125,7 +125,6 @@ classDiagram
         Types, Elements
     }
     TypeQuestions <|-- ExtensionQuestions
-    TypeQuestions <|-- ResolveCtx
     MemberQuestions <|-- ResolveCtx
     ExtensionQuestions <|-- ResolveCtx
     ResolveCtx <|-- RevealingResolveCtx
@@ -151,6 +150,8 @@ Only a `ResolveCtx` that is made before `DiscoverCallableMethodsStage` could giv
 - `ResolveCtx` names only `MemberQuestions` and `ExtensionQuestions` in its `extends` clause, because PMD refuses `TypeQuestions`, which `ExtensionQuestions` extends already.
 - `CompileResolveCtx.typeNamed` and `withArguments` wrap the exception of the compiler, because its text names neither the type nor the arguments.
 - `withArguments` gives the compiler the enclosing type if that one has type arguments, so it also works for a class inside of a generic class.
+- `CreationCheck.wildcard` asks `ctx.kind` for a wildcard argument. It is an engine class outside of the type-boundary packages, so it does not examine the type of the compiler itself.
+- Code that only makes a text from a type calls `toString` on it, for example the signatures of two constructors in `ConstructorCall` and the key of a helper method in `ObjectAssembly`. It is the exception of the requirement for code that only makes a text, and it keeps each error text as it was.
 - `TypeUse.text()` names a class inside of a generic class as `Outer<A>.package.Outer.Inner<B>`. It did so before this change, and the change does not correct it.
 
 - Task 7.1 names a compile test of a generic builder from Lombok, but the specs have none. The generic builder of `MemberMatrixSpec`, which is written by hand in the shape of Lombok, verifies the port. A real `@lombok.Builder` on a generic class of the same compilation finds no conversion, also at the start commit of this change. So it is no effect of this change.

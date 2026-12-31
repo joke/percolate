@@ -9,7 +9,6 @@ import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.WildcardType;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -19,6 +18,7 @@ import static java.util.stream.Collectors.joining;
 import static javax.lang.model.element.ElementKind.CLASS;
 import static javax.lang.model.element.ElementKind.INTERFACE;
 import static javax.lang.model.element.Modifier.ABSTRACT;
+import static javax.lang.model.type.TypeKind.WILDCARD;
 
 // Which object a target with declared parts creates, and why it cannot be created.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -40,9 +40,9 @@ public class CreationCheck {
 
     // No object has a wildcard as its type argument.
     @VisibleForTesting
-    Optional<String> wildcard(final TypeUse type) {
+    Optional<String> wildcard(final TypeUse type, final ResolveCtx ctx) {
         return type.getArguments().stream()
-                .filter(argument -> argument.getType() instanceof WildcardType)
+                .filter(argument -> ctx.kind(argument) == WILDCARD)
                 .map(argument -> "a type with a wildcard cannot be created. Write a type argument instead")
                 .findFirst();
     }
