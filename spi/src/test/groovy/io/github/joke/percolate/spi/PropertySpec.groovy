@@ -24,6 +24,7 @@ class PropertySpec extends Specification {
         [optional.name, optional.type, optional.mandatory, optional.demanded] == ['note', type, false, true]
         [extra.name, extra.type, extra.mandatory, extra.demanded] == ['tag', type, false, false]
         [required, optional, extra]*.overloads == [[], [], []]
+        [required, optional, extra]*.subject == [Subjects.none()] * 3
     }
 
     def 'a property can accept more types than its first one'() {
@@ -61,24 +62,5 @@ class PropertySpec extends Specification {
         Property.required('id', type).subject == Subjects.none()
         [property.subject, property.overloaded([type]).subject, property.as(type).subject] == [declared] * 3
         property == Property.required('id', type)
-    }
-
-    def 'a read has no declaration until it is given one'() {
-        def type = TypeUse.nonNull(Mock(TypeMirror))
-        Subject declared = Mock()
-        Codegen codegen = Mock()
-        def read = new Read('a()', 1, codegen, type)
-
-        when:
-        def placed = read.at(declared)
-
-        then:
-        0 * _
-
-        expect:
-        read.subject == Subjects.none()
-        [Property.optional('a', type).subject, Property.extra('a', type).subject] == [Subjects.none()] * 2
-        placed.subject.is(declared)
-        placed == read
     }
 }

@@ -5,7 +5,6 @@ import io.github.joke.percolate.spi.Accessor;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.stream.Stream;
 
@@ -29,13 +28,9 @@ public final class FetchAccessor implements Accessor {
 
     Read read(final Member method) {
         final var name = method.getName();
-        return new Read(
-                        name + "()",
-                        STEP_METHOD,
-                        code -> CodeBlock.of("$L$Z.$N()", code.value(), name),
-                        method.getType())
-                // An error about this read then points at the method.
-                .at(Subjects.of(method.getElement(), null, null));
+        // The read names the method that its code calls. percolate compares source paths by it, and places an error
+        // about the read at it.
+        return Read.of(method, name + "()", STEP_METHOD, code -> CodeBlock.of("$L$Z.$N()", code.value(), name));
     }
 }
 // end::accessor[]

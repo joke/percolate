@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -48,8 +47,7 @@ public final class FieldPathResolver implements Accessor {
     Read read(final Member field) {
         final var name = field.getName();
         final Codegen codegen = code -> CodeBlock.of("$L$Z.$N", code.value(), name);
-        return new Read("." + name, STEP_FIELD, codegen, field.getType())
-                .at(Subjects.of(field.getElement(), null, null));
+        return Read.of(field, "." + name, STEP_FIELD, codegen);
     }
 
     @VisibleForTesting

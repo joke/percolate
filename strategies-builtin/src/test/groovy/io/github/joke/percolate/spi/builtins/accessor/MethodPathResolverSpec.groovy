@@ -46,6 +46,7 @@ class MethodPathResolverSpec extends Specification {
         specs[0].codegen.form() == Codegen.Form.EXPRESSION
         specs[0].result == result
         specs[0].weight == Weights.STEP_METHOD
+        specs[0].member.get().is(member)
         Subjects.resolve(specs[0].subject, Mock(Element)).element.is(member.element)
 
         where:
@@ -110,8 +111,10 @@ class MethodPathResolverSpec extends Specification {
     }
 
     def 'a read renders a zero-arg method call named after the method and carries the STEP_METHOD weight'() {
+        def method = TestMembers.method('street', result)
+
         when:
-        def step = methodPathResolver.read(TestMembers.method('street', result))
+        def step = methodPathResolver.read(method)
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
@@ -120,6 +123,7 @@ class MethodPathResolverSpec extends Specification {
         expect:
         step.result == result
         step.label == 'street()'
+        step.member.get().is(method)
         step.weight == Weights.STEP_METHOD
         rendered.contains('p.street()')
     }

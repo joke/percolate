@@ -139,7 +139,8 @@ part of the text.
 
 An `Accessor` reads one segment of a source path. `accessors(parent, segment, ctx)` gives a `Read` for each way to read
 the segment from a `parent`, and nothing if it has none. `segments(parent, ctx)` names the segments that it answers, for
-the error about an unknown name. A `Read` has a label, a weight, the code and the type of the value.
+the error about an unknown name. A `Read` has a label, a weight, the code and the type of the value, and it states the
+member that the code reads.
 
 An accessor describes only the read of a present object. Percolate reads from a parent that can be absent only if the
 object is present, so write no code for an absent one. This accessor reads the segment `x` with a method `fetchX()`:
@@ -148,6 +149,19 @@ object is present, so write no code for an absent one. This accessor reads the s
 ----
 include::example$extending/FetchAccessor.java[tag=accessor,indent=0]
 ----
+
+`Read.of(member, label, weight, codegen)` is the read of a getter, a method or a field, and the type of the member is
+the type of the value. Percolate uses the member in three ways. Two segments of source paths that read the same member
+are one property, so `person.name` reads what `person.fetchName` reads. The
+xref:unmapped-properties.adoc[check for unread properties] finds with it which names of a source are data. And an error
+about the read stands at its declaration.
+
+`Read.withoutMember(label, weight, codegen, result)` is a read without a member. Use it only if the code reads no
+member for this one segment, such as `node.get("x")`, where one method reads many properties. percolate then knows the
+segment by its name only.
+
+If the code gives a different value than the member does, such as `null` in place of a default value, state the type of
+this value with `read.withResult(type)`.
 
 == Containers
 

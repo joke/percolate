@@ -105,7 +105,7 @@ class GoalFactorySpec extends Specification {
     def 'the rest of a path starts at the value of one segment'() {
         def goal = key(path: ['a', 'b'], caller: caller, ceiling: 1)
 
-        def rest = factory.after(goal, new Read('get', 1, CODE, type('List', type('A'))))
+        def rest = factory.after(goal, Read.withoutMember('get', 1, CODE, type('List', type('A'))))
 
         expect:
         rest.source() == Optional.of(type('List', type('A')))
@@ -324,7 +324,7 @@ class GoalFactorySpec extends Specification {
         def goal = key(path: ['a'], chain: GoalKey.Chain.STEP)
 
         expect:
-        factory.after(goal, new Read('get', 1, CODE, type('A'))).chain == GoalKey.Chain.NO_STEP
+        factory.after(goal, Read.withoutMember('get', 1, CODE, type('A'))).chain == GoalKey.Chain.NO_STEP
     }
 
     def 'the goal of a read from a present value has no declarations, and only the ambient inputs'() {
@@ -406,7 +406,7 @@ class GoalFactorySpec extends Specification {
         def goal = key(path: ['a'], binding: binding(path: ['o', 'a'], bound: true).withBranches([branch]))
 
         expect:
-        factory.after(goal, new Read('get', 1, CODE, type('A'))).branches() == [branch]
+        factory.after(goal, Read.withoutMember('get', 1, CODE, type('A'))).branches() == [branch]
     }
 
 

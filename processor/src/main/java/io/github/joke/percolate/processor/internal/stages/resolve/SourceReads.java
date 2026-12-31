@@ -77,8 +77,7 @@ public class SourceReads {
     Read absentable(final Read read, final ResolveCtx ctx) {
         final var result = read.getResult();
         final var type = ctx.isPrimitive(result) ? ctx.boxed(result) : result;
-        final var absentable = type.withNullness(NULLABLE);
-        return new Read(read.getLabel(), read.getWeight(), read.getCodegen(), absentable, read.getSubject());
+        return read.withResult(type.withNullness(NULLABLE));
     }
 
     // A read with the class of the accessor that gives it.

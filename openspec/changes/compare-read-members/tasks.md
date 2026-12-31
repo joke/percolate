@@ -6,8 +6,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. The member of a read
 
-- [ ] 1.1 Give `Read` the member, `Read.of`, `Read.withoutMember` and `withResult`, and remove its constructors and `at` (design D1). Port the three built-in accessors, `SourceReads.absentable`, `FetchAccessor`, `KeyedFixtureAccessor` and the specs that make a `Read`. Verify with unit specs for the member, the position and the result of both forms, and with the specs of the accessors, that each one states the member that it found.
-- [ ] 1.2 Describe the member and the read without one in the section about an accessor in `extending.adoc`, and show a `Read` before and after on the migration page. Verify with the Antora build and `RoleDocExampleSpec`.
+- [x] 1.1 Give `Read` the member, `Read.of`, `Read.withoutMember` and `withResult`, and remove its constructors and `at` (design D1). Port the three built-in accessors, `SourceReads.absentable`, `FetchAccessor`, `KeyedFixtureAccessor` and the specs that make a `Read`. Verify with unit specs for the member, the position and the result of both forms, and with the specs of the accessors, that each one states the member that it found.
+- [x] 1.2 Describe the member and the read without one in the section about an accessor in `extending.adoc`, and show a `Read` before and after on the migration page. Verify with the Antora build and `RoleDocExampleSpec`.
 
 ## 2. The names of a target
 

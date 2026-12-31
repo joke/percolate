@@ -45,7 +45,7 @@ class AccessesSpec extends Specification {
     }
 
     def 'a value that is present is read as it is'() {
-        def read = new Read('name()', 3, CODE, type('B'))
+        def read = Read.withoutMember('name()', 3, CODE, type('B'))
         def parent = type('A')
 
         when:
@@ -67,7 +67,7 @@ class AccessesSpec extends Specification {
     }
 
     def 'a presence type is read as its value first, and only then the segment'() {
-        def read = new Read('name()', 3, CODE, nullable('B'))
+        def read = Read.withoutMember('name()', 3, CODE, nullable('B'))
         def parent = type('Optional', type('A'))
         def present = guard()
 
@@ -91,7 +91,7 @@ class AccessesSpec extends Specification {
     }
 
     def 'no rule for a present value gives no way to read'() {
-        def read = new Read('name()', 3, CODE, nullable('B'))
+        def read = Read.withoutMember('name()', 3, CODE, nullable('B'))
 
         when:
         def found = accesses.of(goal, from, read).toList()

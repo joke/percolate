@@ -8,7 +8,6 @@ import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.Set;
@@ -64,7 +63,6 @@ public final class MethodPathResolver implements Accessor {
     Read read(final Member method) {
         final var name = method.getName();
         final Codegen codegen = code -> CodeBlock.of("$L$Z.$N()", code.value(), name);
-        return new Read(name + "()", STEP_METHOD, codegen, method.getType())
-                .at(Subjects.of(method.getElement(), null, null));
+        return Read.of(method, name + "()", STEP_METHOD, codegen);
     }
 }

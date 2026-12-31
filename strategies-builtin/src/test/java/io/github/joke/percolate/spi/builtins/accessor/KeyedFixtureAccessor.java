@@ -19,7 +19,7 @@ public final class KeyedFixtureAccessor implements Accessor {
     public Stream<Read> accessors(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return Stream.of(segment)
                 .filter(name -> "x".equals(name) && ctx.qualifiedName(parent).endsWith("Keyed"))
-                .map(name -> new Read(
+                .map(name -> Read.withoutMember(
                         "get(x)",
                         STEP_METHOD,
                         code -> CodeBlock.of("$L$Z.get($S)", code.value(), name),

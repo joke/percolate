@@ -41,6 +41,7 @@ class FieldPathResolverSpec extends Specification {
         specs[0].codegen.form() == Codegen.Form.EXPRESSION
         specs[0].weight == Weights.STEP_FIELD
         specs[0].result == fieldType
+        specs[0].member.get().is(member)
         Subjects.resolve(specs[0].subject, Mock(Element)).element.is(member.element)
     }
 
@@ -95,8 +96,10 @@ class FieldPathResolverSpec extends Specification {
     }
 
     def 'a read renders a plain field access and carries the STEP_FIELD weight'() {
+        def field = TestMembers.field('value', fieldType)
+
         when:
-        def step = fieldPathResolver.read(TestMembers.field('value', fieldType))
+        def step = fieldPathResolver.read(field)
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'p')))).toString()
 
         then:
@@ -105,6 +108,7 @@ class FieldPathResolverSpec extends Specification {
         expect:
         step.result == fieldType
         step.label == '.value'
+        step.member.get().is(field)
         step.weight == Weights.STEP_FIELD
         rendered.contains('p.value')
     }
