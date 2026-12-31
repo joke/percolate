@@ -46,7 +46,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 9. Reactor modules
 
-- [ ] 9.1 Port `reactor` and `reactor-blocking`, and replace `isList`, `isOptional` and `isCollection`. Verify with their unit and compile tests.
+- [x] 9.1 Port `reactor` and `reactor-blocking`, and replace `isList`, `isOptional` and `isCollection`. Verify with their unit and compile tests.
 
 ## 10. The engine
 

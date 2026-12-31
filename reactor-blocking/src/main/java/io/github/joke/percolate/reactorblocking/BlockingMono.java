@@ -33,14 +33,14 @@ public final class BlockingMono implements RuleStrategy {
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
-        if (ctx.isType(target.getType(), MONO)) {
+        if (ctx.isType(target, MONO)) {
             return Stream.empty();
         }
         return goal
                 .source()
                 .filter(source -> !source.isNullable())
                 .flatMap(ctx::containerOf)
-                .filter(view -> ctx.isType(view.getType().getType(), MONO))
+                .filter(view -> ctx.isType(view.getType(), MONO))
                 .stream()
                 .flatMap(mono -> ruleFor(mono, target, ctx).stream());
     }
@@ -48,7 +48,7 @@ public final class BlockingMono implements RuleStrategy {
     @VisibleForTesting
     Optional<Rule> ruleFor(final ContainerView mono, final TypeUse target, final ResolveCtx ctx) {
         final var optional = ctx.containerOf(target.withNullness(NON_NULL))
-                .filter(view -> ctx.isOptional(view.getType().getType()));
+                .filter(view -> ctx.isType(view.getType(), "java.util.Optional"));
         if (optional.isPresent()) {
             return optional.map(view -> optionalRule(mono, view, ctx));
         }

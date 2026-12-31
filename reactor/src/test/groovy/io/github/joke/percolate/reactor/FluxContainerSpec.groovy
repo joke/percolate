@@ -39,7 +39,7 @@ class FluxContainerSpec extends Specification {
         def read = flux.read(TypeUse.nonNull(type), ctx)
 
         then:
-        1 * ctx.isArray(type) >> true
+        1 * ctx.isArray { it.type.is(type) } >> true
         0 * _
 
         expect:
@@ -51,8 +51,8 @@ class FluxContainerSpec extends Specification {
         def read = flux.read(TypeUse.nonNull(type), ctx)
 
         then:
-        1 * ctx.isArray(type) >> false
-        1 * ctx.isCollection(type) >> collection
+        1 * ctx.isArray { it.type.is(type) } >> false
+        1 * ctx.isAssignableToNamed({ it.type.is(type) }, 'java.util.Collection') >> collection
         0 * _
 
         expect:
@@ -82,7 +82,7 @@ class FluxContainerSpec extends Specification {
         def code = flux.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
-        1 * ctx.isArray(type) >> false
+        1 * ctx.isArray { it.type.is(type) } >> false
         0 * _
 
         expect:
@@ -94,7 +94,7 @@ class FluxContainerSpec extends Specification {
         def code = flux.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
-        1 * ctx.isArray(type) >> true
+        1 * ctx.isArray { it.type.is(type) } >> true
         1 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
