@@ -28,8 +28,8 @@ public class TypeBoundaryRules implements ArchRulesService {
      * The type-query seam (change type-query-seam): {@code javax.lang.model.util} (Types/Elements) — the two
      * compiler-service classes that need a live compile environment to answer — are confined to the seam
      * impl plus its DI wiring, the discovery adapter, codegen emission, and the nullability resolver. Every
-     * other engine/strategy class asks its type questions through the ResolveCtx seam instead, so TypeMirror
-     * stays an opaque pass-through token everywhere else.
+     * other engine/strategy class asks its type questions through the ResolveCtx seam instead, with a TypeUse.
+     * The SPI itself has no exception.
      *
      * <p>The bare {@code processor} package holds the Dagger wiring (ProcessorModule, MapperStep) plus its
      * generated {@code *_Factory}/{@code DaggerProcessorComponent} siblings, which necessarily mention
@@ -42,15 +42,11 @@ public class TypeBoundaryRules implements ArchRulesService {
             ROOT + ".processor.internal.stages.generate",
             ROOT + ".processor.nullability");
 
-    /** ResolveCtx declares types()/elements() so a real-javac implementation can answer through them. */
-    static final String RESOLVE_CTX = ROOT + ".spi.ResolveCtx";
-
     static final DescribedPredicate<JavaClass> NOT_TYPE_BOUNDARY = describe(
             "not the seam impl, discovery adapter, codegen emission, or nullability resolver",
-            javaClass -> !RESOLVE_CTX.equals(javaClass.getName())
-                    && TYPE_BOUNDARY_PACKAGES.stream()
-                            .noneMatch(boundary -> javaClass.getPackageName().equals(boundary)
-                                    || javaClass.getPackageName().startsWith(boundary + ".")));
+            javaClass -> TYPE_BOUNDARY_PACKAGES.stream()
+                    .noneMatch(boundary -> javaClass.getPackageName().equals(boundary)
+                            || javaClass.getPackageName().startsWith(boundary + ".")));
 
     static final ArchRule COMPILER_SERVICES_ARE_CONFINED = noClasses()
             .that(NOT_TYPE_BOUNDARY)
@@ -59,8 +55,7 @@ public class TypeBoundaryRules implements ArchRulesService {
             .resideInAPackage("javax.lang.model.util..")
             .allowEmptyShould(true)
             .as("javax.lang.model.util (Types/Elements) is confined to the type-boundary packages")
-            .because("every other class asks its type questions through the ResolveCtx seam, which keeps "
-                    + "TypeMirror an opaque pass-through token");
+            .because("every other class asks its type questions through the ResolveCtx seam");
 
     /**
      * Change relocate-javapoet-as-spi-api: the atomic cutover (design D5) means no production class may ever
