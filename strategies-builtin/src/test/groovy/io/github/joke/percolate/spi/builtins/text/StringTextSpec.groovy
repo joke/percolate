@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.text
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
@@ -11,7 +12,8 @@ import javax.lang.model.type.TypeMirror
 class StringTextSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror type = Mock()
+    TypeMirror mirror = Mock()
+    TypeUse type = TypeUse.nonNull(mirror)
     StringText form = new StringText()
 
     def 'it is the form of String: #matching'() {

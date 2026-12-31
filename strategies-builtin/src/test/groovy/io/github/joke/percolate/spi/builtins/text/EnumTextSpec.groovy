@@ -17,7 +17,8 @@ import javax.lang.model.type.TypeVisitor
 class EnumTextSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror type = Mock()
+    TypeMirror mirror = Mock()
+    TypeUse type = TypeUse.nonNull(mirror)
     EnumText form = new EnumText()
 
     def 'it is the form of each enum: #matching'() {
@@ -44,7 +45,7 @@ class EnumTextSpec extends Specification {
         def literal = spy.literal(text, type, ctx)
 
         then:
-        1 * ctx.members(TypeUse.nonNull(type)) >> [method, constant].stream()
+        1 * ctx.members(type) >> [method, constant].stream()
         1 * method.kind >> Member.Kind.METHOD
         1 * constant.kind >> Member.Kind.ENUM_CONSTANT
         1 * constant.name >> 'ACTIVE'
@@ -93,7 +94,7 @@ class EnumTextSpec extends Specification {
         def name = form.typeName(type).toString()
 
         then:
-        1 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
+        1 * mirror.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('com.example', 'Status')
         0 * _
 
         expect:

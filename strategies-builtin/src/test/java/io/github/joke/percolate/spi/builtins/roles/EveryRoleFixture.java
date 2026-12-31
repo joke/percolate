@@ -21,7 +21,6 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.type.TypeMirror;
 
 /**
  * Has each role that can be combined, so a method or a nested type that two roles share stops the compilation of the
@@ -74,12 +73,12 @@ public final class EveryRoleFixture
     }
 
     @Override
-    public boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+    public boolean matches(final TypeUse type, final ResolveCtx ctx) {
         return false;
     }
 
     @Override
-    public Optional<CodeBlock> literal(final String text, final TypeMirror type, final ResolveCtx ctx) {
+    public Optional<CodeBlock> literal(final String text, final TypeUse type, final ResolveCtx ctx) {
         return Optional.empty();
     }
 }

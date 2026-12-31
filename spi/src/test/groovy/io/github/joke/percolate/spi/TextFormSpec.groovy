@@ -11,16 +11,16 @@ import javax.lang.model.type.TypeMirror
 class TextFormSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeMirror type = Mock()
+    TypeUse type = TypeUse.nonNull(Mock(TypeMirror))
 
     TextForm form = new TextForm() {
         @Override
-        boolean matches(final TypeMirror asked, final ResolveCtx c) {
+        boolean matches(final TypeUse asked, final ResolveCtx c) {
             true
         }
 
         @Override
-        Optional<CodeBlock> literal(final String text, final TypeMirror asked, final ResolveCtx c) {
+        Optional<CodeBlock> literal(final String text, final TypeUse asked, final ResolveCtx c) {
             Optional.empty()
         }
     }

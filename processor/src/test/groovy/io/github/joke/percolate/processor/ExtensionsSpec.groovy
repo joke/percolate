@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.Container
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.ResolveCtx
@@ -8,7 +9,6 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.type.TypeMirror
 
 /** The one place that loads the extensions, and that says which roles each of them has. */
 @Tag('unit')
@@ -114,12 +114,12 @@ class ExtensionsSpec extends Specification {
 
     static class Form implements TextForm {
         @Override
-        boolean matches(final TypeMirror type, final ResolveCtx ctx) {
+        boolean matches(final TypeUse type, final ResolveCtx ctx) {
             false
         }
 
         @Override
-        Optional<CodeBlock> literal(final String text, final TypeMirror type, final ResolveCtx ctx) {
+        Optional<CodeBlock> literal(final String text, final TypeUse type, final ResolveCtx ctx) {
             Optional.empty()
         }
     }

@@ -85,7 +85,7 @@ class CompileResolveCtxSpec extends Specification {
         def found = with.textForm(type)
 
         then:
-        1 * forms.one(type, with) >> Optional.of(form)
+        1 * forms.one(TypeUse.nonNull(type), with) >> Optional.of(form)
         0 * _
 
         expect:
@@ -591,7 +591,7 @@ class CompileResolveCtxSpec extends Specification {
         def found = with.textForm(use)
 
         then:
-        1 * forms.one(use.type, with) >> Optional.of(form)
+        1 * forms.one(use, with) >> Optional.of(form)
         0 * _
 
         expect:

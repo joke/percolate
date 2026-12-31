@@ -104,7 +104,7 @@ public final class PresentValue implements RuleStrategy {
     // the value as it is. A container that percolate copies is not passed on, so its body is the copy.
     @VisibleForTesting
     boolean isKept(final TypeUse value, final TypeUse content, final ResolveCtx ctx) {
-        return ctx.isSameType(value.getType(), content.getType())
+        return ctx.isSameType(value, content)
                 && directAssign.isUsable(value, content, ctx)
                 && value.partsAgree(content);
     }

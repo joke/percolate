@@ -81,7 +81,7 @@ class ChainCase {
     // Whether the source is a text that percolate cannot read as the target, because two forms are for it.
     @VisibleForTesting
     boolean isUnreadableText(final TypeUse source, final TypeUse target) {
-        return shapes.isString(source) && textForms.hasTwo(target.getType(), ctx);
+        return shapes.isString(source) && textForms.hasTwo(target, ctx);
     }
 
     // A conversion that first needs the text as a value of a different type.

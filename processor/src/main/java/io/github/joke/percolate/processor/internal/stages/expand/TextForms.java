@@ -3,10 +3,10 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -25,7 +25,7 @@ public class TextForms {
 
     // The one form for the type, or none. Two forms refuse the goal.
     @VisibleForTesting
-    Optional<TextForm> one(final TypeMirror type, final ResolveCtx ctx) {
+    Optional<TextForm> one(final TypeUse type, final ResolveCtx ctx) {
         final var matching = matching(type, ctx);
         if (matching.size() > SINGLE_FORM) {
             throw refused(matching, type, ctx);
@@ -34,18 +34,18 @@ public class TextForms {
     }
 
     @VisibleForTesting
-    boolean hasTwo(final TypeMirror type, final ResolveCtx ctx) {
+    boolean hasTwo(final TypeUse type, final ResolveCtx ctx) {
         return matching(type, ctx).size() > SINGLE_FORM;
     }
 
     @VisibleForTesting
-    List<TextForm> matching(final TypeMirror type, final ResolveCtx ctx) {
+    List<TextForm> matching(final TypeUse type, final ResolveCtx ctx) {
         return forms.stream().filter(form -> form.matches(type, ctx)).collect(toUnmodifiableList());
     }
 
     // The message is the text of the refusal, so that an exception that no one catches still names the forms.
     @VisibleForTesting
-    TwoTextFormsException refused(final List<TextForm> matching, final TypeMirror type, final ResolveCtx ctx) {
+    TwoTextFormsException refused(final List<TextForm> matching, final TypeUse type, final ResolveCtx ctx) {
         final var names =
                 matching.stream().map(form -> form.getClass().getName()).collect(joining(" and "));
         final var text = "percolate finds more than one form for the text of " + ctx.simpleName(type) + ": " + names;

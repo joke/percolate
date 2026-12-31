@@ -605,7 +605,7 @@ class StructureSpec extends Specification {
 
         then:
         1 * typeShapes.isString(source) >> isText
-        (isText ? 1 : 0) * textForms.hasTwo(target.type, ctx) >> two
+        (isText ? 1 : 0) * textForms.hasTwo(target, ctx) >> two
         0 * _
 
         expect:

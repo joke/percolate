@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.value
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.spi.DirectiveInput
@@ -32,8 +33,8 @@ class ConstantValueSpec extends Specification {
         def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, '42', Nullability.NULLABLE), ctx))
 
         then:
-        1 * ctx.textForm(type) >> Optional.of(form)
-        1 * form.literal('42', type, ctx) >> Optional.of(CodeBlock.of('42L'))
+        1 * ctx.textForm(TypeUse.nullable(type)) >> Optional.of(form)
+        1 * form.literal('42', TypeUse.nullable(type), ctx) >> Optional.of(CodeBlock.of('42L'))
         0 * _
 
         expect:
@@ -50,11 +51,11 @@ class ConstantValueSpec extends Specification {
         def input = DirectiveInput.scalar('constant', 'abc', Subjects.none())
 
         when:
-        def answer = constantValue.answerFor(form, input, 'abc', type, ctx)
+        def answer = constantValue.answerFor(form, input, 'abc', TypeUse.nonNull(type), ctx)
 
         then:
-        1 * form.literal('abc', type, ctx) >> Optional.empty()
-        1 * ctx.simpleName(type) >> 'int'
+        1 * form.literal('abc', TypeUse.nonNull(type), ctx) >> Optional.empty()
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'int'
         0 * _
 
         expect:
@@ -68,8 +69,8 @@ class ConstantValueSpec extends Specification {
         def offers = Steps.of(constantValue.conversions(Goals.withConstant(type, 'abc'), ctx))
 
         then:
-        1 * ctx.textForm(type) >> Optional.empty()
-        1 * ctx.simpleName(type) >> 'Date'
+        1 * ctx.textForm(TypeUse.nonNull(type)) >> Optional.empty()
+        1 * ctx.simpleName(TypeUse.nonNull(type)) >> 'Date'
         0 * _
 
         expect:
