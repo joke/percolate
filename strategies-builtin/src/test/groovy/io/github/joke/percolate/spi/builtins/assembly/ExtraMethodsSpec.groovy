@@ -69,10 +69,11 @@ class ExtraMethodsSpec extends Specification {
     private ResolveCtx context(final List<Member> members) {
         [
                 everyMember: { TypeUse type -> members.stream() },
-                erasure    : { TypeMirror mirror ->
-                    mirror.is(builder.type) || mirror.is(toBuilder.type) ? erased.type : mirror
+                erasure    : { TypeUse type ->
+                    type.type.is(builder.type) || type.type.is(toBuilder.type) ? erased : type
                 },
-                isSameType : { TypeMirror a, TypeMirror b -> a.is(b) },
+                isSameType : { TypeUse a, TypeUse b -> a.type.is(b.type) },
+                kind       : { TypeUse type -> type.type.kind },
         ] as ResolveCtx
     }
 

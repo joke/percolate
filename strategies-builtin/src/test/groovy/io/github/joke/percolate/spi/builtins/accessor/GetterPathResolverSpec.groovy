@@ -65,7 +65,7 @@ class GetterPathResolverSpec extends Specification {
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.method('isFlag', result))
-        1 * ctx.kind(returnType) >> TypeKind.BOOLEAN
+        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.BOOLEAN
         0 * _
 
         expect:
@@ -132,8 +132,8 @@ class GetterPathResolverSpec extends Specification {
         def segment = getterPathResolver.getterSegment(TestMembers.method(name, result), ctx)
 
         then:
-        booleans * ctx.kind(returnType) >> kind
-        others * ctx.qualifiedName(returnType) >> 'int'
+        booleans * ctx.kind { it.type.is(returnType) } >> kind
+        others * ctx.qualifiedName { it.type.is(returnType) } >> 'int'
         0 * _
 
         expect:
@@ -196,8 +196,8 @@ class GetterPathResolverSpec extends Specification {
         def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
 
         then:
-        1 * ctx.kind(returnType) >> TypeKind.DECLARED
-        1 * ctx.qualifiedName(returnType) >> 'java.lang.Boolean'
+        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.DECLARED
+        1 * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.Boolean'
         0 * _
 
         expect:
@@ -209,8 +209,8 @@ class GetterPathResolverSpec extends Specification {
         def found = getterPathResolver.isBooleanReturn(TestMembers.method('isFlag', result), ctx)
 
         then:
-        1 * ctx.kind(returnType) >> TypeKind.DECLARED
-        1 * ctx.qualifiedName(returnType) >> 'java.lang.String'
+        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.DECLARED
+        1 * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.String'
         0 * _
 
         expect:

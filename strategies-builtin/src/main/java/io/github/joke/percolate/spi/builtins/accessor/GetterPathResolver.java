@@ -89,7 +89,7 @@ public final class GetterPathResolver implements Accessor {
 
     @VisibleForTesting
     boolean isBooleanReturn(final Member method, final ResolveCtx ctx) {
-        final var returnType = method.getType().getType();
+        final var returnType = method.getType();
         return ctx.kind(returnType) == BOOLEAN || "java.lang.Boolean".equals(ctx.qualifiedName(returnType));
     }
 

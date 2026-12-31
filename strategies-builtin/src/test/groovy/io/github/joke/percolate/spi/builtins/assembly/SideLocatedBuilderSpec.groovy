@@ -41,8 +41,8 @@ class SideLocatedBuilderSpec extends Specification {
 
         then:
         1 * sideLocatedBuilder.builderName(targetElement) >> 'com.example.MyClassBuilder'
-        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> builderElement
-        1 * sideLocatedBuilder.builderOf(builderElement, target, ctx) >> Optional.of(opened)
+        1 * ctx.typeNamed('com.example.MyClassBuilder') >> Optional.of(opened)
+        1 * sideLocatedBuilder.builderOf(opened, target, ctx) >> Optional.of(opened)
         1 * sideLocatedBuilder.hasNoArgConstructor(opened, ctx) >> constructible
         1 * sideLocatedBuilder._
         0 * _
@@ -60,7 +60,7 @@ class SideLocatedBuilderSpec extends Specification {
 
         then:
         1 * sideLocatedBuilder.builderName(targetElement) >> 'com.example.MyClassBuilder'
-        1 * ctx.typeElementNamed('com.example.MyClassBuilder') >> null
+        1 * ctx.typeNamed('com.example.MyClassBuilder') >> Optional.empty()
         1 * sideLocatedBuilder._
         0 * _
 
@@ -70,11 +70,11 @@ class SideLocatedBuilderSpec extends Specification {
 
     def 'a builder without type parameters is its declared type'() {
         when:
-        def found = sideLocatedBuilder.builderOf(builderElement, target, ctx)
+        def found = sideLocatedBuilder.builderOf(opened, target, ctx)
 
         then:
+        1 * ctx.asTypeElement(opened) >> Optional.of(builderElement)
         1 * builderElement.typeParameters >> []
-        1 * builderElement.asType() >> opened.type
         1 * sideLocatedBuilder._
         0 * _
 
@@ -84,28 +84,30 @@ class SideLocatedBuilderSpec extends Specification {
 
     def 'a generic builder gets the type arguments of the target'() {
         TypeMirror argument = Mock()
-        TypeMirror made = Mock()
+        def made = TypeUse.nonNull(Mock(TypeMirror))
         def use = TypeUse.nonNull(argument)
         def generic = TypeUse.nonNull(target.type, use)
 
         when:
-        def found = sideLocatedBuilder.builderOf(builderElement, generic, ctx)
+        def found = sideLocatedBuilder.builderOf(opened, generic, ctx)
 
         then:
+        1 * ctx.asTypeElement(opened) >> Optional.of(builderElement)
         1 * builderElement.typeParameters >> [Mock(TypeParameterElement)]
-        1 * ctx.declaredType(builderElement, argument) >> made
+        1 * ctx.withArguments(opened, use) >> made
         1 * sideLocatedBuilder._
         0 * _
 
         expect:
-        found == Optional.of(TypeUse.nonNull(made, use))
+        found == Optional.of(made)
     }
 
     def 'a builder with a different number of type parameters than the target has arguments does not match'() {
         when:
-        def found = sideLocatedBuilder.builderOf(builderElement, target, ctx)
+        def found = sideLocatedBuilder.builderOf(opened, target, ctx)
 
         then:
+        1 * ctx.asTypeElement(opened) >> Optional.of(builderElement)
         1 * builderElement.typeParameters >> [Mock(TypeParameterElement)]
         1 * sideLocatedBuilder._
         0 * _

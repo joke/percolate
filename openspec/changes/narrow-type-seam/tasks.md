@@ -35,8 +35,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 7. Assembly and accessors
 
-- [ ] 7.1 Change `Member.getTypeVariables` to `TypeUse` in `MemberReader`, and port `BuilderAssembly` with `withArguments`. Verify with the specs and with the compile test of a generic builder from Lombok.
-- [ ] 7.2 Port the other classes of `assembly` and the package `accessor`, with `typeNamed` in `SideLocatedBuilder`. Verify with their specs, and that `ExtraMethods` asks `kind`.
+- [x] 7.1 Change `Member.getTypeVariables` to `TypeUse` in `MemberReader`, and port `BuilderAssembly` with `withArguments`. Verify with the specs and with the compile test of a generic builder from Lombok.
+- [x] 7.2 Port the other classes of `assembly` and the package `accessor`, with `typeNamed` in `SideLocatedBuilder`. Verify with their specs, and that `ExtraMethods` asks `kind`.
 
 ## 8. Subtypes, enums and method calls
 

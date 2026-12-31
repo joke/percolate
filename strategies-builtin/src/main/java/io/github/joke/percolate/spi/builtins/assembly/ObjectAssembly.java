@@ -92,7 +92,7 @@ class ObjectAssembly {
     @VisibleForTesting
     String constructorLabel(final List<Premise> premises) {
         final var types = premises.stream()
-                .map(premise -> Labels.simple(premise.getType().getType()))
+                .map(premise -> Labels.simple(premise.getType()))
                 .collect(joining(", "));
         return "new " + element.getSimpleName() + "(" + types + ")";
     }

@@ -11,7 +11,6 @@ import javax.lang.model.element.PackageElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
-import javax.lang.model.type.TypeMirror
 
 /** Members as the query gives them, for the specs of the strategies that read them. */
 final class TestMembers {
@@ -23,7 +22,7 @@ final class TestMembers {
     }
 
     /** A static method that declares its own type variables, as a builder factory of a generic class does. */
-    static Member factory(String name, TypeUse type, List<TypeMirror> typeVariables, boolean inherited = false) {
+    static Member factory(String name, TypeUse type, List<TypeUse> typeVariables, boolean inherited = false) {
         new Member(Member.Kind.METHOD, name, type, [], typeVariables, [Modifier.STATIC] as Set, inherited, stub())
     }
 

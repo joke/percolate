@@ -23,7 +23,7 @@ public final class SetterAssembly implements Construction {
     @Override
     public Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
         return ctx
-                .asTypeElement(target.getType())
+                .asTypeElement(target)
                 .filter(element -> element.getKind() == CLASS && hasNoArgConstructor(target, ctx))
                 .map(element -> shape(target, element, ctx))
                 .stream();

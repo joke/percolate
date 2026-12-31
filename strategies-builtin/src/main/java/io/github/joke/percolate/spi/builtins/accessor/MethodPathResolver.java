@@ -54,7 +54,7 @@ public final class MethodPathResolver implements Accessor {
     Optional<String> segment(final Member member, final ResolveCtx ctx) {
         return Optional.of(member)
                 .filter(method -> method.isMethod() && method.getParameters().isEmpty() && !method.isStatic())
-                .filter(method -> ctx.kind(method.getType().getType()) != VOID)
+                .filter(method -> ctx.kind(method.getType()) != VOID)
                 .map(Member::getName)
                 .filter(name ->
                         !OBJECT_METHODS.contains(name) && !GETTER.matcher(name).matches());

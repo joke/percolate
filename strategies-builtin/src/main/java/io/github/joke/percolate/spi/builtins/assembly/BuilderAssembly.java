@@ -20,7 +20,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -59,7 +58,7 @@ public abstract class BuilderAssembly implements Construction {
 
     @Override
     public final Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
-        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
+        return ctx.asTypeElement(target).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 
     @Override
@@ -158,7 +157,7 @@ public abstract class BuilderAssembly implements Construction {
     // Whether the method gives the class of type, compared without type arguments.
     @VisibleForTesting
     protected boolean returns(final Member method, final TypeUse type, final ResolveCtx ctx) {
-        return ctx.isAssignableType(ctx.erasure(method.getType().getType()), ctx.erasure(type.getType()));
+        return ctx.isAssignableType(ctx.erasure(method.getType()), ctx.erasure(type));
     }
 
     @VisibleForTesting
@@ -190,30 +189,26 @@ public abstract class BuilderAssembly implements Construction {
             return Optional.of(declared);
         }
         return variables.size() == target.getArguments().size()
-                ? ctx.asTypeElement(declared.getType())
-                        .map(element -> substituted(element, declared, variables, target, ctx))
+                ? Optional.of(declared)
+                        .filter(ctx::isDeclared)
+                        .map(generic -> substituted(generic, variables, target, ctx))
                 : Optional.empty();
     }
 
     @VisibleForTesting
     protected TypeUse substituted(
-            final TypeElement builder,
-            final TypeUse declared,
-            final List<TypeMirror> variables,
-            final TypeUse target,
-            final ResolveCtx ctx) {
+            final TypeUse declared, final List<TypeUse> variables, final TypeUse target, final ResolveCtx ctx) {
         final var arguments = declared.getArguments().stream()
                 .map(argument -> argumentOf(argument, variables, target, ctx))
-                .collect(toUnmodifiableList());
-        final var mirrors = arguments.stream().map(TypeUse::getType).toArray(TypeMirror[]::new);
-        return new TypeUse(ctx.declaredType(builder, mirrors), NON_NULL, arguments);
+                .toArray(TypeUse[]::new);
+        return ctx.withArguments(declared, arguments).withNullness(NON_NULL);
     }
 
     @VisibleForTesting
     protected TypeUse argumentOf(
-            final TypeUse argument, final List<TypeMirror> variables, final TypeUse target, final ResolveCtx ctx) {
+            final TypeUse argument, final List<TypeUse> variables, final TypeUse target, final ResolveCtx ctx) {
         return range(0, variables.size())
-                .filter(index -> ctx.isSameType(variables.get(index), argument.getType()))
+                .filter(index -> ctx.isSameType(variables.get(index), argument))
                 .mapToObj(target::argument)
                 .findFirst()
                 .orElse(argument);
@@ -246,7 +241,7 @@ public abstract class BuilderAssembly implements Construction {
     @VisibleForTesting
     protected String label(final TypeElement targetElement, final TypeUse builder, final List<Premise> premises) {
         final var params = premises.stream()
-                .map(premise -> Labels.simple(premise.getType().getType()))
+                .map(premise -> Labels.simple(premise.getType()))
                 .collect(joining(", "));
         return labelHead(targetElement, builder) + "(" + params + ").build()";
     }

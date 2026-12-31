@@ -29,7 +29,7 @@ class SetterAssemblySpec extends Specification {
         def shapes = subject.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         1 * element.kind >> ElementKind.CLASS
         1 * subject.hasNoArgConstructor(target, ctx) >> true
         1 * subject.shape(target, element, ctx) >> shape
@@ -45,7 +45,7 @@ class SetterAssemblySpec extends Specification {
         def shapes = subject.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         1 * element.kind >> kind
         asked * subject.hasNoArgConstructor(target, ctx) >> constructor
         1 * subject._
