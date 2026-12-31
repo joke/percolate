@@ -157,7 +157,7 @@ class TargetCheckSpec extends Specification {
         1 * reads.isSequence(target, ctx) >> false
         1 * creation.wildcard(target) >> Optional.empty()
         1 * shapes.of(target, ctx) >> Optional.of(form(shape))
-        1 * ctx.simpleName(target.type) >> 'T'
+        1 * ctx.simpleName(target) >> 'T'
         1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> Optional.of(type('String'))
         1 * supplies.open(['name', 'age'] as Set, shape.properties) >> []
         1 * supplies.report({ it.errors.is(errors) }, new TargetCheck.Built(type('T'), 'T', shape.properties), [], ['name', 'age'] as Set, nothing(), false) >> ([] as Set)

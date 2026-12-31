@@ -10,11 +10,9 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.type.TypeKind
 import java.util.stream.Stream
 
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -56,7 +54,7 @@ class SourceReadsSpec extends Specification {
         then:
         1 * ctx.containerOf(type('A')) >> Optional.empty()
         1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
-        1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
+        1 * ctx.isPrimitive(read.result) >> false
         0 * _
 
         expect:
@@ -74,7 +72,7 @@ class SourceReadsSpec extends Specification {
         1 * ctx.containerOf(parent) >> Optional.of(new ContainerView(presence, parent))
         1 * presence.valueOrNull() >> Optional.of(unwrapping)
         1 * accessor.accessors(type('A'), 'name', ctx) >> Stream.of(read)
-        1 * ctx.kind(read.result.type) >> TypeKind.DECLARED
+        1 * ctx.isPrimitive(read.result) >> false
         0 * _
 
         expect:
@@ -83,19 +81,19 @@ class SourceReadsSpec extends Specification {
 
     def 'a primitive read after a value that can be absent has its wrapper type'() {
         def primitive = new Read('count()', 3, codegen, type('int'))
-        def boxed = type('Integer').type
+        def boxed = type('Integer')
 
         when:
         def found = reads.absentable(primitive, ctx)
 
         then:
-        1 * ctx.kind(primitive.result.type) >> TypeKind.INT
-        1 * ctx.boxed(primitive.result.type) >> boxed
+        1 * ctx.isPrimitive(primitive.result) >> true
+        1 * ctx.boxed(primitive.result) >> boxed
         0 * _
 
         expect:
         verifyAll(found) {
-            result == TypeUse.nullable(boxed)
+            result == boxed.withNullness(Nullability.NULLABLE)
             label == 'count()'
             weight == 3
         }

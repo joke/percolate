@@ -56,8 +56,7 @@ class ChainCase {
         final var excluded = offers.of(usable, CONVERT);
         return routes.exist(goal, excluded, rule -> isRouteStep(rule, source, target))
                 ? calls.stream()
-                        .map(offer ->
-                                offer.withExcluding(fit.isForPair(offer.getRule(), source.getType(), target.getType())))
+                        .map(offer -> offer.withExcluding(fit.isForPair(offer.getRule(), source, target)))
                         .collect(toUnmodifiableList())
                 : calls;
     }
@@ -73,9 +72,7 @@ class ChainCase {
     // is no step to what it excluded.
     @VisibleForTesting
     boolean isOtherCall(final Rule rule, final TypeUse source, final TypeUse target) {
-        return rule.getKind() == CALL
-                && !fit.isGenerated(rule)
-                && !fit.isForPair(rule, source.getType(), target.getType());
+        return rule.getKind() == CALL && !fit.isGenerated(rule) && !fit.isForPair(rule, source, target);
     }
 
     // Whether the source is a text that percolate cannot read as the target, because two forms are for it.
@@ -98,7 +95,7 @@ class ChainCase {
     boolean hasMethodForPair(final TypeUse source, final TypeUse target, final List<Structure.Offer> all) {
         return offers.of(all, CALL).stream()
                 .map(Structure.Offer::getRule)
-                .anyMatch(rule -> !fit.isGenerated(rule) && fit.isForPair(rule, source.getType(), target.getType()));
+                .anyMatch(rule -> !fit.isGenerated(rule) && fit.isForPair(rule, source, target));
     }
 
     @VisibleForTesting

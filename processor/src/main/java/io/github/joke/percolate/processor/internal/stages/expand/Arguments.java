@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -62,9 +61,8 @@ class Arguments {
 
     // The types of the parameters that get their value by name, by these names.
     @VisibleForTesting
-    Map<String, TypeMirror> signature(final Structure.Offer offer) {
-        return named(offer)
-                .collect(toMap(Premise::getName, premise -> premise.getType().getType()));
+    Map<String, TypeUse> signature(final Structure.Offer offer) {
+        return named(offer).collect(toMap(Premise::getName, Premise::getType));
     }
 
     @VisibleForTesting

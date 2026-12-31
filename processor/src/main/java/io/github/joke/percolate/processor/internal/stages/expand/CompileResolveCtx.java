@@ -176,7 +176,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     // type is reported, so that a later round asks again.
     @VisibleForTesting
     Optional<TypeElement> classOf(final TypeUse type) {
-        final var element = asTypeElement(type.getType());
+        final var element = asTypeElement(type);
         element.filter(found -> !completeTypes.hasAllSupertypes(found) && reported.add(found))
                 .ifPresent(incomplete);
         return element;
@@ -303,15 +303,15 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     // The compiler calls an int a subtype of a long. Here a primitive type fits only itself: a strategy converts it.
     @VisibleForTesting
     boolean isSubtype(final TypeMirror value, final TypeMirror demanded) {
-        if (isPrimitive(value) || isPrimitive(demanded)) {
-            return isSameType(value, demanded);
+        if (value.getKind().isPrimitive() || demanded.getKind().isPrimitive()) {
+            return elemTypes.isSameType(value, demanded);
         }
         return elemTypes.isSubtype(value, demanded);
     }
 
     @Override
     public boolean isAssignable(final TypeUse value, final TypeUse demanded) {
-        return isAssignableType(value.getType(), demanded.getType()) && nullnessRelation.fits(value, demanded);
+        return isAssignableType(value, demanded) && nullnessRelation.fits(value, demanded);
     }
 
     @Override

@@ -73,7 +73,7 @@ class CallRules {
     @VisibleForTesting
     boolean readsSource(final GoalKey goal, final TypeUse type) {
         return goal.source()
-                .filter(source -> ctx.isAssignableType(source.getType(), type.getType()))
+                .filter(source -> ctx.isAssignableType(source, type))
                 .isPresent();
     }
 

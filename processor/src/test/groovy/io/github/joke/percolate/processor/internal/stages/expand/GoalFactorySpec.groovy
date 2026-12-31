@@ -227,8 +227,8 @@ class GoalFactorySpec extends Specification {
         def step = factory.step(key(source: type(source)), ruleOf(Rule.Kind.CALL), type('String'))
 
         then:
-        1 * ctx.isType({ it.toString() == 'String' }, 'java.lang.String') >> true
-        1 * ctx.isType({ it.toString() == source }, 'java.lang.String') >> isString
+        1 * ctx.isType({ it.type.toString() == 'String' }, 'java.lang.String') >> true
+        1 * ctx.isType({ it.type.toString() == source }, 'java.lang.String') >> isString
         0 * _
 
         expect:

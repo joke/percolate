@@ -4,12 +4,10 @@ import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // What the structure rule asks about a type: its containers, its supertypes, and if it can be absent.
 @RequiredArgsConstructor
@@ -43,29 +41,27 @@ class TypeShapes {
     // element by element.
     @VisibleForTesting
     boolean isSupertype(final TypeUse source, final TypeUse target) {
-        final var from = source.getType();
-        final var to = target.getType();
-        if (isOtherArray(from, to)) {
+        if (isOtherArray(source, target)) {
             return false;
         }
-        return isBoxed(from, to) ? isWrapperSupertype(from, target) : ctx.fits(source, target);
+        return isBoxed(source, target) ? isWrapperSupertype(source, target) : ctx.fits(source, target);
     }
 
     @VisibleForTesting
-    boolean isOtherArray(final TypeMirror from, final TypeMirror to) {
+    boolean isOtherArray(final TypeUse from, final TypeUse to) {
         return ctx.isArray(from) && ctx.isArray(to) && !ctx.isSameType(from, to);
     }
 
     @VisibleForTesting
-    boolean isBoxed(final TypeMirror from, final TypeMirror to) {
+    boolean isBoxed(final TypeUse from, final TypeUse to) {
         return ctx.isPrimitive(from) && !ctx.isPrimitive(to);
     }
 
     // The wrapper type itself is a conversion, and only its supertypes are a case of their own.
     @VisibleForTesting
-    boolean isWrapperSupertype(final TypeMirror primitive, final TypeUse target) {
+    boolean isWrapperSupertype(final TypeUse primitive, final TypeUse target) {
         final var boxed = ctx.boxed(primitive);
-        return !ctx.isSameType(boxed, target.getType()) && ctx.fits(nonNull(boxed), target);
+        return !ctx.isSameType(boxed, target) && ctx.fits(boxed, target);
     }
 
     // A source can be a subtype of a sequence. A target is the container itself.
@@ -88,7 +84,7 @@ class TypeShapes {
 
     @VisibleForTesting
     boolean isString(final TypeUse type) {
-        return ctx.isType(type.getType(), "java.lang.String");
+        return ctx.isType(type, "java.lang.String");
     }
 
     // Whether a null content gives an absent target: the target itself is nullable, or it is a presence type that takes

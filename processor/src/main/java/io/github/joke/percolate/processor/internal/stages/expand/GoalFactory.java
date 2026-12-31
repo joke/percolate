@@ -278,7 +278,7 @@ class GoalFactory {
 
     @VisibleForTesting
     boolean isString(final TypeUse type) {
-        return ctx.isType(type.getType(), "java.lang.String");
+        return ctx.isType(type, "java.lang.String");
     }
 
     @VisibleForTesting

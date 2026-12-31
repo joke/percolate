@@ -50,7 +50,7 @@ public class CreationCheck {
     // Why no form of construction applies to the type.
     @VisibleForTesting
     String noForm(final TypeUse type, final ResolveCtx ctx) {
-        return ctx.asTypeElement(type.getType())
+        return ctx.asTypeElement(type)
                 .flatMap(this::uncreatable)
                 .or(() -> hidden.reason(ctx, shown -> shapes.of(type, shown)
                         .filter(form -> form.getShape().getRefusal().isEmpty())

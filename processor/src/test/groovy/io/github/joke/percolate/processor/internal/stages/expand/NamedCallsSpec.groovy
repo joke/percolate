@@ -238,7 +238,7 @@ class NamedCallsSpec extends Specification {
         then:
         1 * strategy.rules({ it.using() == Optional.of('conv') }, ctx) >> Stream.of(offered)
         1 * ctx.containerOf(type('S')) >> Optional.empty()
-        _ * ctx.isSameType({ it.toString() == 'S' }) { it.toString() == 'S' } >> true
+        _ * ctx.isSameType({ it.type.toString() == 'S' }) { it.type.toString() == 'S' } >> true
         0 * _
 
         expect:
@@ -258,7 +258,7 @@ class NamedCallsSpec extends Specification {
         1 * strategy.rules({ it.hasNamedArguments() }, ctx) >> Stream.of(offered)
         _ * names.unknown(offered.call.get().method.method) >> Optional.empty()
         _ * ctx.fits(type('A'), type('A')) >> true
-        _ * ctx.isSameType({ it.toString() == 'A' }) { it.toString() == 'A' } >> true
+        _ * ctx.isSameType({ it.type.toString() == 'A' }) { it.type.toString() == 'A' } >> true
         0 * _
 
         expect:

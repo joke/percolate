@@ -21,7 +21,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 import static io.github.joke.percolate.processor.Diagnostic.error;
 import static io.github.joke.percolate.spi.Premise.Kind.EACH;
 import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
-import static java.util.Objects.requireNonNull;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 
@@ -102,12 +102,13 @@ public final class ValidateCheckedExceptionsStage implements Stage {
     boolean isUnchecked(final TypeMirror thrown, final ResolveCtx ctx) {
         return Stream.of("java.lang.RuntimeException", "java.lang.Error")
                 .anyMatch(name -> ctx.isAssignableType(
-                        thrown, requireNonNull(ctx.typeElementNamed(name)).asType()));
+                        nonNull(thrown), ctx.typeNamed(name).orElseThrow()));
     }
 
     @VisibleForTesting
     boolean isDeclared(final TypeMirror thrown, final ResolvedMethod caller, final ResolveCtx ctx) {
-        return caller.getThrownTypes().stream().anyMatch(declared -> ctx.isAssignableType(thrown, declared));
+        return caller.getThrownTypes().stream()
+                .anyMatch(declared -> ctx.isAssignableType(nonNull(thrown), nonNull(declared)));
     }
 
     @VisibleForTesting

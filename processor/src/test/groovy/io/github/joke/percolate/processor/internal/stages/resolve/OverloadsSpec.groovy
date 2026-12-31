@@ -44,8 +44,8 @@ class OverloadsSpec extends Specification {
         _ * ctx.isSameType(sourceUse, secondUse) >> declared
         _ * ctx.isSameType(valueUse, firstUse) >> peeled
         _ * ctx.isSameType(valueUse, secondUse) >> false
-        _ * specificity.isSubtype(value, first) >> false
-        _ * specificity.isSubtype(value, second) >> subtype
+        _ * specificity.isSubtype(valueUse, firstUse) >> false
+        _ * specificity.isSubtype(valueUse, secondUse) >> subtype
         _ * ctx.isAssignableType(valueUse, firstUse) >> assignable
         _ * ctx.isAssignableType(valueUse, secondUse) >> false
         _ * specificity.mostSpecific({ it.size() <= 1 }, { it != null }, ctx) >> { args -> args[0] }
@@ -73,7 +73,7 @@ class OverloadsSpec extends Specification {
 
         then:
         1 * ctx.isSameType(sourceUse, firstUse) >> true
-        1 * specificity.mostSpecific(candidates, { it.apply(candidates[0]) == ['': first] }, ctx) >> candidates
+        1 * specificity.mostSpecific(candidates, { it.apply(candidates[0]) == ['': firstUse] }, ctx) >> candidates
         0 * _
 
         expect:

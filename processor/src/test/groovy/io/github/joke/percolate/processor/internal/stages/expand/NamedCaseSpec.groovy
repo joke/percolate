@@ -16,7 +16,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.type.TypeMirror
 import java.util.function.Consumer
 
 import static io.github.joke.percolate.processor.test.FakeElements.method
@@ -285,13 +284,13 @@ class NamedCaseSpec extends Specification {
         def signature = named.signature(one)
 
         then:
-        1 * arguments.signature(one) >> (byName ? [p: parameter.type] : [:])
+        1 * arguments.signature(one) >> (byName ? [p: parameter] : [:])
         asked * named.parameter(one) >> parameter
         1 * named._
         0 * _
 
         expect:
-        signature == [(key): parameter.type]
+        signature == [(key): parameter]
 
         where:
         byName | asked | key
@@ -410,7 +409,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * shapes.canBeAbsent(parameter) >> absent
-        askedTaken * ctx.isAssignableType(source.type, parameter.type) >> taken
+        askedTaken * ctx.isAssignableType(source, parameter) >> taken
         askedReadable * shapes.isReadable(source) >> readable
         1 * named._
         0 * _
@@ -435,7 +434,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * ctx.fits(source, parameter) >> fits
-        asked * named.isWidened(source.type, parameter.type) >> widened
+        asked * named.isWidened(source, parameter) >> widened
         1 * named._
         0 * _
 
@@ -450,8 +449,8 @@ class NamedCaseSpec extends Specification {
     }
 
     def 'only a primitive value is widened to a primitive one: #first, #second, #subtype'() {
-        TypeMirror value = Mock()
-        TypeMirror parameter = Mock()
+        def value = type('V')
+        def parameter = type('P')
 
         when:
         def widened = named.isWidened(value, parameter)

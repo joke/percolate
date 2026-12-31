@@ -69,13 +69,13 @@ class HelperCallsSpec extends Specification {
         then:
         1 * subject.outside(value) >> [parameter, source]
         1 * method.rendered(value, value.step.get()) >> CodeBlock.of('code')
-        2 * method.typeOf(value) >> T.type
-        1 * method.typeOf(source) >> source.type.type
-        1 * method.typeOf(parameter) >> parameter.type.type
+        2 * method.typeOf(value) >> T
+        1 * method.typeOf(source) >> source.type
+        1 * method.typeOf(parameter) >> parameter.type
         1 * typeNames.render(T.type) >> ClassName.get('p', 'T')
         1 * typeNames.render(source.type.type) >> ClassName.get('p', 'S')
         1 * typeNames.render(parameter.type.type) >> ClassName.get('p', 'Sub')
-        1 * ctx.simpleName(T.type) >> 'T'
+        1 * ctx.simpleName(T) >> 'T'
         1 * members.instanceHelper(
                 'toT',
                 ClassName.get('p', 'T'),
@@ -100,21 +100,21 @@ class HelperCallsSpec extends Specification {
         def call = CodeBlock.of('$L\n', names.helperCall(value, value.step.get())).toString()
 
         then:
-        2 * method.declaredType(value.step.get(), 0) >> A.type
+        2 * method.declaredType(value.step.get(), 0) >> A
         1 * typeNames.render(A.type) >> ClassName.get('p', 'A')
         1 * method.helper(value, ['source']) >> helper
         1 * helper.code(value, value.step.get()) { it.apply(0).toString() == 'source' } >> { List arguments ->
             new StepCode(helper, new Locals(value, []), arguments[0], arguments[1], arguments[2])
         }
-        2 * method.typeOf(value) >> T.type
-        1 * ctx.simpleName(T.type) >> 'T'
+        2 * method.typeOf(value) >> T
+        1 * ctx.simpleName(T) >> 'T'
         1 * typeNames.render(T.type) >> ClassName.get('p', 'T')
         1 * members.bodyHelper(
                 'toT',
                 ClassName.get('p', 'T'),
                 [new MemberRequest.Parameter(ClassName.get('p', 'A'), 'source')],
                 CodeBlock.of('return $L;\n', CodeBlock.of('$N', 'source'))) >> 'toT'
-        1 * method.typed(operand, A.type) >> CodeBlock.of('text')
+        1 * method.typed(operand, A) >> CodeBlock.of('text')
         0 * _
 
         expect:

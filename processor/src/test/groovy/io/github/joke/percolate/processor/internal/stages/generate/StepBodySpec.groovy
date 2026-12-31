@@ -49,7 +49,7 @@ class StepBodySpec extends Specification {
         def identity = body.identity
 
         then:
-        1 * method.isSameType(premise.variable.get().type, premise.type.type) >> same
+        1 * method.isSameType(premise.variable.get(), premise.type) >> same
         (same ? 1 : 0) * method.lambdaBody(mapped, step, result) >> content
         0 * _
 

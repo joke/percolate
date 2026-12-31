@@ -52,7 +52,7 @@ public class Shapes {
                 first.getStrategy(),
                 refused(
                         order,
-                        "the extensions " + join(" and ", names) + " both say how " + ctx.simpleName(target.getType())
+                        "the extensions " + join(" and ", names) + " both say how " + ctx.simpleName(target)
                                 + " is built"));
     }
 

@@ -33,7 +33,7 @@ class HelperCalls {
         final var names = new NameAllocator();
         final var parameters = range(0, step.getOperands().size())
                 .mapToObj(index -> new MemberRequest.Parameter(
-                        typeNames.render(method.declaredType(step, index)), names.newName("source")))
+                        typeNames.render(method.declaredType(step, index).getType()), names.newName("source")))
                 .collect(toUnmodifiableList());
         final var used =
                 parameters.stream().map(MemberRequest.Parameter::getName).collect(toUnmodifiableList());
@@ -41,7 +41,10 @@ class HelperCalls {
                 .getCodegen()
                 .render(method.helper(value, used).code(value, step, index -> CodeBlock.of("$N", used.get(index))));
         final var name = members.bodyHelper(
-                "to" + ctx.simpleName(method.typeOf(value)), typeNames.render(method.typeOf(value)), parameters, body);
+                "to" + ctx.simpleName(method.typeOf(value)),
+                typeNames.render(method.typeOf(value).getType()),
+                parameters,
+                body);
         final var arguments = range(0, step.getOperands().size())
                 .mapToObj(index -> method.typed(step.getOperands().get(index), method.declaredType(step, index)))
                 .collect(toUnmodifiableList());
@@ -56,12 +59,12 @@ class HelperCalls {
         concat(step.getOperands().stream(), outside(value).stream())
                 .forEach(free -> read.putIfAbsent(locals.reference(free).toString(), free));
         final var parameters = read.entrySet().stream()
-                .map(entry ->
-                        new MemberRequest.Parameter(typeNames.render(method.typeOf(entry.getValue())), entry.getKey()))
+                .map(entry -> new MemberRequest.Parameter(
+                        typeNames.render(method.typeOf(entry.getValue()).getType()), entry.getKey()))
                 .collect(toUnmodifiableList());
         final var name = members.instanceHelper(
                 "to" + ctx.simpleName(method.typeOf(value)),
-                typeNames.render(method.typeOf(value)),
+                typeNames.render(method.typeOf(value).getType()),
                 parameters,
                 method.rendered(value, step));
         final var arguments = read.values().stream().map(locals::reference).collect(toUnmodifiableList());

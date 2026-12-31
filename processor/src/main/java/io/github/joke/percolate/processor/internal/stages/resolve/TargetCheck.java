@@ -113,8 +113,7 @@ public class TargetCheck {
         return properties(
                 scope,
                 binding,
-                new Built(
-                        type, ctx.simpleName(type.getType()), form.orElseThrow().getProperties()),
+                new Built(type, ctx.simpleName(type), form.orElseThrow().getProperties()),
                 path);
     }
 

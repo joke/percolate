@@ -50,7 +50,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 10. The engine
 
-- [ ] 10.1 Port the packages `expand`, `resolve`, `generate` and `validate` of `processor`, and the parameters of `Specificity`. Verify with their specs, that no error text of the compile tests changes, and that no class asks a question with a `TypeMirror`.
+- [x] 10.1 Port the packages `expand`, `resolve`, `generate` and `validate` of `processor`, and the parameters of `Specificity`. Verify with their specs, that no error text of the compile tests changes, and that no class asks a question with a `TypeMirror`.
 
 ## 11. Removal and documentation
 

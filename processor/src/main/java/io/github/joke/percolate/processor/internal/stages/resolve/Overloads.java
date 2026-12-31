@@ -35,12 +35,9 @@ public class Overloads {
         return Stream.<Supplier<List<TypeUse>>>of(
                         () -> matching(candidates, sources, ctx::isSameType),
                         () -> matching(candidates, values, ctx::isSameType),
-                        () -> matching(
-                                candidates,
-                                values,
-                                (source, candidate) -> specificity.isSubtype(source.getType(), candidate.getType())),
+                        () -> matching(candidates, values, specificity::isSubtype),
                         () -> matching(candidates, values, ctx::isAssignableType))
-                .map(tier -> specificity.mostSpecific(tier.get(), type -> Map.of("", type.getType()), ctx))
+                .map(tier -> specificity.mostSpecific(tier.get(), type -> Map.of("", type), ctx))
                 .filter(found -> !found.isEmpty())
                 .findFirst()
                 .orElseGet(() -> matching(

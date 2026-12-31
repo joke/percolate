@@ -143,11 +143,11 @@ class StructureSpec extends Specification {
         _ * ctx.isAssignable({ it instanceof TypeUse }) { it instanceof TypeUse } >> { TypeUse a, TypeUse b ->
             accepts(a, b)
         }
-        _ * ctx.isArray { it instanceof TypeMirror } >> false
-        _ * ctx.isPrimitive { it instanceof TypeMirror } >> false
-        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
-        _ * ctx.isSameType({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> { TypeMirror a, TypeMirror b ->
-            a.toString() == b.toString()
+        _ * ctx.isArray { it instanceof TypeUse } >> false
+        _ * ctx.isPrimitive { it instanceof TypeUse } >> false
+        _ * ctx.isType({ it instanceof TypeUse }, 'java.lang.String') >> false
+        _ * ctx.isSameType({ it instanceof TypeUse }) { it instanceof TypeUse } >> { TypeUse a, TypeUse b ->
+            a.type.toString() == b.type.toString()
         }
         _ * types.isSubtype({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> {
             TypeMirror a, TypeMirror b -> a.toString() == b.toString() || b.toString() in SUPERTYPES[a.toString()]
@@ -272,8 +272,8 @@ class StructureSpec extends Specification {
         _ * ctx.containerOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
         _ * ctx.viewOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
         _ * ctx.fits({ it instanceof TypeUse }) { it instanceof TypeUse } >> false
-        _ * ctx.isArray { it instanceof TypeMirror } >> false
-        _ * ctx.isPrimitive { it instanceof TypeMirror } >> false
+        _ * ctx.isArray { it instanceof TypeUse } >> false
+        _ * ctx.isPrimitive { it instanceof TypeUse } >> false
         _ * callRules.refusalOf(goal) { it instanceof Rule } >> Optional.empty()
         _ * callRules.isGenerated(null) >> false
         messages * refusals.accept { it.reason.apply(null).get().startsWith("no conversion from ${source.text()}") }
@@ -322,7 +322,7 @@ class StructureSpec extends Specification {
         _ * callRules.isGenerated(null) >> false
         1 * resultCheck.refusalOf(goal, offers[1].rule) >> Optional.of(unfit)
         1 * refusals.accept { it.fallback }
-        _ * ctx.isArray { it instanceof TypeMirror } >> false
+        _ * ctx.isArray { it instanceof TypeUse } >> false
         0 * _
 
         expect:
@@ -408,7 +408,7 @@ class StructureSpec extends Specification {
 
         then:
         2 * callRules.isGenerated(candidate) >> true
-        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
+        _ * ctx.isType({ it instanceof TypeUse }, 'java.lang.String') >> false
         0 * _
 
         expect:
@@ -427,10 +427,10 @@ class StructureSpec extends Specification {
 
         then:
         _ * methods.isGenerated { it instanceof Rule } >> false
-        (forPair ? asked : 1) * methods.isForPair(call.rule, { it.toString() == 'A' }) { it.toString() == 'C' } >> forPair
+        (forPair ? asked : 1) * methods.isForPair(call.rule, { it.type.toString() == 'A' }) { it.type.toString() == 'C' } >> forPair
         (forPair ? 1 : 0) * routes.exist(goal, [conversion]) { it instanceof Predicate } >> route
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
-        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> false
+        _ * ctx.isType({ it instanceof TypeUse }, 'java.lang.String') >> false
         0 * _
 
         expect:
@@ -509,7 +509,7 @@ class StructureSpec extends Specification {
 
         then:
         (kind == Rule.Kind.CALL ? 1 : 0) * methods.isGenerated(rule) >> generated
-        (kind == Rule.Kind.CALL && !generated ? 1 : 0) * methods.isForPair(rule, source.type, target.type) >> forPair
+        (kind == Rule.Kind.CALL && !generated ? 1 : 0) * methods.isForPair(rule, source, target) >> forPair
         0 * _
 
         expect:
@@ -537,7 +537,7 @@ class StructureSpec extends Specification {
 
         then:
         (kind == Rule.Kind.CALL ? 1 : 0) * methods.isGenerated(rule) >> generated
-        asked * methods.isForPair(rule, source.type, target.type) >> true
+        asked * methods.isForPair(rule, source, target) >> true
         0 * _
 
         expect:
@@ -552,17 +552,17 @@ class StructureSpec extends Specification {
 
     def 'a method for the pair takes the source and returns the target or its box: #takes, #back, #forth'() {
         def rule = exact(type('P'), type('R')).rule
-        def source = FakeType.declared('A')
-        def target = FakeType.declared('C')
+        def source = type('A')
+        def target = type('C')
 
         when:
         def forPair = fit.isForPair(rule, source, target)
 
         then:
         1 * callRules.argument(rule) >> Optional.of(type('P'))
-        1 * ctx.isAssignableType(source) { it.toString() == 'P' } >> takes
-        (takes ? 1 : 0) * ctx.isAssignableType({ it.toString() == 'R' }, target) >> back
-        (takes && back ? 1 : 0) * ctx.isAssignableType(target) { it.toString() == 'R' } >> forth
+        1 * ctx.isAssignableType(source) { it.type.toString() == 'P' } >> takes
+        (takes ? 1 : 0) * ctx.isAssignableType({ it.type.toString() == 'R' }, target) >> back
+        (takes && back ? 1 : 0) * ctx.isAssignableType(target) { it.type.toString() == 'R' } >> forth
         0 * _
 
         expect:
@@ -578,7 +578,7 @@ class StructureSpec extends Specification {
 
     def 'a call without a result of its own gives the target, and one without an argument takes no source'() {
         def rule = offer(Rule.Kind.CALL).rule
-        def source = FakeType.declared('A')
+        def source = type('A')
 
         when:
         def given = fit.isForPair(rule, source, source)
@@ -586,7 +586,7 @@ class StructureSpec extends Specification {
 
         then:
         2 * callRules.argument(rule) >>> [Optional.of(type('P')), Optional.empty()]
-        1 * ctx.isAssignableType(source) { it.toString() == 'P' } >> true
+        1 * ctx.isAssignableType(source) { it.type.toString() == 'P' } >> true
         0 * _
 
         expect:
@@ -670,8 +670,8 @@ class StructureSpec extends Specification {
 
         then:
         _ * ctx.containerOf { it instanceof TypeUse } >> { TypeUse use -> view(use) }
-        _ * ctx.isType({ it instanceof TypeMirror }, 'java.lang.String') >> { TypeMirror mirror, String name ->
-            mirror.toString() == 'String'
+        _ * ctx.isType({ it instanceof TypeUse }, 'java.lang.String') >> { TypeUse use, String name ->
+            use.type.toString() == 'String'
         }
         0 * _
 
@@ -744,18 +744,18 @@ class StructureSpec extends Specification {
     def 'a primitive value also feeds each supertype of its wrapper type: #target'() {
         TypeMirror primitive = FakeType.marker(TypeKind.INT)
         def source = TypeUse.nonNull(primitive)
-        def boxed = FakeType.declared('Integer')
+        def boxed = type('Integer')
 
         when:
         def result = shapes.isSupertype(source, type(target))
 
         then:
-        1 * ctx.isArray(primitive) >> false
-        1 * ctx.isPrimitive(primitive) >> true
-        1 * ctx.isPrimitive { it.toString() == target } >> false
-        1 * ctx.boxed(primitive) >> boxed
-        1 * ctx.isSameType(boxed) { it.toString() == target } >> same
-        asked * ctx.fits(TypeUse.nonNull(boxed), type(target)) >> fits
+        1 * ctx.isArray(source) >> false
+        1 * ctx.isPrimitive(source) >> true
+        1 * ctx.isPrimitive { it.type.toString() == target } >> false
+        1 * ctx.boxed(source) >> boxed
+        1 * ctx.isSameType(boxed) { it.type.toString() == target } >> same
+        asked * ctx.fits(boxed, type(target)) >> fits
         0 * _
 
         expect:
@@ -778,9 +778,9 @@ class StructureSpec extends Specification {
         def result = shapes.isSupertype(source, target)
 
         then:
-        1 * ctx.isArray(from) >> false
-        1 * ctx.isPrimitive(from) >> true
-        1 * ctx.isPrimitive(to) >> true
+        1 * ctx.isArray(source) >> false
+        1 * ctx.isPrimitive(source) >> true
+        1 * ctx.isPrimitive(target) >> true
         1 * ctx.fits(source, target) >> false
         0 * _
 
@@ -796,9 +796,9 @@ class StructureSpec extends Specification {
         def result = shapes.isSupertype(source, target)
 
         then:
-        1 * ctx.isArray(source.type) >> true
-        1 * ctx.isArray(target.type) >> true
-        1 * ctx.isSameType(source.type, target.type) >> false
+        1 * ctx.isArray(source) >> true
+        1 * ctx.isArray(target) >> true
+        1 * ctx.isSameType(source, target) >> false
         0 * _
 
         expect:
@@ -817,8 +817,8 @@ class StructureSpec extends Specification {
         _ * callRules.isGenerated(null) >> false
         _ * callRules.argument { it instanceof Rule } >> { Rule rule -> Optional.of(rule.premises[0].type) }
         _ * ctx.isAssignable({ it instanceof TypeUse }) { it instanceof TypeUse } >> true
-        _ * ctx.isSameType({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> { TypeMirror a, TypeMirror b ->
-            a.toString() == b.toString()
+        _ * ctx.isSameType({ it instanceof TypeUse }) { it instanceof TypeUse } >> { TypeUse a, TypeUse b ->
+            a.type.toString() == b.type.toString()
         }
         _ * types.isSubtype({ it instanceof TypeMirror }) { it instanceof TypeMirror } >> {
             TypeMirror a, TypeMirror b -> a.toString() == b.toString() || b.toString() in SUPERTYPES[a.toString()]

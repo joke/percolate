@@ -120,7 +120,7 @@ class CallRulesSpec extends Specification {
         def text = refusal.reason.apply(null)
 
         then:
-        1 * ctx.isAssignableType(source.type, source.type) >> reads
+        1 * ctx.isAssignableType(source, source) >> reads
         0 * _
 
         expect:
@@ -233,7 +233,7 @@ class CallRulesSpec extends Specification {
         def text = rules.endless(goal, candidate, source, caller).reason.apply(null)
 
         then:
-        1 * ctx.isAssignableType(source.type, source.type) >> true
+        1 * ctx.isAssignableType(source, source) >> true
         0 * _
 
         expect:

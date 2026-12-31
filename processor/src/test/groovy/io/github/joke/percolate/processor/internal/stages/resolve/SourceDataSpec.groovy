@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
 
+import javax.lang.model.type.TypeKind
 import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier
 import java.util.stream.Stream
@@ -160,11 +161,12 @@ class SourceDataSpec extends Specification {
         def name = data.isOtherValue(other, parent, ctx)
 
         then:
-        2 * ctx.erasure { it.toString() == 'P' } >> parent.type
-        1 * ctx.erasure(parent.type) >> parent.type
-        1 * ctx.isSameType(parent.type, parent.type) >> true
-        1 * ctx.erasure(other.type.type) >> other.type.type
-        1 * ctx.isSameType(other.type.type, parent.type) >> false
+        2 * ctx.kind { it.type.toString() in ['P', 'String'] } >> TypeKind.DECLARED
+        2 * ctx.erasure { it.type.toString() == 'P' } >> parent
+        1 * ctx.erasure(parent) >> parent
+        1 * ctx.isSameType(parent, parent) >> true
+        1 * ctx.erasure(other.type) >> other.type
+        1 * ctx.isSameType(other.type, parent) >> false
         0 * _
 
         expect:

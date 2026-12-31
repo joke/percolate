@@ -3,13 +3,14 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
 import static io.github.joke.percolate.spi.Rule.Kind.COPY;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 
 // Which type the compiler gives to a generated expression, and whether it is the declared one. What an expression is
 // comes from the form of its code.
@@ -20,19 +21,19 @@ class ExpressionTypes {
 
     // The type that the compiler gives to the expression of value.
     @VisibleForTesting
-    TypeMirror actualType(final Expr value) {
+    TypeUse actualType(final Expr value) {
         final var type = typeOf(value);
         return value.getStep()
                 .flatMap(step -> step.getRule()
                         .getCall()
-                        .map(call -> call.getMethod().getReturnType())
+                        .map(call -> nonNull(call.getMethod().getReturnType()))
                         .or(() -> passedOn(step, type)))
                 .orElse(type);
     }
 
     // Whether the compiler finds the type of the expression of value only from its place.
     @VisibleForTesting
-    boolean isInferred(final Expr value, final TypeMirror declared) {
+    boolean isInferred(final Expr value, final TypeUse declared) {
         return value.getStep().filter(step -> infers(value, step)).isPresent() && isReference(declared);
     }
 
@@ -58,33 +59,33 @@ class ExpressionTypes {
     }
 
     @VisibleForTesting
-    boolean isOtherType(final TypeMirror actual, final TypeMirror declared) {
+    boolean isOtherType(final TypeUse actual, final TypeUse declared) {
         return !ctx.isSameType(actual, declared) && isReference(declared) && !isBoxedTo(actual, declared);
     }
 
     @VisibleForTesting
-    boolean isReference(final TypeMirror type) {
+    boolean isReference(final TypeUse type) {
         return ctx.isDeclared(type) || ctx.isArray(type);
     }
 
     // A primitive value is boxed to its own wrapper type without a cast.
     @VisibleForTesting
-    boolean isBoxedTo(final TypeMirror actual, final TypeMirror declared) {
+    boolean isBoxedTo(final TypeUse actual, final TypeUse declared) {
         return ctx.isPrimitive(actual) && ctx.isSameType(ctx.boxed(actual), declared);
     }
 
     // The type of the source of a step that gives its one input unchanged. A copy has a type of its own.
     @VisibleForTesting
-    Optional<TypeMirror> passedOn(final Step step, final TypeMirror type) {
+    Optional<TypeUse> passedOn(final Step step, final TypeUse type) {
         return step.getRule().getKind() != COPY
                         && step.getOperands().size() == 1
-                        && ctx.isSameType(step.valuePremises().get(0).getType().getType(), type)
+                        && ctx.isSameType(step.valuePremises().get(0).getType(), type)
                 ? Optional.of(typeOf(step.getOperands().get(0)))
                 : Optional.empty();
     }
 
     @VisibleForTesting
-    TypeMirror typeOf(final Expr value) {
-        return value.getType().getType();
+    TypeUse typeOf(final Expr value) {
+        return value.getType();
     }
 }

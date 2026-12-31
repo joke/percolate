@@ -86,7 +86,7 @@ class SourcePathCheckSpec extends Specification {
         1 * reads.reads(parent, 'nmae', ctx) >> Stream.empty()
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         1 * reads.properties(parent, ctx) >> ['name']
-        1 * ctx.simpleName(parent.type) >> 'Person'
+        1 * ctx.simpleName(parent) >> 'Person'
         1 * suggestions.properties('Person', ['name']) >> 'Person has name.'
         1 * suggestions.proposal('person.', 'nmae', ['name']) >> ' Did you mean?'
         0 * _

@@ -23,7 +23,7 @@ public class ConstructorNames {
 
     // What an error says about the constructor, or empty if its names are known or no constructor creates the target.
     public Optional<String> unknown(final ResolveCtx ctx, final TypeUse target, final List<Property> properties) {
-        return ctx.asTypeElement(target.getType()).stream()
+        return ctx.asTypeElement(target).stream()
                 .flatMap(type -> properties.stream()
                         .map(property -> resolve(property.getSubject(), type).getElement()))
                 .filter(VariableElement.class::isInstance)

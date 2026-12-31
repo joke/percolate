@@ -5,7 +5,6 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -41,19 +40,19 @@ class MethodFit {
     // Whether the method takes a value of source, as Java accepts it, and gives target or its box. A call without a
     // result of its own gives the target.
     @VisibleForTesting
-    boolean isForPair(final Rule rule, final TypeMirror source, final TypeMirror target) {
+    boolean isForPair(final Rule rule, final TypeUse source, final TypeUse target) {
         return callRules
                         .argument(rule)
-                        .filter(argument -> ctx.isAssignableType(source, argument.getType()))
+                        .filter(argument -> ctx.isAssignableType(source, argument))
                         .isPresent()
                 && rule.getResult()
-                        .filter(result -> !isSameOrBoxed(result.getType(), target))
+                        .filter(result -> !isSameOrBoxed(result, target))
                         .isEmpty();
     }
 
     // Each of the two types accepts the other one: they are the same, or one is the box of the other.
     @VisibleForTesting
-    boolean isSameOrBoxed(final TypeMirror a, final TypeMirror b) {
+    boolean isSameOrBoxed(final TypeUse a, final TypeUse b) {
         return ctx.isAssignableType(a, b) && ctx.isAssignableType(b, a);
     }
 
@@ -65,7 +64,7 @@ class MethodFit {
                 .filter(offer -> isFitting(offer.getRule(), source, target))
                 .collect(toUnmodifiableList());
         final var subtypes = fitting.stream()
-                .filter(offer -> specificity.isSubtype(source.getType(), parameter(offer)))
+                .filter(offer -> specificity.isSubtype(source, parameter(offer)))
                 .collect(toUnmodifiableList());
         final var candidates = subtypes.isEmpty() ? fitting : subtypes;
         return specificity.mostSpecific(candidates, offer -> Map.of("", parameter(offer)), ctx);
@@ -95,7 +94,7 @@ class MethodFit {
     }
 
     @VisibleForTesting
-    TypeMirror parameter(final Structure.Offer offer) {
-        return callRules.argument(offer.getRule()).orElseThrow().getType();
+    TypeUse parameter(final Structure.Offer offer) {
+        return callRules.argument(offer.getRule()).orElseThrow();
     }
 }

@@ -4,6 +4,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -87,7 +88,7 @@ final class MethodBody {
     CodeBlock declaration(final String name, final Expr value) {
         return style.isUseVar()
                 ? CodeBlock.of("var $N = $L", name, cast(value, typeOf(value)))
-                : CodeBlock.of("$T $N = $L", typeNames.render(typeOf(value)), name, inline(value));
+                : CodeBlock.of("$T $N = $L", typeNames.render(typeOf(value).getType()), name, inline(value));
     }
 
     // The local variables that step needs, each after the ones that it needs itself.
@@ -153,20 +154,20 @@ final class MethodBody {
     // value as an expression that has the declared type also where the compiler expects no type: its local variable,
     // or the expression with a cast.
     @VisibleForTesting
-    CodeBlock typed(final Expr value, final TypeMirror declared) {
+    CodeBlock typed(final Expr value, final TypeUse declared) {
         return locals.isLocal(value) ? locals.reference(value) : cast(value, declared);
     }
 
     // The content of a wrapper needs the same: List.of(dog) in a lambda is a List<Dog>, and no List<Animal>.
     @VisibleForTesting
-    CodeBlock cast(final Expr value, final TypeMirror declared) {
+    CodeBlock cast(final Expr value, final TypeUse declared) {
         final var expression = value.getStep()
                 .filter(step -> step.getRule().getKind() == WRAP && !isStatements(step))
                 .map(step -> wrapped(value, step))
                 .orElseGet(() -> inline(value));
         final var types = types();
         return types.isOtherType(types.actualType(value), declared) || types.isInferred(value, declared)
-                ? CodeBlock.of("($T) $L", typeNames.render(declared), expression)
+                ? CodeBlock.of("($T) $L", typeNames.render(declared.getType()), expression)
                 : expression;
     }
 
@@ -180,8 +181,8 @@ final class MethodBody {
 
     // The declared type of the operand at index.
     @VisibleForTesting
-    TypeMirror declaredType(final Step step, final int index) {
-        return step.valuePremises().get(index).getType().getType();
+    TypeUse declaredType(final Step step, final int index) {
+        return step.valuePremises().get(index).getType();
     }
 
     // The questions about the types of the generated expressions.
@@ -246,12 +247,12 @@ final class MethodBody {
     }
 
     @VisibleForTesting
-    boolean isSameType(final TypeMirror first, final TypeMirror second) {
+    boolean isSameType(final TypeUse first, final TypeUse second) {
         return ctx.isSameType(first, second);
     }
 
     @VisibleForTesting
-    TypeMirror typeOf(final Expr value) {
-        return value.getType().getType();
+    TypeUse typeOf(final Expr value) {
+        return value.getType();
     }
 }

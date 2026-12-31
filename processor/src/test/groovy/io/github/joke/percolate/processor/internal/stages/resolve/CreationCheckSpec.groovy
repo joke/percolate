@@ -90,7 +90,7 @@ class CreationCheckSpec extends Specification {
         def reason = check.noForm(type('T'), ctx)
 
         then:
-        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.toString() == 'T' } >> Optional.empty()
         1 * hidden.reason(ctx) { it != null } >> Optional.empty()
         1 * first.unavailable(type('T'), ctx) >> Optional.of('it has no builder')
         1 * second.unavailable(type('T'), ctx) >> Optional.of('it has no builder')
@@ -122,7 +122,7 @@ class CreationCheckSpec extends Specification {
         def reason = check.noForm(type('T'), ctx)
 
         then:
-        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.of(element)
+        1 * ctx.asTypeElement { it.type.toString() == 'T' } >> Optional.of(element)
         2 * element.kind >> ElementKind.CLASS
         1 * element.modifiers >> ([] as Set)
         1 * access.isInner(element) >> false
@@ -142,7 +142,7 @@ class CreationCheckSpec extends Specification {
         def found = questions.first().test(revealed)
 
         then:
-        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.toString() == 'T' } >> Optional.empty()
         1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
         1 * first.unavailable(type('T'), ctx) >> Optional.empty()
         1 * second.unavailable(type('T'), ctx) >> Optional.empty()
@@ -178,7 +178,7 @@ class CreationCheckSpec extends Specification {
         def found = [questions.first().test(revealed), questions.first().test(revealed)]
 
         then:
-        1 * ctx.asTypeElement { it.toString() == 'T' } >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.toString() == 'T' } >> Optional.empty()
         1 * hidden.reason(ctx) { questions.add(it) } >> Optional.empty()
         1 * first.unavailable(type('T'), ctx) >> Optional.empty()
         1 * second.unavailable(type('T'), ctx) >> Optional.empty()
