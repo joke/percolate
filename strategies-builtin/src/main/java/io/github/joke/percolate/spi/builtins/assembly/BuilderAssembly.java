@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.builtins.Labels;
+import io.github.joke.percolate.spi.builtins.PropertyNames;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -98,7 +99,7 @@ public abstract class BuilderAssembly implements Construction {
     /** The property that {@code method} sets if its name is {@code prefix} and then a name that starts upper case. */
     @VisibleForTesting
     protected Optional<String> prefixed(final String prefix, final String method) {
-        return Setters.property(method, prefix);
+        return PropertyNames.property(method, prefix);
     }
 
     @VisibleForTesting

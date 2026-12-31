@@ -11,8 +11,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :strategies-buil
 
 ## 2. The users that do not change behaviour
 
-- [ ] 2.1 Use `PropertyNames` in `Setters` and `BuilderAssembly.prefixed`, and remove `property`, `isAccessorName` and `decapitalize` from `Setters`. Verify with the unit specs of the package `assembly`.
-- [ ] 2.2 Use `PropertyNames` in `GetterPathResolver`, and remove `hasPrefix`, `decapitalize`, `capitalize` and `isBooleanReturn`. Verify with `GetterPathResolverSpec`, with the rows of 1.1 unchanged.
+- [x] 2.1 Use `PropertyNames` in `Setters` and `BuilderAssembly.prefixed`, and remove `property`, `isAccessorName` and `decapitalize` from `Setters`. Verify with the unit specs of the package `assembly`.
+- [x] 2.2 Use `PropertyNames` in `GetterPathResolver`, and remove `hasPrefix`, `decapitalize`, `capitalize` and `isBooleanReturn`. Verify with `GetterPathResolverSpec`, with the rows of 1.1 unchanged.
 
 ## 3. One rule for a getter
 

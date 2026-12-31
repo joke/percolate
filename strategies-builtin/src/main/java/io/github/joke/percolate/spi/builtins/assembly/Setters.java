@@ -5,6 +5,7 @@ import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
 import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.builtins.PropertyNames;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,8 +16,6 @@ import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Property.optional;
-import static java.lang.Character.isUpperCase;
-import static java.lang.Character.toLowerCase;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toMap;
@@ -33,7 +32,8 @@ class Setters {
     // property, and the return type does not matter: a setter can return this.
     @VisibleForTesting
     static Map<String, List<Member>> of(final TypeUse type, final ResolveCtx ctx) {
-        return byProperty(ctx.members(type).filter(Setters::takesOne), name -> property(name, SETTER_PREFIX));
+        return byProperty(
+                ctx.members(type).filter(Setters::takesOne), name -> PropertyNames.property(name, SETTER_PREFIX));
     }
 
     // The methods by the property that their name gives, in the order of the methods. Two methods of a property with
@@ -79,31 +79,6 @@ class Setters {
                 .filter(setter -> accepted(setter).equals(property.getType()))
                 .findFirst()
                 .orElseThrow();
-    }
-
-    // The property that name gives: the name without the prefix, decapitalized as in JavaBeans. An empty prefix gives
-    // the name itself.
-    @VisibleForTesting
-    static Optional<String> property(final String name, final String prefix) {
-        if (prefix.isEmpty()) {
-            return Optional.of(name);
-        }
-        return isAccessorName(name, prefix)
-                ? Optional.of(decapitalize(name.substring(prefix.length())))
-                : Optional.empty();
-    }
-
-    @VisibleForTesting
-    static boolean isAccessorName(final String name, final String prefix) {
-        return name.length() > prefix.length() && name.startsWith(prefix) && isUpperCase(name.charAt(prefix.length()));
-    }
-
-    @VisibleForTesting
-    static String decapitalize(final String name) {
-        if (name.length() > 1 && isUpperCase(name.charAt(1))) {
-            return name;
-        }
-        return toLowerCase(name.charAt(0)) + name.substring(1);
     }
 
     // The property of the setters of one name, with the types that they accept.
