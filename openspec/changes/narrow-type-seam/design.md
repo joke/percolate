@@ -155,6 +155,8 @@ Only a `ResolveCtx` that is made before `DiscoverCallableMethodsStage` could giv
 
 - Task 7.1 names a compile test of a generic builder from Lombok, but the specs have none. The generic builder of `MemberMatrixSpec`, which is written by hand in the shape of Lombok, verifies the port. A real `@lombok.Builder` on a generic class of the same compilation finds no conversion, also at the start commit of this change. So it is no effect of this change.
 
+- `ResolveCtx` declares no default method any more. So the specs of its default methods are gone, and with them the `FakeResolveCtx` of `spi`, which no other spec used. Task 11.1 thus removes the fake and does not only edit it. `ExtensionQuestionsSpec` keeps the features of `containerOf`, `viewOf` and `isContainer`.
+
 ## Risks / Trade-offs
 
 - [A call silently selects the comparison with nullness] → The rename in the first step (D2). The specs state which question is asked, and the compile tests with `@Nullable` elements stay as they are.

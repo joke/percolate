@@ -29,7 +29,7 @@ import java.util.function.Predicate
 import java.util.stream.Stream
 
 /**
- * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected javac utilities and callable methods
+ * {@link CompileResolveCtx} unit-tested mock-only: it hands back the injected callable methods
  * as-is, and answers the raw option lookup from the option map, empty when the key is absent. The use of a type at its declaration is
  * the answer of the resolver.
  */
@@ -46,19 +46,15 @@ class CompileResolveCtxSpec extends Specification {
     @Subject
     CompileResolveCtx ctx = new CompileResolveCtx(elements, types, callableMethods, ['percolate.zone': 'UTC'], resolver, [], Mock(TextForms), from, incomplete)
 
-    def 'exposes the injected types, elements and callable methods unchanged'() {
+    def 'exposes the injected callable methods unchanged'() {
         when:
-        def resolvedTypes = ctx.types()
-        def resolvedElements = ctx.elements()
-        def resolvedCallables = ctx.callableMethods()
+        def resolved = ctx.callableMethods()
 
         then:
         0 * _
 
         expect:
-        resolvedTypes.is(types)
-        resolvedElements.is(elements)
-        resolvedCallables.is(callableMethods)
+        resolved.is(callableMethods)
     }
 
     def 'the containers are the injected ones'() {
@@ -73,23 +69,6 @@ class CompileResolveCtxSpec extends Specification {
 
         expect:
         containers == [container]
-    }
-
-    def 'the one form of a type comes from the forms of the processor path'() {
-        TextForms forms = Mock()
-        TextForm form = Mock()
-        TypeMirror type = Mock()
-        def with = new CompileResolveCtx(elements, types, callableMethods, [:], resolver, [], forms, from, incomplete)
-
-        when:
-        def found = with.textForm(type)
-
-        then:
-        1 * forms.one(TypeUse.nonNull(type), with) >> Optional.of(form)
-        0 * _
-
-        expect:
-        found == Optional.of(form)
     }
 
     def 'option returns the raw value when present and is empty when absent'() {
@@ -187,26 +166,6 @@ class CompileResolveCtxSpec extends Specification {
         Nullability.NON_NULL | true       | true
         Nullability.NULLABLE | true       | false
         Nullability.NON_NULL | false      | false
-    }
-
-    def 'asSuper gives the use itself for its own class'() {
-        TypeMirror type = Mock()
-        TypeMirror erased = Mock()
-        TypeElement element = Mock()
-        def use = TypeUse.nullable(type)
-
-        when:
-        def answer = ctx.asSuper(use, element)
-
-        then:
-        1 * element.asType() >> type
-        2 * types.erasure(type) >> erased
-        1 * types.isSubtype(erased, erased) >> true
-        1 * types.asElement(type) >> element
-        0 * _
-
-        expect:
-        answer.get().is(use)
     }
 
     def 'the class of a use with a missing supertype is reported one time: complete #complete'() {
@@ -356,7 +315,6 @@ class CompileResolveCtxSpec extends Specification {
         revealing.isRevealed(member)
         !revealing.isRevealed(type)
         !ctx.isRevealed(member)
-        revealing.types().is(types)
         revealing.callableMethods().is(callableMethods)
     }
 
@@ -473,29 +431,11 @@ class CompileResolveCtxSpec extends Specification {
         usable
     }
 
-    def 'the permitted subtypes of a type are those of its element'() {
-        DeclaredType type = Mock()
-        TypeElement element = Mock()
-        TypeMirror permitted = Mock()
-
-        when:
-        def found = ctx.permittedSubtypes(type)
-
-        then:
-        1 * type.kind >> TypeKind.DECLARED
-        1 * types.asElement(type) >> element
-        1 * element.permittedSubclasses >> [permitted]
-        0 * _
-
-        expect:
-        found == [permitted]
-    }
-
     def 'a type without an element permits no subtype'() {
         TypeMirror type = Mock()
 
         when:
-        def found = ctx.permittedSubtypes(type)
+        def found = ctx.permittedSubtypes(TypeUse.nonNull(type))
 
         then:
         1 * type.kind >> TypeKind.INT
@@ -507,7 +447,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'a primitive type can be named'() {
         expect:
-        ctx.isNameable(Stub(PrimitiveType))
+        ctx.isNameable(TypeUse.nonNull(Stub(PrimitiveType)))
     }
 
     def 'the answers about types are those of the compiler'() {

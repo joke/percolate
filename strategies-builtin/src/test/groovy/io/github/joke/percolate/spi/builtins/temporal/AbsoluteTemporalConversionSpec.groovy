@@ -419,7 +419,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         TypeMirror sqlDateType = Mock()
         def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(sqlDateType))
         AbsoluteTemporalConversion strategy = Spy()
-        ConversionStep step = ConversionStep.from(dateType, 'x', Mock(Codegen))
+        ConversionStep step = ConversionStep.from(TypeUse.nonNull(dateType), 'x', Mock(Codegen))
 
         when:
         def rules = Steps.of(strategy.conversions(goal, ctx))

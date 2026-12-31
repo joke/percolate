@@ -7,17 +7,15 @@ import spock.lang.Tag
 @Tag('unit')
 class ResolveCtxSurfaceSpec extends Specification {
 
-    def 'ResolveCtx exposes only types, elements, callableMethods'() {
+    def 'ResolveCtx itself declares only the callable methods and the options'() {
         when:
-        def methodNames = ResolveCtx.methods*.name as Set
+        def methodNames = ResolveCtx.declaredMethods*.name as Set
 
         then:
         0 * _
 
         expect:
-        methodNames.containsAll(['types', 'elements', 'callableMethods'])
-        !methodNames.contains('mapperType')
-        !methodNames.contains('currentMethod')
+        methodNames == ['callableMethods', 'option'] as Set
     }
 
     def 'ProcessorModule holds no ThreadLocal field'() {

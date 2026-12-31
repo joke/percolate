@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import javax.lang.model.type.TypeMirror;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -12,7 +11,6 @@ import lombok.Value;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static lombok.AccessLevel.NONE;
 import static lombok.AccessLevel.PRIVATE;
@@ -30,11 +28,6 @@ public class ConversionStep extends ConversionAnswer {
 
     @Getter(NONE)
     Rule rule;
-
-    /** A step from a value of {@code type}, which percolate makes from the source. */
-    public static ConversionStep from(final TypeMirror type, final String label, final Codegen code) {
-        return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.from(nonNull(type))));
-    }
 
     /** A step from a value of {@code type}, which percolate makes from the source. The value is never {@code null}. */
     public static ConversionStep from(final TypeUse type, final String label, final Codegen code) {
