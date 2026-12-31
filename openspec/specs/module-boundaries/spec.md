@@ -96,49 +96,6 @@ likewise depend on no engine internal package and SHALL communicate only through
 - **WHEN** the architecture test analyses the directive readers
 - **THEN** no reader depends on an engine internal package, and each communicates only through its sinks
 
-### Requirement: javax.lang.model.util (Types/Elements) is confined to the type-boundary packages
-
-The architecture suite SHALL enforce that `javax.lang.model.util.Types` and `javax.lang.model.util.Elements`
-— the two compiler-service classes that need a live compile environment to answer — are depended on **only**
-by the enumerated type-boundary regions:
-
-- the bare `io.github.joke.percolate.processor` package (the Dagger wiring — `ProcessorModule`/`MapperStep`
-  and their generated `*_Factory`/`DaggerProcessorComponent` siblings, which mention `Types`/`Elements` in
-  constructor/field types purely as DI plumbing),
-- `processor.internal.stages.expand` (the type-query seam implementation, `CompileResolveCtx`),
-- `processor.internal.stages.discover` (the discovery adapter),
-- `processor.internal.stages.generate` (codegen emission),
-- `processor.nullability` (the nullability resolver), and
-- the `io.github.joke.percolate.spi.ResolveCtx` interface itself, which declares `types()`/`elements()` so
-  that a real-javac production implementation (`CompileResolveCtx`) can answer every seam question by
-  delegating through them; strategy and engine *production* code never calls them, and no test now
-  constructs a `ResolveCtx` over a `Types`/`Elements` pair (`ResolveCtxBuilder` is deleted and the
-  `strategies-builtin` unit specs mock the seam).
-
-This is deliberately narrower than a blanket ban on all of `javax.lang.model` (which would also outlaw
-holding `TypeMirror`/`TypeElement`/`Element` values as opaque pass-through tokens everywhere — the design
-this rule protects): only the two compiler-**service** classes are confined; a `TypeMirror` or `Element`
-value may be held, typed, and passed by any engine or strategy class, so long as no `Types`/`Elements`
-method is invoked outside the boundary. Everywhere else — the engine graph/stages/plan-extraction, the
-strategies (`strategies-builtin`, `reactor`, `reactor-blocking`),
-asks its type questions through the `ResolveCtx` seam instead. A newly introduced `Types`/`Elements`
-dependency outside the enumerated boundary SHALL fail the build.
-
-#### Scenario: Engine and strategies depend on no Types/Elements
-- **WHEN** the architecture suite analyses the engine graph/stages/plan packages (outside the enumerated
-  boundary sub-packages) and every strategy module
-- **THEN** none of them depends on `javax.lang.model.util.Types` or `javax.lang.model.util.Elements`; type
-  questions are routed through the `ResolveCtx` seam
-
-#### Scenario: The boundary packages and ResolveCtx may depend on Types/Elements
-- **WHEN** the architecture suite analyses the bare `processor` package, the seam implementation, the
-  discovery adapter, the codegen-emit package, the nullability resolver, and the `ResolveCtx` interface
-- **THEN** their dependency on `javax.lang.model.util.Types`/`Elements` is permitted
-
-#### Scenario: A new leak outside the boundary fails the build
-- **WHEN** a class outside the enumerated boundary is given a new dependency on `javax.lang.model.util.Types` or `Elements`
-- **THEN** the architecture suite fails, flagging the out-of-boundary dependency
-
 ### Requirement: Engine-contract tests do not live in a strategy module
 
 An end-to-end test that asserts engine behaviour — expansion, graph self-seeding, demand-driven leaf minting, weaving, cost selection, or realisation diagnostics — SHALL NOT reside in a strategy module. Engine behaviour SHALL be tested in `processor`, at the seams of the engine and without a real strategy (see the `e2e-test-architecture` capability).
@@ -210,3 +167,23 @@ engine's classes to be imported alongside it.
 #### Scenario: A misnamed Stage implementation fails the build
 - **WHEN** a class implements `Stage` under a name that does not end in `Stage`
 - **THEN** its owning module's architecture check fails, flagging the class
+
+### Requirement: Only the type-boundary packages use the services of the compiler
+
+Only the type-boundary packages SHALL depend on `javax.lang.model.util.Types` and `javax.lang.model.util.Elements`: the bare package `io.github.joke.percolate.processor`, and `processor.internal.stages.expand`, `processor.internal.stages.discover`, `processor.internal.stages.generate` and `processor.nullability`. The architecture suite SHALL enforce it for each other class, also for the SPI. A class MAY hold a `TypeMirror` or an `Element`.
+
+#### Scenario: Engine and strategies depend on no Types/Elements
+- **WHEN** the architecture suite examines the other packages of the engine and each module with strategies
+- **THEN** none of them depends on `Types` or `Elements`, and each one asks `ResolveCtx`
+
+#### Scenario: The boundary packages
+- **WHEN** the architecture suite examines the wiring for Dagger, the implementation of the seam, the discovery, the generation of code and the reader of the nullness
+- **THEN** their dependency on `Types` and `Elements` is permitted
+
+#### Scenario: The SPI has no exception
+- **WHEN** a type of `io.github.joke.percolate.spi`, such as `ResolveCtx`, depends on `Types` or `Elements`
+- **THEN** the architecture suite fails
+
+#### Scenario: A new leak outside the boundary fails the build
+- **WHEN** a class outside of these packages gets a new dependency on `Types` or `Elements`
+- **THEN** the architecture suite fails and names the class

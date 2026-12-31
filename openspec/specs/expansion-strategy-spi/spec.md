@@ -8,7 +8,7 @@ This spec defines the strategy author surface for the expansion engine: immutabl
 
 ### Requirement: SPI package isolation
 
-The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: `Extension` and the interfaces for its roles (see `extension-roles`): `Conversion`, `Construction`, `Accessor`, `Sequence` and `Presence` (both a `Container`), `TextForm`, `DirectiveReader` and `RuleStrategy`; the immutable question and answer types (`Goal`, `Premise`, `Rule`, `ConversionStep`, `Refusal`, `Decline`, `Read`, `Shape`, `Answer`, `Place`, `Nullability`); the `ResolveCtx` interface; the contract for generated code (`Codegen`, `CodeContext`, `Body`, see `generated-code-contract`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `ResolvedMethod` types; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the `CodeBlock` of generated code is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
+The percolate-spi Gradle module SHALL ship a package `io.github.joke.percolate.spi` containing exactly the strategy-author surface: `Extension` and the interfaces for its roles (see `extension-roles`): `Conversion`, `Construction`, `Accessor`, `Sequence` and `Presence` (both a `Container`), `TextForm`, `DirectiveReader` and `RuleStrategy`; the sinks of a reader (`DirectiveSink`, `LevelSink`, `CallableSink`); the immutable question and answer types (`Goal`, `Premise`, `Rule`, `ConversionStep`, `Refusal`, `Decline`, `Read`, `Shape`, `Answer`, `Place`, `TypeUse`, `Nullability`, `Modifiability`); the `ResolveCtx` interface and the interfaces that it consists of (`TypeQuestions`, `MemberQuestions`, `ExtensionQuestions`); the contract for generated code (`Codegen`, `CodeContext`, `Body`, see `generated-code-contract`); the `Receiver` / `ThisReceiver` / `CallableMethods` / `MethodCandidate` / `CallParameter` / `ResolvedMethod` types; the types that these ones use; and the `Weights` utility. The module SHALL depend only on JDK types plus the relocated `percolate-javapoet` module — the `CodeBlock` of generated code is `io.github.joke.percolate.javapoet.CodeBlock` (see `javapoet-relocation`). It SHALL NOT depend on `com.palantir.javapoet`, `percolate-annotations`, or `percolate-processor`.
 
 The package SHALL NOT contain `OperationCodegen`, `BodyCodegen`, `ScopeCodegen`, `EntryCodegen`, `BranchCodegen`, `IncomingValues`, `ExpansionStrategy`, `NonNullContent`, `ExpansionStep`, `Slot`, `Frontier`, `EdgeCodegen`, `GroupCodegen`, `VarNames`, `Intent`, `ElementScope`, `Bridge`, `GroupTarget`, `PathSegmentResolver`, `BridgeStep`, `GroupBuild`, `ResolvedSegment`, `ScopeTransition`, `SourceStep`, or `ElementSeed` — these are removed or replaced by the `Goal` / `Rule` / `Premise` / `Codegen` surface.
 
@@ -49,116 +49,41 @@ The list of each role SHALL be sorted by the ascending class name, so that the o
 - **WHEN** a mapper is compiled with each list in the opposite order
 - **THEN** the generated code is identical
 
-### Requirement: ResolveCtx is the narrow type-query seam
-
-The percolate-spi module SHALL define `io.github.joke.percolate.spi.ResolveCtx` as a single narrow,
-mockable **type-query seam**: beyond `callableMethods()` and the generic `option(String)` lookup, it exposes the
-purpose-built type and member-reflection questions the engine and strategies actually ask — realised as ~35
-methods, not the originally-measured ~13, once type-algebra (`isSameType`/`isAssignable`/`erasure`/`isPrimitive`/
-`isArray`/`isDeclared`/`typeArgument`/`declaredType`/`arrayType`/`boxed`/
-`unboxed`/`simpleName`/`qualifiedName`/…), higher-level container/type predicates (`isList`/`isSet`/
-`isOptional`/`isStream`/`isCollection`/`isEnum`/`isReferenceType`/`isType`/`typeElementNamed`),
-and the two queries for members (`members`/`everyMember`, see `member-access`) are all counted. A strategy SHALL read
-the constructors, methods, fields and enum constants of a class only through these queries: each `Member` has the types
-of its use, the type variables that it declares itself, and the declaration that it holds serves only for the position of an
-error. It SHALL NOT expose `typeSpace()`, `mapperType()`, or `currentMethod()`,
-nor any second model of the type system (a type use only carries the type of the compiler and its nullness), nor any reference to the engine's goal table,
-`MapperStep`, or any other type from `processor.internal.graph` or `processor.internal.stages.*`. It SHALL NOT expose a
-feature-named processor-option accessor; `configuredTimeZone()` is removed in favour of `option(String)`.
-
-`ResolveCtx` SHALL still declare `types()`/`elements()` — this is a **deliberate delegation seam**, not an
-oversight: the production real-javac implementation (`CompileResolveCtx`) answers every seam question by
-delegating through them, so a single `Types`/`Elements` pair supplies the whole surface for free. No
-**test** constructs a `ResolveCtx` over a `Types`/`Elements` pair any more — `ResolveCtxBuilder` is deleted
-and the `strategies-builtin` unit specs mock the seam directly (change `cutover-strategies-to-mock-seam`).
-Engine and strategy *production* code SHALL NOT call `types()`/`elements()` directly — every type question
-routes through the seam methods above instead — and the architecture suite confines the accessors' own
-`javax.lang.model.util` imports to the `ResolveCtx` interface plus the enumerated boundary packages (see
-`module-boundaries`). Removing `types()`/`elements()` from the interface entirely (so the production impl
-overrides each seam method directly) is a separate later phase, out of scope here.
-
-A method that returns a type SHALL return another opaque token (see "TypeMirror is an opaque pass-through
-token"). `callableMethods()` SHALL return the per-mapper index produced by the discovery stage. The
-`ResolveCtx` SHALL be constructed **per mapper**, binding its `callableMethods` at construction time; the
-processor SHALL NOT use a `ThreadLocal` to back any accessor.
-
-The production implementation (`CompileResolveCtx`) SHALL be the **only** engine-side type code that
-touches real javac to answer a seam question — it delegates each seam method to `Types`/`Elements`. A
-strategy author SHALL be able to write a complete strategy by importing only
-`io.github.joke.percolate.spi.*`, `io.github.joke.percolate.javapoet.*`, and JDK types — **no `javax.lang.model` import
-is needed to ask a type question** (though a strategy MAY still hold a `TypeMirror`/`Element` value as an
-opaque token without importing `Types`/`Elements`).
-
-#### Scenario: The seam answers a type question without exposing Types or Elements to callers
-- **WHEN** a strategy calls `ctx.isSameType(a, b)` or `ctx.typeArgument(t, 0)`
-- **THEN** the seam returns the answer (a `boolean` or another opaque token) without the caller
-  needing to call `types()`/`elements()` itself
-
-#### Scenario: A member of a generic class
-- **WHEN** a strategy calls `ctx.members` for a `Box<String>` that declares `T getValue()`
-- **THEN** the member has the type `String`
-
-#### Scenario: types()/elements() remain only as the production-impl delegation seam
-- **WHEN** the `ResolveCtx` interface is inspected
-- **THEN** it still declares `types()` and `elements()`, and it declares no `typeSpace()`, `mapperType()`,
-  or `currentMethod()` method, and no method returning a `processor.internal.graph` or `processor.internal.stages.*` type
-- **AND** no engine or strategy production class other than `CompileResolveCtx` calls `types()`/`elements()`
-  directly to answer a type question
-- **AND** no test constructs a `ResolveCtx` over a `Types`/`Elements` pair (`ResolveCtxBuilder` does not exist)
-
-#### Scenario: The seam carries no feature-named option accessor
-- **WHEN** the `ResolveCtx` interface is inspected
-- **THEN** it declares `option(String)` and no `configuredTimeZone()` method
-
-#### Scenario: A type-returning question yields an opaque token
-- **WHEN** a strategy calls `ctx.typeArgument(t, 0)` on a declared `List<String>` token
-- **THEN** it receives a `TypeMirror` token it passes back to the seam or to codegen emission, without interrogating it directly
-
-#### Scenario: The seam provides the callable-method index
-- **WHEN** `resolveCtx.callableMethods()` is invoked
-- **THEN** it returns the `CallableMethods` instance produced by the discovery stage for the current mapper
-
-#### Scenario: Only the production impl touches javac to answer a seam question
-- **WHEN** the source of `CompileResolveCtx` is inspected
-- **THEN** each seam method delegates to `Types`/`Elements`
-- **AND** no other engine or strategy class imports `javax.lang.model.util` to answer a type question
-
-#### Scenario: No ThreadLocal backs ResolveCtx
-- **WHEN** the `ProcessorModule` source is inspected
-- **THEN** no `ThreadLocal` is used to supply any `ResolveCtx` value; `callableMethods` is bound when
-  the per-mapper `ResolveCtx` is constructed
-
 ### Requirement: TypeMirror is an opaque pass-through token
 
-Engine and strategy code SHALL treat every `javax.lang.model.type.TypeMirror` (and `Element`) it handles as
-an **opaque pass-through token**: it MAY hold one, store it in a `Rule`/`Premise`, and hand it back to
-the `ResolveCtx` seam or to codegen emission, but SHALL NOT invoke a `TypeMirror`/`Element` method on it
-(`getKind`, `getTypeArguments`, a cast to `DeclaredType`, …) and SHALL NOT call `Types`/`Elements` directly.
-Consequently a unit test's mocked `ResolveCtx` never stubs a method **on** a `TypeMirror`; the mirror is a
-never-stubbed opaque token, exactly as `ValidateNoDuplicateTargetsStageSpec` treats the `javax.lang.model`
-values it passes through.
+Engine and strategy code SHALL describe a type with a `TypeUse`. The `javax.lang.model.type.TypeMirror` in it is an
+**opaque pass-through token**: code MAY write it into generated code, and SHALL NOT invoke a method on it (`getKind`,
+`getTypeArguments`, a cast to `DeclaredType`, …). Each other question about it goes to the `ResolveCtx` seam, with the
+`TypeUse`. Consequently a unit test's mocked `ResolveCtx` never stubs a method **on** a `TypeMirror`; the mirror is a
+never-stubbed opaque token.
 
-This is the default, not an absolute: design (`type-query-seam`) documents a small number of deliberate,
-narrow exceptions that read `.getKind()`/cast a `TypeMirror` or `Element` directly with zero
-`Types`/`Elements` involvement — the
-debug-only `Labels`/`DotRenderer` (cosmetic label formatting, never the basis of a behavioural decision),
-and `ValidateSourceParametersStage`, an engine `Stage` that structurally cannot reach a `ResolveCtx` (it is
-constructed per-mapper inside `ExpandStage.run` and unavailable to arbitrary stages). These carry no
-real-compiler burden and are unit-tested the same mock-free way `ValidateNoDuplicateTargetsStageSpec` already
-does.
+This is the default, not an absolute. These narrow exceptions read a type of the compiler directly, with zero
+`Types`/`Elements` involvement:
+
+- `TypeUse` itself, for its name and its parts,
+- code that only makes a text or a name from a type: the `Labels` of the built-in strategies, `DotRenderer`, and the name of a
+  local variable,
+- `Wildcards` of the built-in strategies, because a `TypeUse` does not say if the bound of a wildcard is an upper or a lower one, and
+- `ValidateSourceParametersStage`, an engine `Stage` that cannot reach a `ResolveCtx`.
+
+The type-boundary packages of `module-boundaries` answer the questions, so this requirement does not apply to them.
 
 A `DirectiveReader` is **not** an exception to this rule but a different role entirely: reading
 `javax.lang.model` annotation structure is its whole purpose, it lives outside the engine, and
 `module-boundaries` confines that reading to it.
 
 #### Scenario: Engine and strategy code ask the seam, not the mirror
-- **WHEN** a strategy or engine stage needs a type fact about a `TypeMirror` it holds
-- **THEN** it calls a `ResolveCtx` seam method, and never calls a method on the `TypeMirror` or casts it to a `javax.lang.model` subtype
-- **UNLESS** it is one of the documented single-hop exceptions (`Labels`/`DotRenderer`, `ValidateSourceParametersStage`)
+- **WHEN** a strategy or engine stage needs a type fact about a type that it has
+- **THEN** it calls a `ResolveCtx` seam method with the `TypeUse`, and never calls a method on the `TypeMirror` or casts it to a `javax.lang.model` subtype
+- **UNLESS** it is one of the documented exceptions
+
+#### Scenario: Generated code contains the type
+- **WHEN** a strategy writes a cast to its target
+- **THEN** it gives the type of the compiler from the `TypeUse` to the code block, and does not examine it
 
 #### Scenario: A mocked ResolveCtx passes mirrors as never-stubbed tokens
 - **WHEN** a unit test drives a strategy or stage with a mocked `ResolveCtx`
-- **THEN** the `TypeMirror` values handed in are plain tokens with no stubbed interactions, and the test stubs only seam methods
+- **THEN** each `TypeUse` handed in holds a plain token with no stubbed interactions, and the test stubs only seam methods
 
 ### Requirement: Directive keys are declared by their owning strategy
 
@@ -500,3 +425,103 @@ For each method that can be called, percolate SHALL give a strategy the paramete
 #### Scenario: A method of a used type
 - **WHEN** the method belongs to a type in `uses`
 - **THEN** the strategy gets the same description
+
+### Requirement: A type is found by its name
+
+`ResolveCtx` SHALL find a type by its qualified name, with the type arguments that the caller gives. The answer SHALL be a type that is not `null`-able, or empty if the compiler does not know the name. A name without type arguments SHALL give the raw type of a generic class. No question of `ResolveCtx` SHALL give `null`.
+
+#### Scenario: A type with an argument
+- **WHEN** a strategy asks for `java.util.Optional` with the argument `@Nullable A`
+- **THEN** it gets a `NON_NULL` use of `Optional<A>` whose argument is `NULLABLE`
+
+#### Scenario: A type that does not exist
+- **WHEN** a strategy asks for `java.sql.Timestamp`, and the module `java.sql` is not available
+- **THEN** the answer is empty
+
+#### Scenario: A generic type without arguments
+- **WHEN** a strategy asks for `java.util.Map` without arguments
+- **THEN** it gets the raw type, which has no parts
+
+#### Scenario: A wrong number of arguments
+- **WHEN** a strategy asks for `java.util.Map` with one argument
+- **THEN** an exception names the type and the arguments, because this is a defect of the strategy
+
+### Requirement: The name of a comparison says if it reads the nullness
+
+`fits` and `isAssignable` SHALL compare the types and the nullness of each part. `isSameType` and `isAssignableType` SHALL compare only the types. No two questions with the same name SHALL differ in this.
+
+#### Scenario: Only the nullness of an element differs
+- **WHEN** a strategy compares `List<@Nullable A>` with the needed `List<A>`
+- **THEN** `isAssignableType` and `isSameType` say yes, and `isAssignable` and `fits` say no
+
+#### Scenario: A subtype
+- **WHEN** a strategy compares `ArrayList<A>` with the needed `List<A>`
+- **THEN** `isAssignableType`, `isAssignable` and `fits` say yes, and `isSameType` says no
+
+### Requirement: ResolveCtx consists of one interface for each purpose
+
+`ResolveCtx` SHALL extend one interface for the questions about types, one for the members of a type, and one for the extensions on the processor path. A helper of an extension SHALL be able to take only the interface that it needs. An extension SHALL still get one `ResolveCtx`.
+
+#### Scenario: A helper that only asks about types
+- **WHEN** a helper takes the interface for types, and a strategy gives it its `ResolveCtx`
+- **THEN** the code compiles without a cast
+
+### Requirement: Each question and answer about a type is a type use
+
+`ResolveCtx` SHALL be the one narrow, mockable seam for questions about types. A question about a type SHALL take a `TypeUse`, and an answer that is a type SHALL be a `TypeUse`. The only exception SHALL be `typeUse(type, declaration)`, which reads a type of the compiler at its declaration. If one question gives the answer of another one, the seam SHALL have only one of them.
+
+#### Scenario: A question about a type takes the type use
+- **WHEN** a strategy has the target of a goal and asks if it is a `java.util.List`
+- **THEN** it gives `goal.target()` to the seam, and does not take the type of the compiler out of it
+
+#### Scenario: The box and the erasure
+- **WHEN** a strategy asks for the box of `int`, or for the erasure of `@Nullable List<A>`
+- **THEN** it gets a `NON_NULL` use of `Integer`, or a `NULLABLE` use of `List` without parts
+
+#### Scenario: A strategy without a type of the compiler
+- **WHEN** an author writes a conversion between two classes of the JDK
+- **THEN** it needs no import of `javax.lang.model.type.TypeMirror` or `javax.lang.model.util`
+
+### Requirement: The seam exposes no service of the compiler
+
+`ResolveCtx` SHALL NOT expose `Types` or `Elements` of the compiler, `typeSpace()`, `mapperType()` or `currentMethod()`, a second model of the type system, or a type from the packages of the engine. A type use only carries the type of the compiler, its nullness and its modifiability. `ResolveCtx` SHALL have only one accessor for processor options, `option(String)`.
+
+#### Scenario: The methods of the seam
+- **WHEN** `ResolveCtx` and the interfaces that it consists of are inspected
+- **THEN** no signature has `Types`, `Elements` or a type from `processor.internal`, and no method is named `typeSpace`, `mapperType`, `currentMethod` or after an option
+
+#### Scenario: A test of a strategy
+- **WHEN** the unit tests are inspected
+- **THEN** no test makes a `ResolveCtx` from a `Types` and an `Elements`
+
+### Requirement: Only the engine asks the compiler
+
+`CompileResolveCtx`, with the helpers in the type-boundary packages (see `module-boundaries`), SHALL be the only code that asks the compiler to answer a question of the seam. If the engine needs a comparison that no author needs, it SHALL ask a class of its own in such a package, and the seam SHALL NOT grow for it.
+
+#### Scenario: A comparison that only the engine needs
+- **WHEN** the engine compares two overloads as Java does, where an `int` is a subtype of a `long`
+- **THEN** it asks its own class, and the seam has no question for it
+
+### Requirement: A strategy reads a class through its members
+
+A strategy SHALL read the constructors, methods, fields and enum constants of a class only through `members` and `everyMember` (see `member-access`). Each `Member` SHALL have the types of its use and the type variables that it declares itself. The declaration that it holds SHALL serve only for the position of an error.
+
+#### Scenario: A member of a generic class
+- **WHEN** a strategy calls `ctx.members` for a `Box<String>` that declares `T getValue()`
+- **THEN** the member has the type `String`
+
+#### Scenario: A type variable of a method
+- **WHEN** a strategy reads the static method `<T> Builder<T> builder()`
+- **THEN** the member gives `T` as a type use, which the strategy can compare with the argument of `Builder<T>`
+
+### Requirement: ResolveCtx belongs to one mapper
+
+The processor SHALL make one `ResolveCtx` for each mapper, after it knows the methods that this mapper can call. `callableMethods()` SHALL return the index of these methods, and never `null`. No accessor SHALL use a `ThreadLocal`.
+
+#### Scenario: The methods of the mapper
+- **WHEN** a strategy calls `ctx.callableMethods()`
+- **THEN** it gets the index that the discovery stage made for the current mapper
+
+#### Scenario: A mapper without such a method
+- **WHEN** the discovery stage found no method that can be called
+- **THEN** the index is empty, and it is not `null`
