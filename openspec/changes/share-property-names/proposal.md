@@ -1,16 +1,23 @@
 # Proposal
 
-> Planned after `compare-read-members`, which removes the copies of this rule from the engine. It has a low priority: it corrects no known error. There is no design yet.
+> Planned after `compare-read-members`, which removes the copies of this rule from the engine. It also makes one rule of the getters the same everywhere.
 
 ## Why
 
 The built-in extensions contain the rule of JavaBeans for the name of a property more than one time: `GetterPathResolver` and `Setters` have equal code for it, and `MethodPathResolver` has a pattern of its own for a getter. If one copy changes, the source and the target of a mapper can have different names for the same property.
 
+The copies already differ. A method such as `String isOpen()` is no getter, because its result is no `boolean`. `GetterPathResolver` knows this. `MethodPathResolver` and `ExtraMethods` do not. So a path can read `person.isOpen`, but no accessor lists this name: the error for an unknown name does not propose it, and the check for unread source properties never asks for it.
+
 ## What Changes
 
 - One class in `strategies-builtin` knows how the name of a method becomes the name of a property. It is used for getters, for setters, and for the methods of a builder.
 - `GetterPathResolver`, `MethodPathResolver`, `Setters` and `ExtraMethods` use it, and contain no such rule.
-- The behaviour does not change, and neither does the generated code.
+- A method `isX()` is a getter only if its result is a `boolean` or a `Boolean`. Each built-in extension uses this one rule.
+- `MethodPathResolver` lists a method such as `String isOpen()` under its own name. The error for an unknown name proposes it.
+- **BREAKING** The check for unread source properties asks for such a method if it is data. A mapper with the level `ERROR` can get a new error.
+- A builder of a class with `String isOpen()` no longer counts a method `open` as a property because of this method.
+- `GetterPathResolver` no longer lists a static method such as `static String getDefault()`, because no path can read it. So the error for an unknown name does not propose it, and the check for unread source properties does not ask for a field because of it.
+- No path changes what it reads, and the generated code does not change.
 
 Not in this change:
 
@@ -25,11 +32,10 @@ None.
 
 ### Modified Capabilities
 
-None. This is only a change of the structure, so the change has `skip_specs: true`.
+- `source-path-resolution`: when a method is a getter, and under which name an accessor lists it.
+- `user-manual`: the migration page names the new message.
 
 ## Impact
 
 - `strategies-builtin`: the packages for accessors and for assembly, and their unit specs.
-- Open for the design:
-  - Whether the one class also answers which fields are data. `ExtraMethods` and `SourceData` of the engine have an equal rule for this, but they are in different modules.
-  - `MethodPathResolver` leaves out each name that looks like a getter, also an `isName()` that returns a `String`. `GetterPathResolver` does not list this method either. So a path can read it, but the error for an unknown name does not propose it. A correction would change the behaviour, so it needs a decision first.
+- The migration page.
