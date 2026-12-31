@@ -255,7 +255,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
 
     @Override
     public boolean isAssignable(final TypeUse value, final TypeUse demanded) {
-        return isAssignable(value.getType(), demanded.getType()) && nullnessRelation.fits(value, demanded);
+        return isAssignableType(value.getType(), demanded.getType()) && nullnessRelation.fits(value, demanded);
     }
 
     @Override

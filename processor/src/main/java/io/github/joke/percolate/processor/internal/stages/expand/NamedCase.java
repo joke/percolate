@@ -218,7 +218,7 @@ class NamedCase {
     @VisibleForTesting
     boolean acceptsAbsent(final TypeUse source, final TypeUse parameter) {
         return shapes.canBeAbsent(parameter)
-                && (ctx.isAssignable(source.getType(), parameter.getType()) || shapes.isReadable(source));
+                && (ctx.isAssignableType(source.getType(), parameter.getType()) || shapes.isReadable(source));
     }
 
     // A method that would call itself with its complete source never ends. Each other cycle is found after the search.

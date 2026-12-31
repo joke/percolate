@@ -80,7 +80,7 @@ class MapCreation {
     boolean satisfies(final TypeUse wildcard, final TypeMirror bound, final ResolveCtx ctx) {
         return !wildcard.getArguments().isEmpty()
                 && isPlain(bound, ctx)
-                && ctx.isAssignable(wildcard.argument(0).getType(), bound);
+                && ctx.isAssignableType(wildcard.argument(0).getType(), bound);
     }
 
     // A bound that names a type parameter would need the other type arguments, so only a plain one is compared.

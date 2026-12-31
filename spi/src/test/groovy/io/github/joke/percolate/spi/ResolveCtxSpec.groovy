@@ -61,12 +61,12 @@ class ResolveCtxSpec extends Specification {
     TypeMirror objectType = FakeType.declared(objectElement)
     TypeMirror dayOfWeek = FakeType.declared(dayOfWeekElement)
 
-    def 'isSameType and isAssignable delegate to Types'() {
+    def 'isSameType and isAssignableType delegate to Types'() {
         when:
         def sameString = ctx.isSameType(STRING, STRING)
         def differentTypes = ctx.isSameType(STRING, INT)
-        def assignableList = ctx.isAssignable(listOfString, listOfString)
-        def unassignable = ctx.isAssignable(STRING, INT)
+        def assignableList = ctx.isAssignableType(listOfString, listOfString)
+        def unassignable = ctx.isAssignableType(STRING, INT)
 
         then:
         0 * _

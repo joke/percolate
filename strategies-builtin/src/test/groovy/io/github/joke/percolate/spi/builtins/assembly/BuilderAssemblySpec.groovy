@@ -56,7 +56,7 @@ class BuilderAssemblySpec extends Specification {
         then:
         1 * ctx.erasure(result) >> erasedResult
         1 * ctx.erasure(builderType) >> erasedBuilder
-        1 * ctx.isAssignable(erasedResult, erasedBuilder) >> fits
+        1 * ctx.isAssignableType(erasedResult, erasedBuilder) >> fits
         1 * builder._
         0 * _
 

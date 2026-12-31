@@ -413,7 +413,7 @@ class NamedCaseSpec extends Specification {
 
         then:
         1 * shapes.canBeAbsent(parameter) >> absent
-        askedTaken * ctx.isAssignable(source.type, parameter.type) >> taken
+        askedTaken * ctx.isAssignableType(source.type, parameter.type) >> taken
         askedReadable * shapes.isReadable(source) >> readable
         1 * named._
         0 * _

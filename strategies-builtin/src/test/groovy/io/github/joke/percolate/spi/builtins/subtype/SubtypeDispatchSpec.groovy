@@ -359,7 +359,7 @@ class SubtypeDispatchSpec extends Specification {
         then:
         1 * ctx.simpleName(dogType) >> 'Dog'
         1 * ctx.isSameType(dogType, petType) >> same
-        asked * ctx.isAssignable(dogType, petType) >> assignable
+        asked * ctx.isAssignableType(dogType, petType) >> assignable
         0 * _
 
         expect:
@@ -379,7 +379,7 @@ class SubtypeDispatchSpec extends Specification {
         def problem = dispatch.wrongTarget(dogType, dto, ctx)
 
         then:
-        1 * ctx.isAssignable(dogType, dtoType) >> assignable
+        1 * ctx.isAssignableType(dogType, dtoType) >> assignable
         names * ctx.simpleName(dogType) >> 'Dog'
         0 * _
 
@@ -435,7 +435,7 @@ class SubtypeDispatchSpec extends Specification {
         def position = dispatch.position(cat, [dog], ctx)
 
         then:
-        1 * ctx.isAssignable(catType, dogType) >> assignable
+        1 * ctx.isAssignableType(catType, dogType) >> assignable
         0 * _
 
         expect:
@@ -505,7 +505,7 @@ class SubtypeDispatchSpec extends Specification {
         then:
         1 * ctx.erasure(dogType) >> dogType
         1 * ctx.erasure(petType) >> petType
-        1 * ctx.isAssignable(dogType, petType) >> true
+        1 * ctx.isAssignableType(dogType, petType) >> true
         0 * _
 
         expect:
@@ -521,7 +521,7 @@ class SubtypeDispatchSpec extends Specification {
         then:
         1 * ctx.erasure(petType) >> petType
         1 * ctx.erasure(dogType) >> dogType
-        1 * ctx.isAssignable(petType, dogType) >> false
+        1 * ctx.isAssignableType(petType, dogType) >> false
         1 * ctx.permittedSubtypes(petType) >> [dogType, catType]
         1 * spy.isAbstract(petType, ctx) >> true
         1 * spy.missing(dogType, [dogType], ctx) >> []

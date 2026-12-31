@@ -158,7 +158,7 @@ public abstract class BuilderAssembly implements Construction {
     // Whether the method gives the class of type, compared without type arguments.
     @VisibleForTesting
     protected boolean returns(final Member method, final TypeUse type, final ResolveCtx ctx) {
-        return ctx.isAssignable(ctx.erasure(method.getType().getType()), ctx.erasure(type.getType()));
+        return ctx.isAssignableType(ctx.erasure(method.getType().getType()), ctx.erasure(type.getType()));
     }
 
     @VisibleForTesting

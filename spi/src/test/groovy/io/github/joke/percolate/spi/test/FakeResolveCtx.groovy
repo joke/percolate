@@ -154,7 +154,7 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    boolean isAssignable(final TypeMirror a, final TypeMirror b) {
+    boolean isAssignableType(final TypeMirror a, final TypeMirror b) {
         isSameType(a, b) || assignableFacts.any { isSameType(it[0], a) && isSameType(it[1], b) }
     }
 
