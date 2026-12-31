@@ -6,7 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.processor.model.MethodTree;
@@ -27,7 +27,7 @@ public class ExpandStage implements Stage {
     private final SourceReads sourceReads;
     private final TypeDepth typeDepth;
     private final ExtensionGuard extensionGuard;
-    private final SourcePathCheck sourcePaths;
+    private final SourcePaths sourcePaths;
     private final ParameterNames parameterNames;
     private final Suggestions suggestions;
     private final TextForms textForms;

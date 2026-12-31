@@ -25,11 +25,11 @@ class PropertyTypesSpec extends Specification {
 
     ResolveCtx ctx = Mock()
     Shapes shapes = Mock()
-    SourcePathCheck sourcePaths = Mock()
+    SourcePaths paths = Mock()
     Overloads overloads = Mock()
     CreationCheck creation = Mock()
     NamedCalls calls = Mock()
-    PropertyTypes check = new PropertyTypes(shapes, sourcePaths, overloads, creation, calls)
+    PropertyTypes check = new PropertyTypes(shapes, paths, overloads, creation, calls)
 
     Subject method = Mock()
     List<NameError> errors = []
@@ -52,7 +52,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the type of an overloaded property is the chosen one'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -70,7 +70,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the source selects the type, and a source path that does not exist selects nothing: sources #sources'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding(path: ['x', 'y'])
         def target = scope()
@@ -81,7 +81,7 @@ class PropertyTypesSpec extends Specification {
 
         then:
         1 * spied.sourcePath(member) >> ['x', 'y']
-        1 * sourcePaths.types(['x', 'y'], inputs(), ctx) >> found
+        1 * paths.resolve(['x', 'y'], inputs(), ctx) >> new SourcePath([], found)
         1 * spied.isUnread(['x', 'y'], found) >> sources.empty
         asked * spied.single(target, property, member, found, ['a']) >> Optional.of(type('int'))
         1 * spied._
@@ -97,7 +97,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'with a named method, its results select the type'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding(path: ['x']).withUsing(Optional.of('conv'))
         def target = scope()
@@ -107,7 +107,7 @@ class PropertyTypesSpec extends Specification {
 
         then:
         1 * spied.sourcePath(member) >> ['x']
-        1 * sourcePaths.types(['x'], inputs(), ctx) >> [type('S')]
+        1 * paths.resolve(['x'], inputs(), ctx) >> new SourcePath([], [type('S')])
         1 * spied.isUnread(['x'], [type('S')]) >> false
         1 * spied.results('conv', type('String'), member, [type('S')], target) >> [type('R')]
         1 * spied.single(target, property, member, [type('R')], ['a']) >> Optional.of(type('int'))
@@ -130,7 +130,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'one type that is left is selected, else it is an error: left #left'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -156,7 +156,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'without a source, the declared parts select'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def property = optional('a').overloaded([type('int')])
         def member = binding()
         def target = scope()
@@ -174,7 +174,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'the types that accept the absence are asked first, then all: taken #taken'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def candidates = [type('String'), nullable('Object')]
         def sources = [nullable('String')]
         def member = binding()
@@ -224,7 +224,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'without a source, a target with declared parts is one of the types that have properties'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def built = binding(members: [b: binding()])
         def candidates = [type('String'), type('T'), type('U')]
 
@@ -302,7 +302,7 @@ class PropertyTypesSpec extends Specification {
     }
 
     def 'with a named method the results of the selected methods count, else each one of the name: #selected'() {
-        PropertyTypes spied = Spy(constructorArgs: [shapes, sourcePaths, overloads, creation, calls])
+        PropertyTypes spied = Spy(constructorArgs: [shapes, paths, overloads, creation, calls])
         def target = scope()
         def found = selected.collect { type(it) }
         def member = binding(path: ['s'], bound: true).withUsing(Optional.of('conv'))

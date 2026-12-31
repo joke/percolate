@@ -27,7 +27,7 @@ public class PropertyTypes {
     private static final Set<Integer> SELECTION = Set.of(1);
 
     private final Shapes shapes;
-    private final SourcePathCheck sourcePaths;
+    private final SourcePaths paths;
     private final Overloads overloads;
     private final CreationCheck creation;
     private final NamedCalls calls;
@@ -46,7 +46,8 @@ public class PropertyTypes {
     Optional<TypeUse> chosen(
             final TargetCheck.Scope scope, final Property property, final Binding member, final List<String> path) {
         final var source = sourcePath(member);
-        final var sources = sourcePaths.types(source, scope.getInputs(), scope.getCtx());
+        final var sources =
+                paths.resolve(source, scope.getInputs(), scope.getCtx()).getTypes();
         return isUnread(source, sources)
                 ? Optional.of(property.getType())
                 : single(

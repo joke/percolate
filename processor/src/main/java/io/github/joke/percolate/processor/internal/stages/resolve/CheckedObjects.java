@@ -29,7 +29,7 @@ import static java.util.stream.Stream.concat;
 public class CheckedObjects {
 
     private final MappingSources mappings;
-    private final SourcePathCheck sourcePaths;
+    private final SourcePaths paths;
     private final TargetNames targets;
 
     // The facts of one path are put together. The message of an object of a mapping stands at the mapping.
@@ -112,7 +112,7 @@ public class CheckedObjects {
             final Subject subject,
             final SourceCheck.Standing standing,
             final Map<List<String>, String> replaced) {
-        final var types = sourcePaths.types(path, scope.getInputs(), scope.getCtx());
+        final var types = paths.resolve(path, scope.getInputs(), scope.getCtx()).getTypes();
         return new SourceCheck.Checked(path, types, subject, standing, replaced);
     }
 
