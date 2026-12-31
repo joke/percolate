@@ -579,9 +579,16 @@ An extension gets a `TypeUse` in one of three ways:
 * **From a declaration.** `ResolveCtx.typeUse(type, declaration)` reads a type at the method, parameter or field that
   declares it. Use it for each type that a strategy finds in a class. It applies the null marks of that class and the
   compiler option `percolate.nullness.default`.
-* **From its parts.** `TypeUse.nonNull(type, element)` and `TypeUse.nullable(type, element)` describe a type that the
-  strategy builds itself, for example a `Stream` of the target's element. Always give the parts, because the engine and
-  the other extensions read the nullness of an element from them.
+* **By its name.** `ResolveCtx.typeNamed(name, arguments...)` gives the class with this qualified name, for example
+  `ctx.typeNamed("java.util.stream.Stream", element)` for a `Stream` of the target's element. It gives nothing if the
+  compiler does not know the name. Without arguments it gives the raw type. `ResolveCtx.withArguments(type,
+  arguments...)` puts other type arguments on a class that you already have. Always give the arguments of a generic
+  class, because the engine and the other extensions read the nullness of an element from them.
+
+Ask each question about a type with its `TypeUse`, for example `ctx.isType(type, "java.util.List")`. `getType()` gives
+the type of the compiler. You need it only for the text of generated code, and to read a type at its declaration.
+`ResolveCtx.isSameType` and `isAssignableType` compare only the types. `fits` and `isAssignable` compare also the
+nullness.
 
 `Nullability` has only the constants `NON_NULL` and `NULLABLE`. An extension never sees an unspecified nullness, and it
 never reads an annotation.
@@ -650,7 +657,7 @@ An extension written for the old SPI does not compile. The xref:migration.adoc[m
 | `demand.targetType()`, `demand.targetNullness()` | `goal.target()`, a `TypeUse`
 | `demand.declaredChildren()` | nothing: `Construction.constructions(...)` states the form, and the `Rule` gets the supplied names
 | `demand.nullnessOf(...)` | `ResolveCtx.typeUse(type, declaration)`
-| `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isList(type)` and `ctx.asTypeElement(type)`
+| `Containers`, `TypeProbe` | the methods of `ResolveCtx`, for example `ctx.isType(type, "java.util.List")` and `ctx.asTypeElement(type)`
 | a subclass of `Container`, and `SourceProjection` | an implementation of `Sequence` or `Presence`
 |===
 
