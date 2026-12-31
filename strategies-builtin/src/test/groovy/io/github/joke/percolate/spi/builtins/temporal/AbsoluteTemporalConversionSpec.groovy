@@ -54,15 +54,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
                 .toString()
 
         then:
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
-        3 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * ctx.typeElementNamed('java.util.Date') >> dateElement
-        1 * ctx.typeElementNamed('java.time.OffsetDateTime') >> offsetDateTimeElement
-        1 * ctx.typeElementNamed('java.time.ZonedDateTime') >> zonedDateTimeElement
-        1 * dateElement.asType() >> dateType
-        1 * offsetDateTimeElement.asType() >> offsetDateTimeType
-        1 * zonedDateTimeElement.asType() >> zonedDateTimeType
-        3 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.Instant') >> true
+        3 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
+        1 * ctx.typeNamed('java.util.Date') >> Optional.of(TypeUse.nonNull(dateType))
+        1 * ctx.typeNamed('java.time.OffsetDateTime') >> Optional.of(TypeUse.nonNull(offsetDateTimeType))
+        1 * ctx.typeNamed('java.time.ZonedDateTime') >> Optional.of(TypeUse.nonNull(zonedDateTimeType))
         1 * dateType.kind
         1 * offsetDateTimeType.kind
         1 * zonedDateTimeType.kind
@@ -84,10 +80,9 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(dateType, 'java.time.Instant') >> false
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         // JavaPoet resolves the $T target through the mirror's own visitor.
         1 * dateType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('java.util', 'Date')
         1 * instantType.kind
@@ -109,11 +104,10 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(timestampType), ctx))
 
         then:
-        1 * ctx.isType(timestampType, 'java.time.Instant') >> false
-        1 * ctx.isType(timestampType, 'java.util.Date') >> false
-        1 * ctx.isType(timestampType, 'java.sql.Timestamp') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(timestampType), 'java.sql.Timestamp') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * instantType.kind
         1 * timestampType.kind
         0 * _
@@ -130,12 +124,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(offsetDateTimeType, 'java.time.Instant') >> false
-        1 * ctx.isType(offsetDateTimeType, 'java.util.Date') >> false
-        1 * ctx.isType(offsetDateTimeType, 'java.sql.Timestamp') >> false
-        1 * ctx.isType(offsetDateTimeType, 'java.time.OffsetDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.time.OffsetDateTime') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * instantType.kind
         1 * offsetDateTimeType.kind
         0 * _
@@ -157,13 +150,12 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def rendered = specs[0].codegen.render(singleInput(CodeBlock.of('i'))).toString()
 
         then:
-        1 * ctx.isType(zonedDateTimeType, 'java.time.Instant') >> false
-        1 * ctx.isType(zonedDateTimeType, 'java.util.Date') >> false
-        1 * ctx.isType(zonedDateTimeType, 'java.sql.Timestamp') >> false
-        1 * ctx.isType(zonedDateTimeType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(zonedDateTimeType, 'java.time.ZonedDateTime') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.time.ZonedDateTime') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * instantType.kind
         1 * zonedDateTimeType.kind
         0 * _
@@ -183,11 +175,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def specs = Steps.of(absoluteTemporalConversion.conversions(Goals.forTarget(localTimeType), ctx))
 
         then:
-        1 * ctx.isType(localTimeType, 'java.time.Instant') >> false
-        1 * ctx.isType(localTimeType, 'java.util.Date') >> false
-        1 * ctx.isType(localTimeType, 'java.sql.Timestamp') >> false
-        1 * ctx.isType(localTimeType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(localTimeType, 'java.time.ZonedDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(localTimeType), 'java.time.ZonedDateTime') >> false
         0 * _
 
         expect:
@@ -199,12 +191,12 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(sqlDateType))
 
         when:
-        def without = absoluteTemporalConversion.isWithoutInstant(goal, instantType, ctx)
+        def without = absoluteTemporalConversion.isWithoutInstant(goal, TypeUse.nonNull(instantType), ctx)
 
         then:
-        1 * ctx.isAssignableToNamed(sqlDateType, 'java.sql.Date') >> false
-        1 * ctx.isAssignableToNamed(sqlDateType, 'java.sql.Time') >> true
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
+        1 * ctx.isAssignableToNamed(TypeUse.nonNull(sqlDateType), 'java.sql.Date') >> false
+        1 * ctx.isAssignableToNamed(TypeUse.nonNull(sqlDateType), 'java.sql.Time') >> true
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.Instant') >> true
         0 * _
 
         expect:
@@ -215,11 +207,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(instantType), TypeUse.nonNull(dateType))
 
         when:
-        def without = absoluteTemporalConversion.isWithoutInstant(goal, instantType, ctx)
+        def without = absoluteTemporalConversion.isWithoutInstant(goal, TypeUse.nonNull(instantType), ctx)
 
         then:
-        1 * ctx.isAssignableToNamed(dateType, 'java.sql.Date') >> false
-        1 * ctx.isAssignableToNamed(dateType, 'java.sql.Time') >> false
+        1 * ctx.isAssignableToNamed(TypeUse.nonNull(dateType), 'java.sql.Date') >> false
+        1 * ctx.isAssignableToNamed(TypeUse.nonNull(dateType), 'java.sql.Time') >> false
         0 * _
 
         expect:
@@ -231,11 +223,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def goal = Goals.demanding(TypeUse.nonNull(dateType), TypeUse.nonNull(sqlDateType))
 
         when:
-        def without = absoluteTemporalConversion.isWithoutInstant(goal, dateType, ctx)
+        def without = absoluteTemporalConversion.isWithoutInstant(goal, TypeUse.nonNull(dateType), ctx)
 
         then:
-        1 * ctx.isAssignableToNamed(sqlDateType, 'java.sql.Date') >> true
-        1 * ctx.isType(dateType, 'java.time.Instant') >> false
+        1 * ctx.isAssignableToNamed(TypeUse.nonNull(sqlDateType), 'java.sql.Date') >> true
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.time.Instant') >> false
         0 * _
 
         expect:
@@ -249,8 +241,7 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def step = Steps.unwrap(absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.util.Date')
-        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeNamed('java.util.Date') >> Optional.empty()
         0 * _
 
         expect:
@@ -264,8 +255,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def step = Steps.unwrap(absoluteTemporalConversion.toInstantByMethod('java.util.Date', freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.util.Date') >> dateElement
-        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeNamed('java.util.Date') >> Optional.of(TypeUse.nonNull(dateType))
+        1 * freshCtx.typeNamed('java.time.Instant') >> Optional.empty()
         0 * _
 
         expect:
@@ -279,13 +270,10 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def steps = Steps.of(absoluteTemporalConversion.toInstantSteps(freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.util.Date')
-        1 * freshCtx.typeElementNamed('java.time.OffsetDateTime') >> offsetDateTimeElement
-        1 * freshCtx.typeElementNamed('java.time.ZonedDateTime') >> zonedDateTimeElement
-        3 * freshCtx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * offsetDateTimeElement.asType() >> offsetDateTimeType
-        1 * zonedDateTimeElement.asType() >> zonedDateTimeType
-        2 * instantElement.asType() >> instantType
+        1 * freshCtx.typeNamed('java.util.Date') >> Optional.empty()
+        1 * freshCtx.typeNamed('java.time.OffsetDateTime') >> Optional.of(TypeUse.nonNull(offsetDateTimeType))
+        1 * freshCtx.typeNamed('java.time.ZonedDateTime') >> Optional.of(TypeUse.nonNull(zonedDateTimeType))
+        2 * freshCtx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * offsetDateTimeType.kind
         1 * zonedDateTimeType.kind
         2 * instantType.kind
@@ -297,13 +285,13 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'isMethodSpoke is true only for Date/Timestamp'() {
         when:
-        def dateSpoke = absoluteTemporalConversion.isMethodSpoke(dateType, ctx)
-        def offsetSpoke = absoluteTemporalConversion.isMethodSpoke(offsetDateTimeType, ctx)
+        def dateSpoke = absoluteTemporalConversion.isMethodSpoke(TypeUse.nonNull(dateType), ctx)
+        def offsetSpoke = absoluteTemporalConversion.isMethodSpoke(TypeUse.nonNull(offsetDateTimeType), ctx)
 
         then:
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.isType(offsetDateTimeType, 'java.util.Date') >> false
-        1 * ctx.isType(offsetDateTimeType, 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.sql.Timestamp') >> false
         0 * _
 
         expect:
@@ -313,16 +301,16 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'fixedOffsetMethodName maps OffsetDateTime to atOffset, ZonedDateTime to atZone, else empty'() {
         when:
-        def offsetMethod = absoluteTemporalConversion.fixedOffsetMethodName(offsetDateTimeType, ctx)
-        def zonedMethod = absoluteTemporalConversion.fixedOffsetMethodName(zonedDateTimeType, ctx)
-        def dateMethod = absoluteTemporalConversion.fixedOffsetMethodName(dateType, ctx)
+        def offsetMethod = absoluteTemporalConversion.fixedOffsetMethodName(TypeUse.nonNull(offsetDateTimeType), ctx)
+        def zonedMethod = absoluteTemporalConversion.fixedOffsetMethodName(TypeUse.nonNull(zonedDateTimeType), ctx)
+        def dateMethod = absoluteTemporalConversion.fixedOffsetMethodName(TypeUse.nonNull(dateType), ctx)
 
         then:
-        1 * ctx.isType(offsetDateTimeType, 'java.time.OffsetDateTime') >> true
-        1 * ctx.isType(zonedDateTimeType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(zonedDateTimeType, 'java.time.ZonedDateTime') >> true
-        1 * ctx.isType(dateType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(dateType, 'java.time.ZonedDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(offsetDateTimeType), 'java.time.OffsetDateTime') >> true
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(zonedDateTimeType), 'java.time.ZonedDateTime') >> true
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.time.ZonedDateTime') >> false
         0 * _
 
         expect:
@@ -335,10 +323,10 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantByFactory(dateType, freshCtx))
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantByFactory(TypeUse.nonNull(dateType), freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeNamed('java.time.Instant') >> Optional.empty()
         0 * _
 
         expect:
@@ -349,10 +337,10 @@ class AbsoluteTemporalConversionSpec extends Specification {
         ResolveCtx freshCtx = Mock()
 
         when:
-        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantAtFixedOffset(offsetDateTimeType, freshCtx, 'atOffset'))
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantAtFixedOffset(TypeUse.nonNull(offsetDateTimeType), freshCtx, 'atOffset'))
 
         then:
-        1 * freshCtx.typeElementNamed('java.time.Instant')
+        1 * freshCtx.typeNamed('java.time.Instant') >> Optional.empty()
         0 * _
 
         expect:
@@ -361,12 +349,11 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'fromInstantStep dispatches a method-spoke target to the factory form, sourced from Instant'() {
         when:
-        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(dateType, ctx))
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(TypeUse.nonNull(dateType), ctx))
 
         then:
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * instantType.kind
         1 * dateType.kind
         0 * _
@@ -379,13 +366,13 @@ class AbsoluteTemporalConversionSpec extends Specification {
         TypeMirror stringType = Mock()
 
         when:
-        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(stringType, ctx))
+        def step = Steps.unwrap(absoluteTemporalConversion.fromInstantStep(TypeUse.nonNull(stringType), ctx))
 
         then:
-        1 * ctx.isType(stringType, 'java.util.Date') >> false
-        1 * ctx.isType(stringType, 'java.sql.Timestamp') >> false
-        1 * ctx.isType(stringType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(stringType, 'java.time.ZonedDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.util.Date') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.sql.Timestamp') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.time.ZonedDateTime') >> false
         0 * _
 
         expect:
@@ -394,18 +381,14 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'conversions dispatches an Instant target to the three toInstantSteps'() {
         when:
-        def steps = Steps.of(absoluteTemporalConversion.steps(instantType, ctx))
+        def steps = Steps.of(absoluteTemporalConversion.steps(TypeUse.nonNull(instantType), ctx))
 
         then:
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
-        1 * ctx.typeElementNamed('java.util.Date') >> dateElement
-        1 * ctx.typeElementNamed('java.time.OffsetDateTime') >> offsetDateTimeElement
-        1 * ctx.typeElementNamed('java.time.ZonedDateTime') >> zonedDateTimeElement
-        3 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * dateElement.asType() >> dateType
-        1 * offsetDateTimeElement.asType() >> offsetDateTimeType
-        1 * zonedDateTimeElement.asType() >> zonedDateTimeType
-        3 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(instantType), 'java.time.Instant') >> true
+        1 * ctx.typeNamed('java.util.Date') >> Optional.of(TypeUse.nonNull(dateType))
+        1 * ctx.typeNamed('java.time.OffsetDateTime') >> Optional.of(TypeUse.nonNull(offsetDateTimeType))
+        1 * ctx.typeNamed('java.time.ZonedDateTime') >> Optional.of(TypeUse.nonNull(zonedDateTimeType))
+        3 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * dateType.kind
         1 * offsetDateTimeType.kind
         1 * zonedDateTimeType.kind
@@ -418,13 +401,12 @@ class AbsoluteTemporalConversionSpec extends Specification {
 
     def 'conversions dispatches a non-Instant target through fromInstantStep'() {
         when:
-        def steps = Steps.of(absoluteTemporalConversion.steps(dateType, ctx))
+        def steps = Steps.of(absoluteTemporalConversion.steps(TypeUse.nonNull(dateType), ctx))
 
         then:
-        1 * ctx.isType(dateType, 'java.time.Instant') >> false
-        1 * ctx.isType(dateType, 'java.util.Date') >> true
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(dateType), 'java.util.Date') >> true
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * instantType.kind
         1 * dateType.kind
         0 * _
@@ -443,8 +425,8 @@ class AbsoluteTemporalConversionSpec extends Specification {
         def rules = Steps.of(strategy.conversions(goal, ctx))
 
         then:
-        1 * strategy.steps(instantType, ctx) >> Stream.of(step)
-        1 * strategy.isWithoutInstant(goal, instantType, ctx) >> true
+        1 * strategy.steps(TypeUse.nonNull(instantType), ctx) >> Stream.of(step)
+        1 * strategy.isWithoutInstant(goal, TypeUse.nonNull(instantType), ctx) >> true
         1 * strategy._
         0 * _
 

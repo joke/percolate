@@ -18,7 +18,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 3. Temporal conversions
 
-- [ ] 3.1 Port the package `temporal` and its specs to `typeNamed` and to questions with a `TypeUse`. Give `Labels.conversion` and `Labels.simple` a `TypeUse`, with the same text. Verify with the specs, that no check for `null` is left in the package, and that the compile tests for dates pass without a change of an expected text.
+- [x] 3.1 Port the package `temporal` and its specs to `typeNamed` and to questions with a `TypeUse`. Give `Labels.conversion` and `Labels.simple` a `TypeUse`, with the same text. Verify with the specs, that no check for `null` is left in the package, and that the compile tests for dates pass without a change of an expected text.
 
 ## 4. Texts and values
 

@@ -50,7 +50,7 @@ public final class LegacyTemporalFormat implements Conversion {
             return Stream.empty();
         }
         final var target = goal.target();
-        final var toText = ctx.isType(target.getType(), STRING);
+        final var toText = ctx.isType(target, STRING);
         final var input = formatInput.orElseThrow();
         final var problem = values.dateFormatProblem(pattern.get());
         return problem.isPresent()
@@ -93,11 +93,10 @@ public final class LegacyTemporalFormat implements Conversion {
     @VisibleForTesting
     boolean isJavaTime(final Goal goal, final ResolveCtx ctx) {
         return goal.source()
-                .filter(source -> ctx.qualifiedName(source.getType()).startsWith("java.time."))
+                .filter(source -> ctx.qualifiedName(source).startsWith("java.time."))
                 .isPresent();
     }
 
-    // new SimpleDateFormat(pattern).format($L) — a fresh formatter per call, never shared.
     @VisibleForTesting
     Optional<ConversionStep> formatStep(
             final String sourceFqn,
@@ -105,42 +104,34 @@ public final class LegacyTemporalFormat implements Conversion {
             final String pattern,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var sourceElement = ctx.typeElementNamed(sourceFqn);
-        if (sourceElement == null) {
-            return Optional.empty();
-        }
-        final var sourceType = sourceElement.asType();
-        final Codegen codegen =
-                code -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, code.value());
-        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
-                .consuming(Set.of(formatInput)));
+        return ctx.typeNamed(sourceFqn)
+                .map(source -> ConversionStep.from(source, conversion(source, target), formatCodegen(pattern))
+                        .consuming(Set.of(formatInput)));
     }
 
-    // String -> Date/Timestamp via a fresh SimpleDateFormat, its checked ParseException rethrown.
+    @VisibleForTesting
+    Codegen formatCodegen(final String pattern) {
+        return code -> CodeBlock.of("new $T($S).format($L)", SIMPLE_DATE_FORMAT, pattern, code.value());
+    }
+
     @VisibleForTesting
     Optional<ConversionStep> parseStep(
             final TypeUse target, final String pattern, final DirectiveInput formatInput, final ResolveCtx ctx) {
-        final var isTimestamp = legacyTargetKind(target, ctx);
-        if (isTimestamp.isEmpty()) {
-            return Optional.empty();
-        }
-        final var stringElement = ctx.typeElementNamed(STRING);
-        if (stringElement == null) {
-            return Optional.empty();
-        }
-        final var stringType = stringElement.asType();
-        final var codegen = isTimestamp.get() ? timestampParseCodegen(pattern) : dateParseCodegen(pattern);
-        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
-                .consuming(Set.of(formatInput)));
+        return legacyTargetKind(target, ctx)
+                .flatMap(isTimestamp -> ctx.typeNamed(STRING).map(string -> ConversionStep.from(
+                                string,
+                                conversion(string, target),
+                                isTimestamp ? timestampParseCodegen(pattern) : dateParseCodegen(pattern))
+                        .consuming(Set.of(formatInput))));
     }
 
     // Empty when target is neither legacy type; else true for Timestamp, false for Date.
     @VisibleForTesting
     Optional<Boolean> legacyTargetKind(final TypeUse target, final ResolveCtx ctx) {
-        if (ctx.isType(target.getType(), "java.util.Date")) {
+        if (ctx.isType(target, "java.util.Date")) {
             return Optional.of(false);
         }
-        if (ctx.isType(target.getType(), "java.sql.Timestamp")) {
+        if (ctx.isType(target, "java.sql.Timestamp")) {
             return Optional.of(true);
         }
         return Optional.empty();

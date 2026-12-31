@@ -3,6 +3,7 @@ package io.github.joke.percolate.spi.builtins.temporal;
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
+import io.github.joke.percolate.spi.CodeContext;
 import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.Conversion;
@@ -18,6 +19,7 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -71,7 +73,7 @@ public final class TemporalFormat implements Conversion {
         }
         final var target = goal.target();
         final var input = formatInput.orElseThrow();
-        final var toText = ctx.isType(target.getType(), STRING);
+        final var toText = ctx.isType(target, STRING);
         final var problem = values.timeFormatterProblem(pattern.get());
         return problem.isPresent()
                 ? refusal(target, toText, input, problem.get(), ctx)
@@ -91,8 +93,8 @@ public final class TemporalFormat implements Conversion {
 
     @VisibleForTesting
     boolean isTemporal(final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isType(target.getType(), INSTANT.canonicalName())
-                || JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target.getType(), fqn));
+        return ctx.isType(target, INSTANT.canonicalName())
+                || JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target, fqn));
     }
 
     @VisibleForTesting
@@ -110,7 +112,7 @@ public final class TemporalFormat implements Conversion {
                     .flatMap(Optional::stream);
             return concat(fromRoster, formatInstantStep(goal, memberRequest, input, ctx).stream());
         }
-        final var parse = ctx.isType(target.getType(), INSTANT.canonicalName())
+        final var parse = ctx.isType(target, INSTANT.canonicalName())
                 ? parseInstantStep(goal, memberRequest, input, ctx)
                 : parseStep(target, memberRequest, input, ctx);
         return parse.stream();
@@ -124,7 +126,6 @@ public final class TemporalFormat implements Conversion {
                 DEDUP_PREFIX + pattern);
     }
 
-    // sourceFqn.format(formatter) — one over-emitted candidate per roster java.time source type.
     @VisibleForTesting
     Optional<ConversionStep> formatStep(
             final String sourceFqn,
@@ -132,87 +133,89 @@ public final class TemporalFormat implements Conversion {
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var sourceElement = ctx.typeElementNamed(sourceFqn);
-        if (sourceElement == null) {
-            return Optional.empty();
-        }
-        final var sourceType = sourceElement.asType();
-        final Codegen codegen =
-                code -> CodeBlock.of("$L.format($L)", code.value(), code.member(memberRequest.getDedupKey()));
-        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, target.getType()), codegen)
-                .consuming(Set.of(formatInput))
-                .requesting(List.of(memberRequest)));
+        return ctx.typeNamed(sourceFqn)
+                .map(source -> ConversionStep.from(source, conversion(source, target), formatting(memberRequest))
+                        .consuming(Set.of(formatInput))
+                        .requesting(List.of(memberRequest)));
     }
 
-    // Target.parse(str, formatter) — the wanted java.time target, parsed from a String.
+    @VisibleForTesting
+    Codegen formatting(final MemberRequest memberRequest) {
+        return code -> CodeBlock.of("$L.format($L)", code.value(), code.member(memberRequest.getDedupKey()));
+    }
+
     @VisibleForTesting
     Optional<ConversionStep> parseStep(
             final TypeUse target,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var isRosterTarget = JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target.getType(), fqn));
+        final var isRosterTarget = JAVA_TIME_ROSTER.stream().anyMatch(fqn -> ctx.isType(target, fqn));
         if (!isRosterTarget) {
             return Optional.empty();
         }
-        final var stringElement = ctx.typeElementNamed(STRING);
-        if (stringElement == null) {
-            return Optional.empty();
-        }
-        final var stringType = stringElement.asType();
-        final Codegen codegen = code -> CodeBlock.of(
-                "$T.parse($L, $L)", target.getType(), code.value(), code.member(memberRequest.getDedupKey()));
-        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
-                .consuming(Set.of(formatInput))
-                .requesting(List.of(memberRequest)));
+        return ctx.typeNamed(STRING)
+                .map(string -> ConversionStep.from(string, conversion(string, target), parsing(target, memberRequest))
+                        .consuming(Set.of(formatInput))
+                        .requesting(List.of(memberRequest)));
     }
 
-    // formatter.withZone(zone).format(instant).
+    @VisibleForTesting
+    Codegen parsing(final TypeUse target, final MemberRequest memberRequest) {
+        return code -> CodeBlock.of(
+                "$T.parse($L, $L)", target.getType(), code.value(), code.member(memberRequest.getDedupKey()));
+    }
+
     @VisibleForTesting
     Optional<ConversionStep> formatInstantStep(
             final Goal goal,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var instantElement = ctx.typeElementNamed(INSTANT.canonicalName());
-        if (instantElement == null) {
-            return Optional.empty();
-        }
-        final var zoneInput = mappingZone.declared(goal);
-        final var zone = mappingZone.expression(zoneInput, ctx);
-        final Codegen codegen = code -> CodeBlock.of(
-                "$L$Z.withZone($L)$Z.format($L)", code.member(memberRequest.getDedupKey()), zone, code.value());
-        final var instantType = instantElement.asType();
-        final var target = goal.target();
-        return Optional.of(ConversionStep.from(instantType, conversion(instantType, target.getType()), codegen)
-                .consuming(consumed(formatInput, zoneInput))
-                .requesting(List.of(memberRequest)));
+        return ctx.typeNamed(INSTANT.canonicalName())
+                .map(instant -> zoned(goal, instant, memberRequest, formatInput, ctx, formattingAt(memberRequest)));
     }
 
-    // formatter.withZone(zone).parse(str, Instant::from); the zone applies only if the text has no offset.
     @VisibleForTesting
     Optional<ConversionStep> parseInstantStep(
             final Goal goal,
             final MemberRequest memberRequest,
             final DirectiveInput formatInput,
             final ResolveCtx ctx) {
-        final var stringElement = ctx.typeElementNamed(STRING);
-        if (stringElement == null) {
-            return Optional.empty();
-        }
-        final var zoneInput = mappingZone.declared(goal);
-        final var zone = mappingZone.expression(zoneInput, ctx);
-        final Codegen codegen = code -> CodeBlock.of(
+        return ctx.typeNamed(STRING)
+                .map(string -> zoned(goal, string, memberRequest, formatInput, ctx, parsingAt(memberRequest)));
+    }
+
+    @VisibleForTesting
+    BiFunction<CodeBlock, CodeContext, CodeBlock> formattingAt(final MemberRequest memberRequest) {
+        return (zone, code) -> CodeBlock.of(
+                "$L$Z.withZone($L)$Z.format($L)", code.member(memberRequest.getDedupKey()), zone, code.value());
+    }
+
+    @VisibleForTesting
+    BiFunction<CodeBlock, CodeContext, CodeBlock> parsingAt(final MemberRequest memberRequest) {
+        return (zone, code) -> CodeBlock.of(
                 "$L$Z.withZone($L)$Z.parse($L, $T::from)",
                 code.member(memberRequest.getDedupKey()),
                 zone,
                 code.value(),
                 INSTANT);
-        final var stringType = stringElement.asType();
-        final var target = goal.target();
-        return Optional.of(ConversionStep.from(stringType, conversion(stringType, target.getType()), codegen)
+    }
+
+    // A step that gives the formatter a zone, which the rendering gets as its first argument.
+    @VisibleForTesting
+    ConversionStep zoned(
+            final Goal goal,
+            final TypeUse from,
+            final MemberRequest memberRequest,
+            final DirectiveInput formatInput,
+            final ResolveCtx ctx,
+            final BiFunction<CodeBlock, CodeContext, CodeBlock> rendering) {
+        final var zoneInput = mappingZone.declared(goal);
+        final var zone = mappingZone.expression(zoneInput, ctx);
+        return ConversionStep.from(from, conversion(from, goal.target()), code -> rendering.apply(zone, code))
                 .consuming(consumed(formatInput, zoneInput))
-                .requesting(List.of(memberRequest)));
+                .requesting(List.of(memberRequest));
     }
 
     @VisibleForTesting

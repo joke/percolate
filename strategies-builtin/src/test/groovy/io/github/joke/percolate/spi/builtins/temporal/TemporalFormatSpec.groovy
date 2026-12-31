@@ -57,11 +57,10 @@ class TemporalFormatSpec extends Specification {
         def rendered = spec.codegen.render(memberInput(CodeBlock.of('s'), dedupKey, CodeBlock.of('FMT'))).toString()
 
         then:
-        1 * ctx.isType(localDateType, 'java.lang.String') >> false
-        1 * ctx.isType(localDateType, 'java.time.Instant') >> false
-        1 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> stringType
+        1 * ctx.isType(TypeUse.nullable(localDateType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nullable(localDateType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nullable(localDateType), 'java.time.LocalDate') >> true
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         1 * stringType.kind
         1 * localDateType.kind
         // JavaPoet resolves the $T parse target through the mirror's own visitor.
@@ -93,17 +92,12 @@ class TemporalFormatSpec extends Specification {
         def rendered = localDateSpec.codegen.render(memberInput(CodeBlock.of('d'), dedupKey, CodeBlock.of('FMT'))).toString()
 
         then:
-        1 * ctx.isType(stringType, 'java.lang.String') >> true
-        1 * ctx.typeElementNamed('java.time.LocalDate') >> localDateElement
-        1 * ctx.typeElementNamed('java.time.LocalDateTime') >> localDateTimeElement
-        1 * ctx.typeElementNamed('java.time.OffsetDateTime') >> offsetDateTimeElement
-        1 * ctx.typeElementNamed('java.time.ZonedDateTime') >> zonedDateTimeElement
-        1 * localDateElement.asType() >> localDateType
-        1 * localDateTimeElement.asType() >> localDateTimeType
-        1 * offsetDateTimeElement.asType() >> offsetDateTimeType
-        1 * zonedDateTimeElement.asType() >> zonedDateTimeType
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.lang.String') >> true
+        1 * ctx.typeNamed('java.time.LocalDate') >> Optional.of(TypeUse.nonNull(localDateType))
+        1 * ctx.typeNamed('java.time.LocalDateTime') >> Optional.of(TypeUse.nonNull(localDateTimeType))
+        1 * ctx.typeNamed('java.time.OffsetDateTime') >> Optional.of(TypeUse.nonNull(offsetDateTimeType))
+        1 * ctx.typeNamed('java.time.ZonedDateTime') >> Optional.of(TypeUse.nonNull(zonedDateTimeType))
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         1 * ctx.option('percolate.time.zone') >> Optional.empty()
         1 * instantType.kind
         5 * stringType.kind
@@ -133,11 +127,10 @@ class TemporalFormatSpec extends Specification {
         def second = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'yyyy-MM-dd'), ctx))
 
         then:
-        2 * ctx.isType(localDateType, 'java.lang.String') >> false
-        2 * ctx.isType(localDateType, 'java.time.Instant') >> false
-        2 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
-        2 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        2 * stringElement.asType() >> stringType
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.lang.String') >> false
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.Instant') >> false
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.LocalDate') >> true
+        2 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         2 * stringType.kind
         2 * localDateType.kind
         0 * _
@@ -152,11 +145,10 @@ class TemporalFormatSpec extends Specification {
         def second = Steps.of(temporalFormat.conversions(Goals.withFormat(localDateType, 'dd.MM.yyyy'), ctx))
 
         then:
-        2 * ctx.isType(localDateType, 'java.lang.String') >> false
-        2 * ctx.isType(localDateType, 'java.time.Instant') >> false
-        2 * ctx.isType(localDateType, 'java.time.LocalDate') >> true
-        2 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        2 * stringElement.asType() >> stringType
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.lang.String') >> false
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.Instant') >> false
+        2 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.LocalDate') >> true
+        2 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         2 * stringType.kind
         2 * localDateType.kind
         0 * _
@@ -183,12 +175,12 @@ class TemporalFormatSpec extends Specification {
         def specs = Steps.of(temporalFormat.conversions(Goals.withFormat(intType, 'yyyy-MM-dd'), ctx))
 
         then:
-        1 * ctx.isType(intType, 'java.lang.String') >> false
-        1 * ctx.isType(intType, 'java.time.Instant') >> false
-        1 * ctx.isType(intType, 'java.time.LocalDate') >> false
-        1 * ctx.isType(intType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(intType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(intType, 'java.time.ZonedDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.Instant') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.LocalDate') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.ZonedDateTime') >> false
         0 * _
 
         expect:
@@ -216,7 +208,7 @@ class TemporalFormatSpec extends Specification {
                 formatInput(), freshCtx))
 
         then:
-        1 * freshCtx.typeElementNamed('java.time.LocalDate')
+        1 * freshCtx.typeNamed('java.time.LocalDate') >> Optional.empty()
         0 * _
 
         expect:
@@ -230,10 +222,10 @@ class TemporalFormatSpec extends Specification {
         def step = Steps.unwrap(temporalFormat.parseStep(TypeUse.nonNull(intType), temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
-        1 * ctx.isType(intType, 'java.time.LocalDate') >> false
-        1 * ctx.isType(intType, 'java.time.LocalDateTime') >> false
-        1 * ctx.isType(intType, 'java.time.OffsetDateTime') >> false
-        1 * ctx.isType(intType, 'java.time.ZonedDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.LocalDate') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.LocalDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.OffsetDateTime') >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.ZonedDateTime') >> false
         0 * _
 
         expect:
@@ -247,8 +239,8 @@ class TemporalFormatSpec extends Specification {
         def step = Steps.unwrap(temporalFormat.parseStep(TypeUse.nonNull(localDateType), temporalFormat.formatterRequest('p'), formatInput(), freshCtx))
 
         then:
-        1 * freshCtx.isType(localDateType, 'java.time.LocalDate') >> true
-        1 * freshCtx.typeElementNamed('java.lang.String')
+        1 * freshCtx.isType(TypeUse.nonNull(localDateType), 'java.time.LocalDate') >> true
+        1 * freshCtx.typeNamed('java.lang.String') >> Optional.empty()
         0 * _
 
         expect:
@@ -263,8 +255,7 @@ class TemporalFormatSpec extends Specification {
                 .render(memberInput(CodeBlock.of('i'), 'temporal-format:p', CodeBlock.of('FMT')))).toString().trim()
 
         then:
-        1 * ctx.typeElementNamed('java.time.Instant') >> instantElement
-        1 * instantElement.asType() >> instantType
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.of(TypeUse.nonNull(instantType))
         optionReads * ctx.option('percolate.time.zone') >> Optional.empty()
         1 * instantType.kind
         1 * stringType.kind
@@ -294,10 +285,9 @@ class TemporalFormatSpec extends Specification {
                 .render(memberInput(CodeBlock.of('s'), 'temporal-format:HH', CodeBlock.of('FMT')))).toString().trim()
 
         then:
-        1 * ctx.isType(instantType, 'java.lang.String') >> false
-        1 * ctx.isType(instantType, 'java.time.Instant') >> true
-        1 * ctx.typeElementNamed('java.lang.String') >> stringElement
-        1 * stringElement.asType() >> stringType
+        1 * ctx.isType(TypeUse.nullable(instantType), 'java.lang.String') >> false
+        1 * ctx.isType(TypeUse.nullable(instantType), 'java.time.Instant') >> true
+        1 * ctx.typeNamed('java.lang.String') >> Optional.of(TypeUse.nonNull(stringType))
         1 * instantType.kind
         1 * stringType.kind
         0 * _
@@ -322,7 +312,7 @@ class TemporalFormatSpec extends Specification {
         def answers = Steps.of(temporalFormat.refusal(TypeUse.nonNull(localDateType), toText, input, 'wrong', ctx))
 
         then:
-        asked * ctx.isType(localDateType, 'java.time.Instant') >> true
+        asked * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.Instant') >> true
         0 * _
 
         expect:
@@ -342,8 +332,8 @@ class TemporalFormatSpec extends Specification {
         def answers = Steps.of(temporalFormat.refusal(TypeUse.nonNull(intType), false, formatInput(), 'wrong', ctx))
 
         then:
-        1 * ctx.isType(intType, 'java.time.Instant') >> false
-        4 * ctx.isType(intType) { it.startsWith('java.time.') } >> false
+        1 * ctx.isType(TypeUse.nonNull(intType), 'java.time.Instant') >> false
+        4 * ctx.isType(TypeUse.nonNull(intType)) { it.startsWith('java.time.') } >> false
         0 * _
 
         expect:
@@ -361,7 +351,7 @@ class TemporalFormatSpec extends Specification {
                 temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
-        1 * ctx.typeElementNamed('java.time.Instant')
+        1 * ctx.typeNamed('java.time.Instant') >> Optional.empty()
         0 * _
 
         expect:
@@ -374,7 +364,7 @@ class TemporalFormatSpec extends Specification {
                 temporalFormat.formatterRequest('p'), formatInput(), ctx))
 
         then:
-        1 * ctx.typeElementNamed('java.lang.String')
+        1 * ctx.typeNamed('java.lang.String') >> Optional.empty()
         0 * _
 
         expect:
@@ -403,7 +393,7 @@ class TemporalFormatSpec extends Specification {
         def answers = Steps.of(temporalFormat.conversions(goal, ctx))
 
         then:
-        1 * ctx.isType(stringType, 'java.lang.String') >> true
+        1 * ctx.isType(TypeUse.nonNull(stringType), 'java.lang.String') >> true
         0 * _
 
         expect:
@@ -418,8 +408,8 @@ class TemporalFormatSpec extends Specification {
         def temporal = temporalFormat.isTemporal(TypeUse.nonNull(localDateType), ctx)
 
         then:
-        1 * ctx.isType(localDateType, 'java.time.Instant') >> false
-        (1..4) * ctx.isType(localDateType) { it.startsWith('java.time.') } >> true
+        1 * ctx.isType(TypeUse.nonNull(localDateType), 'java.time.Instant') >> false
+        (1..4) * ctx.isType(TypeUse.nonNull(localDateType)) { it.startsWith('java.time.') } >> true
         0 * _
 
         expect:

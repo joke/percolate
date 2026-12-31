@@ -2,15 +2,14 @@ package io.github.joke.percolate.spi.builtins.temporal;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -37,64 +36,33 @@ public final class LocalTemporalConversion implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        return steps(goal.target().getType(), ctx);
+        return steps(goal.target(), ctx);
     }
 
     @VisibleForTesting
-    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeUse target, final ResolveCtx ctx) {
         if (ctx.isType(target, LOCAL_DATE_TIME)) {
-            return atStartOfDayStep(ctx).stream();
+            return methodStep(LOCAL_DATE, LOCAL_DATE_TIME, "atStartOfDay", ctx).stream();
         }
         if (ctx.isType(target, LOCAL_DATE)) {
-            return concat(toLocalDateStep(ctx).stream(), sqlStep(SQL_DATE, LOCAL_DATE, "toLocalDate", ctx).stream());
+            return concat(
+                    methodStep(LOCAL_DATE_TIME, LOCAL_DATE, "toLocalDate", ctx).stream(),
+                    methodStep(SQL_DATE, LOCAL_DATE, "toLocalDate", ctx).stream());
         }
         if (ctx.isType(target, LOCAL_TIME)) {
-            return sqlStep(SQL_TIME, LOCAL_TIME, "toLocalTime", ctx).stream();
+            return methodStep(SQL_TIME, LOCAL_TIME, "toLocalTime", ctx).stream();
         }
         return Stream.empty();
     }
 
-    // An SQL type to the java.time type that it stands for, via its own method.
     @VisibleForTesting
-    Optional<ConversionStep> sqlStep(
+    Optional<ConversionStep> methodStep(
             final String source, final String target, final String method, final ResolveCtx ctx) {
-        final var sourceElement = ctx.typeElementNamed(source);
-        final var targetElement = ctx.typeElementNamed(target);
-        if (sourceElement == null || targetElement == null) {
-            return Optional.empty();
-        }
-        final var sourceType = sourceElement.asType();
-        final var targetType = targetElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$L.$N()", code.value(), method);
-        return Optional.of(ConversionStep.from(sourceType, conversion(sourceType, targetType), codegen));
+        return ctx.typeNamed(source).flatMap(from -> ctx.typeNamed(target).map(to -> step(from, to, method)));
     }
 
-    // LocalDate → LocalDateTime via atStartOfDay() — the source inherently carries no time.
     @VisibleForTesting
-    Optional<ConversionStep> atStartOfDayStep(final ResolveCtx ctx) {
-        final var localDateElement = ctx.typeElementNamed(LOCAL_DATE);
-        final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
-        if (localDateElement == null || localDateTimeElement == null) {
-            return Optional.empty();
-        }
-        final var localDateType = localDateElement.asType();
-        final var localDateTimeType = localDateTimeElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$L.atStartOfDay()", code.value());
-        return Optional.of(ConversionStep.from(localDateType, conversion(localDateType, localDateTimeType), codegen));
-    }
-
-    // LocalDateTime → LocalDate via toLocalDate() — a user-requested narrowing, not a hub truncation.
-    @VisibleForTesting
-    Optional<ConversionStep> toLocalDateStep(final ResolveCtx ctx) {
-        final var localDateElement = ctx.typeElementNamed(LOCAL_DATE);
-        final var localDateTimeElement = ctx.typeElementNamed(LOCAL_DATE_TIME);
-        if (localDateElement == null || localDateTimeElement == null) {
-            return Optional.empty();
-        }
-        final var localDateType = localDateElement.asType();
-        final var localDateTimeType = localDateTimeElement.asType();
-        final Codegen codegen = code -> CodeBlock.of("$L.toLocalDate()", code.value());
-        return Optional.of(
-                ConversionStep.from(localDateTimeType, conversion(localDateTimeType, localDateType), codegen));
+    ConversionStep step(final TypeUse from, final TypeUse to, final String method) {
+        return ConversionStep.from(from, conversion(from, to), code -> CodeBlock.of("$L.$N()", code.value(), method));
     }
 }
