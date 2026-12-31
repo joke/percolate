@@ -20,6 +20,7 @@ class TargetNamesSpec extends Specification {
         'name' | ['name']          | Optional.of('name')
         'Name' | ['name']          | Optional.of('name')
         'URL'  | ['uRL']           | Optional.of('uRL')
+        'name' | ['Name']          | Optional.of('Name')
         'name' | ['naMe']          | Optional.empty()
         'name' | ['Name', 'name']  | Optional.of('name')
         'Name' | ['name', 'Name']  | Optional.of('Name')

@@ -7,23 +7,26 @@ import jakarta.inject.Inject;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static java.lang.Character.isUpperCase;
-import static java.lang.Character.toLowerCase;
 import static java.util.stream.Collectors.toUnmodifiableList;
+import static java.util.stream.Collectors.toUnmodifiableSet;
+import static java.util.stream.IntStream.range;
 import static javax.lang.model.element.Modifier.ABSTRACT;
 import static javax.lang.model.element.Modifier.TRANSIENT;
 import static javax.lang.model.type.TypeKind.VOID;
 
-// The properties of a source that percolate asks for (design D4 of change check-unmapped-properties): a name that a
-// path can read and that is data. Data is an instance field that is not transient, of the class or a superclass, or
-// an abstract accessor whose result is not the class itself. A name without a field is calculated, and a field that
-// no path can read cannot be mapped. Names are compared without their case.
+// The properties of a source that percolate asks for (design D4 of change compare-read-members): a name that a path can
+// read and that is data. A name is data if an instance field that is not transient, of the class or a superclass, has
+// it, or if a read of it states an abstract method whose result is not the class itself. A name without a field is
+// calculated, and a field that no path can read cannot be mapped. Field names are compared without their case. No name
+// of a method is read here: only an accessor knows how a name becomes a member.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class SourceData {
 
     private final SourceReads reads;
+    private final PathMatch match;
 
     // The names that are asked for at a source that can have each of the types, each one time.
     @VisibleForTesting
@@ -40,33 +43,40 @@ public class SourceData {
     // In the order of the properties that a path can read. One datum is asked for under one name.
     @VisibleForTesting
     Stream<String> of(final TypeUse type, final ResolveCtx ctx) {
-        final var properties = reads.properties(type, ctx);
         final var value = reads.value(type, ctx);
-        final var asked = ctx.everyMember(value)
-                .flatMap(member -> candidates(member, value, ctx))
+        final var fields = ctx.everyMember(value)
+                .filter(this::isField)
+                .map(Member::getName)
                 .collect(toUnmodifiableList());
-        return properties.stream().filter(property -> isAsked(property, asked, properties));
+        final var data = reads.properties(type, ctx).stream()
+                .map(name -> datum(type, name, ctx))
+                .filter(datum -> isData(datum, value, fields, ctx))
+                .collect(toUnmodifiableList());
+        return range(0, data.size()).filter(index -> isFirst(data, index)).mapToObj(index -> data.get(index)
+                .getName());
     }
 
-    // The names that can stand for the datum of a member, the preferred one first, or none for a member without data.
+    // A property with the members that its reads state.
     @VisibleForTesting
-    Stream<List<String>> candidates(final Member member, final TypeUse type, final ResolveCtx ctx) {
-        if (isField(member)) {
-            return Stream.of(List.of(member.getName()));
-        }
-        return isAbstractAccessor(member, type, ctx)
-                ? Stream.of(List.of(propertyOf(member.getName()), member.getName()))
-                : Stream.empty();
+    Datum datum(final TypeUse type, final String name, final ResolveCtx ctx) {
+        return new Datum(
+                name,
+                reads.reads(type, name, ctx)
+                        .flatMap(found -> found.getRead().getMember().stream())
+                        .collect(toUnmodifiableList()));
     }
 
-    // Whether the property is the first name of a datum that a path can read.
     @VisibleForTesting
-    boolean isAsked(final String property, final List<List<String>> data, final List<String> properties) {
-        return data.stream().anyMatch(candidates -> candidates.stream()
-                .flatMap(candidate -> properties.stream().filter(candidate::equalsIgnoreCase))
-                .findFirst()
-                .filter(property::equals)
-                .isPresent());
+    boolean isData(final Datum datum, final TypeUse value, final List<String> fields, final ResolveCtx ctx) {
+        return fields.stream().anyMatch(datum.getName()::equalsIgnoreCase)
+                || datum.getMembers().stream().anyMatch(member -> isAbstractRead(member, value, ctx));
+    }
+
+    // Whether no earlier datum is the same property, such as a second name of one method.
+    @VisibleForTesting
+    boolean isFirst(final List<Datum> data, final int index) {
+        final var segment = data.get(index).segment();
+        return data.subList(0, index).stream().noneMatch(earlier -> match.isSameSegment(earlier.segment(), segment));
     }
 
     @VisibleForTesting
@@ -75,11 +85,8 @@ public class SourceData {
     }
 
     @VisibleForTesting
-    boolean isAbstractAccessor(final Member member, final TypeUse type, final ResolveCtx ctx) {
-        return member.isMethod()
-                && member.getModifiers().contains(ABSTRACT)
-                && member.getParameters().isEmpty()
-                && isOtherValue(member, type, ctx);
+    boolean isAbstractRead(final Member member, final TypeUse type, final ResolveCtx ctx) {
+        return member.isMethod() && member.getModifiers().contains(ABSTRACT) && isOtherValue(member, type, ctx);
     }
 
     // A result that is no value reads nothing, and one of the class itself is a method such as copy().
@@ -89,25 +96,15 @@ public class SourceData {
         return ctx.kind(result) != VOID && !ctx.isSameType(ctx.erasure(result), ctx.erasure(type));
     }
 
-    // The property that a getter reads, else the name of the method.
-    @VisibleForTesting
-    String propertyOf(final String accessor) {
-        return Stream.of("get", "is")
-                .filter(prefix -> isGetter(accessor, prefix))
-                .map(prefix -> decapitalized(accessor.substring(prefix.length())))
-                .findFirst()
-                .orElse(accessor);
-    }
+    @Value
+    static class Datum {
+        String name;
+        List<Member> members;
 
-    @VisibleForTesting
-    boolean isGetter(final String accessor, final String prefix) {
-        return accessor.length() > prefix.length()
-                && accessor.startsWith(prefix)
-                && isUpperCase(accessor.charAt(prefix.length()));
-    }
-
-    @VisibleForTesting
-    String decapitalized(final String name) {
-        return toLowerCase(name.charAt(0)) + name.substring(1);
+        @VisibleForTesting
+        SourcePath.Segment segment() {
+            return new SourcePath.Segment(
+                    name, members.stream().map(Member::getElement).collect(toUnmodifiableSet()));
+        }
     }
 }

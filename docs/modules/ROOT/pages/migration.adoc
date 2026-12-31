@@ -431,6 +431,20 @@ Name each one that you do not set. A method that is no property of the class, su
 `@Singular` field `tags`, is not asked for, see
 xref:target-construction.adoc#_methods_of_a_builder_that_are_no_property[Methods of a builder that are no property].
 
+=== A method such as `String isOpen()` is no getter
+
+A path reads a property if it reads the same method or field as the accessor of this property. `isOpen` is a getter of
+`open` only if it gives a `boolean`. With `String isOpen()` beside a `String open()`, or beside a field `open`, a path to
+`person.isOpen` calls `isOpen()` and does not read `open`. With the level `ERROR` for the source, percolate then reports
+`person.open`, because its value is lost. Read it too, or leave it out:
+
+[source,java]
+----
+@Map(target = "open", source = "person.open")
+
+@Ignore(source = "person.open")
+----
+
 === Declarations without an effect are errors
 
 These declarations compiled before 2.0.0, or gave an unclear error:

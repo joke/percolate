@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
-import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.model.Fill;
+import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subject;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
@@ -24,13 +24,15 @@ import static java.util.stream.Stream.concat;
 // The objects whose data the check of the source reads, by their path: each parameter without @Ambient, and each object
 // at the source path or the over path of a mapping of equal names (design D4 of change add-patch-mapping). The object
 // at the source of a mapping with an over is a patch. A property of the object at the over is replaced if the target
-// has a supply for the same name, which is a member of the binding at the target of the mapping.
+// has a supply for the same name, which is a member of the binding at the target of the mapping. Each path is resolved
+// here, one time, also the path of each property that is data.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class CheckedObjects {
 
     private final MappingSources mappings;
     private final SourcePaths paths;
     private final TargetNames targets;
+    private final SourceData data;
 
     // The facts of one path are put together. The message of an object of a mapping stands at the mapping.
     @VisibleForTesting
@@ -44,7 +46,8 @@ public class CheckedObjects {
                                 fills.stream()
                                         .filter(fill -> !fill.getOverPath().isEmpty())
                                         .map(fill -> over(scope, fill, binding))))
-                .forEach(object -> objects.merge(object.getPath(), object, this::merged));
+                .forEach(object -> objects.merge(object.getPath().names(), object, this::merged));
+        objects.replaceAll((names, object) -> withProperties(object, scope.getCtx()));
         return objects;
     }
 
@@ -52,30 +55,40 @@ public class CheckedObjects {
     Stream<SourceCheck.Checked> parameters(final TargetCheck.Scope scope) {
         return scope.getInputs().getAll().stream()
                 .filter(input -> !input.isAmbient())
-                .map(input -> parameter(input, scope.getMethod()));
+                .map(input -> parameter(scope, input.sourceName()));
     }
 
     @VisibleForTesting
-    SourceCheck.Checked parameter(final Input input, final Subject method) {
-        return new SourceCheck.Checked(List.of(input.sourceName()), List.of(input.getType()), method, PLAIN, Map.of());
+    SourceCheck.Checked parameter(final TargetCheck.Scope scope, final String name) {
+        return new SourceCheck.Checked(
+                paths.start(List.of(name), scope.getInputs()), scope.getMethod(), PLAIN, Map.of(), List.of());
     }
 
     @VisibleForTesting
     SourceCheck.Checked source(final TargetCheck.Scope scope, final Fill fill) {
-        return object(
-                scope,
-                mappings.pathOf(scope, fill),
+        return new SourceCheck.Checked(
+                paths.resolve(mappings.pathOf(scope, fill), scope.getInputs(), scope.getCtx()),
                 fill.getSubject(),
                 fill.getOverPath().isEmpty() ? PLAIN : PATCH,
-                Map.of());
+                Map.of(),
+                List.of());
     }
 
     @VisibleForTesting
     SourceCheck.Checked over(final TargetCheck.Scope scope, final Fill fill, final Binding binding) {
+        final var over = paths.resolve(fill.getOverPath(), scope.getInputs(), scope.getCtx());
         final var replaced = at(binding, fill.getTargetPath())
-                .map(target -> replaced(fill, target))
+                .map(target -> replaced(scope.getCtx(), over, fill.getTargetPath(), target))
                 .orElseGet(Map::of);
-        return object(scope, fill.getOverPath(), fill.getSubject(), BELOW, replaced);
+        return new SourceCheck.Checked(over, fill.getSubject(), BELOW, replaced, List.of());
+    }
+
+    // The path of each property of the object that is data.
+    @VisibleForTesting
+    SourceCheck.Checked withProperties(final SourceCheck.Checked object, final ResolveCtx ctx) {
+        return object.withProperties(data.names(object.getPath().getTypes(), ctx).stream()
+                .map(name -> paths.below(object.getPath(), name, ctx))
+                .collect(toUnmodifiableList()));
     }
 
     // The binding at a target path as the author writes it: a member has the name of its property.
@@ -94,10 +107,10 @@ public class CheckedObjects {
 
     // The property of the object at the over for each member of the target, with the name of that member.
     @VisibleForTesting
-    Map<List<String>, String> replaced(final Fill fill, final Binding node) {
+    Map<SourcePath, String> replaced(
+            final ResolveCtx ctx, final SourcePath over, final List<String> target, final Binding node) {
         return node.getMembers().keySet().stream()
-                .collect(toMap(
-                        name -> below(fill.getOverPath(), name), name -> join(".", below(fill.getTargetPath(), name))));
+                .collect(toMap(name -> paths.below(over, name, ctx), name -> join(".", below(target, name))));
     }
 
     @VisibleForTesting
@@ -106,22 +119,11 @@ public class CheckedObjects {
     }
 
     @VisibleForTesting
-    SourceCheck.Checked object(
-            final TargetCheck.Scope scope,
-            final List<String> path,
-            final Subject subject,
-            final SourceCheck.Standing standing,
-            final Map<List<String>, String> replaced) {
-        final var types = paths.resolve(path, scope.getInputs(), scope.getCtx()).getTypes();
-        return new SourceCheck.Checked(path, types, subject, standing, replaced);
-    }
-
-    @VisibleForTesting
     SourceCheck.Checked merged(final SourceCheck.Checked first, final SourceCheck.Checked second) {
         final var replaced = new LinkedHashMap<>(first.getReplaced());
         replaced.putAll(second.getReplaced());
         return new SourceCheck.Checked(
-                second.getPath(), second.getTypes(), place(first, second), standing(first, second), replaced);
+                second.getPath(), place(first, second), standing(first, second), replaced, List.of());
     }
 
     // The later object has the place, unless only the earlier one belongs to a mapping with an over.

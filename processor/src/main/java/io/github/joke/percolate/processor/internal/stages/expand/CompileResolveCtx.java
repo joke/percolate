@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -57,6 +58,10 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final PermittedSubtypes subtypes = new PermittedSubtypes();
     private final PackageElement from;
     private final Set<TypeElement> reported = new HashSet<>();
+
+    // The members of one use of a class, kept for the mapper: each segment of a source path asks for all of them, and
+    // to read them again for each one makes a class with many properties slow.
+    private final Map<List<Object>, List<Member>> given = new ConcurrentHashMap<>();
 
     // The unusable members that are given although the generated code cannot use them.
     private final Predicate<Element> revealed;
@@ -131,9 +136,28 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public Stream<Member> members(final TypeUse type) {
         return classOf(type)
-                .map(element -> read(type, element))
-                .orElseGet(Stream::empty)
-                .filter(member -> isWritable(member) || isRevealed(member.getElement()));
+                .map(element -> given.computeIfAbsent(identity(type), key -> writable(type, element)))
+                .orElseGet(List::of)
+                .stream();
+    }
+
+    @VisibleForTesting
+    List<Member> writable(final TypeUse type, final TypeElement element) {
+        return read(type, element)
+                .filter(member -> isWritable(member) || isRevealed(member.getElement()))
+                .collect(toUnmodifiableList());
+    }
+
+    // What the members of a use depend on: the type of the compiler itself and the qualifiers of each part. The
+    // equality
+    // of TypeUse compares names and ignores the modifiability, so it cannot be the key.
+    @VisibleForTesting
+    List<Object> identity(final TypeUse type) {
+        return List.of(
+                type.getType(),
+                type.getNullness(),
+                type.getModifiability(),
+                type.getArguments().stream().map(this::identity).collect(toUnmodifiableList()));
     }
 
     @VisibleForTesting

@@ -13,6 +13,7 @@ import static io.github.joke.percolate.processor.internal.stages.resolve.SourceC
 import static io.github.joke.percolate.processor.test.Graphs.binding
 import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
+import static io.github.joke.percolate.processor.test.Graphs.sourcePath
 import static io.github.joke.percolate.processor.test.Graphs.type
 
 /** The objects that the check of the source reads, and what each of them is. */
@@ -21,8 +22,9 @@ class CheckedObjectsSpec extends Specification {
 
     MappingSources mappings = Mock()
     SourcePaths paths = Mock()
+    SourceData data = Mock()
     ResolveCtx ctx = Mock()
-    CheckedObjects objects = new CheckedObjects(mappings, paths, new TargetNames())
+    CheckedObjects objects = new CheckedObjects(mappings, paths, new TargetNames(), data)
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -30,8 +32,8 @@ class CheckedObjectsSpec extends Specification {
 
     static SourceCheck.Checked checked(final String path, final Subject subject,
                                        final SourceCheck.Standing standing = PLAIN,
-                                       final Map<List<String>, String> replaced = [:]) {
-        new SourceCheck.Checked(path.split('\\.').toList(), [type('T')], subject, standing, replaced)
+                                       final Map<SourcePath, String> replaced = [:]) {
+        new SourceCheck.Checked(sourcePath(path, [type('T')]), subject, standing, replaced, [])
     }
 
     TargetCheck.Scope scope() {
@@ -41,9 +43,17 @@ class CheckedObjectsSpec extends Specification {
     }
 
     def 'each parameter without @Ambient is checked at the method'() {
+        def target = scope()
+
+        when:
+        def found = objects.parameters(target).toList()
+
+        then:
+        1 * paths.start(['current'], target.inputs) >> sourcePath('current', [type('T')])
+        0 * _
+
         expect:
-        objects.parameters(scope()).toList() ==
-                [new SourceCheck.Checked(['current'], [type('Current')], method, PLAIN, [:])]
+        found == [checked('current', method)]
     }
 
     def 'the object at the source is a patch only with an over: #standing'() {
@@ -55,7 +65,7 @@ class CheckedObjectsSpec extends Specification {
 
         then:
         1 * mappings.pathOf(target, fill) >> ['patch']
-        1 * paths.resolve(['patch'], target.inputs, ctx) >> new SourcePath([], [type('T')])
+        1 * paths.resolve(['patch'], target.inputs, ctx) >> sourcePath('patch', [type('T')])
         0 * _
 
         expect:
@@ -65,6 +75,23 @@ class CheckedObjectsSpec extends Specification {
         over        | standing
         []          | PLAIN
         ['current'] | PATCH
+    }
+
+    def 'each object gets the path of each property that is data'() {
+        def object = checked('current', declared)
+
+        when:
+        def found = objects.withProperties(object, ctx)
+
+        then:
+        1 * data.names([type('T')], ctx) >> ['a', 'b']
+        1 * paths.below(object.path, 'a', ctx) >> sourcePath('current.a')
+        1 * paths.below(object.path, 'b', ctx) >> sourcePath('current.b')
+        0 * _
+
+        expect:
+        found.properties == [sourcePath('current.a'), sourcePath('current.b')]
+        found.path == object.path
     }
 
     def 'the binding at a target path'() {
@@ -92,24 +119,26 @@ class CheckedObjectsSpec extends Specification {
         def found = objects.over(scoped, fill, root)
 
         then:
-        1 * paths.resolve(['current'], scoped.inputs, ctx) >> new SourcePath([], [type('T')])
+        1 * paths.resolve(['current'], scoped.inputs, ctx) >> sourcePath('current', [type('T')])
+        calls * paths.below(sourcePath('current', [type('T')]), name, ctx) >> sourcePath("current.${name}")
         0 * _
 
         expect:
-        found == checked('current', declared, BELOW, replaced)
+        found == checked('current', declared, BELOW,
+                replaced.collectEntries { path, text -> [(sourcePath(path)): text] })
 
         where:
-        target      | replaced
-        []          | [(['current', 'address']): 'address']
-        ['address'] | [(['current', 'city']): 'address.city']
-        ['Address'] | [(['current', 'city']): 'Address.city']
-        ['other']   | [:]
+        target      | calls | name      | replaced
+        []          | 1     | 'address' | ['current.address': 'address']
+        ['address'] | 1     | 'city'    | ['current.city': 'address.city']
+        ['Address'] | 1     | 'city'    | ['current.city': 'Address.city']
+        ['other']   | 0     | 'none'    | [:]
     }
 
     def 'the facts of one path are put together'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames()])
-        def first = checked('p', declared, BELOW, [(['p', 'a']): 'a'])
-        def second = checked('p', other, PLAIN, [(['p', 'b']): 'b'])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames(), data])
+        def first = checked('p', declared, BELOW, [(sourcePath('p.a')): 'a'])
+        def second = checked('p', other, PLAIN, [(sourcePath('p.b')): 'b'])
 
         when:
         def merged = spied.merged(first, second)
@@ -121,7 +150,7 @@ class CheckedObjectsSpec extends Specification {
         0 * _
 
         expect:
-        merged == checked('p', declared, PATCH, [(['p', 'a']): 'a', (['p', 'b']): 'b'])
+        merged == checked('p', declared, PATCH, [(sourcePath('p.a')): 'a', (sourcePath('p.b')): 'b'])
     }
 
     def 'the mapping with an over gives the place: #first and #second'() {
@@ -143,13 +172,15 @@ class CheckedObjectsSpec extends Specification {
     }
 
     def 'the objects are the parameters, then the sources, then the objects at an over, one for each path'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames()])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames(), data])
         def fill = new Fill([], ['patch'], ['current'], declared)
         def root = binding()
         def parameter = checked('current', method)
         def patch = checked('patch', declared, PATCH)
         def over = checked('current', declared, BELOW)
         def merged = checked('current', declared, BELOW)
+        def filled = checked('current', other, BELOW)
+        def filledPatch = checked('patch', other, PATCH)
         def target = scope()
 
         when:
@@ -160,12 +191,14 @@ class CheckedObjectsSpec extends Specification {
         1 * spied.source(target, fill) >> patch
         1 * spied.over(target, fill, root) >> over
         1 * spied.merged(parameter, over) >> merged
+        1 * spied.withProperties(merged, ctx) >> filled
+        1 * spied.withProperties(patch, ctx) >> filledPatch
         1 * spied._
         0 * _
 
         expect:
         found.keySet().toList() == [['current'], ['patch']]
-        found[['current']].is(merged)
-        found[['patch']].is(patch)
+        found[['current']].is(filled)
+        found[['patch']].is(filledPatch)
     }
 }

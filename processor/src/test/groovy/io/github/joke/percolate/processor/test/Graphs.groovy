@@ -13,6 +13,7 @@ import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.Operand
 import io.github.joke.percolate.processor.internal.graph.RuleNode
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePath
 import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.MethodCandidate
@@ -24,6 +25,8 @@ import io.github.joke.percolate.spi.Receiver
 import io.github.joke.percolate.spi.Rule
 import io.github.joke.percolate.spi.ThisReceiver
 import io.github.joke.percolate.spi.TypeUse
+
+import javax.lang.model.element.Element
 
 /**
  * Small builders for the values of the search: types, goals, rules and their nodes. All of them are real values, so a
@@ -53,6 +56,14 @@ class Graphs {
 
     static Binding binding(final Map values = [:]) {
         new Binding(values.options ?: [], values.members ?: [:], values.path ?: [], values.bound ?: false, (values.ignored ?: []) as Set)
+    }
+
+    /** A resolved source path: each segment with the members that {@code members} names for it. */
+    static SourcePath sourcePath(final String dotted, final List<TypeUse> types = [],
+                                 final Map<String, Element> members = [:]) {
+        new SourcePath(dotted.split('\\.').collect { String name ->
+            new SourcePath.Segment(name, members.containsKey(name) ? [members[name]] as Set : [] as Set)
+        }, types)
     }
 
     static Input input(final String parameter, final TypeUse type, final boolean ambient = false) {

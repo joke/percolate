@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.spi.Member
+import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Nullability
 import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.CallableMethods
@@ -362,7 +363,7 @@ class CompileResolveCtxSpec extends Specification {
         reason.endsWith('of a.B is not accessible from the generated class')
     }
 
-    def 'the members are those read whose types can be written, or that are revealed: #writable, #shown'() {
+    def 'the members that are given are those read whose types can be written, or that are revealed: #writable, #shown'() {
         def use = TypeUse.nonNull(Mock(TypeMirror))
         TypeElement element = Mock()
         Element declaration = Mock()
@@ -370,10 +371,9 @@ class CompileResolveCtxSpec extends Specification {
         CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
 
         when:
-        def found = spied.members(use).toList()
+        def found = spied.writable(use, element)
 
         then:
-        1 * spied.classOf(use) >> Optional.of(element)
         1 * spied.read(use, element) >> Stream.of(member)
         1 * spied.isWritable(member) >> writable
         (writable ? 0 : 1) * spied.isRevealed(declaration) >> shown
@@ -388,6 +388,41 @@ class CompileResolveCtxSpec extends Specification {
         true     | false
         false    | true
         false    | false
+    }
+
+    def 'the members of one use are read one time, and the class is asked for each time'() {
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        TypeElement element = Mock()
+        def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, Mock(Element))
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
+
+        when:
+        def first = spied.members(use).toList()
+        def second = spied.members(use).toList()
+
+        then:
+        2 * spied.classOf(use) >> Optional.of(element)
+        2 * spied.identity(use) >> ['key']
+        1 * spied.writable(use, element) >> [member]
+        2 * spied._
+        0 * _
+
+        expect:
+        first == [member]
+        second == [member]
+    }
+
+    def 'uses that differ in a qualifier or in the type of the compiler are different keys'() {
+        TypeMirror type = Mock()
+        TypeMirror other = Mock()
+        def use = TypeUse.nonNull(type, TypeUse.nonNull(other))
+
+        expect:
+        ctx.identity(use) == ctx.identity(TypeUse.nonNull(type, TypeUse.nonNull(other)))
+        ctx.identity(use) != ctx.identity(use.withNullness(Nullability.NULLABLE))
+        ctx.identity(use) != ctx.identity(use.withModifiability(Modifiability.UNMODIFIABLE))
+        ctx.identity(use) != ctx.identity(TypeUse.nonNull(type, TypeUse.nullable(other)))
+        ctx.identity(use) != ctx.identity(TypeUse.nonNull(other, TypeUse.nonNull(other)))
     }
 
     def 'every member is each one that is read'() {
