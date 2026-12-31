@@ -58,9 +58,9 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         !result
     }
 
-    def 'isAssignable delegates to Types.isAssignable, true case'() {
+    def 'isAssignableType delegates to Types.isAssignable, true case'() {
         when:
-        def result = ctx.isAssignable(a, b)
+        def result = ctx.isAssignableType(a, b)
 
         then:
         1 * types.isAssignable(a, b) >> true
@@ -70,9 +70,9 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         result
     }
 
-    def 'isAssignable delegates to Types.isAssignable, false case'() {
+    def 'isAssignableType delegates to Types.isAssignable, false case'() {
         when:
-        def result = ctx.isAssignable(a, b)
+        def result = ctx.isAssignableType(a, b)
 
         then:
         1 * types.isAssignable(a, b) >> false

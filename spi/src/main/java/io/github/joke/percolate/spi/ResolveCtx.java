@@ -116,7 +116,7 @@ public interface ResolveCtx {
     }
 
     /** Whether {@code a} is assignable to {@code b}. */
-    default boolean isAssignable(final TypeMirror a, final TypeMirror b) {
+    default boolean isAssignableType(final TypeMirror a, final TypeMirror b) {
         return types().isAssignable(a, b);
     }
 
@@ -264,7 +264,7 @@ public interface ResolveCtx {
             return false;
         }
         final var named = typeElementNamed(fqn);
-        return named != null && isAssignable(erasure(type), erasure(named.asType()));
+        return named != null && isAssignableType(erasure(type), erasure(named.asType()));
     }
 
     /**

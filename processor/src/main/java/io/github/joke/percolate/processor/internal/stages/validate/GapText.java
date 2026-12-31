@@ -121,8 +121,8 @@ public class GapText {
             final ResolvedMethod method, final TypeUse source, final TypeUse target, final ResolveCtx resolveCtx) {
         final var parameters = method.getParameterTypes();
         return parameters.size() == 1
-                && resolveCtx.isAssignable(source.getType(), parameters.get(0))
-                && resolveCtx.isAssignable(method.getReturnType(), target.getType());
+                && resolveCtx.isAssignableType(source.getType(), parameters.get(0))
+                && resolveCtx.isAssignableType(method.getReturnType(), target.getType());
     }
 
     @VisibleForTesting

@@ -45,8 +45,8 @@ class OverloadsSpec extends Specification {
         _ * ctx.types() >> types
         _ * types.isSubtype(value, first) >> false
         _ * types.isSubtype(value, second) >> subtype
-        _ * ctx.isAssignable(value, first) >> assignable
-        _ * ctx.isAssignable(value, second) >> false
+        _ * ctx.isAssignableType(value, first) >> assignable
+        _ * ctx.isAssignableType(value, second) >> false
         _ * specificity.mostSpecific({ it.size() <= 1 }, { it != null }, ctx) >> { args -> args[0] }
         _ * spied.matching(candidates, sources) { it != null } >> { callRealMethod() }
         _ * spied.matching(candidates, values) { it != null } >> { callRealMethod() }
@@ -124,7 +124,7 @@ class OverloadsSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> methods
         1 * methods.producing(second) >> Stream.of(method)
-        1 * ctx.isAssignable(source, first) >> takes
+        1 * ctx.isAssignableType(source, first) >> takes
         0 * _
 
         expect:

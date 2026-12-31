@@ -97,7 +97,7 @@ class MethodCallBridgeSpec extends Specification {
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
         1 * method.simpleName >> nameOf('concat')
-        1 * ctx.isAssignable(target, target) >> true
+        1 * ctx.isAssignableType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         1 * method.simpleName >> nameOf('concat')
@@ -144,7 +144,7 @@ class MethodCallBridgeSpec extends Specification {
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
         2 * method.simpleName >> nameOf('mapPrice')
-        1 * ctx.isAssignable(target, target) >> true
+        1 * ctx.isAssignableType(target, target) >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
@@ -164,7 +164,7 @@ class MethodCallBridgeSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> callableMethods
         1 * callableMethods.producing(target) >> Stream.of(candidate)
-        1 * ctx.isAssignable(returnType, target) >> false
+        1 * ctx.isAssignableType(returnType, target) >> false
         0 * _
 
         expect:

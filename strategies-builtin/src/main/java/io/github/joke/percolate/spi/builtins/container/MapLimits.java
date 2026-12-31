@@ -67,7 +67,7 @@ class MapLimits {
     boolean isComparable(final TypeUse key, final ResolveCtx ctx) {
         final var comparable = Optional.ofNullable(ctx.typeElementNamed("java.lang.Comparable"))
                 .orElseThrow();
-        return ctx.isAssignable(key.getType(), ctx.erasure(comparable.asType()));
+        return ctx.isAssignableType(key.getType(), ctx.erasure(comparable.asType()));
     }
 
     @VisibleForTesting

@@ -254,7 +254,7 @@ class MapCreationSpec extends Specification {
 
         then:
         1 * subject.isPlain(bound, ctx) >> true
-        1 * ctx.isAssignable(key, bound) >> assignable
+        1 * ctx.isAssignableType(key, bound) >> assignable
         1 * subject._
         0 * _
 

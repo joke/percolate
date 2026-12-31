@@ -45,7 +45,7 @@ class MethodFit {
     boolean isForPair(final Rule rule, final TypeMirror source, final TypeMirror target) {
         return callRules
                         .argument(rule)
-                        .filter(argument -> ctx.isAssignable(source, argument.getType()))
+                        .filter(argument -> ctx.isAssignableType(source, argument.getType()))
                         .isPresent()
                 && rule.getResult()
                         .filter(result -> !isSameOrBoxed(result.getType(), target))
@@ -55,7 +55,7 @@ class MethodFit {
     // Each of the two types accepts the other one: they are the same, or one is the box of the other.
     @VisibleForTesting
     boolean isSameOrBoxed(final TypeMirror a, final TypeMirror b) {
-        return ctx.isAssignable(a, b) && ctx.isAssignable(b, a);
+        return ctx.isAssignableType(a, b) && ctx.isAssignableType(b, a);
     }
 
     // The methods that accept the source and give the target, and of these the most specific ones. A generated method

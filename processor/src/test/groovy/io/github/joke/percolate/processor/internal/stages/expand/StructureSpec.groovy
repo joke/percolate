@@ -562,9 +562,9 @@ class StructureSpec extends Specification {
 
         then:
         1 * callRules.argument(rule) >> Optional.of(type('P'))
-        1 * ctx.isAssignable(source) { it.toString() == 'P' } >> takes
-        (takes ? 1 : 0) * ctx.isAssignable({ it.toString() == 'R' }, target) >> back
-        (takes && back ? 1 : 0) * ctx.isAssignable(target) { it.toString() == 'R' } >> forth
+        1 * ctx.isAssignableType(source) { it.toString() == 'P' } >> takes
+        (takes ? 1 : 0) * ctx.isAssignableType({ it.toString() == 'R' }, target) >> back
+        (takes && back ? 1 : 0) * ctx.isAssignableType(target) { it.toString() == 'R' } >> forth
         0 * _
 
         expect:
@@ -588,7 +588,7 @@ class StructureSpec extends Specification {
 
         then:
         2 * callRules.argument(rule) >>> [Optional.of(type('P')), Optional.empty()]
-        1 * ctx.isAssignable(source) { it.toString() == 'P' } >> true
+        1 * ctx.isAssignableType(source) { it.toString() == 'P' } >> true
         0 * _
 
         expect:

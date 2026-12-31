@@ -101,13 +101,13 @@ public final class ValidateCheckedExceptionsStage implements Stage {
     @VisibleForTesting
     boolean isUnchecked(final TypeMirror thrown, final ResolveCtx ctx) {
         return Stream.of("java.lang.RuntimeException", "java.lang.Error")
-                .anyMatch(name -> ctx.isAssignable(
+                .anyMatch(name -> ctx.isAssignableType(
                         thrown, requireNonNull(ctx.typeElementNamed(name)).asType()));
     }
 
     @VisibleForTesting
     boolean isDeclared(final TypeMirror thrown, final ResolvedMethod caller, final ResolveCtx ctx) {
-        return caller.getThrownTypes().stream().anyMatch(declared -> ctx.isAssignable(thrown, declared));
+        return caller.getThrownTypes().stream().anyMatch(declared -> ctx.isAssignableType(thrown, declared));
     }
 
     @VisibleForTesting

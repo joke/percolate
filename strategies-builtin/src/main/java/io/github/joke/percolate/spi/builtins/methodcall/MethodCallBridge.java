@@ -106,7 +106,7 @@ public final class MethodCallBridge implements RuleStrategy {
     @VisibleForTesting
     boolean isBridgeable(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
-        return hasOneMappedParameter(candidate) && ctx.isAssignable(method.getReturnType(), targetType);
+        return hasOneMappedParameter(candidate) && ctx.isAssignableType(method.getReturnType(), targetType);
     }
 
     // The parameters that take no inherited value.

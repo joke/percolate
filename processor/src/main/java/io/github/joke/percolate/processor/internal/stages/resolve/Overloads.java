@@ -37,7 +37,7 @@ public class Overloads {
                         () -> matching(candidates, values, ctx::isSameType),
                         () -> matching(candidates, values, (value, candidate) -> ctx.types()
                                 .isSubtype(value, candidate)),
-                        () -> matching(candidates, values, ctx::isAssignable))
+                        () -> matching(candidates, values, ctx::isAssignableType))
                 .map(tier -> specificity.mostSpecific(tier.get(), type -> Map.of("", type.getType()), ctx))
                 .filter(found -> !found.isEmpty())
                 .findFirst()
@@ -65,6 +65,6 @@ public class Overloads {
         final var methods = ctx.callableMethods();
         return methods != null
                 && methods.producing(candidate).anyMatch(found -> found.getMethod().getParameterTypes().stream()
-                        .anyMatch(parameter -> ctx.isAssignable(source, parameter)));
+                        .anyMatch(parameter -> ctx.isAssignableType(source, parameter)));
     }
 }

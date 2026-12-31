@@ -255,9 +255,9 @@ class GapTextSpec extends Specification {
 
         then:
         1 * candidate.parameterTypes >> [parameter]
-        1 * resolveCtx.isAssignable(source.type, parameter) >> takes
+        1 * resolveCtx.isAssignableType(source.type, parameter) >> takes
         (0..1) * candidate.returnType >> returned
-        (0..1) * resolveCtx.isAssignable(returned, target.type) >> gives
+        (0..1) * resolveCtx.isAssignableType(returned, target.type) >> gives
         0 * _
 
         expect:

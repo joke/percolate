@@ -179,14 +179,14 @@ public final class SubtypeDispatch implements RuleStrategy {
             return Optional.of("@MapSubtype has the source " + name + ", which is the source itself. For each value"
                     + " without a branch, declare @Map for the return value or for the parts of the target");
         }
-        return ctx.isAssignable(subtype, source.getType())
+        return ctx.isAssignableType(subtype, source.getType())
                 ? Optional.empty()
                 : Optional.of("@MapSubtype has the source " + name + ", which is no subtype of " + source.text());
     }
 
     @VisibleForTesting
     Optional<String> wrongTarget(final TypeMirror narrowed, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isAssignable(narrowed, target.getType())
+        return ctx.isAssignableType(narrowed, target.getType())
                 ? Optional.empty()
                 : Optional.of("@MapSubtype has the target " + ctx.simpleName(narrowed) + ", which is neither "
                         + target.text() + " nor a subtype of it");
@@ -210,7 +210,8 @@ public final class SubtypeDispatch implements RuleStrategy {
     int position(final Declared branch, final List<Declared> ordered, final ResolveCtx ctx) {
         var position = 0;
         while (position < ordered.size()
-                && !ctx.isAssignable(branch.getSource(), ordered.get(position).getSource())) {
+                && !ctx.isAssignableType(
+                        branch.getSource(), ordered.get(position).getSource())) {
             position++;
         }
         return position;
@@ -243,7 +244,7 @@ public final class SubtypeDispatch implements RuleStrategy {
 
     @VisibleForTesting
     List<TypeMirror> missing(final TypeMirror type, final List<TypeMirror> sources, final ResolveCtx ctx) {
-        if (sources.stream().anyMatch(source -> ctx.isAssignable(ctx.erasure(type), ctx.erasure(source)))) {
+        if (sources.stream().anyMatch(source -> ctx.isAssignableType(ctx.erasure(type), ctx.erasure(source)))) {
             return List.of();
         }
         final var permitted = ctx.permittedSubtypes(type);

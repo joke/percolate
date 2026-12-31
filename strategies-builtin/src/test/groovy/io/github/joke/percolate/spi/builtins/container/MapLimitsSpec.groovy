@@ -95,7 +95,7 @@ class MapLimitsSpec extends Specification {
         1 * ctx.typeElementNamed('java.lang.Comparable') >> element
         1 * element.asType() >> declared
         1 * ctx.erasure(declared) >> raw
-        1 * ctx.isAssignable(keyMirror, raw) >> comparable
+        1 * ctx.isAssignableType(keyMirror, raw) >> comparable
         0 * _
 
         expect:

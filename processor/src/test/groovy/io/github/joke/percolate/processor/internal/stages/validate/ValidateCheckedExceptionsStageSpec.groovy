@@ -61,7 +61,7 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
         then:
         (1..2) * ctx.typeElementNamed { it.startsWith('java.lang.') } >> element
         (1..2) * element.asType() >> throwable
-        (1..2) * ctx.isAssignable(thrown, throwable) >>> [runtime, error]
+        (1..2) * ctx.isAssignableType(thrown, throwable) >>> [runtime, error]
         0 * _
 
         expect:
@@ -83,7 +83,7 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
 
         then:
         1 * caller.thrownTypes >> [declared]
-        1 * ctx.isAssignable(thrown, declared) >> takes
+        1 * ctx.isAssignableType(thrown, declared) >> takes
         0 * _
 
         expect:
