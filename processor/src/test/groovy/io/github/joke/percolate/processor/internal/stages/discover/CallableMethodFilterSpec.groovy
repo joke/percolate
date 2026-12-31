@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.FieldReceiver
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolvedMethod
 import io.github.joke.percolate.spi.ThisReceiver
 import spock.lang.Specification
@@ -58,7 +59,7 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(ctx, descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(TypeUse.nonNull(output)).toList()
 
         then: 'every non-Object METHOD survives the filter and reaches the assignability check'
         1 * signatures.groups([makeHuman, noArg, pair]) >> [[makeHuman], [noArg], [pair]]
@@ -93,7 +94,7 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(ctx, descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(TypeUse.nonNull(output)).toList()
 
         then:
         1 * signatures.groups([makeHuman, describe]) >> [[makeHuman], [describe]]
@@ -121,7 +122,7 @@ class CallableMethodFilterSpec extends Specification {
         ]
 
         when:
-        def result = filter.filter(ctx, descriptors).producing(output).toList()
+        def result = filter.filter(ctx, descriptors).producing(TypeUse.nonNull(output)).toList()
 
         then:
         1 * signatures.groups([method]) >> [[method]]

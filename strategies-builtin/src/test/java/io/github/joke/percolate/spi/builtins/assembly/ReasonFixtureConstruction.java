@@ -21,6 +21,6 @@ public final class ReasonFixtureConstruction implements Construction {
     @Override
     public Optional<String> unavailable(final TypeUse target, final ResolveCtx ctx) {
         return Optional.of("it has no static method of")
-                .filter(reason -> ctx.simpleName(target.getType()).endsWith("Factoryless"));
+                .filter(reason -> ctx.simpleName(target).endsWith("Factoryless"));
     }
 }

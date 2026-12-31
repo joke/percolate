@@ -46,7 +46,7 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(target) >> Stream.empty()
+        1 * callableMethods.producing { it.type.is(target) } >> Stream.empty()
         0 * _
 
         expect:
@@ -63,7 +63,7 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(to.type) >> Stream.empty()
+        1 * callableMethods.producing(to) >> Stream.empty()
         0 * _
 
         expect:
@@ -83,9 +83,9 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(target) >> Stream.of(candidate)
+        1 * callableMethods.producing { it.type.is(target) } >> Stream.of(candidate)
         1 * method.simpleName >> nameOf('concat')
-        1 * ctx.isAssignableType(target, target) >> true
+        1 * ctx.isAssignableType({ it.type.is(target) }) { it.type.is(target) } >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         1 * method.simpleName >> nameOf('concat')
@@ -111,7 +111,7 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(target) >> Stream.of(candidate)
+        1 * callableMethods.producing { it.type.is(target) } >> Stream.of(candidate)
         0 * _
 
         expect:
@@ -130,9 +130,9 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(target) >> Stream.of(candidate)
+        1 * callableMethods.producing { it.type.is(target) } >> Stream.of(candidate)
         2 * method.simpleName >> nameOf('mapPrice')
-        1 * ctx.isAssignableType(target, target) >> true
+        1 * ctx.isAssignableType({ it.type.is(target) }) { it.type.is(target) } >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
         1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
@@ -151,8 +151,8 @@ class MethodCallBridgeSpec extends Specification {
 
         then:
         1 * ctx.callableMethods() >> callableMethods
-        1 * callableMethods.producing(target) >> Stream.of(candidate)
-        1 * ctx.isAssignableType(returnType, target) >> false
+        1 * callableMethods.producing { it.type.is(target) } >> Stream.of(candidate)
+        1 * ctx.isAssignableType({ it.type.is(returnType) }) { it.type.is(target) } >> false
         0 * _
 
         expect:

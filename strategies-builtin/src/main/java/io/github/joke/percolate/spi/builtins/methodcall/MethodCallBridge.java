@@ -20,11 +20,11 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
@@ -49,8 +49,8 @@ public final class MethodCallBridge implements RuleStrategy {
 
     @VisibleForTesting
     Stream<Answer> producing(final Goal goal, final CallableMethods methods, final ResolveCtx ctx) {
-        final var found = methods.producing(goal.target().getType())
-                .filter(candidate -> isBridgeable(candidate, goal.target().getType(), ctx))
+        final var found = methods.producing(goal.target())
+                .filter(candidate -> isBridgeable(candidate, goal.target(), ctx))
                 .collect(toUnmodifiableList());
         return found.isEmpty()
                 ? goal.source().stream().map(source -> missing(source, goal.target()))
@@ -101,9 +101,9 @@ public final class MethodCallBridge implements RuleStrategy {
 
     // A candidate bridges when exactly one of its parameters is non-ambient and its return type feeds the target.
     @VisibleForTesting
-    boolean isBridgeable(final MethodCandidate candidate, final TypeMirror targetType, final ResolveCtx ctx) {
+    boolean isBridgeable(final MethodCandidate candidate, final TypeUse targetType, final ResolveCtx ctx) {
         final var method = candidate.getMethod();
-        return hasOneMappedParameter(candidate) && ctx.isAssignableType(method.getReturnType(), targetType);
+        return hasOneMappedParameter(candidate) && ctx.isAssignableType(nonNull(method.getReturnType()), targetType);
     }
 
     // The parameters that take no inherited value.

@@ -10,7 +10,6 @@ import io.github.joke.percolate.spi.RuleStrategy;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -30,15 +29,15 @@ public final class DeferredWidgetFixtureStrategy implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        if (!ctx.isType(goal.target().getType(), WIDGET)) {
+        if (!ctx.isType(goal.target(), WIDGET)) {
             return Stream.empty();
         }
-        if (ctx.typeElementNamed(WIDGET) == null) {
+        if (ctx.typeNamed(WIDGET).isEmpty()) {
             // Not generated yet this round — the same "no producer this round" a Lombok-pending member causes.
             return Stream.empty();
         }
-        final var stringElement = ctx.typeElementNamed(STRING);
-        if (stringElement == null) {
+        final var stringElement = ctx.typeNamed(STRING);
+        if (stringElement.isEmpty()) {
             return Stream.empty();
         }
         return Stream.of(Rule.of(
@@ -46,6 +45,6 @@ public final class DeferredWidgetFixtureStrategy implements RuleStrategy {
                 "new Widget()",
                 STEP,
                 code -> CodeBlock.of("new $T()", WIDGET_TYPE),
-                Premise.from(nonNull(stringElement.asType()))));
+                Premise.from(stringElement.orElseThrow())));
     }
 }

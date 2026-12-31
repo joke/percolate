@@ -13,8 +13,8 @@ public final class FailingFixtureConversion implements Conversion {
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
-        if (ctx.isType(goal.target().getType(), "examples.failing.Nil")) {
-            requireNonNull(ctx.typeElementNamed("examples.failing.Absent"), "broken conversion");
+        if (ctx.isType(goal.target(), "examples.failing.Nil")) {
+            requireNonNull(ctx.typeNamed("examples.failing.Absent").orElse(null), "broken conversion");
         }
         return Stream.empty();
     }

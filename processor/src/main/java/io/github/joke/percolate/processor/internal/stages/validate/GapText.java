@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.lang.String.join;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
@@ -121,8 +122,8 @@ public class GapText {
             final ResolvedMethod method, final TypeUse source, final TypeUse target, final ResolveCtx resolveCtx) {
         final var parameters = method.getParameterTypes();
         return parameters.size() == 1
-                && resolveCtx.isAssignableType(source.getType(), parameters.get(0))
-                && resolveCtx.isAssignableType(method.getReturnType(), target.getType());
+                && resolveCtx.isAssignableType(source, nonNull(parameters.get(0)))
+                && resolveCtx.isAssignableType(nonNull(method.getReturnType()), target);
     }
 
     @VisibleForTesting

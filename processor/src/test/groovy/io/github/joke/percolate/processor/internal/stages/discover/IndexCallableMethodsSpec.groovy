@@ -42,13 +42,13 @@ class IndexCallableMethodsSpec extends Specification {
     }
 
     def 'producing returns each method whose result is assignable'() {
-        def demanded = type('Text').type
+        def demanded = type('Text')
 
         when:
         def found = index.producing(demanded).toList()
 
         then:
-        4 * types.isAssignable({ it != null }, demanded) >> { result, target -> result.toString() == 'Integer' }
+        4 * types.isAssignable({ it != null }, demanded.type) >> { result, target -> result.toString() == 'Integer' }
         0 * _
 
         expect:
@@ -56,7 +56,7 @@ class IndexCallableMethodsSpec extends Specification {
     }
 
     def 'a method that is called only by its name is no answer by type'() {
-        def demanded = type('Text').type
+        def demanded = type('Text')
         def subject = new IndexCallableMethods([own, used], { [] }, { it == own.method }, types)
 
         when:
@@ -64,7 +64,7 @@ class IndexCallableMethodsSpec extends Specification {
         def named = subject.named('text').toList()
 
         then:
-        1 * types.isAssignable({ it != null }, demanded) >> true
+        1 * types.isAssignable({ it != null }, demanded.type) >> true
         0 * _
 
         expect:

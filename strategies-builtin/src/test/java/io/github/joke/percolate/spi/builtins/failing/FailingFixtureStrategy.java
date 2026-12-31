@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -21,12 +20,12 @@ public final class FailingFixtureStrategy implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
+        final var target = goal.target();
         if (ctx.isType(target, "examples.failing.Boom")) {
             throw new IllegalStateException("broken question");
         }
-        final var text = ctx.typeElementNamed("java.lang.String");
-        if (text == null || !ctx.isType(target, "examples.failing.Fizz")) {
+        final var text = ctx.typeNamed("java.lang.String");
+        if (text.isEmpty() || !ctx.isType(target, "examples.failing.Fizz")) {
             return Stream.empty();
         }
         return Stream.of(Rule.of(
@@ -35,6 +34,6 @@ public final class FailingFixtureStrategy implements RuleStrategy {
                 STEP,
                 code -> Optional.<CodeBlock>empty()
                         .orElseThrow(() -> new IllegalStateException("broken code " + CodeBlock.of("x"))),
-                Premise.from(nonNull(text.asType()))));
+                Premise.from(text.orElseThrow())));
     }
 }
