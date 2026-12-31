@@ -11,10 +11,10 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. The new questions
 
-- [ ] 2.1 Add `TypeQuestions`, `MemberQuestions` and `ExtensionQuestions` with the questions that take a `TypeUse`, and let `ResolveCtx` extend them (design D1, D5). The old questions stay in `ResolveCtx`. Leave out `primitiveType`. Verify the default methods with unit specs, and that all modules compile without another change.
-- [ ] 2.2 Implement `isSameType`, `isAssignableType`, `erasure`, `boxed`, `unboxed`, `typeNamed`, `withArguments`, `asSuper` by name, `permittedSubtypes`, `isNameable` and `textForm` in `CompileResolveCtx`, without a call of an old question. Verify with `CompileResolveCtxSpec`.
-- [ ] 2.3 Verify `typeNamed` and `withArguments` with a compile test, through a strategy in the test sources: one argument with a `NULLABLE` part, a generic class without arguments, an unknown name, a wrong number of arguments, and a nested class of a generic class.
-- [ ] 2.4 Add `ConversionStep.from(TypeUse, ...)` beside the old one. Verify with `ConversionStepSpec` that a `NULLABLE` type becomes `NON_NULL`.
+- [x] 2.1 Add `TypeQuestions`, `MemberQuestions` and `ExtensionQuestions` with the questions that take a `TypeUse`, and let `ResolveCtx` extend them (design D1, D5). The old questions stay in `ResolveCtx`. Leave out `primitiveType`. Verify the default methods with unit specs, and that all modules compile without another change.
+- [x] 2.2 Implement `isSameType`, `isAssignableType`, `erasure`, `boxed`, `unboxed`, `typeNamed`, `withArguments`, `asSuper` by name, `permittedSubtypes`, `isNameable` and `textForm` in `CompileResolveCtx`, without a call of an old question. Verify with `CompileResolveCtxSpec`.
+- [x] 2.3 Verify `typeNamed` and `withArguments` with a compile test, through a strategy in the test sources: one argument with a `NULLABLE` part, a generic class without arguments, an unknown name, a wrong number of arguments, and a nested class of a generic class.
+- [x] 2.4 Add `ConversionStep.from(TypeUse, ...)` beside the old one. Verify with `ConversionStepSpec` that a `NULLABLE` type becomes `NON_NULL`.
 
 ## 3. Temporal conversions
 

@@ -513,8 +513,8 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
         then:
         1 * spy.containers() >> [other, matching]
-        1 * spy.isContainer(a, other) >> false
-        1 * spy.isContainer(a, matching) >> true
+        1 * spy.isContainer(use, other) >> false
+        1 * spy.isContainer(use, matching) >> true
         1 * spy._
         0 * _
 
@@ -551,7 +551,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
     def 'viewOf gives the view of the supertype that a container matches'() {
         Container container = Mock()
         ctx.containers.add(container)
-        TypeElement erasure = Mock()
         def use = TypeUse.nonNull(a)
         def supertype = TypeUse.nonNull(b, TypeUse.nonNull(a))
         LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
@@ -563,8 +562,7 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         then:
         1 * spy.containerOf(use) >> Optional.empty()
         1 * container.typeName() >> 'x.Container'
-        1 * spy.typeElementNamed('x.Container') >> erasure
-        1 * spy.asSuper(use, erasure) >> Optional.of(supertype)
+        1 * spy.asSuper(use, 'x.Container') >> Optional.of(supertype)
         1 * spy.containers() >> [container]
         1 * spy._
         0 * _
@@ -575,7 +573,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
 
     def 'viewOf gives no view of a type whose supertype has no type argument, such as a raw one'() {
         Container container = Mock()
-        TypeElement erasure = Mock()
         def use = TypeUse.nonNull(a)
         LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
 
@@ -585,14 +582,39 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         then:
         1 * spy.containerOf(use) >> Optional.empty()
         1 * container.typeName() >> 'x.Container'
-        1 * spy.typeElementNamed('x.Container') >> erasure
-        1 * spy.asSuper(use, erasure) >> Optional.of(TypeUse.nonNull(b))
+        1 * spy.asSuper(use, 'x.Container') >> Optional.of(TypeUse.nonNull(b))
         1 * spy.containers() >> [container]
         1 * spy._
         0 * _
 
         expect:
         result.empty
+    }
+
+    def 'a type use is a container by its type name: #name'() {
+        Container container = Mock()
+        LeafDefaultsCtx spy = Spy(constructorArgs: [types, elements])
+        def use = TypeUse.nonNull(a)
+
+        when:
+        def result = spy.isContainer(use, container)
+
+        then:
+        1 * container.typeName() >> name
+        arrays * spy.isArray(use) >> isArray
+        declared * spy.isType(use, name) >> isType
+        1 * spy._
+        0 * _
+
+        expect:
+        result == expected
+
+        where:
+        name             | arrays | isArray | declared | isType | expected
+        Container.ARRAY  | 1      | true    | 0        | false  | true
+        Container.ARRAY  | 1      | false   | 0        | false  | false
+        'java.util.List' | 0      | false   | 1        | true   | true
+        'java.util.List' | 0      | false   | 1        | false  | false
     }
 
     /** Implements only the abstract {@link ResolveCtx} members, leaving every other method as the real default. */
@@ -659,6 +681,61 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         @Override
         Stream<Member> everyMember(final TypeUse type) {
             Stream.empty()
+        }
+
+        @Override
+        Optional<TypeUse> typeNamed(final String name, final TypeUse... arguments) {
+            Optional.empty()
+        }
+
+        @Override
+        TypeUse withArguments(final TypeUse type, final TypeUse... arguments) {
+            null
+        }
+
+        @Override
+        boolean isSameType(final TypeUse a, final TypeUse b) {
+            false
+        }
+
+        @Override
+        boolean isAssignableType(final TypeUse a, final TypeUse b) {
+            false
+        }
+
+        @Override
+        Optional<TypeUse> asSuper(final TypeUse use, final String name) {
+            Optional.empty()
+        }
+
+        @Override
+        TypeUse erasure(final TypeUse type) {
+            null
+        }
+
+        @Override
+        TypeUse boxed(final TypeUse primitive) {
+            null
+        }
+
+        @Override
+        TypeUse unboxed(final TypeUse wrapper) {
+            null
+        }
+
+        @Override
+        List<TypeUse> permittedSubtypes(final TypeUse type) {
+            []
+        }
+
+        @Override
+        boolean isNameable(final TypeUse type) {
+            true
+        }
+
+        @Override
+        Optional<TextForm> textForm(final TypeUse type) {
+            Optional.empty()
         }
 
         @Override

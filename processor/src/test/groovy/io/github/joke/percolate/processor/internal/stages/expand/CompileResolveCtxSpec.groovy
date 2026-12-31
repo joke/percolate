@@ -509,4 +509,92 @@ class CompileResolveCtxSpec extends Specification {
         expect:
         ctx.isNameable(Stub(PrimitiveType))
     }
+
+    def 'the answers about types are those of the compiler'() {
+        def use = TypeUse.nonNull(Mock(TypeMirror))
+        def other = TypeUse.nonNull(Mock(TypeMirror))
+
+        when:
+        def same = ctx.isSameType(use, other)
+        def assignable = ctx.isAssignableType(use, other)
+        def erasure = ctx.erasure(use)
+        def named = ctx.typeNamed('a.B')
+        def supertype = ctx.asSuper(use, 'a.B')
+
+        then:
+        1 * types.isSameType(use.type, other.type) >> true
+        1 * types.isAssignable(use.type, other.type) >> true
+        1 * types.erasure(use.type) >> other.type
+        2 * elements.getTypeElement('a.B') >> null
+        0 * _
+
+        expect:
+        same
+        assignable
+        erasure.type.is(other.type)
+        named.empty
+        supertype.empty
+    }
+
+    def 'the box, the primitive and other arguments are those of the compiler'() {
+        PrimitiveType primitive = Mock()
+        DeclaredType declared = Mock()
+        TypeElement element = Mock()
+        TypeElement wrapperElement = Mock()
+
+        when:
+        def boxed = ctx.boxed(TypeUse.nonNull(primitive))
+        def unboxed = ctx.unboxed(TypeUse.nonNull(declared))
+        def applied = ctx.withArguments(TypeUse.nonNull(declared))
+
+        then:
+        1 * types.boxedClass(primitive) >> wrapperElement
+        1 * wrapperElement.asType() >> declared
+        1 * types.unboxedType(declared) >> primitive
+        1 * declared.asElement() >> element
+        1 * declared.enclosingType >> Mock(TypeMirror)
+        1 * types.getDeclaredType(element) { it.toList() == [] } >> declared
+        0 * _
+
+        expect:
+        boxed.type.is(declared)
+        unboxed.type.is(primitive)
+        applied.type.is(declared)
+    }
+
+    def 'the permitted subtypes of a type use are uses that are never null'() {
+        TypeMirror permitted = Mock()
+        TypeElement element = Mock()
+        def use = TypeUse.nullable(Mock(TypeMirror))
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, callableMethods, [:], resolver, [], Mock(TextForms), from, incomplete])
+
+        when:
+        def found = spied.permittedSubtypes(use)
+
+        then:
+        1 * spied.asTypeElement(use) >> Optional.of(element)
+        1 * element.permittedSubclasses >> [permitted]
+        1 * spied._
+        0 * _
+
+        expect:
+        found == [TypeUse.nonNull(permitted)]
+    }
+
+    def 'the form of a type use is the one of its type'() {
+        TextForms forms = Mock()
+        TextForm form = Mock()
+        def use = TypeUse.nullable(Mock(TypeMirror))
+        def with = new CompileResolveCtx(elements, types, callableMethods, [:], resolver, [], forms, from, incomplete)
+
+        when:
+        def found = with.textForm(use)
+
+        then:
+        1 * forms.one(use.type, with) >> Optional.of(form)
+        0 * _
+
+        expect:
+        found == Optional.of(form)
+    }
 }

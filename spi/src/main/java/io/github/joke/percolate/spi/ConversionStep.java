@@ -36,6 +36,11 @@ public class ConversionStep extends ConversionAnswer {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.from(nonNull(type))));
     }
 
+    /** A step from a value of {@code type}, which percolate makes from the source. The value is never {@code null}. */
+    public static ConversionStep from(final TypeUse type, final String label, final Codegen code) {
+        return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.from(type.withNullness(NON_NULL))));
+    }
+
     /** A step from the source of the goal as it is. */
     public static ConversionStep ofSource(final TypeUse source, final String label, final Codegen code) {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code, Premise.source(source.withNullness(NON_NULL))));

@@ -26,6 +26,7 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
 
@@ -46,6 +47,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private final List<Container> elemContainers;
     private final TextForms elemTextForms;
     private final Supertypes supertypes;
+    private final CompilerTypes answers;
     private final NullnessRelation nullnessRelation;
     private final Consumer<TypeElement> incomplete;
     private final CompleteTypes completeTypes;
@@ -101,6 +103,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
         this.elemTextForms = textForms;
         this.supertypes = new Supertypes(elemTypes, elemNullness);
         this.nullnessRelation = new NullnessRelation(elemTypes, supertypes);
+        this.answers = new CompilerTypes(elemElements, elemTypes, supertypes);
         this.from = from;
         this.incomplete = incomplete;
         this.completeTypes = new CompleteTypes(elemTypes);
@@ -147,8 +150,8 @@ final class CompileResolveCtx implements RevealingResolveCtx {
                 .allMatch(this::isNameable);
     }
 
-    @VisibleForTesting
-    boolean isNameable(final TypeUse use) {
+    @Override
+    public boolean isNameable(final TypeUse use) {
         return access.isNameable(use.getType(), from);
     }
 
@@ -209,6 +212,13 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     @Override
+    public List<TypeUse> permittedSubtypes(final TypeUse type) {
+        return asTypeElement(type).map(subtypes::of).orElseGet(List::of).stream()
+                .map(TypeUse::nonNull)
+                .collect(toUnmodifiableList());
+    }
+
+    @Override
     public boolean isNameable(final TypeMirror type) {
         return access.isNameable(type, from);
     }
@@ -236,6 +246,46 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public TypeUse typeUse(final TypeMirror type, final Element declaration) {
         return elemNullness.resolve(type, declaration);
+    }
+
+    @Override
+    public Optional<TypeUse> typeNamed(final String name, final TypeUse... arguments) {
+        return answers.typeNamed(name, arguments);
+    }
+
+    @Override
+    public TypeUse withArguments(final TypeUse type, final TypeUse... arguments) {
+        return answers.withArguments(type, arguments);
+    }
+
+    @Override
+    public boolean isSameType(final TypeUse a, final TypeUse b) {
+        return answers.isSameType(a, b);
+    }
+
+    @Override
+    public boolean isAssignableType(final TypeUse a, final TypeUse b) {
+        return answers.isAssignableType(a, b);
+    }
+
+    @Override
+    public TypeUse erasure(final TypeUse type) {
+        return answers.erasure(type);
+    }
+
+    @Override
+    public TypeUse boxed(final TypeUse primitive) {
+        return answers.boxed(primitive);
+    }
+
+    @Override
+    public TypeUse unboxed(final TypeUse wrapper) {
+        return answers.unboxed(wrapper);
+    }
+
+    @Override
+    public Optional<TypeUse> asSuper(final TypeUse use, final String name) {
+        return answers.asSuper(use, name);
     }
 
     @Override
@@ -270,5 +320,10 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public Optional<TextForm> textForm(final TypeMirror type) {
         return elemTextForms.one(type, this);
+    }
+
+    @Override
+    public Optional<TextForm> textForm(final TypeUse type) {
+        return elemTextForms.one(type.getType(), this);
     }
 }
