@@ -47,15 +47,15 @@ class BuilderAssemblySpec extends Specification {
 
     def 'a method gives a class if its erasure fits the erasure of that class: #fits'() {
         TypeMirror result = Mock()
-        TypeMirror erasedResult = Mock()
-        TypeMirror erasedBuilder = Mock()
+        def erasedResult = TypeUse.nonNull(Mock(TypeMirror, name: 'erasedResult'))
+        def erasedBuilder = TypeUse.nonNull(Mock(TypeMirror, name: 'erasedBuilder'))
 
         when:
         def returns = builder.returns(TestMembers.method('a', TypeUse.nonNull(result)), opened, ctx)
 
         then:
-        1 * ctx.erasure(result) >> erasedResult
-        1 * ctx.erasure(builderType) >> erasedBuilder
+        1 * ctx.erasure(TypeUse.nonNull(result)) >> erasedResult
+        1 * ctx.erasure(opened) >> erasedBuilder
         1 * ctx.isAssignableType(erasedResult, erasedBuilder) >> fits
         1 * builder._
         0 * _
@@ -157,7 +157,7 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the builder of a factory is its result if the factory or the target has no type variable'() {
-        def factory = TestMembers.factory('builder', opened, [Mock(TypeMirror)])
+        def factory = TestMembers.factory('builder', opened, [TypeUse.nonNull(Mock(TypeMirror))])
 
         when:
         def found = builder.builderOf(factory, target, ctx)
@@ -186,8 +186,7 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the type variables of a factory get the type arguments of the target, and a different number gives none'() {
-        TypeElement found = Mock()
-        def variables = (1..count).collect { Mock(TypeMirror) }
+        def variables = (1..count).collect { TypeUse.nonNull(Mock(TypeMirror)) }
         def factory = TestMembers.factory('builder', opened, variables)
         def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)))
 
@@ -195,8 +194,8 @@ class BuilderAssemblySpec extends Specification {
         def result = builder.builderOf(factory, generic, ctx)
 
         then:
-        asked * ctx.asTypeElement(builderType) >> Optional.of(found)
-        asked * builder.substituted(found, opened, variables, generic, ctx) >> target
+        asked * ctx.isDeclared(opened) >> true
+        asked * builder.substituted(opened, variables, generic, ctx) >> target
         1 * builder._
         0 * _
 
@@ -215,14 +214,14 @@ class BuilderAssemblySpec extends Specification {
         TypeMirror made = Mock()
         def declared = TypeUse.nonNull(builderType, TypeUse.nonNull(variable))
         def use = TypeUse.nullable(argument)
-        def variables = [Mock(TypeMirror)]
+        def variables = [TypeUse.nonNull(Mock(TypeMirror))]
 
         when:
-        def result = builder.substituted(builderElement, declared, variables, target, ctx)
+        def result = builder.substituted(declared, variables, target, ctx)
 
         then:
         1 * builder.argumentOf(TypeUse.nonNull(variable), variables, target, ctx) >> use
-        1 * ctx.declaredType(builderElement, argument) >> made
+        1 * ctx.withArguments(declared, use) >> TypeUse.nullable(made, use)
         1 * builder._
         0 * _
 
@@ -231,8 +230,8 @@ class BuilderAssemblySpec extends Specification {
     }
 
     def 'the argument for a variable of the factory is the one of the target at its place: #same'() {
-        TypeMirror first = Mock()
-        TypeMirror second = Mock()
+        def first = TypeUse.nonNull(Mock(TypeMirror, name: 'first'))
+        def second = TypeUse.nonNull(Mock(TypeMirror, name: 'second'))
         TypeMirror variable = Mock()
         def replaced = TypeUse.nonNull(Mock(TypeMirror))
         def generic = TypeUse.nonNull(targetType, TypeUse.nonNull(Mock(TypeMirror)), replaced)
@@ -242,8 +241,8 @@ class BuilderAssemblySpec extends Specification {
         def result = builder.argumentOf(argument, [first, second], generic, ctx)
 
         then:
-        1 * ctx.isSameType(first, variable) >> false
-        1 * ctx.isSameType(second, variable) >> same
+        1 * ctx.isSameType(first, argument) >> false
+        1 * ctx.isSameType(second, argument) >> same
         1 * builder._
         0 * _
 
@@ -259,7 +258,7 @@ class BuilderAssemblySpec extends Specification {
         def shapes = builder.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         1 * builder._
         0 * _
 
@@ -274,7 +273,7 @@ class BuilderAssemblySpec extends Specification {
         def shapes = builder.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(targetElement)
+        1 * ctx.asTypeElement(target) >> Optional.of(targetElement)
         1 * builder.shapeOf(target, targetElement, ctx) >> Optional.of(shape)
         1 * builder._
         0 * _

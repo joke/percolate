@@ -40,7 +40,7 @@ public final class ConstructorCall implements Construction {
 
     @Override
     public Stream<Shape> constructions(final TypeUse target, final ResolveCtx ctx) {
-        return ctx.asTypeElement(target.getType()).flatMap(element -> shapeOf(target, element, ctx)).stream();
+        return ctx.asTypeElement(target).flatMap(element -> shapeOf(target, element, ctx)).stream();
     }
 
     @Override
@@ -91,13 +91,13 @@ public final class ConstructorCall implements Construction {
     Optional<Member> canonical(final TypeUse target, final ResolveCtx ctx) {
         final var components = ctx.everyMember(target)
                 .filter(member -> member.isField() && !member.isStatic())
-                .map(member -> member.getType().getType())
+                .map(Member::getType)
                 .collect(toUnmodifiableList());
         return constructors(target, ctx).stream()
                 .filter(constructor -> constructor.getParameters().size() == components.size())
                 .filter(constructor -> range(0, components.size())
                         .allMatch(index -> ctx.isSameType(
-                                constructor.getParameters().get(index).getType().getType(), components.get(index))))
+                                constructor.getParameters().get(index).getType(), components.get(index))))
                 .findFirst();
     }
 

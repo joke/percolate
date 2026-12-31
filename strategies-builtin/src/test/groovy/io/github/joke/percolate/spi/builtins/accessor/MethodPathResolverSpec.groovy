@@ -76,7 +76,7 @@ class MethodPathResolverSpec extends Specification {
         def segment = methodPathResolver.segment(TestMembers.method(name, result, [], modifiers), ctx)
 
         then:
-        results * ctx.kind(returnType) >> kind
+        results * ctx.kind { it.type.is(returnType) } >> kind
         0 * _
 
         expect:
@@ -130,7 +130,7 @@ class MethodPathResolverSpec extends Specification {
 
         then:
         1 * ctx.members(parent) >> Stream.of(TestMembers.method('street', result))
-        1 * ctx.kind(returnType) >> TypeKind.DECLARED
+        1 * ctx.kind { it.type.is(returnType) } >> TypeKind.DECLARED
         0 * _
 
         expect:

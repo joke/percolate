@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
-import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 
 import static io.github.joke.percolate.spi.Member.Kind.CONSTRUCTOR;
@@ -42,7 +41,7 @@ public class Member {
      * The type variables that a method or a constructor declares itself, in their order. The variables of the class are
      * replaced in the types; these stay, and code that calls the method chooses them.
      */
-    List<TypeMirror> typeVariables;
+    List<TypeUse> typeVariables;
 
     Set<Modifier> modifiers;
 

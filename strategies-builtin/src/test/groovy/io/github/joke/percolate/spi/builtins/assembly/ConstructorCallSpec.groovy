@@ -33,7 +33,7 @@ class ConstructorCallSpec extends Specification {
         def shapes = subject.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.empty()
+        1 * ctx.asTypeElement(target) >> Optional.empty()
         1 * subject._
         0 * _
 
@@ -48,7 +48,7 @@ class ConstructorCallSpec extends Specification {
         def shapes = subject.constructions(target, ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         1 * subject.shapeOf(target, element, ctx) >> Optional.of(shape)
         1 * subject._
         0 * _
@@ -208,8 +208,8 @@ class ConstructorCallSpec extends Specification {
     }
 
     def 'the canonical constructor has the types of the instance fields in their order'() {
-        def first = TypeUse.nonNull(Mock(TypeMirror))
-        def second = TypeUse.nonNull(Mock(TypeMirror))
+        def first = TypeUse.nonNull(Mock(TypeMirror, name: 'first'))
+        def second = TypeUse.nonNull(Mock(TypeMirror, name: 'second'))
         def shorter = constructor(first)
         def swapped = constructor(second, first)
         def longer = constructor(first, second, first)
@@ -223,9 +223,9 @@ class ConstructorCallSpec extends Specification {
         then:
         1 * ctx.everyMember(target) >> members.stream()
         1 * subject.constructors(target, ctx) >> [shorter, swapped, longer, canonical]
-        _ * ctx.isSameType(first.type, first.type) >> true
-        _ * ctx.isSameType(second.type, second.type) >> true
-        _ * ctx.isSameType(second.type, first.type) >> false
+        _ * ctx.isSameType(first, first) >> true
+        _ * ctx.isSameType(second, second) >> true
+        _ * ctx.isSameType(second, first) >> false
         1 * subject._
         0 * _
 
@@ -244,7 +244,7 @@ class ConstructorCallSpec extends Specification {
         then:
         1 * ctx.everyMember(target) >> Stream.of(TestMembers.field('a', only))
         1 * ctx.members(target) >> Stream.of(constructor(), constructor(only, only), canonical)
-        _ * ctx.isSameType(only.type, only.type) >> true
+        _ * ctx.isSameType(only, only) >> true
         0 * _
 
         expect:

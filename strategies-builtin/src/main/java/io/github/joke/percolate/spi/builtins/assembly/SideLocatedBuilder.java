@@ -9,11 +9,9 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
 
 // The side-located convention: the builder is a separate type named <Target>Builder sitting beside the target
@@ -34,7 +32,7 @@ public final class SideLocatedBuilder extends BuilderAssembly {
     @VisibleForTesting
     protected Optional<TypeUse> builderFor(
             final TypeUse target, final TypeElement targetElement, final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed(builderName(targetElement)))
+        return ctx.typeNamed(builderName(targetElement))
                 .flatMap(builder -> builderOf(builder, target, ctx))
                 .filter(builder -> hasNoArgConstructor(builder, ctx));
     }
@@ -48,17 +46,17 @@ public final class SideLocatedBuilder extends BuilderAssembly {
 
     // The builder with the type arguments of the target, if it declares as many type parameters.
     @VisibleForTesting
-    Optional<TypeUse> builderOf(final TypeElement builder, final TypeUse target, final ResolveCtx ctx) {
-        final var parameters = builder.getTypeParameters().size();
+    Optional<TypeUse> builderOf(final TypeUse builder, final TypeUse target, final ResolveCtx ctx) {
+        final var parameters =
+                ctx.asTypeElement(builder).orElseThrow().getTypeParameters().size();
         if (parameters == 0) {
-            return Optional.of(nonNull(builder.asType()));
+            return Optional.of(builder);
         }
         if (parameters != target.getArguments().size()) {
             return Optional.empty();
         }
         final var arguments = target.getArguments().toArray(TypeUse[]::new);
-        final var mirrors = target.getArguments().stream().map(TypeUse::getType).toArray(TypeMirror[]::new);
-        return Optional.of(nonNull(ctx.declaredType(builder, mirrors), arguments));
+        return Optional.of(ctx.withArguments(builder, arguments));
     }
 
     @VisibleForTesting
@@ -77,7 +75,7 @@ public final class SideLocatedBuilder extends BuilderAssembly {
     @Override
     @VisibleForTesting
     protected String labelHead(final TypeElement targetElement, final TypeUse builder) {
-        return "new " + simple(builder.getType());
+        return "new " + simple(builder);
     }
 
     @Override

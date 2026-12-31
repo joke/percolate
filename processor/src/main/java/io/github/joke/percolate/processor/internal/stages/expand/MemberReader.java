@@ -26,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -148,10 +149,12 @@ class MemberReader {
     }
 
     @VisibleForTesting
-    List<TypeMirror> typeVariables(final Element member) {
+    List<TypeUse> typeVariables(final Element member) {
         return member instanceof ExecutableElement
                 ? ((ExecutableElement) member)
-                        .getTypeParameters().stream().map(Element::asType).collect(toUnmodifiableList())
+                        .getTypeParameters().stream()
+                                .map(parameter -> nonNull(parameter.asType()))
+                                .collect(toUnmodifiableList())
                 : List.of();
     }
 

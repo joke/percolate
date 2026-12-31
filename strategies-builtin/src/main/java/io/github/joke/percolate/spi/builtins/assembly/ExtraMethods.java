@@ -70,10 +70,8 @@ class ExtraMethods {
     static Stream<Member> accessors(final TypeUse type, final TypeUse builder, final ResolveCtx ctx) {
         return ctx.everyMember(type)
                 .filter(member -> member.isMethod() && !member.isStatic())
-                .filter(method -> method.getParameters().isEmpty()
-                        && method.getType().getType().getKind() != VOID)
-                .filter(method ->
-                        !ctx.isSameType(ctx.erasure(method.getType().getType()), ctx.erasure(builder.getType())));
+                .filter(method -> method.getParameters().isEmpty() && ctx.kind(method.getType()) != VOID)
+                .filter(method -> !ctx.isSameType(ctx.erasure(method.getType()), ctx.erasure(builder)));
     }
 
     // The property that a getter reads, else the name of the method.
