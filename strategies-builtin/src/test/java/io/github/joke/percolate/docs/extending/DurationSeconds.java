@@ -14,7 +14,7 @@ public final class DurationSeconds implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        if (goal.target().getType().getKind() != TypeKind.LONG) {
+        if (ctx.kind(goal.target()) != TypeKind.LONG) {
             return Stream.empty();
         }
         final var duration = ctx.typeNamed("java.time.Duration").orElseThrow();

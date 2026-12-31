@@ -916,8 +916,8 @@ Optional<CodeBlock> toText(CodeBlock value, TypeMirror type, ResolveCtx ctx)
 Optional<CodeBlock> fromText(CodeBlock text, TypeMirror type, ResolveCtx ctx)
 
 // now
-Optional<Codegen> toText(TypeMirror type, ResolveCtx ctx)
-Optional<Codegen> fromText(TypeMirror type, ResolveCtx ctx)
+Optional<Codegen> toText(TypeUse type, ResolveCtx ctx)
+Optional<Codegen> fromText(TypeUse type, ResolveCtx ctx)
 ----
 
 ==== Other changes
@@ -999,3 +999,91 @@ lists each type that changes:
   makes the rule.
 * The content of a presence type is never `null`. If a sequence cannot contain `null`, let `acceptsNullElements`
   return `false`.
+
+[#_questions_about_types]
+==== Questions about types
+
+Each question of `ResolveCtx` about a type takes a `TypeUse` now, and each answer that is a type is a `TypeUse`. You
+need `TypeUse.getType()` only for the text of generated code, and `ResolveCtx.typeUse(type, declaration)` is the way
+from a type of the compiler to a `TypeUse`.
+
+[cols="1,1"]
+|===
+| Before | Now
+
+| `isType`, `isAssignableToNamed`, `isSameType`, `kind`, `isPrimitive`, `isArray`, `isDeclared`, `isEnum`,
+  `isReferenceType`, `simpleName`, `qualifiedName`, `asTypeElement`, `isNameable` and `textForm` with a `TypeMirror`
+| the same names with a `TypeUse`
+
+| `isContainer(TypeMirror, Container)`
+| `isContainer(TypeUse, Container)`
+
+| `isAssignable(TypeMirror, TypeMirror)`
+| `isAssignableType(TypeUse, TypeUse)`
+
+| `erasure`, `boxed`, `unboxed` and `primitiveType` give a `TypeMirror`
+| they give a `TypeUse`
+
+| `permittedSubtypes(TypeMirror)` gives a `List<TypeMirror>`
+| `permittedSubtypes(TypeUse)` gives a `List<TypeUse>`
+
+| `typeElementNamed(name)`, `null` for an unknown name
+| `typeNamed(name, arguments...)`, an `Optional<TypeUse>`
+
+| `declaredType(element, arguments...)`
+| `typeNamed(name, arguments...)`, or `withArguments(type, arguments...)`
+
+| `asSuper(TypeUse, TypeElement)`
+| `asSuper(TypeUse, String name)`
+
+| `types()` and `elements()`
+| removed. No question needs them
+
+| `typeArgument(type, index)`
+| removed. Read `type.argument(index)`
+
+| `arrayType(component)`
+| removed. Take the array from the goal or from a declaration
+
+| `isList(type)`, `isOptional(type)`
+| `isType(type, "java.util.List")`, `isType(type, "java.util.Optional")`
+
+| `isSet(type)`, `isStream(type)`
+| `isType(type, "java.util.Set")`, `isType(type, "java.util.stream.Stream")`
+
+| `isCollection(type)`
+| `isAssignableToNamed(type, "java.util.Collection")`
+|===
+
+The other types of the SPI follow:
+
+* `TextForm` gets the type as a `TypeUse`.
+* `CallableMethods.producing` takes a `TypeUse`, and `ResolveCtx.callableMethods()` never gives `null`.
+* `ConversionStep.from` takes a `TypeUse`. The value is never `null`, as before.
+* `Member.getTypeVariables()` gives a `List<TypeUse>`.
+
+A type by its name:
+
+[source,java]
+----
+// before
+TypeElement set = ctx.typeElementNamed("java.util.Set");
+if (set != null) {
+    TypeMirror setOfElement = ctx.declaredType(set, element.getType());
+}
+
+// now
+Optional<TypeUse> setOfElement = ctx.typeNamed("java.util.Set", element);
+----
+
+`isAssignable` with two `TypeUse` values is another question: it compares also the nullness. So do not only remove
+`getType()` from an old call of `isAssignable`, but use the new name, `isAssignableType`:
+
+[source,java]
+----
+// before
+boolean assignable = ctx.isAssignable(source.getType(), target.getType());
+
+// now
+boolean assignable = ctx.isAssignableType(source, target);
+----
