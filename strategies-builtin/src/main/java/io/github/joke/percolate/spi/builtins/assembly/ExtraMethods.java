@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.builtins.PropertyNames.property;
+import static io.github.joke.percolate.spi.builtins.PropertyNames.getterProperty;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -34,14 +34,15 @@ class ExtraMethods {
         final var accessors = accessors(target, builder, ctx).collect(toUnmodifiableList());
         final var known = concat(
                         fields.stream(),
-                        accessors.stream().flatMap(accessor -> Stream.of(accessor.getName(), propertyOf(accessor))))
+                        accessors.stream()
+                                .flatMap(accessor -> Stream.of(accessor.getName(), propertyOf(accessor, ctx))))
                 .map(ExtraMethods::fold)
                 .collect(toUnmodifiableSet());
         final var data = concat(
                         fields.stream(),
                         accessors.stream()
                                 .filter(accessor -> accessor.getModifiers().contains(ABSTRACT))
-                                .map(ExtraMethods::propertyOf))
+                                .map(accessor -> propertyOf(accessor, ctx)))
                 .map(ExtraMethods::fold)
                 .collect(toUnmodifiableSet());
         final var covered = methods.stream().map(ExtraMethods::fold).collect(toUnmodifiableSet());
@@ -76,9 +77,8 @@ class ExtraMethods {
 
     // The property that a getter reads, else the name of the method.
     @VisibleForTesting
-    static String propertyOf(final Member accessor) {
-        final var name = accessor.getName();
-        return property(name, "get").or(() -> property(name, "is")).orElse(name);
+    static String propertyOf(final Member accessor, final ResolveCtx ctx) {
+        return getterProperty(accessor, ctx).orElseGet(accessor::getName);
     }
 
     @VisibleForTesting

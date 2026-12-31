@@ -78,22 +78,24 @@ class MethodPathResolverSpec extends Specification {
 
         then:
         results * ctx.kind { it.type.is(returnType) } >> kind
+        others * ctx.qualifiedName { it.type.is(returnType) } >> 'java.lang.String'
         0 * _
 
         expect:
         segment == listed
 
         where:
-        name       | kind              | modifiers         | results | listed
-        'street'   | TypeKind.DECLARED | []                | 1       | Optional.of('street')
-        'getName'  | TypeKind.DECLARED | []                | 1       | Optional.empty()
-        'isOpen'   | TypeKind.DECLARED | []                | 1       | Optional.empty()
-        'island'   | TypeKind.DECLARED | []                | 1       | Optional.of('island')
-        'issue'    | TypeKind.DECLARED | []                | 1       | Optional.of('issue')
-        'getXCoordinate' | TypeKind.DECLARED | []          | 1       | Optional.empty()
-        'hashCode' | TypeKind.INT      | []                | 1       | Optional.empty()
-        'run'      | TypeKind.VOID     | []                | 1       | Optional.empty()
-        'of'       | TypeKind.DECLARED | [Modifier.STATIC] | 0       | Optional.empty()
+        name             | kind              | modifiers         | results | others | listed
+        'street'         | TypeKind.DECLARED | []                | 1       | 0      | Optional.of('street')
+        'getName'        | TypeKind.DECLARED | []                | 1       | 0      | Optional.empty()
+        'isActive'       | TypeKind.BOOLEAN  | []                | 2       | 0      | Optional.empty()
+        'isOpen'         | TypeKind.DECLARED | []                | 2       | 1      | Optional.of('isOpen')
+        'island'         | TypeKind.DECLARED | []                | 1       | 0      | Optional.of('island')
+        'issue'          | TypeKind.DECLARED | []                | 1       | 0      | Optional.of('issue')
+        'getXCoordinate' | TypeKind.DECLARED | []                | 1       | 0      | Optional.empty()
+        'hashCode'       | TypeKind.INT      | []                | 1       | 0      | Optional.empty()
+        'run'            | TypeKind.VOID     | []                | 1       | 0      | Optional.empty()
+        'of'             | TypeKind.DECLARED | [Modifier.STATIC] | 0       | 0      | Optional.empty()
     }
 
     def 'only an instance method without parameters is listed: #reason'() {

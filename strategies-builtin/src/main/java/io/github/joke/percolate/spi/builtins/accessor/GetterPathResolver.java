@@ -45,7 +45,9 @@ public final class GetterPathResolver implements Accessor {
     // The segment that member answers to, or empty.
     @VisibleForTesting
     Optional<String> segment(final Member member, final ResolveCtx ctx) {
-        return member.isMethod() && member.getParameters().isEmpty() ? getterProperty(member, ctx) : Optional.empty();
+        return member.isMethod() && !member.isStatic() && member.getParameters().isEmpty()
+                ? getterProperty(member, ctx)
+                : Optional.empty();
     }
 
     @VisibleForTesting

@@ -1,0 +1,83 @@
+package io.github.joke.percolate.matrix
+
+import spock.lang.Specification
+import spock.lang.Tag
+
+import static io.github.joke.percolate.matrix.Compilations.compile
+import static io.github.joke.percolate.matrix.Compilations.errors
+import static io.github.joke.percolate.matrix.Compilations.generated
+
+/**
+ * When a method is a getter, and under which name an accessor lists it: {@code getX()}, or {@code isX()} with a boolean
+ * result. No accessor lists a static method.
+ */
+@Tag('integration')
+class GetterNameSpec extends Specification {
+
+    private static final String LEVEL = '@Unmapped(source = Unmapped.Level.ERROR) '
+    private static final String OUT = 'public record Out(@Nullable String name) {}'
+
+    def 'the list of properties names a getter by its property and each other method by its name: #person'() {
+        def mapper = ('@Mapper public interface TheMapper { ' +
+                '@Map(target = "name", source = "person.fax") Out map(Person person); }').toString()
+
+        expect:
+        errors(compile([], [mapper, OUT, person])) == [
+                "map(m.Person): the source 'person.fax' does not exist. Person has the properties ${listed}.".toString()]
+
+        where:
+        person                                                                    | listed
+        'public interface Person { boolean isActive(); }'                         | 'active'
+        'public interface Person { String isOpen(); }'                            | 'isOpen'
+        'public class Person { public static String getDefault() { return "d"; } ' +
+                'public String getName() { return "n"; } }'                       | 'name'
+    }
+
+    def 'an unread method with is and a result that is no boolean is named'() {
+        def mapper = ("@Mapper public interface TheMapper { ${LEVEL}" +
+                '@Map(target = "name", source = "person.name") Out map(Person person); }').toString()
+        def person = 'public interface Person { String isOpen(); String name(); }'
+
+        expect:
+        errors(compile([], [mapper, OUT, person])) == [
+                'map(m.Person): nothing reads \'person.isOpen\' of Person. Map it with @Map(target = "...", ' +
+                        'source = "person.isOpen"), or leave it out with @Ignore(source = "person.isOpen")']
+    }
+
+    def 'a read method with is and a result that is no boolean is called'() {
+        def mapper = ("@Mapper public interface TheMapper { ${LEVEL}" +
+                '@Map(target = "name", source = "person.isOpen") Out map(Person person); }').toString()
+
+        when:
+        def compilation = compile([], [mapper, OUT, 'public interface Person { String isOpen(); }'])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        generated(compilation).contains('person.isOpen()')
+    }
+
+    def 'a method of a builder that only a method with is would name is no property'() {
+        def mapper = ('@Mapper public interface TheMapper { ' +
+                '@Map(target = "isOpen", source = "dto.isOpen") Person map(Dto dto); }').toString()
+        def person = 'public abstract class Person { public abstract String isOpen(); ' +
+                'public static Builder builder() { return new Builder(); } ' +
+                'public static class Builder { public Builder isOpen(String value) { return this; } ' +
+                'public Builder open(String value) { return this; } public Person build() { return null; } } }'
+
+        expect:
+        errors(compile([], [mapper, person, 'public record Dto(String isOpen) {}'])) == []
+    }
+
+    def 'a field beside a static getter is not asked for'() {
+        def mapper = ("@Mapper public interface TheMapper { ${LEVEL}" +
+                '@Map(target = "name", source = "person.name") Out map(Person person); }').toString()
+        def person = 'public class Person { private int count = 1; ' +
+                'public static int getCount() { return 0; } public String getName() { return "n"; } }'
+
+        expect:
+        errors(compile([], [mapper, OUT, person])) == []
+    }
+}
