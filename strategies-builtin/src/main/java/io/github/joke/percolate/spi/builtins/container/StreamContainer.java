@@ -43,6 +43,6 @@ public final class StreamContainer implements Sequence {
     // An array is one element, and not the elements of a varargs call.
     @VisibleForTesting
     CodeBlock single(final CodeBlock value, final TypeUse element, final ResolveCtx ctx) {
-        return CodeBlock.of("$T.$N($L)", Stream.class, ctx.isArray(element.getType()) ? "ofNullable" : "of", value);
+        return CodeBlock.of("$T.$N($L)", Stream.class, ctx.isArray(element) ? "ofNullable" : "of", value);
     }
 }

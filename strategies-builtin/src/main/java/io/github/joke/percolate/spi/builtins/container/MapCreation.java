@@ -12,8 +12,6 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.TypeMirror;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -38,12 +36,12 @@ class MapCreation {
 
     // How target is created, whose keys have the type key. Empty if only a method of the author can give it.
     @VisibleForTesting
-    Optional<Created> of(final TypeUse target, final TypeMirror key, final ResolveCtx ctx) {
-        return ctx.asTypeElement(target.getType()).flatMap(element -> of(target, element, key, ctx));
+    Optional<Created> of(final TypeUse target, final TypeUse key, final ResolveCtx ctx) {
+        return ctx.asTypeElement(target).flatMap(element -> of(target, element, key, ctx));
     }
 
     @VisibleForTesting
-    Optional<Created> of(final TypeUse target, final TypeElement element, final TypeMirror key, final ResolveCtx ctx) {
+    Optional<Created> of(final TypeUse target, final TypeElement element, final TypeUse key, final ResolveCtx ctx) {
         final var name = element.getQualifiedName().toString();
         final var implementation = Optional.ofNullable(INTERFACES.get(name));
         if (implementation.isPresent()) {
@@ -56,7 +54,8 @@ class MapCreation {
                 .filter(found -> found.getKind() == CLASS
                         && hasNoArgConstructor(target, ctx)
                         && acceptsWildcards(target, found, ctx))
-                .map(found -> new Created(name, CodeBlock.of("$T::new", ctx.erasure(target.getType()))));
+                .map(found -> new Created(
+                        name, CodeBlock.of("$T::new", ctx.erasure(target).getType())));
     }
 
     // No object has a wildcard as its type argument, so the code writes the bound of the wildcard, or Object. The
@@ -65,38 +64,42 @@ class MapCreation {
     boolean acceptsWildcards(final TypeUse target, final TypeElement element, final ResolveCtx ctx) {
         final var parameters = element.getTypeParameters();
         return range(0, target.getArguments().size())
-                .filter(index -> ctx.kind(target.argument(index).getType()) == WILDCARD)
+                .filter(index -> ctx.kind(target.argument(index)) == WILDCARD)
                 .allMatch(index -> parameters.get(index).getBounds().stream()
-                        .allMatch(bound -> accepts(bound, target.argument(index), ctx)));
+                        .allMatch(bound ->
+                                accepts(ctx.typeUse(bound, parameters.get(index)), target.argument(index), ctx)));
     }
 
     @VisibleForTesting
-    boolean accepts(final TypeMirror bound, final TypeUse wildcard, final ResolveCtx ctx) {
+    boolean accepts(final TypeUse bound, final TypeUse wildcard, final ResolveCtx ctx) {
         return ctx.isType(bound, "java.lang.Object") || satisfies(wildcard, bound, ctx);
     }
 
     // A wildcard without a bound is Object, which satisfies no other bound.
     @VisibleForTesting
-    boolean satisfies(final TypeUse wildcard, final TypeMirror bound, final ResolveCtx ctx) {
+    boolean satisfies(final TypeUse wildcard, final TypeUse bound, final ResolveCtx ctx) {
         return !wildcard.getArguments().isEmpty()
                 && isPlain(bound, ctx)
-                && ctx.isAssignableType(wildcard.argument(0).getType(), bound);
+                && ctx.isAssignableType(wildcard.argument(0), bound);
     }
 
     // A bound that names a type parameter would need the other type arguments, so only a plain one is compared.
     @VisibleForTesting
-    boolean isPlain(final TypeMirror bound, final ResolveCtx ctx) {
-        return ctx.isDeclared(bound)
-                && ((DeclaredType) bound).getTypeArguments().isEmpty();
+    boolean isPlain(final TypeUse bound, final ResolveCtx ctx) {
+        return ctx.isDeclared(bound) && bound.getArguments().isEmpty();
     }
 
     // An EnumMap needs the class of an enum, which a type variable and a wildcard without a bound do not name.
     @VisibleForTesting
-    Optional<Created> enumMap(final TypeMirror key, final ResolveCtx ctx) {
+    Optional<Created> enumMap(final TypeUse key, final ResolveCtx ctx) {
         return Optional.of(key)
                 .filter(ctx::isEnum)
                 .map(found -> new Created(
-                        ENUM_MAP, CodeBlock.of("() -> new $T<>($T.class)", EnumMap.class, ctx.erasure(found))));
+                        ENUM_MAP,
+                        CodeBlock.of(
+                                "() -> new $T<>($T.class)",
+                                EnumMap.class,
+                                ctx.erasure(found).getType())));
     }
 
     // An abstract class has no constructor here.

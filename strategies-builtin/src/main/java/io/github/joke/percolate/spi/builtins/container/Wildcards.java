@@ -2,12 +2,9 @@ package io.github.joke.percolate.spi.builtins.container;
 
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
-import java.util.Optional;
-import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.WildcardType;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static javax.lang.model.type.TypeKind.WILDCARD;
 
@@ -17,20 +14,19 @@ class Wildcards {
 
     // The type with each wildcard argument replaced by its bound.
     @VisibleForTesting
-    TypeMirror writable(final TypeUse target, final ResolveCtx ctx) {
+    TypeUse writable(final TypeUse target, final ResolveCtx ctx) {
         if (target.getArguments().stream().noneMatch(argument -> isWildcard(argument, ctx))) {
-            return target.getType();
+            return target;
         }
         final var arguments = target.getArguments().stream()
-                .map(argument -> targetContent(argument, ctx).getType())
+                .map(argument -> targetContent(argument, ctx))
                 .collect(toUnmodifiableList());
-        return ctx.declaredType(
-                ctx.asTypeElement(target.getType()).orElseThrow(), arguments.toArray(TypeMirror[]::new));
+        return ctx.withArguments(target, arguments.toArray(TypeUse[]::new));
     }
 
     @VisibleForTesting
     boolean isWildcard(final TypeUse use, final ResolveCtx ctx) {
-        return ctx.kind(use.getType()) == WILDCARD;
+        return ctx.kind(use) == WILDCARD;
     }
 
     // What can be read from a part of a source: Object for a part that names no upper bound.
@@ -53,8 +49,6 @@ class Wildcards {
 
     @VisibleForTesting
     TypeUse object(final TypeUse wildcard, final ResolveCtx ctx) {
-        final var object =
-                Optional.ofNullable(ctx.typeElementNamed("java.lang.Object")).orElseThrow();
-        return nonNull(object.asType()).withNullness(wildcard.getNullness());
+        return ctx.typeNamed("java.lang.Object").orElseThrow().withNullness(wildcard.getNullness());
     }
 }

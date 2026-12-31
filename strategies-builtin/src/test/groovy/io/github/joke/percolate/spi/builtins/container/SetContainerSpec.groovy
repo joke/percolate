@@ -37,7 +37,7 @@ class SetContainerSpec extends Specification {
         def closed = set.close('java.util.stream.Stream', of(TypeUse.nonNull(type)), ctx).get().render(Rendering.of('s'))
 
         then:
-        1 * ctx.kind(type) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(type)) >> TypeKind.DECLARED
         1 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
@@ -83,10 +83,10 @@ class SetContainerSpec extends Specification {
         def closed = set.close('java.util.stream.Stream', target, ctx).map { it.render(Rendering.of('s')) }
 
         then:
-        4 * ctx.asTypeElement(collection) >> Optional.of(declaration)
+        4 * ctx.asTypeElement { it.type.is(collection) } >> Optional.of(declaration)
         4 * declaration.qualifiedName >> name
         4 * name.toString() >> 'java.util.Set'
-        4 * ctx.kind(type) >> TypeKind.DECLARED
+        4 * ctx.kind(TypeUse.nonNull(type)) >> TypeKind.DECLARED
         4 * type.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 

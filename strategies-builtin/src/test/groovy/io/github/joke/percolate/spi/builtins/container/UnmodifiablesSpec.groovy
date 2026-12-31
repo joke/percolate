@@ -34,7 +34,7 @@ class UnmodifiablesSpec extends Specification {
         def wrapper = unmodifiables.wrapper(target, ctx)
 
         then:
-        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         1 * declaration.qualifiedName >> name
         1 * name.toString() >> declared
         0 * _
@@ -75,10 +75,10 @@ class UnmodifiablesSpec extends Specification {
         def code = unmodifiables.applied(target, CodeBlock.of('m'), ctx)
 
         then:
-        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         1 * declaration.qualifiedName >> name
         1 * name.toString() >> 'java.util.Map'
-        2 * ctx.kind(key) >> TypeKind.DECLARED
+        2 * ctx.kind(TypeUse.nonNull(key)) >> TypeKind.DECLARED
         2 * key.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'K')
         0 * _
 
@@ -94,8 +94,8 @@ class UnmodifiablesSpec extends Specification {
         def code = unmodifiables.wrapperArguments(wrapper, target, ctx)
 
         then:
-        (sorted ? 1 : 0) * ctx.kind(keyType) >> key
-        (named ? 1 : 0) * ctx.kind(keyType) >> key
+        (sorted ? 1 : 0) * ctx.kind(TypeUse.nonNull(keyType)) >> key
+        (named ? 1 : 0) * ctx.kind(TypeUse.nonNull(keyType)) >> key
         (named ? 1 : 0) * keyType.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'K')
         0 * _
 

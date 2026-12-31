@@ -43,8 +43,8 @@ class ArrayContainerSpec extends Specification {
         def closed = Rendering.text(array.close('java.util.stream.Stream', target, ctx).get(), Rendering.of('s'))
 
         then:
-        1 * ctx.isArray(element) >> false
-        1 * ctx.erasure(element) >> element
+        1 * ctx.isArray { it.type.is(element) } >> false
+        1 * ctx.erasure(TypeUse.nonNull(element)) >> TypeUse.nonNull(element)
         2 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
@@ -68,8 +68,8 @@ class ArrayContainerSpec extends Specification {
         def code = array.wrap(of(TypeUse.nonNull(element)), ctx).render(Rendering.of('x'))
 
         then:
-        1 * ctx.isArray(element) >> false
-        1 * ctx.erasure(element) >> element
+        1 * ctx.isArray { it.type.is(element) } >> false
+        1 * ctx.erasure(TypeUse.nonNull(element)) >> TypeUse.nonNull(element)
         2 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 
@@ -85,8 +85,8 @@ class ArrayContainerSpec extends Specification {
         def code = array.wrap(of(TypeUse.nonNull(element, TypeUse.nonNull(argument))), ctx).render(Rendering.of('x'))
 
         then:
-        1 * ctx.isArray(element) >> false
-        1 * ctx.erasure(element) >> erased
+        1 * ctx.isArray { it.type.is(element) } >> false
+        1 * ctx.erasure { it.type.is(element) } >> TypeUse.nonNull(erased)
         1 * erased.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         1 * element.accept({ it instanceof TypeVisitor }, null) >>
                 ParameterizedTypeName.get(ClassName.get('p', 'T'), ClassName.get('p', 'A'))
@@ -103,9 +103,9 @@ class ArrayContainerSpec extends Specification {
         def name = array.creatable(TypeUse.nonNull(nested, TypeUse.nonNull(element)), ctx)
 
         then:
-        1 * ctx.isArray(nested) >> true
-        1 * ctx.isArray(element) >> false
-        1 * ctx.erasure(element) >> element
+        1 * ctx.isArray { it.type.is(nested) } >> true
+        1 * ctx.isArray { it.type.is(element) } >> false
+        1 * ctx.erasure(TypeUse.nonNull(element)) >> TypeUse.nonNull(element)
         1 * element.accept({ it instanceof TypeVisitor }, null) >> ClassName.get('p', 'T')
         0 * _
 

@@ -8,7 +8,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /** {@link MapLimits}: the classes of the JDK that cannot hold each key or value. */
@@ -84,18 +83,14 @@ class MapLimitsSpec extends Specification {
     }
 
     def 'a key is comparable if it is a subtype of the raw Comparable: #comparable'() {
-        TypeElement element = Mock()
-        TypeMirror declared = Mock()
-        TypeMirror raw = Mock()
+        def comparableUse = TypeUse.nonNull(Mock(TypeMirror, name: 'comparable'))
 
         when:
         def found = limits.isComparable(TypeUse.nonNull(keyMirror), ctx)
 
         then:
-        1 * ctx.typeElementNamed('java.lang.Comparable') >> element
-        1 * element.asType() >> declared
-        1 * ctx.erasure(declared) >> raw
-        1 * ctx.isAssignableType(keyMirror, raw) >> comparable
+        1 * ctx.typeNamed('java.lang.Comparable') >> Optional.of(comparableUse)
+        1 * ctx.isAssignableType(TypeUse.nonNull(keyMirror), comparableUse) >> comparable
         0 * _
 
         expect:

@@ -43,7 +43,7 @@ public final class DirectAssign implements RuleStrategy {
 
     @VisibleForTesting
     boolean isCopied(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        return copyCode(target.getType(), source, target, ctx).isPresent()
-                || copyCode(source.getType(), source, target, ctx).isPresent();
+        return copyCode(target, source, target, ctx).isPresent()
+                || copyCode(source, source, target, ctx).isPresent();
     }
 }

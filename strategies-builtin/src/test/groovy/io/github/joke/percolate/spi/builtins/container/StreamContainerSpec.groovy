@@ -39,7 +39,7 @@ class StreamContainerSpec extends Specification {
         def code = stream.wrap(of(TypeUse.nonNull(type)), ctx).render(Rendering.of('x'))
 
         then:
-        1 * ctx.isArray(type) >> array
+        1 * ctx.isArray(TypeUse.nonNull(type)) >> array
         0 * _
 
         expect:

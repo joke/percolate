@@ -40,15 +40,13 @@ public final class ContainerCopy implements RuleStrategy {
                 .filter(source -> !source.isNullable() && !isPassedOn(source, target, ctx))
                 .filter(source -> isCopyable(source, target, ctx))
                 .stream()
-                .flatMap(source -> copyCode(target.getType(), source, target, ctx)
-                        .or(() -> copyCode(source.getType(), source, target, ctx))
-                        .stream()
-                        .map(copy -> Rule.of(COPY, "copy", NOOP, copy, source(target))));
+                .flatMap(source ->
+                        copyCode(target, source, target, ctx).or(() -> copyCode(source, source, target, ctx)).stream()
+                                .map(copy -> Rule.of(COPY, "copy", NOOP, copy, source(target))));
     }
 
     @VisibleForTesting
     boolean isCopyable(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isAssignable(source, target)
-                && (!ctx.isArray(target.getType()) || ctx.isSameType(source.getType(), target.getType()));
+        return ctx.isAssignable(source, target) && (!ctx.isArray(target) || ctx.isSameType(source, target));
     }
 }

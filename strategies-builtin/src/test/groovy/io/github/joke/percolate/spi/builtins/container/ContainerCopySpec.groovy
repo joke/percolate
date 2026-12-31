@@ -39,9 +39,9 @@ class ContainerCopySpec extends Specification {
 
         then:
         1 * ctx.isAssignable(demanded, demanded) >> true
-        1 * ctx.isArray(type) >> false
+        1 * ctx.isArray { it.type.is(type) } >> false
         1 * ctx.containers() >> []
-        1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)
         0 * _
 
@@ -65,11 +65,11 @@ class ContainerCopySpec extends Specification {
         Codegen stated = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx)
+        def copy = ContainerCopies.copyCode(demanded, demanded, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [sequence]
-        1 * ctx.isContainer(type, sequence) >> true
+        1 * ctx.isContainer({ it.type.is(type) }, sequence) >> true
         1 * sequence.copy(demanded, ctx) >> Optional.of(stated)
         0 * _
 
@@ -82,13 +82,13 @@ class ContainerCopySpec extends Specification {
         Sequence sequence = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx)
+        def copy = ContainerCopies.copyCode(demanded, demanded, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [sequence]
-        1 * ctx.isContainer(type, sequence) >> matches
+        1 * ctx.isContainer({ it.type.is(type) }, sequence) >> matches
         (matches ? 1 : 0) * sequence.copy(demanded, ctx) >> Optional.empty()
-        1 * ctx.asTypeElement(type) >> Optional.of(typeElement)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf(name)
         0 * _
 
@@ -106,11 +106,11 @@ class ContainerCopySpec extends Specification {
         Presence presence = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx)
+        def copy = ContainerCopies.copyCode(demanded, demanded, demanded, ctx)
 
         then:
         1 * ctx.containers() >> [presence]
-        1 * ctx.asTypeElement(type) >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.empty()
         0 * _
 
         expect:
@@ -127,10 +127,10 @@ class ContainerCopySpec extends Specification {
 
         then:
         1 * ctx.isAssignable(source, demanded) >> true
-        1 * ctx.isArray(type) >> false
+        1 * ctx.isArray { it.type.is(type) } >> false
         2 * ctx.containers() >> []
-        1 * ctx.asTypeElement(type) >> Optional.empty()
-        1 * ctx.asTypeElement(sourceType) >> Optional.of(typeElement)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(sourceType) } >> Optional.of(typeElement)
         1 * typeElement.qualifiedName >> nameOf('java.util.Map')
         0 * _
 
@@ -155,11 +155,11 @@ class ContainerCopySpec extends Specification {
 
     def 'a type that is no class gets no copy'() {
         when:
-        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx)
+        def copy = ContainerCopies.copyCode(demanded, demanded, demanded, ctx)
 
         then:
         1 * ctx.containers() >> []
-        1 * ctx.asTypeElement(type) >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.empty()
         0 * _
 
         expect:
@@ -186,8 +186,8 @@ class ContainerCopySpec extends Specification {
 
         then:
         1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(type)) >> assignable
-        (assignable ? 1 : 0) * ctx.isArray(type) >> array
-        (assignable && array ? 1 : 0) * ctx.isSameType(sourceType, type) >> same
+        (assignable ? 1 : 0) * ctx.isArray { it.type.is(type) } >> array
+        (assignable && array ? 1 : 0) * ctx.isSameType(TypeUse.nonNull(sourceType), TypeUse.nonNull(type)) >> same
         0 * _
 
         expect:
@@ -225,7 +225,7 @@ class ContainerCopySpec extends Specification {
         def rules = new ContainerCopy().rules(Goals.demanding(marked, marked), ctx).toList()
 
         then:
-        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         1 * declaration.qualifiedName >> declared
         1 * declared.toString() >> 'java.util.List'
         0 * _
@@ -249,7 +249,7 @@ class ContainerCopySpec extends Specification {
                         TypeUse.nullable(type).withModifiability(target), ctx)]
 
         then:
-        (passed ? 3 : 0) * ctx.asTypeElement(type) >> Optional.of(declaration)
+        (passed ? 3 : 0) * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         (passed ? 3 : 0) * declaration.qualifiedName >> declared
         (passed ? 3 : 0) * declared.toString() >> 'java.util.List'
         0 * _
@@ -271,7 +271,7 @@ class ContainerCopySpec extends Specification {
         def passed = ContainerCopies.isPassedOn(marked, marked, ctx)
 
         then:
-        1 * ctx.asTypeElement(type) >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.empty()
         0 * _
 
         expect:
@@ -302,7 +302,7 @@ class ContainerCopySpec extends Specification {
         def copy = ContainerCopies.mapCopy(name, from, to, ctx)
 
         then:
-        (asked ? 1 : 0) * ctx.asTypeElement(type) >> Optional.of(declaration)
+        (asked ? 1 : 0) * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         (asked ? 1 : 0) * declaration.qualifiedName >> declared
         (asked ? 1 : 0) * declared.toString() >> name
         0 * _
@@ -326,11 +326,11 @@ class ContainerCopySpec extends Specification {
         def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
 
         when:
-        def code = ContainerCopies.copyCode(type, target, target, ctx).get().render(single())
+        def code = ContainerCopies.copyCode(target, target, target, ctx).get().render(single())
 
         then:
         1 * ctx.containers() >> []
-        3 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        3 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         3 * declaration.qualifiedName >> declared
         3 * declared.toString() >> 'java.util.Map'
         0 * _
@@ -344,11 +344,11 @@ class ContainerCopySpec extends Specification {
         Name declared = Mock()
 
         when:
-        def copy = ContainerCopies.copyCode(type, demanded, demanded, ctx).get()
+        def copy = ContainerCopies.copyCode(demanded, demanded, demanded, ctx).get()
 
         then:
         1 * ctx.containers() >> []
-        1 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        1 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         1 * declaration.qualifiedName >> declared
         1 * declared.toString() >> name
         0 * _
@@ -366,11 +366,11 @@ class ContainerCopySpec extends Specification {
         def target = demanded.withModifiability(Modifiability.UNMODIFIABLE)
 
         when:
-        def copy = ContainerCopies.copyCode(type, target, target, ctx).get()
+        def copy = ContainerCopies.copyCode(target, target, target, ctx).get()
 
         then:
         1 * ctx.containers() >> []
-        2 * ctx.asTypeElement(type) >> Optional.of(declaration)
+        2 * ctx.asTypeElement { it.type.is(type) } >> Optional.of(declaration)
         2 * declaration.qualifiedName >> declared
         2 * declared.toString() >> 'java.util.Map'
         0 * _
