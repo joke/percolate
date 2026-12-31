@@ -177,3 +177,19 @@ The engine SHALL read a source path from its first segment, and SHALL ask all ac
 #### Scenario: A getter and a field with one type
 - **WHEN** a segment `name` has the accessor `getName()` and a public field with the same type and nullness
 - **THEN** the generated code calls `getName()`, independent of the order of the accessors
+
+### Requirement: A built-in accessor states the member that it reads
+
+Each `Read` of `GetterPathResolver`, `MethodPathResolver` and `FieldPathResolver` SHALL state the method or the field that its code reads. An error about this read SHALL stand at the declaration of this member.
+
+#### Scenario: A property with a getter
+- **WHEN** the segments `name` and `getName` are read from a class with `getName()`
+- **THEN** both reads state the same method
+
+#### Scenario: A property with a getter and a field
+- **WHEN** the segment `name` is read from a class with `getName()` and a public field `name`
+- **THEN** one read states the method, and one states the field
+
+#### Scenario: A value after an absent parent
+- **WHEN** the segment `name` is read from a parent that can be absent
+- **THEN** the result of the read is `NULLABLE`, and the read states the same member as for a present parent

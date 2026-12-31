@@ -96,7 +96,7 @@ If declarations build the target of a method from its parts, percolate SHALL che
 
 ### Requirement: A path reads a property
 
-A property SHALL count as read if a source path of the method, also one from a `@MapAll`, ends at it, goes through it, or ends at an object that contains it. If a method of the author gets a complete object, each property of this object SHALL thus count as read. A segment of a path, also one in `@Ignore`, MAY be the name of the getter of the property. The first segment SHALL be the name of the parameter as it is.
+A property SHALL count as read if a source path of the method, also one from a `@MapAll`, ends at it, goes through it, or ends at an object that contains it. If a method of the author gets a complete object, each property of this object SHALL thus count as read. Two segments, also one in `@Ignore`, SHALL stand for the same property if an accessor reads the same member for both, or if their names are equal without regard to the case. The first segment SHALL be the name of the parameter as it is.
 
 #### Scenario: A value of a mapping of equal names
 - **WHEN** `@MapAll` supplies `name` from `person.name`
@@ -118,9 +118,25 @@ A property SHALL count as read if a source path of the method, also one from a `
 - **WHEN** a method declares `@Map(target = "label", source = "person", using = "label")`
 - **THEN** each property of `person` is read
 
+#### Scenario: An accessor of a third party
+- **WHEN** an accessor reads the segment `name` with the abstract method `fetchName()`, and a `@Map` or a `@MapAll` reads `person.name`
+- **THEN** `person.fetchName` is not reported
+
+#### Scenario: Two methods for one name
+- **WHEN** a class has `getName()` and `name()`, and a path reads `person.getName`
+- **THEN** `person.name` is read
+
+#### Scenario: A method that is no getter
+- **WHEN** an interface has `String isOpen()` and `String open()`, and the only path reads `person.isOpen`
+- **THEN** `person.open` is not read
+
+#### Scenario: A read without a member
+- **WHEN** an accessor reads `x` and `y` with `node.get("x")` and `node.get("y")`, and states that it reads no member
+- **THEN** a path to `node.x` does not read `node.y`
+
 ### Requirement: Only data counts as a property of a source
 
-Percolate SHALL ask for a name of a source only if a source path can read it and it is data: the type or a superclass has an instance field with this name that is not `transient`, or the name belongs to an abstract accessor whose result is not the type itself. The case of the letters SHALL have no effect. A source path MAY read each other name as before.
+Percolate SHALL ask for a name of a source only if a source path can read it and it is data: the type or a superclass has an instance field with this name that is not `transient`, or an accessor reads the name with an abstract method whose result is not the type itself. The name of this method SHALL have no effect, and neither SHALL the case of the letters. Percolate SHALL ask for one method under one name. A source path MAY read each other name as before.
 
 #### Scenario: A calculated value
 - **WHEN** a class has the fields `first` and `last` and the methods `getFullName()`, `isAdult()`, `copy()` and `toBuilder()`
@@ -145,6 +161,14 @@ Percolate SHALL ask for a name of a source only if a source path can read it and
 #### Scenario: An interface
 - **WHEN** the source is an interface with `String getName()`, `default String getLabel()` and a `copy()` that returns the interface
 - **THEN** percolate asks only for `name`
+
+#### Scenario: An abstract method of a different convention
+- **WHEN** an accessor of a third party reads `name` with the abstract method `fetchName()`, and a method declares `@Ignore(source = "person.name")`
+- **THEN** the mapper compiles, and `person.fetchName` is not reported
+
+#### Scenario: Two names for one method
+- **WHEN** two accessors name the same abstract method as `name` and as `fetchName`, and no path reads it
+- **THEN** the message names it one time
 
 ### Requirement: An author leaves out a property by name
 
@@ -265,6 +289,10 @@ A property of the object at `over` SHALL NOT be reported if a different declarat
 #### Scenario: An Ignore for a replaced value
 - **WHEN** a method declares `@Ignore(source = "current.lastName")`, and the patch supplies `lastName`
 - **THEN** the compilation fails, and the error says that a different declaration supplies `lastName`
+
+#### Scenario: A replaced value with an accessor of a third party
+- **WHEN** the level of the source is `ERROR`, the current object has the abstract method `fetchName()`, which an accessor reads as `name`, and a different declaration supplies `name`
+- **THEN** nothing is reported for `current.fetchName`
 
 ### Requirement: A named method reads the parameters that it gets by name
 
