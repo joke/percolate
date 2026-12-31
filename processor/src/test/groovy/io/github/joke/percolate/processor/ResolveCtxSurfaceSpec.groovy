@@ -1,6 +1,9 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.spi.ExtensionQuestions
+import io.github.joke.percolate.spi.MemberQuestions
 import io.github.joke.percolate.spi.ResolveCtx
+import io.github.joke.percolate.spi.TypeQuestions
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -16,6 +19,22 @@ class ResolveCtxSurfaceSpec extends Specification {
 
         expect:
         methodNames == ['callableMethods', 'option'] as Set
+    }
+
+    def 'a helper can take only the questions that it needs: #questions.simpleName'() {
+        expect:
+        questions.isAssignableFrom(ResolveCtx)
+
+        where:
+        questions << [TypeQuestions, MemberQuestions, ExtensionQuestions]
+    }
+
+    def 'no question of the seam names a service of the compiler or a type of the engine'() {
+        def signatures = ResolveCtx.methods.collectMany { [it.returnType, *it.parameterTypes] }*.name
+
+        expect:
+        signatures.every { !it.startsWith('javax.lang.model.util.') && !it.contains('.processor.') }
+        ResolveCtx.methods*.name.intersect(['types', 'elements', 'typeSpace', 'mapperType', 'currentMethod']).empty
     }
 
     def 'ProcessorModule holds no ThreadLocal field'() {

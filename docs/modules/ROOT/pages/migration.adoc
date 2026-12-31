@@ -1062,6 +1062,9 @@ The other types of the SPI follow:
 * `ConversionStep.from` takes a `TypeUse`. The value is never `null`, as before.
 * `Member.getTypeVariables()` gives a `List<TypeUse>`.
 
+A class that implements `ResolveCtx`, such as a fake in your tests, must implement the new questions.
+`permittedSubtypes` and `isNameable` have no default any more.
+
 A type by its name:
 
 [source,java]

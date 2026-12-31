@@ -16,7 +16,7 @@ import javax.lang.model.element.Modifier
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
-import javax.lang.model.type.WildcardType
+import javax.lang.model.type.TypeKind
 
 import static io.github.joke.percolate.processor.test.Graphs.nullable
 import static io.github.joke.percolate.processor.test.Graphs.type
@@ -50,13 +50,23 @@ class CreationCheckSpec extends Specification {
         peeled == type('T')
     }
 
-    def 'a target with a wildcard cannot be created'() {
-        def wildcard = [:] as WildcardType
+    def 'a target with a wildcard cannot be created: #kind'() {
+        def argument = TypeUse.nonNull(Mock(TypeMirror))
+
+        when:
+        def reason = check.wildcard(TypeUse.nonNull(Mock(TypeMirror), argument), ctx)
+
+        then:
+        1 * ctx.kind(argument) >> kind
+        0 * _
 
         expect:
-        check.wildcard(TypeUse.nonNull(Mock(TypeMirror), TypeUse.nonNull(wildcard))).get()
-                == 'a type with a wildcard cannot be created. Write a type argument instead'
-        check.wildcard(type('Box', type('T'))).empty
+        reason == expected
+
+        where:
+        kind              | expected
+        TypeKind.WILDCARD | Optional.of('a type with a wildcard cannot be created. Write a type argument instead')
+        TypeKind.DECLARED | Optional.empty()
     }
 
     def 'a class that cannot be created names its own reason: #kind, abstract #modifiers, inner #inner'() {

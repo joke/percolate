@@ -4,6 +4,7 @@ import com.netflix.nebula.archrules.core.Runner
 import io.github.joke.percolate.outside.OutsiderUsesCompilerServices
 import io.github.joke.percolate.outside.UsesUpstreamJavaPoet
 import io.github.joke.percolate.processor.internal.stages.MisnamedStep
+import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -22,6 +23,11 @@ class TypeBoundaryRulesSpec extends Specification {
     def 'a class outside the type boundary using compiler services is reported'() {
         expect:
         Runner.check(TypeBoundaryRules.COMPILER_SERVICES_ARE_CONFINED, OutsiderUsesCompilerServices).hasViolation()
+    }
+
+    def 'a type of the SPI using compiler services is reported'() {
+        expect:
+        Runner.check(TypeBoundaryRules.COMPILER_SERVICES_ARE_CONFINED, ResolveCtx).hasViolation()
     }
 
     def 'a class importing unrelocated upstream JavaPoet is reported'() {

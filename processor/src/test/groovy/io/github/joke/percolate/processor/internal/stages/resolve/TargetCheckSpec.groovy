@@ -120,7 +120,7 @@ class TargetCheckSpec extends Specification {
 
         then:
         2 * reads.isSequence(type('T'), ctx) >> false
-        2 * creation.wildcard(type('T')) >> Optional.empty()
+        2 * creation.wildcard(type('T'), ctx) >> Optional.empty()
         2 * shapes.of(type('T'), ctx) >>> [Optional.empty(), Optional.of(form(Shape.refused(1, 'because')))]
         1 * creation.noForm(type('T'), ctx) >> 'no way'
         0 * _
@@ -155,7 +155,7 @@ class TargetCheckSpec extends Specification {
 
         then:
         1 * reads.isSequence(target, ctx) >> false
-        1 * creation.wildcard(target) >> Optional.empty()
+        1 * creation.wildcard(target, ctx) >> Optional.empty()
         1 * shapes.of(target, ctx) >> Optional.of(form(shape))
         1 * ctx.simpleName(target) >> 'T'
         1 * propertyTypes.typeOf({ it.ctx.is(ctx) }, optional('name'), member) { it == ['name'] } >> Optional.of(type('String'))
@@ -316,7 +316,7 @@ class TargetCheckSpec extends Specification {
         then:
         1 * reads.isSequence(type('List'), ctx) >> true
         1 * reads.isSequence(type('T'), ctx) >> false
-        1 * creation.wildcard(type('T')) >> Optional.empty()
+        1 * creation.wildcard(type('T'), ctx) >> Optional.empty()
         1 * shapes.of(type('T'), ctx) >> Optional.empty()
         1 * creation.noForm(type('T'), ctx) >> 'no way'
         0 * _

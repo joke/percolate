@@ -104,7 +104,7 @@ public class TargetCheck {
             return binding;
         }
         final var form = shapes.of(type, ctx).map(Shapes.Form::getShape);
-        final var refusal = creation.wildcard(type)
+        final var refusal = creation.wildcard(type, ctx)
                 .or(() -> form.map(Shape::getRefusal).orElseGet(() -> Optional.of(noForm(type, ctx, first))));
         if (refusal.isPresent()) {
             scope.report(path, "percolate cannot create " + type.text() + ": " + refusal.orElseThrow());
