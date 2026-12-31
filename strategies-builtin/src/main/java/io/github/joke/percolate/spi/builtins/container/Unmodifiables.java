@@ -49,7 +49,7 @@ class Unmodifiables {
     Optional<String> wrapper(final TypeUse target, final ResolveCtx ctx) {
         return Optional.of(target)
                 .filter(TypeUse::isUnmodifiable)
-                .flatMap(use -> ctx.asTypeElement(use.getType()))
+                .flatMap(ctx::asTypeElement)
                 .map(element -> WRAPPERS.get(element.getQualifiedName().toString()));
     }
 

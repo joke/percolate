@@ -6,7 +6,6 @@ import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -65,9 +64,8 @@ class MapLimits {
 
     @VisibleForTesting
     boolean isComparable(final TypeUse key, final ResolveCtx ctx) {
-        final var comparable = Optional.ofNullable(ctx.typeElementNamed("java.lang.Comparable"))
-                .orElseThrow();
-        return ctx.isAssignableType(key.getType(), ctx.erasure(comparable.asType()));
+        final var comparable = ctx.typeNamed("java.lang.Comparable").orElseThrow();
+        return ctx.isAssignableType(key, comparable);
     }
 
     @VisibleForTesting

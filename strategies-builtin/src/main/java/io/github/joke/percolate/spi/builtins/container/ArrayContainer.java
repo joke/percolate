@@ -70,10 +70,10 @@ public final class ArrayContainer implements Sequence {
 
     @VisibleForTesting
     TypeName creatable(final TypeUse use, final ResolveCtx ctx) {
-        if (ctx.isArray(use.getType())) {
+        if (ctx.isArray(use)) {
             return ArrayTypeName.of(creatable(use.argument(0), ctx));
         }
-        final var erasure = TypeName.get(ctx.erasure(use.getType()));
+        final var erasure = TypeName.get(ctx.erasure(use).getType());
         if (use.getArguments().isEmpty()) {
             return erasure;
         }

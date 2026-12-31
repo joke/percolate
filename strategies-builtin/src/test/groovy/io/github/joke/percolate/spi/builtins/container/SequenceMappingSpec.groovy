@@ -84,8 +84,8 @@ class SequenceMappingSpec extends Specification {
         then:
         1 * ctx.viewOf(sourceType) >> Optional.of(new ContainerView(source, sourceType))
         1 * ctx.containerOf(targetType) >> Optional.of(new ContainerView(target, targetType))
-        1 * ctx.isReferenceType(item) >> true
-        1 * ctx.isReferenceType(other) >> true
+        1 * ctx.isReferenceType(TypeUse.nonNull(item)) >> true
+        1 * ctx.isReferenceType(TypeUse.nonNull(other)) >> true
         1 * target.read(sourceType, ctx) >> Optional.empty()
         1 * source.intermediate() >> STREAM
         1 * source.open() >> opened
@@ -110,8 +110,8 @@ class SequenceMappingSpec extends Specification {
                 new ContainerView(source, sourceType), new ContainerView(target, targetType), ctx)
 
         then:
-        1 * ctx.isReferenceType(item) >> from
-        (from ? 1 : 0) * ctx.isReferenceType(other) >> to
+        1 * ctx.isReferenceType(TypeUse.nonNull(item)) >> from
+        (from ? 1 : 0) * ctx.isReferenceType(TypeUse.nonNull(other)) >> to
         0 * _
 
         expect:
@@ -263,7 +263,7 @@ class SequenceMappingSpec extends Specification {
         then:
         1 * ctx.viewOf(sourceType) >> Optional.of(view(from, sourceType))
         (from ? 1 : 0) * ctx.containerOf(targetType) >> Optional.of(view(to, targetType))
-        (from && to ? 1 : 0) * ctx.isReferenceType(item) >> false
+        (from && to ? 1 : 0) * ctx.isReferenceType(TypeUse.nonNull(item)) >> false
         0 * _
 
         expect:

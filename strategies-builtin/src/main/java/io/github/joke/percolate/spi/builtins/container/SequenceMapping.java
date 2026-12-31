@@ -48,8 +48,7 @@ public final class SequenceMapping implements RuleStrategy {
     // Arrays of primitives are not mapped.
     @VisibleForTesting
     boolean hasElements(final ContainerView from, final ContainerView to, final ResolveCtx ctx) {
-        return ctx.isReferenceType(from.element().getType())
-                && ctx.isReferenceType(to.element().getType());
+        return ctx.isReferenceType(from.element()) && ctx.isReferenceType(to.element());
     }
 
     @VisibleForTesting

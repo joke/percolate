@@ -6,7 +6,6 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.WildcardType
@@ -16,7 +15,6 @@ import javax.lang.model.type.WildcardType
 class WildcardsSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeElement object = Mock()
     TypeMirror targetMirror = Mock(name: 'target')
     TypeMirror keyMirror = Mock(name: 'key')
     TypeMirror valueMirror = Mock(name: 'value')
@@ -42,13 +40,12 @@ class WildcardsSpec extends Specification {
         0 * _
 
         expect:
-        written.is(targetMirror)
+        written.is(targetType)
     }
 
     def 'a type with a wildcard is written with the bounds'() {
         Wildcards subject = Spy()
-        TypeElement element = Mock()
-        TypeMirror declared = Mock()
+        def declared = TypeUse.nonNull(Mock(TypeMirror, name: 'declared'))
 
         when:
         def written = subject.writable(targetType, ctx)
@@ -57,8 +54,7 @@ class WildcardsSpec extends Specification {
         1 * subject.isWildcard(targetType.arguments[0], ctx) >> true
         1 * subject.targetContent(targetType.arguments[0], ctx) >> key
         1 * subject.targetContent(targetType.arguments[1], ctx) >> value
-        1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
-        1 * ctx.declaredType(element, keyMirror, valueMirror) >> declared
+        1 * ctx.withArguments(targetType, key, value) >> declared
         1 * subject._
         0 * _
 
@@ -71,7 +67,7 @@ class WildcardsSpec extends Specification {
         def found = wildcards.isWildcard(key, ctx)
 
         then:
-        1 * ctx.kind(keyMirror) >> kind
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> kind
         0 * _
 
         expect:
@@ -89,7 +85,7 @@ class WildcardsSpec extends Specification {
         def written = wildcards.targetContent(key, ctx)
 
         then:
-        2 * ctx.kind(keyMirror) >> TypeKind.DECLARED
+        2 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -105,7 +101,7 @@ class WildcardsSpec extends Specification {
         def read = wildcards.sourceContent(use, ctx)
 
         then:
-        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
+        1 * ctx.kind { it.is(use) } >> TypeKind.WILDCARD
         1 * wildcard.extendsBound >> keyMirror
         0 * _
 
@@ -121,10 +117,9 @@ class WildcardsSpec extends Specification {
         def read = wildcards.sourceContent(use, ctx)
 
         then:
-        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
+        1 * ctx.kind { it.is(use) } >> TypeKind.WILDCARD
         1 * wildcard.extendsBound >> null
-        1 * ctx.typeElementNamed('java.lang.Object') >> object
-        1 * object.asType() >> objectMirror
+        1 * ctx.typeNamed('java.lang.Object') >> Optional.of(TypeUse.nonNull(objectMirror))
         0 * _
 
         expect:
@@ -139,9 +134,19 @@ class WildcardsSpec extends Specification {
         def unbounded = wildcards.targetContent(TypeUse.nonNull(wildcard), ctx)
 
         then:
-        2 * ctx.kind(wildcard) >> TypeKind.WILDCARD
-        1 * ctx.typeElementNamed('java.lang.Object') >> object
-        1 * object.asType() >> objectMirror
+        1 * ctx.kind { TypeUse use ->
+            verifyAll(use) {
+                type.is(wildcard)
+                arguments == [key]
+            }
+        } >> TypeKind.WILDCARD
+        1 * ctx.kind { TypeUse use ->
+            verifyAll(use) {
+                type.is(wildcard)
+                !arguments
+            }
+        } >> TypeKind.WILDCARD
+        1 * ctx.typeNamed('java.lang.Object') >> Optional.of(TypeUse.nonNull(objectMirror))
         0 * _
 
         expect:

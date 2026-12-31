@@ -26,8 +26,6 @@ import javax.lang.model.type.TypeMirror
 class MapMappingSpec extends Specification {
 
     ResolveCtx ctx = Mock()
-    TypeElement map = Mock()
-    TypeElement object = Mock()
     TypeMirror sourceMirror = Mock(name: 'source')
     TypeMirror targetMirror = Mock(name: 'target')
     TypeMirror keyMirror = Mock(name: 'key')
@@ -95,8 +93,7 @@ class MapMappingSpec extends Specification {
         def found = strategy.asMap(sourceType, ctx)
 
         then:
-        1 * ctx.typeElementNamed('java.util.Map') >> map
-        1 * ctx.asSuper(sourceType, map) >> (isMap ? Optional.of(supertype) : Optional.empty())
+        1 * ctx.asSuper(sourceType, 'java.util.Map') >> (isMap ? Optional.of(supertype) : Optional.empty())
         0 * _
 
         expect:
@@ -118,13 +115,13 @@ class MapMappingSpec extends Specification {
         def answer = strategy.answer(from, targetType, from, ctx)
 
         then:
-        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
+        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
         1 * element.qualifiedName >> name
         1 * name.toString() >> 'p.Own'
         1 * element.kind >> javax.lang.model.element.ElementKind.INTERFACE
-        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
-        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(otherKey)) >> TypeKind.DECLARED
+        1 * ctx.kind(targetType.arguments[1]) >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -142,7 +139,7 @@ class MapMappingSpec extends Specification {
         def refusal = strategy.refusal(from, targetType, ctx)
 
         then:
-        1 * ctx.kind(otherKey) >> TypeKind.WILDCARD
+        1 * ctx.kind(TypeUse.nonNull(otherKey)) >> TypeKind.WILDCARD
         0 * _
 
         expect:
@@ -155,7 +152,7 @@ class MapMappingSpec extends Specification {
         TypeMirror erasure = Mock()
         def from = TypeUse.nonNull(sourceMirror, key, value)
         MapMapping subject = Spy()
-        def target = new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
+        def target = new MapMapping.Result(targetType, targetType.arguments[0], targetType.arguments[1])
         def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.Codegen)
         UnaryOperator<CodeBlock> finished = { it }
 
@@ -163,12 +160,12 @@ class MapMappingSpec extends Specification {
         def answer = subject.answer(from, targetType, from, ctx)
 
         then:
-        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        1 * ctx.asTypeElement(targetMirror) >> Optional.of(element)
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
+        1 * ctx.asTypeElement(targetType) >> Optional.of(element)
         1 * element.qualifiedName >> name
         1 * name.toString() >> 'java.util.EnumMap'
-        1 * ctx.isEnum(keyMirror) >> true
-        1 * ctx.erasure(keyMirror) >> erasure
+        1 * ctx.isEnum(TypeUse.nonNull(keyMirror)) >> true
+        1 * ctx.erasure(TypeUse.nonNull(keyMirror)) >> TypeUse.nonNull(erasure)
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         1 * subject.targetContent(targetType, from, ctx) >> target
         1 * subject.finish(targetType, ctx) >> finished
@@ -182,7 +179,7 @@ class MapMappingSpec extends Specification {
 
     def 'the rule has the source and a premise for the key and for the value'() {
         def from = TypeUse.nonNull(sourceMirror, key, value)
-        def target = new MapMapping.Result(targetMirror, targetType.arguments[0], targetType.arguments[1])
+        def target = new MapMapping.Result(targetType, targetType.arguments[0], targetType.arguments[1])
         def created = new MapCreation.Created('p.Own', CodeBlock.of('Own::new'))
         UnaryOperator<CodeBlock> finished = { it }
 
@@ -190,8 +187,8 @@ class MapMappingSpec extends Specification {
         def rule = strategy.rule(from, target, created, finished, ctx)
 
         then:
-        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        1 * ctx.kind(valueMirror) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
+        1 * ctx.kind(value) >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -213,7 +210,7 @@ class MapMappingSpec extends Specification {
 
     def 'the rule warns about the content that the created class refuses'() {
         def from = TypeUse.nonNull(sourceMirror, key, value)
-        def target = new MapMapping.Result(targetMirror, TypeUse.nullable(otherKey), TypeUse.nullable(otherValue))
+        def target = new MapMapping.Result(targetType, TypeUse.nullable(otherKey), TypeUse.nullable(otherValue))
         def created = new MapCreation.Created('java.util.concurrent.ConcurrentHashMap', CodeBlock.of('x'))
         UnaryOperator<CodeBlock> finished = { it }
 
@@ -221,8 +218,8 @@ class MapMappingSpec extends Specification {
         def rule = strategy.rule(from, target, created, finished, ctx)
 
         then:
-        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        1 * ctx.kind(valueMirror) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
+        1 * ctx.kind(value) >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -234,14 +231,14 @@ class MapMappingSpec extends Specification {
         def result = strategy.targetContent(targetType, sourceType, ctx)
 
         then:
-        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
-        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
-        1 * ctx.kind(keyMirror) >> TypeKind.DECLARED
-        1 * ctx.kind(valueMirror) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(otherKey)) >> TypeKind.DECLARED
+        1 * ctx.kind(targetType.arguments[1]) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(keyMirror)) >> TypeKind.DECLARED
+        1 * ctx.kind(value) >> TypeKind.DECLARED
         0 * _
 
         expect:
-        result == new MapMapping.Result(targetMirror, sourceType.arguments[0], sourceType.arguments[1])
+        result == new MapMapping.Result(targetType, sourceType.arguments[0], sourceType.arguments[1])
     }
 
     def 'the collected map of an unmarked target is the result as it is'() {
@@ -264,11 +261,11 @@ class MapMappingSpec extends Specification {
         def code = strategy.finish(target, ctx).apply(CodeBlock.of('m'))
 
         then:
-        1 * ctx.asTypeElement(targetMirror) >> Optional.of(declaration)
+        1 * ctx.asTypeElement(targetType) >> Optional.of(declaration)
         1 * declaration.qualifiedName >> name
         1 * name.toString() >> 'java.util.Map'
-        1 * ctx.kind(otherKey) >> TypeKind.DECLARED
-        1 * ctx.kind(otherValue) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(otherKey)) >> TypeKind.DECLARED
+        1 * ctx.kind(targetType.arguments[1]) >> TypeKind.DECLARED
         1 * otherKey.accept({ it != null }, null) >> ClassName.get('p', 'K')
         1 * otherValue.accept({ it != null }, null) >> ClassName.get('p', 'V')
         0 * _

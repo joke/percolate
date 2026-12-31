@@ -31,7 +31,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 6. Containers
 
-- [ ] 6.1 Port the package `container`, with `withArguments` in `Wildcards` and `typeUse` for the bounds in `MapCreation`. Verify with its specs, that a wildcard argument of a map gives the same code, and that a mapper with an annotated bound gets no new warning.
+- [x] 6.1 Port the package `container`, with `withArguments` in `Wildcards` and `typeUse` for the bounds in `MapCreation`. Verify with its specs, that a wildcard argument of a map gives the same code, and that a mapper with an annotated bound gets no new warning.
 
 ## 7. Assembly and accessors
 

@@ -35,8 +35,8 @@ class DirectAssignSpec extends Specification {
         then:
         1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
         2 * ctx.containers() >> []
-        1 * ctx.asTypeElement(target) >> Optional.empty()
-        1 * ctx.asTypeElement(sourceType) >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(target) } >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(sourceType) } >> Optional.empty()
         0 * _
 
         expect:
@@ -85,9 +85,9 @@ class DirectAssignSpec extends Specification {
         then:
         1 * ctx.isAssignable(TypeUse.nonNull(sourceType), TypeUse.nonNull(target)) >> true
         _ * ctx.containers() >> [sequence]
-        _ * ctx.isContainer({ it.is(target) || it.is(sourceType) }, sequence) >> { args -> args[0].is(copied) }
+        _ * ctx.isContainer({ it.type.is(target) || it.type.is(sourceType) }, sequence) >> { args -> args[0].type.is(copied) }
         1 * sequence.copy(TypeUse.nonNull(target), ctx) >> Optional.of(Mock(Codegen))
-        _ * ctx.asTypeElement { it.is(target) || it.is(sourceType) } >> Optional.empty()
+        _ * ctx.asTypeElement { it.type.is(target) || it.type.is(sourceType) } >> Optional.empty()
         0 * _
 
         expect:
@@ -108,7 +108,7 @@ class DirectAssignSpec extends Specification {
 
         then:
         1 * ctx.isAssignable(marked, marked) >> true
-        1 * ctx.asTypeElement(target) >> Optional.of(list)
+        1 * ctx.asTypeElement { it.type.is(target) } >> Optional.of(list)
         1 * list.qualifiedName >> name
         1 * name.toString() >> 'java.util.List'
         0 * _

@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import javax.lang.model.type.TypeMirror;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -47,7 +46,7 @@ public class ContainerCopies {
 
     // The code that copies a value of type, or empty if percolate passes on such a value.
     public static Optional<Codegen> copyCode(
-            final TypeMirror type, final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
+            final TypeUse type, final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         return ctx.containers().stream()
                 .filter(container -> container instanceof Sequence && ctx.isContainer(type, container))
                 .findFirst()

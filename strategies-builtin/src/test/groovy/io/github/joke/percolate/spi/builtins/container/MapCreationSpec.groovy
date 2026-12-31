@@ -25,13 +25,15 @@ class MapCreationSpec extends Specification {
     TypeElement element = Mock()
     Name qualified = Mock()
     TypeMirror target = Mock(name: 'target')
-    TypeMirror key = Mock(name: 'key')
+    TypeMirror keyMirror = Mock(name: 'key')
     TypeMirror erasure = Mock(name: 'erasure')
 
     @Subject
     MapCreation creation = new MapCreation()
 
     def use = TypeUse.nonNull(target)
+
+    def key = TypeUse.nonNull(keyMirror)
 
     def 'the interface #name is created as a #created'() {
         when:
@@ -64,7 +66,7 @@ class MapCreationSpec extends Specification {
         1 * element.qualifiedName >> qualified
         1 * qualified.toString() >> 'java.util.EnumMap'
         1 * ctx.isEnum(key) >> true
-        1 * ctx.erasure(key) >> erasure
+        1 * ctx.erasure(key) >> TypeUse.nonNull(erasure)
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Color')
         0 * _
 
@@ -97,7 +99,7 @@ class MapCreationSpec extends Specification {
         1 * element.kind >> ElementKind.CLASS
         1 * subject.hasNoArgConstructor(use, ctx) >> true
         1 * subject.acceptsWildcards(use, element, ctx) >> true
-        1 * ctx.erasure(target) >> erasure
+        1 * ctx.erasure(TypeUse.nonNull(target)) >> TypeUse.nonNull(erasure)
         1 * erasure.accept({ it != null }, null) >> ClassName.get('p', 'Own')
         1 * subject._
         0 * _
@@ -164,11 +166,13 @@ class MapCreationSpec extends Specification {
 
         then:
         1 * element.typeParameters >> [other, parameter]
-        1 * ctx.kind(plain) >> TypeKind.DECLARED
-        1 * ctx.kind(wildcard) >> TypeKind.WILDCARD
+        1 * ctx.kind(TypeUse.nonNull(plain)) >> TypeKind.DECLARED
+        1 * ctx.kind(TypeUse.nonNull(wildcard)) >> TypeKind.WILDCARD
         1 * parameter.bounds >> [first, second]
-        1 * subject.accepts(first, written.arguments[1], ctx) >> answers[0]
-        (answers[0] ? 1 : 0) * subject.accepts(second, written.arguments[1], ctx) >> answers[1]
+        1 * ctx.typeUse(first, parameter) >> TypeUse.nonNull(first)
+        (answers[0] ? 1 : 0) * ctx.typeUse(second, parameter) >> TypeUse.nonNull(second)
+        1 * subject.accepts(TypeUse.nonNull(first), written.arguments[1], ctx) >> answers[0]
+        (answers[0] ? 1 : 0) * subject.accepts(TypeUse.nonNull(second), written.arguments[1], ctx) >> answers[1]
         1 * subject._
         0 * _
 
@@ -184,7 +188,7 @@ class MapCreationSpec extends Specification {
 
     def 'a bound of Object accepts each wildcard'() {
         MapCreation subject = Spy()
-        TypeMirror bound = Mock(name: 'bound')
+        def bound = TypeUse.nonNull(Mock(TypeMirror, name: 'bound'))
 
         when:
         def accepted = subject.accepts(bound, use, ctx)
@@ -200,7 +204,7 @@ class MapCreationSpec extends Specification {
 
     def 'each other bound must be satisfied: #satisfied'() {
         MapCreation subject = Spy()
-        TypeMirror bound = Mock(name: 'bound')
+        def bound = TypeUse.nonNull(Mock(TypeMirror, name: 'bound'))
 
         when:
         def accepted = subject.accepts(bound, use, ctx)
@@ -231,10 +235,10 @@ class MapCreationSpec extends Specification {
 
     def 'a bound that is not plain is not satisfied'() {
         MapCreation subject = Spy()
-        TypeMirror bound = Mock(name: 'bound')
+        def bound = TypeUse.nonNull(Mock(TypeMirror, name: 'bound'))
 
         when:
-        def satisfied = subject.satisfies(TypeUse.nonNull(target, TypeUse.nonNull(key)), bound, ctx)
+        def satisfied = subject.satisfies(TypeUse.nonNull(target, key), bound, ctx)
 
         then:
         1 * subject.isPlain(bound, ctx) >> false
@@ -247,10 +251,10 @@ class MapCreationSpec extends Specification {
 
     def 'a plain bound is satisfied if the bound of the wildcard is assignable to it: #assignable'() {
         MapCreation subject = Spy()
-        TypeMirror bound = Mock(name: 'bound')
+        def bound = TypeUse.nonNull(Mock(TypeMirror, name: 'bound'))
 
         when:
-        def satisfied = subject.satisfies(TypeUse.nonNull(target, TypeUse.nonNull(key)), bound, ctx)
+        def satisfied = subject.satisfies(TypeUse.nonNull(target, key), bound, ctx)
 
         then:
         1 * subject.isPlain(bound, ctx) >> true
@@ -266,14 +270,13 @@ class MapCreationSpec extends Specification {
     }
 
     def 'a bound is plain if it is a declared type without type arguments: #arguments'() {
-        DeclaredType bound = Mock()
+        def bound = TypeUse.nonNull(Mock(DeclaredType), *arguments)
 
         when:
         def plain = creation.isPlain(bound, ctx)
 
         then:
         1 * ctx.isDeclared(bound) >> true
-        1 * bound.typeArguments >> arguments
         0 * _
 
         expect:
@@ -282,11 +285,11 @@ class MapCreationSpec extends Specification {
         where:
         arguments          | expected
         []                 | true
-        [Stub(TypeMirror)] | false
+        [TypeUse.nonNull(Stub(TypeMirror))] | false
     }
 
     def 'a type variable is no plain bound'() {
-        TypeMirror bound = Mock(name: 'bound')
+        def bound = TypeUse.nonNull(Mock(TypeMirror, name: 'bound'))
 
         when:
         def plain = creation.isPlain(bound, ctx)
@@ -304,7 +307,7 @@ class MapCreationSpec extends Specification {
         def result = creation.of(use, key, ctx)
 
         then:
-        1 * ctx.asTypeElement(target) >> Optional.empty()
+        1 * ctx.asTypeElement(TypeUse.nonNull(target)) >> Optional.empty()
         0 * _
 
         expect:
@@ -319,7 +322,7 @@ class MapCreationSpec extends Specification {
         def result = subject.of(use, key, ctx)
 
         then:
-        1 * ctx.asTypeElement(target) >> Optional.of(element)
+        1 * ctx.asTypeElement(TypeUse.nonNull(target)) >> Optional.of(element)
         1 * subject.of(use, element, key, ctx) >> Optional.of(created)
         1 * subject._
         0 * _

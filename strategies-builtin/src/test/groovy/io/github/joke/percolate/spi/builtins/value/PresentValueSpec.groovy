@@ -109,8 +109,8 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nonNull(wanted)) >> same
         (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nonNull(wanted)) >> true
         (same ? 2 : 0) * ctx.containers() >> []
-        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
-        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(wanted) } >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         0 * _
 
         expect:
@@ -154,7 +154,7 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(inner, inner) >> true
         1 * ctx.isAssignable(inner, inner) >> true
         2 * ctx.containers() >> []
-        2 * ctx.asTypeElement(optional) >> Optional.empty()
+        2 * ctx.asTypeElement { it.type.is(optional) } >> Optional.empty()
         (1.._) * value.kind >> TypeKind.ARRAY
         0 * _
 
@@ -208,8 +208,8 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nullable(wanted)) >> same
         (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), target) >> true
         (same ? 2 : 0) * ctx.containers() >> []
-        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
-        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(wanted) } >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         0 * _
 
         expect:
@@ -246,8 +246,8 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nullable(wanted)) >> same
         (same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nullable(wanted)) >> true
         (same ? 2 : 0) * ctx.containers() >> []
-        (same ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
-        (same ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(wanted) } >> Optional.empty()
+        (same ? 1 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         0 * _
 
         expect:
@@ -510,8 +510,8 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nonNull(wanted)) >> same
         (same ? 1 : 0) * ctx.isAssignable(from, to) >> assignable
         (same && assignable ? 2 : 0) * ctx.containers() >> []
-        (same && assignable ? 1 : 0) * ctx.asTypeElement(wanted) >> Optional.empty()
-        (same && assignable ? 1 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (same && assignable ? 1 : 0) * ctx.asTypeElement { it.type.is(wanted) } >> Optional.empty()
+        (same && assignable ? 1 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         0 * _
 
         expect:
@@ -534,7 +534,7 @@ class PresentValueSpec extends Specification {
         (isFlat ? 0 : 1) * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nonNull(value)) >> same
         (!isFlat && same ? 1 : 0) * ctx.isAssignable(type, type) >> true
         (!isFlat && same ? 2 : 0) * ctx.containers() >> []
-        (!isFlat && same ? 2 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (!isFlat && same ? 2 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         0 * _
 
         expect:
@@ -559,7 +559,7 @@ class PresentValueSpec extends Specification {
         1 * ctx.isSameType(from, to) >> true
         1 * ctx.isAssignable(from, to) >> true
         2 * ctx.containers() >> []
-        2 * ctx.asTypeElement(value) >> Optional.empty()
+        2 * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         (1.._) * part.kind >> TypeKind.TYPEVAR
         0 * _
 
@@ -612,7 +612,7 @@ class PresentValueSpec extends Specification {
         (using.present ? 0 : 1) * ctx.isSameType(TypeUse.nonNull(value), TypeUse.nonNull(value)) >> same
         (!using.present && same ? 1 : 0) * ctx.isAssignable(TypeUse.nonNull(value), TypeUse.nonNull(value)) >> true
         (!using.present && same ? 2 : 0) * ctx.containers() >> []
-        (!using.present && same ? 2 : 0) * ctx.asTypeElement(value) >> Optional.empty()
+        (!using.present && same ? 2 : 0) * ctx.asTypeElement { it.type.is(value) } >> Optional.empty()
         (passed ? 1 : 0) * wrapping.form() >> Codegen.Form.INFERRED
         (passed ? 0 : 1) * mapped.form() >> Codegen.Form.EXPRESSION
         0 * _

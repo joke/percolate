@@ -13,7 +13,6 @@ import io.github.joke.percolate.spi.TypeUse;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -48,14 +47,13 @@ public final class MapMapping implements RuleStrategy {
     // The use of Map that the type has, with its key and its value. A raw map has none.
     @VisibleForTesting
     Optional<TypeUse> asMap(final TypeUse use, final ResolveCtx ctx) {
-        return Optional.ofNullable(ctx.typeElementNamed("java.util.Map"))
-                .flatMap(map -> ctx.asSuper(use, map))
+        return ctx.asSuper(use, "java.util.Map")
                 .filter(map -> !map.getArguments().isEmpty());
     }
 
     @VisibleForTesting
     Answer answer(final TypeUse from, final TypeUse target, final TypeUse to, final ResolveCtx ctx) {
-        return creation.of(target, wildcards.targetContent(to.argument(0), ctx).getType(), ctx)
+        return creation.of(target, wildcards.targetContent(to.argument(0), ctx), ctx)
                 .<Answer>map(created -> rule(from, targetContent(target, to, ctx), created, finish(target, ctx), ctx))
                 .orElseGet(() -> refusal(from, target, ctx));
     }
@@ -72,7 +70,7 @@ public final class MapMapping implements RuleStrategy {
                 EACH,
                 "entries",
                 STEP,
-                new MapEntries(target.getType(), created.getSupplier(), finished),
+                new MapEntries(target.getType().getType(), created.getSupplier(), finished),
                 source(from),
                 each("key", wildcards.sourceContent(from.argument(0), ctx), target.getKey()),
                 each("value", wildcards.sourceContent(from.argument(1), ctx), target.getValue()));
@@ -111,7 +109,7 @@ public final class MapMapping implements RuleStrategy {
     // The type of the result as the code writes it, and the types of its key and its value.
     @Value
     static class Result {
-        TypeMirror type;
+        TypeUse type;
         TypeUse key;
         TypeUse value;
     }

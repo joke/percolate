@@ -38,6 +38,7 @@ class MapWarningSpec extends Specification {
         'Map<@Nullable String, Long>'        | 'EnumMap<@Nullable Color, String>'                          | ['EnumMap key']
         'Map<@Nullable String, @Nullable Long>' | 'HashMap<@Nullable String, @Nullable String>'            | []
         'Map<String, @Nullable Long>'        | 'Refusing<@Nullable String>'                                | []
+        'Map<String, Long>'                  | 'Annotated<? extends Long>'                                 | []
     }
 
     def 'a method of the author that gives the map has no warning'() {
@@ -69,6 +70,11 @@ class MapWarningSpec extends Specification {
                         'public class Plain {',
                         '    public static Plain of(Long id) { return new Plain(); }',
                         '}'),
+                PercolateCompiler.source(
+                        'm.Annotated',
+                        'package m;',
+                        'public class Annotated<T extends @org.jspecify.annotations.Nullable Number>',
+                        '        extends java.util.HashMap<String, T> {}'),
                 PercolateCompiler.source(
                         'm.Refusing',
                         'package m;',
