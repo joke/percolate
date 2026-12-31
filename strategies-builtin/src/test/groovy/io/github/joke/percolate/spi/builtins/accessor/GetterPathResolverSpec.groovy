@@ -75,6 +75,28 @@ class GetterPathResolverSpec extends Specification {
         specs[0].weight == Weights.STEP_GETTER
     }
 
+    // The segment and the listed name are not the reverse of each other: a path can write either case.
+    def 'the segment #segment reads the getter #getter'() {
+        def member = TestMembers.method(getter, result)
+
+        when:
+        def specs = getterPathResolver.accessors(parent, segment, ctx).toList()
+
+        then:
+        1 * ctx.members(parent) >> Stream.of(member)
+        0 * _
+
+        expect:
+        specs*.label == ["${getter}()".toString()]
+
+        where:
+        segment       | getter
+        'name'        | 'getName'
+        'Name'        | 'getName'
+        'XCoordinate' | 'getXCoordinate'
+        'xCoordinate' | 'getXCoordinate'
+    }
+
     def 'rejects parameterized overloads when no zero-arg getter exists'() {
         def overload = TestMembers.method('getName', result, [TestMembers.parameter('at', result)])
 
@@ -145,6 +167,8 @@ class GetterPathResolverSpec extends Specification {
         'getName'  | TypeKind.DECLARED | 0        | 0      | Optional.of('name')
         'getURL'   | TypeKind.DECLARED | 0        | 0      | Optional.of('URL')
         'getX'     | TypeKind.DECLARED | 0        | 0      | Optional.of('x')
+        'getXCoordinate' | TypeKind.DECLARED | 0  | 0      | Optional.of('XCoordinate')
+        'issue'    | TypeKind.BOOLEAN  | 0        | 0      | Optional.empty()
         'isOpen'   | TypeKind.BOOLEAN  | 1        | 0      | Optional.of('open')
         'isNumber' | TypeKind.INT      | 1        | 1      | Optional.empty()
         'get'      | TypeKind.DECLARED | 0        | 0      | Optional.empty()

@@ -89,6 +89,8 @@ class MethodPathResolverSpec extends Specification {
         'getName'  | TypeKind.DECLARED | []                | 1       | Optional.empty()
         'isOpen'   | TypeKind.DECLARED | []                | 1       | Optional.empty()
         'island'   | TypeKind.DECLARED | []                | 1       | Optional.of('island')
+        'issue'    | TypeKind.DECLARED | []                | 1       | Optional.of('issue')
+        'getXCoordinate' | TypeKind.DECLARED | []          | 1       | Optional.empty()
         'hashCode' | TypeKind.INT      | []                | 1       | Optional.empty()
         'run'      | TypeKind.VOID     | []                | 1       | Optional.empty()
         'of'       | TypeKind.DECLARED | [Modifier.STATIC] | 0       | Optional.empty()
