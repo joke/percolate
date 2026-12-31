@@ -191,11 +191,15 @@ A private or a static method of the mapper SHALL NOT be a conversion method. The
 
 ### Requirement: CallableMethods has a query by type and a query by name
 
-`CallableMethods` SHALL expose exactly two queries. `producing(TypeMirror)` SHALL return each candidate whose resolved return type is assignable to the type, apart from a candidate that a reader declared as called only by its name (see `explicit-conversion-method`). `named(String)` SHALL return each candidate with that method name, also such a one. Both SHALL return an empty stream if nothing matches. The interface SHALL NOT expose a mutation.
+`CallableMethods` SHALL expose exactly two queries. `producing(TypeUse)` SHALL return each candidate whose resolved return type is assignable to the type, without regard to the nullness, apart from a candidate that a reader declared as called only by its name (see `explicit-conversion-method`). `named(String)` SHALL return each candidate with that method name, also such a one. Both SHALL return an empty stream if nothing matches. The interface SHALL NOT expose a mutation.
 
 #### Scenario: producing matches covariantly
 - **WHEN** `producing(<Animal>)` is invoked and the index contains `Pet adopt(Dog d)`, where `Pet` is assignable to `Animal`
 - **THEN** the returned stream contains the candidate for `adopt(Dog)`
+
+#### Scenario: producing ignores the nullness
+- **WHEN** `producing(<Pet>)` is invoked for a target that is `NON_NULL`, and the index contains `@Nullable Pet find(Object key)`
+- **THEN** the returned stream contains the candidate for `find`, and the engine decides if the call fits
 
 #### Scenario: A candidate that is called only by its name
 - **WHEN** the index contains `@OnlyByName Pet find(Object key)`
