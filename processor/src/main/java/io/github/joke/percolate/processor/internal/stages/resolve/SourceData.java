@@ -85,8 +85,8 @@ public class SourceData {
     // A result that is no value reads nothing, and one of the class itself is a method such as copy().
     @VisibleForTesting
     boolean isOtherValue(final Member accessor, final TypeUse type, final ResolveCtx ctx) {
-        final var result = accessor.getType().getType();
-        return result.getKind() != VOID && !ctx.isSameType(ctx.erasure(result), ctx.erasure(type.getType()));
+        final var result = accessor.getType();
+        return ctx.kind(result) != VOID && !ctx.isSameType(ctx.erasure(result), ctx.erasure(type));
     }
 
     // The property that a getter reads, else the name of the method.

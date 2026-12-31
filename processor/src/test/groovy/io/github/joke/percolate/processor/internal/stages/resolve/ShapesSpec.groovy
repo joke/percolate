@@ -60,7 +60,7 @@ class ShapesSpec extends Specification {
         then:
         1 * first.constructions(target, ctx) >> Stream.of(shape(Shape.BUILDER))
         1 * second.constructions(target, ctx) >> Stream.of(shape(Shape.BUILDER), shape(Shape.SETTERS))
-        1 * ctx.simpleName(target.type) >> 'T'
+        1 * ctx.simpleName(target) >> 'T'
         0 * _
 
         expect:

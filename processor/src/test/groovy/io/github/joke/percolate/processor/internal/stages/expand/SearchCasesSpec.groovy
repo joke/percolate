@@ -143,9 +143,9 @@ class SearchCasesSpec extends Specification {
         1 * ctx.fits(type('A'), type('T')) >> false
         _ * ctx.containerOf { it instanceof TypeUse } >> Optional.empty()
         _ * ctx.viewOf { it instanceof TypeUse } >> Optional.empty()
-        _ * ctx.isArray { it.toString() == 'A' } >> false
-        _ * ctx.isPrimitive { it.toString() == 'A' } >> false
-        1 * ctx.isType({ it.toString() == 'A' }, 'java.lang.String') >> false
+        _ * ctx.isArray { it.type.toString() == 'A' } >> false
+        _ * ctx.isPrimitive { it.type.toString() == 'A' } >> false
+        1 * ctx.isType({ it.type.toString() == 'A' }, 'java.lang.String') >> false
         0 * _
 
         expect:

@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -142,11 +141,11 @@ class NamedCase {
     // Whether Java takes the value without boxing or unboxing. A primitive value is also a subtype of a wider one.
     @VisibleForTesting
     boolean isSubtype(final TypeUse value, final TypeUse parameter) {
-        return ctx.fits(value, parameter) || isWidened(value.getType(), parameter.getType());
+        return ctx.fits(value, parameter) || isWidened(value, parameter);
     }
 
     @VisibleForTesting
-    boolean isWidened(final TypeMirror value, final TypeMirror parameter) {
+    boolean isWidened(final TypeUse value, final TypeUse parameter) {
         return ctx.isPrimitive(value) && ctx.isPrimitive(parameter) && specificity.isSubtype(value, parameter);
     }
 
@@ -191,9 +190,9 @@ class NamedCase {
 
     // The parameter types by their names. With a source there is one, so that its name does not matter.
     @VisibleForTesting
-    Map<String, TypeMirror> signature(final Structure.Offer offer) {
+    Map<String, TypeUse> signature(final Structure.Offer offer) {
         final var named = arguments.signature(offer);
-        return named.isEmpty() ? Map.of("", parameter(offer).getType()) : named;
+        return named.isEmpty() ? Map.of("", parameter(offer)) : named;
     }
 
     // A source that can be absent goes to the methods that accept this. If none does, the present value is mapped.
@@ -214,8 +213,7 @@ class NamedCase {
     // source that can only be read by blocking, such as a Mono, reaches only a parameter that takes it as it is.
     @VisibleForTesting
     boolean acceptsAbsent(final TypeUse source, final TypeUse parameter) {
-        return shapes.canBeAbsent(parameter)
-                && (ctx.isAssignableType(source.getType(), parameter.getType()) || shapes.isReadable(source));
+        return shapes.canBeAbsent(parameter) && (ctx.isAssignableType(source, parameter) || shapes.isReadable(source));
     }
 
     // A method that would call itself with its complete source never ends. Each other cycle is found after the search.

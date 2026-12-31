@@ -84,7 +84,7 @@ class MethodBodySpec extends Specification {
 
         then:
         renders * typeNames.render(shared.type.type) >> ClassName.get('p', 'T')
-        (2 * casts) * ctx.isSameType(A.type, shared.type.type) >> true
+        (2 * casts) * ctx.isSameType(A, shared.type) >> true
         0 * _
 
         expect:
@@ -124,7 +124,7 @@ class MethodBodySpec extends Specification {
         def code = body(result).render(result).toString()
 
         then:
-        2 * ctx.isSameType(A.type, shared.type.type) >> true
+        2 * ctx.isSameType(A, shared.type) >> true
         0 * _
 
         expect:
@@ -143,10 +143,10 @@ class MethodBodySpec extends Specification {
 
         then:
         1 * typeNames.render(A.type) >> ClassName.get('p', 'A')
-        1 * ctx.simpleName(below.type.type) >> 'T'
+        1 * ctx.simpleName(below.type) >> 'T'
         1 * typeNames.render(below.type.type) >> ClassName.get('p', 'T')
         1 * members.bodyHelper('toT', ClassName.get('p', 'T'), [parameter], CodeBlock.of('s($L);\n', CodeBlock.of('$N', 'source'))) >> 'toT'
-        1 * ctx.isSameType(A.type, A.type) >> true
+        1 * ctx.isSameType(A, A) >> true
         0 * _
 
         expect:
@@ -176,8 +176,8 @@ class MethodBodySpec extends Specification {
         def code = CodeBlock.builder().addStatement('x($L)', body(result).lambdaBody(result, result.step.get(), result)).build().toString()
 
         then:
-        2 * ctx.isSameType(A.type, shared.type.type) >> true
-        2 * ctx.isSameType(result.type.type, result.type.type) >> true
+        2 * ctx.isSameType(A, shared.type) >> true
+        2 * ctx.isSameType(result.type, result.type) >> true
         0 * _
 
         expect:
@@ -192,9 +192,9 @@ class MethodBodySpec extends Specification {
         def code = body(result).lambdaBody(result, result.step.get(), result).toString()
 
         then:
-        1 * ctx.isSameType(result.type.type, A.type) >> false
-        1 * ctx.isSameType(A.type, result.type.type) >> false
-        1 * ctx.isSameType(result.type.type, result.type.type) >> true
+        1 * ctx.isSameType(result.type, A) >> false
+        1 * ctx.isSameType(A, result.type) >> false
+        1 * ctx.isSameType(result.type, result.type) >> true
         0 * _
 
         expect:
@@ -280,9 +280,9 @@ class MethodBodySpec extends Specification {
         def code = body(result).result(result).toString()
 
         then:
-        1 * ctx.isSameType(method.returnType, result.type.type) >> same
-        casts * ctx.isDeclared(result.type.type) >> true
-        casts * ctx.isPrimitive(method.returnType) >> false
+        1 * ctx.isSameType({ it.type.is(method.returnType) }, result.type) >> same
+        casts * ctx.isDeclared(result.type) >> true
+        casts * ctx.isPrimitive { it.type.is(method.returnType) } >> false
         casts * typeNames.render(result.type.type) >> ClassName.get('p', 'T')
         0 * _
 
@@ -305,12 +305,12 @@ class MethodBodySpec extends Specification {
         def code = body(result).result(result).toString()
 
         then:
-        1 * ctx.isSameType(dog.type, element.type) >> false
-        1 * ctx.isDeclared(element.type) >> true
-        1 * ctx.isPrimitive(dog.type) >> false
+        1 * ctx.isSameType(dog, element) >> false
+        1 * ctx.isDeclared(element) >> true
+        1 * ctx.isPrimitive(dog) >> false
         1 * typeNames.render(element.type) >> ClassName.get('p', 'Animal')
-        1 * ctx.isSameType(element.type, result.type.type) >> false
-        1 * ctx.isSameType(result.type.type, result.type.type) >> true
+        1 * ctx.isSameType(element, result.type) >> false
+        1 * ctx.isSameType(result.type, result.type) >> true
         0 * _
 
         expect:
@@ -324,7 +324,7 @@ class MethodBodySpec extends Specification {
         body.declare(CodeBlock.builder(), shared)
 
         when:
-        def code = body.typed(shared, T.type).toString()
+        def code = body.typed(shared, T).toString()
 
         then:
         0 * _
@@ -346,8 +346,8 @@ class MethodBodySpec extends Specification {
         def code = body(result).rendered(result, result.step.get()).toString()
 
         then:
-        1 * ctx.isSameType(T.type, A.type) >> false
-        1 * ctx.isSameType(A.type, A.type) >> true
+        1 * ctx.isSameType(T, A) >> false
+        1 * ctx.isSameType(A, A) >> true
         0 * _
 
         expect:
@@ -407,11 +407,11 @@ class MethodBodySpec extends Specification {
         def body = body(leaf('r'))
 
         when:
-        def answers = [body.member('key'), body.sourceVersion(), body.isSameType(A.type, T.type)]
+        def answers = [body.member('key'), body.sourceVersion(), body.isSameType(A, T)]
 
         then:
         1 * members.reference('key') >> CodeBlock.of('F')
-        1 * ctx.isSameType(A.type, T.type) >> true
+        1 * ctx.isSameType(A, T) >> true
         0 * _
 
         expect:

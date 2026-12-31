@@ -200,7 +200,7 @@ class NullContradictionSpec extends Specification {
         def refusal = contradiction.differentParts(source, target)
 
         then:
-        1 * ctx.isAssignableType(source.type, target.type) >> assignable
+        1 * ctx.isAssignableType(source, target) >> assignable
         calls * ctx.fits(source.withNullness(target.nullness), target) >> fits
         0 * _
 
@@ -224,7 +224,7 @@ class NullContradictionSpec extends Specification {
         def correction = refusal.correction.apply(place)
 
         then:
-        1 * ctx.isAssignableType(source.type, target.type) >> true
+        1 * ctx.isAssignableType(source, target) >> true
         1 * ctx.fits(source, target) >> false
         1 * place.declared >> true
         1 * place.description() >> "the target 'slot'"

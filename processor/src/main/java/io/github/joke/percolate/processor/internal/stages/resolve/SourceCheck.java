@@ -229,7 +229,7 @@ public class SourceCheck {
     String simpleName(final TargetCheck.Scope scope, final Checked object) {
         final var ctx = scope.getCtx();
         return object.getTypes().stream()
-                .map(type -> ctx.simpleName(data.value(type, ctx).getType()))
+                .map(type -> ctx.simpleName(data.value(type, ctx)))
                 .findFirst()
                 .orElse("");
     }

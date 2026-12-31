@@ -76,7 +76,7 @@ class NullContradiction {
     @VisibleForTesting
     Optional<Refusal> differentParts(final TypeUse source, final TypeUse demanded) {
         if (hasNoParts(source, demanded)
-                || !ctx.isAssignableType(source.getType(), demanded.getType())
+                || !ctx.isAssignableType(source, demanded)
                 || ctx.fits(source.withNullness(demanded.getNullness()), demanded)) {
             return Optional.empty();
         }

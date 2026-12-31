@@ -18,7 +18,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static io.github.joke.percolate.spi.TypeUse.nullable;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // What a segment of a source path gives. A path continues after a value that can be absent: an Optional is read as its
@@ -77,8 +76,8 @@ public class SourceReads {
     @VisibleForTesting
     Read absentable(final Read read, final ResolveCtx ctx) {
         final var result = read.getResult();
-        final var type = result.getType();
-        final var absentable = ctx.kind(type).isPrimitive() ? nullable(ctx.boxed(type)) : result.withNullness(NULLABLE);
+        final var type = ctx.isPrimitive(result) ? ctx.boxed(result) : result;
+        final var absentable = type.withNullness(NULLABLE);
         return new Read(read.getLabel(), read.getWeight(), read.getCodegen(), absentable, read.getSubject());
     }
 

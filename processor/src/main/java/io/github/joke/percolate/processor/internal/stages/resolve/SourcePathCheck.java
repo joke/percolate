@@ -112,7 +112,7 @@ public class SourcePathCheck {
         final var names = reads.properties(parent, ctx);
         final var prefix = join(".", path.subList(0, index)) + ".";
         return SOURCE + join(".", path) + "' does not exist. "
-                + suggestions.properties(ctx.simpleName(parent.getType()), names)
+                + suggestions.properties(ctx.simpleName(parent), names)
                 + suggestions.proposal(prefix, path.get(index), names);
     }
 

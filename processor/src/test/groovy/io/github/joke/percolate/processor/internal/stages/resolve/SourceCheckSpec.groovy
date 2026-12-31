@@ -412,7 +412,7 @@ class SourceCheckSpec extends Specification {
 
         then:
         1 * data.value(object.types[0], ctx) >> value
-        1 * ctx.simpleName(value.type) >> 'Person'
+        1 * ctx.simpleName(value) >> 'Person'
         0 * _
 
         expect:
@@ -512,7 +512,6 @@ class SourceCheckSpec extends Specification {
     def 'an object that is read names what nothing reads of it'() {
         def target = scope()
         def object = checked('person')
-        def person = object.types[0].type
 
         when:
         def found = real().message(target, object, [['person', 'name']], [['person', 'age']])
@@ -521,7 +520,7 @@ class SourceCheckSpec extends Specification {
         then:
         1 * data.names(object.types, ctx) >> ['name', 'age', 'password']
         1 * data.value(object.types[0], ctx) >> object.types[0]
-        1 * ctx.simpleName(person) >> 'Person'
+        1 * ctx.simpleName(object.types[0]) >> 'Person'
         1 * data.names(object.types, ctx) >> ['name']
         0 * _
 

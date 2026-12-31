@@ -101,6 +101,6 @@ class ArgumentsSpec extends Specification {
         def call = offer(Premise.input('a', parameter), Premise.named('n', type('N'), 'k'))
 
         expect:
-        arguments.signature(call) == [a: parameter.type]
+        arguments.signature(call) == [a: parameter]
     }
 }

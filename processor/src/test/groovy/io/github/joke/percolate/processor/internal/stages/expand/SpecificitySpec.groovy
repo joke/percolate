@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Subject
@@ -16,8 +17,8 @@ class SpecificitySpec extends Specification {
 
     ResolveCtx ctx = Mock()
     Types types = Mock()
-    TypeMirror general = Mock(name: 'general')
-    TypeMirror specific = Mock(name: 'specific')
+    TypeUse general = TypeUse.nonNull(Mock(TypeMirror, name: 'general'))
+    TypeUse specific = TypeUse.nonNull(Mock(TypeMirror, name: 'specific'))
 
     @Subject
     Specificity specificity = new Specificity(types)
@@ -46,7 +47,7 @@ class SpecificitySpec extends Specification {
         def result = specificity.isSubtype(specific, general)
 
         then:
-        1 * types.isSubtype(specific, general) >> answer
+        1 * types.isSubtype(specific.type, general.type) >> answer
         0 * _
 
         expect:

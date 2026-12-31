@@ -220,7 +220,7 @@ class CompileResolveCtxSpec extends Specification {
         def found = [spied.classOf(use), spied.classOf(use)]
 
         then:
-        2 * spied.asTypeElement(mirror) >> Optional.of(type)
+        2 * spied.asTypeElement(use) >> Optional.of(type)
         2 * type.superclass >> superclass
         2 * type.interfaces >> []
         2 * superclass.kind >> (complete ? TypeKind.NONE : TypeKind.ERROR)

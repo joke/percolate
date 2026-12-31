@@ -86,8 +86,7 @@ final class StepBody implements Body {
 
     @VisibleForTesting
     boolean keepsType() {
-        return method.isSameType(
-                premise.getVariable().orElseThrow().getType(), premise.getType().getType());
+        return method.isSameType(premise.getVariable().orElseThrow(), premise.getType());
     }
 
     // Statements that were rendered apart are a call of their helper method. The lambda calls it too, so that no helper

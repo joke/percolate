@@ -62,9 +62,9 @@ class ExpressionTypesSpec extends Specification {
         0 * _
 
         expect:
-        actual == method.returnType
-        plain == A.type
-        types.typeOf(called) == T.type
+        actual.type.is(method.returnType)
+        plain == A
+        types.typeOf(called) == T
     }
 
     def 'an expression of the type #actual is cast to a declared type: #expected'() {
@@ -72,15 +72,15 @@ class ExpressionTypesSpec extends Specification {
         TypeUse from = type(actual)
 
         when:
-        def other = types.isOtherType(from.type, declared.type)
+        def other = types.isOtherType(from, declared)
 
         then:
-        1 * ctx.isSameType(from.type, declared.type) >> same
-        asked * ctx.isDeclared(declared.type) >> isDeclared
-        arrays * ctx.isArray(declared.type) >> isArray
-        primitives * ctx.isPrimitive(from.type) >> isPrimitive
-        boxes * ctx.boxed(from.type) >> declared.type
-        boxes * ctx.isSameType(declared.type, declared.type) >> isBox
+        1 * ctx.isSameType(from, declared) >> same
+        asked * ctx.isDeclared(declared) >> isDeclared
+        arrays * ctx.isArray(declared) >> isArray
+        primitives * ctx.isPrimitive(from) >> isPrimitive
+        boxes * ctx.boxed(from) >> declared
+        boxes * ctx.isSameType(declared, declared) >> isBox
         0 * _
 
         expect:
@@ -100,18 +100,18 @@ class ExpressionTypesSpec extends Specification {
         def operand = leaf('x', type('Sub'))
         def single = new Expr.Step(unary(JOIN, T), [operand], [])
         def two = new Expr.Step(binary(), [operand, operand], [])
-        def result = T.type
+        def result = T
 
         when:
         def passed = types.passedOn(single, result)
         def many = types.passedOn(two, result)
 
         then:
-        1 * ctx.isSameType(T.type, result) >> true
+        1 * ctx.isSameType(T, result) >> true
         0 * _
 
         expect:
-        passed == Optional.of(operand.type.type)
+        passed == Optional.of(operand.type)
         many.empty
     }
 
@@ -119,11 +119,11 @@ class ExpressionTypesSpec extends Specification {
         def value = step('r', unary(codegen), [leaf('x')])
 
         when:
-        def inferred = types.isInferred(value, A.type)
+        def inferred = types.isInferred(value, A)
 
         then:
-        asked * ctx.isDeclared(A.type) >> declared
-        arrays * ctx.isArray(A.type) >> array
+        asked * ctx.isDeclared(A) >> declared
+        arrays * ctx.isArray(A) >> array
         0 * _
 
         expect:
@@ -142,7 +142,7 @@ class ExpressionTypesSpec extends Specification {
         def value = new Expr(list, 'r', Optional.of(new Expr.Step(unary(), [leaf('x')], [])))
 
         when:
-        def inferred = types.isInferred(value, list.type)
+        def inferred = types.isInferred(value, list)
 
         then:
         0 * _
@@ -153,7 +153,7 @@ class ExpressionTypesSpec extends Specification {
 
     def 'a value without a step has a type of its own'() {
         when:
-        def inferred = types.isInferred(leaf('x'), A.type)
+        def inferred = types.isInferred(leaf('x'), A)
 
         then:
         0 * _
@@ -170,7 +170,7 @@ class ExpressionTypesSpec extends Specification {
         def givesBack = types.givesBack(result, result.step.get())
 
         then:
-        1 * ctx.isSameType(T.type, A.type) >> same
+        1 * ctx.isSameType(T, A) >> same
         0 * _
 
         expect:
@@ -188,9 +188,9 @@ class ExpressionTypesSpec extends Specification {
         def result = types.infers(outer, outer.step.get())
 
         then:
-        1 * ctx.isSameType(T.type, A.type) >> true
-        1 * ctx.isDeclared(T.type) >> true
-        1 * ctx.isSameType(A.type, T.type) >> same
+        1 * ctx.isSameType(T, A) >> true
+        1 * ctx.isDeclared(T) >> true
+        1 * ctx.isSameType(A, T) >> same
         0 * _
 
         expect:
@@ -204,7 +204,7 @@ class ExpressionTypesSpec extends Specification {
         def rule = Rule.of(Rule.Kind.COPY, 'copy', 1, JOIN, Premise.from(T))
 
         when:
-        def passed = types.passedOn(new Expr.Step(rule, [leaf('x')], []), T.type)
+        def passed = types.passedOn(new Expr.Step(rule, [leaf('x')], []), T)
 
         then:
         0 * _

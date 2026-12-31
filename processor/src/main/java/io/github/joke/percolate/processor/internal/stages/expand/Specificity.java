@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -23,7 +23,7 @@ public class Specificity {
 
     // The candidates that no other one is more specific than. More than one is for the caller to decide.
     public <T> List<T> mostSpecific(
-            final List<T> found, final Function<T, Map<String, TypeMirror>> parameters, final ResolveCtx ctx) {
+            final List<T> found, final Function<T, Map<String, TypeUse>> parameters, final ResolveCtx ctx) {
         return found.stream()
                 .filter(candidate -> found.stream()
                         .noneMatch(other -> isMoreSpecific(parameters.apply(other), parameters.apply(candidate), ctx)))
@@ -31,8 +31,7 @@ public class Specificity {
     }
 
     // Whether both have the same names, each with the same type.
-    public boolean isSame(
-            final Map<String, TypeMirror> first, final Map<String, TypeMirror> second, final ResolveCtx ctx) {
+    public boolean isSame(final Map<String, TypeUse> first, final Map<String, TypeUse> second, final ResolveCtx ctx) {
         return first.keySet().equals(second.keySet())
                 && first.entrySet().stream()
                         .allMatch(parameter ->
@@ -41,13 +40,12 @@ public class Specificity {
 
     // A subtype as the compiler sees it: an int is one of a long, and a raw List is none of a List<A>. No author needs
     // this comparison, so the seam has no question for it (design D4 of change narrow-type-seam).
-    public boolean isSubtype(final TypeMirror type, final TypeMirror supertype) {
-        return types.isSubtype(type, supertype);
+    public boolean isSubtype(final TypeUse type, final TypeUse supertype) {
+        return types.isSubtype(type.getType(), supertype.getType());
     }
 
     @VisibleForTesting
-    boolean isMoreSpecific(
-            final Map<String, TypeMirror> first, final Map<String, TypeMirror> than, final ResolveCtx ctx) {
+    boolean isMoreSpecific(final Map<String, TypeUse> first, final Map<String, TypeUse> than, final ResolveCtx ctx) {
         return first.keySet().equals(than.keySet())
                 && !isSame(first, than, ctx)
                 && first.entrySet().stream()

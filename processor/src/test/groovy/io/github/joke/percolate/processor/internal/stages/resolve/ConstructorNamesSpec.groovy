@@ -55,7 +55,7 @@ class ConstructorNamesSpec extends Specification {
         def found = constructors.unknown(ctx, target, properties)
 
         then:
-        1 * ctx.asTypeElement(target.type) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         1 * names.unknown(constructor) >> Optional.of('no names')
         0 * _
 
@@ -72,7 +72,7 @@ class ConstructorNamesSpec extends Specification {
         def found = constructors.unknown(ctx, target, properties)
 
         then:
-        1 * ctx.asTypeElement(target.type) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         0 * _
 
         expect:
@@ -89,7 +89,7 @@ class ConstructorNamesSpec extends Specification {
         def found = constructors.unknown(ctx, target, properties)
 
         then:
-        1 * ctx.asTypeElement(target.type) >> Optional.of(element)
+        1 * ctx.asTypeElement(target) >> Optional.of(element)
         0 * _
 
         expect:

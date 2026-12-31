@@ -5,6 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder
 import io.github.joke.percolate.processor.test.Graphs
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.MethodCandidate
 import io.github.joke.percolate.spi.Premise
 import io.github.joke.percolate.spi.ResolveCtx
@@ -18,7 +19,6 @@ import java.util.stream.Stream
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 
 /**
@@ -52,16 +52,14 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
 
     def 'an unchecked exception is one of RuntimeException or Error: #runtime, #error'() {
         TypeMirror thrown = Mock()
-        TypeMirror throwable = Mock()
-        TypeElement element = Mock()
+        TypeUse throwable = TypeUse.nonNull(Mock(TypeMirror))
 
         when:
         def unchecked = stage.isUnchecked(thrown, ctx)
 
         then:
-        (1..2) * ctx.typeElementNamed { it.startsWith('java.lang.') } >> element
-        (1..2) * element.asType() >> throwable
-        (1..2) * ctx.isAssignableType(thrown, throwable) >>> [runtime, error]
+        (1..2) * ctx.typeNamed { it.startsWith('java.lang.') } >> Optional.of(throwable)
+        (1..2) * ctx.isAssignableType({ it.type.is(thrown) }, throwable) >>> [runtime, error]
         0 * _
 
         expect:
@@ -83,7 +81,7 @@ class ValidateCheckedExceptionsStageSpec extends Specification {
 
         then:
         1 * caller.thrownTypes >> [declared]
-        1 * ctx.isAssignableType(thrown, declared) >> takes
+        1 * ctx.isAssignableType({ it.type.is(thrown) }) { it.type.is(declared) } >> takes
         0 * _
 
         expect:
