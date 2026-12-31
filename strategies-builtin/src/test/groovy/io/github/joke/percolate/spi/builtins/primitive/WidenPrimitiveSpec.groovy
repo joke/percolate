@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.test.Steps
 
 import javax.lang.model.type.TypeVisitor
@@ -39,11 +40,11 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(longType), ctx))
 
         then:
-        1 * ctx.kind(longType) >> TypeKind.LONG
-        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
-        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
-        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * ctx.kind { it.type.is(longType) } >> TypeKind.LONG
+        1 * ctx.primitiveType(TypeKind.BYTE) >> TypeUse.nonNull(byteType)
+        1 * ctx.primitiveType(TypeKind.SHORT) >> TypeUse.nonNull(shortType)
+        1 * ctx.primitiveType(TypeKind.CHAR) >> TypeUse.nonNull(charType)
+        1 * ctx.primitiveType(TypeKind.INT) >> TypeUse.nonNull(intType)
         1 * byteType.kind >> TypeKind.BYTE
         1 * byteType.toString() >> 'byte'
         1 * shortType.kind >> TypeKind.SHORT
@@ -76,11 +77,11 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(longType), ctx))
 
         then:
-        1 * ctx.kind(longType) >> TypeKind.LONG
-        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
-        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
-        1 * ctx.primitiveType(TypeKind.INT) >> intType
+        1 * ctx.kind { it.type.is(longType) } >> TypeKind.LONG
+        1 * ctx.primitiveType(TypeKind.BYTE) >> TypeUse.nonNull(byteType)
+        1 * ctx.primitiveType(TypeKind.SHORT) >> TypeUse.nonNull(shortType)
+        1 * ctx.primitiveType(TypeKind.CHAR) >> TypeUse.nonNull(charType)
+        1 * ctx.primitiveType(TypeKind.INT) >> TypeUse.nonNull(intType)
         1 * byteType.kind >> TypeKind.BYTE
         1 * byteType.toString() >> 'byte'
         1 * shortType.kind >> TypeKind.SHORT
@@ -110,13 +111,13 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(doubleType), ctx))
 
         then:
-        1 * ctx.kind(doubleType) >> TypeKind.DOUBLE
-        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
-        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
-        1 * ctx.primitiveType(TypeKind.INT) >> intType
-        1 * ctx.primitiveType(TypeKind.LONG) >> longType
-        1 * ctx.primitiveType(TypeKind.FLOAT) >> floatType
+        1 * ctx.kind { it.type.is(doubleType) } >> TypeKind.DOUBLE
+        1 * ctx.primitiveType(TypeKind.BYTE) >> TypeUse.nonNull(byteType)
+        1 * ctx.primitiveType(TypeKind.SHORT) >> TypeUse.nonNull(shortType)
+        1 * ctx.primitiveType(TypeKind.CHAR) >> TypeUse.nonNull(charType)
+        1 * ctx.primitiveType(TypeKind.INT) >> TypeUse.nonNull(intType)
+        1 * ctx.primitiveType(TypeKind.LONG) >> TypeUse.nonNull(longType)
+        1 * ctx.primitiveType(TypeKind.FLOAT) >> TypeUse.nonNull(floatType)
         1 * byteType.kind >> TypeKind.BYTE
         1 * byteType.toString() >> 'byte'
         1 * shortType.kind >> TypeKind.SHORT
@@ -147,10 +148,10 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(intType), ctx))
 
         then:
-        1 * ctx.kind(intType) >> TypeKind.INT
-        1 * ctx.primitiveType(TypeKind.BYTE) >> byteType
-        1 * ctx.primitiveType(TypeKind.SHORT) >> shortType
-        1 * ctx.primitiveType(TypeKind.CHAR) >> charType
+        1 * ctx.kind { it.type.is(intType) } >> TypeKind.INT
+        1 * ctx.primitiveType(TypeKind.BYTE) >> TypeUse.nonNull(byteType)
+        1 * ctx.primitiveType(TypeKind.SHORT) >> TypeUse.nonNull(shortType)
+        1 * ctx.primitiveType(TypeKind.CHAR) >> TypeUse.nonNull(charType)
         1 * byteType.kind >> TypeKind.BYTE
         1 * byteType.toString() >> 'byte'
         1 * shortType.kind >> TypeKind.SHORT
@@ -173,7 +174,7 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(booleanType), ctx))
 
         then:
-        1 * ctx.kind(booleanType) >> TypeKind.BOOLEAN
+        1 * ctx.kind { it.type.is(booleanType) } >> TypeKind.BOOLEAN
         0 * _
 
         expect:
@@ -187,7 +188,7 @@ class WidenPrimitiveSpec extends Specification {
         def specs = Steps.of(widenPrimitive.conversions(Goals.forTarget(integerType), ctx))
 
         then:
-        1 * ctx.kind(integerType) >> TypeKind.DECLARED
+        1 * ctx.kind { it.type.is(integerType) } >> TypeKind.DECLARED
         0 * _
 
         expect:
@@ -199,7 +200,7 @@ class WidenPrimitiveSpec extends Specification {
         TypeMirror intType = Mock()
 
         when:
-        def rule = Steps.unwrap(widenPrimitive.wideningStep(intType, longType))
+        def rule = Steps.unwrap(widenPrimitive.wideningStep(TypeUse.nonNull(intType), TypeUse.nonNull(longType)))
         def rendered = rule.codegen.render(singleInput(CodeBlock.of('$N', 'n'))).toString()
 
         then:

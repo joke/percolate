@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
+import javax.lang.model.type.TypeKind
 import io.github.joke.percolate.processor.nullability.Supertypes
 import io.github.joke.percolate.spi.Modifiability
 import io.github.joke.percolate.spi.Nullability
@@ -61,6 +62,21 @@ class CompilerTypesSpec extends Specification {
         erasure.nullness == Nullability.NULLABLE
         erasure.modifiability == Modifiability.UNMODIFIABLE
         erasure.arguments == []
+    }
+
+    def 'the primitive type of a kind is never null'() {
+        PrimitiveType primitive = Mock()
+
+        when:
+        def found = compiler.primitiveType(TypeKind.INT)
+
+        then:
+        1 * types.getPrimitiveType(TypeKind.INT) >> primitive
+        0 * _
+
+        expect:
+        found.type.is(primitive)
+        !found.nullable
     }
 
     def 'the box and the primitive of a type are never null'() {

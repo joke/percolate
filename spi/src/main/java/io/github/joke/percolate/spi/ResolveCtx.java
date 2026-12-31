@@ -111,11 +111,6 @@ public interface ResolveCtx extends MemberQuestions, ExtensionQuestions {
         return types().unboxedType(wrapper);
     }
 
-    /** The primitive type of kind {@code kind} (e.g. {@code TypeKind.INT}). */
-    default TypeMirror primitiveType(final TypeKind kind) {
-        return types().getPrimitiveType(kind);
-    }
-
     /** A short display name for {@code type}: a declared type's simple name, else its string form. */
     default String simpleName(final TypeMirror type) {
         return asTypeElement(type)

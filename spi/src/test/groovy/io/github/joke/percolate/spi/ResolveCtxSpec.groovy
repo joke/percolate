@@ -153,7 +153,7 @@ class ResolveCtxSpec extends Specification {
         0 * _
 
         expect:
-        ctx.isSameType(primitive, INT)
+        ctx.isSameType(primitive.type, INT)
     }
 
     def 'simpleName reads a declared type\'s simple name, else its text form'() {

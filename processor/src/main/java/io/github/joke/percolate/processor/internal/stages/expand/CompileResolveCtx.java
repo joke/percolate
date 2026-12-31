@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -272,6 +273,11 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     @Override
     public TypeUse erasure(final TypeUse type) {
         return answers.erasure(type);
+    }
+
+    @Override
+    public TypeUse primitiveType(final TypeKind kind) {
+        return answers.primitiveType(kind);
     }
 
     @Override

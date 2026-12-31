@@ -8,11 +8,11 @@ import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
@@ -65,11 +65,11 @@ public final class PrimitiveWrapperConversion implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        return steps(goal.target().getType(), ctx);
+        return steps(goal.target(), ctx);
     }
 
     @VisibleForTesting
-    Stream<ConversionStep> steps(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionStep> steps(final TypeUse target, final ResolveCtx ctx) {
         if (ctx.isPrimitive(target)) {
             return Stream.of(unbox(target, ctx));
         }
@@ -78,13 +78,13 @@ public final class PrimitiveWrapperConversion implements Conversion {
     }
 
     @VisibleForTesting
-    ConversionStep box(final TypeMirror wrapperTarget, final TypeMirror primitive) {
-        final Codegen codegen = code -> CodeBlock.of("$T.valueOf($L)", wrapperTarget, code.value());
+    ConversionStep box(final TypeUse wrapperTarget, final TypeUse primitive) {
+        final Codegen codegen = code -> CodeBlock.of("$T.valueOf($L)", wrapperTarget.getType(), code.value());
         return ConversionStep.from(primitive, conversion(primitive, wrapperTarget), codegen);
     }
 
     @VisibleForTesting
-    ConversionStep unbox(final TypeMirror primitiveTarget, final ResolveCtx ctx) {
+    ConversionStep unbox(final TypeUse primitiveTarget, final ResolveCtx ctx) {
         final var wrapper = ctx.boxed(primitiveTarget);
         final var accessor = requireNonNull(UNBOX_ACCESSOR.get(ctx.kind(primitiveTarget)));
         final Codegen codegen = code -> CodeBlock.of("$L$Z.$N()", code.value(), accessor);
@@ -94,11 +94,11 @@ public final class PrimitiveWrapperConversion implements Conversion {
     // The primitive a declared wrapper target unboxes to, or null when the target is not a wrapper.
     @VisibleForTesting
     @Nullable
-    TypeMirror unboxedOrNull(final TypeMirror target, final ResolveCtx ctx) {
+    TypeUse unboxedOrNull(final TypeUse target, final ResolveCtx ctx) {
         return ctx.asTypeElement(target)
                 .map(element -> element.getQualifiedName().toString())
                 .filter(WRAPPER_FQNS::contains)
-                .<TypeMirror>map(fqn -> ctx.unboxed(target))
+                .<TypeUse>map(fqn -> ctx.unboxed(target))
                 .orElse(null);
     }
 }

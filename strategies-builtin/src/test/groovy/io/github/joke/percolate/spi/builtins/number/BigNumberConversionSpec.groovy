@@ -11,7 +11,6 @@ import io.github.joke.percolate.spi.builtins.test.Goals
 import spock.lang.Specification
 import spock.lang.Tag
 
-import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
@@ -26,7 +25,6 @@ class BigNumberConversionSpec extends Specification {
     TypeMirror doubleType = Mock()
     TypeMirror floatType = Mock()
     TypeMirror bigInteger = Mock()
-    TypeElement bigIntegerElement = Mock()
     CodeContext inputs = Mock()
     BigNumberConversion conversion = new BigNumberConversion()
 
@@ -48,8 +46,8 @@ class BigNumberConversionSpec extends Specification {
         def rules = Steps.of(conversion.conversions(goal, ctx))
 
         then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> false
-        1 * ctx.isType(target, 'java.math.BigDecimal') >> false
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigInteger') >> false
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigDecimal') >> false
         0 * _
 
         expect:
@@ -58,11 +56,11 @@ class BigNumberConversionSpec extends Specification {
 
     def 'another target gives an empty stream'() {
         when:
-        def rules = Steps.unwrap(conversion.numberRules(source, target, ctx))
+        def rules = Steps.unwrap(conversion.numberRules(TypeUse.nonNull(source), TypeUse.nonNull(target), ctx))
 
         then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> false
-        1 * ctx.isType(target, 'java.math.BigDecimal') >> false
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigInteger') >> false
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigDecimal') >> false
         0 * _
 
         expect:
@@ -76,9 +74,9 @@ class BigNumberConversionSpec extends Specification {
         def rules = Steps.of(conversion.conversions(goal, ctx))
 
         then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> true
-        1 * ctx.kind(source) >> TypeKind.INT
-        1 * ctx.primitiveType(TypeKind.LONG) >> longType
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigInteger') >> true
+        1 * ctx.kind { it.type.is(source) } >> TypeKind.INT
+        1 * ctx.primitiveType(TypeKind.LONG) >> TypeUse.nonNull(longType)
         _ * longType.kind >> TypeKind.LONG
         _ * target.kind >> TypeKind.INT
         0 * _
@@ -89,14 +87,14 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a source that is no number is declined, without a correction'() {
         when:
-        def rules = Steps.of(conversion.numberRules(source, target, ctx))
+        def rules = Steps.of(conversion.numberRules(TypeUse.nonNull(source), TypeUse.nonNull(target), ctx))
 
         then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> true
-        1 * ctx.kind(source) >> TypeKind.DECLARED
-        1 * ctx.qualifiedName(source) >> 'java.lang.String'
-        1 * ctx.simpleName(target) >> 'BigInteger'
-        1 * ctx.simpleName(source) >> 'String'
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigInteger') >> true
+        1 * ctx.kind { it.type.is(source) } >> TypeKind.DECLARED
+        1 * ctx.qualifiedName { it.type.is(source) } >> 'java.lang.String'
+        1 * ctx.simpleName { it.type.is(target) } >> 'BigInteger'
+        1 * ctx.simpleName { it.type.is(source) } >> 'String'
         0 * _
 
         expect:
@@ -106,16 +104,16 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a source that is a number has the conversions of the target: BigInteger #integer'() {
         when:
-        def rules = Steps.of(conversion.numberRules(source, target, ctx))
+        def rules = Steps.of(conversion.numberRules(TypeUse.nonNull(source), TypeUse.nonNull(target), ctx))
 
         then:
-        1 * ctx.isType(target, 'java.math.BigInteger') >> integer
-        (integer ? 0 : 1) * ctx.isType(target, 'java.math.BigDecimal') >> true
-        1 * ctx.kind(source) >> TypeKind.INT
-        1 * ctx.primitiveType(TypeKind.LONG) >> longType
-        (integer ? 0 : 1) * ctx.typeElementNamed('java.math.BigInteger') >> null
-        (integer ? 0 : 1) * ctx.primitiveType(TypeKind.DOUBLE) >> doubleType
-        (integer ? 0 : 1) * ctx.primitiveType(TypeKind.FLOAT) >> floatType
+        1 * ctx.isType({ it.type.is(target) }, 'java.math.BigInteger') >> integer
+        (integer ? 0 : 1) * ctx.isType({ it.type.is(target) }, 'java.math.BigDecimal') >> true
+        1 * ctx.kind { it.type.is(source) } >> TypeKind.INT
+        1 * ctx.primitiveType(TypeKind.LONG) >> TypeUse.nonNull(longType)
+        (integer ? 0 : 1) * ctx.typeNamed('java.math.BigInteger') >> Optional.empty()
+        (integer ? 0 : 1) * ctx.primitiveType(TypeKind.DOUBLE) >> TypeUse.nonNull(doubleType)
+        (integer ? 0 : 1) * ctx.primitiveType(TypeKind.FLOAT) >> TypeUse.nonNull(floatType)
         _ * longType.kind >> TypeKind.LONG
         _ * doubleType.kind >> TypeKind.DOUBLE
         _ * floatType.kind >> TypeKind.FLOAT
@@ -133,11 +131,11 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a number is a numeric primitive, char, a wrapper of one, or a BigInteger: #name'() {
         when:
-        def number = conversion.isNumber(source, ctx)
+        def number = conversion.isNumber(TypeUse.nonNull(source), ctx)
 
         then:
-        1 * ctx.kind(source) >> kind
-        (kind in [TypeKind.DECLARED, TypeKind.BOOLEAN] ? 1 : 0) * ctx.qualifiedName(source) >> name
+        1 * ctx.kind { it.type.is(source) } >> kind
+        (kind in [TypeKind.DECLARED, TypeKind.BOOLEAN] ? 1 : 0) * ctx.qualifiedName { it.type.is(source) } >> name
         0 * _
 
         expect:
@@ -159,11 +157,11 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a BigInteger comes from a long'() {
         when:
-        def rules = Steps.of(conversion.integers(target, ctx))
+        def rules = Steps.of(conversion.integers(TypeUse.nonNull(target), ctx))
         def code = rules[0].codegen.render(inputs).toString()
 
         then:
-        1 * ctx.primitiveType(TypeKind.LONG) >> longType
+        1 * ctx.primitiveType(TypeKind.LONG) >> TypeUse.nonNull(longType)
         1 * inputs.value() >> CodeBlock.of('value')
         _ * longType.kind >> TypeKind.LONG
         _ * target.kind >> TypeKind.INT
@@ -179,15 +177,14 @@ class BigNumberConversionSpec extends Specification {
 
     def 'a BigDecimal comes from a long, a double, a float and a BigInteger'() {
         when:
-        def rules = Steps.of(conversion.decimals(target, ctx))
+        def rules = Steps.of(conversion.decimals(TypeUse.nonNull(target), ctx))
         def code = rules.collect { it.codegen.render(inputs).toString() }
 
         then:
-        1 * ctx.primitiveType(TypeKind.LONG) >> longType
-        1 * ctx.typeElementNamed('java.math.BigInteger') >> bigIntegerElement
-        1 * bigIntegerElement.asType() >> bigInteger
-        1 * ctx.primitiveType(TypeKind.DOUBLE) >> doubleType
-        1 * ctx.primitiveType(TypeKind.FLOAT) >> floatType
+        1 * ctx.primitiveType(TypeKind.LONG) >> TypeUse.nonNull(longType)
+        1 * ctx.typeNamed('java.math.BigInteger') >> Optional.of(TypeUse.nonNull(bigInteger))
+        1 * ctx.primitiveType(TypeKind.DOUBLE) >> TypeUse.nonNull(doubleType)
+        1 * ctx.primitiveType(TypeKind.FLOAT) >> TypeUse.nonNull(floatType)
         4 * inputs.value() >> CodeBlock.of('value')
         _ * longType.kind >> TypeKind.LONG
         _ * bigInteger.kind >> TypeKind.INT

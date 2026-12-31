@@ -27,7 +27,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 5. Numbers
 
-- [ ] 5.1 Change `primitiveType` to give a `TypeUse`, and port the packages `primitive` and `number` with it. Verify with their specs and with the compile tests for numbers.
+- [x] 5.1 Change `primitiveType` to give a `TypeUse`, and port the packages `primitive` and `number` with it. Verify with their specs and with the compile tests for numbers.
 
 ## 6. Containers
 

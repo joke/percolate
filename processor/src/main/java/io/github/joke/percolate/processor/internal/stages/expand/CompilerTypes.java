@@ -7,6 +7,7 @@ import java.util.Optional;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.PrimitiveType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -78,6 +79,11 @@ class CompilerTypes {
     @VisibleForTesting
     TypeUse erasure(final TypeUse type) {
         return new TypeUse(types.erasure(type.getType()), type.getNullness(), List.of(), type.getModifiability());
+    }
+
+    @VisibleForTesting
+    TypeUse primitiveType(final TypeKind kind) {
+        return nonNull(types.getPrimitiveType(kind));
     }
 
     @VisibleForTesting

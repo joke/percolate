@@ -250,8 +250,8 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    TypeMirror primitiveType(final TypeKind kind) {
-        FakeType.marker(kind)
+    TypeUse primitiveType(final TypeKind kind) {
+        TypeUse.nonNull(FakeType.marker(kind))
     }
 
     @Override
