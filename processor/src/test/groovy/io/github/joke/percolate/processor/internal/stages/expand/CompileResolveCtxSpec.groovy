@@ -63,7 +63,7 @@ class CompileResolveCtxSpec extends Specification {
 
     def 'the containers are the injected ones'() {
         Container container = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [container], Mock(TextForms), from, incomplete)
+        def with = new CompileResolveCtx(elements, types, callableMethods, [:], resolver, [container], Mock(TextForms), from, incomplete)
 
         when:
         def containers = with.containers()
@@ -79,7 +79,7 @@ class CompileResolveCtxSpec extends Specification {
         TextForms forms = Mock()
         TextForm form = Mock()
         TypeMirror type = Mock()
-        def with = new CompileResolveCtx(elements, types, null, [:], resolver, [], forms, from, incomplete)
+        def with = new CompileResolveCtx(elements, types, callableMethods, [:], resolver, [], forms, from, incomplete)
 
         when:
         def found = with.textForm(type)
@@ -90,19 +90,6 @@ class CompileResolveCtxSpec extends Specification {
 
         expect:
         found == Optional.of(form)
-    }
-
-    def 'callable methods are absent when none were injected'() {
-        def bare = new CompileResolveCtx(elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete)
-
-        when:
-        def resolved = bare.callableMethods()
-
-        then:
-        0 * _
-
-        expect:
-        resolved == null
     }
 
     def 'option returns the raw value when present and is empty when absent'() {

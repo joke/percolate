@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.spi.ResolveCtx;

@@ -176,25 +176,8 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
-    TypeMirror typeArgument(final TypeMirror type, final int index) {
-        if (!isDeclared(type)) {
-            throw new IllegalArgumentException("Not a declared type: ${type}")
-        }
-        final args = ((FakeType) type).typeArgs()
-        if (index < 0 || index >= args.size()) {
-            throw new IndexOutOfBoundsException("Index ${index} out of bounds for type arguments of ${type}")
-        }
-        args[index]
-    }
-
-    @Override
     TypeMirror declaredType(final TypeElement element, final TypeMirror... args) {
         FakeType.declared(element, args)
-    }
-
-    @Override
-    TypeMirror arrayType(final TypeMirror component) {
-        FakeType.array(component)
     }
 
     @Override

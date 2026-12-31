@@ -5,9 +5,9 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 ## 1. Preparation
 
 - [x] 1.1 Rename `ResolveCtx.isAssignable(TypeMirror, TypeMirror)` to `isAssignableType` in all modules and specs, and change nothing else (design D2). Verify that no call of `isAssignable` has a `TypeMirror`, and that all unit tests pass.
-- [ ] 1.2 Move `Specificity` to `processor.internal.stages.expand`, inject `Types`, and give it `isSubtype` (design D4), with a `TypeMirror` until group 10. Use it in `Overloads`, `MethodFit` and `NamedCase`, and inject it into `ExpandStage`. Verify with their specs, with a feature for an `int` and a `long` and one for a raw `List` and a `List<A>`, and that no class calls `ctx.types()`.
-- [ ] 1.3 Make `callableMethods()` non-null, and require the value in `ResolveCtxFactory` (design D6). Remove the checks for `null` in `MethodCallBridge`, `Overloads`, `SourceCheck` and `PropertyTypes`. Verify with their specs and with a compile test of a mapper without a method that can be called.
-- [ ] 1.4 Remove `typeArgument`, `arrayType`, `isSet` and `isStream`, and their features in the specs of `spi`. Verify that all modules compile.
+- [x] 1.2 Move `Specificity` to `processor.internal.stages.expand`, inject `Types`, and give it `isSubtype` (design D4), with a `TypeMirror` until group 10. Use it in `Overloads`, `MethodFit` and `NamedCase`, and inject it into `ExpandStage`. Verify with their specs, with a feature for an `int` and a `long` and one for a raw `List` and a `List<A>`, and that no class calls `ctx.types()`.
+- [x] 1.3 Make `callableMethods()` non-null, and require the value in `ResolveCtxFactory` (design D6). Remove the checks for `null` in `MethodCallBridge`, `Overloads`, `SourceCheck` and `PropertyTypes`. Verify with their specs and with a compile test of a mapper without a method that can be called.
+- [x] 1.4 Remove `typeArgument`, `arrayType`, `isSet` and `isStream`, and their features in the specs of `spi`. Verify that all modules compile.
 
 ## 2. The new questions
 

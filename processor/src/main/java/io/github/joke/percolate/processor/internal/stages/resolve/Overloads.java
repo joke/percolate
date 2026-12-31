@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.processor.internal.stages.Specificity;
+import io.github.joke.percolate.processor.internal.stages.expand.Specificity;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.TypeUse;
 import jakarta.inject.Inject;
@@ -35,8 +35,7 @@ public class Overloads {
         return Stream.<Supplier<List<TypeUse>>>of(
                         () -> matching(candidates, sources, ctx::isSameType),
                         () -> matching(candidates, values, ctx::isSameType),
-                        () -> matching(candidates, values, (value, candidate) -> ctx.types()
-                                .isSubtype(value, candidate)),
+                        () -> matching(candidates, values, specificity::isSubtype),
                         () -> matching(candidates, values, ctx::isAssignableType))
                 .map(tier -> specificity.mostSpecific(tier.get(), type -> Map.of("", type.getType()), ctx))
                 .filter(found -> !found.isEmpty())
@@ -62,9 +61,9 @@ public class Overloads {
     // which parameter of a method is ambient, so each parameter counts.
     @VisibleForTesting
     boolean converts(final TypeMirror source, final TypeMirror candidate, final ResolveCtx ctx) {
-        final var methods = ctx.callableMethods();
-        return methods != null
-                && methods.producing(candidate).anyMatch(found -> found.getMethod().getParameterTypes().stream()
+        return ctx.callableMethods()
+                .producing(candidate)
+                .anyMatch(found -> found.getMethod().getParameterTypes().stream()
                         .anyMatch(parameter -> ctx.isAssignableType(source, parameter)));
     }
 }

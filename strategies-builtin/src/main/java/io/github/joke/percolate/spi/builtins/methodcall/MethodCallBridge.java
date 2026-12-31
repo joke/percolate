@@ -42,9 +42,6 @@ public final class MethodCallBridge implements RuleStrategy {
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
         final var callableMethods = ctx.callableMethods();
-        if (callableMethods == null) {
-            return Stream.empty();
-        }
         return goal.using()
                 .map(name -> named(name, goal.hasNamedArguments(), callableMethods, ctx))
                 .orElseGet(() -> producing(goal, callableMethods, ctx));

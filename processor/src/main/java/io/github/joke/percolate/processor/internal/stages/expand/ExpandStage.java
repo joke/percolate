@@ -4,7 +4,6 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
-import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
@@ -32,6 +31,7 @@ public class ExpandStage implements Stage {
     private final ParameterNames parameterNames;
     private final Suggestions suggestions;
     private final TextForms textForms;
+    private final Specificity specificity;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -54,7 +54,6 @@ public class ExpandStage implements Stage {
     @VisibleForTesting
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
         final var callRules = new CallRules(resolveCtx, parameterNames);
-        final var specificity = new Specificity();
         final var resultCheck = new ResultCheck(resolveCtx);
         final var argumentRefusals = new ArgumentRefusals(callRules, parameterNames, suggestions);
         final var admission = new RuleAdmission(goals, callRules, resultCheck, argumentRefusals);

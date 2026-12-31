@@ -2,7 +2,6 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.processor.internal.stages.Specificity;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
 import io.github.joke.percolate.processor.model.Origin;
 import io.github.joke.percolate.processor.model.Signatures;
@@ -148,9 +147,7 @@ class NamedCase {
 
     @VisibleForTesting
     boolean isWidened(final TypeMirror value, final TypeMirror parameter) {
-        return ctx.isPrimitive(value)
-                && ctx.isPrimitive(parameter)
-                && ctx.types().isSubtype(value, parameter);
+        return ctx.isPrimitive(value) && ctx.isPrimitive(parameter) && specificity.isSubtype(value, parameter);
     }
 
     // The value of a source that is present.

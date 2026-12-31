@@ -25,7 +25,6 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
-import org.jspecify.annotations.Nullable;
 
 import static java.util.stream.Stream.concat;
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
@@ -40,7 +39,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
 
     private final Types elemTypes;
 
-    private final @Nullable CallableMethods elemCallableMethods;
+    private final CallableMethods elemCallableMethods;
 
     private final Map<String, String> elemOptions;
     private final NullabilityResolver elemNullness;
@@ -62,7 +61,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     CompileResolveCtx(
             final Elements elemElements,
             final Types elemTypes,
-            final @Nullable CallableMethods elemCallableMethods,
+            final CallableMethods elemCallableMethods,
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
@@ -85,7 +84,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     private CompileResolveCtx(
             final Elements elemElements,
             final Types elemTypes,
-            final @Nullable CallableMethods elemCallableMethods,
+            final CallableMethods elemCallableMethods,
             final Map<String, String> elemOptions,
             final NullabilityResolver elemNullness,
             final List<Container> containers,
@@ -225,7 +224,7 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     @Override
-    public @Nullable CallableMethods callableMethods() {
+    public CallableMethods callableMethods() {
         return elemCallableMethods;
     }
 

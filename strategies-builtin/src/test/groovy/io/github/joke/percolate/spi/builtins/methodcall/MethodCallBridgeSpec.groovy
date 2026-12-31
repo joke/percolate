@@ -38,18 +38,6 @@ class MethodCallBridgeSpec extends Specification {
     ResolveCtx ctx = Mock()
     TypeMirror target = Mock()
 
-    def 'returns empty when callableMethods is null'() {
-        when:
-        def specs = new MethodCallBridge().rules(Goals.forTarget(target), ctx).toList()
-
-        then:
-        1 * ctx.callableMethods() >> null
-        0 * _
-
-        expect:
-        specs.empty
-    }
-
     def 'returns empty when callableMethods produces an empty stream'() {
         CallableMethods callableMethods = Mock()
 
