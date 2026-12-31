@@ -170,6 +170,9 @@ class SourceCheckSpec extends Specification {
         1 * spied._
         0 * _
 
+        expect:
+        errors == (refused ? [error] : [])
+
         where:
         level  | refused | reports
         ERROR  | false   | 1

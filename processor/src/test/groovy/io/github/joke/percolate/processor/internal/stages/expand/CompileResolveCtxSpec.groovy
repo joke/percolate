@@ -23,6 +23,7 @@ import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.PrimitiveType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
+import javax.lang.model.type.WildcardType
 import javax.lang.model.util.Elements
 import javax.lang.model.util.Types
 import java.util.function.Consumer
@@ -402,8 +403,31 @@ class CompileResolveCtxSpec extends Specification {
 
         then:
         2 * spied.classOf(use) >> Optional.of(element)
+        2 * spied.kept(use, element) >> { callRealMethod() }
         2 * spied.identity(use) >> ['key']
         1 * spied.writable(use, element) >> [member]
+        2 * spied._
+        0 * _
+
+        expect:
+        first == [member]
+        second == [member]
+    }
+
+    def 'a use with a wildcard is read each time, so that each read has its own capture'() {
+        DeclaredType declared = Mock()
+        WildcardType wildcard = Mock()
+        def use = TypeUse.nonNull(declared, TypeUse.nonNull(wildcard))
+        TypeElement element = Mock()
+        def member = new Member(Member.Kind.FIELD, 'x', use, [], [], [] as Set, false, Mock(Element))
+        CompileResolveCtx spied = Spy(constructorArgs: [elements, types, null, [:], resolver, [], Mock(TextForms), from, incomplete])
+
+        when:
+        def first = spied.kept(use, element)
+        def second = spied.kept(use, element)
+
+        then:
+        2 * spied.writable(use, element) >> [member]
         2 * spied._
         0 * _
 
@@ -422,6 +446,8 @@ class CompileResolveCtxSpec extends Specification {
         ctx.identity(use) != ctx.identity(use.withNullness(Nullability.NULLABLE))
         ctx.identity(use) != ctx.identity(use.withModifiability(Modifiability.UNMODIFIABLE))
         ctx.identity(use) != ctx.identity(TypeUse.nonNull(type, TypeUse.nullable(other)))
+        ctx.identity(use) !=
+                ctx.identity(TypeUse.nonNull(type, TypeUse.nonNull(other).withModifiability(Modifiability.UNMODIFIABLE)))
         ctx.identity(use) != ctx.identity(TypeUse.nonNull(other, TypeUse.nonNull(other)))
     }
 
