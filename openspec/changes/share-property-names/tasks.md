@@ -6,8 +6,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :strategies-buil
 
 ## 1. The class for names
 
-- [ ] 1.1 Add rows to `GetterPathResolverSpec` and `MethodPathResolverSpec` for the table of design D2 and for a method `issue()`. Verify that they pass with no change to the production code.
-- [ ] 1.2 Add `PropertyNames` with `property`, `getterProperty`, `isBoolean` and `method` (design D1). Verify with `PropertyNamesSpec`: an empty prefix, two capital letters after the prefix, a name that is only the prefix, a small letter after the prefix, an empty property, and `is` with a `boolean`, a `Boolean` and a `String` result.
+- [x] 1.1 Add rows to `GetterPathResolverSpec` and `MethodPathResolverSpec` for the table of design D2 and for a method `issue()`. Verify that they pass with no change to the production code.
+- [x] 1.2 Add `PropertyNames` with `property`, `getterProperty`, `isBoolean` and `method` (design D1). Verify with `PropertyNamesSpec`: an empty prefix, two capital letters after the prefix, a name that is only the prefix, a small letter after the prefix, an empty property, and `is` with a `boolean`, a `Boolean` and a `String` result.
 
 ## 2. The users that do not change behaviour
 
