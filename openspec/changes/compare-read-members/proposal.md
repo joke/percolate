@@ -1,6 +1,6 @@
 # Proposal
 
-> Planned before `organize-spi-packages`, because it changes a type of the SPI. There is no design yet.
+> Planned after `narrow-type-seam` and before `organize-spi-packages`, because it changes a type of the SPI.
 
 ## Why
 
@@ -22,7 +22,8 @@ The last error is wrong, because the path calls `fetchName()`.
 - Two segments of a source path are the same property if they read the same member, or if their names are equal apart from the case of the letters. This applies to `@Map`, `@MapAll` and `@Ignore`.
 - A segment is data if an instance field that is not `transient` has its name, or if it reads an abstract method whose result is not the type itself. The name of the method has no effect.
 - The engine contains no rule for `get` and `is`. Only an accessor knows how a name becomes a member.
-- The behaviour for the built-in accessors does not change.
+- The names of a target follow one rule: equal, or different only in the case of the first letter. No accessor reads a target, so no accessor has a part in it.
+- For the built-in accessors, one rare case changes. A method such as `String isOpen()` is no getter, because its result is no `boolean`. Today a path to `isOpen` also counts as a read of a property `open`, although the generated code never reads `open`. Then `open` is reported.
 
 Not in this change:
 
@@ -45,11 +46,8 @@ None.
 
 ## Impact
 
-- `spi`: `Read`. The accessors of a third party must state the member, or the check compares only the names.
-- `processor`: `SourceData`, `PathMatch`, `SourceCheck` and `CheckedObjects`.
-- `strategies-builtin`: the three accessors, and `FetchAccessor` of the manual.
-- The migration page.
-- Open for the design:
-  - `PathMatch` compares only texts today. It would also need the types along both paths.
-  - `CheckedObjects` uses the same comparison for the names of a target. No accessor reads a target, so this case needs a rule of its own.
-  - A forgotten member must not be silent. The member can be mandatory, with an explicit form for a read without one.
+- `spi`: `Read`. An accessor of a third party must say which member it reads, or that it reads none. It does not compile before that.
+- `processor`: `SourceReads`, `SourceData`, `PathMatch`, `SourceCheck`, `CheckedObjects` and `TargetCheck`, and the callers of `SourcePathCheck.types`.
+- `strategies-builtin`: the three accessors, `FetchAccessor` of the manual and the accessor in the test sources.
+- The page for authors, the page about unmapped properties, and the migration page.
+- No generated code changes.
