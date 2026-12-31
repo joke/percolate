@@ -116,7 +116,7 @@ class FakeResolveCtx implements ResolveCtx {
     CallableMethods callableMethods() {
         new CallableMethods() {
             @Override
-            Stream<MethodCandidate> producing(final TypeMirror outputType) {
+            Stream<MethodCandidate> producing(final TypeUse outputType) {
                 Stream.empty()
             }
 

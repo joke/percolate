@@ -28,12 +28,12 @@ public final class TableFixtureStrategy implements RuleStrategy {
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var target = goal.target();
         return goal.source().stream()
-                .filter(from -> ctx.isType(from.getType(), TABLE) && ctx.isType(target.getType(), TABLE))
+                .filter(from -> ctx.isType(from, TABLE) && ctx.isType(target, TABLE))
                 .map(from -> Rule.of(
                         EACH,
                         "table",
                         STEP,
-                        new Cells(ctx.erasure(target.getType())),
+                        new Cells(ctx.erasure(target).getType()),
                         source(from),
                         each("key", from.argument(0), target.argument(0)),
                         each("value", from.argument(1), target.argument(1))));

@@ -34,7 +34,7 @@ public final class TaggedMapping implements RuleStrategy {
     }
 
     boolean isTagged(final TypeUse type, final ResolveCtx ctx) {
-        return TAGGED.equals(ctx.qualifiedName(type.getType()));
+        return TAGGED.equals(ctx.qualifiedName(type));
     }
 
     Codegen code() {

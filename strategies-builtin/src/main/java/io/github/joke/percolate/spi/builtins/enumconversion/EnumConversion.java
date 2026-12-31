@@ -33,7 +33,6 @@ import static io.github.joke.percolate.spi.Codegen.statements;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
 import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.EXPENSIVE;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
 import static io.github.joke.percolate.spi.builtins.SwitchStyles.configured;
@@ -65,7 +64,7 @@ public final class EnumConversion implements Conversion {
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
+        final var target = goal.target();
         if (!ctx.isEnum(target)) {
             return Stream.empty();
         }
@@ -81,24 +80,21 @@ public final class EnumConversion implements Conversion {
 
     @VisibleForTesting
     Stream<ConversionAnswer> answers(
-            final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
+            final TypeUse source, final TypeUse target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         // Only an enum has this conversion; for a different source there is nothing to say.
-        if (!ctx.isEnum(source.getType())) {
+        if (!ctx.isEnum(source)) {
             return Stream.empty();
         }
-        final var wrong = wrongOverrides(source.getType(), target, overrides, ctx);
+        final var wrong = wrongOverrides(source, target, overrides, ctx);
         return wrong.isEmpty()
-                ? Stream.of(refusalOf(source.getType(), ctx, target, overrides)
+                ? Stream.of(refusalOf(source, ctx, target, overrides)
                         .orElseGet(() -> conversion(source, target, overrides, ctx)))
                 : wrong.stream();
     }
 
     @VisibleForTesting
     List<ConversionAnswer> wrongOverrides(
-            final TypeMirror source,
-            final TypeMirror target,
-            final List<DirectiveInput> overrides,
-            final ResolveCtx ctx) {
+            final TypeUse source, final TypeUse target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
         if (overrides.isEmpty()) {
             return List.of();
         }
@@ -146,8 +142,8 @@ public final class EnumConversion implements Conversion {
 
     @VisibleForTesting
     ConversionAnswer conversion(
-            final TypeUse source, final TypeMirror target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
-        final var constants = enumConstantNames(ctx, source.getType());
+            final TypeUse source, final TypeUse target, final List<DirectiveInput> overrides, final ResolveCtx ctx) {
+        final var constants = enumConstantNames(ctx, source);
         final var mapping = buildMapping(constants, enumConstantNames(ctx, target), overrides);
         final var codegen = statements(code -> render(code, target, constants, mapping, ctx));
         return ConversionStep.ofSource(source, "enum" + Labels.ARROW + simple(target), codegen)
@@ -158,10 +154,7 @@ public final class EnumConversion implements Conversion {
     // Why source has no conversion to target, or empty if each constant of source has a target.
     @VisibleForTesting
     Optional<ConversionAnswer> refusalOf(
-            final TypeMirror source,
-            final ResolveCtx ctx,
-            final TypeMirror target,
-            final List<DirectiveInput> overrides) {
+            final TypeUse source, final ResolveCtx ctx, final TypeUse target, final List<DirectiveInput> overrides) {
         final var sourceConstants = enumConstantNames(ctx, source);
         final var mapping = buildMapping(sourceConstants, enumConstantNames(ctx, target), overrides);
         final var uncovered = sourceConstants.stream()
@@ -180,13 +173,13 @@ public final class EnumConversion implements Conversion {
     @VisibleForTesting
     CodeBlock render(
             final CodeContext context,
-            final TypeMirror target,
+            final TypeUse target,
             final List<String> sourceConstants,
             final Map<String, String> mapping,
             final ResolveCtx ctx) {
         return resolveStyle(configured(ctx), context.sourceVersion()) == SwitchStyle.ARROW
-                ? renderArrow(context.value(), target, sourceConstants, mapping)
-                : renderClassic(context.value(), target, sourceConstants, mapping);
+                ? renderArrow(context.value(), target.getType(), sourceConstants, mapping)
+                : renderClassic(context.value(), target.getType(), sourceConstants, mapping);
     }
 
     // AUTO resolves against the target SourceVersion: arrow for Java 14+, else classic.
@@ -257,8 +250,8 @@ public final class EnumConversion implements Conversion {
 
     // type's declared enum constants, in declaration order; empty when type has no backing element.
     @VisibleForTesting
-    List<String> enumConstantNames(final ResolveCtx ctx, final TypeMirror type) {
-        return ctx.members(nonNull(type))
+    List<String> enumConstantNames(final ResolveCtx ctx, final TypeUse type) {
+        return ctx.members(type)
                 .filter(member -> member.getKind() == Member.Kind.ENUM_CONSTANT)
                 .map(Member::getName)
                 .collect(toUnmodifiableList());

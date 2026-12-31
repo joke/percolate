@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -26,19 +25,15 @@ public final class LateFailureFixtureStrategy implements RuleStrategy {
 
     @Override
     public Stream<Answer> rules(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
+        final var target = goal.target();
         if (ctx.isType(target, "examples.failing.Buzz")) {
             return Stream.of(Refusal.at(this::brokenReason));
         }
-        final var text = ctx.typeElementNamed("java.lang.String");
-        return text != null && ctx.isType(target, "examples.failing.Hiss")
-                ? Stream.of(Rule.of(
-                                CONVERT,
-                                "hiss",
-                                STEP,
-                                code -> CodeBlock.of("null"),
-                                Premise.from(nonNull(text.asType())))
-                        .warning(this::brokenWarning))
+        final var text = ctx.typeNamed("java.lang.String");
+        return text.isPresent() && ctx.isType(target, "examples.failing.Hiss")
+                ? Stream.of(
+                        Rule.of(CONVERT, "hiss", STEP, code -> CodeBlock.of("null"), Premise.from(text.orElseThrow()))
+                                .warning(this::brokenWarning))
                 : Stream.empty();
     }
 

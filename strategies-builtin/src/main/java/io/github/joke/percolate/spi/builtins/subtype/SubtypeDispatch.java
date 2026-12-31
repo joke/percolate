@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import lombok.Value;
@@ -29,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 import static io.github.joke.percolate.spi.Codegen.statements;
 import static io.github.joke.percolate.spi.Premise.otherwise;
 import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 import static io.github.joke.percolate.spi.builtins.Labels.ARROW;
 import static io.github.joke.percolate.spi.builtins.Labels.simple;
@@ -106,13 +104,12 @@ public final class SubtypeDispatch implements RuleStrategy {
             final List<Answer> refusals) {
         final var sourceName = branch.member(SOURCE).orElseThrow();
         final var targetName = branch.member(TARGET).orElseThrow();
-        final var subtype = ctx.typeElementNamed(sourceName);
-        final var narrowed = ctx.typeElementNamed(targetName);
-        final var problems = Stream.of(unusable(sourceName, subtype, ctx), unusable(targetName, narrowed, ctx))
+        final var from = ctx.typeNamed(sourceName);
+        final var to = ctx.typeNamed(targetName);
+        final var problems = Stream.of(
+                        unusable(sourceName, from.orElse(null), ctx), unusable(targetName, to.orElse(null), ctx))
                 .flatMap(Optional::stream)
                 .collect(toList());
-        final var from = Optional.ofNullable(subtype).map(TypeElement::asType);
-        final var to = Optional.ofNullable(narrowed).map(TypeElement::asType);
         if (problems.isEmpty()) {
             from.ifPresent(below ->
                     to.ifPresent(result -> accept(branch, below, result, source, target, ctx, problems, found)));
@@ -127,8 +124,8 @@ public final class SubtypeDispatch implements RuleStrategy {
     @VisibleForTesting
     void accept(
             final DirectiveInput branch,
-            final TypeMirror subtype,
-            final TypeMirror narrowed,
+            final TypeUse subtype,
+            final TypeUse narrowed,
             final TypeUse source,
             final TypeUse target,
             final ResolveCtx ctx,
@@ -141,8 +138,8 @@ public final class SubtypeDispatch implements RuleStrategy {
     // Why the two classes do not fit the types of the method.
     @VisibleForTesting
     List<String> wrong(
-            final TypeMirror subtype,
-            final TypeMirror narrowed,
+            final TypeUse subtype,
+            final TypeUse narrowed,
             final TypeUse source,
             final TypeUse target,
             final ResolveCtx ctx) {
@@ -160,33 +157,33 @@ public final class SubtypeDispatch implements RuleStrategy {
 
     // Why the type of this name cannot be a part of a branch.
     @VisibleForTesting
-    Optional<String> unusable(final String name, final @Nullable TypeElement element, final ResolveCtx ctx) {
-        if (element == null) {
+    Optional<String> unusable(final String name, final @Nullable TypeUse type, final ResolveCtx ctx) {
+        if (type == null) {
             return Optional.of("@MapSubtype names " + name + ", which is no class or interface");
         }
-        if (!element.getTypeParameters().isEmpty()) {
+        if (!ctx.asTypeElement(type).orElseThrow().getTypeParameters().isEmpty()) {
             return Optional.of("@MapSubtype names " + name + ", and a generic class cannot be a branch");
         }
-        return ctx.isNameable(element.asType())
+        return ctx.isNameable(type)
                 ? Optional.empty()
                 : Optional.of("@MapSubtype names " + name + ", which the generated class cannot use");
     }
 
     @VisibleForTesting
-    Optional<String> wrongSource(final TypeMirror subtype, final TypeUse source, final ResolveCtx ctx) {
+    Optional<String> wrongSource(final TypeUse subtype, final TypeUse source, final ResolveCtx ctx) {
         final var name = ctx.simpleName(subtype);
-        if (ctx.isSameType(subtype, source.getType())) {
+        if (ctx.isSameType(subtype, source)) {
             return Optional.of("@MapSubtype has the source " + name + ", which is the source itself. For each value"
                     + " without a branch, declare @Map for the return value or for the parts of the target");
         }
-        return ctx.isAssignableType(subtype, source.getType())
+        return ctx.isAssignableType(subtype, source)
                 ? Optional.empty()
                 : Optional.of("@MapSubtype has the source " + name + ", which is no subtype of " + source.text());
     }
 
     @VisibleForTesting
-    Optional<String> wrongTarget(final TypeMirror narrowed, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isAssignableType(narrowed, target.getType())
+    Optional<String> wrongTarget(final TypeUse narrowed, final TypeUse target, final ResolveCtx ctx) {
+        return ctx.isAssignableType(narrowed, target)
                 ? Optional.empty()
                 : Optional.of("@MapSubtype has the target " + ctx.simpleName(narrowed) + ", which is neither "
                         + target.text() + " nor a subtype of it");
@@ -194,8 +191,8 @@ public final class SubtypeDispatch implements RuleStrategy {
 
     // The target of the method keeps its type arguments.
     @VisibleForTesting
-    TypeUse declared(final TypeMirror narrowed, final TypeUse target, final ResolveCtx ctx) {
-        return ctx.isSameType(narrowed, target.getType()) ? target : nonNull(narrowed);
+    TypeUse declared(final TypeUse narrowed, final TypeUse target, final ResolveCtx ctx) {
+        return ctx.isSameType(narrowed, target) ? target : narrowed;
     }
 
     // Each branch goes before the first one whose source is a supertype of its own, else to the end.
@@ -224,18 +221,18 @@ public final class SubtypeDispatch implements RuleStrategy {
         final var named = new LinkedHashMap<String, TypeMirror>();
         for (final var branch : branches) {
             final var name = "branch" + (named.size() + 1);
-            named.put(name, branch.getSource());
-            premises.add(Premise.branch(name, nonNull(branch.getSource()), branch.getTarget()));
+            named.put(name, branch.getSource().getType());
+            premises.add(Premise.branch(name, branch.getSource(), branch.getTarget()));
         }
         final var sources = branches.stream().map(Declared::getSource).collect(toUnmodifiableList());
-        final var missing = missing(source.getType(), sources, ctx);
+        final var missing = missing(source, sources, ctx);
         if (!missing.isEmpty()) {
             premises.add(otherwise(target, reason(source, missing, ctx)));
         }
         final var hasOtherwise = !missing.isEmpty();
         return Rule.of(
                         BRANCH,
-                        "subtype" + ARROW + simple(target.getType()),
+                        "subtype" + ARROW + simple(target),
                         STEP,
                         statements(code -> rendering.render(code, named, hasOtherwise, ctx)),
                         premises)
@@ -243,7 +240,7 @@ public final class SubtypeDispatch implements RuleStrategy {
     }
 
     @VisibleForTesting
-    List<TypeMirror> missing(final TypeMirror type, final List<TypeMirror> sources, final ResolveCtx ctx) {
+    List<TypeUse> missing(final TypeUse type, final List<TypeUse> sources, final ResolveCtx ctx) {
         if (sources.stream().anyMatch(source -> ctx.isAssignableType(ctx.erasure(type), ctx.erasure(source)))) {
             return List.of();
         }
@@ -256,7 +253,7 @@ public final class SubtypeDispatch implements RuleStrategy {
     }
 
     @VisibleForTesting
-    boolean isAbstract(final TypeMirror type, final ResolveCtx ctx) {
+    boolean isAbstract(final TypeUse type, final ResolveCtx ctx) {
         return ctx.asTypeElement(type)
                 .filter(element ->
                         element.getKind() == INTERFACE || element.getModifiers().contains(ABSTRACT))
@@ -265,11 +262,11 @@ public final class SubtypeDispatch implements RuleStrategy {
 
     // Why the author has to declare what happens with a value without a branch.
     @VisibleForTesting
-    String reason(final TypeUse source, final List<TypeMirror> missing, final ResolveCtx ctx) {
+    String reason(final TypeUse source, final List<TypeUse> missing, final ResolveCtx ctx) {
         final var declare = "declare what happens with such a value, for example with @Map(source = \"...\", using ="
                 + " \"...\") that names a method for it";
-        final var type = ctx.simpleName(source.getType());
-        if (missing.stream().anyMatch(found -> ctx.isSameType(found, source.getType()))) {
+        final var type = ctx.simpleName(source);
+        if (missing.stream().anyMatch(found -> ctx.isSameType(found, source))) {
             return "a value of " + source.text() + " can arrive that no @MapSubtype covers: " + type
                     + " itself, or a subtype of it without a branch. Add a @MapSubtype for each subtype of a sealed"
                     + " type, or " + declare;
@@ -283,7 +280,7 @@ public final class SubtypeDispatch implements RuleStrategy {
     @Value
     static class Declared {
         DirectiveInput input;
-        TypeMirror source;
+        TypeUse source;
         TypeUse target;
     }
 }

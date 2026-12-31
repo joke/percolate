@@ -18,8 +18,7 @@ public final class KeyedFixtureAccessor implements Accessor {
     @Override
     public Stream<Read> accessors(final TypeUse parent, final String segment, final ResolveCtx ctx) {
         return Stream.of(segment)
-                .filter(name ->
-                        "x".equals(name) && ctx.qualifiedName(parent.getType()).endsWith("Keyed"))
+                .filter(name -> "x".equals(name) && ctx.qualifiedName(parent).endsWith("Keyed"))
                 .map(name -> new Read(
                         "get(x)",
                         STEP_METHOD,

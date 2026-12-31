@@ -4,11 +4,11 @@ import io.github.joke.percolate.spi.CallParameter;
 import io.github.joke.percolate.spi.CallableMethods;
 import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -29,9 +29,9 @@ final class IndexCallableMethods implements CallableMethods {
     private final Types types;
 
     @Override
-    public Stream<MethodCandidate> producing(final TypeMirror outputType) {
-        return matching(candidate ->
-                !onlyByName.test(candidate.getMethod()) && types.isAssignable(candidate.getReturnType(), outputType));
+    public Stream<MethodCandidate> producing(final TypeUse outputType) {
+        return matching(candidate -> !onlyByName.test(candidate.getMethod())
+                && types.isAssignable(candidate.getReturnType(), outputType.getType()));
     }
 
     @Override

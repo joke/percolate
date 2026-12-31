@@ -44,15 +44,11 @@ class SubtypeDispatchSpec extends Specification {
     TypeMirror dtoType = Stub()
     TypeUse pet = TypeUse.nonNull(petType)
     TypeUse dto = TypeUse.nonNull(dtoType)
+    TypeUse dogUse = TypeUse.nonNull(dogType)
+    TypeUse catUse = TypeUse.nonNull(catType)
 
     DirectiveInput branch(final String source = 'p.Dog', final String target = 'p.Dto', final String key = '@MapSubtype') {
         DirectiveInput.structured(key, [source: source, target: target], subject)
-    }
-
-    TypeElement element(final TypeMirror type) {
-        TypeElement element = Stub()
-        element.asType() >> type
-        element
     }
 
     String reasonOf(final Answer answer) {
@@ -161,7 +157,7 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'right branches give the rule, in their order'() {
         SubtypeDispatch spy = Spy()
-        def declared = new SubtypeDispatch.Declared(branch(), dogType, dto)
+        def declared = new SubtypeDispatch.Declared(branch(), dogUse, dto)
         def rule = Rule.of(Rule.Kind.CONVERT, 'r', 1, Stub(Codegen))
 
         when:
@@ -184,22 +180,20 @@ class SubtypeDispatchSpec extends Specification {
     def 'a branch with classes that do not fit is refused and not found'() {
         SubtypeDispatch spy = Spy()
         def declared = branch()
-        def dog = element(dogType)
-        def narrowed = element(dtoType)
         def refusals = []
 
         when:
         spy.check(declared, pet, dto, [] as Set, ctx, [], refusals)
 
         then:
-        1 * ctx.typeElementNamed('p.Dog') >> dog
-        1 * ctx.typeElementNamed('p.Dto') >> narrowed
-        1 * spy.unusable('p.Dog', dog, ctx) >> Optional.empty()
-        1 * spy.unusable('p.Dto', narrowed, ctx) >> Optional.empty()
-        1 * spy.accept(declared, dogType, dtoType, pet, dto, ctx, [], []) >> { callRealMethod() }
-        1 * spy.wrong(dogType, dtoType, pet, dto, ctx) >> ['unfit']
-        1 * spy.declared(dtoType, dto, ctx) >> dto
-        1 * spy.declare(['unfit'], new SubtypeDispatch.Declared(declared, dogType, dto), []) >> { callRealMethod() }
+        1 * ctx.typeNamed('p.Dog') >> Optional.of(dogUse)
+        1 * ctx.typeNamed('p.Dto') >> Optional.of(dto)
+        1 * spy.unusable('p.Dog', dogUse, ctx) >> Optional.empty()
+        1 * spy.unusable('p.Dto', dto, ctx) >> Optional.empty()
+        1 * spy.accept(declared, dogUse, dto, pet, dto, ctx, [], []) >> { callRealMethod() }
+        1 * spy.wrong(dogUse, dto, pet, dto, ctx) >> ['unfit']
+        1 * spy.declared(dto, dto, ctx) >> dto
+        1 * spy.declare(['unfit'], new SubtypeDispatch.Declared(declared, dogUse, dto), []) >> { callRealMethod() }
         1 * spy._
         0 * _
 
@@ -210,8 +204,6 @@ class SubtypeDispatchSpec extends Specification {
     def 'a branch that is right is found with its types'() {
         SubtypeDispatch spy = Spy()
         def declared = branch()
-        def dog = element(dogType)
-        def narrowed = element(dtoType)
         def found = []
         def refusals = []
 
@@ -219,19 +211,19 @@ class SubtypeDispatchSpec extends Specification {
         spy.check(declared, pet, dto, [] as Set, ctx, found, refusals)
 
         then:
-        1 * ctx.typeElementNamed('p.Dog') >> dog
-        1 * ctx.typeElementNamed('p.Dto') >> narrowed
-        1 * spy.unusable('p.Dog', dog, ctx) >> Optional.empty()
-        1 * spy.unusable('p.Dto', narrowed, ctx) >> Optional.empty()
-        1 * spy.accept(declared, dogType, dtoType, pet, dto, ctx, [], found) >> { callRealMethod() }
-        1 * spy.wrong(dogType, dtoType, pet, dto, ctx) >> []
-        1 * spy.declared(dtoType, dto, ctx) >> dto
-        1 * spy.declare([], new SubtypeDispatch.Declared(declared, dogType, dto), found) >> { callRealMethod() }
+        1 * ctx.typeNamed('p.Dog') >> Optional.of(dogUse)
+        1 * ctx.typeNamed('p.Dto') >> Optional.of(dto)
+        1 * spy.unusable('p.Dog', dogUse, ctx) >> Optional.empty()
+        1 * spy.unusable('p.Dto', dto, ctx) >> Optional.empty()
+        1 * spy.accept(declared, dogUse, dto, pet, dto, ctx, [], found) >> { callRealMethod() }
+        1 * spy.wrong(dogUse, dto, pet, dto, ctx) >> []
+        1 * spy.declared(dto, dto, ctx) >> dto
+        1 * spy.declare([], new SubtypeDispatch.Declared(declared, dogUse, dto), found) >> { callRealMethod() }
         1 * spy._
         0 * _
 
         expect:
-        found == [new SubtypeDispatch.Declared(declared, dogType, dto)]
+        found == [new SubtypeDispatch.Declared(declared, dogUse, dto)]
         refusals.empty
     }
 
@@ -243,8 +235,8 @@ class SubtypeDispatchSpec extends Specification {
         spy.check(branch(), pet, dto, ['p.Dog'] as Set, ctx, [], refusals)
 
         then:
-        1 * ctx.typeElementNamed('p.Dog') >> null
-        1 * ctx.typeElementNamed('p.Dto') >> null
+        1 * ctx.typeNamed('p.Dog') >> Optional.empty()
+        1 * ctx.typeNamed('p.Dto') >> Optional.empty()
         1 * spy.unusable('p.Dog', null, ctx) >> Optional.of('no class')
         1 * spy.unusable('p.Dto', null, ctx) >> Optional.empty()
         1 * spy._
@@ -258,17 +250,16 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'a class that exists and is unusable is not checked against the types of the method'() {
         SubtypeDispatch spy = Spy()
-        def dog = element(dogType)
         def refusals = []
 
         when:
         spy.check(branch(), pet, dto, [] as Set, ctx, [], refusals)
 
         then:
-        1 * ctx.typeElementNamed('p.Dog') >> dog
-        1 * ctx.typeElementNamed('p.Dto') >> dog
-        1 * spy.unusable('p.Dog', dog, ctx) >> Optional.of('generic')
-        1 * spy.unusable('p.Dto', dog, ctx) >> Optional.empty()
+        1 * ctx.typeNamed('p.Dog') >> Optional.of(dogUse)
+        1 * ctx.typeNamed('p.Dto') >> Optional.of(dogUse)
+        1 * spy.unusable('p.Dog', dogUse, ctx) >> Optional.of('generic')
+        1 * spy.unusable('p.Dto', dogUse, ctx) >> Optional.empty()
         1 * spy._
         0 * _
 
@@ -278,7 +269,7 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'a branch with a problem is not found'() {
         def found = []
-        def declared = new SubtypeDispatch.Declared(branch(), dogType, dto)
+        def declared = new SubtypeDispatch.Declared(branch(), dogUse, dto)
 
         when:
         dispatch.declare(['problem'], declared, found)
@@ -294,11 +285,11 @@ class SubtypeDispatchSpec extends Specification {
         SubtypeDispatch spy = Spy()
 
         when:
-        def problems = spy.wrong(dogType, dtoType, pet, dto, ctx)
+        def problems = spy.wrong(dogUse, dto, pet, dto, ctx)
 
         then:
-        1 * spy.wrongSource(dogType, pet, ctx) >> Optional.of('source')
-        1 * spy.wrongTarget(dtoType, dto, ctx) >> Optional.of('target')
+        1 * spy.wrongSource(dogUse, pet, ctx) >> Optional.of('source')
+        1 * spy.wrongTarget(dto, dto, ctx) >> Optional.of('target')
         1 * spy._
         0 * _
 
@@ -321,9 +312,10 @@ class SubtypeDispatchSpec extends Specification {
         TypeElement generic = Mock()
 
         when:
-        def problem = dispatch.unusable('p.X', generic, ctx)
+        def problem = dispatch.unusable('p.X', dogUse, ctx)
 
         then:
+        1 * ctx.asTypeElement(dogUse) >> Optional.of(generic)
         1 * generic.typeParameters >> [Stub(TypeParameterElement)]
         0 * _
 
@@ -335,12 +327,12 @@ class SubtypeDispatchSpec extends Specification {
         TypeElement plain = Mock()
 
         when:
-        def problem = dispatch.unusable('p.X', plain, ctx)
+        def problem = dispatch.unusable('p.X', dogUse, ctx)
 
         then:
+        1 * ctx.asTypeElement(dogUse) >> Optional.of(plain)
         1 * plain.typeParameters >> []
-        1 * plain.asType() >> dogType
-        1 * ctx.isNameable(dogType) >> nameable
+        1 * ctx.isNameable(dogUse) >> nameable
         0 * _
 
         expect:
@@ -354,12 +346,12 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the source of a branch is a real subtype of the source: same #same, assignable #assignable'() {
         when:
-        def problem = dispatch.wrongSource(dogType, pet, ctx)
+        def problem = dispatch.wrongSource(dogUse, pet, ctx)
 
         then:
-        1 * ctx.simpleName(dogType) >> 'Dog'
-        1 * ctx.isSameType(dogType, petType) >> same
-        asked * ctx.isAssignableType(dogType, petType) >> assignable
+        1 * ctx.simpleName(dogUse) >> 'Dog'
+        1 * ctx.isSameType(dogUse, pet) >> same
+        asked * ctx.isAssignableType(dogUse, pet) >> assignable
         0 * _
 
         expect:
@@ -376,11 +368,11 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the target of a branch is the target or a subtype of it: #assignable'() {
         when:
-        def problem = dispatch.wrongTarget(dogType, dto, ctx)
+        def problem = dispatch.wrongTarget(dogUse, dto, ctx)
 
         then:
-        1 * ctx.isAssignableType(dogType, dtoType) >> assignable
-        names * ctx.simpleName(dogType) >> 'Dog'
+        1 * ctx.isAssignableType(dogUse, dto) >> assignable
+        names * ctx.simpleName(dogUse) >> 'Dog'
         0 * _
 
         expect:
@@ -395,10 +387,10 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'a branch to the target itself keeps the use of the target: #same'() {
         when:
-        def use = dispatch.declared(dogType, dto, ctx)
+        def use = dispatch.declared(dogUse, dto, ctx)
 
         then:
-        1 * ctx.isSameType(dogType, dtoType) >> same
+        1 * ctx.isSameType(dogUse, dto) >> same
         0 * _
 
         expect:
@@ -410,8 +402,8 @@ class SubtypeDispatchSpec extends Specification {
     }
 
     def 'a subtype stands before its supertype, else the order is as declared'() {
-        def first = new SubtypeDispatch.Declared(branch(), dogType, dto)
-        def second = new SubtypeDispatch.Declared(branch(), catType, dto)
+        def first = new SubtypeDispatch.Declared(branch(), dogUse, dto)
+        def second = new SubtypeDispatch.Declared(branch(), catUse, dto)
         SubtypeDispatch spy = Spy()
 
         when:
@@ -428,14 +420,14 @@ class SubtypeDispatchSpec extends Specification {
     }
 
     def 'the position of a branch is before the first supertype of its source: #assignable'() {
-        def dog = new SubtypeDispatch.Declared(branch(), dogType, dto)
-        def cat = new SubtypeDispatch.Declared(branch(), catType, dto)
+        def dog = new SubtypeDispatch.Declared(branch(), dogUse, dto)
+        def cat = new SubtypeDispatch.Declared(branch(), catUse, dto)
 
         when:
         def position = dispatch.position(cat, [dog], ctx)
 
         then:
-        1 * ctx.isAssignableType(catType, dogType) >> assignable
+        1 * ctx.isAssignableType(catUse, dogUse) >> assignable
         0 * _
 
         expect:
@@ -449,14 +441,14 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the rule reads the source, has a premise for each branch and, for #missing.size() uncovered types, one for the other values'() {
         def declared = branch()
-        def branches = [new SubtypeDispatch.Declared(declared, dogType, dto)]
+        def branches = [new SubtypeDispatch.Declared(declared, dogUse, dto)]
         SubtypeDispatch spy = Spy()
 
         when:
         def rule = spy.rule(pet, dto, branches, ctx)
 
         then:
-        1 * spy.missing(petType, [dogType], ctx) >> missing
+        1 * spy.missing(pet, [dogUse], ctx) >> missing
         reasons * spy.reason(pet, missing, ctx) >> 'why'
         1 * spy._
         0 * _
@@ -465,7 +457,7 @@ class SubtypeDispatchSpec extends Specification {
         rule.kind == Rule.Kind.BRANCH
         rule.weight == Weights.STEP
         rule.label.startsWith('subtype')
-        rule.label.endsWith(io.github.joke.percolate.spi.builtins.Labels.simple(dtoType))
+        rule.label.endsWith(io.github.joke.percolate.spi.builtins.Labels.simple(dto))
         rule.premises*.kind == kinds
         rule.premises[0].type == pet
         rule.premises[1].type == dto
@@ -476,7 +468,7 @@ class SubtypeDispatchSpec extends Specification {
         where:
         missing       | reasons | kinds
         []            | 0       | [Premise.Kind.SOURCE, Premise.Kind.BRANCH]
-        [Mock(TypeMirror)] | 1  | [Premise.Kind.SOURCE, Premise.Kind.BRANCH, Premise.Kind.OTHERWISE]
+        [TypeUse.nonNull(Mock(TypeMirror))] | 1  | [Premise.Kind.SOURCE, Premise.Kind.BRANCH, Premise.Kind.OTHERWISE]
     }
 
     def 'the code of the rule is the rendering of the branches'() {
@@ -487,7 +479,7 @@ class SubtypeDispatchSpec extends Specification {
         def code = spy.rule(pet, dto, [], ctx).codegen.render(context)
 
         then:
-        1 * spy.missing(petType, [], ctx) >> []
+        1 * spy.missing(pet, [], ctx) >> []
         1 * spy._
         1 * context.sourceVersion() >> javax.lang.model.SourceVersion.RELEASE_11
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
@@ -500,12 +492,12 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'a type with a branch for it or for a supertype is covered'() {
         when:
-        def missing = dispatch.missing(dogType, [petType], ctx)
+        def missing = dispatch.missing(dogUse, [pet], ctx)
 
         then:
-        1 * ctx.erasure(dogType) >> dogType
-        1 * ctx.erasure(petType) >> petType
-        1 * ctx.isAssignableType(dogType, petType) >> true
+        1 * ctx.erasure(dogUse) >> dogUse
+        1 * ctx.erasure(pet) >> pet
+        1 * ctx.isAssignableType(dogUse, pet) >> true
         0 * _
 
         expect:
@@ -516,52 +508,52 @@ class SubtypeDispatchSpec extends Specification {
         SubtypeDispatch spy = Spy()
 
         when:
-        def missing = spy.missing(petType, [dogType], ctx)
+        def missing = spy.missing(pet, [dogUse], ctx)
 
         then:
-        1 * ctx.erasure(petType) >> petType
-        1 * ctx.erasure(dogType) >> dogType
-        1 * ctx.isAssignableType(petType, dogType) >> false
-        1 * ctx.permittedSubtypes(petType) >> [dogType, catType]
-        1 * spy.isAbstract(petType, ctx) >> true
-        1 * spy.missing(dogType, [dogType], ctx) >> []
-        1 * spy.missing(catType, [dogType], ctx) >> [catType]
+        1 * ctx.erasure(pet) >> pet
+        1 * ctx.erasure(dogUse) >> dogUse
+        1 * ctx.isAssignableType(pet, dogUse) >> false
+        1 * ctx.permittedSubtypes(pet) >> [dogUse, catUse]
+        1 * spy.isAbstract(pet, ctx) >> true
+        1 * spy.missing(dogUse, [dogUse], ctx) >> []
+        1 * spy.missing(catUse, [dogUse], ctx) >> [catUse]
         1 * spy._
         0 * _
 
         expect:
-        missing == [catType]
+        missing == [catUse]
     }
 
     def 'a type that is not sealed or that has objects of its own is missing: #permitted.size() subtypes'() {
         SubtypeDispatch spy = Spy()
 
         when:
-        def missing = spy.missing(petType, [], ctx)
+        def missing = spy.missing(pet, [], ctx)
 
         then:
-        1 * ctx.permittedSubtypes(petType) >> permitted
-        asked * spy.isAbstract(petType, ctx) >> false
+        1 * ctx.permittedSubtypes(pet) >> permitted
+        asked * spy.isAbstract(pet, ctx) >> false
         1 * spy._
         0 * _
 
         expect:
-        missing == [petType]
+        missing == [pet]
 
         where:
         permitted          | asked
         []                 | 0
-        [Mock(TypeMirror)] | 1
+        [TypeUse.nonNull(Mock(TypeMirror))] | 1
     }
 
     def 'an interface and an abstract class have no object of their own: #kind #modifiers'() {
         TypeElement found = Mock()
 
         when:
-        def result = dispatch.isAbstract(petType, ctx)
+        def result = dispatch.isAbstract(pet, ctx)
 
         then:
-        1 * ctx.asTypeElement(petType) >> Optional.of(found)
+        1 * ctx.asTypeElement(pet) >> Optional.of(found)
         1 * found.kind >> kind
         asked * found.modifiers >> (modifiers as Set)
         0 * _
@@ -578,11 +570,11 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the reason names the source if it can arrive itself'() {
         when:
-        def reason = dispatch.reason(pet, [petType], ctx)
+        def reason = dispatch.reason(pet, [pet], ctx)
 
         then:
-        1 * ctx.simpleName(petType) >> 'Pet'
-        1 * ctx.isSameType(petType, petType) >> true
+        1 * ctx.simpleName(pet) >> 'Pet'
+        1 * ctx.isSameType(pet, pet) >> true
         0 * _
 
         expect:
@@ -593,14 +585,14 @@ class SubtypeDispatchSpec extends Specification {
 
     def 'the reason names the missing subtypes of a sealed type'() {
         when:
-        def reason = dispatch.reason(pet, [dogType, catType], ctx)
+        def reason = dispatch.reason(pet, [dogUse, catUse], ctx)
 
         then:
-        1 * ctx.simpleName(petType) >> 'Pet'
-        1 * ctx.isSameType(dogType, petType) >> false
-        1 * ctx.isSameType(catType, petType) >> false
-        1 * ctx.simpleName(dogType) >> 'Dog'
-        1 * ctx.simpleName(catType) >> 'Cat'
+        1 * ctx.simpleName(pet) >> 'Pet'
+        1 * ctx.isSameType(dogUse, pet) >> false
+        1 * ctx.isSameType(catUse, pet) >> false
+        1 * ctx.simpleName(dogUse) >> 'Dog'
+        1 * ctx.simpleName(catUse) >> 'Cat'
         0 * _
 
         expect:
@@ -609,7 +601,7 @@ class SubtypeDispatchSpec extends Specification {
     def 'each branch has a premise with a name of its own, and the code reads the body by this name: #missing.size() missing'() {
         TypeMirror first = Mock()
         TypeMirror second = Mock()
-        def branches = [first, second].collect { new SubtypeDispatch.Declared(branch(), it, dto) }
+        def branches = [first, second].collect { new SubtypeDispatch.Declared(branch(), TypeUse.nonNull(it), dto) }
         SubtypeDispatch spy = Spy()
         CodeContext context = Mock()
         Body body = Mock()
@@ -619,7 +611,7 @@ class SubtypeDispatchSpec extends Specification {
         rule.codegen.render(context)
 
         then:
-        1 * spy.missing(petType, [first, second], ctx) >> missing
+        1 * spy.missing(pet, { it*.type == [first, second] }, ctx) >> missing
         others * spy.reason(pet, missing, ctx) >> 'why'
         1 * spy._
         1 * context.sourceVersion() >> javax.lang.model.SourceVersion.RELEASE_21
@@ -641,7 +633,7 @@ class SubtypeDispatchSpec extends Specification {
         where:
         missing            | others
         []                 | 0
-        [Mock(TypeMirror)] | 1
+        [TypeUse.nonNull(Mock(TypeMirror))] | 1
     }
 
 }

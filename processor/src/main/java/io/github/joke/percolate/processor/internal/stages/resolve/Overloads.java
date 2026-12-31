@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 
@@ -35,7 +35,10 @@ public class Overloads {
         return Stream.<Supplier<List<TypeUse>>>of(
                         () -> matching(candidates, sources, ctx::isSameType),
                         () -> matching(candidates, values, ctx::isSameType),
-                        () -> matching(candidates, values, specificity::isSubtype),
+                        () -> matching(
+                                candidates,
+                                values,
+                                (source, candidate) -> specificity.isSubtype(source.getType(), candidate.getType())),
                         () -> matching(candidates, values, ctx::isAssignableType))
                 .map(tier -> specificity.mostSpecific(tier.get(), type -> Map.of("", type.getType()), ctx))
                 .filter(found -> !found.isEmpty())
@@ -48,22 +51,19 @@ public class Overloads {
 
     @VisibleForTesting
     List<TypeUse> matching(
-            final List<TypeUse> candidates,
-            final List<TypeUse> sources,
-            final BiPredicate<TypeMirror, TypeMirror> fits) {
+            final List<TypeUse> candidates, final List<TypeUse> sources, final BiPredicate<TypeUse, TypeUse> fits) {
         return candidates.stream()
-                .filter(candidate ->
-                        sources.stream().anyMatch(source -> fits.test(source.getType(), candidate.getType())))
+                .filter(candidate -> sources.stream().anyMatch(source -> fits.test(source, candidate)))
                 .collect(toUnmodifiableList());
     }
 
     // Whether a method of the mapper or of a used type takes the source and gives the candidate. The engine alone knows
     // which parameter of a method is ambient, so each parameter counts.
     @VisibleForTesting
-    boolean converts(final TypeMirror source, final TypeMirror candidate, final ResolveCtx ctx) {
+    boolean converts(final TypeUse source, final TypeUse candidate, final ResolveCtx ctx) {
         return ctx.callableMethods()
                 .producing(candidate)
                 .anyMatch(found -> found.getMethod().getParameterTypes().stream()
-                        .anyMatch(parameter -> ctx.isAssignableType(source, parameter)));
+                        .anyMatch(parameter -> ctx.isAssignableType(source, nonNull(parameter))));
     }
 }

@@ -12,7 +12,6 @@ import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /** A rule with a body whose code is one expression: it tallies the texts of the elements of a list. */
@@ -24,8 +23,8 @@ public final class TallyFixtureStrategy implements RuleStrategy {
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
         final var source = goal.source().filter(type -> !type.getArguments().isEmpty());
-        final var text = ctx.typeElementNamed("java.lang.String");
-        if (!ctx.isType(goal.target().getType(), TALLY) || source.isEmpty() || text == null) {
+        final var text = ctx.typeNamed("java.lang.String");
+        if (!ctx.isType(goal.target(), TALLY) || source.isEmpty() || text.isEmpty()) {
             return Stream.empty();
         }
         final Codegen code = context -> CodeBlock.of(
@@ -39,6 +38,6 @@ public final class TallyFixtureStrategy implements RuleStrategy {
                 STEP,
                 code,
                 Premise.source(source.orElseThrow()),
-                each(source.orElseThrow().argument(0), nonNull(text.asType()))));
+                each(source.orElseThrow().argument(0), text.orElseThrow())));
     }
 }

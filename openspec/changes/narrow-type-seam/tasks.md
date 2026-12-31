@@ -40,9 +40,9 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 8. Subtypes, enums and method calls
 
-- [ ] 8.1 Port the packages `subtype` and `enumconversion`. Verify with their specs, and that each text of an error for `@MapSubtype` stays equal.
-- [ ] 8.2 Change `CallableMethods.producing` to `TypeUse`, and port `IndexCallableMethods`, `MethodCallBridge`, `Overloads` and `GapText`. Verify with their specs, and that a `@Nullable` method is still found for a `NON_NULL` target.
-- [ ] 8.3 Port the fixtures and the examples of the manual in the test sources that are left. Verify that `strategies-builtin` asks no question with a `TypeMirror`, in its main and its test sources.
+- [x] 8.1 Port the packages `subtype` and `enumconversion`. Verify with their specs, and that each text of an error for `@MapSubtype` stays equal.
+- [x] 8.2 Change `CallableMethods.producing` to `TypeUse`, and port `IndexCallableMethods`, `MethodCallBridge`, `Overloads` and `GapText`. Verify with their specs, and that a `@Nullable` method is still found for a `NON_NULL` target.
+- [x] 8.3 Port the fixtures and the examples of the manual in the test sources that are left. Verify that `strategies-builtin` asks no question with a `TypeMirror`, in its main and its test sources.
 
 ## 9. Reactor modules
 

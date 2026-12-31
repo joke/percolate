@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /** Rules with a defect: the code of each one asks for a premise that it does not have. */
@@ -24,13 +23,13 @@ public final class TypoFixtureStrategy implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        final var text = ctx.typeElementNamed("java.lang.String");
-        if (text == null) {
+        final var text = ctx.typeNamed("java.lang.String");
+        if (text.isEmpty()) {
             return Stream.empty();
         }
-        final var type = nonNull(text.asType());
+        final var type = text.orElseThrow();
         return DEFECTS.entrySet().stream()
-                .filter(defect -> ctx.isType(goal.target().getType(), defect.getKey()))
+                .filter(defect -> ctx.isType(goal.target(), defect.getKey()))
                 .map(defect -> Rule.of(
                         CONVERT,
                         "typo",

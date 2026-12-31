@@ -12,12 +12,14 @@ public final class CentsConversion implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
-        final var cents = ctx.typeElementNamed("m.Cents");
-        if (!ctx.isType(target, "m.Money") || cents == null) {
+        final var target = goal.target();
+        final var cents = ctx.typeNamed("m.Cents");
+        if (!ctx.isType(target, "m.Money") || cents.isEmpty()) {
             return Stream.empty();
         }
         return Stream.of(ConversionStep.from(
-                cents.asType(), "cents", code -> CodeBlock.of("new $T($L.value)", target, code.value())));
+                cents.orElseThrow(),
+                "cents",
+                code -> CodeBlock.of("new $T($L.value)", target.getType(), code.value())));
     }
 }

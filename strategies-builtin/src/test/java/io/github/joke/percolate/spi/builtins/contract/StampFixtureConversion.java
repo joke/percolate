@@ -19,11 +19,11 @@ public final class StampFixtureConversion implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        final var text = ctx.typeElementNamed("java.lang.String");
-        if (!ctx.isType(goal.target().getType(), "examples.contract.Stamp") || text == null) {
+        final var text = ctx.typeNamed("java.lang.String");
+        if (!ctx.isType(goal.target(), "examples.contract.Stamp") || text.isEmpty()) {
             return Stream.empty();
         }
-        return Stream.of(ConversionStep.from(text.asType(), "stamp", statements(this::stamping)));
+        return Stream.of(ConversionStep.from(text.orElseThrow(), "stamp", statements(this::stamping)));
     }
 
     @VisibleForTesting

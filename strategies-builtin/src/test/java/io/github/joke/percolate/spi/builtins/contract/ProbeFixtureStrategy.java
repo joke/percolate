@@ -16,7 +16,6 @@ import static io.github.joke.percolate.lib.javapoet.ClassName.bestGuess;
 import static io.github.joke.percolate.spi.Codegen.statements;
 import static io.github.joke.percolate.spi.Premise.each;
 import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -40,8 +39,8 @@ public final class ProbeFixtureStrategy implements RuleStrategy {
 
     @VisibleForTesting
     Stream<Rule> sift(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
-        final var text = ctx.typeElementNamed("java.lang.String");
-        if (text == null || !ctx.isType(goal.target().getType(), SIFTED_TYPE)) {
+        final var text = ctx.typeNamed("java.lang.String");
+        if (text.isEmpty() || !ctx.isType(goal.target(), SIFTED_TYPE)) {
             return Stream.empty();
         }
         final var code = statements(context -> CodeBlock.of(
@@ -49,29 +48,28 @@ public final class ProbeFixtureStrategy implements RuleStrategy {
                 bestGuess(SIFTED_TYPE),
                 context.value(),
                 context.body().lambda()));
-        final var element = each(source.argument(0), nonNull(text.asType()));
+        final var element = each(source.argument(0), text.orElseThrow());
         return Stream.of(Rule.of(EACH, "sift", STEP, code, Premise.source(source), element));
     }
 
     @VisibleForTesting
     Stream<Rule> probe(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
-        final var sifted = ctx.typeElementNamed(SIFTED_TYPE);
-        final var optional = ctx.typeElementNamed("java.util.Optional");
-        if (sifted == null || optional == null || !ctx.isType(goal.target().getType(), PROBE_TYPE)) {
+        final var sifted = ctx.typeNamed(SIFTED_TYPE);
+        final var content = sifted.flatMap(type -> ctx.typeNamed("java.util.Optional", type));
+        if (content.isEmpty() || !ctx.isType(goal.target(), PROBE_TYPE)) {
             return Stream.empty();
         }
-        final var content = nonNull(ctx.declaredType(optional, sifted.asType()), nonNull(sifted.asType()));
-        final var element = each(source.argument(0), content);
+        final var element = each(source.argument(0), content.orElseThrow());
         return Stream.of(Rule.of(EACH, "probe", STEP, this::apart, Premise.source(source), element));
     }
 
     @VisibleForTesting
     Stream<Rule> trial(final Goal goal, final TypeUse source, final ResolveCtx ctx) {
-        final var sifted = ctx.typeElementNamed(SIFTED_TYPE);
-        if (sifted == null || !ctx.isType(goal.target().getType(), TRIAL_TYPE)) {
+        final var sifted = ctx.typeNamed(SIFTED_TYPE);
+        if (sifted.isEmpty() || !ctx.isType(goal.target(), TRIAL_TYPE)) {
             return Stream.empty();
         }
-        final var element = each(source.argument(0), nonNull(sifted.asType()));
+        final var element = each(source.argument(0), sifted.orElseThrow());
         return Stream.of(Rule.of(EACH, "trial", STEP, this::valueFirst, Premise.source(source), element));
     }
 

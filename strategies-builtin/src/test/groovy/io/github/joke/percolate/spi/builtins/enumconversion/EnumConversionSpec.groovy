@@ -41,6 +41,7 @@ class EnumConversionSpec extends Specification {
     ResolveCtx ctx = Mock()
     EnumConversion enumConversion = new EnumConversion()
     TypeMirror targetType = Mock()
+    TypeUse target = TypeUse.nonNull(targetType)
 
     // ---- expand ---------------------------------------------------------------------------------------------
 
@@ -50,7 +51,7 @@ class EnumConversionSpec extends Specification {
                 Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(Mock(TypeMirror))), ctx))
 
         then:
-        1 * ctx.isEnum(targetType) >> false
+        1 * ctx.isEnum { it.type.is(targetType) } >> false
         0 * _
 
         expect:
@@ -62,7 +63,7 @@ class EnumConversionSpec extends Specification {
         def answers = Steps.of(enumConversion.conversions(Goals.forTarget(targetType), ctx))
 
         then:
-        1 * ctx.isEnum(targetType) >> true
+        1 * ctx.isEnum { it.type.is(targetType) } >> true
         0 * _
 
         expect:
@@ -77,8 +78,8 @@ class EnumConversionSpec extends Specification {
         def answers = Steps.of(enumConversion.conversions(goal, ctx))
 
         then:
-        1 * ctx.isEnum(targetType) >> true
-        1 * ctx.isEnum(sourceType) >> true
+        1 * ctx.isEnum { it.type.is(targetType) } >> true
+        1 * ctx.isEnum { it.type.is(sourceType) } >> true
         2 * ctx.members { it.type.is(sourceType) } >> { Stream.empty() }
         2 * ctx.members { it.type.is(targetType) } >> { Stream.empty() }
         1 * targetType.kind
@@ -106,8 +107,8 @@ class EnumConversionSpec extends Specification {
                 Goals.demanding(TypeUse.nonNull(targetType), TypeUse.nonNull(sourceType)), ctx))
 
         then:
-        1 * ctx.isEnum(targetType) >> true
-        1 * ctx.isEnum(sourceType) >> false
+        1 * ctx.isEnum { it.type.is(targetType) } >> true
+        1 * ctx.isEnum { it.type.is(sourceType) } >> false
         0 * _
 
         expect:
@@ -122,7 +123,7 @@ class EnumConversionSpec extends Specification {
         def effective = enumOverride('NEW', 'CREATED')
 
         when:
-        def rule = Steps.unwrap(enumConversion.conversion(TypeUse.nonNull(sourceType), targetType, [effective], ctx))
+        def rule = Steps.unwrap(enumConversion.conversion(TypeUse.nonNull(sourceType), target, [effective], ctx))
         def rendered = rule.codegen.render(context).toString()
 
         then:
@@ -151,11 +152,11 @@ class EnumConversionSpec extends Specification {
         EnumConversion spied = Spy()
 
         when:
-        def answers = spied.answers(source, targetType, [], ctx).toList()
+        def answers = spied.answers(source, target, [], ctx).toList()
 
         then:
-        1 * ctx.isEnum(sourceType) >> true
-        1 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> [refusal]
+        1 * ctx.isEnum { it.type.is(sourceType) } >> true
+        1 * spied.wrongOverrides(source, target, [], ctx) >> [refusal]
         1 * spied._
         0 * _
 
@@ -171,14 +172,14 @@ class EnumConversionSpec extends Specification {
         EnumConversion spied = Spy()
 
         when:
-        def refused = spied.answers(source, targetType, [], ctx).toList()
-        def converted = spied.answers(source, targetType, [], ctx).toList()
+        def refused = spied.answers(source, target, [], ctx).toList()
+        def converted = spied.answers(source, target, [], ctx).toList()
 
         then:
-        2 * ctx.isEnum(sourceType) >> true
-        2 * spied.wrongOverrides(sourceType, targetType, [], ctx) >> []
-        2 * spied.refusalOf(sourceType, ctx, targetType, []) >>> [Optional.of(refusal), Optional.empty()]
-        1 * spied.conversion(source, targetType, [], ctx) >> rule
+        2 * ctx.isEnum { it.type.is(sourceType) } >> true
+        2 * spied.wrongOverrides(source, target, [], ctx) >> []
+        2 * spied.refusalOf(source, ctx, target, []) >>> [Optional.of(refusal), Optional.empty()]
+        1 * spied.conversion(source, target, [], ctx) >> rule
         2 * spied._
         0 * _
 
@@ -189,7 +190,7 @@ class EnumConversionSpec extends Specification {
 
     def 'no override is not wrong'() {
         when:
-        def wrong = enumConversion.wrongOverrides(Mock(TypeMirror), targetType, [], ctx)
+        def wrong = enumConversion.wrongOverrides(TypeUse.nonNull(Mock(TypeMirror)), target, [], ctx)
 
         then:
         0 * _
@@ -204,8 +205,8 @@ class EnumConversionSpec extends Specification {
         when:
         def refusals = enumConversion
                 .wrongOverrides(
-                        sourceType,
-                        targetType,
+                        TypeUse.nonNull(sourceType),
+                        target,
                         [enumOverride('NEW', 'NOPE'), enumOverride('NEW', 'CREATED'), enumOverride('GONE', 'CREATED')],
                         ctx)
                 .toList()
@@ -216,8 +217,8 @@ class EnumConversionSpec extends Specification {
         then:
         1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('OPEN')].stream() }
         1 * ctx.members { it.type.is(targetType) } >> { [constant('CREATED')].stream() }
-        3 * ctx.simpleName(sourceType) >> 'Kind'
-        3 * ctx.simpleName(targetType) >> 'Status'
+        3 * ctx.simpleName { it.type.is(sourceType) } >> 'Kind'
+        3 * ctx.simpleName { it.type.is(targetType) } >> 'Status'
         0 * _
 
         expect:
@@ -248,10 +249,10 @@ class EnumConversionSpec extends Specification {
         TypeMirror sourceType = Mock()
 
         when:
-        def answers = enumConversion.answers(TypeUse.nonNull(sourceType), targetType, [], ctx)
+        def answers = enumConversion.answers(TypeUse.nonNull(sourceType), target, [], ctx)
 
         then:
-        1 * ctx.isEnum(sourceType) >> false
+        1 * ctx.isEnum { it.type.is(sourceType) } >> false
         0 * _
 
         expect:
@@ -404,7 +405,7 @@ return switch (v) {
         CodeContext context = Mock()
 
         when:
-        def rendered = enumConversion.render(context, targetType, ['NEW', 'CANCELLED'], [NEW: 'NEW'], ctx).toString()
+        def rendered = enumConversion.render(context, target, ['NEW', 'CANCELLED'], [NEW: 'NEW'], ctx).toString()
 
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.of('ARROW')
@@ -426,7 +427,7 @@ return switch (v) {
         CodeContext context = Mock()
 
         when:
-        def rendered = enumConversion.render(context, targetType, ['NEW'], [NEW: 'NEW'], ctx).toString()
+        def rendered = enumConversion.render(context, target, ['NEW'], [NEW: 'NEW'], ctx).toString()
 
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
@@ -448,7 +449,7 @@ return switch (v) {
         CodeContext context = Mock()
 
         when:
-        def rendered = enumConversion.render(context, targetType, ['NEW'], [NEW: 'NEW'], ctx).toString()
+        def rendered = enumConversion.render(context, target, ['NEW'], [NEW: 'NEW'], ctx).toString()
 
         then:
         1 * ctx.option('percolate.switch.style') >> Optional.empty()
@@ -475,14 +476,14 @@ switch (v) {
         Place place = Mock()
 
         when:
-        def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
+        def refusal = enumConversion.refusalOf(TypeUse.nonNull(sourceType), ctx, target, [])
         def text = refusal.get().reason.apply(place)
         def correction = refusal.get().correction.apply(place)
 
         then:
         1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW'), constant('CANCELLED')].stream() }
         1 * ctx.members { it.type.is(targetType) } >> { [constant('NEW')].stream() }
-        1 * ctx.simpleName(targetType) >> 'Status'
+        1 * ctx.simpleName { it.type.is(targetType) } >> 'Status'
         0 * _
 
         expect:
@@ -495,7 +496,7 @@ switch (v) {
         TypeMirror sourceType = Mock()
 
         when:
-        def refusal = enumConversion.refusalOf(sourceType, ctx, targetType, [])
+        def refusal = enumConversion.refusalOf(TypeUse.nonNull(sourceType), ctx, target, [])
 
         then:
         1 * ctx.members { it.type.is(sourceType) } >> { [constant('NEW')].stream() }
@@ -510,7 +511,7 @@ switch (v) {
 
     def 'enumConstantNames returns only the declared enum constants, in order, excluding other members'() {
         when:
-        def names = enumConversion.enumConstantNames(ctx, targetType)
+        def names = enumConversion.enumConstantNames(ctx, target)
 
         then:
         1 * ctx.members { it.type.is(targetType) } >> {
@@ -524,7 +525,7 @@ switch (v) {
 
     def 'enumConstantNames is empty for a type without a member'() {
         when:
-        def names = enumConversion.enumConstantNames(ctx, targetType)
+        def names = enumConversion.enumConstantNames(ctx, target)
 
         then:
         1 * ctx.members { it.type.is(targetType) } >> Stream.empty()

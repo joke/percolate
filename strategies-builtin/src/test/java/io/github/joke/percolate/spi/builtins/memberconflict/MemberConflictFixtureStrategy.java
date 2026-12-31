@@ -14,7 +14,6 @@ import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.MemberRequest.field;
 import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
 
 /**
@@ -34,11 +33,11 @@ public final class MemberConflictFixtureStrategy implements RuleStrategy {
 
     @Override
     public Stream<Rule> rules(final Goal goal, final ResolveCtx ctx) {
-        if (!ctx.isType(goal.target().getType(), WIDGET)) {
+        if (!ctx.isType(goal.target(), WIDGET)) {
             return Stream.empty();
         }
-        final var stringElement = ctx.typeElementNamed(STRING);
-        if (stringElement == null) {
+        final var stringElement = ctx.typeNamed(STRING);
+        if (stringElement.isEmpty()) {
             return Stream.empty();
         }
         final var formatInput = goal.option("format");
@@ -50,7 +49,7 @@ public final class MemberConflictFixtureStrategy implements RuleStrategy {
                         "widget-from-" + tag,
                         STEP,
                         code -> CodeBlock.of("new $T($L, $L)", WIDGET_TYPE, code.value(), code.member("widget-member")),
-                        Premise.from(nonNull(stringElement.asType())))
+                        Premise.from(stringElement.orElseThrow()))
                 .withConsumed(consumed)
                 .withMemberRequests(List.of(request)));
     }
