@@ -30,7 +30,7 @@ public class CheckedObjects {
 
     private final MappingSources mappings;
     private final SourcePathCheck sourcePaths;
-    private final PathMatch match;
+    private final TargetNames targets;
 
     // The facts of one path are put together. The message of an object of a mapping stands at the mapping.
     @VisibleForTesting
@@ -88,10 +88,8 @@ public class CheckedObjects {
 
     @VisibleForTesting
     Optional<Binding> member(final Binding binding, final String name) {
-        return Optional.ofNullable(binding.getMembers().get(name)).or(() -> binding.getMembers().entrySet().stream()
-                .filter(entry -> match.isSameName(entry.getKey(), name))
-                .map(Map.Entry::getValue)
-                .findFirst());
+        return targets.match(name, binding.getMembers().entrySet(), Map.Entry::getKey)
+                .map(Map.Entry::getValue);
     }
 
     // The property of the object at the over for each member of the target, with the name of that member.

@@ -22,8 +22,7 @@ class CheckedObjectsSpec extends Specification {
     MappingSources mappings = Mock()
     SourcePathCheck sourcePaths = Mock()
     ResolveCtx ctx = Mock()
-    PathMatch match = Mock()
-    CheckedObjects objects = new CheckedObjects(mappings, sourcePaths, match)
+    CheckedObjects objects = new CheckedObjects(mappings, sourcePaths, new TargetNames())
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -78,8 +77,6 @@ class CheckedObjectsSpec extends Specification {
                      objects.at(root, ['other'])]
 
         then:
-        1 * match.isSameName('address', 'Address') >> true
-        1 * match.isSameName('address', 'other') >> false
         0 * _
 
         expect:
@@ -96,21 +93,21 @@ class CheckedObjectsSpec extends Specification {
 
         then:
         1 * sourcePaths.types(['current'], scoped.inputs, ctx) >> [type('T')]
-        calls * match.isSameName('address', 'other') >> false
         0 * _
 
         expect:
         found == checked('current', declared, BELOW, replaced)
 
         where:
-        target      | calls | replaced
-        []          | 0     | [(['current', 'address']): 'address']
-        ['address'] | 0     | [(['current', 'city']): 'address.city']
-        ['other']   | 1     | [:]
+        target      | replaced
+        []          | [(['current', 'address']): 'address']
+        ['address'] | [(['current', 'city']): 'address.city']
+        ['Address'] | [(['current', 'city']): 'Address.city']
+        ['other']   | [:]
     }
 
     def 'the facts of one path are put together'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, match])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, new TargetNames()])
         def first = checked('p', declared, BELOW, [(['p', 'a']): 'a'])
         def second = checked('p', other, PLAIN, [(['p', 'b']): 'b'])
 
@@ -146,7 +143,7 @@ class CheckedObjectsSpec extends Specification {
     }
 
     def 'the objects are the parameters, then the sources, then the objects at an over, one for each path'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, match])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, new TargetNames()])
         def fill = new Fill([], ['patch'], ['current'], declared)
         def root = binding()
         def parameter = checked('current', method)

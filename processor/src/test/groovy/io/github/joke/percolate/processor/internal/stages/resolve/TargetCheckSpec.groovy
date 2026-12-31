@@ -31,7 +31,7 @@ class TargetCheckSpec extends Specification {
     ConstructorNames constructorNames = Mock()
     TargetCheck check = new TargetCheck(
             shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames,
-            new SequenceTexts())
+            new SequenceTexts(), new TargetNames())
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -201,8 +201,6 @@ class TargetCheckSpec extends Specification {
         check.match('name', properties).get().name == 'name'
         check.match('URL', [optional('uRL')]).get().name == 'uRL'
         check.match('nam', properties).empty
-        check.capitalized('') == ''
-        check.capitalized('ab') == 'Ab'
     }
 
     def 'an ignored name must be a property that can be left out and has no supply'() {
@@ -490,7 +488,7 @@ class TargetCheckSpec extends Specification {
     def 'a built target gives the checked tree'() {
         def parts = binding(members: [a: binding(bound: true)])
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts(), new TargetNames()])
         def target = scope()
 
         when:
@@ -553,7 +551,7 @@ class TargetCheckSpec extends Specification {
         def members = [:]
         def part = binding(bound: true)
         def checked = binding(path: ['done'])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts(), new TargetNames()])
         def target = scope()
 
         when:
@@ -595,7 +593,7 @@ class TargetCheckSpec extends Specification {
 
     def 'a target with a source and a mapping of equal names names the contradiction that it has: #name'() {
         Subject mapped = Mock()
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts(), new TargetNames()])
         def target = scope()
         def bound = binding(members: members, ignored: ignored, path: ['a'], bound: true).withFills([new Fill([], ['person'], [], mapped)])
 
@@ -649,7 +647,7 @@ class TargetCheckSpec extends Specification {
 
     def 'the constructor is only asked for its names if a name is no property: #ignored'() {
         def built = target([required('a')])
-        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts()])
+        TargetCheck spied = Spy(constructorArgs: [shapes, reads, suggestions, creation, propertyTypes, hidden, equalNames, supplies, constructorNames, new SequenceTexts(), new TargetNames()])
         def target = scope()
         def parts = binding(ignored: [ignored])
 
