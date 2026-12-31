@@ -13,8 +13,7 @@ import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVisitor
 
 /**
- * A javac-free {@link TypeMirror} stand-in for {@code spi} unit specs that exercise {@link
- * io.github.joke.percolate.spi.ResolveCtx}'s own default-method composition (change {@code type-query-seam}): a
+ * A javac-free {@link TypeMirror} stand-in for {@code spi} unit specs: a
  * declared type is {@code (element, args)} — {@code element} is whatever {@link TypeElement} test double the
  * fixture was built over (typically a {@code Mock(TypeElement)}), so two declared types are structurally
  * comparable without a compiler. An array wraps a {@code component}; a bare marker kind (e.g. a primitive like

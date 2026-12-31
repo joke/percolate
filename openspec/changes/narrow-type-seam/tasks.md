@@ -54,7 +54,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 11. Removal and documentation
 
-- [ ] 11.1 Remove each question with a `TypeMirror` from `ResolveCtx`, `types()`, `elements()`, `isList`, `isOptional`, `isCollection` and `ConversionStep.from(TypeMirror, ...)`. Remove them from `FakeResolveCtx`, and correct the Javadoc of `ResolveCtx`, `TypeUse` and `Member`. Verify that all modules compile, and that `ResolveCtx` declares only `callableMethods` and `option`.
+- [x] 11.1 Remove each question with a `TypeMirror` from `ResolveCtx`, `types()`, `elements()`, `isList`, `isOptional`, `isCollection` and `ConversionStep.from(TypeMirror, ...)`. Remove them from `FakeResolveCtx`, and correct the Javadoc of `ResolveCtx`, `TypeUse` and `Member`. Verify that all modules compile, and that `ResolveCtx` declares only `callableMethods` and `option`.
 - [ ] 11.2 Remove the exception for `ResolveCtx` from `TypeBoundaryRules`. Verify with `:architecture-tests:check` and `checkArchRules` of `spi`, and with a negative fixture in the package of the SPI if the rule needs one.
 - [ ] 11.3 Correct `extending.adoc`: the three ways to get a `TypeUse` get `typeNamed`, and the table of the old demand-based SPI names no removed question. Verify with the Antora build, and that no example calls `getType()` to ask a question.
 - [ ] 11.4 Add the table of design D1 to the migration page, with one example before and after for a lookup by name and one for `isAssignableType`. Correct the earlier sections that show `TextForm` with a `TypeMirror`. Verify that it names each removed question of the proposal.

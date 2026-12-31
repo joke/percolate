@@ -27,7 +27,6 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 import static javax.lang.model.element.ElementKind.CONSTRUCTOR;
@@ -209,30 +208,10 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     @Override
-    public List<TypeMirror> permittedSubtypes(final TypeMirror type) {
-        return asTypeElement(type).map(subtypes::of).orElseGet(List::of);
-    }
-
-    @Override
     public List<TypeUse> permittedSubtypes(final TypeUse type) {
         return asTypeElement(type).map(subtypes::of).orElseGet(List::of).stream()
                 .map(TypeUse::nonNull)
                 .collect(toUnmodifiableList());
-    }
-
-    @Override
-    public boolean isNameable(final TypeMirror type) {
-        return access.isNameable(type, from);
-    }
-
-    @Override
-    public Types types() {
-        return elemTypes;
-    }
-
-    @Override
-    public Elements elements() {
-        return elemElements;
     }
 
     @Override
@@ -315,18 +294,8 @@ final class CompileResolveCtx implements RevealingResolveCtx {
     }
 
     @Override
-    public Optional<TypeUse> asSuper(final TypeUse use, final TypeElement supertype) {
-        return supertypes.asSuper(use, supertype);
-    }
-
-    @Override
     public List<Container> containers() {
         return elemContainers;
-    }
-
-    @Override
-    public Optional<TextForm> textForm(final TypeMirror type) {
-        return elemTextForms.one(nonNull(type), this);
     }
 
     @Override

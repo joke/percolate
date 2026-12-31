@@ -35,9 +35,11 @@ import static javax.lang.model.type.TypeKind.WILDCARD;
  * <p>The parts are the type arguments of a declared type, the component of an array, or the bound of a wildcard. A raw
  * type, a primitive type and an unbounded wildcard have no parts.
  *
- * <p>Read a type at its declaration with {@link ResolveCtx#typeUse}. A strategy that builds a type uses
- * {@link #nonNull} or {@link #nullable}, and gives the parts that it already has: {@code nonNull(stream, element)}. Each
- * question about the type itself goes to {@link ResolveCtx}.
+ * <p>A strategy gets a type use from {@link ResolveCtx}: {@link ResolveCtx#typeUse} reads a type at its declaration,
+ * {@link ResolveCtx#typeNamed} finds a class by its name, and {@link ResolveCtx#withArguments} puts other type
+ * arguments on a class. Each question about the type goes to {@link ResolveCtx} with the type use itself, so a strategy
+ * does not need {@link #getType} for a question. {@link #nonNull} and {@link #nullable} make a type use from a type of
+ * the compiler, with the parts that the caller already has.
  *
  * <p>Each part also says if it can be changed, see {@link Modifiability}. A strategy that creates a collection reads it
  * from the use, and never from an annotation.
