@@ -56,6 +56,63 @@ class FakeResolveCtx implements ResolveCtx {
     }
 
     @Override
+    Optional<TypeUse> typeNamed(final String name, final TypeUse... arguments) {
+        Optional.ofNullable(namedElements[name]).map { element ->
+            TypeUse.nonNull(FakeType.declared(element, arguments*.type as TypeMirror[]), arguments)
+        }
+    }
+
+    @Override
+    TypeUse withArguments(final TypeUse type, final TypeUse... arguments) {
+        TypeUse.nonNull(declaredType(((FakeType) type.type).identity(), arguments*.type as TypeMirror[]), arguments)
+    }
+
+    @Override
+    boolean isSameType(final TypeUse a, final TypeUse b) {
+        isSameType(a.type, b.type)
+    }
+
+    @Override
+    boolean isAssignableType(final TypeUse a, final TypeUse b) {
+        isAssignableType(a.type, b.type)
+    }
+
+    @Override
+    Optional<TypeUse> asSuper(final TypeUse use, final String name) {
+        Optional.empty()
+    }
+
+    @Override
+    TypeUse erasure(final TypeUse type) {
+        new TypeUse(erasure(type.type), type.nullness, [])
+    }
+
+    @Override
+    TypeUse boxed(final TypeUse primitive) {
+        TypeUse.nonNull(boxed(primitive.type))
+    }
+
+    @Override
+    TypeUse unboxed(final TypeUse wrapper) {
+        TypeUse.nonNull(unboxed(wrapper.type))
+    }
+
+    @Override
+    List<TypeUse> permittedSubtypes(final TypeUse type) {
+        []
+    }
+
+    @Override
+    boolean isNameable(final TypeUse type) {
+        true
+    }
+
+    @Override
+    Optional<TextForm> textForm(final TypeUse type) {
+        Optional.empty()
+    }
+
+    @Override
     CallableMethods callableMethods() {
         new CallableMethods() {
             @Override

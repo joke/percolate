@@ -31,3 +31,4 @@ io.github.joke.percolate.docs.extending.TaggedMapping
 io.github.joke.percolate.spi.builtins.contract.VersionedFixtureContainer
 io.github.joke.percolate.spi.builtins.contract.BareFixtureContainer
 io.github.joke.percolate.spi.builtins.contract.ProbeFixtureStrategy
+io.github.joke.percolate.spi.builtins.lookup.LookupFixtureConversion

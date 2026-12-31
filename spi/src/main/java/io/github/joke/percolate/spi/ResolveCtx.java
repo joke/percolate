@@ -2,7 +2,6 @@ package io.github.joke.percolate.spi;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
@@ -26,7 +25,7 @@ import static javax.lang.model.type.TypeKind.TYPEVAR;
  * for free; {@code types()}/{@code elements()} themselves are removed once the last caller of them migrates (Phases
  * 4-5), leaving these the sole type/member surface.
  */
-public interface ResolveCtx {
+public interface ResolveCtx extends MemberQuestions, ExtensionQuestions {
     Types types();
 
     Elements elements();
@@ -43,62 +42,16 @@ public interface ResolveCtx {
     Optional<String> option(String key);
 
     /**
-     * The use of {@code type} with the nullness of each of its parts, read at {@code declaration}: the method whose
-     * result it is, the parameter or field that has it, or the class that contains it. This is the only place where a
-     * strategy gets a nullness that it does not declare itself.
-     */
-    TypeUse typeUse(TypeMirror type, Element declaration);
-
-    /**
-     * Whether {@code value} can be used where {@code demanded} is needed. Both the type and the nullness must fit. A
-     * subtype fits its supertype, and a primitive type fits only itself. The nullness of each type argument and of the
-     * component of an array must be equal, because the receiver can also add an element.
-     */
-    boolean fits(TypeUse value, TypeUse demanded);
-
-    /**
-     * Like {@link #fits}, but for the result or the argument of a call: it also accepts what Java converts there, such
-     * as an {@code int} for an {@code Integer}.
-     */
-    boolean isAssignable(TypeUse value, TypeUse demanded);
-
-    /**
      * {@code use} as the use of its supertype {@code supertype}, with the nullness of each type argument:
      * {@code ArrayList<@Nullable A>} is a {@code List<@Nullable A>}. Empty if it is no subtype.
      */
     Optional<TypeUse> asSuper(TypeUse use, TypeElement supertype);
-
-    /** Each {@link Sequence} and {@link Presence} on the processor path. */
-    List<Container> containers();
 
     /**
      * The form that describes the text of {@code type}, or empty. If more than one form is for the type, percolate
      * refuses the mapping itself and names them, and this method does not return.
      */
     Optional<TextForm> textForm(TypeMirror type);
-
-    /** {@code use} as the container that it is itself, or empty. */
-    default Optional<ContainerView> containerOf(final TypeUse use) {
-        if (use.getArguments().isEmpty()) {
-            return Optional.empty();
-        }
-        return containers().stream()
-                .filter(container -> isContainer(use.getType(), container))
-                .findFirst()
-                .map(container -> new ContainerView(container, use));
-    }
-
-    /** {@code use} as the container that it is or extends: a class that implements {@code List<A>} is one. */
-    default Optional<ContainerView> viewOf(final TypeUse use) {
-        return containerOf(use).or(() -> containers().stream()
-                // No declaration has the type name of arrays, so an array container gives no supertype.
-                .flatMap(container -> Optional.ofNullable(typeElementNamed(container.typeName()))
-                        .flatMap(erasure -> asSuper(use, erasure))
-                        .filter(supertype -> !supertype.getArguments().isEmpty())
-                        .map(supertype -> new ContainerView(container, supertype))
-                        .stream())
-                .findFirst());
-    }
 
     /** Whether {@code type} is {@code container} itself. */
     default boolean isContainer(final TypeMirror type, final Container container) {
@@ -250,20 +203,4 @@ public interface ResolveCtx {
     default boolean isNameable(final TypeMirror type) {
         return true;
     }
-
-    // ---- members ---------------------------------------------------------------------------------------------
-
-    /**
-     * The members of {@code type} that the generated code can use, with the types of this use: its own and the
-     * inherited ones, without those of {@code java.lang.Object}. A member is left out if the generated class cannot
-     * access it or its class, or if it declares a checked exception. The constructors of a class that cannot be created
-     * are left out, too. A type that is no class or interface has no members.
-     */
-    Stream<Member> members(TypeUse type);
-
-    /**
-     * Each member of {@code type}, also the ones that the generated code cannot use and the fields of its
-     * superclasses that it does not inherit. It answers questions about the data that a class holds. Never write code that uses such a member.
-     */
-    Stream<Member> everyMember(TypeUse type);
 }

@@ -144,6 +144,15 @@ classDiagram
 
 Only a `ResolveCtx` that is made before `DiscoverCallableMethodsStage` could give `null`. `ResolveNamesStage` makes it, and it runs later. `ResolveCtxFactory` requires the value, and the checks in `MethodCallBridge`, `Overloads`, `SourceCheck` and `PropertyTypes` are removed.
 
+### Decisions of the implementation
+
+- The new questions are abstract from the start, except those that other questions answer. So tasks 2.1 and 2.2 are one step, and `FakeResolveCtx` and the other test implementation of `ResolveCtx` implement them in that step.
+- The answers about types are in `CompilerTypes` in the expansion package, because `CompileResolveCtx` became a God class for PMD.
+- `ResolveCtx` names only `MemberQuestions` and `ExtensionQuestions` in its `extends` clause, because PMD refuses `TypeQuestions`, which `ExtensionQuestions` extends already.
+- `CompileResolveCtx.typeNamed` and `withArguments` wrap the exception of the compiler, because its text names neither the type nor the arguments.
+- `withArguments` gives the compiler the enclosing type if that one has type arguments, so it also works for a class inside of a generic class.
+- `TypeUse.text()` names a class inside of a generic class as `Outer<A>.package.Outer.Inner<B>`. It did so before this change, and the change does not correct it.
+
 ## Risks / Trade-offs
 
 - [A call silently selects the comparison with nullness] → The rename in the first step (D2). The specs state which question is asked, and the compile tests with `@Nullable` elements stay as they are.

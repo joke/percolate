@@ -31,6 +31,17 @@ class ConversionStepSpec extends Specification {
         made == Rule.of(Rule.Kind.CONVERT, 'convert', Weights.STEP, code, Premise.from(TypeUse.nonNull(type)))
     }
 
+    def 'a step from a nullable type use needs a non-null value of it'() {
+        when:
+        def made = rule(ConversionStep.from(TypeUse.nullable(type), 'convert', code))
+
+        then:
+        0 * _
+
+        expect:
+        made == Rule.of(Rule.Kind.CONVERT, 'convert', Weights.STEP, code, Premise.from(TypeUse.nonNull(type)))
+    }
+
     def 'a step of the source takes it as it is, as a present value'() {
         def source = TypeUse.nullable(type)
 
