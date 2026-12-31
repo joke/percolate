@@ -105,6 +105,14 @@ The list has these users, so the effects are:
 
 The test is in `segment`, not in `PropertyNames`: it is about the method, not about its name.
 
+### Choices made during the implementation
+
+- `GetterPathResolver.getterSegment` is removed. It only called `getterProperty`, so `segment` calls it. The rows of its spec are now rows of `segment`.
+- `ExtraMethods.propertyOf(Member)` stays, because it still has content: a method that is no getter keeps its name. It now gets the `ResolveCtx`.
+- The helpers of `PropertyNames` are `isPrefixed` (before: `hasPrefix` and `isAccessorName`) and `decapitalize`, both package-private.
+- The compile tests are in `matrix/GetterNameSpec`.
+- "Which names are properties" in `unmapped-properties.adoc` needs no change: it already says that a name must be readable by a path.
+
 ## Risks / Trade-offs
 
 - [A public class in the built-ins looks like a part of the SPI] → It is in `strategies-builtin`, not in `spi`. `organize-spi-packages` moves the package of the built-ins out of `spi`.
