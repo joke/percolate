@@ -21,7 +21,6 @@ import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static java.lang.Character.toUpperCase;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -44,6 +43,7 @@ public class TargetCheck {
     private final SupplyCheck supplies;
     private final ConstructorNames constructorNames;
     private final SequenceTexts sequences;
+    private final TargetNames names;
 
     // The tree of binding for a target of the type. Each violation is added to the errors of the scope.
     @VisibleForTesting
@@ -228,20 +228,9 @@ public class TargetCheck {
         }
     }
 
-    // The property with the name, or else the one whose name differs only in the case of the first letter.
     @VisibleForTesting
     Optional<Property> match(final String name, final List<Property> properties) {
-        return properties.stream()
-                .filter(property -> property.getName().equals(name))
-                .findFirst()
-                .or(() -> properties.stream()
-                        .filter(property -> capitalized(property.getName()).equals(capitalized(name)))
-                        .findFirst());
-    }
-
-    @VisibleForTesting
-    String capitalized(final String name) {
-        return name.isEmpty() ? name : toUpperCase(name.charAt(0)) + name.substring(1);
+        return names.match(name, properties, Property::getName);
     }
 
     // A name that only an unusable member answers to says so.

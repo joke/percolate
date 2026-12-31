@@ -11,7 +11,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. The names of a target
 
-- [ ] 2.1 Move the rule of `TargetCheck.match` to `TargetNames`, and use it in `CheckedObjects.member` (design D5). Verify with unit specs for an equal name, a different first letter, a different later letter, and two names that differ only in the first letter. Verify that `UnmappedPatchSpec` passes without a change.
+- [x] 2.1 Move the rule of `TargetCheck.match` to `TargetNames`, and use it in `CheckedObjects.member` (design D5). Verify with unit specs for an equal name, a different first letter, a different later letter, and two names that differ only in the first letter. Verify that `UnmappedPatchSpec` passes without a change.
 
 ## 3. The resolved path
 
