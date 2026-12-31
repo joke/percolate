@@ -196,7 +196,7 @@ Each `Read` of `GetterPathResolver`, `MethodPathResolver` and `FieldPathResolver
 
 ### Requirement: A getter is named by its prefix and its result
 
-In each built-in strategy, a method without parameters SHALL be a getter only if its name is `get<X>`, or `is<X>` with a `boolean` or `Boolean` result. `GetterPathResolver` SHALL list a getter under the name of its property. `MethodPathResolver` SHALL list each other method that it can read and that gives a value under the name of the method. Neither SHALL list a static method.
+In each built-in strategy, a method without parameters SHALL be a getter only if its name is `get<X>`, or `is<X>` with a `boolean` or `Boolean` result. `GetterPathResolver` SHALL list a getter under the name of its property. `MethodPathResolver` SHALL list each other method that it can read and that gives a value under the name of the method, but not `clone`, `hashCode` or `toString`. Neither SHALL list a static method.
 
 #### Scenario: A getter with is
 - **WHEN** a class has `boolean isActive()`
