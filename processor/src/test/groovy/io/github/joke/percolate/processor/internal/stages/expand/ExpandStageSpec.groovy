@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.internal.stages.resolve.SourceReads
 import io.github.joke.percolate.processor.model.MethodTree
@@ -38,7 +38,7 @@ class ExpandStageSpec extends Specification {
     GoalFactory goals = Mock()
     MapperContext context = Mock()
     @Subject
-    ExpandStage stage = Spy(constructorArgs: [new Answers([], []), shapes, sourceReads, new TypeDepth(types), new ExtensionGuard([]), Mock(SourcePathCheck), Mock(ParameterNames), new Suggestions(), Mock(TextForms), new Specificity(types)])
+    ExpandStage stage = Spy(constructorArgs: [new Answers([], []), shapes, sourceReads, new TypeDepth(types), new ExtensionGuard([]), Mock(SourcePaths), Mock(ParameterNames), new Suggestions(), Mock(TextForms), new Specificity(types)])
 
     def parameterType = FakeType.declared('Person')
     def parameter = FakeElements.param('person', parameterType)

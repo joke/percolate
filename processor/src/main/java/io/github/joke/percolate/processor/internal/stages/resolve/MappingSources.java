@@ -24,6 +24,7 @@ public class MappingSources {
 
     private final SourceReads reads;
     private final SourcePathCheck sourcePaths;
+    private final SourcePaths paths;
     private final CreationCheck creation;
 
     // The mapping with its objects, or empty if one of them is wrong. Each wrong one is reported.
@@ -81,7 +82,7 @@ public class MappingSources {
             scope.getErrors().add(new NameError(subject, wrong.orElseThrow()));
             return Optional.empty();
         }
-        final var types = sourcePaths.types(path, scope.getInputs(), ctx);
+        final var types = paths.resolve(path, scope.getInputs(), ctx).getTypes();
         final var sequence = types.stream()
                 .filter(type -> reads.isSequence(creation.peeled(type, ctx), ctx))
                 .findFirst();

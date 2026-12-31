@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths;
 import io.github.joke.percolate.processor.model.Origin;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.ContainerView;
@@ -42,7 +42,7 @@ class NamedCase {
     private final CallRules callRules;
     private final Offers offers;
     private final TypeShapes shapes;
-    private final SourcePathCheck sourcePaths;
+    private final SourcePaths sourcePaths;
     private final Specificity specificity;
     private final Arguments arguments;
 
@@ -116,8 +116,8 @@ class NamedCase {
         return goal.source().or(() -> goal.getBinding()
                 .member(ARGUMENT)
                 .map(Binding::getSourcePath)
-                .flatMap(path ->
-                        sourcePaths.types(path, goal.getInputs(), ctx).stream().findFirst()));
+                .flatMap(path -> sourcePaths.resolve(path, goal.getInputs(), ctx).getTypes().stream()
+                        .findFirst()));
     }
 
     // The most specific methods that take the source without a conversion, or else its present value; none if no method

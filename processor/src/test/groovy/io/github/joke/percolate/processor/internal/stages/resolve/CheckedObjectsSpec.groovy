@@ -20,9 +20,9 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 class CheckedObjectsSpec extends Specification {
 
     MappingSources mappings = Mock()
-    SourcePathCheck sourcePaths = Mock()
+    SourcePaths paths = Mock()
     ResolveCtx ctx = Mock()
-    CheckedObjects objects = new CheckedObjects(mappings, sourcePaths, new TargetNames())
+    CheckedObjects objects = new CheckedObjects(mappings, paths, new TargetNames())
 
     Subject method = Stub()
     Subject declared = Stub()
@@ -55,7 +55,7 @@ class CheckedObjectsSpec extends Specification {
 
         then:
         1 * mappings.pathOf(target, fill) >> ['patch']
-        1 * sourcePaths.types(['patch'], target.inputs, ctx) >> [type('T')]
+        1 * paths.resolve(['patch'], target.inputs, ctx) >> new SourcePath([], [type('T')])
         0 * _
 
         expect:
@@ -92,7 +92,7 @@ class CheckedObjectsSpec extends Specification {
         def found = objects.over(scoped, fill, root)
 
         then:
-        1 * sourcePaths.types(['current'], scoped.inputs, ctx) >> [type('T')]
+        1 * paths.resolve(['current'], scoped.inputs, ctx) >> new SourcePath([], [type('T')])
         0 * _
 
         expect:
@@ -107,7 +107,7 @@ class CheckedObjectsSpec extends Specification {
     }
 
     def 'the facts of one path are put together'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, new TargetNames()])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames()])
         def first = checked('p', declared, BELOW, [(['p', 'a']): 'a'])
         def second = checked('p', other, PLAIN, [(['p', 'b']): 'b'])
 
@@ -143,7 +143,7 @@ class CheckedObjectsSpec extends Specification {
     }
 
     def 'the objects are the parameters, then the sources, then the objects at an over, one for each path'() {
-        CheckedObjects spied = Spy(constructorArgs: [mappings, sourcePaths, new TargetNames()])
+        CheckedObjects spied = Spy(constructorArgs: [mappings, paths, new TargetNames()])
         def fill = new Fill([], ['patch'], ['current'], declared)
         def root = binding()
         def parameter = checked('current', method)

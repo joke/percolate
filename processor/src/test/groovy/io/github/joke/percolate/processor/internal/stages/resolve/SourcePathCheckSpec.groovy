@@ -198,24 +198,6 @@ class SourcePathCheckSpec extends Specification {
         !answer
     }
 
-    def 'the types at the end of a path are those of each read on the way'() {
-        when:
-        def types = check.types(['person', 'name'], people, ctx)
-
-        then:
-        1 * reads.reads(type('Person'), 'name', ctx) >> Stream.of(found('String'), found('String'), found('Text'))
-        0 * _
-
-        expect:
-        types == [type('String'), type('Text')]
-    }
-
-    def 'a path without a parameter has no type'() {
-        expect:
-        check.types(['nobody'], people, ctx) == []
-        check.types([], people, ctx) == []
-    }
-
     def 'an unknown first segment of a method without names says so'() {
         def unnamed = new MethodInputs([input('arg0', type('Person')).withUnnamed(Optional.of('no names'))])
 

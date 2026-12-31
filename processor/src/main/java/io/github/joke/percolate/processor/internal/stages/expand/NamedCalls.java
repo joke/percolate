@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck;
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.ResolvedMethod;
@@ -31,7 +31,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 public class NamedCalls {
 
     private final Answers answers;
-    private final SourcePathCheck sourcePaths;
+    private final SourcePaths sourcePaths;
     private final ParameterNames parameterNames;
     private final Specificity specificity;
     private final Suggestions suggestions;

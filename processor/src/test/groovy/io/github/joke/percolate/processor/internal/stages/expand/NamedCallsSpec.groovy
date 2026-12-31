@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.processor.internal.graph.GoalKey
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths
 import io.github.joke.percolate.spi.Answer
 import io.github.joke.percolate.spi.Decline
 import io.github.joke.percolate.spi.RuleStrategy
@@ -35,7 +35,7 @@ class NamedCallsSpec extends Specification {
 
     RuleStrategy strategy = Mock()
     ResolveCtx ctx = Mock()
-    SourcePathCheck sourcePaths = Mock()
+    SourcePaths sourcePaths = Mock()
     ParameterNames names = Mock()
     Specificity specificity = Mock()
     Suggestions suggestions = Mock()

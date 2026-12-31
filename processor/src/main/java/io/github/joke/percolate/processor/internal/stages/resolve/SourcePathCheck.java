@@ -72,25 +72,6 @@ public class SourcePathCheck {
                 + "', and add a method that converts one element";
     }
 
-    // Each type that the value at the end of the path can have, or none if the path does not exist.
-    public List<TypeUse> types(final List<String> path, final MethodInputs inputs, final ResolveCtx ctx) {
-        return path.stream()
-                .limit(1)
-                .flatMap(root -> inputs.published(root).stream())
-                .map(Input::getType)
-                .flatMap(type -> below(type, path, 1, ctx))
-                .distinct()
-                .collect(toUnmodifiableList());
-    }
-
-    @VisibleForTesting
-    Stream<TypeUse> below(final TypeUse type, final List<String> path, final int index, final ResolveCtx ctx) {
-        return index == path.size()
-                ? Stream.of(type)
-                : reads.reads(type, path.get(index), ctx)
-                        .flatMap(found -> below(found.getRead().getResult(), path, index + 1, ctx));
-    }
-
     // A segment that only an unusable member answers to says so.
     @VisibleForTesting
     String unknown(final List<String> path, final TypeUse parent, final int index, final ResolveCtx ctx) {

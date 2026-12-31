@@ -21,8 +21,9 @@ class MappingSourcesSpec extends Specification {
     ResolveCtx ctx = Mock()
     SourceReads reads = Mock()
     SourcePathCheck sourcePaths = Mock()
+    SourcePaths paths = Mock()
     CreationCheck creation = Mock()
-    MappingSources sources = new MappingSources(reads, sourcePaths, creation)
+    MappingSources sources = new MappingSources(reads, sourcePaths, paths, creation)
 
     Subject method = Mock()
     Subject declared = Mock()
@@ -98,7 +99,7 @@ class MappingSourcesSpec extends Specification {
 
         then:
         1 * sourcePaths.text(['person', 'pets'], target.inputs, ctx) >> Optional.empty()
-        1 * sourcePaths.types(['person', 'pets'], target.inputs, ctx) >> [type('Optional')]
+        1 * paths.resolve(['person', 'pets'], target.inputs, ctx) >> new SourcePath([], [type('Optional')])
         1 * creation.peeled(type('Optional'), ctx) >> type('List')
         1 * reads.isSequence(type('List'), ctx) >> true
         0 * _
@@ -117,7 +118,7 @@ class MappingSourcesSpec extends Specification {
 
         then:
         1 * sourcePaths.text(['person'], target.inputs, ctx) >> Optional.empty()
-        1 * sourcePaths.types(['person'], target.inputs, ctx) >> [type('Person')]
+        1 * paths.resolve(['person'], target.inputs, ctx) >> new SourcePath([], [type('Person')])
         1 * creation.peeled(type('Person'), ctx) >> type('Person')
         1 * reads.isSequence(type('Person'), ctx) >> false
         0 * _
@@ -128,7 +129,7 @@ class MappingSourcesSpec extends Specification {
     }
 
     def 'a mapping without an over has its source only'() {
-        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, paths, creation])
         def target = scope()
         def declaration = fill(['person'])
 
@@ -145,7 +146,7 @@ class MappingSourcesSpec extends Specification {
     }
 
     def 'a mapping with an over has two objects, and needs both: #source, #over'() {
-        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, paths, creation])
         def target = scope()
         def declaration = fill(['patch'], ['current'])
 
@@ -171,7 +172,7 @@ class MappingSourcesSpec extends Specification {
     }
 
     def 'a derived mapping keeps its mark and its excluded names'() {
-        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, creation])
+        MappingSources spied = Spy(constructorArgs: [reads, sourcePaths, paths, creation])
         def target = scope()
         def declaration = new Fill([], ['person'], [], declared, true, ['name'] as Set)
 

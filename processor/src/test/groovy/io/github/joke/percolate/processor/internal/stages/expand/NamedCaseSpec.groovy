@@ -1,7 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey
-import io.github.joke.percolate.processor.internal.stages.resolve.SourcePathCheck
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePath
+import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.ContainerView
 import io.github.joke.percolate.spi.Goal
@@ -36,7 +37,7 @@ class NamedCaseSpec extends Specification {
     CallRules callRules = Mock()
     Offers picker = Mock()
     TypeShapes shapes = Mock()
-    SourcePathCheck sourcePaths = Mock()
+    SourcePaths sourcePaths = Mock()
     Consumer<Refusal> refusals = Mock()
     Specificity specificity = Mock()
     Arguments arguments = Mock()
@@ -142,7 +143,7 @@ class NamedCaseSpec extends Specification {
         def found = named.sourceOf(defaulted)
 
         then:
-        1 * sourcePaths.types(['s', 'x'], arguments, ctx) >> [type('X'), type('Y')]
+        1 * sourcePaths.resolve(['s', 'x'], arguments, ctx) >> new SourcePath([], [type('X'), type('Y')])
         1 * named._
         0 * _
 

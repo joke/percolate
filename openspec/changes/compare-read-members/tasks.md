@@ -15,7 +15,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 3. The resolved path
 
-- [ ] 3.1 Add `SourcePath` and `SourcePaths` with `resolve` and `below` (design D2), and replace `SourcePathCheck.types` in `CheckedObjects`, `MappingSources` and `PropertyTypes`. Verify with unit specs for a parameter, a segment with two reads, a read without a member, and a path that does not exist, and that all compile tests of `strategies-builtin` pass without a change.
+- [x] 3.1 Add `SourcePath` and `SourcePaths` with `resolve` and `below` (design D2), and replace `SourcePathCheck.types` in `CheckedObjects`, `MappingSources` and `PropertyTypes`. Verify with unit specs for a parameter, a segment with two reads, a read without a member, and a path that does not exist, and that all compile tests of `strategies-builtin` pass without a change.
 
 ## 4. The comparison and the data
 
