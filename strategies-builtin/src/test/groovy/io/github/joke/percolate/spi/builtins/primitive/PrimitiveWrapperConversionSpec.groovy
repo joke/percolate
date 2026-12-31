@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi.builtins.primitive
 
+import io.github.joke.percolate.spi.TypeUse
 import io.github.joke.percolate.spi.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -40,10 +41,10 @@ class PrimitiveWrapperConversionSpec extends Specification {
         def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(integerType), ctx))
 
         then:
-        1 * ctx.isPrimitive(integerType) >> false
-        1 * ctx.asTypeElement(integerType) >> Optional.of(integerElement)
+        1 * ctx.isPrimitive { it.type.is(integerType) } >> false
+        1 * ctx.asTypeElement { it.type.is(integerType) } >> Optional.of(integerElement)
         1 * integerElement.qualifiedName >> nameOf('java.lang.Integer')
-        1 * ctx.unboxed(integerType) >> intType
+        1 * ctx.unboxed { it.type.is(integerType) } >> TypeUse.nonNull(intType)
         1 * intType.kind >> TypeKind.INT
         1 * intType.toString() >> 'int'
         1 * integerType.kind
@@ -69,9 +70,9 @@ class PrimitiveWrapperConversionSpec extends Specification {
         def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(intType), ctx))
 
         then:
-        1 * ctx.isPrimitive(intType) >> true
-        1 * ctx.boxed(intType) >> integerType
-        1 * ctx.kind(intType) >> TypeKind.INT
+        1 * ctx.isPrimitive { it.type.is(intType) } >> true
+        1 * ctx.boxed { it.type.is(intType) } >> TypeUse.nonNull(integerType)
+        1 * ctx.kind { it.type.is(intType) } >> TypeKind.INT
         1 * integerType.kind
         1 * integerType.toString() >> 'java.lang.Integer'
         1 * intType.kind >> TypeKind.INT
@@ -94,8 +95,8 @@ class PrimitiveWrapperConversionSpec extends Specification {
         def specs = Steps.of(primitiveWrapperConversion.conversions(Goals.forTarget(stringType), ctx))
 
         then:
-        1 * ctx.isPrimitive(stringType) >> false
-        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * ctx.isPrimitive { it.type.is(stringType) } >> false
+        1 * ctx.asTypeElement { it.type.is(stringType) } >> Optional.of(stringElement)
         1 * stringElement.qualifiedName >> nameOf('java.lang.String')
         0 * _
 
@@ -108,7 +109,7 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror primitive = Mock()
 
         when:
-        def step = Steps.unwrap(primitiveWrapperConversion.box(wrapperTarget, primitive))
+        def step = Steps.unwrap(primitiveWrapperConversion.box(TypeUse.nonNull(wrapperTarget), TypeUse.nonNull(primitive)))
         def rendered = step.codegen.render(singleInput(CodeBlock.of('$N', 'i'))).toString()
 
         then:
@@ -132,12 +133,12 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror wrapper = Mock()
 
         when:
-        def step = Steps.unwrap(primitiveWrapperConversion.unbox(primitiveTarget, ctx))
+        def step = Steps.unwrap(primitiveWrapperConversion.unbox(TypeUse.nonNull(primitiveTarget), ctx))
         def rendered = CodeBlock.of('$L\n', step.codegen.render(singleInput(CodeBlock.of('$N', 'w')))).toString()
 
         then:
-        1 * ctx.boxed(primitiveTarget) >> wrapper
-        1 * ctx.kind(primitiveTarget) >> TypeKind.LONG
+        1 * ctx.boxed { it.type.is(primitiveTarget) } >> TypeUse.nonNull(wrapper)
+        1 * ctx.kind { it.type.is(primitiveTarget) } >> TypeKind.LONG
         1 * wrapper.kind
         1 * wrapper.toString() >> 'Long'
         1 * primitiveTarget.kind >> TypeKind.LONG
@@ -157,11 +158,11 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror wrapper = Mock()
 
         when:
-        primitiveWrapperConversion.unbox(primitiveTarget, ctx)
+        primitiveWrapperConversion.unbox(TypeUse.nonNull(primitiveTarget), ctx)
 
         then:
-        1 * ctx.boxed(primitiveTarget) >> wrapper
-        1 * ctx.kind(primitiveTarget) >> TypeKind.DECLARED
+        1 * ctx.boxed { it.type.is(primitiveTarget) } >> TypeUse.nonNull(wrapper)
+        1 * ctx.kind { it.type.is(primitiveTarget) } >> TypeKind.DECLARED
         thrown(NullPointerException)
         0 * _
     }
@@ -172,10 +173,10 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeElement stringElement = Mock()
 
         when:
-        def unboxed = primitiveWrapperConversion.unboxedOrNull(stringType, ctx)
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(TypeUse.nonNull(stringType), ctx)
 
         then:
-        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * ctx.asTypeElement { it.type.is(stringType) } >> Optional.of(stringElement)
         1 * stringElement.qualifiedName >> nameOf('java.lang.String')
         0 * _
 
@@ -187,10 +188,10 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror target = Mock()
 
         when:
-        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(TypeUse.nonNull(target), ctx)
 
         then:
-        1 * ctx.asTypeElement(target) >> Optional.empty()
+        1 * ctx.asTypeElement { it.type.is(target) } >> Optional.empty()
         0 * _
 
         expect:
@@ -202,10 +203,10 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeElement element = Mock()
 
         when:
-        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(TypeUse.nonNull(target), ctx)
 
         then:
-        1 * ctx.asTypeElement(target) >> Optional.of(element)
+        1 * ctx.asTypeElement { it.type.is(target) } >> Optional.of(element)
         1 * element.qualifiedName >> nameOf('java.lang.String')
         0 * _
 
@@ -219,16 +220,16 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror primitive = Mock()
 
         when:
-        def unboxed = primitiveWrapperConversion.unboxedOrNull(target, ctx)
+        def unboxed = primitiveWrapperConversion.unboxedOrNull(TypeUse.nonNull(target), ctx)
 
         then:
-        1 * ctx.asTypeElement(target) >> Optional.of(element)
+        1 * ctx.asTypeElement { it.type.is(target) } >> Optional.of(element)
         1 * element.qualifiedName >> nameOf('java.lang.Integer')
-        1 * ctx.unboxed(target) >> primitive
+        1 * ctx.unboxed { it.type.is(target) } >> TypeUse.nonNull(primitive)
         0 * _
 
         expect:
-        unboxed.is(primitive)
+        unboxed.type.is(primitive)
     }
 
     def 'conversions dispatches a primitive target to a single unbox step'() {
@@ -236,12 +237,12 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeMirror integerType = Mock()
 
         when:
-        def steps = Steps.of(primitiveWrapperConversion.steps(intType, ctx))
+        def steps = Steps.of(primitiveWrapperConversion.steps(TypeUse.nonNull(intType), ctx))
 
         then:
-        1 * ctx.isPrimitive(intType) >> true
-        1 * ctx.boxed(intType) >> integerType
-        1 * ctx.kind(intType) >> TypeKind.INT
+        1 * ctx.isPrimitive { it.type.is(intType) } >> true
+        1 * ctx.boxed { it.type.is(intType) } >> TypeUse.nonNull(integerType)
+        1 * ctx.kind { it.type.is(intType) } >> TypeKind.INT
         1 * integerType.kind
         1 * integerType.toString() >> 'java.lang.Integer'
         1 * intType.kind >> TypeKind.INT
@@ -258,11 +259,11 @@ class PrimitiveWrapperConversionSpec extends Specification {
         TypeElement stringElement = Mock()
 
         when:
-        def steps = Steps.of(primitiveWrapperConversion.steps(stringType, ctx))
+        def steps = Steps.of(primitiveWrapperConversion.steps(TypeUse.nonNull(stringType), ctx))
 
         then:
-        1 * ctx.isPrimitive(stringType) >> false
-        1 * ctx.asTypeElement(stringType) >> Optional.of(stringElement)
+        1 * ctx.isPrimitive { it.type.is(stringType) } >> false
+        1 * ctx.asTypeElement { it.type.is(stringType) } >> Optional.of(stringElement)
         1 * stringElement.qualifiedName >> nameOf('java.lang.String')
         0 * _
 

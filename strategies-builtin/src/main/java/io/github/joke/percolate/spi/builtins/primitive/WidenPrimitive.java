@@ -8,11 +8,11 @@ import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -48,7 +48,7 @@ public final class WidenPrimitive implements Conversion {
 
     @Override
     public Stream<ConversionStep> conversions(final Goal goal, final ResolveCtx ctx) {
-        final var target = goal.target().getType();
+        final var target = goal.target();
         final var narrower = WIDENS_FROM.get(ctx.kind(target));
         if (narrower == null) {
             return Stream.empty();
@@ -57,8 +57,8 @@ public final class WidenPrimitive implements Conversion {
     }
 
     @VisibleForTesting
-    ConversionStep wideningStep(final TypeMirror from, final TypeMirror target) {
-        final Codegen codegen = code -> CodeBlock.of("($T) $L", target, code.value());
+    ConversionStep wideningStep(final TypeUse from, final TypeUse target) {
+        final Codegen codegen = code -> CodeBlock.of("($T) $L", target.getType(), code.value());
         return ConversionStep.from(from, conversion(from, target), codegen);
     }
 }

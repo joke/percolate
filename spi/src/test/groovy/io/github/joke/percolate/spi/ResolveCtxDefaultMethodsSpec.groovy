@@ -184,20 +184,6 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         actual.is(primitive)
     }
 
-    def 'primitiveType delegates to Types.getPrimitiveType'() {
-        PrimitiveType result = Mock()
-
-        when:
-        def actual = ctx.primitiveType(TypeKind.LONG)
-
-        then:
-        1 * types.getPrimitiveType(TypeKind.LONG) >> result
-        0 * _
-
-        expect:
-        actual.is(result)
-    }
-
     def 'simpleName reads a declared type\'s simple element name'() {
         DeclaredType declared = Mock()
         TypeElement element = Mock()
@@ -711,6 +697,11 @@ class ResolveCtxDefaultMethodsSpec extends Specification {
         @Override
         TypeUse erasure(final TypeUse type) {
             null
+        }
+
+        @Override
+        TypeUse primitiveType(final TypeKind kind) {
+            throw new UnsupportedOperationException()
         }
 
         @Override

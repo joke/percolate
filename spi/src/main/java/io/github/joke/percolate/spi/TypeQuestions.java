@@ -70,6 +70,9 @@ public interface TypeQuestions {
     /** The erasure of {@code type}: it has the same nullness and no parts. */
     TypeUse erasure(TypeUse type);
 
+    /** The primitive type of kind {@code kind}, such as {@code TypeKind.INT}. */
+    TypeUse primitiveType(TypeKind kind);
+
     /** The wrapper type of the primitive type {@code primitive}. */
     TypeUse boxed(TypeUse primitive);
 

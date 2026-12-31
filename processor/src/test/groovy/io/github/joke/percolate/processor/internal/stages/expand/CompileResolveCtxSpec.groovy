@@ -545,12 +545,14 @@ class CompileResolveCtxSpec extends Specification {
         when:
         def boxed = ctx.boxed(TypeUse.nonNull(primitive))
         def unboxed = ctx.unboxed(TypeUse.nonNull(declared))
+        def primitiveType = ctx.primitiveType(TypeKind.LONG)
         def applied = ctx.withArguments(TypeUse.nonNull(declared))
 
         then:
         1 * types.boxedClass(primitive) >> wrapperElement
         1 * wrapperElement.asType() >> declared
         1 * types.unboxedType(declared) >> primitive
+        1 * types.getPrimitiveType(TypeKind.LONG) >> primitive
         1 * declared.asElement() >> element
         1 * declared.enclosingType >> Mock(TypeMirror)
         1 * types.getDeclaredType(element) { it.toList() == [] } >> declared
@@ -559,6 +561,7 @@ class CompileResolveCtxSpec extends Specification {
         expect:
         boxed.type.is(declared)
         unboxed.type.is(primitive)
+        primitiveType.type.is(primitive)
         applied.type.is(declared)
     }
 

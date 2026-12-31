@@ -11,13 +11,13 @@ import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.TypeUse;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -57,12 +57,11 @@ public final class BigNumberConversion implements Conversion {
 
     @Override
     public Stream<ConversionAnswer> conversions(final Goal goal, final ResolveCtx ctx) {
-        return goal.source().stream()
-                .flatMap(source -> numberRules(source.getType(), goal.target().getType(), ctx));
+        return goal.source().stream().flatMap(source -> numberRules(source, goal.target(), ctx));
     }
 
     @VisibleForTesting
-    Stream<ConversionAnswer> numberRules(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> numberRules(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         if (ctx.isType(target, BigInteger.class.getName())) {
             return offered(source, target, ctx, this::integers);
         }
@@ -74,15 +73,15 @@ public final class BigNumberConversion implements Conversion {
     // Only a number is converted.
     @VisibleForTesting
     Stream<ConversionAnswer> offered(
-            final TypeMirror source,
-            final TypeMirror target,
+            final TypeUse source,
+            final TypeUse target,
             final ResolveCtx ctx,
-            final BiFunction<TypeMirror, ResolveCtx, Stream<ConversionAnswer>> rules) {
+            final BiFunction<TypeUse, ResolveCtx, Stream<ConversionAnswer>> rules) {
         return isNumber(source, ctx) ? rules.apply(target, ctx) : Stream.of(noNumber(source, target, ctx));
     }
 
     @VisibleForTesting
-    ConversionAnswer noNumber(final TypeMirror source, final TypeMirror target, final ResolveCtx ctx) {
+    ConversionAnswer noNumber(final TypeUse source, final TypeUse target, final ResolveCtx ctx) {
         return Decline.of(
                 "a number conversion",
                 "only the numbers of Java are converted to " + ctx.simpleName(target) + ", and "
@@ -90,21 +89,21 @@ public final class BigNumberConversion implements Conversion {
     }
 
     @VisibleForTesting
-    boolean isNumber(final TypeMirror type, final ResolveCtx ctx) {
+    boolean isNumber(final TypeUse type, final ResolveCtx ctx) {
         return NUMERIC_KINDS.contains(ctx.kind(type)) || NUMBER_CLASSES.contains(ctx.qualifiedName(type));
     }
 
     @VisibleForTesting
-    Stream<ConversionAnswer> integers(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> integers(final TypeUse target, final ResolveCtx ctx) {
         return Stream.of(step(ctx.primitiveType(LONG), target, CodeBlock.of("$T.valueOf", INTEGER), false));
     }
 
     @VisibleForTesting
-    Stream<ConversionAnswer> decimals(final TypeMirror target, final ResolveCtx ctx) {
+    Stream<ConversionAnswer> decimals(final TypeUse target, final ResolveCtx ctx) {
         final var valueOf = CodeBlock.of("$T.valueOf", DECIMAL);
         final var constructor = CodeBlock.of("new $T", DECIMAL);
-        final var integers = Stream.ofNullable(ctx.typeElementNamed(BigInteger.class.getName()))
-                .map(element -> step(element.asType(), target, constructor, false));
+        final var integers = ctx.typeNamed(BigInteger.class.getName()).stream()
+                .map(bigInteger -> step(bigInteger, target, constructor, false));
         final var numbers = Stream.of(
                 step(ctx.primitiveType(LONG), target, valueOf, false),
                 step(ctx.primitiveType(DOUBLE), target, valueOf, true),
@@ -113,19 +112,19 @@ public final class BigNumberConversion implements Conversion {
     }
 
     @VisibleForTesting
-    ConversionStep step(final TypeMirror from, final TypeMirror target, final CodeBlock call, final boolean partial) {
+    ConversionStep step(final TypeUse from, final TypeUse target, final CodeBlock call, final boolean partial) {
         return rule(from, target, code -> CodeBlock.of("$L($L)", call, code.value()), partial);
     }
 
     @VisibleForTesting
-    ConversionStep floatStep(final TypeMirror from, final TypeMirror target) {
+    ConversionStep floatStep(final TypeUse from, final TypeUse target) {
         final Codegen codegen =
                 code -> CodeBlock.of("new $T($T.toString($L))", DECIMAL, ClassName.get(Float.class), code.value());
         return rule(from, target, codegen, true);
     }
 
     @VisibleForTesting
-    ConversionStep rule(final TypeMirror from, final TypeMirror target, final Codegen codegen, final boolean partial) {
+    ConversionStep rule(final TypeUse from, final TypeUse target, final Codegen codegen, final boolean partial) {
         return ConversionStep.from(from, conversion(from, target), codegen)
                 .weighing(LAST_RESORT)
                 .asPartial(partial);
