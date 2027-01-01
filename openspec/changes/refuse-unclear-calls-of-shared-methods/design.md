@@ -51,6 +51,8 @@ The text is `'box(java.lang.String,java.lang.Integer)' is declared by two supert
 
 For the methods of the mapper itself, `DiscoverAbstractMethodsStage` reports a group of abstract methods already. So the new check leaves out such a group and reports only a group with at least one method that has a body. The rule for abstract methods stays stricter: it also compares the names if a declaration says something to percolate, because `source` uses the names.
 
+The comparison has its own class, `CalledDeclarations`, which `DiscoverCallableMethodsStage` calls before the filter. The filter stays a function from the descriptors to the view. The error is per method and per inheriting type, so two used types with the same two super-types give two errors. `MapperContext.containerOf` gives the inheriting type of a receiver.
+
 ### D2: Different names refuse only a call by name
 
 The reason goes into the new field `MethodCandidate.unnamed`, together with the reason for a class file without names. `CallParameters` creates both, so `ArgumentRefusals` and `CallRules` read one value and do not ask `ParameterNames`. `Input.unnamed` is the same concept for the parameters of the mapper method.

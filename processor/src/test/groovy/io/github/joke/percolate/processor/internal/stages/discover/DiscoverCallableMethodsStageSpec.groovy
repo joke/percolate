@@ -24,7 +24,8 @@ class DiscoverCallableMethodsStageSpec extends Specification {
     CallableMethodIndexer indexer = Mock()
     CallableMethodFilter filter = Mock()
     CompleteTypes completeTypes = Mock()
-    DiscoverCallableMethodsStage stage = new DiscoverCallableMethodsStage(indexer, filter, completeTypes)
+    CalledDeclarations declarations = Mock()
+    DiscoverCallableMethodsStage stage = new DiscoverCallableMethodsStage(indexer, filter, completeTypes, declarations)
 
     def 'run indexes the mapper type and installs the filtered callable methods'() {
         TypeElement mapperType = Mock()
@@ -38,6 +39,7 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         then:
         1 * completeTypes.hasAllSupertypes(mapperType) >> true
         1 * indexer.index(mapperType, []) >> [descriptor]
+        1 * declarations.check(ctx, [descriptor])
         1 * filter.filter(ctx, [descriptor]) >> callableMethods
         1 * filter.unusable([descriptor]) >> []
         1 * filter.names([descriptor]) >> []
@@ -63,6 +65,7 @@ class DiscoverCallableMethodsStageSpec extends Specification {
         1 * completeTypes.hasAllSupertypes(usedType) >> false
         1 * completeTypes.incomplete(usedType) >> diagnostic
         1 * indexer.index(mapperType, [used]) >> []
+        1 * declarations.check(ctx, [])
         1 * filter.filter(ctx, []) >> Mock(CallableMethods)
         1 * filter.unusable([]) >> []
         1 * filter.names([]) >> []

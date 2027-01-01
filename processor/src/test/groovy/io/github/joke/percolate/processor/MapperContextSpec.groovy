@@ -1,6 +1,9 @@
 package io.github.joke.percolate.processor
 
+import io.github.joke.percolate.processor.model.FieldReceiver
+import io.github.joke.percolate.processor.model.UsedType
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -64,5 +67,16 @@ class MapperContextSpec extends Specification {
         !context.isBroken(other)
         !context.mapperError
         context.hasErrors()
+    }
+
+    def 'the type that has the methods of a receiver is the mapper or the used type at its position'() {
+        TypeElement first = Mock()
+        TypeElement second = Mock()
+        context.usedTypes = [
+                new UsedType(first, 'first', false, Subjects.none()), new UsedType(second, 'second', false, Subjects.none())]
+
+        expect:
+        context.containerOf(ThisReceiver.INSTANCE).is(mapperType)
+        context.containerOf(new FieldReceiver('second', 2)).is(second)
     }
 }

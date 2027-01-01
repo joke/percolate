@@ -20,6 +20,7 @@ public final class DiscoverCallableMethodsStage implements Stage {
     private final CallableMethodIndexer indexer;
     private final CallableMethodFilter filter;
     private final CompleteTypes completeTypes;
+    private final CalledDeclarations declarations;
 
     @Override
     public void run(final MapperContext ctx) {
@@ -29,6 +30,7 @@ public final class DiscoverCallableMethodsStage implements Stage {
                 .filter(type -> !completeTypes.hasAllSupertypes(type))
                 .forEach(type -> ctx.report(completeTypes.incomplete(type)));
         final var methods = indexer.index(mapperType, ctx.getUsedTypes());
+        declarations.check(ctx, methods);
         ctx.setCallableMethods(filter.filter(ctx, methods));
         ctx.setUnusableMethods(filter.unusable(methods));
         ctx.setMethodNames(filter.names(methods));

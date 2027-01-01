@@ -4,8 +4,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. Different annotations
 
-- [ ] 1.1 Write a compile test for each scenario of "All declarations of a called method say the same to percolate". Run each case with a difference for both orders of the names, and check the text and the number of the errors. Verify that they fail before 1.2, and commit them together with it.
-- [ ] 1.2 Compare the keys and `isOnlyByName` of all declarations when percolate collects the callable methods, and report the error of design D1. Verify with the unit specs of the changed classes: an equal group, each difference, a group of abstract methods of the mapper, and a group with a body.
+- [x] 1.1 Write a compile test for each scenario of "All declarations of a called method say the same to percolate". Run each case with a difference for both orders of the names, and check the text and the number of the errors. Verify that they fail before 1.2, and commit them together with it.
+- [x] 1.2 Compare the keys and `isOnlyByName` of all declarations when percolate collects the callable methods, and report the error of design D1. Verify with the unit specs of the changed classes: an equal group, each difference, a group of abstract methods of the mapper, and a group with a body.
 
 ## 2. Different names
 

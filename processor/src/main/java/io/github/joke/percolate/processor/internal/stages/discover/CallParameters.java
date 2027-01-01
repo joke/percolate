@@ -34,6 +34,15 @@ class CallParameters {
         return readers.callable(ctx, method).isOnlyByName();
     }
 
+    // The key of each parameter, by its position.
+    @VisibleForTesting
+    List<Optional<String>> keys(final MapperContext ctx, final ResolvedMethod method) {
+        final var declared = readers.callable(ctx, method).getScopeInputs();
+        return method.getMethod().getParameters().stream()
+                .map(parameter -> key(parameter, declared))
+                .collect(toUnmodifiableList());
+    }
+
     // The declarations are all that the type has of this method, the described one too.
     @VisibleForTesting
     List<CallParameter> of(
