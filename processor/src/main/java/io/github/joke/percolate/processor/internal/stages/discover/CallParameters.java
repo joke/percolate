@@ -6,6 +6,7 @@ import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.method.CallParameter;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.directive.Visibility.INHERITED;
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
@@ -32,17 +34,59 @@ class CallParameters {
         return readers.callable(ctx, method).isOnlyByName();
     }
 
+    // The declarations are all that the type has of this method, the described one too.
     @VisibleForTesting
-    List<CallParameter> of(final MapperContext ctx, final ResolvedMethod method) {
+    List<CallParameter> of(
+            final MapperContext ctx, final ResolvedMethod method, final List<ResolvedMethod> declarations) {
         final var declared = readers.callable(ctx, method).getScopeInputs();
         final var recording = new RecordingNullabilityResolver(nullness, ctx);
         final var parameters = method.getMethod().getParameters();
         return range(0, parameters.size())
-                .mapToObj(index -> parameter(
-                        recording,
-                        parameters.get(index),
-                        method.getParameterTypes().get(index),
-                        declared))
+                .mapToObj(index -> withAgreedType(
+                        parameter(
+                                recording,
+                                parameters.get(index),
+                                method.getParameterTypes().get(index),
+                                declared),
+                        declaredUses(recording, declarations, index)))
+                .collect(toUnmodifiableList());
+    }
+
+    // The type of the parameter at index, as each declaration writes it.
+    @VisibleForTesting
+    List<TypeUse> declaredUses(
+            final NullabilityResolver resolver, final List<ResolvedMethod> declarations, final int index) {
+        return declarations.stream()
+                .map(declaration -> resolver.resolve(
+                        declaration.getParameterTypes().get(index),
+                        declaration.getMethod().getParameters().get(index)))
+                .collect(toUnmodifiableList());
+    }
+
+    @VisibleForTesting
+    CallParameter withAgreedType(final CallParameter described, final List<TypeUse> declared) {
+        return new CallParameter(described.getName(), agreed(described.getType(), declared), described.getKey());
+    }
+
+    // A mark counts only if each declaration has one at the same place: a method without it can change its argument,
+    // and a collection that can be changed satisfies every declaration.
+    @VisibleForTesting
+    TypeUse agreed(final TypeUse kept, final List<TypeUse> declared) {
+        final var arguments = range(0, kept.getArguments().size())
+                .mapToObj(index -> agreed(kept.argument(index), parts(kept.argument(index), declared, index)))
+                .collect(toUnmodifiableList());
+        final var modifiability =
+                declared.stream().anyMatch(use -> !use.isUnmodifiable()) ? MODIFIABLE : kept.getModifiability();
+        return new TypeUse(kept.getType(), kept.getNullness(), arguments, modifiability);
+    }
+
+    // The part at index of each declaration. The same type can be written with fewer parts, as ? is for
+    // ? extends Object; a part that is not written has no mark.
+    @VisibleForTesting
+    List<TypeUse> parts(final TypeUse kept, final List<TypeUse> declared, final int index) {
+        final var unwritten = new TypeUse(kept.getType(), kept.getNullness(), List.of());
+        return declared.stream()
+                .map(use -> index < use.getArguments().size() ? use.argument(index) : unwritten)
                 .collect(toUnmodifiableList());
     }
 
