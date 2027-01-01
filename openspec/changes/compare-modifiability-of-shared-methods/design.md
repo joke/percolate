@@ -71,9 +71,14 @@ The comparison is in `declarationOf`, and not in `satisfies`. In `satisfies`, it
 
 If the mapping declarations are different too, the author gets only that error first. One method thus has one error, as today.
 
+### D5: The tests are in a new spec
+
+The compile tests are in `SharedModifiabilityMatrixSpec`, beside `InheritedMethodMatrixSpec`. They need their own annotation types and the text of the error.
+
 ## Risks / Trade-offs
 
 - [A mapper that compiles today gets an error, also if the mark has no effect, for example at a bean] → It needs the same method in two supertypes with different marks. The error gives the solution. The migration page names it.
 - [The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class. If one interface is compiled and the other one is a source, two equal marks look different] → The solution of the error is the same. Before, the name of the interface decided here too. The manual describes the hidden annotations already.
 - [Two result types can have their type arguments in a different order, so equal marks can have different positions] → Very rare. The result is an error and no wrong code, and the solution is the same.
+- [A wildcard is a part of its own in the position, so `List<? extends @Unmodifiable List<A>>` and `List<@Unmodifiable List<A>>` have different positions for one mark] → Only possible for two result types that differ in a wildcard. The result is an error and no wrong code, and the solution is the same.
 - [A way to call a method where its mark has an effect, which the tests did not find] → The result would then depend on a name, as today. No known case.

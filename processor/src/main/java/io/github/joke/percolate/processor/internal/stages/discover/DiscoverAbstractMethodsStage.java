@@ -76,6 +76,9 @@ public final class DiscoverAbstractMethodsStage implements Stage {
         if (!signatures.haveEqualDirectives(ctx, declarations)) {
             return conflicting(ctx, declarations, "with different mapping declarations");
         }
+        if (!signatures.haveEqualMarks(declarations)) {
+            return conflicting(ctx, declarations, "with different marks for modifiability, such as @Unmodifiable");
+        }
         return signatures
                 .satisfyingAll(declarations)
                 .orElseGet(() -> conflicting(

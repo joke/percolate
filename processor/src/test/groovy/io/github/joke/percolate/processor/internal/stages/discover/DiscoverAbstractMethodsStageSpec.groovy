@@ -46,6 +46,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
         1 * signatures.haveEqualDirectives(ctx, [kept]) >> true
+        1 * signatures.haveEqualMarks([kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -73,6 +74,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
         1 * filter.abstractMethods([descriptor]) >> [kept]
         1 * signatures.groups([kept]) >> [[kept]]
         1 * signatures.haveEqualDirectives(ctx, [kept]) >> true
+        1 * signatures.haveEqualMarks([kept]) >> true
         1 * signatures.satisfyingAll([kept]) >> Optional.of(kept)
         1 * element.typeParameters >> []
         1 * returnType.kind >> TypeKind.DECLARED
@@ -95,6 +97,7 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
 
         then:
         1 * signatures.haveEqualDirectives(ctx, [declared, again]) >> true
+        1 * signatures.haveEqualMarks([declared, again]) >> true
         1 * signatures.satisfyingAll([declared, again]) >> Optional.empty()
         1 * method.toString() >> 'map()'
         1 * ctx.report { Diagnostic diagnostic ->
@@ -125,6 +128,32 @@ class DiscoverAbstractMethodsStageSpec extends Specification {
             verifyAll(diagnostic) {
                 permanent
                 message.startsWith("'map()' is declared by two supertypes with different mapping declarations")
+            }
+        }
+        0 * _
+
+        expect:
+        chosen == declared
+    }
+
+    def 'declarations with different marks for modifiability are an error at the mapper'() {
+        ExecutableElement method = Mock()
+        def declared = new ResolvedMethod(method, Mock(TypeMirror), [], [])
+        def again = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
+        MapperContext ctx = Mock()
+
+        when:
+        def chosen = stage.declarationOf(ctx, [declared, again])
+
+        then:
+        1 * signatures.haveEqualDirectives(ctx, [declared, again]) >> true
+        1 * signatures.haveEqualMarks([declared, again]) >> false
+        1 * method.toString() >> 'map()'
+        1 * ctx.report { Diagnostic diagnostic ->
+            verifyAll(diagnostic) {
+                permanent
+                message == "'map()' is declared by two supertypes with different marks for modifiability, such as " +
+                        '@Unmodifiable. Declare the method in the mapper'
             }
         }
         0 * _

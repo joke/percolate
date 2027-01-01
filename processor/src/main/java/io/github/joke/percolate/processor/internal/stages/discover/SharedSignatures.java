@@ -30,12 +30,14 @@ import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE;
 import static java.lang.String.join;
 import static java.util.Comparator.comparing;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static java.util.stream.Stream.concat;
 
 // A type can inherit one method from two supertypes. Both declarations are then one method of the type, and one of
 // them must satisfy both: its result fits each declared result, it takes each value that a declaration takes, and it
@@ -238,6 +240,35 @@ final class SharedSignatures {
     String parameterText(final ScopeInputOverride override, final List<? extends VariableElement> parameters) {
         return "parameter " + parameters.indexOf(override.getParameter()) + " " + override.getName() + " "
                 + override.getVisibility();
+    }
+
+    // A mark states if a result can be changed, or that a value never changes. Percolate takes the marks of one
+    // declaration, so a difference between them would be lost.
+    @VisibleForTesting
+    boolean haveEqualMarks(final List<ResolvedMethod> declarations) {
+        return declarations.stream().map(this::marks).distinct().count() == 1;
+    }
+
+    // The marks of the result and of each parameter.
+    @VisibleForTesting
+    String marks(final ResolvedMethod method) {
+        final var parameters = range(0, method.getParameterTypes().size())
+                .boxed()
+                .flatMap(i -> markTexts("parameter " + i, parameter(method, i)));
+        return concat(markTexts("result", result(method)), parameters).collect(joining(", "));
+    }
+
+    // Each part of use that is not modifiable, with its position. Also a mark without an effect counts, because only
+    // the strategies know which types get a wrapper.
+    @VisibleForTesting
+    Stream<String> markTexts(final String position, final TypeUse use) {
+        final var own = Stream.of(use.getModifiability())
+                .filter(modifiability -> modifiability != MODIFIABLE)
+                .map(modifiability -> position + " " + modifiability);
+        final var parts = range(0, use.getArguments().size())
+                .boxed()
+                .flatMap(i -> markTexts(position + "." + i, use.argument(i)));
+        return concat(own, parts);
     }
 
     @VisibleForTesting
