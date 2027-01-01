@@ -2,13 +2,12 @@ package io.github.joke.percolate.spi.builtins;
 
 import io.github.joke.percolate.spi.CompilerOption;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.SwitchStyle;
 import java.util.Optional;
 import javax.lang.model.SourceVersion;
 import lombok.experimental.UtilityClass;
 
 import static io.github.joke.percolate.spi.CompilerOption.oneOf;
-import static io.github.joke.percolate.spi.SwitchStyle.AUTO;
+import static io.github.joke.percolate.spi.builtins.SwitchStyle.AUTO;
 import static java.lang.Integer.parseInt;
 import static java.util.Locale.ROOT;
 
