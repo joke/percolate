@@ -329,20 +329,26 @@ Percolate xref:reverse-mapping.adoc[derives a reverse method] from what the read
 your declarations are reversed too: a `bind` is exchanged, a `bindAll` fills the other direction, and an ignored target
 is an ignored source. A reader does not see the other methods of the mapper.
 
-An `input` can only be derived if you state what it becomes, with `DirectiveInput.withReversal`:
+An `input` and a `branch` are both a `DirectiveInput`. Percolate does not interpret them, so it can only derive one if
+you state what it becomes, with `DirectiveInput.withReversal`:
 
 [cols="1,2"]
 |===
 | Statement | The reverse method gets
 
-| `Reversal.replacedBy(input)` | this input, which can be the same one
-| `Reversal.dropped()` | no input
+| `Reversal.replacedBy(input)` | this input or branch, which can be the same one
+| `Reversal.dropped()` | no input or branch
 | `Reversal.refused(slot, reason)` | a compile error with your reason
-| none | a compile error that asks for an own declaration
+| none for an input | a compile error that asks for an own declaration
+| none for a branch | a compile error that asks to declare the mapping of the reverse method itself
 |===
 
 Set a slot with `DirectiveInput.withSlot` if a target can have more than one input with your key, such as one input for
 each enum constant. An own input of the reverse method replaces a derived one with the same target, key and slot.
+
+A branch has no such rule. A branch of the reverse method does not replace the statement of a branch of the first one:
+both apply, and a refusal or a missing statement stays an error. The derived branches come after the own ones of the
+reverse method. Several branches with the same reason give one error.
 
 === An own annotation
 

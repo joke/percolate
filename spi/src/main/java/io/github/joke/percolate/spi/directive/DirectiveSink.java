@@ -56,6 +56,10 @@ public interface DirectiveSink extends LevelSink {
      * Declares a branch of the return value: a source value of one subtype has a mapping of its own. {@code input}
      * names what the strategy of the reader needs. Percolate keeps the branches in the order of their declaration,
      * apart from the options, and does not interpret them.
+     *
+     * <p>In a reverse of the method, percolate uses {@link DirectiveInput#getReversal the statement} of {@code input}.
+     * A replacement is a branch of the reverse method, after the branches that the reverse method declares. A branch
+     * without a statement is a compile error there.
      */
     void branch(DirectiveInput input);
 
