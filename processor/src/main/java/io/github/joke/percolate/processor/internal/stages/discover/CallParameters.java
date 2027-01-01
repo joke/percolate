@@ -1,10 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.MapperContext;
+import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.stages.RecordingNullabilityResolver;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
+import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.method.CallParameter;
+import io.github.joke.percolate.spi.method.Receiver;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
 import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
@@ -17,6 +20,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.spi.directive.Visibility.INHERITED;
 import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
@@ -27,6 +31,7 @@ class CallParameters {
 
     private final GuardedReaders readers;
     private final NullabilityResolver nullness;
+    private final ParameterNames names;
 
     // Whether the readers declare that only a mapping that names the method calls it.
     @VisibleForTesting
@@ -41,6 +46,67 @@ class CallParameters {
         return method.getMethod().getParameters().stream()
                 .map(parameter -> key(parameter, declared))
                 .collect(toUnmodifiableList());
+    }
+
+    // Why a call cannot use the names of the parameters. A class file without names comes first, because there is
+    // nothing to compare then.
+    @VisibleForTesting
+    Optional<String> unnamed(
+            final MapperContext ctx,
+            final Receiver receiver,
+            final ResolvedMethod method,
+            final List<ResolvedMethod> declarations) {
+        return unknown(declarations).or(() -> differing(ctx, receiver, method, declarations));
+    }
+
+    // Sorted, so that the order of the declarations has no meaning.
+    @VisibleForTesting
+    Optional<String> unknown(final List<ResolvedMethod> declarations) {
+        return declarations.stream()
+                .map(declaration -> names.unknown(declaration.getMethod()))
+                .flatMap(Optional::stream)
+                .sorted()
+                .findFirst();
+    }
+
+    @VisibleForTesting
+    Optional<String> differing(
+            final MapperContext ctx,
+            final Receiver receiver,
+            final ResolvedMethod method,
+            final List<ResolvedMethod> declarations) {
+        final var keys = keys(ctx, method);
+        // A parameter with a key does not get its value by its name.
+        final var differs = range(0, keys.size())
+                .filter(index -> keys.get(index).isEmpty())
+                .anyMatch(index -> haveDifferentNames(declarations, index));
+        return differs
+                ? Optional.of("the parameters of '" + Signatures.of(method) + "' have different names in "
+                        + declaringTypes(declarations) + ". Declare the method in "
+                        + ctx.containerOf(receiver).getQualifiedName())
+                : Optional.empty();
+    }
+
+    @VisibleForTesting
+    boolean haveDifferentNames(final List<ResolvedMethod> declarations, final int index) {
+        return declarations.stream()
+                        .map(declaration -> declaration
+                                .getMethod()
+                                .getParameters()
+                                .get(index)
+                                .getSimpleName()
+                                .toString())
+                        .distinct()
+                        .count()
+                > 1;
+    }
+
+    @VisibleForTesting
+    String declaringTypes(final List<ResolvedMethod> declarations) {
+        return declarations.stream()
+                .map(declaration -> String.valueOf(declaration.getMethod().getEnclosingElement()))
+                .sorted()
+                .collect(joining(" and "));
     }
 
     // The declarations are all that the type has of this method, the described one too.

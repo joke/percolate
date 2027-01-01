@@ -54,7 +54,7 @@ class SearchCasesSpec extends Specification {
         def picker = new Offers()
         def structure = new Structure(callRules, resultCheck, shapes, fit, picker,
                 new DeclaredCase(shapes, picker), new ChainCase(shapes, fit, picker, Mock(TextForms), ctx, Mock(ExcludedRoutes)), Mock(NamedCase), Mock(BranchCase))
-        def admission = new RuleAdmission(goals, callRules, resultCheck, new ArgumentRefusals(callRules, Mock(ParameterNames), new Suggestions()))
+        def admission = new RuleAdmission(goals, callRules, resultCheck, new ArgumentRefusals(callRules, new Suggestions()))
         def limits = new SearchLimits(new TypeDepth(Stub(Types)), report)
         def reads = new SourceReads([first, second])
         new GoalSearch(

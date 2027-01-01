@@ -556,6 +556,16 @@ supertype that declares the source as a type variable
 | one declaration had an effect, or the generated class did not compile
 | a compile error. Declare the method in the mapper
 
+| A method that percolate calls and that two supertypes declare with a different key of `@Ambient` at a parameter, or
+with `@OnlyByName` in only one of them
+| the name of the supertype decided which declaration counted
+| a compile error, also if no mapping calls the method. Declare the method in the type that inherits it. For a type of
+a library, declare it in an interface that extends the type, and put this interface into `uses`
+
+| A call with `using` and without `source` of a method that two supertypes declare with different parameter names
+| the name of the supertype decided which value each parameter got
+| a compile error. Declare the method in the type that inherits it, or in an interface that extends it
+
 | A method that percolate generates and that two supertypes declare with different marks for modifiability, such as
 `@Unmodifiable` on the result, on a parameter or on a type argument in only one of them. A mark that has no effect,
 for example on a bean, counts too
@@ -1082,7 +1092,7 @@ lists each type that changes:
 | `CallableSink.scopeInput(...)` in `DirectiveReader.readCallable`
 
 | `new MethodCandidate(method, receiver)`
-| a `MethodCandidate` also has its parameters
+| a `MethodCandidate` also has its parameters and `unnamed`, which is `Optional.empty()` if a call can use the names
 
 | a strategy that reads `@Ambient` at a parameter of a called method
 | `candidate.getParameters()`, with the key of an inherited parameter

@@ -1,7 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.MapperContext
+import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.model.CallableDeclarations
+import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.spi.method.CallParameter
@@ -16,6 +18,7 @@ import spock.lang.Tag
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
+import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
 import javax.lang.model.type.TypeMirror
 
@@ -29,15 +32,16 @@ class CallParametersSpec extends Specification {
 
     GuardedReaders readers = Mock()
     NullabilityResolver nullness = Mock()
+    ParameterNames names = Mock()
     @Subject
-    CallParameters parameters = new CallParameters(readers, nullness)
+    CallParameters parameters = new CallParameters(readers, nullness, names)
 
     MapperContext ctx = Mock()
     VariableElement parameter = Mock()
     TypeMirror type = Mock()
 
     def 'each parameter has its name, its type and what a reader declares, of a method of any receiver'() {
-        CallParameters subject = Spy(constructorArgs: [readers, nullness])
+        CallParameters subject = Spy(constructorArgs: [readers, nullness, names])
         ExecutableElement element = Mock()
         def method = new ResolvedMethod(element, Mock(TypeMirror), [type], [])
         def declared = [new ScopeInputOverride(parameter, 'tenant', Visibility.INHERITED)]
@@ -85,7 +89,7 @@ class CallParametersSpec extends Specification {
     }
 
     def 'a parameter keeps its name and key with the agreed type'() {
-        CallParameters subject = Spy(constructorArgs: [readers, nullness])
+        CallParameters subject = Spy(constructorArgs: [readers, nullness, names])
         def described = new CallParameter('p', TypeUse.nonNull(type), Optional.of('tenant'))
         def declared = [marked(UNMODIFIABLE)]
 
@@ -184,6 +188,132 @@ class CallParametersSpec extends Specification {
         result == [Optional.empty(), Optional.of('tenant')]
     }
 
+    def 'a class file without names comes before different names: #cause'() {
+        CallParameters subject = Spy(constructorArgs: [readers, nullness, names])
+        def method = new ResolvedMethod(Mock(ExecutableElement), type, [], [])
+        def receiver = new FieldReceiver('texts', 1)
+
+        when:
+        def result = subject.unnamed(ctx, receiver, method, [method])
+
+        then:
+        1 * subject.unknown([method]) >> unknown
+        (unknown.present ? 0 : 1) * subject.differing(ctx, receiver, method, [method]) >> Optional.of('differ')
+        1 * subject._
+        0 * _
+
+        expect:
+        result == Optional.of(expected)
+
+        where:
+        cause       | unknown               | expected
+        'unknown'   | Optional.of('none')   | 'none'
+        'different' | Optional.empty()      | 'differ'
+    }
+
+    def 'of several declarations without names the first text counts'() {
+        ExecutableElement first = Mock()
+        ExecutableElement second = Mock()
+        ExecutableElement third = Mock()
+        def declarations = [first, second, third].collect { new ResolvedMethod(it, type, [], []) }
+
+        when:
+        def result = parameters.unknown(declarations)
+
+        then:
+        1 * names.unknown(first) >> Optional.of('b')
+        1 * names.unknown(second) >> Optional.empty()
+        1 * names.unknown(third) >> Optional.of('a')
+        0 * _
+
+        expect:
+        result == Optional.of('a')
+    }
+
+    def 'only different names of a parameter without a key count: keys #keys'() {
+        CallParameters subject = Spy(constructorArgs: [readers, nullness, names])
+        def method = new ResolvedMethod(Mock(ExecutableElement), type, [type, type], [])
+        def receiver = new FieldReceiver('texts', 1)
+
+        when:
+        def result = subject.differing(ctx, receiver, method, [method])
+
+        then:
+        1 * subject.keys(ctx, method) >> keys
+        (0..1) * subject.haveDifferentNames([method], 0) >> false
+        (0..1) * subject.haveDifferentNames([method], 1) >> false
+        1 * subject._
+        0 * _
+
+        expect:
+        result == Optional.empty()
+
+        where:
+        keys << [[Optional.empty(), Optional.empty()], [Optional.of('a'), Optional.of('b')]]
+    }
+
+    def 'different names are said with the declaring types and the type that inherits the method'() {
+        CallParameters subject = Spy(constructorArgs: [readers, nullness, names])
+        ExecutableElement element = Mock()
+        Name name = Mock()
+        TypeElement inheriting = Mock()
+        Name qualified = Mock()
+        TypeMirror text = Mock()
+        def method = new ResolvedMethod(element, type, [text], [])
+        def receiver = new FieldReceiver('texts', 1)
+
+        when:
+        def result = subject.differing(ctx, receiver, method, [method])
+
+        then:
+        1 * subject.keys(ctx, method) >> [Optional.empty()]
+        1 * subject.haveDifferentNames([method], 0) >> true
+        1 * element.simpleName >> name
+        1 * name.toString() >> 'box'
+        1 * text.toString() >> 'java.lang.String'
+        1 * subject.declaringTypes([method]) >> 'm.Alpha and m.Beta'
+        1 * ctx.containerOf(receiver) >> inheriting
+        1 * inheriting.qualifiedName >> qualified
+        1 * qualified.toString() >> 'm.Service'
+        1 * subject._
+        0 * _
+
+        expect:
+        result == Optional.of("the parameters of 'box(java.lang.String)' have different names in m.Alpha and m.Beta. " +
+                'Declare the method in m.Service')
+    }
+
+    def 'the names of a parameter differ if the declarations write different ones: #first and #second'() {
+        expect:
+        parameters.haveDifferentNames([declaration(first), declaration(second)], 0) == expected
+
+        where:
+        first   | second   | expected
+        'width' | 'width'  | false
+        'width' | 'height' | true
+    }
+
+    def 'the declaring types are in the order of their names'() {
+        ExecutableElement first = Mock()
+        ExecutableElement second = Mock()
+        TypeElement beta = Mock()
+        TypeElement alpha = Mock()
+
+        when:
+        def result = parameters.declaringTypes(
+                [new ResolvedMethod(first, type, [], []), new ResolvedMethod(second, type, [], [])])
+
+        then:
+        1 * first.enclosingElement >> beta
+        1 * second.enclosingElement >> alpha
+        1 * beta.toString() >> 'm.Beta'
+        1 * alpha.toString() >> 'm.Alpha'
+        0 * _
+
+        expect:
+        result == 'm.Alpha and m.Beta'
+    }
+
     def 'a method is called only by its name if a reader declares it: #declared'() {
         def method = new ResolvedMethod(Mock(ExecutableElement), type, [], [])
 
@@ -199,6 +329,16 @@ class CallParametersSpec extends Specification {
 
         where:
         declared << [true, false]
+    }
+
+    private ResolvedMethod declaration(final String parameterName) {
+        ExecutableElement element = Stub()
+        VariableElement declared = Stub()
+        Name name = Stub()
+        element.parameters >> [declared]
+        declared.simpleName >> name
+        name.toString() >> parameterName
+        new ResolvedMethod(element, type, [type], [])
     }
 
     private TypeUse marked(final Modifiability modifiability, final TypeUse... arguments) {

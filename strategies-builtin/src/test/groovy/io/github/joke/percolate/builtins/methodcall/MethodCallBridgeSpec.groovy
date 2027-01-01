@@ -399,6 +399,7 @@ class MethodCallBridgeSpec extends Specification {
             final ExecutableElement method, final TypeMirror returnType, final List<CallParameter> parameters,
             final Receiver receiver) {
         new MethodCandidate(
-                new ResolvedMethod(method, returnType, parameters*.type*.type, []), receiver, parameters)
+                new ResolvedMethod(method, returnType, parameters*.type*.type, []), receiver, parameters,
+                Optional.empty())
     }
 }

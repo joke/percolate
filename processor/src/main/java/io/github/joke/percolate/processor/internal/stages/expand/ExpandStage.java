@@ -55,7 +55,7 @@ public class ExpandStage implements Stage {
     GoalSearch search(final MapperContext ctx, final ResolveCtx resolveCtx, final GoalFactory goals) {
         final var callRules = new CallRules(resolveCtx, parameterNames);
         final var resultCheck = new ResultCheck(resolveCtx);
-        final var argumentRefusals = new ArgumentRefusals(callRules, parameterNames, suggestions);
+        final var argumentRefusals = new ArgumentRefusals(callRules, suggestions);
         final var admission = new RuleAdmission(goals, callRules, resultCheck, argumentRefusals);
         final var typeShapes = new TypeShapes(resolveCtx);
         final var fit = new MethodFit(resolveCtx, callRules, specificity);

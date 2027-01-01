@@ -6,6 +6,7 @@ import io.github.joke.percolate.spi.method.MethodCandidate;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
 import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -25,6 +26,7 @@ final class IndexCallableMethods implements CallableMethods {
 
     private final List<CandidateDescriptor> candidates;
     private final Function<CandidateDescriptor, List<CallParameter>> parameters;
+    private final Function<CandidateDescriptor, Optional<String>> unnamed;
     private final Predicate<ResolvedMethod> onlyByName;
     private final Types types;
 
@@ -44,7 +46,10 @@ final class IndexCallableMethods implements CallableMethods {
         return candidates.stream()
                 .filter(wanted)
                 .map(candidate -> new MethodCandidate(
-                        candidate.getMethod(), candidate.getReceiver(), parameters.apply(candidate)))
+                        candidate.getMethod(),
+                        candidate.getReceiver(),
+                        parameters.apply(candidate),
+                        unnamed.apply(candidate)))
                 .collect(toUnmodifiableList())
                 .stream();
     }

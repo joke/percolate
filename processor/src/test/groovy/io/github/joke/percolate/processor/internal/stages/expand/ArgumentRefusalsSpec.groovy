@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions
 import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.conversion.Refusal
 import io.github.joke.percolate.spi.Subjects
+import io.github.joke.percolate.spi.method.MethodCandidate
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -24,11 +24,10 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 class ArgumentRefusalsSpec extends Specification {
 
     CallRules callRules = Mock()
-    ParameterNames names = Mock()
     Suggestions suggestions = Mock()
 
     @Subject
-    ArgumentRefusals refusals = new ArgumentRefusals(callRules, names, suggestions)
+    ArgumentRefusals refusals = new ArgumentRefusals(callRules, suggestions)
 
     def goal = key(inputs: inputs(input('settings', type('S'))))
 
@@ -48,7 +47,7 @@ class ArgumentRefusalsSpec extends Specification {
     }
 
     def 'unknown names come before missing ones: #unknown'() {
-        ArgumentRefusals spied = Spy(constructorArgs: [callRules, names, suggestions])
+        ArgumentRefusals spied = Spy(constructorArgs: [callRules, suggestions])
         def subject = rule('m', 1, Premise.input('a', type('A')))
         def refusal = Refusal.of(Subjects.none(), 'no')
 
@@ -96,15 +95,15 @@ class ArgumentRefusalsSpec extends Specification {
         ['a', 'b'] | Optional.empty()
     }
 
-    def 'unknown names of the called method are reported for it'() {
-        def called = call(method('conv', type('R').type))
+    def 'the reason of the called method for unusable names is reported'() {
+        def plain = call(method('conv', type('R').type))
+        def called = new MethodCandidate(plain.method, plain.receiver, [], Optional.of('none here'))
         def subject = rule('m').calling(called)
 
         when:
         def refusal = refusals.unnamed(goal, subject, ['a']).get()
 
         then:
-        1 * names.unknown(called.method.method) >> Optional.of('none here')
         1 * callRules.suffix(subject) >> ' (x)'
         0 * _
 
@@ -118,7 +117,7 @@ class ArgumentRefusalsSpec extends Specification {
     }
 
     def 'each name that the mapper method lacks is in one refusal'() {
-        ArgumentRefusals spied = Spy(constructorArgs: [callRules, names, suggestions])
+        ArgumentRefusals spied = Spy(constructorArgs: [callRules, suggestions])
         def subject = rule('m')
 
         when:

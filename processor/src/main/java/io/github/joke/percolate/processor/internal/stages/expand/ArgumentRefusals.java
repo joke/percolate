@@ -1,6 +1,5 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.processor.ParameterNames;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
@@ -9,6 +8,7 @@ import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.conversion.Premise;
 import io.github.joke.percolate.spi.conversion.Refusal;
 import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.method.MethodCandidate;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -29,12 +29,10 @@ class ArgumentRefusals {
     private static final int ONE = 1;
 
     private final CallRules callRules;
-    private final ParameterNames names;
     private final Suggestions suggestions;
 
-    // Why the parameters of the mapper method that the rule asks for cannot be used, or empty if they can. Unknown
-    // names
-    // never connect two methods.
+    // Why the parameters of the mapper method that the rule asks for cannot be used, or empty if they can. Names that
+    // cannot be used never connect two methods.
     @VisibleForTesting
     Optional<Refusal> refusalOf(final GoalKey goal, final Rule rule) {
         final var asked = asked(rule);
@@ -56,7 +54,7 @@ class ArgumentRefusals {
     @VisibleForTesting
     Optional<Refusal> unnamed(final GoalKey goal, final Rule rule, final List<String> asked) {
         return rule.getCall()
-                .flatMap(call -> names.unknown(call.getMethod().getMethod()))
+                .flatMap(MethodCandidate::getUnnamed)
                 .or(goal.getInputs()::unnamed)
                 .map(text -> unnamed(goal, rule, asked, text));
     }
