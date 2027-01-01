@@ -4,8 +4,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. One entry per candidate
 
-- [ ] 1.1 Write a compile test for the scenario of `callable-method-discovery`, for both orders in `uses`, with a component model with injection. Verify that both orders fail before 1.2, and commit it together with 1.2.
-- [ ] 1.2 Give `IndexCallableMethods` the parameters of each `CandidateDescriptor` (design D4). Verify with `CallableMethodFilterSpec` and `IndexCallableMethodsSpec`: two candidates with an equal method and different receivers have different parameter types. Verify that the test of 1.1 passes.
+- [x] 1.1 Write a compile test for the scenario of `callable-method-discovery`, for both orders in `uses`, with a component model with injection. Verify that both orders fail before 1.2, and commit it together with 1.2.
+- [x] 1.2 Give `IndexCallableMethods` the parameters of each `CandidateDescriptor` (design D4). Verify with `CallableMethodFilterSpec` and `IndexCallableMethodsSpec`: two candidates with an equal method and different receivers have different parameter types. Verify that the test of 1.1 passes.
 
 ## 2. The marks of a parameter
 

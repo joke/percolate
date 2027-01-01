@@ -3,6 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.discover
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.method.CallParameter
 import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
@@ -134,6 +135,37 @@ class CallableMethodFilterSpec extends Specification {
 
         expect:
         result*.method == [method]
+    }
+
+    def 'two receivers with an equal method have the parameters of their own declaration'() {
+        ExecutableElement element = Mock()
+        TypeMirror number = Mock()
+        TypeMirror total = Mock()
+        TypeMirror returnType = Mock()
+        TypeMirror output = Mock()
+        def one = new ResolvedMethod(element, returnType, [number], [])
+        def two = new ResolvedMethod(element, returnType, [total], [])
+        def taken = new CallParameter('value', TypeUse.nonNull(number), Optional.empty())
+        def other = new CallParameter('value', TypeUse.nonNull(total), Optional.empty())
+
+        when:
+        def result = filter.filter(ctx, [used('first', [PUBLIC], true, one), used('second', [PUBLIC], true, two)])
+                .producing(TypeUse.nonNull(output))
+                .toList()
+
+        then:
+        1 * signatures.groups { it[0].is(one) } >> [[one]]
+        1 * signatures.groups { it[0].is(two) } >> [[two]]
+        1 * signatures.satisfyingAll { it[0].is(one) } >> Optional.of(one)
+        1 * signatures.satisfyingAll { it[0].is(two) } >> Optional.of(two)
+        1 * parameters.of(ctx) { it.is(one) } >> [taken]
+        1 * parameters.of(ctx) { it.is(two) } >> [other]
+        1 * parameters.isOnlyByName(ctx, one) >> false
+        2 * types.isAssignable(returnType, output) >> true
+        0 * _
+
+        expect:
+        result*.parameters == [[taken], [other]]
     }
 
     def 'isCallable requires a non-Object METHOD, regardless of parameter count'() {
