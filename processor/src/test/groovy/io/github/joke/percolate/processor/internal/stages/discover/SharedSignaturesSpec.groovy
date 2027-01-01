@@ -14,6 +14,7 @@ import io.github.joke.percolate.spi.directive.Reversal
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.CallableDeclarations
 import io.github.joke.percolate.spi.directive.DirectiveSink
+import io.github.joke.percolate.spi.type.Modifiability
 import io.github.joke.percolate.spi.type.Nullability
 import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
@@ -155,6 +156,146 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         signatures.satisfies(method, method)
+    }
+
+    def 'the marks of two declarations are equal if each part has the same mark: #name'() {
+        def plain = new SharedSignatures(types, nullness, relation, elements, readers)
+        def first = new ResolvedMethod(Mock(ExecutableElement), result, [], [])
+        def second = new ResolvedMethod(Mock(ExecutableElement), parameter, [], [])
+        def mine = list(mark, parts.collect { list(it) } as TypeUse[])
+        def theirs = new TypeUse(parameter, Nullability.NON_NULL, otherParts.collect { list(it) }, otherMark)
+
+        when:
+        def actual = plain.haveEqualMarks([first, second])
+
+        then:
+        1 * nullness.resolve(result, first.method) >> mine
+        1 * nullness.resolve(parameter, second.method) >> theirs
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        name                          | mark                        | parts | otherMark | otherParts | expected
+        'a mark and no mark'          | Modifiability.UNMODIFIABLE  | []    | Modifiability.MODIFIABLE | [] | false
+        'two names of one mark'       | Modifiability.UNMODIFIABLE  | []    | Modifiability.UNMODIFIABLE | [] | true
+        'unmodifiable and a view'     | Modifiability.UNMODIFIABLE  | []    | Modifiability.VIEW | [] | false
+        'modifiable and no mark'      | Modifiability.MODIFIABLE    | []    | Modifiability.MODIFIABLE | [] | true
+        'a mark at a part' |
+                Modifiability.MODIFIABLE | [Modifiability.UNMODIFIABLE] |
+                Modifiability.MODIFIABLE | [Modifiability.MODIFIABLE] | false
+        'two types without a mark' |
+                Modifiability.MODIFIABLE | [Modifiability.MODIFIABLE] |
+                Modifiability.MODIFIABLE | [] | true
+    }
+
+    def 'a mark at a parameter counts'() {
+        VariableElement mine = Mock()
+        VariableElement theirs = Mock()
+        ExecutableElement firstElement = Mock()
+        ExecutableElement secondElement = Mock()
+        def plain = new SharedSignatures(types, nullness, relation, elements, readers)
+        def first = new ResolvedMethod(firstElement, result, [parameter], [])
+        def second = new ResolvedMethod(secondElement, result, [parameter], [])
+
+        when:
+        def actual = plain.haveEqualMarks([first, second])
+
+        then:
+        1 * nullness.resolve(result, firstElement) >> list(Modifiability.UNMODIFIABLE)
+        1 * nullness.resolve(result, secondElement) >> list(Modifiability.UNMODIFIABLE)
+        1 * firstElement.parameters >> [mine]
+        1 * secondElement.parameters >> [theirs]
+        1 * nullness.resolve(parameter, mine) >> list(Modifiability.UNMODIFIABLE)
+        1 * nullness.resolve(parameter, theirs) >> list(Modifiability.MODIFIABLE)
+        0 * _
+
+        expect:
+        !actual
+    }
+
+    def 'the same mark at the result and at a parameter is different'() {
+        VariableElement mine = Mock()
+        VariableElement theirs = Mock()
+        ExecutableElement firstElement = Mock()
+        ExecutableElement secondElement = Mock()
+        def plain = new SharedSignatures(types, nullness, relation, elements, readers)
+        def first = new ResolvedMethod(firstElement, result, [parameter], [])
+        def second = new ResolvedMethod(secondElement, result, [parameter], [])
+
+        when:
+        def actual = plain.haveEqualMarks([first, second])
+
+        then:
+        1 * nullness.resolve(result, firstElement) >> list(Modifiability.UNMODIFIABLE)
+        1 * nullness.resolve(result, secondElement) >> list(Modifiability.MODIFIABLE)
+        1 * firstElement.parameters >> [mine]
+        1 * secondElement.parameters >> [theirs]
+        1 * nullness.resolve(parameter, mine) >> list(Modifiability.MODIFIABLE)
+        1 * nullness.resolve(parameter, theirs) >> list(Modifiability.UNMODIFIABLE)
+        0 * _
+
+        expect:
+        !actual
+    }
+
+    def 'the marks of all declarations are equal: #expected'() {
+        def first = method('a')
+        def second = method('b')
+
+        when:
+        def actual = signatures.haveEqualMarks([first, second])
+
+        then:
+        1 * signatures.marks(first) >> 'x'
+        1 * signatures.marks(second) >> other
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == expected
+
+        where:
+        other | expected
+        'x'   | true
+        'y'   | false
+    }
+
+    def 'the marks of a method are those of its result and of each parameter'() {
+        def method = new ResolvedMethod(Mock(ExecutableElement), result, [parameter], [])
+        def returned = TypeUse.nonNull(result)
+        def taken = TypeUse.nonNull(parameter)
+
+        when:
+        def actual = signatures.marks(method)
+
+        then:
+        1 * signatures.result(method) >> returned
+        1 * signatures.parameter(method, 0) >> taken
+        1 * signatures.markTexts('result') { it.is(returned) } >> Stream.of('a')
+        1 * signatures.markTexts('parameter 0') { it.is(taken) } >> Stream.of('b')
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == 'a, b'
+    }
+
+    def 'each part that is not modifiable is written with its position'() {
+        def use = list(Modifiability.UNMODIFIABLE, list(Modifiability.MODIFIABLE, list(Modifiability.VIEW)))
+
+        when:
+        def actual = signatures.markTexts('result', use).toList()
+
+        then:
+        1 * signatures.markTexts('result.0') { it.is(use.argument(0)) } >> { callRealMethod() }
+        1 * signatures.markTexts('result.0.0') { it.is(use.argument(0).argument(0)) } >> { callRealMethod() }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == ['result UNMODIFIABLE', 'result.0.0 VIEW']
     }
 
     def 'the result fits by type and nullness: #expected'() {
@@ -581,6 +722,10 @@ class SharedSignaturesSpec extends Specification {
 
     private static DirectiveInput option(final Reversal reversal, final Subject subject = Subjects.none()) {
         option('a', subject).withReversal(Optional.of(reversal))
+    }
+
+    private TypeUse list(final Modifiability modifiability, final TypeUse... parts) {
+        new TypeUse(result, Nullability.NON_NULL, parts.toList(), modifiability)
     }
 
     private ResolvedMethod method(final String name) {
