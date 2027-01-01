@@ -63,14 +63,19 @@ class GetterNameSpec extends Specification {
         generated(compilation).contains('person.isOpen()')
     }
 
-    def 'a method of a builder that only a method with is would name is a property'() {
+    def 'a builder beside a method with is needs #missing also if #declared is set'() {
         def mapper = ('@Mapper public interface TheMapper { ' +
-                '@Map(target = "isOpen", source = "dto.isOpen") Person map(Dto dto); }').toString()
+                "@Map(target = \"${declared}\", source = \"dto.value\") Person map(Dto dto); }").toString()
 
         expect:
-        errors(compile([], [mapper, OPEN_PERSON, 'public record Dto(String isOpen) {}'])) == [
-                'map(m.Dto): nothing sets \'open\' of Person. Add @Map(target = "open", ...), or keep the default of ' +
-                        'the class with @Ignore(target = "open")']
+        errors(compile([], [mapper, OPEN_PERSON, 'public record Dto(String value) {}'])) == [
+                "map(m.Dto): nothing sets '${missing}' of Person. Add @Map(target = \"${missing}\", ...), or keep the " +
+                        "default of the class with @Ignore(target = \"${missing}\")"]
+
+        where:
+        declared | missing
+        'isOpen' | 'open'
+        'open'   | 'isOpen'
     }
 
     def 'a mapping of equal names sets the property beside a method with is'() {
