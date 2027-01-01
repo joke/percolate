@@ -125,11 +125,11 @@ When percolate collects the callable methods, it SHALL resolve each parameter to
 - **THEN** the `TypeUse` of this parameter in `MethodCandidate.parameters` is `NULLABLE`
 - **AND** the premise that `MethodCallBridge` produces for it has this `TypeUse`
 
-### Requirement: SPI types live in processor.spi and respect the package boundary
+### Requirement: The types for methods are in the SPI and respect the package boundary
 
-The new types `CallableMethods`, `MethodCandidate`, `Receiver`, `ThisReceiver` SHALL reside in `io.github.joke.percolate.spi`, which ships as the dedicated `percolate-spi` Gradle module (not as a sub-package of `percolate-processor`). They SHALL NOT import any class from `io.github.joke.percolate.processor.internal.graph` or `io.github.joke.percolate.processor.internal.stages.*`. This package boundary is enforced by the compile graph of the multi-module split: the `percolate-spi` module has no compile dependency on `percolate-processor`, so engine internals are unreachable from SPI sources.
+The new types `CallableMethods`, `MethodCandidate`, `Receiver`, `ThisReceiver` SHALL reside in `io.github.joke.percolate.spi.method`, which ships as the dedicated `percolate-spi` Gradle module (not as a sub-package of `percolate-processor`). They SHALL NOT import any class from `io.github.joke.percolate.processor.internal.graph` or `io.github.joke.percolate.processor.internal.stages.*`. This package boundary is enforced by the compile graph of the multi-module split: the `percolate-spi` module has no compile dependency on `percolate-processor`, so engine internals are unreachable from SPI sources.
 
-The package SHALL declare `@NullMarked` via `package-info.java` (already declared; the relocated types simply respect the existing declaration).
+The package SHALL be `@NullMarked` (see `null-marking`).
 
 #### Scenario: New SPI types have no forbidden imports
 - **WHEN** the import statements of `CallableMethods`, `MethodCandidate`, `Receiver`, and `ThisReceiver` are inspected
@@ -138,7 +138,7 @@ The package SHALL declare `@NullMarked` via `package-info.java` (already declare
 
 #### Scenario: SPI types live in the percolate-spi module
 - **WHEN** the location of `CallableMethods.java`, `MethodCandidate.java`, `Receiver.java`, and `ThisReceiver.java` is inspected
-- **THEN** all four reside under `spi/src/main/java/io/github/joke/percolate/spi/`
+- **THEN** all four reside under `spi/src/main/java/io/github/joke/percolate/spi/method/`
 - **AND** none reside under `processor/src/main/java/`
 
 ### Requirement: The index contains equal methods of different types
