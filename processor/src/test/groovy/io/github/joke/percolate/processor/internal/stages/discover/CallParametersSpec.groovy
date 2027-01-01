@@ -166,6 +166,24 @@ class CallParametersSpec extends Specification {
         Visibility.LOCAL     | Optional.empty()
     }
 
+    def 'the keys of a method are in the order of its parameters'() {
+        ExecutableElement element = Mock()
+        VariableElement mapped = Mock()
+        def method = new ResolvedMethod(element, Mock(TypeMirror), [type, type], [])
+
+        when:
+        def result = parameters.keys(ctx, method)
+
+        then:
+        1 * readers.callable(ctx, method) >>
+                new CallableDeclarations([new ScopeInputOverride(parameter, 'tenant', Visibility.INHERITED)], false)
+        1 * element.parameters >> [mapped, parameter]
+        0 * _
+
+        expect:
+        result == [Optional.empty(), Optional.of('tenant')]
+    }
+
     def 'a method is called only by its name if a reader declares it: #declared'() {
         def method = new ResolvedMethod(Mock(ExecutableElement), type, [], [])
 

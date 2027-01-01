@@ -3,12 +3,14 @@ package io.github.joke.percolate.processor;
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.model.CallableDeclarations;
+import io.github.joke.percolate.processor.model.FieldReceiver;
 import io.github.joke.percolate.processor.model.MapperShape;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.MethodTree;
 import io.github.joke.percolate.processor.model.UsedType;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.method.CallableMethods;
+import io.github.joke.percolate.spi.method.Receiver;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
@@ -86,6 +88,13 @@ public final class MapperContext {
     // The classes whose nullness was read for this mapper, by qualified name, in the order of the first read.
     @Getter(NONE)
     private final Set<String> readClasses = new LinkedHashSet<>();
+
+    // The type that has the methods of the receiver.
+    public TypeElement containerOf(final Receiver receiver) {
+        return receiver instanceof FieldReceiver
+                ? usedTypes.get(((FieldReceiver) receiver).getPosition() - 1).getType()
+                : mapperType;
+    }
 
     // What the readers declare about the method, which they are asked one time.
     public CallableDeclarations callableDeclarations(
