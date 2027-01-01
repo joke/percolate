@@ -85,3 +85,12 @@ A mapping of equal names is no opaque fact: the engine fills the properties itse
 - [A third-party reader has stated a reverse for a branch, and it gets an effect now] → The statement says exactly this. It had no effect before, so nobody can depend on it.
 - [The new text for `over` is less direct than the name `@MapAll`] → It stands at the declaration of the reverse and names the first method, where the author finds the `@MapAll`. The manual names `over` in the list of what cannot be reversed.
 - [The benefit is small] → The change is small, too, and it can wait until after 2.0.0 or until an author asks for it.
+
+## Choices made during the implementation
+
+- The fixture is `@Subcase` with the arrays `sources` and `targets`, and the members `reverse` and `reason`. One annotation is enough for several branches, so the fixture needs no container annotation.
+- `BranchReversal` keeps each replacement, also equal ones. Only equal error texts appear one time.
+- The Javadoc of `DirectiveInput.slot` also said that an own input of the reverse method replaces a derived one. It now says "own option", because this is not true for a branch.
+- The order "after its own branches" is verified with generated code: the reverse method gives the same code as a hand-written method with the branches in this order.
+- The tests of task 1.2 are in one commit with tasks 1.3 and 1.4. The build is not green without the reason of `@MapSubtype`.
+- Task 2.2 names one text of `BindReversal` with the name of an annotation. There is a second one: the text for two lines that set the same target also proposes a `@Map`. It is not changed, because the proposal leaves the other texts that name `@Map` out of this change.

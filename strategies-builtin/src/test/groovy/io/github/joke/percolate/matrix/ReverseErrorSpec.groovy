@@ -152,14 +152,20 @@ class ReverseErrorSpec extends Specification {
         own << ['', '@MapSubtype(source = DogDto.class, target = Dog.class)']
     }
 
-    def 'a mapping over a second object cannot be reversed'() {
+    def 'a mapping over a second object cannot be reversed, declared with #declaration'() {
         def found = messages([
-                mapper('@MapAll(source = "patch", over = "patch.current") Person to(Patch patch); @Reverse Patch map(Person person);'),
+                mapper("${declaration} Person to(Patch patch); @Reverse Patch map(Person person);"),
                 'public record Person(String id, String name) {}',
                 'public record Patch(String name, Person current) {}'])
 
         expect:
-        found.any { it.contains('has a @MapAll with over, which cannot be reversed') }
+        found.any { it.contains("'to(m.Patch)' takes equal names from two objects, which cannot be reversed") }
+        found.every { !it.contains('@MapAll') }
+
+        where:
+        declaration << [
+                '@MapAll(source = "patch", over = "patch.current")',
+                '@io.github.joke.percolate.thirdparty.Overlay(patch = "patch", base = "patch.current")']
     }
 
     def 'a name that the first method gave a different value is not copied'() {

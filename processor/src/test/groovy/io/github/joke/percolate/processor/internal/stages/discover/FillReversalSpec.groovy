@@ -82,7 +82,7 @@ class FillReversalSpec extends Specification {
 
         expect:
         derived.fills == []
-        derived.errors == ["'to()' has a @MapAll with over, which cannot be reversed"]
+        derived.errors == ["'to()' takes equal names from two objects, which cannot be reversed"]
     }
 
     def 'an own declaration replaces the derived fill: #what'() {
