@@ -166,11 +166,12 @@ such as the list in an `Optional` or a `@Nullable` list, follows its mark in the
 * Percolate uses the result of your own method as it is, also for a marked target. A
   xref:conversion-methods.adoc[method] that returns a list that can be changed gives such a list.
 * A mark is never a warning, and it never selects a method. It is an error in one case only: two super-types of the
-  mapper declare one method with different marks (see xref:mapper-structure.adoc#_hierarchies[Hierarchies]).
-* A type can inherit one method that percolate calls from two super-types, such as from two interfaces of a type in
-  `uses`. A mark at a parameter of this method counts only if each of the two declarations has a mark for unmodifiable
-  at the same place. If not, there is no mark at this place, and the method gets a collection that it can change. This
-  is not an error and not a warning. The rule does not apply to a mark at the result of the method.
+  mapper declare one method that percolate generates, and the declarations have different marks (see
+  xref:mapper-structure.adoc#_hierarchies[Hierarchies]).
+* Percolate can call a method that a type inherits from two or more super-types, such as from two interfaces of a type
+  in `uses`. A mark at a parameter of such a method counts only if each declaration of the method has a mark for
+  unmodifiable at the same place. If not, there is no mark at this place, and the method gets a collection that it can
+  change. This is not an error and not a warning. This rule does not apply to a mark at the result of the method.
 * A mark is a promise that you make. Percolate does not check it, and a source that is marked as unmodifiable and still
   changed by its owner changes a target that got its object.
 * The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class (see
